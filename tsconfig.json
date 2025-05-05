@@ -1,0 +1,29 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": true
+  },
+  "files": [],
+  "references": [
+    { "path": "./packages/support" },
+    { "path": "./packages/core" },
+    { "path": "./packages/orm" },
+    { "path": "./packages/database" },
+    { "path": "./packages/validation" },
+    { "path": "./packages/events" },
+    { "path": "./packages/cache" },
+    { "path": "./packages/encryption" },
+    { "path": "./packages/http-client" },
+    { "path": "./packages/logging" },
+    { "path": "./packages/localization" },
+    { "path": "./packages/storage" },
+    { "path": "./packages/queue" },
+    { "path": "./packages/mail" },
+    { "path": "./packages/console" },
+    { "path": "./packages/scheduling" },
+    { "path": "./packages/authorization" },
+    { "path": "./packages/pennant" },
+    { "path": "./packages/bus" },
+    { "path": "./packages/rate-limiter" }
+  ]
+}

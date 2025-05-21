@@ -1,0 +1,204 @@
+# Mason scope contract — the complete component map
+
+> This is the **living scope contract**: the authoritative list of everything Mason intends to
+> build, mapped Laravel → JavaScript. It is committed to the repo (Part VIII, step 5) and
+> updated as scope evolves. Every row gets built — "no scope cuts."
+
+**Status legend:** **Engine** = wrap an existing JS tool · **Build** = build from scratch ·
+**Port** = direct translation · **Hard** = genuinely difficult (see
+[the hard problems](../adr/0003-explicit-async-relationships.md) and roadmap Part VI).
+
+**Package status** (this column tracks our progress, not Laravel's): `—` not started ·
+`🚧` in progress · `✅` shipped.
+
+---
+
+## Core framework (Illuminate)
+
+| Laravel component | Mason approach | Difficulty | Pkg | Status |
+|---|---|---|---|---|
+| Application / bootstrap / lifecycle | Kernel over Nest app factory | Build | core | 🚧 |
+| Service Container (binding, contextual, tagging) | Wrap + extend Nest DI | Engine | core | 🚧 |
+| Service Providers | Convention layer over Nest modules | Build | core | 🚧 |
+| Facades | `Proxy`-based static proxy → container | Hard | core | ✅ |
+| Configuration (`config()`, env, caching) | Config module + `.env` loader | Build | core | 🚧 |
+| Routing (params, groups, subdomain, binding, caching, fallback) | Conventions over Nest routing | Build | http | — |
+| Middleware (global/route/group/terminable/params) | Nest middleware + conventions | Port | http | — |
+| CSRF protection | Token middleware + session | Port | session | — |
+| Controllers (resource, single-action, API resource) | Generators + base classes | Build | http | — |
+| HTTP Request (input, files, old input) | Request wrapper | Build | http | — |
+| HTTP Responses (redirects, macros, streamed, file/download) | Response helpers + macros | Build | http | — |
+| URL generation (`url`, `route`, `action`, signed) | URL generator | Build | http | — |
+| Session (drivers, flash) | Session module + drivers | Build | session | — |
+| Validation (FormRequest, rules, error bags, conditional, array) | Rule-based `Validator` + error bag (FormRequest layer in Tier 3) | Build | validation | 🚧 |
+| Error handling (handler, HTTP exceptions, report/render) | Exception handler over Nest filters | Build | http/core | — |
+| Logging (channels, stacks, context, drivers) | PSR/Monolog-style levels + handlers + channels (pino driver later) | Build | logging | 🚧 |
+| Collections (full Illuminate API, higher-order, lazy) | Real `Collection` class | Build | support | 🚧 |
+| Helpers (`Str`, `Arr`, `Number`, fluent strings) | Helper suite | Build | support | ✅ |
+| Pipeline | Port directly | Port | support | ✅ |
+| Macroable / Conditionable / Tappable traits | Mixin utilities | Build | support | ✅ |
+
+> **`support` Tier-1 core is shipped (`@mason/support` 0.1.0):** `Collection`/`collect`, `Arr`,
+> `Str`/`Stringable`, `Num`, `Pipeline`, the three mixins, and the global helpers — 81 tests.
+> `Collection` stays 🚧 only for the remaining long tail + the lazy `LazyCollection` variant.
+>
+> **`core` Tier-1 surface is shipped (`@mason/core` 0.1.0):** `Container` (bindings, singletons,
+> instances, aliases, tagging, contextual binding), `Config` + `.env` parsing/`env()`,
+> `ServiceProvider`, `Application` (provider lifecycle), and the `Proxy`-backed facades — 26 tests.
+> The container/app/providers stay 🚧 pending the NestJS-DI backing at the Tier-3 HTTP integration
+> (per the ADR-0001 phased-container note) and config-caching.
+
+## Database & ORM
+
+| Laravel component | Mason approach | Difficulty | Pkg | Status |
+|---|---|---|---|---|
+| Query Builder (joins, unions, subqueries, raw, aggregates, locking, chunking, lazy, upsert) | Own fluent builder + grammar over a driver seam (ADR-0002 amended) | Build | database | 🚧 |
+| Pagination (length-aware, simple, cursor) | Paginator classes | Build | database/orm | 🚧 |
+| Migrations + Schema builder | Fluent `Schema` + migration runner | Build | database | ✅ |
+| Seeding | Seeder classes + CLI | Build | database | — |
+| DB connections (read/write split, multiple, transactions, deadlock retry) | Connection + driver seam (node:sqlite first) | Build | database | 🚧 |
+| Redis integration | Wrap ioredis | Engine | database | — |
+| Eloquent — models, mass assignment, defaults | `Model` active record: fillable/guarded, fill/create/forceFill | Build | orm | 🚧 |
+| Timestamps, soft deletes, pruning | created_at/updated_at + soft deletes (trashed/restore/withTrashed); pruning later | Build | orm | 🚧 |
+| CRUD, replicate, upsert | save/create/find/findOrFail/all/update/delete/fresh (dirty-tracked); replicate/upsert later | Build | orm | 🚧 |
+| Query scopes (local + global) | global scopes + named local scopes via `EloquentBuilder` | Build | orm | 🚧 |
+| Model events / observers | Hooks over TypeORM subscribers | Build | orm | — |
+| Relationships (hasOne/Many, belongsTo(Many), through, all morphs) | Relation classes (async — ADR-0003) | Build | orm | 🚧 |
+| Eager / lazy-eager / nested / constrained loading; withCount/withSum | `with` / `load` API | Build | orm | 🚧 |
+| Associating related (attach/sync/save/create/associate), touching parents | Relation mutation API | Build | orm | — |
+| Accessors / mutators / casts (custom, value objects, encrypted, json, enum) | cast system (int/float/bool/string/json/array/object/date/datetime + custom Cast) + accessors; encrypted/enum later | Build | orm | 🚧 |
+| API Resources (resources, collections, conditional attrs, wrapping, pagination) | Resource/transformer classes | Build | orm | — |
+| Serialization (toArray/toJson, hidden/visible/appends, date format) | toJSON/toObject with hidden/visible/appends + casts + loaded relations | Build | orm | 🚧 |
+| Factories (states, callbacks, relationships, sequences) | Factory API + faker | Build | orm | — |
+
+> **`database` query layer shipped (`@mason/database` 0.1.0):** own `Connection` + `Grammar`
+> (SQL compiler) + fluent `QueryBuilder` over a `Driver` seam, first driver Node's built-in
+> `node:sqlite` (zero native deps). where/joins/groups/having/orders/limits, aggregates,
+> insert/update/delete/insertGetId, transactions, `raw()` — 38 tests (compilation + real
+> execution). Engine choice recorded in the [ADR-0002 amendment](../adr/0002-eloquent-on-typeorm.md).
+> **Now also shipped:** `Schema`/`Blueprint`/`SchemaGrammar` + `Migration`/`Migrator` (DDL,
+> foreign keys, ALTER ADD COLUMN, batched run/rollback), `LengthAwarePaginator`/`Paginator` +
+> `paginate`/`simplePaginate`, and `DatabaseManager` (named/lazy/cached connections) — **194
+> tests across the workspace**. Still 🚧: query-builder long tail (unions/upsert/locking/cursor
+> pagination), read-write split + deadlock retry, seeding.
+
+> **`orm` relationship prototype shipped (`@mason/orm` 0.0.1):** the ADR-0003 gating experiment.
+> `Model` + `QueryBuilder` + `Relation` (`hasMany`/`hasOne`/`belongsTo`) over a pluggable
+> `DataSource`, with the four async access patterns (`with`/`load`/`related`/throwing property)
+> and **batched eager loading proven to avoid N+1** (16 tests). Decision recorded in
+> [ADR-0007](../adr/0007-relationship-api-shape.md). **Now runs against real SQL**: the
+> `ConnectionDataSource` adapter implements the seam over `@mason/database`, so the same
+> `with`/`load`/`related` API executes through the query builder (4 integration tests).
+> **Active-record layer shipped (`@mason/orm` 0.3.0, 89 tests):** mass-assignment (fillable/
+> guarded), attribute casts (int/float/bool/string/json/array/object/date/datetime + custom),
+> timestamps (injected clock), soft deletes (trashed/restore/withTrashed/onlyTrashed), CRUD over
+> `@mason/database` (`save`/`create`/`find`/`findOrFail`/`all`/`update`/`delete`/`fresh`) with
+> dirty-tracking, global + local scopes, and serialization (hidden/visible/appends). `Model.query()`
+> stays the relationship builder; `Model.newQuery()` returns the new `EloquentBuilder` — the
+> relationship layer is untouched (16 original tests still green). Still to fill: model events/
+> observers, factories, API resources, `belongsToMany` + morphs.
+
+## Console, services & security
+
+| Laravel component | Mason approach | Difficulty | Pkg | Status |
+|---|---|---|---|---|
+| Artisan console (commands, args/options, I/O, isolatable, signals, stubs) | Command base + signature parser + Kernel (`mason` binary + generators later) | Build | console | 🚧 |
+| Laravel Prompts (interactive CLI) | Wrap @clack/prompts | Engine | console | — |
+| Task scheduling (cron, sub-minute, hooks, single-server, background) | `CronExpression` + fluent `Schedule`/`Event` (runner/hooks later) | Build | scheduling | 🚧 |
+| Cache (drivers, atomic locks, tagged, events, `remember`) | `Repository` + `ArrayStore` + locks + `remember` (more drivers/tags later) | Build | cache | 🚧 |
+| Events / listeners (queued, subscribers, wildcard, discovery) | `Dispatcher` (listen/dispatch/until/once/wildcard/subscribers) | Build | events | 🚧 |
+| Queues (drivers, batching, chains, unique, rate-limit, retries, failed) | Job + sync/array drivers + chains/batches/retries (BullMQ driver later) | Build | queue | 🚧 |
+| Mail (mailables, markdown, attachments, queued, drivers, preview) | Mailable + transports + array/log transport (nodemailer driver later) | Engine | mail | 🚧 |
+| Notifications (mail/database/broadcast/SMS/Slack, on-demand, queued) | Notification system + channels | Build | notifications | — |
+| File storage (local/S3/FTP, uploads, streaming, temp URLs, visibility) | Disk contract + LocalDisk (node:fs) + MemoryDisk + manager (S3/FTP later) | Build | storage | 🚧 |
+| HTTP client (concurrent, retries, macros, fakes) | Fluent client over global `fetch` (retries, timeout, fakes) | Build | http-client | 🚧 |
+| Localization (translations, pluralization, JSON strings) | `Translator`: nested keys, replacements, choice/ranges, fallback | Build | localization | 🚧 |
+| Process (OS processes, async, pools) | Wrap execa | Engine | core | — |
+| Context (contextual data across request/jobs) | AsyncLocalStorage | Build | core | — |
+| Concurrency | Worker-thread/pool helper | Build | core | — |
+| Rate limiting (`RateLimiter`) | `RateLimiter` + `Limit` helpers (injected clock) | Build | rate-limiter | 🚧 |
+| Encryption | `Encrypter` AES-256-GCM over node:crypto | Port | encryption | ✅ |
+| Hashing (bcrypt/argon) | `Hasher` scrypt over node:crypto (argon/bcrypt drivers later) | Engine | encryption | ✅ |
+| Authentication (guards, providers, remember-me, throttling, confirmation) | Auth manager over Nest guards | Build | auth | — |
+| Authorization (Gates, Policies, before/after, resource, guest) | `Gate` + `Response` + policies (before/after, guest) | Build | authorization | 🚧 |
+| Email verification | Verification flow | Build | auth | — |
+| Password reset | Reset flow | Build | auth | — |
+| UUID / ULID | Wrap uuid/ulid | Engine | support | — |
+
+> **Standalone service packages shipped (Tier 3/5 down-payment):** `@mason/validation` (rule
+> validator + error bag, 69 tests), `@mason/events` (Dispatcher: wildcard/once/until/subscribers,
+> 42), `@mason/cache` (Repository + ArrayStore + locks + `remember`, deterministic via injected
+> clock, 61), `@mason/encryption` (AES-256-GCM Encrypter + scrypt Hasher, 43), `@mason/http-client`
+> (fluent client over `fetch` with retries/timeout + injectable fake, 51), `@mason/logging`
+> (PSR levels + handlers + channels, 67), `@mason/localization` (Translator + choice/ranges, 52),
+> `@mason/storage` (Disk + LocalDisk + MemoryDisk + manager, 80), `@mason/queue` (jobs + sync/array
+> drivers + chains/batches/retries, 43), `@mason/mail` (Mailable + transports + array/log, 46),
+> `@mason/console` (command base + signature parser + Kernel, 81), `@mason/scheduling`
+> (`CronExpression` + fluent `Schedule`, 75), `@mason/authorization` (Gate + policies, 62),
+> `@mason/pennant` (feature flags, 58), `@mason/bus` (command bus + middleware, 40),
+> `@mason/rate-limiter` (`RateLimiter` + `Limit`, 52). Each depends only on `@mason/support`.
+> **Workspace total: 20 packages, 1,116 tests, all green.**
+
+## Frontend / full-stack rendering
+
+| Laravel component | Mason approach | Difficulty | Pkg | Status |
+|---|---|---|---|---|
+| Blade (directives, components, slots, layouts, stacks, dynamic, attribute bags) | Blade-equiv compiler *or* Edge/Eta | Build/Engine | view | — |
+| Vite integration (HMR, manifest, `@vite`-equiv) | Vite plugin + manifest reader | Build | vite | — |
+| Inertia (shared props, partial reloads, versioning, error sharing) | Server adapter | Build | inertia | — |
+| Livewire-equivalent (lifecycle, wire:model, actions, events, validation, uploads, polling) | Server runtime + wire protocol + client + DOM morphing | Hard | reactive(-client) | — |
+| Volt-equivalent (functional single-file reactive) | Functional API over reactive | Build | volt | — |
+| Folio-equivalent (page-based file routing) | File-router | Build | folio | — |
+| Alpine.js | Adopt directly | Engine | — | — |
+
+## First-party ecosystem packages
+
+| Laravel package | Mason equivalent | Difficulty | Pkg | Status |
+|---|---|---|---|---|
+| Breeze | `create-mason-app` + Breeze stacks | Build | create-mason-app | — |
+| Jetstream | Teams/2FA/API tokens/profile/sessions starter | Build | create-mason-app | — |
+| Fortify | Headless auth package | Build | fortify | — |
+| Sanctum | Token/SPA auth | Build | sanctum | — |
+| Passport | OAuth2 server | Hard | passport | — |
+| Socialite | Social-auth + providers | Engine | socialite | — |
+| Cashier | Billing (Stripe/Paddle) | Build | cashier | — |
+| Spark | SaaS starter on billing | Build | create-mason-app | — |
+| Scout | Search + Algolia/Meilisearch/DB drivers | Build | scout | — |
+| Reverb | WebSocket server (ws/uWebSockets.js) | Hard | reverb | — |
+| Echo | Broadcasting client | Build | echo | — |
+| Horizon | Queue dashboard (extend bull-board) | Build | horizon | — |
+| Telescope | Debug/inspector | Build | telescope | — |
+| Pulse | Performance dashboard | Build | pulse | — |
+| Pennant | Feature flags | `FeatureManager` (scopes, caching, overrides, variants) | Build | pennant | 🚧 |
+| Nightwatch | Monitoring agent + dashboard | Build | nightwatch | — |
+| Tinker | REPL over the container | Build | tinker | — |
+| Sail | Docker-compose scaffolding | Port | (scaffold) | — |
+| Dusk | Wrap Playwright | Engine | dusk | — |
+| Pint | Biome/ESLint config + `mason format` | Engine | (toolchain) | — |
+| Envoy | SSH task runner (node-ssh) | Build | envoy | — |
+| Octane | Tuned cluster/worker + Bun fast path | Build | octane | — |
+| Nova | Admin panel (standalone product) | Build | admin | — |
+| UI (legacy) | Skip (superseded by Breeze) | — | — | — |
+| Valet / Homestead | Skip (Node tooling differs) | — | — | — |
+
+## Platform / commercial horizon (products, not packages)
+
+Optional, post-everything ventures — these are **businesses**, not framework packages.
+
+| Laravel product | Mason equivalent (if ever) |
+|---|---|
+| Forge | Provisioning control panel |
+| Vapor | Serverless deploy tooling |
+| Envoyer | Deploy pipeline product |
+| Nightwatch (SaaS) | Hosted observability |
+
+---
+
+## Build sequence (13 tiers)
+
+See roadmap Part IV. Each tier produces something usable; you can pause at any tier boundary.
+
+0. Foundations · 1. Core runtime · 2. Database & ORM (flagship) · 3. HTTP & web ·
+4. Console & scheduling · 5. Core services · 6. Auth & security · 7. Full-stack rendering ·
+8. Starter kits **(v1.0)** · 9. Real-time · 10. Search & commerce · 11. Observability & ops ·
+12. Dev tooling · 13. Admin & platform.

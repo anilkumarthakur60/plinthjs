@@ -1,0 +1,69 @@
+import { describe, expect, it } from 'vitest'
+import { Config, env, parseDotenv } from './config'
+
+describe('Config', () => {
+  it('reads, writes, and checks dot-paths', () => {
+    const config = new Config({ app: { name: 'Mason', debug: false } })
+    expect(config.get('app.name')).toBe('Mason')
+    expect(config.get('app.debug')).toBe(false)
+    expect(config.get('app.missing', 'def')).toBe('def')
+    expect(config.has('app.name')).toBe(true)
+    expect(config.has('app.nope')).toBe(false)
+    config.set('app.locale', 'en')
+    expect(config.get('app.locale')).toBe('en')
+  })
+
+  it('has() distinguishes a stored false from a missing key', () => {
+    const config = new Config({ flag: false })
+    expect(config.has('flag')).toBe(true)
+    expect(config.get('flag')).toBe(false)
+  })
+})
+
+describe('parseDotenv', () => {
+  it('parses keys, comments, quoting, and export', () => {
+    const env = parseDotenv(
+      [
+        '# comment',
+        '',
+        'APP_NAME=Mason',
+        'export APP_ENV=production',
+        'QUOTED="hello world"',
+        "SINGLE='raw $value'",
+        'WITH_ESCAPE="line1\\nline2"',
+        'INLINE=value # trailing comment',
+      ].join('\n'),
+    )
+    expect(env.APP_NAME).toBe('Mason')
+    expect(env.APP_ENV).toBe('production')
+    expect(env.QUOTED).toBe('hello world')
+    expect(env.SINGLE).toBe('raw $value')
+    expect(env.WITH_ESCAPE).toBe('line1\nline2')
+    expect(env.INLINE).toBe('value')
+  })
+})
+
+describe('env', () => {
+  const source = {
+    BOOL_TRUE: 'true',
+    BOOL_FALSE: 'false',
+    NULLISH: 'null',
+    EMPTY: '(empty)',
+    PORT: '3000',
+    RATE: '1.5',
+    NAME: 'mason',
+  }
+  it('coerces known forms', () => {
+    expect(env('BOOL_TRUE', undefined, source)).toBe(true)
+    expect(env('BOOL_FALSE', undefined, source)).toBe(false)
+    expect(env('NULLISH', undefined, source)).toBeNull()
+    expect(env('EMPTY', undefined, source)).toBe('')
+    expect(env('PORT', undefined, source)).toBe(3000)
+    expect(env('RATE', undefined, source)).toBe(1.5)
+    expect(env('NAME', undefined, source)).toBe('mason')
+  })
+  it('returns defaults (incl. thunks) when unset', () => {
+    expect(env('MISSING', 'fallback', source)).toBe('fallback')
+    expect(env('MISSING', () => 'lazy', source)).toBe('lazy')
+  })
+})

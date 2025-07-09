@@ -1,0 +1,66 @@
+/**
+ * @mason/database — connections, a fluent query builder, the SQL grammar, and a driver seam.
+ *
+ * The query builder and grammar are built from scratch (Laravel's own architecture), executing
+ * through a `Driver`. The first driver is Node's built-in `node:sqlite` — zero native deps. See
+ * the amendment in ADR-0002 for why this supersedes wrapping TypeORM.
+ */
+import { Connection } from './connection'
+import { SqliteDriver, type SqliteDriverOptions } from './sqlite-driver'
+
+export const VERSION = '0.1.0'
+
+/** Convenience: an in-memory (or file) SQLite-backed connection. */
+export function sqliteConnection(options: SqliteDriverOptions = {}): Connection {
+  return new Connection(new SqliteDriver(options))
+}
+
+export { Connection } from './connection'
+export type {
+  Binding,
+  Driver,
+  Row,
+  StatementResult,
+} from './driver'
+export { Expression, isExpression, raw } from './expression'
+export { type CompiledQuery, Grammar } from './grammar'
+export {
+  type ConnectionConfig,
+  createDatabaseManager,
+  DatabaseManager,
+  type DatabaseManagerConfig,
+} from './manager'
+export { Migration, type MigrationEntry, Migrator } from './migrations'
+export {
+  LengthAwarePaginator,
+  type LengthAwarePaginatorJson,
+  Paginator,
+  type PaginatorJson,
+  paginate,
+  simplePaginate,
+} from './paginator'
+export { QueryBuilder, type QueryExecutor, type WhereCallback } from './query-builder'
+export {
+  Blueprint,
+  ColumnDefinition,
+  type ColumnType,
+  type DefaultValue,
+  type ForeignAction,
+  ForeignKeyBuilder,
+  type ForeignKeyDefinition,
+  Schema,
+  SchemaGrammar,
+} from './schema'
+export { SqliteDriver, type SqliteDriverOptions } from './sqlite-driver'
+export {
+  type Aggregate,
+  type Bool,
+  type Column,
+  type Direction,
+  emptySpec,
+  type JoinClause,
+  type Operator,
+  type OrderClause,
+  type QuerySpec,
+  type WhereClause,
+} from './types'

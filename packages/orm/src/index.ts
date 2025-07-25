@@ -1,0 +1,37 @@
+/**
+ * @mason/orm — the Eloquent-equivalent ORM (Tier-2 flagship).
+ *
+ * **Current scope:** the async relationship layer (ADR-0003) — the explicit `with`/`load`/
+ * `related` API and batched eager loading — running over a pluggable {@link DataSource}. The
+ * in-memory `ArrayDataSource` backs unit tests; `ConnectionDataSource` runs it against real SQL
+ * via `@mason/database`. The rest of the ORM (models/casts/scopes/events/factories/serialization,
+ * `belongsToMany`, morphs) builds out from here in Tier 2.
+ */
+
+export const VERSION = '0.3.0'
+
+export type { Cast, CastType } from './casts'
+export { castGet, castSet } from './casts'
+export { ConnectionDataSource } from './connection-data-source'
+export {
+  ArrayDataSource,
+  type Constraint,
+  type DataSource,
+  type Operator,
+  type Row,
+  type SelectQuery,
+} from './data-source'
+export {
+  EloquentBuilder,
+  type GlobalScope,
+  type LocalScope,
+} from './eloquent'
+export {
+  Model,
+  ModelNotFoundError,
+  type ModelStatic,
+  RelationNotLoadedError,
+  resolveRelation,
+} from './model'
+export { eagerLoad, QueryBuilder } from './query-builder'
+export { BelongsTo, HasMany, HasOne, Relation } from './relations'

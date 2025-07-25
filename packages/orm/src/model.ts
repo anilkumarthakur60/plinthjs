@@ -1,0 +1,637 @@
+/**
+ * `Model` — the Eloquent-equivalent active record (`Illuminate\Database\Eloquent\Model`).
+ *
+ * Two layers coexist on the one class:
+ *
+ * 1. **Relationships (ADR-0003).** There is no transparent lazy loading: Node I/O is async, so a
+ *    property getter cannot fire a query and return rows synchronously. Relations are therefore
+ *    explicit and async, talking to the read-only {@link DataSource} seam:
+ *
+ *    - eager:       `User.query().with('posts').get()`
+ *    - lazy-eager:  `await user.load('posts')`
+ *    - relation:    `await user.related('posts').where('published', true).get()`
+ *    - access:      `user.posts` — populated only after loading; **throws if not loaded**.
+ *
+ * 2. **Active record (Tier 2).** Mass assignment, attribute casting, timestamps, soft deletes,
+ *    dirty-tracked CRUD, scopes, and serialization, persisting through a `@mason/database`
+ *    {@link Connection} via the {@link EloquentBuilder}.
+ *
+ * The two layers are kept independent on purpose: `Model.query()` still returns the relationship
+ * {@link QueryBuilder} over the `DataSource`; `Model.newQuery()` returns the {@link EloquentBuilder}
+ * over the `Connection`. A model with no casts/hidden/visible/appends behaves exactly as the
+ * relationship prototype did.
+ */
+import type { Connection, Row } from '@mason/database'
+import { type Cast, type CastType, castGet, castSet } from './casts'
+import type { DataSource } from './data-source'
+import { EloquentBuilder, type GlobalScope, type LocalScope } from './eloquent'
+import { eagerLoad, QueryBuilder } from './query-builder'
+import { BelongsTo, HasMany, HasOne, type Relation } from './relations'
+
+/** Static shape of a concrete model class (covers both the relationship and active-record APIs). */
+export type ModelStatic<M extends Model = Model> = (new (
+  attributes?: Row,
+) => M) & {
+  table: string
+  primaryKey: string
+  dataSource: DataSource
+  connection: Connection | undefined
+  relations: Record<string, (model: Model) => Relation>
+  casts: Record<string, CastType>
+  fillable: string[]
+  guarded: string[]
+  hidden: string[]
+  visible: string[]
+  appends: string[]
+  timestamps: boolean
+  createdAtColumn: string
+  updatedAtColumn: string
+  softDeletes: boolean
+  deletedAtColumn: string
+  now: () => Date
+  globalScopes: GlobalScope[]
+  scopes: Record<string, LocalScope>
+  hydrate(attributes: Row): M
+  query(): QueryBuilder<M>
+  newQuery(): EloquentBuilder<M>
+  where(column: string, operatorOrValue?: unknown, value?: unknown): EloquentBuilder<M>
+  scope(name: string, ...args: unknown[]): EloquentBuilder<M>
+  withTrashed(): EloquentBuilder<M>
+  onlyTrashed(): EloquentBuilder<M>
+  all(): Promise<M[]>
+  first(): Promise<M | null>
+  find(id: unknown): Promise<M | null>
+  findOrFail(id: unknown): Promise<M>
+  create(attributes: Row): Promise<M>
+}
+
+/** Thrown when a relation property is read before it has been loaded (ADR-0003). */
+export class RelationNotLoadedError extends Error {
+  constructor(relation: string, model: string) {
+    super(
+      `Relation [${relation}] has not been loaded on [${model}]. ` +
+        `Load it first with .with('${relation}') (eager) or await model.load('${relation}') (lazy-eager).`,
+    )
+    this.name = 'RelationNotLoadedError'
+  }
+}
+
+/** Thrown by `findOrFail`/`firstOrFail` when no matching row exists (the Laravel exception). */
+export class ModelNotFoundError extends Error {
+  constructor(model: string, id?: unknown) {
+    super(
+      id === undefined
+        ? `No query results for model [${model}].`
+        : `No query results for model [${model}] ${String(id)}.`,
+    )
+    this.name = 'ModelNotFoundError'
+  }
+}
+
+const booted = new WeakSet<object>()
+
+export abstract class Model {
+  static table = ''
+  static primaryKey = 'id'
+  // Set globally for the relationship prototype; swapped per-test in CRUD specs.
+  static dataSource: DataSource
+  /** The `@mason/database` connection CRUD persists through (the Laravel default connection). */
+  static connection: Connection | undefined
+  /** Relation factories, keyed by name. The bare name (`posts`) is the loaded-data property. */
+  static relations: Record<string, (model: Model) => Relation> = {}
+
+  /** Attribute casts, keyed by column (the Laravel `$casts`). Empty ⇒ raw pass-through. */
+  static casts: Record<string, CastType> = {}
+  /** Mass-assignable columns; when non-empty it is an allow-list (the Laravel `$fillable`). */
+  static fillable: string[] = []
+  /** Mass-guarded columns used when `fillable` is empty (the Laravel `$guarded`). */
+  static guarded: string[] = ['*']
+  /** Columns hidden from serialization (the Laravel `$hidden`). */
+  static hidden: string[] = []
+  /** Columns shown in serialization; when non-empty it wins over `hidden` (the Laravel `$visible`). */
+  static visible: string[] = []
+  /** Computed accessors appended to serialization (the Laravel `$appends`). */
+  static appends: string[] = []
+
+  /** Whether to maintain `created_at`/`updated_at` on writes (the Laravel `$timestamps`). */
+  static timestamps = true
+  static createdAtColumn = 'created_at'
+  static updatedAtColumn = 'updated_at'
+
+  /** Opt-in soft deletes: `delete()` sets `deleted_at` instead of removing the row. */
+  static softDeletes = false
+  static deletedAtColumn = 'deleted_at'
+
+  /** Injectable clock; default returns the current system time. Tests override for determinism. */
+  static now: () => Date = () => new Date()
+
+  /** Global scopes applied to every {@link EloquentBuilder} (SoftDeletes registers one). */
+  static globalScopes: GlobalScope[] = []
+  /** Named local scopes callable via `builder.scope(name)` (the Laravel `scopeFoo`). */
+  static scopes: Record<string, LocalScope> = {}
+
+  readonly $attributes: Row
+  /** The clean snapshot since the last sync; drives dirty-tracking for partial UPDATEs. */
+  private $original: Row
+  /** Whether this instance corresponds to a row that exists in the database. */
+  private $exists = false
+  private readonly $relations = new Map<string, unknown>()
+
+  constructor(attributes: Row = {}) {
+    this.$attributes = {}
+    this.$original = {}
+    Model.bootRelationAccessors(this.constructor as ModelStatic)
+    // Constructor fill respects mass-assignment, matching `new Model(attrs)` in Eloquent.
+    this.fill(attributes)
+  }
+
+  // --- Hydration -----------------------------------------------------------
+
+  /**
+   * Build a model from a raw database row: bypass mass-assignment, mark it as existing, and treat
+   * the row as the clean baseline (the Laravel `newFromBuilder` equivalent).
+   */
+  static hydrate<M extends Model>(this: ModelStatic<M>, attributes: Row): M {
+    const model = new this()
+    model.setRawAttributes(attributes, true)
+    return model
+  }
+
+  /** Replace the attribute bag wholesale; optionally sync the clean baseline (`exists=true`). */
+  setRawAttributes(attributes: Row, sync = false): this {
+    // Mutate in place so the `readonly` bag identity is preserved.
+    for (const key of Object.keys(this.$attributes)) delete this.$attributes[key]
+    Object.assign(this.$attributes, attributes)
+    if (sync) this.syncOriginal()
+    return this
+  }
+
+  /** Snapshot the current attributes as the clean baseline and mark the row as existing. */
+  syncOriginal(): this {
+    this.$original = { ...this.$attributes }
+    this.$exists = true
+    return this
+  }
+
+  // --- Attributes ----------------------------------------------------------
+
+  /**
+   * Read an attribute (the Laravel `getAttribute`). Resolution order mirrors Eloquent: a
+   * `get<Name>Attribute()` accessor wins, then a declared cast, then the raw stored value. A model
+   * with no accessor and no cast for the key returns the raw value untouched.
+   */
+  getAttribute<T = unknown>(key: string): T {
+    const accessor = accessorName(key)
+    const fn = (this as unknown as Record<string, unknown>)[accessor]
+    if (typeof fn === 'function') {
+      return (fn as () => unknown).call(this) as T
+    }
+    const value = this.$attributes[key]
+    const cast = (this.constructor as ModelStatic).casts[key]
+    if (cast === undefined) return value as T
+    return castGet(cast, value, this) as T
+  }
+
+  /** Write an attribute, applying the cast's `set` side so the stored value is DB-shaped. */
+  setAttribute(key: string, value: unknown): this {
+    const cast = (this.constructor as ModelStatic).casts[key]
+    this.$attributes[key] = cast === undefined ? value : castSet(cast, value, this)
+    return this
+  }
+
+  /** The raw (uncast) stored value for a column (the Laravel `getRawOriginal`/raw access). */
+  getRawAttribute<T = unknown>(key: string): T {
+    return this.$attributes[key] as T
+  }
+
+  /** The primary-key value. */
+  getKey(): unknown {
+    return this.$attributes[(this.constructor as ModelStatic).primaryKey]
+  }
+
+  /** Whether this instance corresponds to a persisted row (the Laravel `$exists`). */
+  get exists(): boolean {
+    return this.$exists
+  }
+
+  // --- Mass assignment -----------------------------------------------------
+
+  /** Whether a column may be mass-assigned (the Laravel `isFillable`). */
+  isFillable(key: string): boolean {
+    const klass = this.constructor as ModelStatic
+    if (klass.fillable.length > 0) return klass.fillable.includes(key)
+    // Guarded mode: `['*']` guards everything; otherwise guard only the listed columns.
+    if (klass.guarded.includes('*')) return false
+    return !klass.guarded.includes(key)
+  }
+
+  /** Mass-assign the fillable subset of `attributes` (the Laravel `fill`). */
+  fill(attributes: Row): this {
+    for (const [key, value] of Object.entries(attributes)) {
+      if (this.isFillable(key)) this.setAttribute(key, value)
+    }
+    return this
+  }
+
+  /** Mass-assign every attribute, bypassing the guard (the Laravel `forceFill`). */
+  forceFill(attributes: Row): this {
+    for (const [key, value] of Object.entries(attributes)) {
+      this.setAttribute(key, value)
+    }
+    return this
+  }
+
+  // --- Dirty tracking ------------------------------------------------------
+
+  /** Whether the attribute differs from its clean baseline (the Laravel `isDirty` per-key). */
+  isDirty(key?: string): boolean {
+    if (key !== undefined) return !sameValue(this.$attributes[key], this.$original[key])
+    return Object.keys(this.getDirty()).length > 0
+  }
+
+  /** The attributes changed since the last sync (the Laravel `getDirty`). */
+  getDirty(): Row {
+    const dirty: Row = {}
+    for (const [key, value] of Object.entries(this.$attributes)) {
+      if (!sameValue(value, this.$original[key])) dirty[key] = value
+    }
+    return dirty
+  }
+
+  // --- Query entry points --------------------------------------------------
+
+  /** The relationship-layer query builder over the {@link DataSource} (unchanged behaviour). */
+  static query<M extends Model>(
+    this: (new (attributes?: Row) => M) & { table: string; dataSource: DataSource },
+  ): QueryBuilder<M> {
+    return new QueryBuilder<M>(this as unknown as ModelStatic<M>, this.dataSource)
+  }
+
+  /** The active-record builder over the {@link Connection} — hydrates models (the Laravel `newQuery`). */
+  static newQuery<M extends Model>(this: ModelStatic<M>): EloquentBuilder<M> {
+    return new EloquentBuilder<M>(this, requireConnection(this).table(this.table))
+  }
+
+  /** Start a constrained active-record query (the Laravel `Model::where`). */
+  static where<M extends Model>(
+    this: ModelStatic<M>,
+    column: string,
+    operatorOrValue?: unknown,
+    value?: unknown,
+  ): EloquentBuilder<M> {
+    const builder = this.newQuery()
+    // biome-ignore lint/suspicious/noExplicitAny: forward the where overload verbatim to the builder.
+    return builder.where(column, operatorOrValue as any, value as any)
+  }
+
+  /** Begin a query with a named local scope applied (the Laravel `Model::scopeFoo`). */
+  static scope<M extends Model>(
+    this: ModelStatic<M>,
+    name: string,
+    ...args: unknown[]
+  ): EloquentBuilder<M> {
+    return this.newQuery().scope(name, ...args)
+  }
+
+  /** Begin a query that includes soft-deleted rows (the Laravel `withTrashed`). */
+  static withTrashed<M extends Model>(this: ModelStatic<M>): EloquentBuilder<M> {
+    return this.newQuery().withTrashed()
+  }
+
+  /** Begin a query restricted to soft-deleted rows (the Laravel `onlyTrashed`). */
+  static onlyTrashed<M extends Model>(this: ModelStatic<M>): EloquentBuilder<M> {
+    return this.newQuery().onlyTrashed()
+  }
+
+  // --- Active-record finders -----------------------------------------------
+
+  /** All rows as hydrated models (the Laravel `Model::all`). */
+  static async all<M extends Model>(this: ModelStatic<M>): Promise<M[]> {
+    return this.newQuery().get()
+  }
+
+  /** The first row as a hydrated model, or `null` (the Laravel `Model::first`). */
+  static async first<M extends Model>(this: ModelStatic<M>): Promise<M | null> {
+    return this.newQuery().first()
+  }
+
+  /** Find a model by primary key, or `null` (the Laravel `Model::find`). */
+  static async find<M extends Model>(this: ModelStatic<M>, id: unknown): Promise<M | null> {
+    return this.newQuery()
+      .where(this.primaryKey, id as never)
+      .first()
+  }
+
+  /** Find a model by primary key or throw {@link ModelNotFoundError} (the Laravel `findOrFail`). */
+  static async findOrFail<M extends Model>(this: ModelStatic<M>, id: unknown): Promise<M> {
+    const model = await this.find(id)
+    if (model === null) throw new ModelNotFoundError(this.name, id)
+    return model
+  }
+
+  /** Create, fill, and persist a new model in one call (the Laravel `Model::create`). */
+  static async create<M extends Model>(this: ModelStatic<M>, attributes: Row): Promise<M> {
+    const model = new this()
+    model.fill(attributes)
+    await model.save()
+    return model
+  }
+
+  // --- Persistence ---------------------------------------------------------
+
+  /**
+   * Persist the model: INSERT when it does not yet exist, otherwise UPDATE only the dirty columns
+   * by primary key. Maintains timestamps and resyncs the clean baseline (the Laravel `save`).
+   */
+  async save(): Promise<this> {
+    const klass = this.constructor as ModelStatic
+    const connection = requireConnection(klass)
+
+    if (this.$exists) {
+      await this.performUpdate(klass, connection)
+    } else {
+      await this.performInsert(klass, connection)
+    }
+    this.syncOriginal()
+    return this
+  }
+
+  private async performInsert(klass: ModelStatic, connection: Connection): Promise<void> {
+    if (klass.timestamps) {
+      const now = klass.now().toISOString()
+      if (this.$attributes[klass.createdAtColumn] === undefined) {
+        this.$attributes[klass.createdAtColumn] = now
+      }
+      if (this.$attributes[klass.updatedAtColumn] === undefined) {
+        this.$attributes[klass.updatedAtColumn] = now
+      }
+    }
+
+    const table = connection.table(klass.table)
+    const id = await table.insertGetId({ ...this.$attributes })
+    // Adopt the auto-increment id only when the key was not explicitly set.
+    if (this.$attributes[klass.primaryKey] === undefined) {
+      this.$attributes[klass.primaryKey] = typeof id === 'bigint' ? Number(id) : id
+    }
+    this.$exists = true
+  }
+
+  private async performUpdate(klass: ModelStatic, connection: Connection): Promise<void> {
+    if (klass.timestamps && this.isDirty()) {
+      this.$attributes[klass.updatedAtColumn] = klass.now().toISOString()
+    }
+    const dirty = this.getDirty()
+    if (Object.keys(dirty).length === 0) return
+    await connection
+      .table(klass.table)
+      .where(klass.primaryKey, '=', this.getKey() as never)
+      .update({ ...dirty })
+  }
+
+  /** Fill the model from `attributes` and persist it (the Laravel `update`). */
+  async update(attributes: Row): Promise<this> {
+    this.fill(attributes)
+    return this.save()
+  }
+
+  /**
+   * Delete the model: a soft delete (UPDATE `deleted_at`) when `softDeletes` is on, otherwise a
+   * hard DELETE by primary key (the Laravel `delete`).
+   */
+  async delete(): Promise<boolean> {
+    const klass = this.constructor as ModelStatic
+    const connection = requireConnection(klass)
+    if (!this.$exists) return false
+
+    if (klass.softDeletes) {
+      const now = klass.now().toISOString()
+      this.$attributes[klass.deletedAtColumn] = now
+      await connection
+        .table(klass.table)
+        .where(klass.primaryKey, '=', this.getKey() as never)
+        .update({ [klass.deletedAtColumn]: now })
+      this.syncOriginal()
+      return true
+    }
+
+    const affected = await connection
+      .table(klass.table)
+      .where(klass.primaryKey, '=', this.getKey() as never)
+      .delete()
+    this.$exists = false
+    return affected > 0
+  }
+
+  /** Force a hard DELETE even when soft deletes are enabled (the Laravel `forceDelete`). */
+  async forceDelete(): Promise<boolean> {
+    const klass = this.constructor as ModelStatic
+    const connection = requireConnection(klass)
+    if (!this.$exists) return false
+    const affected = await connection
+      .table(klass.table)
+      .where(klass.primaryKey, '=', this.getKey() as never)
+      .delete()
+    this.$exists = false
+    return affected > 0
+  }
+
+  // --- Soft deletes --------------------------------------------------------
+
+  /** Whether this model has been soft-deleted (the Laravel `trashed`). */
+  trashed(): boolean {
+    const klass = this.constructor as ModelStatic
+    if (!klass.softDeletes) return false
+    const value = this.$attributes[klass.deletedAtColumn]
+    return value !== null && value !== undefined
+  }
+
+  /** Restore a soft-deleted model by clearing `deleted_at` (the Laravel `restore`). */
+  async restore(): Promise<this> {
+    const klass = this.constructor as ModelStatic
+    if (!klass.softDeletes) return this
+    const connection = requireConnection(klass)
+    this.$attributes[klass.deletedAtColumn] = null
+    await connection
+      .table(klass.table)
+      .where(klass.primaryKey, '=', this.getKey() as never)
+      .update({ [klass.deletedAtColumn]: null })
+    this.syncOriginal()
+    return this
+  }
+
+  // --- Reloading -----------------------------------------------------------
+
+  /** A fresh copy of this model reloaded from the database (the Laravel `fresh`). */
+  async fresh(): Promise<this | null> {
+    const klass = this.constructor as ModelStatic
+    if (!this.$exists) return null
+    const builder = klass.newQuery().withTrashed()
+    const fresh = await builder.where(klass.primaryKey, this.getKey() as never).first()
+    return fresh as this | null
+  }
+
+  /** Reload this model's attributes in place from the database (the Laravel `refresh`). */
+  async refresh(): Promise<this> {
+    const fresh = await this.fresh()
+    if (fresh === null) return this
+    this.setRawAttributes({ ...fresh.$attributes }, true)
+    this.$relations.clear()
+    return this
+  }
+
+  // --- Relation definitions (called inside `static relations` factories) ---
+
+  hasMany(related: ModelStatic, foreignKey: string, localKey = 'id'): HasMany {
+    return new HasMany(this, related, foreignKey, localKey)
+  }
+
+  hasOne(related: ModelStatic, foreignKey: string, localKey = 'id'): HasOne {
+    return new HasOne(this, related, foreignKey, localKey)
+  }
+
+  belongsTo(related: ModelStatic, foreignKey: string, ownerKey = 'id'): BelongsTo {
+    return new BelongsTo(this, related, foreignKey, ownerKey)
+  }
+
+  // --- Relation access -----------------------------------------------------
+
+  /** A constrained query for this model's relation — `user.related('posts').where(...).get()`. */
+  related(name: string): QueryBuilder<Model> {
+    return resolveRelation(this, name).toQuery()
+  }
+
+  /** Lazy-eager load: fetch the named relation(s) onto this model (batched). */
+  async load(...names: string[]): Promise<this> {
+    await eagerLoad([this], names)
+    return this
+  }
+
+  getRelation<T = unknown>(name: string): T {
+    if (!this.$relations.has(name)) {
+      throw new RelationNotLoadedError(name, (this.constructor as ModelStatic).name)
+    }
+    return this.$relations.get(name) as T
+  }
+
+  setRelation(name: string, value: unknown): this {
+    this.$relations.set(name, value)
+    return this
+  }
+
+  relationLoaded(name: string): boolean {
+    return this.$relations.has(name)
+  }
+
+  // --- Serialization -------------------------------------------------------
+
+  /**
+   * Cast-applied attributes, honouring `hidden`/`visible` and `appends`, plus any *loaded*
+   * relations (the Laravel `attributesToArray` + relations). With no casts/hidden/visible/appends
+   * this returns the raw attribute bag, matching the relationship prototype.
+   */
+  toJSON(): Row {
+    const out: Row = {}
+    const klass = this.constructor as ModelStatic
+    const hasCasts = Object.keys(klass.casts).length > 0
+
+    for (const key of Object.keys(this.$attributes)) {
+      if (!this.isVisible(key, klass)) continue
+      out[key] = hasCasts ? this.serializeValue(this.getAttribute(key)) : this.$attributes[key]
+    }
+
+    for (const name of klass.appends) {
+      if (!this.isVisible(name, klass)) continue
+      out[name] = this.serializeValue(this.getAttribute(name))
+    }
+
+    for (const [name, value] of this.$relations) {
+      out[name] = serializeRelation(value)
+    }
+    return out
+  }
+
+  /** Alias for {@link toJSON} (the Laravel `toArray`). */
+  toObject(): Row {
+    return this.toJSON()
+  }
+
+  /** Whether a key survives the `hidden`/`visible` filters (visible wins, the Laravel rule). */
+  private isVisible(key: string, klass: ModelStatic): boolean {
+    if (klass.visible.length > 0) return klass.visible.includes(key)
+    if (klass.hidden.length > 0) return !klass.hidden.includes(key)
+    return true
+  }
+
+  /** Serialize cast values for JSON (Dates → ISO strings); pass everything else through. */
+  private serializeValue(value: unknown): unknown {
+    if (value instanceof Date) return value.toISOString()
+    return value
+  }
+
+  /**
+   * Install, once per model class, a getter for each declared relation name so `user.posts`
+   * returns the loaded value (or throws via {@link getRelation}). The bare name is reserved for
+   * loaded data; the relation *definition* lives in `static relations`.
+   */
+  private static bootRelationAccessors(klass: ModelStatic): void {
+    if (booted.has(klass)) return
+    booted.add(klass)
+    for (const name of Object.keys(klass.relations)) {
+      if (Object.getOwnPropertyDescriptor(klass.prototype, name)) continue
+      Object.defineProperty(klass.prototype, name, {
+        configurable: true,
+        get(this: Model) {
+          return this.getRelation(name)
+        },
+      })
+    }
+  }
+}
+
+/** Resolve a relation instance for `model` by name (throws if undefined). */
+export function resolveRelation(model: Model, name: string): Relation {
+  const klass = model.constructor as ModelStatic
+  const factory = klass.relations[name]
+  if (!factory) {
+    throw new Error(`Relation [${name}] is not defined on [${klass.name}].`)
+  }
+  return factory(model)
+}
+
+/** Resolve the model's connection or throw a clear, actionable error. */
+function requireConnection(klass: ModelStatic): Connection {
+  if (!klass.connection) {
+    throw new Error(
+      `Model [${klass.name}] has no connection. Set \`static connection\` to a @mason/database Connection before using CRUD.`,
+    )
+  }
+  return klass.connection
+}
+
+function serializeRelation(value: unknown): unknown {
+  if (value === null || value === undefined) return value
+  if (value instanceof Model) return value.toJSON()
+  if (Array.isArray(value)) return value.map(serializeRelation)
+  return value
+}
+
+/** Map an attribute name to its accessor method: `full_name` → `getFullNameAttribute`. */
+function accessorName(key: string): string {
+  const studly = key
+    .split(/[_\s-]+/)
+    .map((part) => (part ? part.charAt(0).toUpperCase() + part.slice(1) : ''))
+    .join('')
+  return `get${studly}Attribute`
+}
+
+/** Dirty-comparison: identical primitives, or structurally-equal JSON-serialisable values. */
+function sameValue(a: unknown, b: unknown): boolean {
+  if (a === b) return true
+  if (a instanceof Date && b instanceof Date) return a.getTime() === b.getTime()
+  if (typeof a === 'object' && a !== null && typeof b === 'object' && b !== null) {
+    return JSON.stringify(a) === JSON.stringify(b)
+  }
+  return false
+}
+
+export type { Cast, CastType }

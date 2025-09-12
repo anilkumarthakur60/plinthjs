@@ -1,0 +1,160 @@
+import { describe, expect, it, vi } from 'vitest'
+import { Repository } from './repository'
+import { ArrayStore } from './store'
+
+/** A controllable fake clock so expiry is deterministic. `at` is mutated by tests. */
+function fakeClock(start = 1_000_000): { now: () => number; at: number } {
+  const clock = { at: start, now: () => clock.at }
+  return clock
+}
+
+/** A repository over a fresh array store sharing one injected clock. */
+function makeRepo(now?: () => number): Repository {
+  const store = new ArrayStore(now !== undefined ? { now } : {})
+  return new Repository(store, now !== undefined ? { now } : {})
+}
+
+describe('Repository', () => {
+  describe('store forwarding', () => {
+    it('put/get round-trips', async () => {
+      const repo = makeRepo()
+      expect(await repo.put('k', 'v')).toBe(true)
+      expect(await repo.get('k')).toBe('v')
+    })
+
+    it('get returns null on a miss', async () => {
+      const repo = makeRepo()
+      expect(await repo.get('missing')).toBeNull()
+    })
+
+    it('add only writes when absent', async () => {
+      const repo = makeRepo()
+      expect(await repo.add('k', 1)).toBe(true)
+      expect(await repo.add('k', 2)).toBe(false)
+      expect(await repo.get('k')).toBe(1)
+    })
+
+    it('forever survives a large clock advance', async () => {
+      const clock = fakeClock()
+      const repo = makeRepo(clock.now)
+      await repo.forever('k', 'v')
+      clock.at += 10 ** 12
+      expect(await repo.get('k')).toBe('v')
+    })
+
+    it('forget and flush clear values', async () => {
+      const repo = makeRepo()
+      await repo.put('a', 1)
+      await repo.put('b', 2)
+      expect(await repo.forget('a')).toBe(true)
+      expect(await repo.has('a')).toBe(false)
+      await repo.flush()
+      expect(await repo.has('b')).toBe(false)
+    })
+
+    it('has reflects presence', async () => {
+      const repo = makeRepo()
+      expect(await repo.has('k')).toBe(false)
+      await repo.put('k', 1)
+      expect(await repo.has('k')).toBe(true)
+    })
+
+    it('increment and decrement forward to the store', async () => {
+      const repo = makeRepo()
+      expect(await repo.increment('n', 3)).toBe(3)
+      expect(await repo.decrement('n')).toBe(2)
+    })
+
+    it('put honours TTL through the repository (injected clock)', async () => {
+      const clock = fakeClock()
+      const repo = makeRepo(clock.now)
+      await repo.put('k', 'v', 10)
+      clock.at += 10_000
+      expect(await repo.get('k')).toBeNull()
+    })
+  })
+
+  describe('remember', () => {
+    it('computes on a miss then caches (callback runs once)', async () => {
+      const repo = makeRepo()
+      const callback = vi.fn(async () => 'computed')
+      expect(await repo.remember('k', 60, callback)).toBe('computed')
+      expect(await repo.remember('k', 60, callback)).toBe('computed')
+      expect(callback).toHaveBeenCalledTimes(1)
+    })
+
+    it('returns the cached value without invoking the callback on a hit', async () => {
+      const repo = makeRepo()
+      await repo.put('k', 'pre-existing', 60)
+      const callback = vi.fn(async () => 'computed')
+      expect(await repo.remember('k', 60, callback)).toBe('pre-existing')
+      expect(callback).not.toHaveBeenCalled()
+    })
+
+    it('recomputes after the cached entry expires (injected clock)', async () => {
+      const clock = fakeClock()
+      const repo = makeRepo(clock.now)
+      let calls = 0
+      const callback = async () => {
+        calls += 1
+        return `value-${calls}`
+      }
+      expect(await repo.remember('k', 30, callback)).toBe('value-1')
+      clock.at += 29_999
+      expect(await repo.remember('k', 30, callback)).toBe('value-1') // still cached
+      clock.at += 1 // entry now expired
+      expect(await repo.remember('k', 30, callback)).toBe('value-2')
+      expect(calls).toBe(2)
+    })
+
+    it('supports a synchronous callback', async () => {
+      const repo = makeRepo()
+      expect(await repo.remember('k', 60, () => 'sync')).toBe('sync')
+    })
+
+    it('caches falsy values so the callback is not re-run', async () => {
+      const repo = makeRepo()
+      const callback = vi.fn(async () => 0)
+      expect(await repo.remember('k', 60, callback)).toBe(0)
+      expect(await repo.remember('k', 60, callback)).toBe(0)
+      expect(callback).toHaveBeenCalledTimes(1)
+    })
+  })
+
+  describe('rememberForever', () => {
+    it('computes once then caches for an unbounded time (injected clock)', async () => {
+      const clock = fakeClock()
+      const repo = makeRepo(clock.now)
+      const callback = vi.fn(async () => 'forever')
+      expect(await repo.rememberForever('k', callback)).toBe('forever')
+      clock.at += 10 ** 12
+      expect(await repo.rememberForever('k', callback)).toBe('forever')
+      expect(callback).toHaveBeenCalledTimes(1)
+    })
+  })
+
+  describe('pull', () => {
+    it('returns the value and removes the key', async () => {
+      const repo = makeRepo()
+      await repo.put('k', 'v')
+      expect(await repo.pull('k')).toBe('v')
+      expect(await repo.has('k')).toBe(false)
+    })
+
+    it('returns null for a missing key', async () => {
+      const repo = makeRepo()
+      expect(await repo.pull('missing')).toBeNull()
+    })
+  })
+
+  it('lock returns a Lock bound to the same store', async () => {
+    const store = new ArrayStore()
+    const repo = new Repository(store)
+    const lock = repo.lock('jobs')
+    expect(await lock.acquire()).toBe(true)
+    // The lock key now occupies the shared store, so a second lock cannot acquire.
+    expect(await repo.lock('jobs').acquire()).toBe(false)
+    await lock.release()
+    expect(await repo.lock('jobs').acquire()).toBe(true)
+  })
+})

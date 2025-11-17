@@ -1,0 +1,248 @@
+/**
+ * The session itself — the Laravel `Illuminate\Session\Store` equivalent. A {@link Session} wraps a
+ * session id and an attribute bag, exposing the familiar `get`/`put`/`pull`/`flash` API. Flash data
+ * uses Laravel's `_flash.old` / `_flash.new` convention: keys flashed this request live under
+ * `new` and are promoted to `old` (then cleared) by {@link Session.ageFlashData} on the next load,
+ * giving the "available this request and the next" lifetime. CSRF tokens are lazily minted via the
+ * injected {@link generateToken}. The session never reads the clock itself — persistence/timing is
+ * the {@link import('./manager').SessionManager}'s concern.
+ */
+
+import { generateToken } from './csrf'
+
+/** Internal key holding the flash bookkeeping (`{ old: string[]; new: string[] }`). */
+const FLASH_KEY = '_flash'
+/** Internal key holding the lazily generated CSRF token. */
+const TOKEN_KEY = '_token'
+/** Internal key holding the previous URL recorded for redirect-back. */
+const PREVIOUS_URL_KEY = '_previous'
+
+/** Shape of the flash bookkeeping stored under {@link FLASH_KEY}. */
+interface FlashBag {
+  /** Keys flashed on a prior request, still visible this request, cleared on the next age. */
+  old: string[]
+  /** Keys flashed this request; promoted to {@link FlashBag.old} on the next {@link Session.ageFlashData}. */
+  new: string[]
+}
+
+/**
+ * `Session` — the `Illuminate\Session\Store` equivalent. Holds the session id and attribute bag and
+ * exposes attribute access, flash data, CSRF token management, and id rotation. Construct it with an
+ * id and an initial bag (typically from a {@link import('./store').SessionStore}); a manager calls
+ * {@link Session.ageFlashData} right after loading so flash lifetimes advance exactly once per
+ * request.
+ */
+export class Session {
+  /**
+   * @param id         The session id (an opaque token; the manager mints it from `node:crypto`).
+   * @param attributes The initial attribute bag, defaulting to empty for a brand-new session.
+   */
+  constructor(
+    private id: string,
+    private attributes: Record<string, unknown> = {},
+  ) {}
+
+  /** The current session id. The `getId` equivalent. */
+  getId(): string {
+    return this.id
+  }
+
+  /** Replace the session id without touching the bag. The `setId` equivalent. */
+  setId(id: string): void {
+    this.id = id
+  }
+
+  /** Every attribute in the bag (including the internal `_flash`/`_token` keys). The `all` equivalent. */
+  all(): Record<string, unknown> {
+    return { ...this.attributes }
+  }
+
+  /** Fetch an attribute, returning `fallback` (default `null`) when it is absent. The `get` equivalent. */
+  get<T = unknown>(key: string, fallback: T | null = null): T | null {
+    if (Object.hasOwn(this.attributes, key)) return this.attributes[key] as T
+    return fallback
+  }
+
+  /** Store an attribute. The `put` equivalent. */
+  put(key: string, value: unknown): void {
+    this.attributes[key] = value
+  }
+
+  /** Whether the bag holds the key with a non-`null`/non-`undefined` value. The `has` equivalent. */
+  has(key: string): boolean {
+    return Object.hasOwn(this.attributes, key) && this.attributes[key] != null
+  }
+
+  /** Whether the bag contains the key at all, regardless of value. The `exists` equivalent. */
+  exists(key: string): boolean {
+    return Object.hasOwn(this.attributes, key)
+  }
+
+  /** Remove an attribute. The `forget` equivalent. */
+  forget(key: string): void {
+    delete this.attributes[key]
+  }
+
+  /** Remove every attribute, including flash and token bookkeeping. The `flush` equivalent. */
+  flush(): void {
+    this.attributes = {}
+  }
+
+  /** Fetch then remove an attribute, returning `fallback` when absent. The `pull` equivalent. */
+  pull<T = unknown>(key: string, fallback: T | null = null): T | null {
+    const value = this.get<T>(key, fallback)
+    this.forget(key)
+    return value
+  }
+
+  /** Add `amount` (default 1) to a numeric attribute, seeding `0` when absent. The `increment` equivalent. */
+  increment(key: string, amount = 1): number {
+    const current = this.get<unknown>(key)
+    const base = typeof current === 'number' ? current : 0
+    const next = base + amount
+    this.put(key, next)
+    return next
+  }
+
+  /** Subtract `amount` (default 1) from a numeric attribute. The `decrement` equivalent. */
+  decrement(key: string, amount = 1): number {
+    return this.increment(key, -amount)
+  }
+
+  // --- Flash data -----------------------------------------------------------
+
+  /**
+   * Flash a value for this request and the next — the `flash` equivalent. The value is stored as a
+   * normal attribute and its key is registered in `_flash.new`, so it survives one
+   * {@link Session.ageFlashData} (the next request) before being swept away by the one after.
+   */
+  flash(key: string, value: unknown): void {
+    this.put(key, value)
+    const flash = this.flashBag()
+    flash.new = addUnique(flash.new, key)
+    // A key being freshly flashed should not also be aged out as "old" this request.
+    flash.old = flash.old.filter((k) => k !== key)
+    this.put(FLASH_KEY, flash)
+  }
+
+  /**
+   * Flash a value for the current request only — the `now` equivalent. The value is set but its key
+   * is registered in `_flash.old`, so the very next {@link Session.ageFlashData} clears it.
+   */
+  now(key: string, value: unknown): void {
+    this.put(key, value)
+    const flash = this.flashBag()
+    flash.old = addUnique(flash.old, key)
+    this.put(FLASH_KEY, flash)
+  }
+
+  /** Re-flash all currently-old flash data for one more request — the `reflash` equivalent. */
+  reflash(): void {
+    const flash = this.flashBag()
+    flash.new = mergeUnique(flash.new, flash.old)
+    flash.old = []
+    this.put(FLASH_KEY, flash)
+  }
+
+  /** Re-flash the given currently-old keys for one more request — the `keep` equivalent. */
+  keep(keys: string[]): void {
+    const flash = this.flashBag()
+    flash.new = mergeUnique(flash.new, keys)
+    flash.old = flash.old.filter((k) => !keys.includes(k))
+    this.put(FLASH_KEY, flash)
+  }
+
+  /**
+   * Advance the flash lifetime by one request — the `ageFlashData` equivalent. Removes every value
+   * whose key is still in `_flash.old` (it has now lived its two requests), then promotes
+   * `_flash.new` into `_flash.old` and empties `new`. A manager calls this once right after loading
+   * a session so flash data flows new -> old -> gone across exactly two requests.
+   */
+  ageFlashData(): void {
+    const flash = this.flashBag()
+    for (const key of flash.old) {
+      if (!flash.new.includes(key)) this.forget(key)
+    }
+    flash.old = [...flash.new]
+    flash.new = []
+    this.put(FLASH_KEY, flash)
+  }
+
+  // --- CSRF token -----------------------------------------------------------
+
+  /** The CSRF token, minting and storing one lazily on first access. The `token` equivalent. */
+  token(): string {
+    if (typeof this.attributes[TOKEN_KEY] !== 'string') this.regenerateToken()
+    return this.attributes[TOKEN_KEY] as string
+  }
+
+  /** Mint and store a fresh CSRF token. The `regenerateToken` equivalent. */
+  regenerateToken(): void {
+    this.put(TOKEN_KEY, generateToken())
+  }
+
+  // --- Id rotation ----------------------------------------------------------
+
+  /**
+   * Assign a fresh id (provided so the manager controls entropy) while keeping the bag intact, then
+   * mint a new CSRF token — the `regenerate` equivalent used to thwart session fixation on login.
+   */
+  regenerate(newId: string): void {
+    this.setId(newId)
+    this.regenerateToken()
+  }
+
+  /**
+   * Assign a fresh id and discard every attribute — the `invalidate` equivalent used on logout. A
+   * fresh CSRF token is minted lazily on the next {@link Session.token} call.
+   */
+  invalidate(newId: string): void {
+    this.flush()
+    this.setId(newId)
+  }
+
+  // --- Previous URL ---------------------------------------------------------
+
+  /** The previously visited URL recorded for redirect-back, or `null`. The `previousUrl` equivalent. */
+  previousUrl(): string | null {
+    return this.get<string>(PREVIOUS_URL_KEY)
+  }
+
+  /** Record the previously visited URL for redirect-back. The `setPreviousUrl` equivalent. */
+  setPreviousUrl(url: string): void {
+    this.put(PREVIOUS_URL_KEY, url)
+  }
+
+  /** Read the flash bookkeeping, repairing/initialising it when missing or malformed. */
+  private flashBag(): FlashBag {
+    const raw = this.attributes[FLASH_KEY]
+    if (isFlashBag(raw)) return { old: [...raw.old], new: [...raw.new] }
+    return { old: [], new: [] }
+  }
+}
+
+/** Append `key` to `list` only when absent, returning a new array. */
+function addUnique(list: string[], key: string): string[] {
+  return list.includes(key) ? list : [...list, key]
+}
+
+/** Union of two key lists with order preserved and duplicates dropped. */
+function mergeUnique(base: string[], extra: string[]): string[] {
+  const out = [...base]
+  for (const key of extra) {
+    if (!out.includes(key)) out.push(key)
+  }
+  return out
+}
+
+/** Narrow an unknown attribute to a well-formed {@link FlashBag}. */
+function isFlashBag(value: unknown): value is FlashBag {
+  if (typeof value !== 'object' || value === null) return false
+  const bag = value as Record<string, unknown>
+  return (
+    Array.isArray(bag.old) &&
+    Array.isArray(bag.new) &&
+    bag.old.every((k) => typeof k === 'string') &&
+    bag.new.every((k) => typeof k === 'string')
+  )
+}

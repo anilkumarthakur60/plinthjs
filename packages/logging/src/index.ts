@@ -1,0 +1,76 @@
+/**
+ * @mason/logging — the Laravel `Illuminate\Log` equivalent.
+ *
+ * A PSR-3 {@link LogLevel} ladder with a numeric severity map, a {@link Handler} contract with the
+ * in-memory {@link ArrayHandler} (the test double) and {@link ConsoleHandler} (writes formatted
+ * lines through an injected sink), the per-channel {@link Logger} with all eight level methods plus
+ * `withContext`, and the {@link LogManager} that resolves named channels and `stack`s them.
+ *
+ * Everything that observes time takes an injected `now` clock, so record timestamps are
+ * deterministic in tests — nothing here reads the wall clock or `console` by surprise.
+ */
+
+import { ArrayHandler, ConsoleHandler, type ConsoleHandlerOptions } from './handler'
+import { Logger, type LoggerOptions } from './logger'
+
+/** The Mason version this build of `logging` ships with. */
+export const VERSION = '0.1.0'
+
+/**
+ * Convenience: a {@link Logger} on `channel` whose sole handler is an {@link ArrayHandler}, returned
+ * alongside that handler so tests can assert on its `records`. The quick-start for in-memory logging.
+ */
+export function arrayLogger(
+  channel = 'array',
+  options: LoggerOptions = {},
+): { logger: Logger; handler: ArrayHandler } {
+  const handler = new ArrayHandler()
+  const logger = new Logger(channel, [handler], options)
+  return { logger, handler }
+}
+
+/**
+ * Convenience: a {@link Logger} on `channel` that writes formatted lines through the given sink (or
+ * `console.log`). The `Log::channel('single')`-to-stdout quick-start.
+ */
+export function consoleLogger(
+  channel = 'console',
+  options: LoggerOptions & ConsoleHandlerOptions = {},
+): Logger {
+  const handlerOptions: ConsoleHandlerOptions = {
+    ...(options.sink !== undefined ? { sink: options.sink } : {}),
+    ...(options.formatter !== undefined ? { formatter: options.formatter } : {}),
+  }
+  const loggerOptions: LoggerOptions = {
+    ...(options.now !== undefined ? { now: options.now } : {}),
+    ...(options.context !== undefined ? { context: options.context } : {}),
+  }
+  return new Logger(channel, [new ConsoleHandler('debug', handlerOptions)], loggerOptions)
+}
+
+export {
+  AbstractHandler,
+  ArrayHandler,
+  ConsoleHandler,
+  type ConsoleHandlerOptions,
+  type Formatter,
+  type Handler,
+  LineFormatter,
+  type LogContext,
+  type LogRecord,
+  type Sink,
+} from './handler'
+export {
+  isLogLevel,
+  LEVEL_SEVERITY,
+  LOG_LEVELS,
+  type LogLevel,
+  meetsThreshold,
+  severityOf,
+} from './level'
+export { type Clock, Logger, type LoggerOptions } from './logger'
+export {
+  type ChannelFactory,
+  LogManager,
+  type LogManagerOptions,
+} from './manager'

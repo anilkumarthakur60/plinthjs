@@ -1,0 +1,83 @@
+import { describe, expect, it } from 'vitest'
+import { MemoryDisk } from './disk'
+import { createFilesystemManager, FilesystemManager } from './manager'
+
+describe('FilesystemManager', () => {
+  it('resolves the default disk when no name is given', () => {
+    const local = new MemoryDisk()
+    const manager = new FilesystemManager({ default: 'local', disks: { local } })
+    expect(manager.getDefaultName()).toBe('local')
+    expect(manager.disk()).toBe(local)
+    expect(manager.disk()).toBe(manager.disk('local'))
+  })
+
+  it('falls back to a "local" default name when none is configured', () => {
+    const manager = new FilesystemManager({ disks: { local: new MemoryDisk() } })
+    expect(manager.getDefaultName()).toBe('local')
+    expect(manager.disk()).toBeDefined()
+  })
+
+  it('resolves named disks distinctly', () => {
+    const a = new MemoryDisk()
+    const b = new MemoryDisk()
+    const manager = new FilesystemManager({ default: 'a', disks: { a, b } })
+    expect(manager.disk('a')).toBe(a)
+    expect(manager.disk('b')).toBe(b)
+    expect(manager.disk('a')).not.toBe(manager.disk('b'))
+  })
+
+  it('isolates separate disks', async () => {
+    const a = new MemoryDisk()
+    const b = new MemoryDisk()
+    const manager = new FilesystemManager({ default: 'a', disks: { a, b } })
+    await manager.disk('a').put('only-on-a.txt', 'x')
+    expect(await manager.disk('a').exists('only-on-a.txt')).toBe(true)
+    expect(await manager.disk('b').exists('only-on-a.txt')).toBe(false)
+  })
+
+  it('addDisk registers a disk resolvable later and returns this', () => {
+    const manager = new FilesystemManager()
+    const late = new MemoryDisk()
+    expect(manager.addDisk('late', late)).toBe(manager)
+    expect(manager.disk('late')).toBe(late)
+  })
+
+  it('setDefault changes which disk resolves by default and returns this', () => {
+    const a = new MemoryDisk()
+    const b = new MemoryDisk()
+    const manager = new FilesystemManager({ default: 'a', disks: { a, b } })
+    expect(manager.setDefault('b')).toBe(manager)
+    expect(manager.getDefaultName()).toBe('b')
+    expect(manager.disk()).toBe(b)
+  })
+
+  it('throws a clear error for an unknown disk name', () => {
+    const manager = new FilesystemManager({ disks: { a: new MemoryDisk() } })
+    expect(() => manager.disk('missing')).toThrow(/\[missing\] is not configured/)
+  })
+
+  it('lists known disks in the error message', () => {
+    const manager = new FilesystemManager({ disks: { a: new MemoryDisk(), b: new MemoryDisk() } })
+    expect(() => manager.disk('missing')).toThrow(/Known disks: a, b/)
+  })
+
+  it('reports (none) when no disks are registered', () => {
+    const manager = new FilesystemManager()
+    expect(() => manager.disk('missing')).toThrow(/Known disks: \(none\)/)
+  })
+})
+
+describe('createFilesystemManager', () => {
+  it('returns a configured FilesystemManager', () => {
+    const disk = new MemoryDisk()
+    const manager = createFilesystemManager({ default: 'x', disks: { x: disk } })
+    expect(manager).toBeInstanceOf(FilesystemManager)
+    expect(manager.getDefaultName()).toBe('x')
+    expect(manager.disk()).toBe(disk)
+  })
+
+  it('defaults its config to an empty object', () => {
+    const manager = createFilesystemManager()
+    expect(manager.getDefaultName()).toBe('local')
+  })
+})

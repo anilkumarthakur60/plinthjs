@@ -1,0 +1,20 @@
+/**
+ * @mason/rate-limiter — the Laravel `Illuminate\Cache\RateLimiter` equivalent.
+ *
+ * An in-memory {@link RateLimiter} keyed by string: `hit` increments attempts within a decay
+ * window, `tooManyAttempts`/`remaining` report lockout, and `attempt` runs work only while under
+ * the limit. Windows expire against an injected `now` clock, so resets are deterministic in tests —
+ * nothing here reads the wall clock by surprise. {@link Limit} carries named-limiter config
+ * (`Limit.perMinute`/`perHour`/`perDay`) registered through {@link RateLimiter.for}.
+ */
+
+/** The Mason version this build of `rate-limiter` ships with. */
+export const VERSION = '0.1.0'
+
+export { Limit } from './limit'
+export {
+  type Clock,
+  type LimiterResolver,
+  RateLimiter,
+  type RateLimiterOptions,
+} from './rate-limiter'

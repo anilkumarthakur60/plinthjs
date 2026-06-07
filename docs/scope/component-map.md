@@ -85,7 +85,7 @@
 | Accessors / mutators / casts (custom, value objects, encrypted, json, enum)                 | cast system (int/float/bool/string/json/array/object/date/datetime + custom Cast) + accessors; encrypted/enum later | Build      | orm          | 🚧     |
 | API Resources (resources, collections, conditional attrs, wrapping, pagination)             | Resource/transformer classes                                                                                        | Build      | orm          | —      |
 | Serialization (toArray/toJson, hidden/visible/appends, date format)                         | toJSON/toObject with hidden/visible/appends + casts + loaded relations                                              | Build      | orm          | 🚧     |
-| Factories (states, callbacks, relationships, sequences)                                     | Factory API + faker                                                                                                 | Build      | orm          | —      |
+| Factories (states, callbacks, relationships, sequences)                                     | `Factory` (count/state/sequence/make/create + registry); bring-your-own data, no Faker dep                          | Build      | orm          | 🚧     |
 
 > **`database` query layer shipped (`@mason/database` 0.1.0):** own `Connection` + `Grammar`
 > (SQL compiler) + fluent `QueryBuilder` over a `Driver` seam, first driver Node's built-in
@@ -112,7 +112,8 @@
 > dirty-tracking, global + local scopes, and serialization (hidden/visible/appends). `Model.query()`
 > stays the relationship builder; `Model.newQuery()` returns the new `EloquentBuilder` — the
 > relationship layer is untouched (16 original tests still green). Still to fill: model events/
-> observers, factories, API resources, `belongsToMany` + morphs.
+> observers, API resources, `belongsToMany` + morphs. **Factories shipped** (`Factory` +
+> `defineFactory`/`factoryFor` — count/state/sequence/make/create, 11 tests).
 
 ## Console, services & security
 

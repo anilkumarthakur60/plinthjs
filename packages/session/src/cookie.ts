@@ -39,7 +39,7 @@ export function parseCookies(header: string): Record<string, string> {
   if (header.length === 0) return out
   for (const part of header.split(';')) {
     const eq = part.indexOf('=')
-    if (eq < 0) continue
+    if (eq === -1) continue
     const name = part.slice(0, eq).trim()
     if (name.length === 0 || Object.hasOwn(out, name)) continue
     const rawValue = part.slice(eq + 1).trim()
@@ -87,7 +87,7 @@ export function sign(value: string, secret: string): string {
  */
 export function unsign(signed: string, secret: string): string | null {
   const sep = signed.indexOf(SIGNATURE_SEPARATOR)
-  if (sep < 0) return null
+  if (sep === -1) return null
   const tag = signed.slice(0, sep)
   const value = signed.slice(sep + 1)
   const expected = hmac(value, secret)

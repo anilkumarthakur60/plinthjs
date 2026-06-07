@@ -10,8 +10,11 @@
  * so flash lifetimes, garbage collection, and id rotation are deterministic in tests.
  */
 
-import { SessionManager, type SessionManagerOptions } from './manager'
-import { ArraySessionStore, type ArraySessionStoreOptions } from './store'
+import { SessionManager } from './manager'
+import { ArraySessionStore } from './store'
+
+import type { SessionManagerOptions } from './manager'
+import type { ArraySessionStoreOptions } from './store'
 
 /** The Mason version this build of `session` ships with. */
 export const VERSION = '0.1.0'
@@ -20,10 +23,11 @@ export const VERSION = '0.1.0'
  * Convenience: a {@link SessionManager} backed by a fresh {@link ArraySessionStore}, sharing one
  * injected clock across both. The quick-start equivalent of Laravel's array session driver.
  */
-export function arraySession(
-  options: ArraySessionStoreOptions & SessionManagerOptions = {},
-): { manager: SessionManager; store: ArraySessionStore } {
-  const store = new ArraySessionStore(options.now !== undefined ? { now: options.now } : {})
+export function arraySession(options: ArraySessionStoreOptions & SessionManagerOptions = {}): {
+  manager: SessionManager
+  store: ArraySessionStore
+} {
+  const store = new ArraySessionStore(options.now === undefined ? {} : { now: options.now })
   return { manager: new SessionManager(store, options), store }
 }
 

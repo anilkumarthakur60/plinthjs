@@ -80,6 +80,7 @@ export class Session {
 
   /** Remove an attribute. The `forget` equivalent. */
   forget(key: string): void {
+    // eslint-disable-next-line @typescript-eslint/no-dynamic-delete -- session attributes are a string-keyed record; key-based removal is the intended API
     delete this.attributes[key]
   }
 
@@ -97,7 +98,7 @@ export class Session {
 
   /** Add `amount` (default 1) to a numeric attribute, seeding `0` when absent. The `increment` equivalent. */
   increment(key: string, amount = 1): number {
-    const current = this.get<unknown>(key)
+    const current = this.get(key)
     const base = typeof current === 'number' ? current : 0
     const next = base + amount
     this.put(key, next)
@@ -240,9 +241,9 @@ function isFlashBag(value: unknown): value is FlashBag {
   if (typeof value !== 'object' || value === null) return false
   const bag = value as Record<string, unknown>
   return (
-    Array.isArray(bag.old) &&
-    Array.isArray(bag.new) &&
-    bag.old.every((k) => typeof k === 'string') &&
-    bag.new.every((k) => typeof k === 'string')
+    Array.isArray(bag['old']) &&
+    Array.isArray(bag['new']) &&
+    bag['old'].every((k) => typeof k === 'string') &&
+    bag['new'].every((k) => typeof k === 'string')
   )
 }

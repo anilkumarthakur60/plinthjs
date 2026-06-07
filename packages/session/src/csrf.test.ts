@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+
 import { generateToken, verifyToken } from './csrf'
 
 describe('generateToken', () => {
@@ -27,7 +28,7 @@ describe('verifyToken', () => {
   })
 
   it('returns true for equal but distinct string instances', () => {
-    expect(verifyToken('abc123', `${'abc'}123`)).toBe(true)
+    expect(verifyToken('abc123', `abc123`)).toBe(true)
   })
 
   it('returns false for two different tokens of equal length', () => {

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+
 import { ArraySessionStore } from './store'
 
 /** A controllable fake clock so garbage collection is deterministic. `at` is mutated by tests. */
@@ -23,7 +24,7 @@ describe('ArraySessionStore', () => {
     const store = new ArraySessionStore()
     await store.write('id', { count: 1 })
     const first = await store.read('id')
-    first!.count = 999
+    first!['count'] = 999
     expect(await store.read('id')).toEqual({ count: 1 })
   })
 

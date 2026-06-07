@@ -8,7 +8,9 @@
  */
 
 import { randomBytes } from 'node:crypto'
+
 import { Session } from './session'
+
 import type { Clock, SessionStore } from './store'
 
 /** Byte length of a generated session id — 20 bytes -> 40 hex characters, Laravel's id width. */
@@ -51,7 +53,7 @@ export class SessionManager {
    */
   async start(id?: string): Promise<Session> {
     const sessionId = id ?? this.generateId()
-    const data = id !== undefined ? await this.store.read(id) : null
+    const data = id === undefined ? null : await this.store.read(id)
     const session = new Session(sessionId, data ?? {})
     session.ageFlashData()
     return session

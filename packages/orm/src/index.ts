@@ -20,6 +20,7 @@ export {
   type Operator,
   type Row,
   type SelectQuery,
+  type Write,
 } from './data-source'
 export { EloquentBuilder, type GlobalScope, type LocalScope } from './eloquent'
 export {
@@ -45,9 +46,14 @@ export {
   BelongsTo,
   BelongsToMany,
   HasMany,
+  HasManyThrough,
   HasOne,
+  HasOneThrough,
   MorphMany,
   MorphOne,
+  MorphToMany,
   MorphTo,
   Relation,
+  type SyncResult,
+  type ToggleResult,
 } from './relations'

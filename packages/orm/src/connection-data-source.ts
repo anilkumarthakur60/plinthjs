@@ -11,6 +11,20 @@ export class ConnectionDataSource implements DataSource {
   constructor(private readonly connection: Connection) {}
 
   async select(query: SelectQuery): Promise<Row[]> {
+    return await this.constrain(query).get()
+  }
+
+  async insert(table: string, rows: Row[]): Promise<void> {
+    if (rows.length === 0) return
+    await this.connection.table(table).insert(rows)
+  }
+
+  async delete(query: SelectQuery): Promise<number> {
+    return await this.constrain(query).delete()
+  }
+
+  /** Apply a {@link SelectQuery}'s constraints to a fresh builder for `query.table`. */
+  private constrain(query: SelectQuery): ReturnType<Connection['table']> {
     let builder = this.connection.table(query.table)
     for (const constraint of query.constraints) {
       builder =
@@ -18,6 +32,6 @@ export class ConnectionDataSource implements DataSource {
           ? builder.where(constraint.column, constraint.op, constraint.value as Binding)
           : builder.whereIn(constraint.column, constraint.values as Binding[])
     }
-    return await builder.get()
+    return builder
   }
 }

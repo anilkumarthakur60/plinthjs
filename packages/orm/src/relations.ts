@@ -7,11 +7,27 @@
  * ORM; `hasOne` is included as the cheap single-result variant. `belongsToMany` (pivot) and the
  * morph relations follow in Tier 2.
  */
-import type { DataSource } from './data-source'
+import type { Constraint, DataSource, Row } from './data-source'
 import type { Model, ModelStatic } from './model'
 import type { QueryBuilder } from './query-builder'
 
+/** The result of {@link BelongsToMany.sync}: which ids were attached, detached, or left in place. */
+export interface SyncResult {
+  attached: unknown[]
+  detached: unknown[]
+  updated: unknown[]
+}
+
+/** The result of {@link BelongsToMany.toggle}: which ids were attached and which detached. */
+export interface ToggleResult {
+  attached: unknown[]
+  detached: unknown[]
+}
+
 export abstract class Relation {
+  /** The relation's property name, tagged by `resolveRelation` (used by mutation methods). */
+  name: string | undefined
+
   constructor(
     protected readonly parent: Model,
     readonly related: ModelStatic,
@@ -70,6 +86,40 @@ abstract class HasOneOrMany extends Relation {
   override eagerQuery(parents: Model[]): QueryBuilder<Model> {
     const keys = unique(parents.map((p) => p.getAttribute(this.localKey)))
     return this.related.query().whereIn(this.foreignKey, keys)
+  }
+
+  /** Point a child's foreign key at this parent's local key. */
+  protected setForeignKeyOn(child: Model): void {
+    child.setAttribute(this.foreignKey, this.parent.getAttribute(this.localKey))
+  }
+
+  /** Persist an existing child against this parent (sets the foreign key, then saves) — `save`. */
+  async save<C extends Model>(child: C): Promise<C> {
+    this.setForeignKeyOn(child)
+    await child.save()
+    return child
+  }
+
+  /** Persist many children against this parent (the Laravel `saveMany`). */
+  async saveMany<C extends Model>(children: C[]): Promise<C[]> {
+    for (const child of children) await this.save(child)
+    return children
+  }
+
+  /** Create, fill, and persist a new related model against this parent (the Laravel `create`). */
+  async create(attributes: Row): Promise<Model> {
+    const child = new this.related()
+    child.fill(attributes)
+    this.setForeignKeyOn(child)
+    await child.save()
+    return child
+  }
+
+  /** Create and persist many related models against this parent (the Laravel `createMany`). */
+  async createMany(records: Row[]): Promise<Model[]> {
+    const created: Model[] = []
+    for (const record of records) created.push(await this.create(record))
+    return created
   }
 
   /** Group fetched children by their foreign-key value. */
@@ -151,6 +201,20 @@ export class BelongsTo extends Relation {
   override async getResults(): Promise<Model | null> {
     return this.toQuery().first()
   }
+
+  /** Point the child at `owner`: copy its owner key into the foreign key (the Laravel `associate`). */
+  associate(owner: Model): Model {
+    this.parent.setAttribute(this.foreignKey, owner.getAttribute(this.ownerKey))
+    if (this.name !== undefined) this.parent.setRelation(this.name, owner)
+    return this.parent
+  }
+
+  /** Clear the association: null the foreign key on the child (the Laravel `dissociate`). */
+  dissociate(): Model {
+    this.parent.setAttribute(this.foreignKey, null)
+    if (this.name !== undefined) this.parent.setRelation(this.name, null)
+    return this.parent
+  }
 }
 
 /**
@@ -176,17 +240,33 @@ export class BelongsToMany extends Relation {
     )
   }
 
+  /** Extra pivot constraints applied to every read/delete (the morph-type filter); none by default. */
+  protected pivotConstraints(): Constraint[] {
+    return []
+  }
+
+  /** Extra columns written on every inserted pivot row (the morph type); none by default. */
+  protected pivotColumns(): Row {
+    return {}
+  }
+
+  /** Pivot constraints scoped to this single parent, plus any {@link pivotConstraints}. */
+  private ownerConstraints(): Constraint[] {
+    return [
+      {
+        kind: 'where',
+        column: this.foreignPivotKey,
+        op: '=',
+        value: this.parent.getAttribute(this.parentKey),
+      },
+      ...this.pivotConstraints(),
+    ]
+  }
+
   override async getResults(): Promise<Model[]> {
     const pivot = await this.dataSource().select({
       table: this.pivotTable,
-      constraints: [
-        {
-          kind: 'where',
-          column: this.foreignPivotKey,
-          op: '=',
-          value: this.parent.getAttribute(this.parentKey),
-        },
-      ],
+      constraints: this.ownerConstraints(),
     })
     const relatedIds = unique(pivot.map((row) => row[this.relatedPivotKey]))
     return this.related.query().whereIn(this.relatedKey, relatedIds).get()
@@ -196,7 +276,10 @@ export class BelongsToMany extends Relation {
     const parentKeys = unique(parents.map((parent) => parent.getAttribute(this.parentKey)))
     const pivot = await this.dataSource().select({
       table: this.pivotTable,
-      constraints: [{ kind: 'whereIn', column: this.foreignPivotKey, values: parentKeys }],
+      constraints: [
+        { kind: 'whereIn', column: this.foreignPivotKey, values: parentKeys },
+        ...this.pivotConstraints(),
+      ],
     })
 
     const relatedIds = unique(pivot.map((row) => row[this.relatedPivotKey]))
@@ -222,6 +305,115 @@ export class BelongsToMany extends Relation {
         .filter((model): model is Model => model !== undefined)
       parent.setRelation(name, models)
     }
+  }
+
+  /** Attach related ids (or models) to the parent, with optional shared pivot data — `attach`. */
+  async attach(ids: unknown, pivotAttributes: Row = {}): Promise<void> {
+    await this.insertPivot(this.toIdList(ids).map((id) => ({ id, attributes: pivotAttributes })))
+  }
+
+  /** Detach related ids (or all, when omitted) from the parent; returns the count — `detach`. */
+  async detach(ids?: unknown): Promise<number> {
+    const constraints = this.ownerConstraints()
+    if (ids !== undefined) {
+      constraints.push({
+        kind: 'whereIn',
+        column: this.relatedPivotKey,
+        values: this.toIdList(ids),
+      })
+    }
+    return this.dataSource().delete({ table: this.pivotTable, constraints })
+  }
+
+  /**
+   * Make the pivot match exactly `ids` (detaching everything else unless `detaching` is `false`).
+   * Accepts an id/model array, or a `Map<id, pivotRow>` for per-id pivot data (the Laravel `sync`).
+   */
+  async sync(ids: unknown, detaching = true): Promise<SyncResult> {
+    const desired = this.toSyncMap(ids)
+    const current = await this.currentIds()
+    const toAttach = [...desired.keys()].filter((id) => !current.includes(id))
+    const toDetach = detaching ? current.filter((id) => !desired.has(id)) : []
+    if (toDetach.length > 0) await this.detach(toDetach)
+    await this.insertPivot(toAttach.map((id) => ({ id, attributes: desired.get(id) ?? {} })))
+    return { attached: toAttach, detached: toDetach, updated: [] }
+  }
+
+  /** Attach the ids that are absent and detach the ids that are present (the Laravel `toggle`). */
+  async toggle(ids: unknown): Promise<ToggleResult> {
+    const list = this.toIdList(ids)
+    const current = await this.currentIds()
+    const toDetach = list.filter((id) => current.includes(id))
+    const toAttach = list.filter((id) => !current.includes(id))
+    if (toDetach.length > 0) await this.detach(toDetach)
+    await this.insertPivot(toAttach.map((id) => ({ id, attributes: {} })))
+    return { attached: toAttach, detached: toDetach }
+  }
+
+  /** Normalize an id, model, or array thereof into a list of related-key values. */
+  private toIdList(ids: unknown): unknown[] {
+    const list = Array.isArray(ids) ? (ids as unknown[]) : [ids]
+    return list.map((id) => (isModelLike(id) ? id.getAttribute(this.relatedKey) : id))
+  }
+
+  /** Normalize `sync` input into a `Map<relatedId, pivotRow>`. */
+  private toSyncMap(ids: unknown): Map<unknown, Row> {
+    if (ids instanceof Map) return ids as Map<unknown, Row>
+    const map = new Map<unknown, Row>()
+    for (const id of this.toIdList(ids)) map.set(id, {})
+    return map
+  }
+
+  /** The related ids currently attached to the parent via the pivot. */
+  private async currentIds(): Promise<unknown[]> {
+    const rows = await this.dataSource().select({
+      table: this.pivotTable,
+      constraints: this.ownerConstraints(),
+    })
+    return rows.map((row) => row[this.relatedPivotKey])
+  }
+
+  /** Insert pivot rows for `entries` in a single batched write (no-op when empty). */
+  private async insertPivot(entries: { id: unknown; attributes: Row }[]): Promise<void> {
+    if (entries.length === 0) return
+    const parentValue = this.parent.getAttribute(this.parentKey)
+    const rows = entries.map((entry) => ({
+      [this.foreignPivotKey]: parentValue,
+      [this.relatedPivotKey]: entry.id,
+      ...entry.attributes,
+      ...this.pivotColumns(),
+    }))
+    await this.dataSource().insert(this.pivotTable, rows)
+  }
+}
+
+/**
+ * Polymorphic many-to-many (the Laravel `morphToMany` / `morphedByMany`). A `belongsToMany` whose
+ * pivot also carries a `*_type` discriminator, so one pivot table can relate many model types (e.g.
+ * `taggables` linking posts *and* videos to tags). The morph type is added to every pivot read,
+ * delete, and insert, so `attach`/`detach`/`sync`/`toggle` all stay scoped to this type.
+ */
+export class MorphToMany extends BelongsToMany {
+  constructor(
+    parent: Model,
+    related: ModelStatic,
+    pivotTable: string,
+    foreignPivotKey: string,
+    relatedPivotKey: string,
+    parentKey: string,
+    relatedKey: string,
+    private readonly morphTypeColumn: string,
+    private readonly morphTypeValue: string,
+  ) {
+    super(parent, related, pivotTable, foreignPivotKey, relatedPivotKey, parentKey, relatedKey)
+  }
+
+  protected override pivotConstraints(): Constraint[] {
+    return [{ kind: 'where', column: this.morphTypeColumn, op: '=', value: this.morphTypeValue }]
+  }
+
+  protected override pivotColumns(): Row {
+    return { [this.morphTypeColumn]: this.morphTypeValue }
   }
 }
 
@@ -357,6 +549,109 @@ export class MorphTo extends Relation {
   }
 }
 
+/**
+ * Shared base for `hasManyThrough`/`hasOneThrough` (the Laravel "has-many-through" family). The
+ * parent reaches the related models through an intermediate: parent `localKey` → through `firstKey`,
+ * through `secondLocalKey` → related `secondKey`. Over the no-join {@link DataSource} seam this is two
+ * queries (through, then related), so `related()` is unsupported — use `with`/`load` or
+ * {@link getResults}. Both stay N+1-safe: eager loading issues exactly two queries for any number of
+ * parents.
+ */
+abstract class HasManyOrOneThrough extends Relation {
+  constructor(
+    parent: Model,
+    related: ModelStatic,
+    private readonly through: ModelStatic,
+    private readonly firstKey: string,
+    private readonly secondKey: string,
+    private readonly localKey: string,
+    private readonly secondLocalKey: string,
+  ) {
+    super(parent, related)
+  }
+
+  override toQuery(): QueryBuilder<Model> {
+    throw new Error(
+      'hasManyThrough/hasOneThrough does not support related() over the no-join DataSource seam; use with()/load() (eager) or getResults().',
+    )
+  }
+
+  /** The related models reachable from this single parent (through, then related). */
+  protected async fetch(): Promise<Model[]> {
+    const throughs = await this.through
+      .query()
+      .where(this.firstKey, this.parent.getAttribute(this.localKey))
+      .get()
+    const throughIds = unique(throughs.map((t) => t.getAttribute(this.secondLocalKey)))
+    if (throughIds.length === 0) return []
+    return this.related.query().whereIn(this.secondKey, throughIds).get()
+  }
+
+  override async eagerLoad(parents: Model[], name: string, nested: string[]): Promise<void> {
+    const parentKeys = unique(parents.map((p) => p.getAttribute(this.localKey)))
+    const throughs = await this.through.query().whereIn(this.firstKey, parentKeys).get()
+
+    // through-key (its secondLocalKey) → owning parent key (its firstKey value).
+    const throughToParent = new Map<unknown, unknown>()
+    for (const t of throughs) {
+      throughToParent.set(t.getAttribute(this.secondLocalKey), t.getAttribute(this.firstKey))
+    }
+    const throughIds = [...throughToParent.keys()]
+
+    const query = this.related.query().whereIn(this.secondKey, throughIds)
+    if (nested.length > 0) query.with(...nested)
+    const related = throughIds.length > 0 ? await query.get() : []
+
+    const byParent = new Map<unknown, Model[]>()
+    for (const model of related) {
+      const parentKey = throughToParent.get(model.getAttribute(this.secondKey))
+      const bucket = byParent.get(parentKey) ?? []
+      bucket.push(model)
+      byParent.set(parentKey, bucket)
+    }
+
+    for (const parent of parents) {
+      const bucket = byParent.get(parent.getAttribute(this.localKey)) ?? []
+      parent.setRelation(name, this.shape(bucket))
+    }
+  }
+
+  /** Shape a parent's grouped results: an array for many, the first/`null` for one. */
+  protected abstract shape(models: Model[]): Model | Model[] | null
+}
+
+/** Parent has many related, reached through an intermediate model (the Laravel `hasManyThrough`). */
+export class HasManyThrough extends HasManyOrOneThrough {
+  override async getResults(): Promise<Model[]> {
+    return this.fetch()
+  }
+
+  protected override shape(models: Model[]): Model[] {
+    return models
+  }
+}
+
+/** Parent has one related, reached through an intermediate model (the Laravel `hasOneThrough`). */
+export class HasOneThrough extends HasManyOrOneThrough {
+  override async getResults(): Promise<Model | null> {
+    const models = await this.fetch()
+    return models[0] ?? null
+  }
+
+  protected override shape(models: Model[]): Model | null {
+    return models[0] ?? null
+  }
+}
+
 function unique<T>(values: T[]): T[] {
   return [...new Set(values)]
+}
+
+/** Duck-typed `Model` check (avoids a value import of `Model`, which would re-introduce a cycle). */
+function isModelLike(value: unknown): value is Model {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    typeof (value as { getAttribute?: unknown }).getAttribute === 'function'
+  )
 }

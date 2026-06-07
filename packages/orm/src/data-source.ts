@@ -19,7 +19,16 @@ export interface SelectQuery {
 
 export interface DataSource {
   select(query: SelectQuery): Promise<Row[]>
+  /** Insert one or more rows into `table` (relationship mutation writes pivot rows this way). */
+  insert(table: string, rows: Row[]): Promise<void>
+  /** Delete rows matching `query`; returns how many were removed (pivot detach/sync). */
+  delete(query: SelectQuery): Promise<number>
 }
+
+/** A recorded write, so tests can assert that `attach`/`sync` batch their pivot mutations. */
+export type Write =
+  | { kind: 'insert'; table: string; rows: Row[] }
+  | { kind: 'delete'; query: SelectQuery }
 
 /**
  * In-memory data source backed by plain arrays. Records every `select` in {@link queries} so
@@ -27,6 +36,7 @@ export interface DataSource {
  */
 export class ArrayDataSource implements DataSource {
   readonly queries: SelectQuery[] = []
+  readonly writes: Write[] = []
 
   constructor(private readonly tables: Record<string, Row[]> = {}) {}
 
@@ -38,6 +48,25 @@ export class ArrayDataSource implements DataSource {
       .map((r) => ({ ...r }))
   }
 
+  async insert(table: string, rows: Row[]): Promise<void> {
+    this.writes.push({ kind: 'insert', table, rows: rows.map((r) => ({ ...r })) })
+    const existing = this.tables[table] ?? []
+    for (const row of rows) existing.push({ ...row })
+    this.tables[table] = existing
+  }
+
+  async delete(query: SelectQuery): Promise<number> {
+    this.writes.push({
+      kind: 'delete',
+      query: { table: query.table, constraints: query.constraints.map((c) => ({ ...c })) },
+    })
+    const rows = this.tables[query.table] ?? []
+    const kept = rows.filter((row) => !query.constraints.every((c) => matches(row, c)))
+    const removed = rows.length - kept.length
+    this.tables[query.table] = kept
+    return removed
+  }
+
   /** Number of queries issued so far — handy for N+1 assertions in tests. */
   get queryCount(): number {
     return this.queries.length
@@ -45,6 +74,7 @@ export class ArrayDataSource implements DataSource {
 
   resetLog(): void {
     this.queries.length = 0
+    this.writes.length = 0
   }
 }
 

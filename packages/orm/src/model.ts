@@ -28,9 +28,12 @@ import {
   BelongsTo,
   BelongsToMany,
   HasMany,
+  HasManyThrough,
   HasOne,
+  HasOneThrough,
   MorphMany,
   MorphOne,
+  MorphToMany,
   MorphTo,
 } from './relations'
 import { resolveRelation } from './resolve-relation'
@@ -642,6 +645,82 @@ export abstract class Model {
     return new MorphTo(this, `${name}_type`, `${name}_id`, morphMap, ownerKey)
   }
 
+  /** Many related reached through an intermediate model (the Laravel `hasManyThrough`). */
+  hasManyThrough(
+    related: ModelStatic,
+    through: ModelStatic,
+    firstKey: string,
+    secondKey: string,
+    localKey = 'id',
+    secondLocalKey = 'id',
+  ): HasManyThrough {
+    return new HasManyThrough(this, related, through, firstKey, secondKey, localKey, secondLocalKey)
+  }
+
+  /** One related reached through an intermediate model (the Laravel `hasOneThrough`). */
+  hasOneThrough(
+    related: ModelStatic,
+    through: ModelStatic,
+    firstKey: string,
+    secondKey: string,
+    localKey = 'id',
+    secondLocalKey = 'id',
+  ): HasOneThrough {
+    return new HasOneThrough(this, related, through, firstKey, secondKey, localKey, secondLocalKey)
+  }
+
+  /**
+   * Polymorphic many-to-many where the parent is the morphable side (the Laravel `morphToMany`).
+   * `name` is the morph name (e.g. `taggable`): the pivot defaults to `${name}s`, with the parent on
+   * `${name}_id`/`${name}_type` and the related on `relatedPivotKey` (e.g. `tag_id`).
+   */
+  morphToMany(
+    related: ModelStatic,
+    name: string,
+    relatedPivotKey: string,
+    pivotTable = `${name}s`,
+    parentKey = 'id',
+    relatedKey = 'id',
+  ): MorphToMany {
+    return new MorphToMany(
+      this,
+      related,
+      pivotTable,
+      `${name}_id`,
+      relatedPivotKey,
+      parentKey,
+      relatedKey,
+      `${name}_type`,
+      this.morphClass(),
+    )
+  }
+
+  /**
+   * The inverse polymorphic many-to-many (the Laravel `morphedByMany`): the parent is reached *by*
+   * the morphable side. `relatedPivotKey` is the parent's pivot column (e.g. `tag_id`); the related
+   * (morphable) side uses `${name}_id`/`${name}_type`, scoped to `related`'s morph class.
+   */
+  morphedByMany(
+    related: ModelStatic,
+    name: string,
+    relatedPivotKey: string,
+    pivotTable = `${name}s`,
+    parentKey = 'id',
+    relatedKey = 'id',
+  ): MorphToMany {
+    return new MorphToMany(
+      this,
+      related,
+      pivotTable,
+      relatedPivotKey,
+      `${name}_id`,
+      parentKey,
+      relatedKey,
+      `${name}_type`,
+      related.name,
+    )
+  }
+
   /** The polymorphic type string stored in `*_type` columns (the class name by default). */
   morphClass(): string {
     return this.constructor.name
@@ -652,6 +731,15 @@ export abstract class Model {
   /** A constrained query for this model's relation — `user.related('posts').where(...).get()`. */
   related(name: string): QueryBuilder<Model> {
     return resolveRelation(this, name).toQuery()
+  }
+
+  /**
+   * The relation *instance* for `name` (the Laravel `$model->relation()`), for mutation:
+   * `await user.relation('roles')` then `.attach(id)`, or `comment.relation('post').associate(post)`.
+   * Cast to the concrete relation for its mutation API (e.g. `as BelongsToMany`).
+   */
+  relation(name: string): Relation {
+    return resolveRelation(this, name)
   }
 
   /** Lazy-eager load: fetch the named relation(s) onto this model (batched). */

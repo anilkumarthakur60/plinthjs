@@ -14,5 +14,8 @@ export function resolveRelation(model: Model, name: string): Relation {
   if (!factory) {
     throw new Error(`Relation [${name}] is not defined on [${klass.name}].`)
   }
-  return factory(model)
+  const relation = factory(model)
+  // Tag the instance with its name so mutation (associate/save) can set the loaded relation.
+  relation.name = name
+  return relation
 }

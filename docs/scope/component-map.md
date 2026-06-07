@@ -111,13 +111,12 @@
 > `@mason/database` (`save`/`create`/`find`/`findOrFail`/`all`/`update`/`delete`/`fresh`) with
 > dirty-tracking, global + local scopes, and serialization (hidden/visible/appends). `Model.query()`
 > stays the relationship builder; `Model.newQuery()` returns the new `EloquentBuilder` — the
-> relationship layer is untouched (16 original tests still green). Still to fill: `morphTo` +
-> `hasManyThrough`, and association mutation (attach/sync). **Shipped:** factories (`Factory` +
+> relationship layer is untouched (16 original tests still green). Still to fill: `hasManyThrough` +
+> `morphToMany`, and association mutation (attach/sync). **Shipped:** factories (`Factory` +
 > `defineFactory`/`factoryFor`, 11 tests), API resources (`JsonResource`/`ResourceCollection` —
 > when/whenLoaded, wrapping, nesting, 7 tests), model events/observers (creating…restored, cancelable,
-> `observe()` + `flushEventListeners`, 10 tests), and `belongsToMany` + `morphMany`/`morphOne` (pivot
->
-> - polymorphic, N+1-safe eager loading, 8 tests).
+> `observe()` + `flushEventListeners`, 10 tests), and the relationship set `belongsToMany`,
+> `morphMany`/`morphOne`/`morphTo` (pivot and polymorphic, N+1-safe eager loading, 11 tests).
 
 ## Console, services & security
 

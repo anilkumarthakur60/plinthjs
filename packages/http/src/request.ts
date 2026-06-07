@@ -59,6 +59,7 @@ export class Request {
   private readonly _rawBody: string
   private readonly _parsedBody: Record<string, unknown>
   private readonly _routeParams: Record<string, string>
+  private readonly _attributes: Map<string, unknown>
 
   /**
    * Construct from already-resolved primitives. Prefer {@link Request.fromNode} for a live
@@ -71,6 +72,7 @@ export class Request {
     this._rawBody = init.body ?? ''
     this._parsedBody = this.parseBody()
     this._routeParams = {}
+    this._attributes = new Map()
   }
 
   /**
@@ -281,19 +283,44 @@ export class Request {
 
   // --- Route parameters ----------------------------------------------------
 
-  /**
-   * Return a copy of this request with route parameters attached. Immutable: the original is
-   * unchanged. The router calls this after a successful match.
-   */
-  withParams(params: Record<string, string>): Request {
+  /** A structural copy carrying route parameters and attributes forward (kept immutable). */
+  private cloneRequest(): Request {
     const clone = new Request({
       method: this._method,
       url: this.url(),
       headers: this.headers(),
       body: this._rawBody,
     })
-    Object.assign(clone._routeParams, this._routeParams, params)
+    Object.assign(clone._routeParams, this._routeParams)
+    for (const [key, value] of this._attributes) clone._attributes.set(key, value)
     return clone
+  }
+
+  /**
+   * Return a copy of this request with route parameters attached. Immutable: the original is
+   * unchanged. The router calls this after a successful match.
+   */
+  withParams(params: Record<string, string>): Request {
+    const clone = this.cloneRequest()
+    Object.assign(clone._routeParams, params)
+    return clone
+  }
+
+  /**
+   * Return a copy of this request with an arbitrary attribute attached — the `$request->attributes`
+   * bag equivalent. Middleware use this to hand request-scoped values (the session, the
+   * authenticated user, …) to downstream handlers without mutating the original.
+   */
+  withAttribute(key: string, value: unknown): Request {
+    const clone = this.cloneRequest()
+    clone._attributes.set(key, value)
+    return clone
+  }
+
+  /** Read a middleware-attached attribute, or `undefined` when absent. */
+  // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters -- T is a caller-supplied cast for the stored value; removing it forces a cast at every call site
+  attribute<T = unknown>(key: string): T | undefined {
+    return this._attributes.get(key) as T | undefined
   }
 
   /** Read a single route parameter, or `def` when absent. The `$request->route('id')` equivalent. */

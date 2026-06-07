@@ -1,10 +1,12 @@
 /**
- * @mason/http — the Laravel `Illuminate\Http` request/response + middleware layer (Tier 3).
+ * @mason/http — the Laravel `Illuminate\Http` + `Illuminate\Routing` layer (Tier 3).
  *
  * The {@link Request} / {@link Response} value objects, the async middleware pipeline
- * ({@link Middleware} / {@link runMiddleware}, with {@link TerminableMiddleware} support), and the
- * HTTP exception hierarchy ({@link HttpException} and friends) together with the
- * {@link ExceptionHandler} that renders them into responses.
+ * ({@link Middleware} / {@link runMiddleware}, with {@link TerminableMiddleware} support), the
+ * HTTP exception hierarchy ({@link HttpException} and friends) and its {@link ExceptionHandler},
+ * the {@link Router} (params, optional params, groups, named routes + URL generation, fallback),
+ * the {@link HttpKernel} that drives the request lifecycle over the `@mason/core` container, and a
+ * {@link createServer}/{@link serve} adapter over Node's built-in `node:http`.
  */
 
 /** The Mason version this build of `http` ships with. */
@@ -16,9 +18,22 @@ export {
   MethodNotAllowedHttpException,
   NotFoundHttpException,
 } from './exceptions'
-export { isTerminable, runMiddleware } from './middleware'
+export { HttpKernel, type HttpKernelOptions } from './kernel'
+export { isTerminable, runMiddleware, terminateMiddleware } from './middleware'
 export type { Middleware, MiddlewareEntry, Next, TerminableMiddleware } from './middleware'
 export { Request } from './request'
 export type { JsonValue, RequestInit } from './request'
 export { Response } from './response'
 export type { CookieOptions } from './response'
+export {
+  type ControllerAction,
+  type HttpMethod,
+  Route,
+  type RouteGroupOptions,
+  type RouteHandler,
+  type RouteHandlerClosure,
+  type RouteMatch,
+  type RouteResult,
+  Router,
+} from './router'
+export { createServer, serve } from './server'

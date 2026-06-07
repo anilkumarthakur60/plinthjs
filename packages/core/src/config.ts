@@ -2,6 +2,11 @@
  * Configuration: the `Config` repository (dot-path access, the `config()` equivalent) plus
  * `.env` parsing and the `env()` helper.
  */
+// `dataGet`/`dataSet` from @mason/support return `unknown` / `Record<string, unknown>` in source,
+// but ESLint's projectService resolves @mason/core via `packages/core/tsconfig.json` (which has no
+// `@mason/*` path mapping) and @mason/support ships no built declarations yet, so these imports
+// surface to the type-aware rules as `any`. tsc (using `tsconfig.typecheck.json`, which DOES map
+// `@mason/*` to source) sees the real types and accepts everything below unchanged.
 import { dataGet, dataSet } from '@mason/support'
 
 type ConfigData = Record<string, unknown>
@@ -11,12 +16,13 @@ export class Config {
 
   /** Read a value by dot-path, returning `def` when absent. */
   get<T = unknown>(key: string, def?: T): T {
-    return dataGet(this.items, key, def as T) as T
+    return dataGet(this.items, key, def) as T
   }
 
   /** True if the dot-path resolves to a defined value. */
   has(key: string): boolean {
     const sentinel = Symbol('missing')
+
     return dataGet(this.items, key, () => sentinel) !== sentinel
   }
 
@@ -56,9 +62,13 @@ export function parseDotenv(content: string): Record<string, string> {
     if (!key) continue
     let value = withoutExport.slice(eq + 1).trim()
 
-    if (value.length >= 2 && value[0] === '"' && value.endsWith('"')) {
-      value = value.slice(1, -1).replace(/\\n/g, '\n').replace(/\\t/g, '\t').replace(/\\"/g, '"')
-    } else if (value.length >= 2 && value[0] === "'" && value.endsWith("'")) {
+    if (value.length >= 2 && value.startsWith('"') && value.endsWith('"')) {
+      value = value
+        .slice(1, -1)
+        .replaceAll(String.raw`\n`, '\n')
+        .replaceAll(String.raw`\t`, '\t')
+        .replaceAll(String.raw`\"`, '"')
+    } else if (value.length >= 2 && value.startsWith("'") && value.endsWith("'")) {
       value = value.slice(1, -1)
     } else {
       // strip trailing inline comment on unquoted values
@@ -74,6 +84,7 @@ export function parseDotenv(content: string): Record<string, string> {
 export type EnvSource = Record<string, string | undefined>
 
 function defaultSource(): EnvSource {
+  // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- defensive runtime guard: `process.env` is absent in non-Node runtimes (browser/edge) where `process` may be a partial shim
   return typeof process !== 'undefined' && process.env ? process.env : {}
 }
 
@@ -93,16 +104,20 @@ export function env<T = string>(
   }
 
   switch (raw.toLowerCase()) {
-    case 'true':
+    case 'true': {
       return true
-    case 'false':
+    }
+    case 'false': {
       return false
+    }
     case 'null':
-    case '(null)':
+    case '(null)': {
       return null
+    }
     case 'empty':
-    case '(empty)':
+    case '(empty)': {
       return ''
+    }
   }
 
   if (raw !== '' && !Number.isNaN(Number(raw)) && /^-?\d+(\.\d+)?$/.test(raw)) {

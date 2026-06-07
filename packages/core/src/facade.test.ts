@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest'
+
 import { Application } from './application'
 import { createFacade, Facade } from './facade'
 
@@ -30,7 +31,7 @@ describe('facades', () => {
     Cache.put('name', 'Mason')
     expect(Cache.get('name')).toBe('Mason')
     // Reads reflect the same underlying singleton.
-    expect(Cache.store.name).toBe('Mason')
+    expect(Cache.store['name']).toBe('Mason')
   })
 
   it('throws a helpful error when no container is set', () => {

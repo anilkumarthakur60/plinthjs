@@ -5,6 +5,7 @@
  */
 import { Config } from './config'
 import { Container } from './container'
+
 import type { ServiceProvider, ServiceProviderClass } from './provider'
 
 export interface ApplicationOptions {
@@ -15,8 +16,12 @@ export interface ApplicationOptions {
 }
 
 /** Token for resolving the application/config from the container. */
-export const APP = Symbol('mason.app')
-export const CONFIG = Symbol('mason.config')
+// The explicit `: symbol` annotations are mandated by `isolatedDeclarations` (TS9010) for these
+// exported consts; ESLint's no-inferrable-types disagrees, so it is disabled on these two lines.
+// eslint-disable-next-line @typescript-eslint/no-inferrable-types -- required by isolatedDeclarations (TS9010) for exported const
+export const APP: symbol = Symbol('mason.app')
+// eslint-disable-next-line @typescript-eslint/no-inferrable-types -- required by isolatedDeclarations (TS9010) for exported const
+export const CONFIG: symbol = Symbol('mason.config')
 
 export class Application extends Container {
   readonly config: Config

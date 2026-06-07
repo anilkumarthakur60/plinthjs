@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+
 import { APP, Application } from './application'
 import { Config } from './config'
 import { ServiceProvider } from './provider'

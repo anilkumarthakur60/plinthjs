@@ -8,7 +8,7 @@
  * reflection-based autowiring, so dependencies are wired via factory functions (or `build`).
  */
 
-// biome-ignore lint/suspicious/noExplicitAny: constructor signatures are intentionally open.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- constructor signatures are intentionally open; `any[]` args is required so any class is assignable to Newable
 export type Newable<T = unknown> = new (...args: any[]) => T
 
 /** A thing that can identify a binding: a string/symbol token or a class constructor. */
@@ -120,7 +120,7 @@ export class Container {
   build<T>(concrete: Newable<T>, params: Record<string, unknown> = {}): T {
     this.buildStack.push(concrete)
     try {
-      const args = Array.isArray(params.args) ? params.args : []
+      const args: unknown[] = Array.isArray(params['args']) ? (params['args'] as unknown[]) : []
       return new concrete(...args)
     } finally {
       this.buildStack.pop()
@@ -131,9 +131,9 @@ export class Container {
   makeOr<T, D>(abstract: Identifier<T>, def: D): T | D {
     try {
       return this.make(abstract)
-    } catch (err) {
-      if (err instanceof BindingResolutionError) return def
-      throw err
+    } catch (error) {
+      if (error instanceof BindingResolutionError) return def
+      throw error
     }
   }
 
@@ -184,7 +184,7 @@ export class Container {
         give: (impl: ContextualImpl<T>): Container => {
           for (const c of concretes) {
             const map = this.contextual.get(c) ?? new Map<Identifier, ContextualImpl<unknown>>()
-            map.set(abstract, impl as ContextualImpl<unknown>)
+            map.set(abstract, impl)
             this.contextual.set(c, map)
           }
           return this
@@ -212,12 +212,12 @@ export class Container {
   ): Factory<unknown> {
     const target = concrete ?? (abstract as Newable<T>)
     if (isFactory<T>(target)) {
-      return target as Factory<unknown>
+      return target
     }
-    return (container, params) => container.build(target as Newable<T>, params)
+    return (container, params) => container.build(target, params)
   }
 
-  private getContextualConcrete(abstract: Identifier): ContextualImpl<unknown> | undefined {
+  private getContextualConcrete(abstract: Identifier): ContextualImpl<unknown> {
     for (let i = this.buildStack.length - 1; i >= 0; i--) {
       const concrete = this.buildStack[i]!
       const map = this.contextual.get(concrete)

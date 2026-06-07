@@ -42,7 +42,9 @@ export function createFacade<T extends object>(accessor: Identifier<T>): T {
     Facade.getContainer().make(accessor) as Record<PropertyKey, unknown>
 
   // A function target keeps the Proxy flexible (a facade could front a callable service).
-  const target = (() => undefined) as unknown as object
+  const target = (() => {
+    /* no-op: inert Proxy target; every trap resolves the real service instead */
+  }) as unknown as object
 
   return new Proxy(target, {
     get(_t, prop) {

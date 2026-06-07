@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+
 import { Config, env, parseDotenv } from './config'
 
 describe('Config', () => {
@@ -30,16 +31,16 @@ describe('parseDotenv', () => {
         'export APP_ENV=production',
         'QUOTED="hello world"',
         "SINGLE='raw $value'",
-        'WITH_ESCAPE="line1\\nline2"',
+        String.raw`WITH_ESCAPE="line1\nline2"`,
         'INLINE=value # trailing comment',
       ].join('\n'),
     )
-    expect(env.APP_NAME).toBe('Mason')
-    expect(env.APP_ENV).toBe('production')
-    expect(env.QUOTED).toBe('hello world')
-    expect(env.SINGLE).toBe('raw $value')
-    expect(env.WITH_ESCAPE).toBe('line1\nline2')
-    expect(env.INLINE).toBe('value')
+    expect(env['APP_NAME']).toBe('Mason')
+    expect(env['APP_ENV']).toBe('production')
+    expect(env['QUOTED']).toBe('hello world')
+    expect(env['SINGLE']).toBe('raw $value')
+    expect(env['WITH_ESCAPE']).toBe('line1\nline2')
+    expect(env['INLINE']).toBe('value')
   })
 })
 

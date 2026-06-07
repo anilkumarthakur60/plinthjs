@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+
 import { BindingResolutionError, Container } from './container'
 
 class Logger {
@@ -47,7 +48,7 @@ describe('Container', () => {
 
   it('passes runtime params to factories', () => {
     const c = new Container()
-    c.bind('sum', (_c, params) => (params.a as number) + (params.b as number))
+    c.bind('sum', (_c, params) => (params['a'] as number) + (params['b'] as number))
     expect(c.make('sum', { a: 2, b: 3 })).toBe(5)
   })
 
@@ -82,6 +83,9 @@ describe('Container', () => {
       c.bind('a', () => 'A')
       c.bind('b', () => 'B')
       c.tag(['a', 'b'], 'letters')
+      // `tagged()` returns a fresh array, so sorting it in place is safe; `.toSorted()` is
+      // unavailable under the project's ES2022 `lib` (TS2550), so the unicorn rule is disabled here.
+      // eslint-disable-next-line unicorn/no-array-sort -- Array#toSorted not in ES2022 lib (TS2550); sorting a throwaway array is safe
       expect(c.tagged('letters').sort()).toEqual(['A', 'B'])
     })
   })
@@ -105,8 +109,8 @@ describe('Container', () => {
       c.when('photos').needs('disk').give('disk.local')
       c.when('videos').needs('disk').give('disk.s3')
 
-      expect((c.make('photos') as PhotoService).disk).toBe('local-disk')
-      expect((c.make('videos') as VideoService).disk).toBe('s3-disk')
+      expect(c.make<PhotoService>('photos').disk).toBe('local-disk')
+      expect(c.make<VideoService>('videos').disk).toBe('s3-disk')
     })
 
     it('give accepts a raw value', () => {

@@ -24,7 +24,7 @@
 import { castGet, castSet } from './casts'
 import { EloquentBuilder } from './eloquent'
 import { eagerLoad, QueryBuilder } from './query-builder'
-import { BelongsTo, HasMany, HasOne } from './relations'
+import { BelongsTo, BelongsToMany, HasMany, HasOne, MorphMany, MorphOne } from './relations'
 import { resolveRelation } from './resolve-relation'
 
 import type { CastType } from './casts'
@@ -597,6 +597,41 @@ export abstract class Model {
 
   belongsTo(related: ModelStatic, foreignKey: string, ownerKey = 'id'): BelongsTo {
     return new BelongsTo(this, related, foreignKey, ownerKey)
+  }
+
+  /** Many-to-many through a pivot table (the Laravel `belongsToMany`). */
+  belongsToMany(
+    related: ModelStatic,
+    pivotTable: string,
+    foreignPivotKey: string,
+    relatedPivotKey: string,
+    parentKey = 'id',
+    relatedKey = 'id',
+  ): BelongsToMany {
+    return new BelongsToMany(
+      this,
+      related,
+      pivotTable,
+      foreignPivotKey,
+      relatedPivotKey,
+      parentKey,
+      relatedKey,
+    )
+  }
+
+  /** Polymorphic one-to-many: children carry `${name}_id` + `${name}_type` (the Laravel `morphMany`). */
+  morphMany(related: ModelStatic, name: string, localKey = 'id'): MorphMany {
+    return new MorphMany(this, related, `${name}_type`, `${name}_id`, this.morphClass(), localKey)
+  }
+
+  /** Polymorphic one-to-one (the Laravel `morphOne`). */
+  morphOne(related: ModelStatic, name: string, localKey = 'id'): MorphOne {
+    return new MorphOne(this, related, `${name}_type`, `${name}_id`, this.morphClass(), localKey)
+  }
+
+  /** The polymorphic type string stored in `*_type` columns (the class name by default). */
+  morphClass(): string {
+    return this.constructor.name
   }
 
   // --- Relation access -----------------------------------------------------

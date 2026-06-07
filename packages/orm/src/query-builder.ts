@@ -78,10 +78,7 @@ export async function eagerLoad(models: Model[], relations: string[]): Promise<v
   if (models.length === 0) return
   for (const [name, nested] of groupNested(relations)) {
     const relation = resolveRelation(models[0]!, name)
-    const query = relation.eagerQuery(models)
-    if (nested.length > 0) query.with(...nested)
-    const results = await query.get()
-    relation.match(models, results, name)
+    await relation.eagerLoad(models, name, nested)
   }
 }
 

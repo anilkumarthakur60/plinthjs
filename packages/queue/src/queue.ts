@@ -56,7 +56,7 @@ export interface WorkSummary {
  */
 async function runWithRetries(job: Job): Promise<number> {
   // A job must always be attempted at least once, even if `tries` is mis-set to 0 or below.
-  const maxAttempts = job.tries >= 1 ? job.tries : 1
+  const maxAttempts = Math.max(job.tries, 1)
   let attempt = 0
   let lastError: unknown
   while (attempt < maxAttempts) {

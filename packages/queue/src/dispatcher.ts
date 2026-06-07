@@ -10,8 +10,10 @@
  * default queue runs jobs inline, and counters are plain integers.
  */
 
+import { SyncQueue } from './queue'
+
 import type { Job } from './job'
-import { type Queue, SyncQueue } from './queue'
+import type { Queue } from './queue'
 
 /**
  * Run a job once, awaiting it. Resolves on success, rejects with the thrown error. Chains and batches

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import * as queue from './index'
+
+import * as queue from '.'
 
 describe('@mason/queue barrel', () => {
   it('exposes the version', () => {

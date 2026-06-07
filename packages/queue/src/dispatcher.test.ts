@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+
 import { Batch, Dispatcher } from './dispatcher'
 import { Job } from './job'
 import { ArrayQueue, SyncQueue } from './queue'

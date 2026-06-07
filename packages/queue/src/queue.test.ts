@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+
 import { Job } from './job'
 import { ArrayQueue, SyncQueue } from './queue'
 

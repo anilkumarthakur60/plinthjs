@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+
 import {
   FileNotFoundError,
   MemoryDisk,
@@ -30,7 +31,7 @@ describe('normalizeSegments', () => {
   })
 
   it('treats backslashes as separators too', () => {
-    expect(normalizeSegments('a\\b\\c')).toEqual(['a', 'b', 'c'])
+    expect(normalizeSegments(String.raw`a\b\c`)).toEqual(['a', 'b', 'c'])
   })
 
   it('normalizes the empty/root path to no segments', () => {

@@ -211,6 +211,7 @@ export class MemoryDisk implements Disk {
       // A direct child directory has exactly one extra segment beyond the base.
       if (segments.length === depth + 1) out.add(candidate)
     }
+    // eslint-disable-next-line unicorn/no-array-sort -- toSorted unavailable at ES2022 lib target; spread already produces a fresh array
     return [...out].sort()
   }
 
@@ -227,10 +228,10 @@ export class MemoryDisk implements Disk {
   async deleteDirectory(dir: string): Promise<boolean> {
     const key = this.key(dir)
     const prefix = key === '' ? '' : `${key}/`
-    for (const fileKey of [...this.fileMap.keys()]) {
+    for (const fileKey of this.fileMap.keys()) {
       if (fileKey === key || fileKey.startsWith(prefix)) this.fileMap.delete(fileKey)
     }
-    for (const dirKey of [...this.dirSet]) {
+    for (const dirKey of this.dirSet) {
       if (dirKey === key || dirKey.startsWith(prefix)) this.dirSet.delete(dirKey)
     }
     return true
@@ -254,6 +255,7 @@ export class MemoryDisk implements Disk {
       if (!recursive && fileKey.split('/').length !== depth + 1) continue
       out.push(fileKey)
     }
+    // eslint-disable-next-line unicorn/no-array-sort -- toSorted unavailable at ES2022 lib target; `out` is a local array returned immediately
     return out.sort()
   }
 }

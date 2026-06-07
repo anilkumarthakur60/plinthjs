@@ -29,8 +29,4 @@ export {
   PathTraversalError,
 } from './disk'
 export { LocalDisk, type LocalDiskOptions } from './local-disk'
-export {
-  createFilesystemManager,
-  FilesystemManager,
-  type FilesystemManagerConfig,
-} from './manager'
+export { createFilesystemManager, FilesystemManager, type FilesystemManagerConfig } from './manager'

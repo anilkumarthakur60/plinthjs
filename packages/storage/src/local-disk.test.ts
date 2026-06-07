@@ -1,7 +1,9 @@
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import nodePath from 'node:path'
+
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+
 import { FileNotFoundError, PathTraversalError } from './disk'
 import { LocalDisk } from './local-disk'
 
@@ -10,7 +12,7 @@ let disk: LocalDisk
 
 beforeEach(async () => {
   // A unique temp directory per test under the OS temp dir — local only, never the network.
-  root = await mkdtemp(join(tmpdir(), 'mason-storage-'))
+  root = await mkdtemp(nodePath.join(tmpdir(), 'mason-storage-'))
   disk = new LocalDisk({ root })
 })
 
@@ -150,7 +152,7 @@ describe('LocalDisk', () => {
   })
 
   it('path resolves under the root', async () => {
-    expect(disk.path('a/b.txt')).toBe(join(root, 'a', 'b.txt'))
+    expect(disk.path('a/b.txt')).toBe(nodePath.join(root, 'a', 'b.txt'))
     expect(disk.path('')).toBe(root)
   })
 

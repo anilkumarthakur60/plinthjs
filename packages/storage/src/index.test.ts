@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+
 import {
   FilesystemManager,
   LocalDisk,
@@ -6,7 +7,7 @@ import {
   memoryFilesystem,
   PathTraversalError,
   VERSION,
-} from './index'
+} from '.'
 
 describe('@mason/storage barrel', () => {
   it('exposes a VERSION string', () => {

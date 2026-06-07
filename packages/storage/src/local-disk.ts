@@ -16,8 +16,11 @@ import {
   stat,
   writeFile,
 } from 'node:fs/promises'
-import { dirname, isAbsolute, join, relative, resolve } from 'node:path'
-import { type Disk, FileNotFoundError, normalizeSegments, PathTraversalError } from './disk'
+import nodePath from 'node:path'
+
+import { FileNotFoundError, normalizeSegments, PathTraversalError } from './disk'
+
+import type { Disk } from './disk'
 
 /** Options for constructing a {@link LocalDisk} — the `config('filesystems.disks.local')` equivalent. */
 export interface LocalDiskOptions {
@@ -34,18 +37,18 @@ export class LocalDisk implements Disk {
   private readonly root: string
 
   constructor(options: LocalDiskOptions) {
-    this.root = resolve(options.root)
+    this.root = nodePath.resolve(options.root)
   }
 
   /** Resolve+guard a relative path to an absolute path confined under the root. */
-  private resolvePath(path: string): string {
-    const segments = normalizeSegments(path)
-    if (segments === null) throw new PathTraversalError(path)
-    const absolute = segments.length === 0 ? this.root : join(this.root, ...segments)
+  private resolvePath(p: string): string {
+    const segments = normalizeSegments(p)
+    if (segments === null) throw new PathTraversalError(p)
+    const absolute = segments.length === 0 ? this.root : nodePath.join(this.root, ...segments)
     // Defence in depth: confirm the resolved path is the root or a descendant of it.
     if (absolute !== this.root) {
-      const rel = relative(this.root, absolute)
-      if (rel.startsWith('..') || isAbsolute(rel)) throw new PathTraversalError(path)
+      const rel = nodePath.relative(this.root, absolute)
+      if (rel.startsWith('..') || nodePath.isAbsolute(rel)) throw new PathTraversalError(p)
     }
     return absolute
   }
@@ -64,7 +67,7 @@ export class LocalDisk implements Disk {
   /** {@inheritDoc Disk.put} */
   async put(path: string, contents: string): Promise<boolean> {
     const absolute = this.resolvePath(path)
-    await mkdir(dirname(absolute), { recursive: true })
+    await mkdir(nodePath.dirname(absolute), { recursive: true })
     await writeFile(absolute, contents, 'utf8')
     return true
   }
@@ -103,7 +106,7 @@ export class LocalDisk implements Disk {
     const source = this.resolvePath(from)
     const destination = this.resolvePath(to)
     try {
-      await mkdir(dirname(destination), { recursive: true })
+      await mkdir(nodePath.dirname(destination), { recursive: true })
       await copyFile(source, destination)
       return true
     } catch (error) {
@@ -117,7 +120,7 @@ export class LocalDisk implements Disk {
     const source = this.resolvePath(from)
     const destination = this.resolvePath(to)
     try {
-      await mkdir(dirname(destination), { recursive: true })
+      await mkdir(nodePath.dirname(destination), { recursive: true })
       await rename(source, destination)
       return true
     } catch (error) {
@@ -141,7 +144,7 @@ export class LocalDisk implements Disk {
   /** {@inheritDoc Disk.append} */
   async append(path: string, data: string): Promise<boolean> {
     const absolute = this.resolvePath(path)
-    await mkdir(dirname(absolute), { recursive: true })
+    await mkdir(nodePath.dirname(absolute), { recursive: true })
     await appendFile(absolute, data, 'utf8')
     return true
   }
@@ -174,6 +177,7 @@ export class LocalDisk implements Disk {
     for (const entry of await this.readEntries(absolute)) {
       if (entry.isDirectory()) out.push(this.relKey(dir, entry.name))
     }
+    // eslint-disable-next-line unicorn/no-array-sort -- toSorted unavailable at ES2022 lib target; `out` is a local array returned immediately
     return out.sort()
   }
 
@@ -224,6 +228,7 @@ export class LocalDisk implements Disk {
         out.push(...(await this.listFiles(childDir, true)))
       }
     }
+    // eslint-disable-next-line unicorn/no-array-sort -- toSorted unavailable at ES2022 lib target; `out` is a local array returned immediately
     return out.sort()
   }
 }

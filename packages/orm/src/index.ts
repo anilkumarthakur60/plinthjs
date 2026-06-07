@@ -41,4 +41,13 @@ export {
 } from './model'
 export { eagerLoad, QueryBuilder } from './query-builder'
 export { JsonResource, ResourceCollection } from './resource'
-export { BelongsTo, HasMany, HasOne, Relation } from './relations'
+export {
+  BelongsTo,
+  BelongsToMany,
+  HasMany,
+  HasOne,
+  MorphMany,
+  MorphOne,
+  MorphTo,
+  Relation,
+} from './relations'

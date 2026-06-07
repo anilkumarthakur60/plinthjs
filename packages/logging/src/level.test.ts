@@ -1,12 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import {
-  isLogLevel,
-  LEVEL_SEVERITY,
-  LOG_LEVELS,
-  type LogLevel,
-  meetsThreshold,
-  severityOf,
-} from './level'
+
+import { isLogLevel, LEVEL_SEVERITY, LOG_LEVELS, meetsThreshold, severityOf } from './level'
+
+import type { LogLevel } from './level'
 
 describe('log levels', () => {
   it('lists the eight PSR-3 levels in ascending severity', () => {
@@ -70,7 +66,7 @@ describe('log levels', () => {
     it('rejects non-levels', () => {
       expect(isLogLevel('verbose')).toBe(false)
       expect(isLogLevel('')).toBe(false)
-      expect(isLogLevel(undefined)).toBe(false)
+      expect(isLogLevel()).toBe(false)
       expect(isLogLevel(300)).toBe(false)
       expect(isLogLevel(null)).toBe(false)
     })

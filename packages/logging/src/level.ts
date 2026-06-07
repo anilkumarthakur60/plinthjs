@@ -23,7 +23,7 @@ export type LogLevel =
   | 'emergency'
 
 /** Every {@link LogLevel} in ascending-severity order — handy for iteration and validation. */
-export const LOG_LEVELS = [
+export const LOG_LEVELS: readonly LogLevel[] = [
   'debug',
   'info',
   'notice',
@@ -38,7 +38,7 @@ export const LOG_LEVELS = [
  * Numeric severity of each {@link LogLevel}, mirroring Monolog's integer levels (`DEBUG = 100` …
  * `EMERGENCY = 800`). Higher means more urgent; thresholds compare with `>=`.
  */
-export const LEVEL_SEVERITY = {
+export const LEVEL_SEVERITY: Record<LogLevel, number> = {
   debug: 100,
   info: 200,
   notice: 250,
@@ -63,6 +63,6 @@ export function meetsThreshold(level: LogLevel, threshold: LogLevel): boolean {
 }
 
 /** Whether `value` is one of the eight {@link LogLevel}s — a narrowing type guard. */
-export function isLogLevel(value: unknown): value is LogLevel {
+export function isLogLevel(value?: unknown): value is LogLevel {
   return typeof value === 'string' && value in LEVEL_SEVERITY
 }

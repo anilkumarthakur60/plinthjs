@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
+
 import { ArrayHandler } from './handler'
 import { LogManager } from './manager'
 
 /** A controllable fake clock so record timestamps are deterministic. */
-function fakeClock(start = 1_000): { now: () => number; at: number } {
+function fakeClock(start = 1000): { now: () => number; at: number } {
   const clock = { at: start, now: () => clock.at }
   return clock
 }
@@ -41,11 +42,11 @@ describe('LogManager', () => {
     })
 
     it('forwards the injected clock to resolved loggers', () => {
-      const clock = fakeClock(7_777)
+      const clock = fakeClock(7777)
       const handler = new ArrayHandler()
       const manager = new LogManager({ now: clock.now, channels: { single: () => [handler] } })
       manager.channel('single').info('timed')
-      expect(handler.records[0]!.time).toBe(7_777)
+      expect(handler.records[0]!.time).toBe(7777)
     })
   })
 

@@ -10,8 +10,11 @@
  * deterministic in tests — nothing here reads the wall clock or `console` by surprise.
  */
 
-import { ArrayHandler, ConsoleHandler, type ConsoleHandlerOptions } from './handler'
-import { Logger, type LoggerOptions } from './logger'
+import { ArrayHandler, ConsoleHandler } from './handler'
+import { Logger } from './logger'
+
+import type { ConsoleHandlerOptions } from './handler'
+import type { LoggerOptions } from './logger'
 
 /** The Mason version this build of `logging` ships with. */
 export const VERSION = '0.1.0'
@@ -38,12 +41,12 @@ export function consoleLogger(
   options: LoggerOptions & ConsoleHandlerOptions = {},
 ): Logger {
   const handlerOptions: ConsoleHandlerOptions = {
-    ...(options.sink !== undefined ? { sink: options.sink } : {}),
-    ...(options.formatter !== undefined ? { formatter: options.formatter } : {}),
+    ...(options.sink === undefined ? {} : { sink: options.sink }),
+    ...(options.formatter === undefined ? {} : { formatter: options.formatter }),
   }
   const loggerOptions: LoggerOptions = {
-    ...(options.now !== undefined ? { now: options.now } : {}),
-    ...(options.context !== undefined ? { context: options.context } : {}),
+    ...(options.now === undefined ? {} : { now: options.now }),
+    ...(options.context === undefined ? {} : { context: options.context }),
   }
   return new Logger(channel, [new ConsoleHandler('debug', handlerOptions)], loggerOptions)
 }
@@ -69,8 +72,4 @@ export {
   severityOf,
 } from './level'
 export { type Clock, Logger, type LoggerOptions } from './logger'
-export {
-  type ChannelFactory,
-  LogManager,
-  type LogManagerOptions,
-} from './manager'
+export { type ChannelFactory, LogManager, type LogManagerOptions } from './manager'

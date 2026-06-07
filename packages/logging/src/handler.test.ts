@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { ArrayHandler, ConsoleHandler, LineFormatter, type LogRecord } from './handler'
+
+import { ArrayHandler, ConsoleHandler, LineFormatter } from './handler'
+
+import type { LogRecord } from './handler'
 
 /** Build a record with sane defaults; override only what a test cares about. */
 function makeRecord(overrides: Partial<LogRecord> = {}): LogRecord {

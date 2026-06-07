@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { arrayLogger, consoleLogger, LEVEL_SEVERITY, Logger, LogManager, VERSION } from './index'
+
+import { arrayLogger, consoleLogger, LEVEL_SEVERITY, Logger, LogManager, VERSION } from '.'
 
 describe('@mason/logging barrel', () => {
   it('exports the package version', () => {

@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest'
+
 import { ArrayHandler } from './handler'
-import type { LogLevel } from './level'
 import { LOG_LEVELS } from './level'
 import { Logger } from './logger'
 
+import type { LogLevel } from './level'
+
 /** A controllable fake clock so record timestamps are deterministic. `at` is mutated by tests. */
-function fakeClock(start = 1_000): { now: () => number; at: number } {
+function fakeClock(start = 1000): { now: () => number; at: number } {
   const clock = { at: start, now: () => clock.at }
   return clock
 }
@@ -13,7 +15,7 @@ function fakeClock(start = 1_000): { now: () => number; at: number } {
 /** A logger on `test` whose sole handler is an ArrayHandler, returned for assertions. */
 function makeLogger(now?: () => number): { logger: Logger; handler: ArrayHandler } {
   const handler = new ArrayHandler()
-  const logger = new Logger('test', [handler], now !== undefined ? { now } : {})
+  const logger = new Logger('test', [handler], now === undefined ? {} : { now })
   return { logger, handler }
 }
 
@@ -27,12 +29,12 @@ describe('Logger', () => {
   })
 
   it('stamps the time from the injected clock', () => {
-    const clock = fakeClock(5_000)
+    const clock = fakeClock(5000)
     const { logger, handler } = makeLogger(clock.now)
     logger.info('first')
-    clock.at = 9_000
+    clock.at = 9000
     logger.info('second')
-    expect(handler.records.map((r) => r.time)).toEqual([5_000, 9_000])
+    expect(handler.records.map((r) => r.time)).toEqual([5000, 9000])
   })
 
   describe('level methods', () => {
@@ -41,7 +43,7 @@ describe('Logger', () => {
     for (const level of methods) {
       it(`${level}() logs at ${level}`, () => {
         const { logger, handler } = makeLogger()
-        ;(logger[level] as (message: string) => void)('msg')
+        logger[level]('msg')
         expect(handler.records).toHaveLength(1)
         expect(handler.records[0]!.level).toBe(level)
         expect(handler.records[0]!.message).toBe('msg')

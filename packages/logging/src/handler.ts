@@ -8,8 +8,9 @@
  * is deterministic and the wall clock / `console` are never touched by surprise.
  */
 
-import type { LogLevel } from './level'
 import { meetsThreshold } from './level'
+
+import type { LogLevel } from './level'
 
 /**
  * Free-form structured context attached to a log line — the array passed as Monolog's second
@@ -147,7 +148,11 @@ export class ConsoleHandler extends AbstractHandler {
    */
   constructor(level: LogLevel = 'debug', options: ConsoleHandlerOptions = {}) {
     super(level)
-    this.sink = options.sink ?? ((line: string) => console.log(line))
+    this.sink =
+      options.sink ??
+      ((line: string) => {
+        console.log(line)
+      })
     this.formatter = options.formatter ?? new LineFormatter()
   }
 

@@ -8,9 +8,10 @@
  * timestamps stay deterministic.
  */
 
+import { Logger } from './logger'
+
 import type { Handler } from './handler'
 import type { Clock } from './logger'
-import { Logger } from './logger'
 
 /** Builds the handler list for a channel on demand — the `config/logging.php` driver closure. */
 export type ChannelFactory = () => Handler[]

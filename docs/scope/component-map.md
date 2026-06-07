@@ -78,7 +78,7 @@
 | Timestamps, soft deletes, pruning                                                           | created_at/updated_at + soft deletes (trashed/restore/withTrashed); pruning later                                   | Build      | orm          | 🚧     |
 | CRUD, replicate, upsert                                                                     | save/create/find/findOrFail/all/update/delete/fresh (dirty-tracked); replicate/upsert later                         | Build      | orm          | 🚧     |
 | Query scopes (local + global)                                                               | global scopes + named local scopes via `EloquentBuilder`                                                            | Build      | orm          | 🚧     |
-| Model events / observers                                                                    | Hooks over TypeORM subscribers                                                                                      | Build      | orm          | —      |
+| Model events / observers                                                                    | Lifecycle events (creating/created/…/restored) + `observe()` observers, cancelable via `false`                      | Build      | orm          | 🚧     |
 | Relationships (hasOne/Many, belongsTo(Many), through, all morphs)                           | Relation classes (async — ADR-0003)                                                                                 | Build      | orm          | 🚧     |
 | Eager / lazy-eager / nested / constrained loading; withCount/withSum                        | `with` / `load` API                                                                                                 | Build      | orm          | 🚧     |
 | Associating related (attach/sync/save/create/associate), touching parents                   | Relation mutation API                                                                                               | Build      | orm          | —      |
@@ -111,10 +111,10 @@
 > `@mason/database` (`save`/`create`/`find`/`findOrFail`/`all`/`update`/`delete`/`fresh`) with
 > dirty-tracking, global + local scopes, and serialization (hidden/visible/appends). `Model.query()`
 > stays the relationship builder; `Model.newQuery()` returns the new `EloquentBuilder` — the
-> relationship layer is untouched (16 original tests still green). Still to fill: model events/
-> observers, `belongsToMany` + morphs. **Factories shipped** (`Factory` + `defineFactory`/
-> `factoryFor`, 11 tests) and **API resources shipped** (`JsonResource` / `ResourceCollection` —
-> when/whenLoaded, data wrapping, nested resolution, 7 tests).
+> relationship layer is untouched (16 original tests still green). Still to fill: `belongsToMany` +
+> morphs. **Shipped:** factories (`Factory` + `defineFactory`/`factoryFor`, 11 tests), API resources
+> (`JsonResource`/`ResourceCollection` — when/whenLoaded, wrapping, nesting, 7 tests), and model
+> events/observers (creating…restored, cancelable, `observe()` + `flushEventListeners`, 10 tests).
 
 ## Console, services & security
 

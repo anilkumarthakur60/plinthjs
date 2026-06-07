@@ -55,17 +55,23 @@ function matches(row: Row, constraint: Constraint): boolean {
   const left = row[constraint.column]
   const right = constraint.value
   switch (constraint.op) {
-    case '=':
+    case '=': {
       return left === right
-    case '!=':
+    }
+    case '!=': {
       return left !== right
-    case '<':
+    }
+    case '<': {
       return (left as number) < (right as number)
-    case '<=':
+    }
+    case '<=': {
       return (left as number) <= (right as number)
-    case '>':
+    }
+    case '>': {
       return (left as number) > (right as number)
-    case '>=':
+    }
+    case '>=': {
       return (left as number) >= (right as number)
+    }
   }
 }

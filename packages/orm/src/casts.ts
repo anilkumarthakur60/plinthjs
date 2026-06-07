@@ -36,6 +36,7 @@ export type CastType =
 
 /** Whether a {@link CastType} is a custom {@link Cast} object rather than a built-in name. */
 function isCastObject(cast: CastType): cast is Cast {
+  // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- defensive runtime guard: castGet/castSet are public, a JS caller may pass null (typeof null === 'object')
   return typeof cast === 'object' && cast !== null
 }
 
@@ -49,23 +50,30 @@ export function castGet(cast: CastType, value: unknown, model: Model): unknown {
 
   switch (cast) {
     case 'int':
-    case 'integer':
+    case 'integer': {
       return typeof value === 'bigint' ? value : Math.trunc(Number(value))
+    }
     case 'float':
-    case 'real':
+    case 'real': {
       return Number(value)
+    }
     case 'boolean':
-    case 'bool':
+    case 'bool': {
       return coerceBoolean(value)
-    case 'string':
+    }
+    case 'string': {
+      // eslint-disable-next-line @typescript-eslint/no-base-to-string -- Laravel `(string)` cast: coerce any value verbatim
       return String(value)
+    }
     case 'json':
     case 'array':
-    case 'object':
+    case 'object': {
       return parseJson(value)
+    }
     case 'date':
-    case 'datetime':
+    case 'datetime': {
       return toDate(value)
+    }
   }
 }
 
@@ -80,23 +88,31 @@ export function castSet(cast: CastType, value: unknown, model: Model): unknown {
 
   switch (cast) {
     case 'int':
-    case 'integer':
+    case 'integer': {
       return typeof value === 'bigint' ? value : Math.trunc(Number(value))
+    }
     case 'float':
-    case 'real':
+    case 'real': {
       return Number(value)
+    }
     case 'boolean':
-    case 'bool':
+    case 'bool': {
       return coerceBoolean(value) ? 1 : 0
-    case 'string':
+    }
+    case 'string': {
+      // eslint-disable-next-line @typescript-eslint/no-base-to-string -- Laravel `(string)` cast: coerce any value verbatim
       return String(value)
+    }
     case 'json':
     case 'array':
-    case 'object':
+    case 'object': {
       return typeof value === 'string' ? value : JSON.stringify(value)
+    }
     case 'date':
-    case 'datetime':
+    case 'datetime': {
+      // eslint-disable-next-line @typescript-eslint/no-base-to-string -- date cast set-side fallback: stringify a non-Date value verbatim
       return value instanceof Date ? value.toISOString() : String(value)
+    }
   }
 }
 

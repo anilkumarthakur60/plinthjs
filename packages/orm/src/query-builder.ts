@@ -6,8 +6,10 @@
  * This prototype talks to a {@link DataSource}; the Tier-2 flagship replaces the body with the
  * TypeORM-backed builder while keeping this surface.
  */
+import { resolveRelation } from './resolve-relation'
+
 import type { Constraint, DataSource, Operator } from './data-source'
-import { type Model, type ModelStatic, resolveRelation } from './model'
+import type { Model, ModelStatic } from './model'
 
 const NOARG = Symbol('noarg')
 
@@ -21,7 +23,7 @@ export class QueryBuilder<M extends Model> {
   ) {}
 
   /** `where('col', value)` or `where('col', op, value)`. */
-  where(column: string, opOrValue: Operator | unknown, value: unknown = NOARG): this {
+  where(column: string, opOrValue: unknown, value: unknown = NOARG): this {
     let op: Operator = '='
     let val = opOrValue
     if (value !== NOARG) {
@@ -51,7 +53,7 @@ export class QueryBuilder<M extends Model> {
     })
     // Hydrate (raw, exists=true) rather than mass-assign: rows from the DB bypass `fillable`.
     const models = rows.map((row) => this.model.hydrate(row))
-    if (this.eager.length) await eagerLoad(models, this.eager)
+    if (this.eager.length > 0) await eagerLoad(models, this.eager)
     return models
   }
 
@@ -63,7 +65,7 @@ export class QueryBuilder<M extends Model> {
     })
     if (rows.length === 0) return null
     const model = this.model.hydrate(rows[0]!)
-    if (this.eager.length) await eagerLoad([model], this.eager)
+    if (this.eager.length > 0) await eagerLoad([model], this.eager)
     return model
   }
 }
@@ -77,7 +79,7 @@ export async function eagerLoad(models: Model[], relations: string[]): Promise<v
   for (const [name, nested] of groupNested(relations)) {
     const relation = resolveRelation(models[0]!, name)
     const query = relation.eagerQuery(models)
-    if (nested.length) query.with(...nested)
+    if (nested.length > 0) query.with(...nested)
     const results = await query.get()
     relation.match(models, results, name)
   }

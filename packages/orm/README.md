@@ -5,7 +5,7 @@ The Eloquent-equivalent ORM — Mason's **Tier-2 flagship**. Depends on
 
 > **Current scope: the async relationship-layer prototype.** Per
 > [ADR-0003](../../docs/adr/0003-explicit-async-relationships.md), the relationship API is
-> settled *before* the rest of the ORM is built. This package validates that API and the
+> settled _before_ the rest of the ORM is built. This package validates that API and the
 > batched eager-loading algorithm over a pluggable [`DataSource`](src/data-source.ts) — the
 > Tier-2 build replaces the in-memory source with the TypeORM-backed query builder under this
 > exact surface. See [ADR-0007](../../docs/adr/0007-relationship-api-shape.md) for the API shape.
@@ -50,10 +50,10 @@ in the Tier-2 build.
 
 - The explicit `with`/`load`/`related` triad is ergonomic and type-safe.
 - **Batched eager loading avoids N+1** — verified by the `ArrayDataSource` query log: loading
-  posts for *N* users issues 2 queries, and `posts.comments` issues 3 (one per level), regardless
+  posts for _N_ users issues 2 queries, and `posts.comments` issues 3 (one per level), regardless
   of row counts.
 - `user.posts` as a loaded-data property (throwing when unloaded) is achievable in JS via a
-  generated prototype getter, with relation *definitions* in `static relations`.
+  generated prototype getter, with relation _definitions_ in `static relations`.
 
 ## Architecture
 

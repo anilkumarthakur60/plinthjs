@@ -21,11 +21,7 @@ export {
   type Row,
   type SelectQuery,
 } from './data-source'
-export {
-  EloquentBuilder,
-  type GlobalScope,
-  type LocalScope,
-} from './eloquent'
+export { EloquentBuilder, type GlobalScope, type LocalScope } from './eloquent'
 export {
   Model,
   ModelNotFoundError,

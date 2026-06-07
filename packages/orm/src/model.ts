@@ -21,17 +21,20 @@
  * over the `Connection`. A model with no casts/hidden/visible/appends behaves exactly as the
  * relationship prototype did.
  */
-import type { Connection, Row } from '@mason/database'
-import { type Cast, type CastType, castGet, castSet } from './casts'
-import type { DataSource } from './data-source'
-import { EloquentBuilder, type GlobalScope, type LocalScope } from './eloquent'
+import { castGet, castSet } from './casts'
+import { EloquentBuilder } from './eloquent'
 import { eagerLoad, QueryBuilder } from './query-builder'
-import { BelongsTo, HasMany, HasOne, type Relation } from './relations'
+import { BelongsTo, HasMany, HasOne } from './relations'
+import { resolveRelation } from './resolve-relation'
+
+import type { CastType } from './casts'
+import type { DataSource } from './data-source'
+import type { GlobalScope, LocalScope } from './eloquent'
+import type { Relation } from './relations'
+import type { Binding, Connection, Row } from '@mason/database'
 
 /** Static shape of a concrete model class (covers both the relationship and active-record APIs). */
-export type ModelStatic<M extends Model = Model> = (new (
-  attributes?: Row,
-) => M) & {
+export type ModelStatic<M extends Model = Model> = (new (attributes?: Row) => M) & {
   table: string
   primaryKey: string
   dataSource: DataSource
@@ -54,7 +57,7 @@ export type ModelStatic<M extends Model = Model> = (new (
   hydrate(attributes: Row): M
   query(): QueryBuilder<M>
   newQuery(): EloquentBuilder<M>
-  where(column: string, operatorOrValue?: unknown, value?: unknown): EloquentBuilder<M>
+  where(column: string, operatorOrValue?: Binding, value?: Binding): EloquentBuilder<M>
   scope(name: string, ...args: unknown[]): EloquentBuilder<M>
   withTrashed(): EloquentBuilder<M>
   onlyTrashed(): EloquentBuilder<M>
@@ -82,13 +85,13 @@ export class ModelNotFoundError extends Error {
     super(
       id === undefined
         ? `No query results for model [${model}].`
-        : `No query results for model [${model}] ${String(id)}.`,
+        : `No query results for model [${model}] ${stringifyKey(id)}.`,
     )
     this.name = 'ModelNotFoundError'
   }
 }
 
-const booted = new WeakSet<object>()
+const booted = new WeakSet()
 
 export abstract class Model {
   static table = ''
@@ -159,8 +162,12 @@ export abstract class Model {
 
   /** Replace the attribute bag wholesale; optionally sync the clean baseline (`exists=true`). */
   setRawAttributes(attributes: Row, sync = false): this {
-    // Mutate in place so the `readonly` bag identity is preserved.
-    for (const key of Object.keys(this.$attributes)) delete this.$attributes[key]
+    // Mutate in place so the `readonly` bag identity is preserved. Real `delete` (not `= undefined`)
+    // is required so cleared keys vanish from `Object.keys`/serialization.
+    for (const key of Object.keys(this.$attributes)) {
+      // eslint-disable-next-line @typescript-eslint/no-dynamic-delete -- clearing the attribute record in place; undefined would leak into Object.keys/toJSON
+      delete this.$attributes[key]
+    }
     Object.assign(this.$attributes, attributes)
     if (sync) this.syncOriginal()
     return this
@@ -180,6 +187,7 @@ export abstract class Model {
    * `get<Name>Attribute()` accessor wins, then a declared cast, then the raw stored value. A model
    * with no accessor and no cast for the key returns the raw value untouched.
    */
+  // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters -- caller-supplied return type, e.g. getAttribute<Date>('x'); public API
   getAttribute<T = unknown>(key: string): T {
     const accessor = accessorName(key)
     const fn = (this as unknown as Record<string, unknown>)[accessor]
@@ -200,6 +208,7 @@ export abstract class Model {
   }
 
   /** The raw (uncast) stored value for a column (the Laravel `getRawOriginal`/raw access). */
+  // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters -- caller-supplied return type; public API
   getRawAttribute<T = unknown>(key: string): T {
     return this.$attributes[key] as T
   }
@@ -276,12 +285,11 @@ export abstract class Model {
   static where<M extends Model>(
     this: ModelStatic<M>,
     column: string,
-    operatorOrValue?: unknown,
-    value?: unknown,
+    operatorOrValue?: Binding,
+    value?: Binding,
   ): EloquentBuilder<M> {
     const builder = this.newQuery()
-    // biome-ignore lint/suspicious/noExplicitAny: forward the where overload verbatim to the builder.
-    return builder.where(column, operatorOrValue as any, value as any)
+    return builder.where(column, operatorOrValue, value)
   }
 
   /** Begin a query with a named local scope applied (the Laravel `Model::scopeFoo`). */
@@ -347,11 +355,9 @@ export abstract class Model {
     const klass = this.constructor as ModelStatic
     const connection = requireConnection(klass)
 
-    if (this.$exists) {
-      await this.performUpdate(klass, connection)
-    } else {
-      await this.performInsert(klass, connection)
-    }
+    await (this.$exists
+      ? this.performUpdate(klass, connection)
+      : this.performInsert(klass, connection))
     this.syncOriginal()
     return this
   }
@@ -506,6 +512,7 @@ export abstract class Model {
     return this
   }
 
+  // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters -- caller-supplied return type for typed relation getters, e.g. getRelation<Post[]>(); public API
   getRelation<T = unknown>(name: string): T {
     if (!this.$relations.has(name)) {
       throw new RelationNotLoadedError(name, (this.constructor as ModelStatic).name)
@@ -580,22 +587,12 @@ export abstract class Model {
       if (Object.getOwnPropertyDescriptor(klass.prototype, name)) continue
       Object.defineProperty(klass.prototype, name, {
         configurable: true,
-        get(this: Model) {
+        get(this: Model): unknown {
           return this.getRelation(name)
         },
       })
     }
   }
-}
-
-/** Resolve a relation instance for `model` by name (throws if undefined). */
-export function resolveRelation(model: Model, name: string): Relation {
-  const klass = model.constructor as ModelStatic
-  const factory = klass.relations[name]
-  if (!factory) {
-    throw new Error(`Relation [${name}] is not defined on [${klass.name}].`)
-  }
-  return factory(model)
 }
 
 /** Resolve the model's connection or throw a clear, actionable error. */
@@ -611,8 +608,17 @@ function requireConnection(klass: ModelStatic): Connection {
 function serializeRelation(value: unknown): unknown {
   if (value === null || value === undefined) return value
   if (value instanceof Model) return value.toJSON()
-  if (Array.isArray(value)) return value.map(serializeRelation)
+  if (Array.isArray(value)) return value.map((item: unknown) => serializeRelation(item))
   return value
+}
+
+/** Stringify a primary-key value for error messages without falling back to `[object Object]`. */
+function stringifyKey(id: unknown): string {
+  if (typeof id === 'string') return id
+  if (typeof id === 'number' || typeof id === 'bigint' || typeof id === 'boolean') {
+    return id.toString()
+  }
+  return JSON.stringify(id)
 }
 
 /** Map an attribute name to its accessor method: `full_name` → `getFullNameAttribute`. */
@@ -634,4 +640,5 @@ function sameValue(a: unknown, b: unknown): boolean {
   return false
 }
 
-export type { Cast, CastType }
+export { type CastType, type Cast } from './casts'
+export { resolveRelation } from './resolve-relation'

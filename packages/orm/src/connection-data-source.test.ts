@@ -1,7 +1,10 @@
-import { type Connection, sqliteConnection } from '@mason/database'
+import { sqliteConnection } from '@mason/database'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+
 import { ConnectionDataSource } from './connection-data-source'
 import { Model } from './model'
+
+import type { Connection } from '@mason/database'
 
 // The relationship API (ADR-0003), now running against real SQL via @mason/database.
 

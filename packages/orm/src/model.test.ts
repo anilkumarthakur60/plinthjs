@@ -1,9 +1,12 @@
-import { type Connection, Schema, sqliteConnection } from '@mason/database'
+import { Schema, sqliteConnection } from '@mason/database'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import type { Cast } from './casts'
+
 import { ConnectionDataSource } from './connection-data-source'
-import type { EloquentBuilder } from './eloquent'
 import { Model, ModelNotFoundError } from './model'
+
+import type { Cast } from './casts'
+import type { EloquentBuilder } from './eloquent'
+import type { Connection } from '@mason/database'
 
 // A deterministic clock the timestamp tests advance by hand.
 let clock = new Date('2026-06-04T00:00:00.000Z')
@@ -78,7 +81,7 @@ class Person extends Model {
   static override timestamps = false
 
   getFullNameAttribute(): string {
-    return `${this.getRawAttribute('first_name')} ${this.getRawAttribute('last_name')}`
+    return `${this.getRawAttribute<string>('first_name')} ${this.getRawAttribute<string>('last_name')}`
   }
 }
 
@@ -400,7 +403,7 @@ describe('soft deletes', () => {
       .where('id', '=', acc.getKey() as number)
       .get()
     expect(raw).toHaveLength(1)
-    expect(raw[0]!.deleted_at).toBe('2026-06-04T08:00:00.000Z')
+    expect(raw[0]!['deleted_at']).toBe('2026-06-04T08:00:00.000Z')
   })
 
   it('trashed() reflects soft-deleted state', async () => {
@@ -497,11 +500,11 @@ describe('CRUD', () => {
   })
 
   it('find() returns null for a missing id', async () => {
-    expect(await TimestampedItem.find(99999)).toBeNull()
+    expect(await TimestampedItem.find(99_999)).toBeNull()
   })
 
   it('findOrFail() throws ModelNotFoundError when absent', async () => {
-    await expect(TimestampedItem.findOrFail(99999)).rejects.toBeInstanceOf(ModelNotFoundError)
+    await expect(TimestampedItem.findOrFail(99_999)).rejects.toBeInstanceOf(ModelNotFoundError)
   })
 
   it('findOrFail() returns the model when present', async () => {
@@ -613,7 +616,7 @@ describe('dirty tracking', () => {
     // Spy on the compiled UPDATE by intercepting the connection's statement.
     let lastSql = ''
     const original = connection.statement.bind(connection)
-    // biome-ignore lint/suspicious/noExplicitAny: test-only monkey patch of the statement hook.
+    // Test-only monkey patch of the statement hook.
     ;(connection as any).statement = (sql: string, bindings: unknown[]) => {
       lastSql = sql
       return original(sql, bindings as never)
@@ -621,7 +624,7 @@ describe('dirty tracking', () => {
     try {
       await a.save()
     } finally {
-      // biome-ignore lint/suspicious/noExplicitAny: restore the original hook.
+      // Restore the original hook.
       ;(connection as any).statement = original
     }
 
@@ -651,15 +654,15 @@ describe('serialization', () => {
       ssn: '123',
     })
     const json = p.toJSON()
-    expect(json.password).toBeUndefined()
-    expect(json.ssn).toBeUndefined()
-    expect(json.first_name).toBe('Ada')
+    expect(json['password']).toBeUndefined()
+    expect(json['ssn']).toBeUndefined()
+    expect(json['first_name']).toBe('Ada')
   })
 
   it('includes appended accessors', async () => {
     const p = await Person.create({ first_name: 'Ada', last_name: 'Lovelace' })
     const json = p.toJSON()
-    expect(json.full_name).toBe('Ada Lovelace')
+    expect(json['full_name']).toBe('Ada Lovelace')
   })
 
   it('visible wins over hidden', async () => {
@@ -670,16 +673,16 @@ describe('serialization', () => {
     })
     const json = p.toJSON()
     expect(Object.keys(json)).toContain('first_name')
-    expect(json.last_name).toBeUndefined()
-    expect(json.password).toBeUndefined()
+    expect(json['last_name']).toBeUndefined()
+    expect(json['password']).toBeUndefined()
   })
 
   it('applies casts in toJSON', async () => {
     const a = await Article.create({ title: 'T', views: '7', published: true, tags: ['x'] })
     const json = a.toJSON()
-    expect(json.views).toBe(7)
-    expect(json.published).toBe(true)
-    expect(json.tags).toEqual(['x'])
+    expect(json['views']).toBe(7)
+    expect(json['published']).toBe(true)
+    expect(json['tags']).toEqual(['x'])
   })
 
   it('serializes Date casts to ISO strings', async () => {
@@ -688,7 +691,7 @@ describe('serialization', () => {
       published_at: new Date('2026-01-02T03:04:05.000Z'),
     })
     const json = a.toJSON()
-    expect(json.published_at).toBe('2026-01-02T03:04:05.000Z')
+    expect(json['published_at']).toBe('2026-01-02T03:04:05.000Z')
   })
 
   it('toObject is an alias for toJSON', async () => {
@@ -699,8 +702,8 @@ describe('serialization', () => {
   it('a model with no casts/hidden serializes raw attributes', async () => {
     const plain = await Plain.create({ title: 'raw' })
     const json = plain.toJSON()
-    expect(json.title).toBe('raw')
-    expect(json.id).toBe(plain.getKey())
+    expect(json['title']).toBe('raw')
+    expect(json['id']).toBe(plain.getKey())
   })
 
   it('accessor reads compute on the fly', async () => {
@@ -747,6 +750,7 @@ describe('scopes', () => {
       static override fillable = ['first_name', 'last_name', 'age']
       static override timestamps = false
       static override globalScopes = [
+        // eslint-disable-next-line unicorn/consistent-function-scoping -- inline scope kept with its test-local model for readability
         (b: EloquentBuilder<Model>) => {
           b.where('age', '>', 18)
         },

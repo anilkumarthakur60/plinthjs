@@ -4,8 +4,8 @@
  * being a prototype: the same `with`/`load`/`related` API now executes real SQL through the
  * query builder, with the in-memory `ArrayDataSource` reserved for fast unit tests.
  */
-import type { Binding, Connection } from '@mason/database'
 import type { DataSource, Row, SelectQuery } from './data-source'
+import type { Binding, Connection } from '@mason/database'
 
 export class ConnectionDataSource implements DataSource {
   constructor(private readonly connection: Connection) {}
@@ -18,6 +18,6 @@ export class ConnectionDataSource implements DataSource {
           ? builder.where(constraint.column, constraint.op, constraint.value as Binding)
           : builder.whereIn(constraint.column, constraint.values as Binding[])
     }
-    return (await builder.get()) as Row[]
+    return await builder.get()
   }
 }

@@ -1,6 +1,9 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { ArrayDataSource, type Row } from './data-source'
+
+import { ArrayDataSource } from './data-source'
 import { Model, RelationNotLoadedError } from './model'
+
+import type { Row } from './data-source'
 
 // --- Test models -----------------------------------------------------------
 
@@ -171,10 +174,10 @@ describe('explicit async relationships (ADR-0003)', () => {
         .get()
         .then((u) => u[0]!)
       const json = user.toJSON()
-      expect(json.name).toBe('Ada')
-      expect(Array.isArray(json.posts)).toBe(true)
-      const posts = json.posts as Row[]
-      expect(posts[0]!.comments).toHaveLength(2)
+      expect(json['name']).toBe('Ada')
+      expect(Array.isArray(json['posts'])).toBe(true)
+      const posts = json['posts'] as Row[]
+      expect(posts[0]!['comments']).toHaveLength(2)
     })
 
     it('omits relations that were never loaded', async () => {

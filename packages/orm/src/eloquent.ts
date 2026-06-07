@@ -9,9 +9,10 @@
  * `DataSource` seam): `Model.query()` keeps returning that builder unchanged, and `Model.newQuery()`
  * returns this one.
  */
-import type { Binding, QueryBuilder as DbQueryBuilder, Operator, Row } from '@mason/database'
-import type { Model, ModelStatic } from './model'
 import { eagerLoad } from './query-builder'
+
+import type { Model, ModelStatic } from './model'
+import type { Binding, QueryBuilder as DbQueryBuilder, Row } from '@mason/database'
 
 /** A global scope: mutates every {@link EloquentBuilder} for the model (the Laravel global scope). */
 export type GlobalScope = (builder: EloquentBuilder<Model>) => void
@@ -42,20 +43,20 @@ export class EloquentBuilder<M extends Model> {
   // --- Fluent where surface (delegates to the DB builder) ------------------
 
   /** `where('col', value)` or `where('col', op, value)` (the Laravel `where`). */
-  where(column: string, operatorOrValue?: Operator | Binding, value?: Binding): this {
+  where(column: string, operatorOrValue?: Binding, value?: Binding): this {
     if (value === undefined) {
-      this.query.where(column, operatorOrValue as Binding)
+      this.query.where(column, operatorOrValue)
     } else {
-      this.query.where(column, operatorOrValue as Operator, value)
+      this.query.where(column, operatorOrValue, value)
     }
     return this
   }
 
-  orWhere(column: string, operatorOrValue?: Operator | Binding, value?: Binding): this {
+  orWhere(column: string, operatorOrValue?: Binding, value?: Binding): this {
     if (value === undefined) {
-      this.query.orWhere(column, operatorOrValue as Binding)
+      this.query.orWhere(column, operatorOrValue)
     } else {
-      this.query.orWhere(column, operatorOrValue as Operator, value)
+      this.query.orWhere(column, operatorOrValue, value)
     }
     return this
   }
@@ -139,7 +140,7 @@ export class EloquentBuilder<M extends Model> {
     if (!scope) {
       throw new Error(`Scope [${name}] is not defined on [${this.model.name}].`)
     }
-    scope(this as unknown as EloquentBuilder<Model>, ...args)
+    scope(this, ...args)
     return this
   }
 
@@ -162,9 +163,9 @@ export class EloquentBuilder<M extends Model> {
   /** Apply all scopes, run the query, and hydrate model instances (the Laravel `get`). */
   async get(): Promise<M[]> {
     this.applyScopes()
-    const rows = (await this.query.get()) as Row[]
+    const rows = await this.query.get()
     const models = rows.map((row) => this.model.hydrate(row))
-    if (this.eager.length) await eagerLoad(models, this.eager)
+    if (this.eager.length > 0) await eagerLoad(models, this.eager)
     return models
   }
 
@@ -217,7 +218,7 @@ export class EloquentBuilder<M extends Model> {
     }
 
     for (const scope of this.model.globalScopes) {
-      scope(this as unknown as EloquentBuilder<Model>)
+      scope(this)
     }
   }
 }

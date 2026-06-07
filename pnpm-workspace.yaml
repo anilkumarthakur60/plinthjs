@@ -1,5 +1,5 @@
 packages:
-  - "packages/*"
-  - "admin"
-  - "create-mason-app"
-  - "apps/*"
+  - 'packages/*'
+  - 'admin'
+  - 'create-mason-app'
+  - 'apps/*'

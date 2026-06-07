@@ -3,6 +3,7 @@ dist/
 coverage/
 *.tsbuildinfo
 .turbo/
+.eslintcache
 .DS_Store
 *.log
 .env

@@ -11,10 +11,21 @@
     "isolatedModules": true,
     "resolveJsonModule": true,
 
+    "paths": {
+      "@mason/*": ["./packages/*/src/index.ts"]
+    },
+
     "strict": true,
     "noUncheckedIndexedAccess": true,
     "noImplicitOverride": true,
     "noFallthroughCasesInSwitch": true,
+    "noImplicitReturns": true,
+    "noPropertyAccessFromIndexSignature": true,
+    "noUncheckedSideEffectImports": true,
+    "exactOptionalPropertyTypes": true,
+    "isolatedDeclarations": true,
+    "allowUnreachableCode": false,
+    "allowUnusedLabels": false,
     "forceConsistentCasingInFileNames": true,
 
     "declaration": true,

@@ -28,3 +28,4 @@ export function arrayCache(options: StoreOptions & RepositoryOptions = {}): Repo
 export { ArrayLock, type ArrayLockOptions, type Lock, LockTimeoutError } from './lock'
 export { Repository, type RepositoryOptions } from './repository'
 export { ArrayStore, type Clock, type Store, type StoreOptions } from './store'
+export { TaggedCache, TagSet } from './tagged'

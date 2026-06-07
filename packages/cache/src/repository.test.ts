@@ -134,6 +134,43 @@ describe('Repository', () => {
     })
   })
 
+  describe('putMany / many', () => {
+    it('putMany writes every pair and reports success', async () => {
+      const repo = makeRepo()
+      expect(await repo.putMany({ a: 1, b: 2, c: 3 })).toBe(true)
+      expect(await repo.get('a')).toBe(1)
+      expect(await repo.get('b')).toBe(2)
+      expect(await repo.get('c')).toBe(3)
+    })
+
+    it('many returns a record with null for any miss', async () => {
+      const repo = makeRepo()
+      await repo.putMany({ a: 1, b: 2 })
+      expect(await repo.many(['a', 'b', 'missing'])).toEqual({ a: 1, b: 2, missing: null })
+    })
+
+    it('getMany is an alias of many', async () => {
+      const repo = makeRepo()
+      await repo.putMany({ a: 1 })
+      expect(await repo.getMany(['a', 'nope'])).toEqual({ a: 1, nope: null })
+    })
+
+    it('putMany honours a shared TTL through the injected clock', async () => {
+      const clock = fakeClock()
+      const repo = makeRepo(clock.now)
+      await repo.putMany({ a: 1, b: 2 }, 10)
+      clock.at += 9999
+      expect(await repo.many(['a', 'b'])).toEqual({ a: 1, b: 2 })
+      clock.at += 1
+      expect(await repo.many(['a', 'b'])).toEqual({ a: null, b: null })
+    })
+
+    it('putMany with no entries is a no-op that still succeeds', async () => {
+      const repo = makeRepo()
+      expect(await repo.putMany({})).toBe(true)
+    })
+  })
+
   describe('pull', () => {
     it('returns the value and removes the key', async () => {
       const repo = makeRepo()
@@ -145,6 +182,18 @@ describe('Repository', () => {
     it('returns null for a missing key', async () => {
       const repo = makeRepo()
       expect(await repo.pull('missing')).toBeNull()
+    })
+
+    it('returns the supplied default for a missing key', async () => {
+      const repo = makeRepo()
+      expect(await repo.pull('missing', 'fallback')).toBe('fallback')
+    })
+
+    it('returns the stored value (not the default) when present, then removes it', async () => {
+      const repo = makeRepo()
+      await repo.put('k', 'stored')
+      expect(await repo.pull('k', 'fallback')).toBe('stored')
+      expect(await repo.has('k')).toBe(false)
     })
   })
 

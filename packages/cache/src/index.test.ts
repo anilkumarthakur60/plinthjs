@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { ArrayStore, arrayCache, Repository, VERSION } from '.'
+import { ArrayStore, arrayCache, Repository, TaggedCache, TagSet, VERSION } from '.'
 
 describe('@mason/cache barrel', () => {
   it('exposes a VERSION string', () => {
@@ -36,5 +36,31 @@ describe('@mason/cache barrel', () => {
     const store = new ArrayStore()
     await store.put('k', 1)
     expect(await store.get('k')).toBe(1)
+  })
+
+  it('exposes tagged caching through the public entry point', async () => {
+    const cache = arrayCache()
+    const tagged = cache.tags(['people'])
+    expect(tagged).toBeInstanceOf(TaggedCache)
+    await tagged.put('name', 'Taylor')
+    expect(await cache.tags(['people']).get('name')).toBe('Taylor')
+    // A tagged flush leaves untagged entries intact.
+    await cache.put('plain', 'kept')
+    await cache.tags(['people']).flush()
+    expect(await cache.tags(['people']).get('name')).toBeNull()
+    expect(await cache.get('plain')).toBe('kept')
+  })
+
+  it('re-exports TagSet as a usable class', async () => {
+    const tags = new TagSet(new ArrayStore(), ['people'])
+    expect(tags.getNames()).toEqual(['people'])
+  })
+
+  it('tagged caching honours the injected clock for TTL', async () => {
+    let at = 1_000_000
+    const cache = arrayCache({ now: () => at })
+    await cache.tags(['people']).put('k', 'v', 10)
+    at += 10_000
+    expect(await cache.tags(['people']).get('k')).toBeNull()
   })
 })

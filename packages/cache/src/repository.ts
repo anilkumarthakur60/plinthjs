@@ -9,6 +9,22 @@ import { ArrayLock } from './lock'
 
 import type { ArrayLockOptions, Lock } from './lock'
 import type { Clock, Store } from './store'
+import type { TaggedCache } from './tagged'
+
+/**
+ * Mints a {@link TaggedCache} over `store` scoped to `names`. Installed by `./tagged` at load to
+ * break the runtime import cycle between this module and the {@link TaggedCache} that extends it —
+ * the type-only `TaggedCache` import above is elided, so only `tagged → repository` survives at
+ * runtime. Mirrors how `@mason/orm` registers relation factories rather than importing back.
+ */
+type TaggedCacheFactory = (store: Store, names: string[]) => TaggedCache
+
+let taggedCacheFactory: TaggedCacheFactory | undefined
+
+/** Register the {@link TaggedCache} factory. Called once by `./tagged` when that module loads. */
+export function setTaggedCacheFactory(factory: TaggedCacheFactory): void {
+  taggedCacheFactory = factory
+}
 
 /** Options for a {@link Repository}. Injects the clock so any locks it mints stay deterministic. */
 export interface RepositoryOptions {
@@ -32,7 +48,7 @@ export class Repository {
    * @param options Injects the clock/retry/sleep used by {@link Repository.lock}.
    */
   constructor(
-    private readonly store: Store,
+    protected readonly store: Store,
     options: RepositoryOptions = {},
   ) {
     this.lockOptions = {
@@ -47,10 +63,39 @@ export class Repository {
     return this.store.get<T>(key)
   }
 
+  /**
+   * Fetch many keys at once, returning a record keyed by the requested keys with `null` for any
+   * miss. The `Cache::many` equivalent; built on {@link Repository.get} so tag scoping applies.
+   */
+  async many<T = unknown>(keys: string[]): Promise<Record<string, T | null>> {
+    const result: Record<string, T | null> = {}
+    for (const key of keys) {
+      result[key] = await this.get<T>(key)
+    }
+    return result
+  }
+
+  /** Alias of {@link Repository.many} — the `Cache::getMany` equivalent. */
+  getMany<T = unknown>(keys: string[]): Promise<Record<string, T | null>> {
+    return this.many<T>(keys)
+  }
+
   /** Store a value for `ttlSeconds` (or forever when omitted). The `Cache::put` equivalent. */
   // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters -- T constrains value at the call site; removing it loses type-safe writes
   put<T>(key: string, value: T, ttlSeconds?: number): Promise<boolean> {
     return this.store.put(key, value, ttlSeconds)
+  }
+
+  /**
+   * Store many key/value pairs for `ttlSeconds` (or forever when omitted), returning `true` only if
+   * every write succeeded. The `Cache::putMany` equivalent; built on {@link Repository.put}.
+   */
+  async putMany(values: Record<string, unknown>, ttlSeconds?: number): Promise<boolean> {
+    let ok = true
+    for (const key of Object.keys(values)) {
+      ok = (await this.put(key, values[key], ttlSeconds)) && ok
+    }
+    return ok
   }
 
   /** Store only if absent, returning whether it was written. The `Cache::add` equivalent. */
@@ -96,10 +141,10 @@ export class Repository {
    * recomputes only after the entry expires.
    */
   async remember<T>(key: string, ttlSeconds: number, callback: () => T | Promise<T>): Promise<T> {
-    const cached = await this.store.get<T>(key)
+    const cached = await this.get<T>(key)
     if (cached !== null) return cached
     const fresh = await callback()
-    await this.store.put(key, fresh, ttlSeconds)
+    await this.put(key, fresh, ttlSeconds)
     return fresh
   }
 
@@ -108,21 +153,33 @@ export class Repository {
    * `Cache::rememberForever` equivalent.
    */
   async rememberForever<T>(key: string, callback: () => T | Promise<T>): Promise<T> {
-    const cached = await this.store.get<T>(key)
+    const cached = await this.get<T>(key)
     if (cached !== null) return cached
     const fresh = await callback()
-    await this.store.forever(key, fresh)
+    await this.forever(key, fresh)
     return fresh
   }
 
   /**
-   * Fetch a value and remove it in one shot — the `Cache::pull` equivalent. Returns `null` when the
-   * key is missing/expired (and the subsequent forget is then a no-op).
+   * Fetch a value and remove it in one shot — the `Cache::pull` equivalent. Returns `defaultValue`
+   * (default `null`) when the key is missing/expired, in which case the forget is a no-op.
    */
-  async pull<T = unknown>(key: string): Promise<T | null> {
-    const value = await this.store.get<T>(key)
-    await this.store.forget(key)
-    return value
+  async pull<T = unknown>(key: string, defaultValue: T | null = null): Promise<T | null> {
+    const value = await this.get<T>(key)
+    await this.forget(key)
+    return value ?? defaultValue
+  }
+
+  /**
+   * Open a tag-scoped view of this cache — the `Cache::tags(['a', 'b'])` equivalent. Reads and
+   * writes through the returned {@link TaggedCache} are namespaced to the tag set, and its
+   * `flush()` invalidates only entries stored under those tags (the tag-version technique).
+   */
+  tags(names: string[]): TaggedCache {
+    if (taggedCacheFactory === undefined) {
+      throw new Error('Tagged cache support is unavailable; import it from "@mason/cache".')
+    }
+    return taggedCacheFactory(this.store, names)
   }
 
   /**

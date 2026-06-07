@@ -8,8 +8,10 @@
 import { Collection } from '@mason/support'
 
 import { Event } from './event'
+import { InMemoryLockStore } from './lock'
 
 import type { EventCallback } from './event'
+import type { LockStore } from './lock'
 
 /**
  * `Schedule` — the container every scheduled {@link Event} registers against. Register tasks with
@@ -21,6 +23,14 @@ export class Schedule {
   private readonly registered: Event[] = []
 
   /**
+   * @param lockStore The mutex shared by every {@link Event} this schedule registers, backing
+   *                  {@link Event.withoutOverlapping}. Defaults to a single-process
+   *                  {@link InMemoryLockStore}; inject a cross-process store to coordinate overlap
+   *                  across machines. The Mason analogue of the scheduler's `EventMutex`.
+   */
+  constructor(private readonly lockStore: LockStore = new InMemoryLockStore()) {}
+
+  /**
    * Register a callback as a scheduled {@link Event} (defaulting to every minute) and return it for
    * fluent cadence chaining. The `Schedule::call` equivalent.
    *
@@ -28,7 +38,7 @@ export class Schedule {
    * @param name     An optional human-readable description for the event.
    */
   call(callback: EventCallback, name?: string): Event {
-    const event = new Event(callback)
+    const event = new Event(callback, '* * * * *', this.lockStore)
     if (name !== undefined) {
       event.named(name)
     }
@@ -44,7 +54,7 @@ export class Schedule {
    * @param callback The work to run when the command fires.
    */
   command(name: string, callback: EventCallback): Event {
-    const event = new Event(callback).named(name)
+    const event = new Event(callback, '* * * * *', this.lockStore).named(name)
     this.registered.push(event)
     return event
   }
@@ -54,9 +64,9 @@ export class Schedule {
     return [...this.registered]
   }
 
-  /** The subset of events due to run at `date`. The `Schedule::dueEvents` equivalent. */
-  dueEvents(date: Date): Event[] {
-    return this.registered.filter((event) => event.isDue(date))
+  /** The subset of events due to run at `now`. The `Schedule::dueEvents` equivalent. */
+  dueEvents(now: Date): Event[] {
+    return this.registered.filter((event) => event.isDue(now))
   }
 
   /**
@@ -68,12 +78,34 @@ export class Schedule {
   }
 
   /**
-   * Run every event due at `date`, awaiting each callback in registration order. The
-   * `Schedule::run` equivalent (sans the queueing/overlap machinery of the full framework).
+   * Run every event due at `now`, awaiting each callback in registration order, propagating the
+   * first error. The bare `Schedule::run` analogue — it ignores run-time gates and overlap locks;
+   * reach for {@link Schedule.runDueEvents} for the full kernel tick.
    */
-  async run(date: Date): Promise<void> {
-    for (const event of this.dueEvents(date)) {
+  async run(now: Date): Promise<void> {
+    for (const event of this.dueEvents(now)) {
       await event.run()
+    }
+  }
+
+  /**
+   * The kernel tick: run every event due at `now`, in registration order, honouring each event's
+   * run-time gates ({@link Event.when} / {@link Event.skip}) and overlap lock
+   * ({@link Event.withoutOverlapping}). A failure in one event is routed to its
+   * {@link Event.onFailure} hooks and then swallowed so the remaining events still run — matching how
+   * Laravel's `ScheduleRunCommand` reports a failed task and carries on. The
+   * `Illuminate\Console\Scheduling\ScheduleRunCommand::handle` equivalent.
+   */
+  async runDueEvents(now: Date): Promise<void> {
+    for (const event of this.dueEvents(now)) {
+      if (!(await event.filtersPass())) {
+        continue
+      }
+      try {
+        await event.run()
+      } catch {
+        // The event's onFailure hooks have already received the error; keep the tick going.
+      }
     }
   }
 }

@@ -4,9 +4,20 @@ import { describe, expect, it } from 'vitest'
 import { Event } from './event'
 import { Schedule } from './schedule'
 
+import type { LockStore } from './lock'
+
 /** A fixed UTC instant builder so every assertion is deterministic. */
 function at(year: number, month: number, day: number, hour: number, minute: number): Date {
   return new Date(Date.UTC(year, month - 1, day, hour, minute, 0, 0))
+}
+
+/** A promise plus its resolver, so a test can hold a callback open and release it by hand. */
+function deferred(): { promise: Promise<void>; resolve: () => void } {
+  let resolve!: () => void
+  const promise = new Promise<void>((r) => {
+    resolve = r
+  })
+  return { promise, resolve }
 }
 
 describe('Schedule registration', () => {
@@ -163,5 +174,153 @@ describe('Schedule.run', () => {
       })
       .everyMinute()
     await expect(schedule.run(at(2026, 6, 4, 9, 0))).rejects.toThrow('boom')
+  })
+})
+
+describe('Schedule.runDueEvents', () => {
+  it('runs only due events, in registration order', async () => {
+    const schedule = new Schedule()
+    const ran: string[] = []
+    schedule.call(() => ran.push('a'), 'a').everyMinute()
+    schedule.call(() => ran.push('skip'), 'skip').dailyAt('03:00')
+    schedule.call(() => ran.push('b'), 'b').everyMinute()
+
+    await schedule.runDueEvents(at(2026, 6, 4, 9, 0))
+    expect(ran).toEqual(['a', 'b'])
+  })
+
+  it('honours when() gates at run time', async () => {
+    const schedule = new Schedule()
+    let ran = false
+    schedule
+      .call(() => {
+        ran = true
+      })
+      .everyMinute()
+      .when(() => false)
+    await schedule.runDueEvents(at(2026, 6, 4, 9, 0))
+    expect(ran).toBe(false)
+  })
+
+  it('honours skip() gates at run time', async () => {
+    const schedule = new Schedule()
+    let ran = false
+    schedule
+      .call(() => {
+        ran = true
+      })
+      .everyMinute()
+      .skip(() => true)
+    await schedule.runDueEvents(at(2026, 6, 4, 9, 0))
+    expect(ran).toBe(false)
+  })
+
+  it('fires lifecycle hooks around each event', async () => {
+    const schedule = new Schedule()
+    const order: string[] = []
+    schedule
+      .call(() => order.push('run'))
+      .everyMinute()
+      .before(() => order.push('before'))
+      .onSuccess(() => order.push('success'))
+      .after(() => order.push('after'))
+    await schedule.runDueEvents(at(2026, 6, 4, 9, 0))
+    expect(order).toEqual(['before', 'run', 'success', 'after'])
+  })
+
+  it('routes a failure to onFailure and keeps running later events', async () => {
+    const schedule = new Schedule()
+    const ran: string[] = []
+    let received: unknown
+    const boom = new Error('boom')
+    schedule
+      .call(() => {
+        ran.push('first')
+        throw boom
+      }, 'first')
+      .everyMinute()
+      .onFailure((error) => {
+        received = error
+      })
+    schedule.call(() => ran.push('second'), 'second').everyMinute()
+
+    await schedule.runDueEvents(at(2026, 6, 4, 9, 0))
+    expect(ran).toEqual(['first', 'second'])
+    expect(received).toBe(boom)
+  })
+
+  it('skips an overlapping event across the shared lock store', async () => {
+    const schedule = new Schedule()
+    const gate = deferred()
+    let invocations = 0
+    const event = schedule
+      .call(async () => {
+        invocations++
+        await gate.promise
+      })
+      .everyMinute()
+      .withoutOverlapping()
+
+    // Drive two ticks while the first invocation is still blocked.
+    const firstTick = schedule.runDueEvents(at(2026, 6, 4, 9, 0))
+    await schedule.runDueEvents(at(2026, 6, 4, 9, 1))
+    expect(invocations).toBe(1)
+
+    gate.resolve()
+    await firstTick
+    // After release, a fresh tick runs again.
+    await schedule.runDueEvents(at(2026, 6, 4, 9, 2))
+    expect(invocations).toBe(2)
+    expect(event.mutexName()).toBe('mason/schedule-* * * * *')
+  })
+
+  it('uses an injected lock store', async () => {
+    const acquired: string[] = []
+    const store: LockStore = {
+      acquire(key: string): boolean {
+        acquired.push(key)
+        return true
+      },
+      release(): void {},
+    }
+    const schedule = new Schedule(store)
+    schedule
+      .call(() => {}, 'digest')
+      .everyMinute()
+      .withoutOverlapping()
+    await schedule.runDueEvents(at(2026, 6, 4, 9, 0))
+    expect(acquired).toEqual(['mason/schedule-digest'])
+  })
+
+  it('does nothing when nothing is due', async () => {
+    const schedule = new Schedule()
+    let ran = false
+    schedule
+      .call(() => {
+        ran = true
+      })
+      .dailyAt('03:00')
+    await schedule.runDueEvents(at(2026, 6, 4, 9, 0))
+    expect(ran).toBe(false)
+  })
+
+  it('wires a working InMemoryLockStore by default', async () => {
+    // Confirm the schedule wires a real InMemoryLockStore so withoutOverlapping is honoured
+    // out of the box without injecting one.
+    const schedule = new Schedule()
+    const gate = deferred()
+    let invocations = 0
+    schedule
+      .call(async () => {
+        invocations++
+        await gate.promise
+      }, 'job')
+      .everyMinute()
+      .withoutOverlapping()
+    const first = schedule.runDueEvents(at(2026, 6, 4, 9, 0))
+    await schedule.runDueEvents(at(2026, 6, 4, 9, 1))
+    expect(invocations).toBe(1)
+    gate.resolve()
+    await first
   })
 })

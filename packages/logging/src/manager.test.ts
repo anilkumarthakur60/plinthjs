@@ -157,5 +157,96 @@ describe('LogManager', () => {
       manager.stack(['alpha']).info('stacked')
       expect(handler.records[0]!.time).toBe(555)
     })
+
+    it('applies the shared context to a stacked logger', () => {
+      const handler = new ArrayHandler()
+      const manager = new LogManager({ channels: { alpha: () => [handler] } })
+      manager.shareContext({ env: 'prod' })
+      manager.stack(['alpha']).info('stacked')
+      expect(handler.records.at(-1)!.context).toEqual({ env: 'prod' })
+    })
+  })
+
+  describe('shareContext', () => {
+    it('shares context into channels resolved after the call', () => {
+      const handler = new ArrayHandler()
+      const manager = new LogManager({ channels: { single: () => [handler] } })
+      manager.shareContext({ requestId: 'abc' })
+      manager.channel('single').info('hi')
+      expect(handler.records[0]!.context).toEqual({ requestId: 'abc' })
+    })
+
+    it('shares context into channels resolved before the call', () => {
+      const handler = new ArrayHandler()
+      const manager = new LogManager({ channels: { single: () => [handler] } })
+      const logger = manager.channel('single')
+      manager.shareContext({ requestId: 'abc' })
+      logger.info('hi')
+      expect(handler.records[0]!.context).toEqual({ requestId: 'abc' })
+    })
+
+    it('shares the same context across every channel', () => {
+      const a = new ArrayHandler()
+      const b = new ArrayHandler()
+      const manager = new LogManager({ channels: { alpha: () => [a], beta: () => [b] } })
+      manager.shareContext({ trace: 't1' })
+      manager.channel('alpha').info('one')
+      manager.channel('beta').info('two')
+      expect(a.records[0]!.context).toEqual({ trace: 't1' })
+      expect(b.records[0]!.context).toEqual({ trace: 't1' })
+    })
+
+    it('applies shared context to a built logger', () => {
+      const handler = new ArrayHandler()
+      const manager = new LogManager()
+      manager.shareContext({ app: 'mason' })
+      manager.build('adhoc', [handler]).info('built')
+      expect(handler.records[0]!.context).toEqual({ app: 'mason' })
+    })
+
+    it('merges successive calls and returns the manager for chaining', () => {
+      const handler = new ArrayHandler()
+      const manager = new LogManager({ channels: { single: () => [handler] } })
+      expect(manager.shareContext({ a: 1 })).toBe(manager)
+      manager.shareContext({ b: 2 })
+      manager.channel('single').info('merged')
+      expect(handler.records[0]!.context).toEqual({ a: 1, b: 2 })
+    })
+
+    it('exposes a snapshot of the shared context', () => {
+      const manager = new LogManager()
+      manager.shareContext({ a: 1 })
+      const snapshot = manager.sharedChannelContext()
+      expect(snapshot).toEqual({ a: 1 })
+      snapshot['b'] = 2
+      expect(manager.sharedChannelContext()).toEqual({ a: 1 })
+    })
+  })
+
+  describe('flushSharedContext', () => {
+    it('clears the shared context for later channels', () => {
+      const handler = new ArrayHandler()
+      const manager = new LogManager({ channels: { single: () => [handler] } })
+      manager.shareContext({ requestId: 'abc' })
+      manager.flushSharedContext()
+      manager.channel('single').info('clean')
+      expect(handler.records[0]!.context).toEqual({})
+    })
+
+    it('flushes the shared context from already-resolved loggers', () => {
+      const handler = new ArrayHandler()
+      const manager = new LogManager({ channels: { single: () => [handler] } })
+      const logger = manager.channel('single')
+      manager.shareContext({ requestId: 'abc' })
+      manager.flushSharedContext()
+      logger.info('clean')
+      expect(handler.records[0]!.context).toEqual({})
+      expect(manager.sharedChannelContext()).toEqual({})
+    })
+
+    it('returns the manager for chaining', () => {
+      const manager = new LogManager()
+      expect(manager.flushSharedContext()).toBe(manager)
+    })
   })
 })

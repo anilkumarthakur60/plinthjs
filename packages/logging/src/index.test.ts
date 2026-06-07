@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest'
 
-import { arrayLogger, consoleLogger, LEVEL_SEVERITY, Logger, LogManager, VERSION } from '.'
+import {
+  arrayLogger,
+  consoleLogger,
+  JsonFormatter,
+  LEVEL_SEVERITY,
+  Logger,
+  LogManager,
+  StackHandler,
+  VERSION,
+} from '.'
 
 describe('@mason/logging barrel', () => {
   it('exports the package version', () => {
@@ -10,6 +19,8 @@ describe('@mason/logging barrel', () => {
   it('re-exports the public API', () => {
     expect(typeof Logger).toBe('function')
     expect(typeof LogManager).toBe('function')
+    expect(typeof JsonFormatter).toBe('function')
+    expect(typeof StackHandler).toBe('function')
     expect(LEVEL_SEVERITY.debug).toBe(100)
   })
 

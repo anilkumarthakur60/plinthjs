@@ -122,6 +122,25 @@ export class LineFormatter implements Formatter {
   }
 }
 
+/**
+ * `JsonFormatter` — serialises a {@link LogRecord} to a single-line JSON string, the
+ * `Monolog\Formatter\JsonFormatter` equivalent. The object carries every record field
+ * (`level`, `message`, `context`, `channel`) plus an ISO-8601 `datetime` derived from `time`, so a
+ * line is self-describing and machine-parseable. Pure (no clock/IO) for deterministic output.
+ */
+export class JsonFormatter implements Formatter {
+  /** {@inheritDoc Formatter.format} */
+  format(record: LogRecord): string {
+    return JSON.stringify({
+      level: record.level,
+      message: record.message,
+      context: record.context,
+      channel: record.channel,
+      datetime: new Date(record.time).toISOString(),
+    })
+  }
+}
+
 /** Where a {@link ConsoleHandler} writes its formatted lines. Injected so tests capture output. */
 export type Sink = (line: string) => void
 
@@ -159,5 +178,43 @@ export class ConsoleHandler extends AbstractHandler {
   /** {@inheritDoc AbstractHandler.write} */
   protected override write(record: LogRecord): void {
     this.sink(this.formatter.format(record))
+  }
+}
+
+/**
+ * `StackHandler` — fans every record out to a list of underlying {@link Handler}s, the Laravel
+ * `stack` log driver (and Monolog's "group handler") equivalent. Each child applies its own
+ * threshold, so a stack of a debug {@link ConsoleHandler} and an error-only one writes everything to
+ * the console but only errors to the second sink. The stack itself handles at `debug` (it never
+ * filters) and simply forwards in registration order.
+ */
+export class StackHandler extends AbstractHandler {
+  private readonly handlers: Handler[]
+
+  /**
+   * @param handlers The underlying handlers each record is forwarded to, in order. The array is
+   *                 copied, so later {@link StackHandler.pushHandler} calls don't leak back to it.
+   */
+  constructor(handlers: Handler[] = []) {
+    super('debug')
+    this.handlers = [...handlers]
+  }
+
+  /** Append a handler to the fan-out list — the `pushHandler` equivalent. Returns `this`. */
+  pushHandler(handler: Handler): this {
+    this.handlers.push(handler)
+    return this
+  }
+
+  /** A snapshot copy of the underlying handlers — the `getHandlers` equivalent. */
+  getHandlers(): Handler[] {
+    return [...this.handlers]
+  }
+
+  /** {@inheritDoc AbstractHandler.write} */
+  protected override write(record: LogRecord): void {
+    for (const handler of this.handlers) {
+      handler.handle(record)
+    }
   }
 }

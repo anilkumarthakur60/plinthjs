@@ -2,9 +2,11 @@
  * @mason/logging — the Laravel `Illuminate\Log` equivalent.
  *
  * A PSR-3 {@link LogLevel} ladder with a numeric severity map, a {@link Handler} contract with the
- * in-memory {@link ArrayHandler} (the test double) and {@link ConsoleHandler} (writes formatted
- * lines through an injected sink), the per-channel {@link Logger} with all eight level methods plus
- * `withContext`, and the {@link LogManager} that resolves named channels and `stack`s them.
+ * in-memory {@link ArrayHandler} (the test double), {@link ConsoleHandler} (writes formatted lines
+ * through an injected sink) and {@link StackHandler} (fans a record out to several handlers), the
+ * {@link LineFormatter} / {@link JsonFormatter} renderers, the per-channel {@link Logger} with all
+ * eight level methods plus `withContext` / `shareContext`, and the {@link LogManager} that resolves
+ * named channels, `stack`s them, and shares context across them.
  *
  * Everything that observes time takes an injected `now` clock, so record timestamps are
  * deterministic in tests — nothing here reads the wall clock or `console` by surprise.
@@ -58,10 +60,12 @@ export {
   type ConsoleHandlerOptions,
   type Formatter,
   type Handler,
+  JsonFormatter,
   LineFormatter,
   type LogContext,
   type LogRecord,
   type Sink,
+  StackHandler,
 } from './handler'
 export {
   isLogLevel,

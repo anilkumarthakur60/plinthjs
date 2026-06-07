@@ -155,4 +155,64 @@ describe('Logger', () => {
       expect(handler.records[0]!.time).toBe(42)
     })
   })
+
+  describe('shareContext', () => {
+    it('mutates the logger so every later record carries the context', () => {
+      const { logger, handler } = makeLogger()
+      logger.shareContext({ requestId: 'abc' })
+      logger.info('one')
+      logger.error('two', { code: 1 })
+      expect(handler.records[0]!.context).toEqual({ requestId: 'abc' })
+      expect(handler.records[1]!.context).toEqual({ requestId: 'abc', code: 1 })
+    })
+
+    it('returns the same logger for chaining', () => {
+      const { logger } = makeLogger()
+      expect(logger.shareContext({ a: 1 })).toBe(logger)
+    })
+
+    it('merges successive calls, later keys winning', () => {
+      const { logger, handler } = makeLogger()
+      logger.shareContext({ a: 1, b: 1 })
+      logger.shareContext({ b: 2, c: 3 })
+      logger.info('merged')
+      expect(handler.records[0]!.context).toEqual({ a: 1, b: 2, c: 3 })
+    })
+
+    it('lets per-call context override shared keys', () => {
+      const { logger, handler } = makeLogger()
+      logger.shareContext({ tenant: 'default' })
+      logger.info('switch', { tenant: 'acme' })
+      expect(handler.records[0]!.context).toEqual({ tenant: 'acme' })
+    })
+
+    it('does not retroactively change already-emitted records', () => {
+      const { logger, handler } = makeLogger()
+      logger.info('before')
+      logger.shareContext({ added: true })
+      expect(handler.records[0]!.context).toEqual({})
+    })
+  })
+
+  describe('flushSharedContext', () => {
+    it('drops the shared context from later records', () => {
+      const { logger, handler } = makeLogger()
+      logger.shareContext({ requestId: 'abc' })
+      logger.flushSharedContext()
+      logger.info('clean')
+      expect(handler.records[0]!.context).toEqual({})
+    })
+
+    it('returns the same logger for chaining', () => {
+      const { logger } = makeLogger()
+      expect(logger.flushSharedContext()).toBe(logger)
+    })
+
+    it('leaves per-call context intact', () => {
+      const { logger, handler } = makeLogger()
+      logger.shareContext({ a: 1 }).flushSharedContext()
+      logger.info('still here', { b: 2 })
+      expect(handler.records[0]!.context).toEqual({ b: 2 })
+    })
+  })
 })

@@ -1,7 +1,8 @@
 /**
  * The `LogManager` — the `Illuminate\Log\LogManager` equivalent. It resolves named channels to
- * {@link Logger}s (creating each on first use and caching it), tracks a default channel, and can
- * {@link LogManager.stack} several channels' handlers into one combined logger.
+ * {@link Logger}s (creating each on first use and caching it), tracks a default channel, can
+ * {@link LogManager.stack} several channels' handlers into one combined logger, and can
+ * {@link LogManager.shareContext} a context across every channel.
  *
  * Channels are defined by a registry of factories (`name -> () => Handler[]`), mirroring Laravel's
  * `config/logging.php` `channels` array. The injected clock is forwarded to every logger so all
@@ -10,7 +11,7 @@
 
 import { Logger } from './logger'
 
-import type { Handler } from './handler'
+import type { Handler, LogContext } from './handler'
 import type { Clock } from './logger'
 
 /** Builds the handler list for a channel on demand — the `config/logging.php` driver closure. */
@@ -36,6 +37,7 @@ export class LogManager {
   private readonly defaultChannel: string
   private readonly factories = new Map<string, ChannelFactory>()
   private readonly resolved = new Map<string, Logger>()
+  private sharedContext: LogContext = {}
 
   /**
    * @param options Injects the clock, the default channel name (`'stack'` when omitted), and the
@@ -75,7 +77,7 @@ export class LogManager {
     if (factory === undefined) {
       throw new Error(`Log channel [${resolvedName}] is not defined.`)
     }
-    const logger = new Logger(resolvedName, factory(), { now: this.now })
+    const logger = this.tap(new Logger(resolvedName, factory(), { now: this.now }))
     this.resolved.set(resolvedName, logger)
     return logger
   }
@@ -86,7 +88,7 @@ export class LogManager {
    * same name returns this logger.
    */
   build(name: string, handlers: Handler[]): Logger {
-    const logger = new Logger(name, handlers, { now: this.now })
+    const logger = this.tap(new Logger(name, handlers, { now: this.now }))
     this.resolved.set(name, logger)
     return logger
   }
@@ -101,7 +103,45 @@ export class LogManager {
     for (const name of channels) {
       handlers.push(...this.handlersFor(name))
     }
-    return new Logger(stackName, handlers, { now: this.now })
+    return this.tap(new Logger(stackName, handlers, { now: this.now }))
+  }
+
+  /**
+   * Merge `context` into the context shared across **every** channel — the
+   * `Illuminate\Log\LogManager::shareContext` equivalent. Applies to already-resolved loggers and to
+   * any channel resolved later, so a request id set once rides on every line. Returns `this`.
+   */
+  shareContext(context: LogContext): this {
+    this.sharedContext = { ...this.sharedContext, ...context }
+    for (const logger of this.resolved.values()) {
+      logger.shareContext(context)
+    }
+    return this
+  }
+
+  /** The context shared across all channels — a snapshot copy. The `sharedContext()` equivalent. */
+  sharedChannelContext(): LogContext {
+    return { ...this.sharedContext }
+  }
+
+  /**
+   * Drop the context shared across all channels, flushing it from every resolved logger too — the
+   * `LogManager::flushSharedContext` equivalent. Returns `this`.
+   */
+  flushSharedContext(): this {
+    this.sharedContext = {}
+    for (const logger of this.resolved.values()) {
+      logger.flushSharedContext()
+    }
+    return this
+  }
+
+  /** Stamp a freshly built logger with the manager's shared context, if any. */
+  private tap(logger: Logger): Logger {
+    if (Object.keys(this.sharedContext).length > 0) {
+      logger.shareContext(this.sharedContext)
+    }
+    return logger
   }
 
   /** Resolve a channel's handler list, reusing the cached {@link Logger}'s handlers when present. */

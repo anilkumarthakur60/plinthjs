@@ -31,7 +31,7 @@ export interface LoggerOptions {
 export class Logger {
   private readonly handlers: Handler[]
   private readonly now: Clock
-  private readonly sharedContext: LogContext
+  private sharedContext: LogContext
 
   /**
    * @param channel  The channel name stamped onto every record (e.g. `'single'`, `'stack'`).
@@ -73,6 +73,22 @@ export class Logger {
       now: this.now,
       context: { ...this.sharedContext, ...context },
     })
+  }
+
+  /**
+   * Merge `context` into this logger's shared context **in place** and return `this` — the mutating
+   * `Illuminate\Log\Logger::withContext` equivalent. Unlike {@link Logger.withContext} (which clones),
+   * this affects the logger every later record is emitted from. New keys win on collision.
+   */
+  shareContext(context: LogContext): this {
+    this.sharedContext = { ...this.sharedContext, ...context }
+    return this
+  }
+
+  /** Drop this logger's shared context, returning `this` — the `Logger::withoutContext` equivalent. */
+  flushSharedContext(): this {
+    this.sharedContext = {}
+    return this
   }
 
   /**

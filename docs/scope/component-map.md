@@ -70,6 +70,12 @@
 > factory — authorizes (false → `AuthorizationError`, a 403) and validates (failure → `ValidationError`,
 > a 422), returning only the validated subset. It reads the merged request input and exposes
 > `errors()`/`passes()`/`input()`/`all()`. (`@mason/validation` now depends on `@mason/http`.)
+>
+> **End-to-end error rendering (9 tests).** The HTTP `ExceptionHandler` now renders errors
+> _structurally_: any thrown error carrying a numeric `status` (and an optional `errors` bag) renders
+> at that status, with the bag included as JSON. So a failed `FormRequest` becomes a `422` with its
+> errors and an unauthorized one a `403` — and `ValidationError`/`AuthorizationError` carry those
+> statuses — all without `@mason/http` depending on `@mason/validation` (no import cycle).
 
 ## Database & ORM
 

@@ -6,7 +6,7 @@
  * (throwing {@link ValidationError} on failure).
  */
 
-import { dataGet, dataSet } from '@mason/support'
+import { dataGet } from '@mason/support'
 
 import { ErrorBag } from './error-bag'
 import {
@@ -130,7 +130,15 @@ export class Validator {
     this.hasRun = true
 
     for (const field of Object.keys(this.ruleMap)) {
-      this.validateField(field, this.ruleMap[field]!)
+      const definition = this.ruleMap[field]!
+      // A wildcard field (`items.*.name`) is expanded against the data into concrete element paths.
+      if (field.includes('*')) {
+        for (const concrete of expandWildcards(this.data, field)) {
+          this.validateField(concrete, definition)
+        }
+      } else {
+        this.validateField(field, definition)
+      }
     }
   }
 
@@ -159,9 +167,9 @@ export class Validator {
       }
 
       // Non-implicit rules run only on a non-empty value (Laravel's "isValidatable"). An empty
-      // value (`null`/`undefined`/`''`) skips them: a `required` failure is already recorded by the
-      // meta branch above, while `nullable`/optional fields simply pass the rest of their rules.
-      if (isEmpty(value)) continue
+      // value (`null`/`undefined`/`''`) skips them, but *implicit* rules (the conditional
+      // `required_*` family) still run — they decide whether an empty value is in fact required.
+      if (isEmpty(value) && !IMPLICIT_RULES.has(rule.name)) continue
 
       if (rule.closure) {
         const result = rule.closure(value, this.data)
@@ -195,8 +203,25 @@ export class Validator {
 
     // Only fields that had rules and passed are surfaced from validate()/validated().
     if (fieldPassed && (present || names.has('required'))) {
-      dataSet(this.validatedFields, field, value)
+      this.putValidated(field, value)
     }
+  }
+
+  /** Set a validated value at a dot-path, building arrays for numeric segments (`items.0.name`). */
+  private putValidated(path: string, value: unknown): void {
+    const parts = path.split('.')
+    let node: Record<string, unknown> | unknown[] = this.validatedFields
+    for (let i = 0; i < parts.length - 1; i++) {
+      const key = parts[i]!
+      const childIsIndex = /^\d+$/.test(parts[i + 1]!)
+      let child = readNode(node, key)
+      if (childIsIndex ? !Array.isArray(child) : !isObjectNode(child)) {
+        child = childIsIndex ? [] : {}
+        writeNode(node, key, child)
+      }
+      node = child as Record<string, unknown> | unknown[]
+    }
+    writeNode(node, parts.at(-1)!, value)
   }
 
   /** Whether the field's key exists in the data (dot-path aware). */
@@ -273,4 +298,52 @@ export class Validator {
       throw new Error(`Unknown validation rule [${name}].`)
     }
   }
+}
+
+/** The conditional `required_*` rules — implicit, so they run even when the value is empty. */
+const IMPLICIT_RULES = new Set([
+  'required_if',
+  'required_unless',
+  'required_with',
+  'required_with_all',
+  'required_without',
+  'required_without_all',
+])
+
+/** Expand a wildcard rule path (`items.*.name`) into the concrete element paths present in `data`. */
+function expandWildcards(data: unknown, pattern: string): string[] {
+  let paths: string[] = ['']
+  for (const segment of pattern.split('.')) {
+    const next: string[] = []
+    for (const path of paths) {
+      if (segment === '*') {
+        const collection = path === '' ? data : dataGet(data, path)
+        if (Array.isArray(collection)) {
+          for (const [index] of collection.entries()) {
+            next.push(path === '' ? String(index) : `${path}.${String(index)}`)
+          }
+        }
+      } else {
+        next.push(path === '' ? segment : `${path}.${segment}`)
+      }
+    }
+    paths = next
+  }
+  return paths
+}
+
+/** Read a child of an object/array node by string key (numeric index for arrays). */
+function readNode(node: Record<string, unknown> | unknown[], key: string): unknown {
+  return Array.isArray(node) ? node[Number(key)] : node[key]
+}
+
+/** Write a child of an object/array node by string key (numeric index for arrays). */
+function writeNode(node: Record<string, unknown> | unknown[], key: string, value: unknown): void {
+  if (Array.isArray(node)) node[Number(key)] = value
+  else node[key] = value
+}
+
+/** Whether a value is a plain (non-array) object node. */
+function isObjectNode(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
 }

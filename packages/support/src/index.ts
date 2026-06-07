@@ -10,7 +10,7 @@
 export const VERSION = '0.1.0'
 
 export { Arr } from './arr'
-export { Collection, collect } from './collection'
+export { Collection, collect, LazyCollection, type LazySource } from './collection'
 export {
   blank,
   dataGet,

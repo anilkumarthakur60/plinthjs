@@ -140,3 +140,60 @@ function toDate(value: unknown): Date {
   if (typeof value === 'number' || typeof value === 'bigint') return new Date(Number(value))
   return new Date(String(value))
 }
+
+/**
+ * A custom cast restricting a column to a fixed set of backing values (the Laravel backed-enum
+ * cast). `get` returns the stored value when it is a member (else `null`, like `tryFrom`); `set`
+ * stores a member and throws on anything else, catching bad writes early. Pass a string enum as
+ * `enumCast(Object.values(MyEnum))`.
+ */
+export function enumCast(values: readonly (string | number)[]): Cast {
+  const allowed = new Set<unknown>(values)
+  return {
+    get(value) {
+      if (value === null || value === undefined) return null
+      return allowed.has(value) ? value : null
+    },
+    set(value) {
+      if (value === null || value === undefined) return null
+      if (!allowed.has(value)) {
+        throw new Error(
+          `Invalid enum value [${describeValue(value)}]; expected one of: ${values.join(', ')}.`,
+        )
+      }
+      return value
+    },
+  }
+}
+
+/** The minimal encrypt/decrypt surface {@link encryptedCast} needs (an `@mason/encryption` `Encrypter`). */
+export interface CastEncrypter {
+  encrypt(value: unknown): string
+  decrypt(payload: string): unknown
+}
+
+/**
+ * A custom cast that transparently encrypts a column at rest (the Laravel `encrypted` cast): `set`
+ * encrypts the in-memory value to ciphertext, `get` decrypts it back. `null` passes through.
+ */
+export function encryptedCast(encrypter: CastEncrypter): Cast {
+  return {
+    get(value) {
+      if (value === null || value === undefined) return null
+      return typeof value === 'string' ? encrypter.decrypt(value) : value
+    },
+    set(value) {
+      if (value === null || value === undefined) return null
+      return encrypter.encrypt(value)
+    },
+  }
+}
+
+/** A short, base-to-string-safe description of a value for cast error messages. */
+function describeValue(value: unknown): string {
+  if (typeof value === 'string') return value
+  if (typeof value === 'number' || typeof value === 'bigint' || typeof value === 'boolean') {
+    return value.toString()
+  }
+  return typeof value
+}

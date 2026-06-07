@@ -597,6 +597,45 @@ export abstract class Model {
     return this
   }
 
+  /**
+   * A new, unsaved copy of this model — every attribute except the primary key, the timestamps, and
+   * anything in `except` (the Laravel `replicate`). The clone does not exist yet, so a `save()`
+   * inserts a fresh row.
+   */
+  replicate(except: string[] = []): this {
+    const klass = this.constructor as ModelStatic
+    const skip = new Set([
+      klass.primaryKey,
+      klass.createdAtColumn,
+      klass.updatedAtColumn,
+      ...except,
+    ])
+    const attributes: Row = {}
+    for (const [key, value] of Object.entries(this.$attributes)) {
+      if (!skip.has(key)) attributes[key] = value
+    }
+    const clone = new (this.constructor as new () => this)()
+    clone.setRawAttributes(attributes)
+    return clone
+  }
+
+  /**
+   * Bump only `updated_at` and persist it (the Laravel `touch`). A no-op returning `false` when
+   * timestamps are disabled or the model does not yet exist.
+   */
+  async touch(): Promise<boolean> {
+    const klass = this.constructor as ModelStatic
+    if (!klass.timestamps || !this.$exists) return false
+    const now = klass.now().toISOString()
+    this.$attributes[klass.updatedAtColumn] = now
+    await requireConnection(klass)
+      .table(klass.table)
+      .where(klass.primaryKey, '=', this.getKey() as never)
+      .update({ [klass.updatedAtColumn]: now })
+    this.syncOriginal()
+    return true
+  }
+
   // --- Relation definitions (called inside `static relations` factories) ---
 
   hasMany(related: ModelStatic, foreignKey: string, localKey = 'id'): HasMany {

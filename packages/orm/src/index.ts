@@ -10,8 +10,8 @@
 
 export const VERSION = '0.3.0'
 
-export type { Cast, CastType } from './casts'
-export { castGet, castSet } from './casts'
+export type { Cast, CastEncrypter, CastType } from './casts'
+export { castGet, castSet, encryptedCast, enumCast } from './casts'
 export { ConnectionDataSource } from './connection-data-source'
 export {
   ArrayDataSource,

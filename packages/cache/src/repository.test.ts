@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+
 import { Repository } from './repository'
 import { ArrayStore } from './store'
 
@@ -10,8 +11,8 @@ function fakeClock(start = 1_000_000): { now: () => number; at: number } {
 
 /** A repository over a fresh array store sharing one injected clock. */
 function makeRepo(now?: () => number): Repository {
-  const store = new ArrayStore(now !== undefined ? { now } : {})
-  return new Repository(store, now !== undefined ? { now } : {})
+  const store = new ArrayStore(now === undefined ? {} : { now })
+  return new Repository(store, now === undefined ? {} : { now })
 }
 
 describe('Repository', () => {

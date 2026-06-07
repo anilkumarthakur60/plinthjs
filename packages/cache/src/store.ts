@@ -28,13 +28,16 @@ export interface Store {
   /** Fetch a value by key, or `null` when it is missing or expired. The `get` equivalent. */
   get<T = unknown>(key: string): Promise<T | null>
   /** Store a value for `ttlSeconds` (or forever when omitted). The `put` equivalent. */
+  // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters -- T constrains value at call site; removing it loses type-safe writes
   put<T>(key: string, value: T, ttlSeconds?: number): Promise<boolean>
   /**
    * Store a value only if the key is absent (or expired), returning `true` when it was written.
    * The `add` equivalent — the atomic building block locks are built on.
    */
+  // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters -- T constrains value at call site; removing it loses type-safe writes
   add<T>(key: string, value: T, ttlSeconds?: number): Promise<boolean>
   /** Store a value that never expires. The `forever` equivalent. */
+  // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters -- T constrains value at call site; removing it loses type-safe writes
   forever<T>(key: string, value: T): Promise<boolean>
   /** Remove a key, returning `true` when it existed. The `forget` equivalent. */
   forget(key: string): Promise<boolean>
@@ -85,18 +88,21 @@ export class ArrayStore implements Store {
   }
 
   /** {@inheritDoc Store.put} */
+  // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters -- T constrains value at call site; removing it loses type-safe writes
   async put<T>(key: string, value: T, ttlSeconds?: number): Promise<boolean> {
     this.entries.set(key, { value, expiresAt: this.expiryFor(ttlSeconds) })
     return true
   }
 
   /** {@inheritDoc Store.add} */
+  // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters -- T constrains value at call site; removing it loses type-safe writes
   async add<T>(key: string, value: T, ttlSeconds?: number): Promise<boolean> {
     if (await this.has(key)) return false
     return this.put(key, value, ttlSeconds)
   }
 
   /** {@inheritDoc Store.forever} */
+  // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters -- T constrains value at call site; removing it loses type-safe writes
   async forever<T>(key: string, value: T): Promise<boolean> {
     this.entries.set(key, { value, expiresAt: null })
     return true
@@ -126,7 +132,7 @@ export class ArrayStore implements Store {
 
   /** {@inheritDoc Store.increment} */
   async increment(key: string, by = 1): Promise<number> {
-    const current = await this.get<unknown>(key)
+    const current = await this.get(key)
     const base = typeof current === 'number' ? current : 0
     const next = base + by
     // Preserve any existing expiry window rather than resetting it on each step.

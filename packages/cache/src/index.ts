@@ -7,8 +7,11 @@
  * and lock timeouts are deterministic in tests — nothing here reads the wall clock by surprise.
  */
 
-import { Repository, type RepositoryOptions } from './repository'
-import { ArrayStore, type StoreOptions } from './store'
+import { Repository } from './repository'
+import { ArrayStore } from './store'
+
+import type { RepositoryOptions } from './repository'
+import type { StoreOptions } from './store'
 
 /** The Mason version this build of `cache` ships with. */
 export const VERSION = '0.1.0'
@@ -18,7 +21,7 @@ export const VERSION = '0.1.0'
  * clock/options across both. The Laravel `Cache::store('array')` quick-start equivalent.
  */
 export function arrayCache(options: StoreOptions & RepositoryOptions = {}): Repository {
-  const store = new ArrayStore(options.now !== undefined ? { now: options.now } : {})
+  const store = new ArrayStore(options.now === undefined ? {} : { now: options.now })
   return new Repository(store, options)
 }
 

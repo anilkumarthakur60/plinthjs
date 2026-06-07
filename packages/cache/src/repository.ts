@@ -5,7 +5,9 @@
  * factory. The store stays the swappable backend; the repository is what application code holds.
  */
 
-import { ArrayLock, type ArrayLockOptions, type Lock } from './lock'
+import { ArrayLock } from './lock'
+
+import type { ArrayLockOptions, Lock } from './lock'
 import type { Clock, Store } from './store'
 
 /** Options for a {@link Repository}. Injects the clock so any locks it mints stay deterministic. */
@@ -34,9 +36,9 @@ export class Repository {
     options: RepositoryOptions = {},
   ) {
     this.lockOptions = {
-      ...(options.now !== undefined ? { now: options.now } : {}),
-      ...(options.retryAfterMs !== undefined ? { retryAfterMs: options.retryAfterMs } : {}),
-      ...(options.sleep !== undefined ? { sleep: options.sleep } : {}),
+      ...(options.now === undefined ? {} : { now: options.now }),
+      ...(options.retryAfterMs === undefined ? {} : { retryAfterMs: options.retryAfterMs }),
+      ...(options.sleep === undefined ? {} : { sleep: options.sleep }),
     }
   }
 
@@ -46,16 +48,19 @@ export class Repository {
   }
 
   /** Store a value for `ttlSeconds` (or forever when omitted). The `Cache::put` equivalent. */
+  // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters -- T constrains value at the call site; removing it loses type-safe writes
   put<T>(key: string, value: T, ttlSeconds?: number): Promise<boolean> {
     return this.store.put(key, value, ttlSeconds)
   }
 
   /** Store only if absent, returning whether it was written. The `Cache::add` equivalent. */
+  // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters -- T constrains value at the call site; removing it loses type-safe writes
   add<T>(key: string, value: T, ttlSeconds?: number): Promise<boolean> {
     return this.store.add(key, value, ttlSeconds)
   }
 
   /** Store a value that never expires. The `Cache::forever` equivalent. */
+  // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters -- T constrains value at the call site; removing it loses type-safe writes
   forever<T>(key: string, value: T): Promise<boolean> {
     return this.store.forever(key, value)
   }

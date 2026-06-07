@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+
 import { ArrayStore } from './store'
 
 /** A controllable fake clock so expiry is deterministic. `at` is mutated by tests. */
@@ -71,7 +72,7 @@ describe('ArrayStore', () => {
     const clock = fakeClock()
     const store = new ArrayStore({ now: clock.now })
     await store.put('k', 'v', 1)
-    clock.at += 2_000
+    clock.at += 2000
     expect(await store.get('k')).toBeNull()
     expect(await store.has('k')).toBe(false)
   })
@@ -122,7 +123,7 @@ describe('ArrayStore', () => {
       const clock = fakeClock()
       const store = new ArrayStore({ now: clock.now })
       expect(await store.add('k', 'v', 5)).toBe(true)
-      clock.at += 5_000
+      clock.at += 5000
       expect(await store.get('k')).toBeNull()
     })
   })

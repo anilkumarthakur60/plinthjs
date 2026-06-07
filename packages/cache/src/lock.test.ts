@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+
 import { ArrayLock, LockTimeoutError } from './lock'
 import { ArrayStore } from './store'
 

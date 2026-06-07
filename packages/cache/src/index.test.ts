@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { ArrayStore, arrayCache, Repository, VERSION } from './index'
+
+import { ArrayStore, arrayCache, Repository, VERSION } from '.'
 
 describe('@mason/cache barrel', () => {
   it('exposes a VERSION string', () => {
@@ -27,7 +28,7 @@ describe('@mason/cache barrel', () => {
     const lock = cache.lock('l', 5) // auto-expires after 5s
     expect(await lock.acquire()).toBe(true)
     expect(await cache.lock('l').acquire()).toBe(false)
-    at += 5_000
+    at += 5000
     expect(await cache.lock('l').acquire()).toBe(true)
   })
 

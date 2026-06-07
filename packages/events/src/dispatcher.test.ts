@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { Dispatcher, type Subscriber } from './dispatcher'
+
+import { Dispatcher } from './dispatcher'
+
+import type { Subscriber } from './dispatcher'
 
 describe('Dispatcher — listen / dispatch', () => {
   it('invokes a single listener with payload and event name', async () => {
     const events = new Dispatcher()
-    const seen: Array<[unknown, unknown]> = []
+    const seen: [unknown, unknown][] = []
     events.listen('user.created', (payload, name) => {
       seen.push([payload, name])
     })
@@ -142,7 +145,7 @@ describe('Dispatcher — async listeners', () => {
 describe('Dispatcher — wildcards', () => {
   it('matches a trailing-segment wildcard', async () => {
     const events = new Dispatcher()
-    const hits: Array<[unknown, unknown]> = []
+    const hits: [unknown, unknown][] = []
     events.listen('user.*', (name, payload) => {
       hits.push([name, payload])
     })
@@ -328,7 +331,7 @@ describe('Dispatcher — until', () => {
 
   it('skips undefined results', async () => {
     const events = new Dispatcher()
-    events.listen('q', () => undefined)
+    events.listen('q', () => {})
     events.listen('q', () => 'hit')
 
     expect(await events.until('q')).toBe('hit')
@@ -337,7 +340,7 @@ describe('Dispatcher — until', () => {
   it('returns undefined when no listener yields a value', async () => {
     const events = new Dispatcher()
     events.listen('q', () => null)
-    events.listen('q', () => undefined)
+    events.listen('q', () => {})
 
     expect(await events.until('q')).toBeUndefined()
   })

@@ -14,17 +14,14 @@
  * `eventName`, mirroring Laravel's `function ($payload) { ... }` listener signature (with the
  * event name passed as a convenience second argument).
  */
-export type Listener<TPayload = unknown> = (
-  payload: TPayload,
-  eventName: string,
-) => unknown | Promise<unknown>
+export type Listener<TPayload = unknown> = (payload: TPayload, eventName: string) => unknown
 
 /**
  * A wildcard listener registered against a pattern such as `user.*`. To match Laravel's
  * `Dispatcher::dispatch` behaviour, wildcard listeners receive the matched `eventName` first and
  * the `payload` second — the inverse of a concrete {@link Listener}.
  */
-export type WildcardListener = (eventName: string, payload: unknown) => unknown | Promise<unknown>
+export type WildcardListener = (eventName: string, payload: unknown) => unknown
 
 /**
  * The common shape accepted by {@link Dispatcher.listen}/{@link Dispatcher.once}. Both
@@ -33,7 +30,7 @@ export type WildcardListener = (eventName: string, payload: unknown) => unknown 
  * positional arguments are `(payload, eventName)` for concrete events and `(eventName, payload)`
  * for wildcard patterns — see {@link Dispatcher.listen} for which applies.
  */
-export type EventListener = (arg1: unknown, arg2: unknown) => unknown | Promise<unknown>
+export type EventListener = (arg1: unknown, arg2: unknown) => unknown
 
 /**
  * A subscriber groups related listener registrations behind a single object. Its `subscribe`
@@ -71,7 +68,7 @@ function isWildcard(event: string): boolean {
 function compileWildcard(pattern: string): (eventName: string) => boolean {
   if (pattern === '*') return () => true
   // Escape regex metacharacters, then turn the literal `*` placeholders back into `.*`.
-  const escaped = pattern.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*')
+  const escaped = pattern.replaceAll(/[.+?^${}()|[\]\\]/g, String.raw`\$&`).replaceAll('*', '.*')
   const regex = new RegExp(`^${escaped}$`)
   return (eventName: string) => regex.test(eventName)
 }
@@ -198,13 +195,13 @@ export class Dispatcher {
       this.wildcards.push({
         pattern: event,
         matches: compileWildcard(event),
-        listener: listener as WildcardListener,
+        listener: listener,
         once,
       })
       return
     }
     const entries = this.listeners.get(event)
-    const entry: ListenerEntry = { listener: listener as Listener, once }
+    const entry: ListenerEntry = { listener: listener, once }
     if (entries) {
       entries.push(entry)
     } else {
@@ -218,10 +215,8 @@ export class Dispatcher {
    * caller (`dispatch`/`until`) treats every listener uniformly, and one-shot listeners are
    * removed as the list is materialised so they fire at most once.
    */
-  private matchingListeners(
-    event: string,
-  ): Array<(name: string, payload: unknown) => unknown | Promise<unknown>> {
-    const invokers: Array<(name: string, payload: unknown) => unknown | Promise<unknown>> = []
+  private matchingListeners(event: string): ((name: string, payload: unknown) => unknown)[] {
+    const invokers: ((name: string, payload: unknown) => unknown)[] = []
 
     const concrete = this.listeners.get(event)
     if (concrete) {

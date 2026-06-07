@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import * as events from './index'
-import { Dispatcher } from './index'
+
+import * as events from '.'
+import { Dispatcher } from '.'
 
 describe('@mason/events barrel', () => {
   it('exports the version', () => {

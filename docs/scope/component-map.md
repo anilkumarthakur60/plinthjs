@@ -22,10 +22,10 @@
 | Service Providers                                               | Convention layer over Nest modules                                                                    | Build      | core       | 🚧     |
 | Facades                                                         | `Proxy`-based static proxy → container                                                                | Hard       | core       | ✅     |
 | Configuration (`config()`, env, caching)                        | Config module + `.env` loader                                                                         | Build      | core       | 🚧     |
-| Routing (params, groups, subdomain, binding, caching, fallback) | Own `Router`: required/optional params, groups, named routes + URL gen, fallback                      | Build      | http       | 🚧     |
+| Routing (params, groups, subdomain, binding, caching, fallback) | Own `Router`: required/optional params, groups, named routes + URL gen, route-model binding, fallback | Build      | http       | 🚧     |
 | Middleware (global/route/group/terminable/params)               | Own middleware pipeline (`runMiddleware` + terminable)                                                | Port       | http       | 🚧     |
 | CSRF protection                                                 | `verifyCsrfToken` middleware over the session token (constant-time)                                   | Port       | session    | 🚧     |
-| Controllers (resource, single-action, API resource)             | Container-resolved `[Controller, method]` actions (base classes later)                                | Build      | http       | 🚧     |
+| Controllers (resource, single-action, API resource)             | Container-resolved `[Controller, method]` actions + base `Controller` (resource/single-action later)  | Build      | http       | 🚧     |
 | HTTP Request (input, files, old input)                          | Request wrapper                                                                                       | Build      | http       | 🚧     |
 | HTTP Responses (redirects, macros, streamed, file/download)     | Response helpers + macros                                                                             | Build      | http       | 🚧     |
 | URL generation (`url`, `route`, `action`, signed)               | Named-route URLs via `Router.url()` (signed later)                                                    | Build      | http       | 🚧     |
@@ -56,6 +56,13 @@
 > lifecycle — resolving `[Controller, method]` actions through the `@mason/core` container — plus a
 > `createServer`/`serve` adapter. The kernel is socket-free (`kernel.handle(request)`), so the whole
 > pipeline is unit-testable without a server. 42 tests.
+>
+> **Route-model binding + base `Controller` (5 tests).** `router.bind(key, resolver)` registers a
+> resolver for `{key}` params (the Laravel `Route::bind`); the kernel resolves bindings for a matched
+> route and attaches the models to the request, 404-ing when a resolver returns nullish (implicit
+> "not found"). Handlers read `req.route('user')` — the bound model when bound, else the raw param
+> (Laravel-faithful). `resolver(value, req)` may be sync or async. An abstract `Controller` base ships
+> as the optional convention anchor for `[Controller, method]` actions.
 >
 > **`session` wired into HTTP (`@mason/session`):** `startSession` loads/persists the session over
 > the request cookie and exposes it to handlers via `getSession(req)` (the `Request` now carries a

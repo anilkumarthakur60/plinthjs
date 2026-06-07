@@ -8,7 +8,9 @@
  * a test injects {@link ArrayTransport} and asserts on what was captured.
  */
 
-import { Mailable, type Recipients } from './mailable'
+import { Mailable } from './mailable'
+
+import type { Recipients } from './mailable'
 import type { SentMessage, Transport } from './transport'
 
 /** A subclassable mailable, or an already-constructed instance — what {@link Mailer.send} accepts. */

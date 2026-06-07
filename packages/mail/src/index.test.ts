@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import * as mail from './index'
+
+import * as mail from '.'
 
 describe('@mason/mail barrel', () => {
   it('exports the version string', () => {

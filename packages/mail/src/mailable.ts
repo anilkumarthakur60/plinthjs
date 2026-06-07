@@ -59,7 +59,7 @@ export interface EmailMessage {
 }
 
 /** Anything acceptable where a recipient is expected: a string email, an {@link Address}, or a list. */
-export type Recipients = string | Address | ReadonlyArray<string | Address>
+export type Recipients = string | Address | readonly (string | Address)[]
 
 /** Normalize a single string/{@link Address} into an {@link Address}. */
 function toAddress(addr: string | Address): Address {
@@ -69,7 +69,7 @@ function toAddress(addr: string | Address): Address {
 /** Normalize one-or-many recipients into a flat {@link Address} list. */
 function toAddresses(recipients: Recipients): Address[] {
   if (Array.isArray(recipients)) {
-    return recipients.map(toAddress)
+    return (recipients as readonly (string | Address)[]).map((addr) => toAddress(addr))
   }
   return [toAddress(recipients as string | Address)]
 }
@@ -108,7 +108,9 @@ export class Mailable {
    * to call the fluent setters; the {@link Mailer} invokes it once before {@link Mailable.toMessage}.
    * The base implementation is a no-op so fluent usage works without subclassing.
    */
-  build(): void {}
+  build(): void {
+    /* no-op: overridden by subclasses */
+  }
 
   /** Set the sender. The `from` equivalent. */
   from(addr: string | Address): this {

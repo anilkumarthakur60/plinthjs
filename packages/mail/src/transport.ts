@@ -11,6 +11,11 @@
 
 import type { EmailMessage } from './mailable'
 
+/** Format a single address as `Name <email>` or bare `email`. */
+function formatAddress(a: { email: string; name?: string }): string {
+  return a.name ? `${a.name} <${a.email}>` : a.email
+}
+
 /**
  * The receipt returned after a transport accepts a message — the Laravel
  * `Symfony\Component\Mailer\SentMessage` equivalent. `id` uniquely identifies the dispatch.
@@ -72,7 +77,7 @@ export class ArrayTransport implements Transport {
 
   /** The most recently sent message, or `null` when nothing has been sent yet. */
   last(): EmailMessage | null {
-    return this.sent.length > 0 ? this.sent[this.sent.length - 1]! : null
+    return this.sent.length > 0 ? this.sent.at(-1)! : null
   }
 
   /** Discard every captured message. Handy between assertions. */
@@ -98,7 +103,12 @@ export class LogTransport implements Transport {
    *                capturing function.
    * @param options Injects the id sequence; defaults to a private counter.
    */
-  constructor(sink: LogSink = (line) => console.log(line), options: TransportOptions = {}) {
+  constructor(
+    sink: LogSink = (line) => {
+      console.log(line)
+    },
+    options: TransportOptions = {},
+  ) {
     this.sink = sink
     this.nextSeq = options.sequence ?? defaultSequence()
   }
@@ -112,13 +122,11 @@ export class LogTransport implements Transport {
 
   /** Render a message into a stable, human-readable block. Pure — used by {@link LogTransport.send}. */
   static format(message: EmailMessage, id: string): string {
-    const fmt = (a: { email: string; name?: string }): string =>
-      a.name ? `${a.name} <${a.email}>` : a.email
-    const list = (addrs: ReadonlyArray<{ email: string; name?: string }>): string =>
-      addrs.map(fmt).join(', ')
+    const list = (addrs: readonly { email: string; name?: string }[]): string =>
+      addrs.map((a) => formatAddress(a)).join(', ')
 
     const lines: string[] = [`Message-Id: ${id}`]
-    if (message.from) lines.push(`From: ${fmt(message.from)}`)
+    if (message.from) lines.push(`From: ${formatAddress(message.from)}`)
     if (message.to.length > 0) lines.push(`To: ${list(message.to)}`)
     if (message.cc.length > 0) lines.push(`Cc: ${list(message.cc)}`)
     if (message.bcc.length > 0) lines.push(`Bcc: ${list(message.bcc)}`)
@@ -127,8 +135,7 @@ export class LogTransport implements Transport {
     if (message.attachments.length > 0) {
       lines.push(`Attachments: ${message.attachments.map((a) => a.filename).join(', ')}`)
     }
-    lines.push('')
-    lines.push(message.html ?? message.text ?? '')
+    lines.push('', message.html ?? message.text ?? '')
     return lines.join('\n')
   }
 }

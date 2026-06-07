@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+
 import { Mailable } from './mailable'
 import { Mailer } from './mailer'
 import { ArrayTransport } from './transport'

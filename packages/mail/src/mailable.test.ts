@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { type Address, Mailable } from './mailable'
+
+import { Mailable } from './mailable'
+
+import type { Address } from './mailable'
 
 describe('Mailable', () => {
   describe('fluent build', () => {

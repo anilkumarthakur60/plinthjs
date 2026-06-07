@@ -41,6 +41,7 @@ import { resolveRelation } from './resolve-relation'
 import type { CastType } from './casts'
 import type { DataSource } from './data-source'
 import type { GlobalScope, LocalScope } from './eloquent'
+import type { EagerLoadSpec } from './query-builder'
 import type { Relation } from './relations'
 import type { Binding, Connection, Row } from '@mason/database'
 
@@ -742,9 +743,9 @@ export abstract class Model {
     return resolveRelation(this, name)
   }
 
-  /** Lazy-eager load: fetch the named relation(s) onto this model (batched). */
-  async load(...names: string[]): Promise<this> {
-    await eagerLoad([this], names)
+  /** Lazy-eager load: fetch the named relation(s) onto this model (batched, nested/constrained). */
+  async load(...specs: EagerLoadSpec[]): Promise<this> {
+    await eagerLoad([this], specs)
     return this
   }
 

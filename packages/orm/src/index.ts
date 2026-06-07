@@ -40,7 +40,7 @@ export {
   RelationNotLoadedError,
   resolveRelation,
 } from './model'
-export { eagerLoad, QueryBuilder } from './query-builder'
+export { eagerLoad, type EagerConstraint, type EagerLoadSpec, QueryBuilder } from './query-builder'
 export { JsonResource, ResourceCollection } from './resource'
 export {
   BelongsTo,

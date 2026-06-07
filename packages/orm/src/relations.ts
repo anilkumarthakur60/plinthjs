@@ -9,7 +9,7 @@
  */
 import type { Constraint, DataSource, Row } from './data-source'
 import type { Model, ModelStatic } from './model'
-import type { QueryBuilder } from './query-builder'
+import type { EagerConstraint, EagerLoadSpec, QueryBuilder } from './query-builder'
 
 /** The result of {@link BelongsToMany.sync}: which ids were attached, detached, or left in place. */
 export interface SyncResult {
@@ -43,8 +43,14 @@ export abstract class Relation {
    * Batched eager-load onto `parents`. The default issues one {@link eagerQuery} and one
    * {@link match}; relations needing several queries (pivots, polymorphic parents) override this.
    */
-  async eagerLoad(parents: Model[], name: string, nested: string[]): Promise<void> {
+  async eagerLoad(
+    parents: Model[],
+    name: string,
+    nested: EagerLoadSpec[],
+    constrain?: EagerConstraint,
+  ): Promise<void> {
     const query = this.eagerQuery(parents)
+    if (constrain) constrain(query)
     if (nested.length > 0) query.with(...nested)
     const results = await query.get()
     this.match(parents, results, name)
@@ -272,7 +278,12 @@ export class BelongsToMany extends Relation {
     return this.related.query().whereIn(this.relatedKey, relatedIds).get()
   }
 
-  override async eagerLoad(parents: Model[], name: string, nested: string[]): Promise<void> {
+  override async eagerLoad(
+    parents: Model[],
+    name: string,
+    nested: EagerLoadSpec[],
+    constrain?: EagerConstraint,
+  ): Promise<void> {
     const parentKeys = unique(parents.map((parent) => parent.getAttribute(this.parentKey)))
     const pivot = await this.dataSource().select({
       table: this.pivotTable,
@@ -284,6 +295,7 @@ export class BelongsToMany extends Relation {
 
     const relatedIds = unique(pivot.map((row) => row[this.relatedPivotKey]))
     const query = this.related.query().whereIn(this.relatedKey, relatedIds)
+    if (constrain) constrain(query)
     if (nested.length > 0) query.with(...nested)
     const related = await query.get()
     const relatedByKey = new Map(
@@ -518,7 +530,12 @@ export class MorphTo extends Relation {
       .first()
   }
 
-  override async eagerLoad(parents: Model[], name: string, nested: string[]): Promise<void> {
+  override async eagerLoad(
+    parents: Model[],
+    name: string,
+    nested: EagerLoadSpec[],
+    constrain?: EagerConstraint,
+  ): Promise<void> {
     const byType = new Map<string, Model[]>()
     for (const parent of parents) {
       const type = parent.getAttribute(this.typeColumn)
@@ -539,6 +556,7 @@ export class MorphTo extends Relation {
       }
       const ids = unique(children.map((child) => child.getAttribute(this.idColumn)))
       const query = model.query().whereIn(this.ownerKey, ids)
+      if (constrain) constrain(query)
       if (nested.length > 0) query.with(...nested)
       const results = await query.get()
       const byKey = new Map(results.map((result) => [result.getAttribute(this.ownerKey), result]))
@@ -587,7 +605,12 @@ abstract class HasManyOrOneThrough extends Relation {
     return this.related.query().whereIn(this.secondKey, throughIds).get()
   }
 
-  override async eagerLoad(parents: Model[], name: string, nested: string[]): Promise<void> {
+  override async eagerLoad(
+    parents: Model[],
+    name: string,
+    nested: EagerLoadSpec[],
+    constrain?: EagerConstraint,
+  ): Promise<void> {
     const parentKeys = unique(parents.map((p) => p.getAttribute(this.localKey)))
     const throughs = await this.through.query().whereIn(this.firstKey, parentKeys).get()
 
@@ -599,6 +622,7 @@ abstract class HasManyOrOneThrough extends Relation {
     const throughIds = [...throughToParent.keys()]
 
     const query = this.related.query().whereIn(this.secondKey, throughIds)
+    if (constrain) constrain(query)
     if (nested.length > 0) query.with(...nested)
     const related = throughIds.length > 0 ? await query.get() : []
 

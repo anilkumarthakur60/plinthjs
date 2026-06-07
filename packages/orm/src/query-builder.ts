@@ -11,11 +11,17 @@ import { resolveRelation } from './resolve-relation'
 import type { Constraint, DataSource, Operator } from './data-source'
 import type { Model, ModelStatic } from './model'
 
+/** A constraint applied to a relation's eager-load query (`with({ posts: (q) => q.where(...) })`). */
+export type EagerConstraint = (query: QueryBuilder<Model>) => void
+
+/** An eager-load spec: a relation path (`'posts.comments'`) or a `{ path: constraint }` map. */
+export type EagerLoadSpec = string | Record<string, EagerConstraint>
+
 const NOARG = Symbol('noarg')
 
 export class QueryBuilder<M extends Model> {
   private readonly constraints: Constraint[] = []
-  private readonly eager: string[] = []
+  private readonly eager: EagerLoadSpec[] = []
 
   constructor(
     private readonly model: ModelStatic<M>,
@@ -39,9 +45,12 @@ export class QueryBuilder<M extends Model> {
     return this
   }
 
-  /** Register relations to eager-load. Supports nested dot-paths (`posts.comments`). */
-  with(...names: string[]): this {
-    this.eager.push(...names)
+  /**
+   * Register relations to eager-load. Accepts nested dot-paths (`'posts.comments'`) and constrained
+   * specs (`{ posts: (q) => q.where('published', true) }`, also at depth: `{ 'posts.comments': cb }`).
+   */
+  with(...specs: EagerLoadSpec[]): this {
+    this.eager.push(...specs)
     return this
   }
 
@@ -74,24 +83,55 @@ export class QueryBuilder<M extends Model> {
  * Eager-load `relations` onto an existing set of `models`. Shared by `QueryBuilder.with` and
  * `Model.load`. Issues exactly one query per top-level relation regardless of `models.length`.
  */
-export async function eagerLoad(models: Model[], relations: string[]): Promise<void> {
+export async function eagerLoad(models: Model[], relations: EagerLoadSpec[]): Promise<void> {
   if (models.length === 0) return
-  for (const [name, nested] of groupNested(relations)) {
+  for (const [name, spec] of normalizeEager(relations)) {
     const relation = resolveRelation(models[0]!, name)
-    await relation.eagerLoad(models, name, nested)
+    await relation.eagerLoad(models, name, spec.nested, spec.constrain)
   }
 }
 
-/** Group `['posts.comments', 'posts.tags', 'author']` → `Map { posts: ['comments','tags'], author: [] }`. */
-function groupNested(relations: string[]): Map<string, string[]> {
-  const grouped = new Map<string, string[]>()
-  for (const path of relations) {
-    const dot = path.indexOf('.')
-    const head = dot === -1 ? path : path.slice(0, dot)
-    const tail = dot === -1 ? undefined : path.slice(dot + 1)
-    const children = grouped.get(head) ?? []
-    if (tail) children.push(tail)
-    grouped.set(head, children)
+/** One normalized eager-load: its nested sub-specs and an optional constraint on its query. */
+interface NormalizedEager {
+  nested: EagerLoadSpec[]
+  constrain: EagerConstraint | undefined
+}
+
+/**
+ * Group eager specs by their top-level relation, preserving nested sub-specs and per-relation
+ * constraints. `'posts.comments'` nests `'comments'` under `posts`; `{ 'posts.comments': cb }` nests
+ * `{ comments: cb }` so the constraint reaches the right depth.
+ */
+function normalizeEager(relations: EagerLoadSpec[]): Map<string, NormalizedEager> {
+  const grouped = new Map<string, NormalizedEager>()
+  const entryFor = (head: string): NormalizedEager => {
+    let entry = grouped.get(head)
+    if (entry === undefined) {
+      entry = { nested: [], constrain: undefined }
+      grouped.set(head, entry)
+    }
+    return entry
+  }
+  for (const spec of relations) {
+    if (typeof spec === 'string') {
+      const { head, tail } = splitPath(spec)
+      const entry = entryFor(head)
+      if (tail !== undefined) entry.nested.push(tail)
+    } else {
+      for (const [path, constrain] of Object.entries(spec)) {
+        const { head, tail } = splitPath(path)
+        const entry = entryFor(head)
+        if (tail === undefined) entry.constrain = constrain
+        else entry.nested.push({ [tail]: constrain })
+      }
+    }
   }
   return grouped
+}
+
+/** Split `'posts.comments'` into `{ head: 'posts', tail: 'comments' }` (tail `undefined` if no dot). */
+function splitPath(path: string): { head: string; tail: string | undefined } {
+  const dot = path.indexOf('.')
+  if (dot === -1) return { head: path, tail: undefined }
+  return { head: path.slice(0, dot), tail: path.slice(dot + 1) }
 }

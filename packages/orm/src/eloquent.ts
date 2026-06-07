@@ -12,6 +12,7 @@
 import { eagerLoad } from './query-builder'
 
 import type { Model, ModelStatic } from './model'
+import type { EagerLoadSpec } from './query-builder'
 import type { Binding, QueryBuilder as DbQueryBuilder, Row } from '@mason/database'
 
 /** A global scope: mutates every {@link EloquentBuilder} for the model (the Laravel global scope). */
@@ -21,7 +22,7 @@ export type GlobalScope = (builder: EloquentBuilder<Model>) => void
 export type LocalScope = (builder: EloquentBuilder<Model>, ...args: unknown[]) => void
 
 export class EloquentBuilder<M extends Model> {
-  private readonly eager: string[] = []
+  private readonly eager: EagerLoadSpec[] = []
   /** Soft-delete trash filtering: `default` excludes, `with` includes, `only` restricts. */
   private trashMode: 'default' | 'with' | 'only' = 'default'
 
@@ -126,9 +127,9 @@ export class EloquentBuilder<M extends Model> {
 
   // --- Eager loading -------------------------------------------------------
 
-  /** Register relations to eager-load on hydrated models (the Laravel `with`). */
-  with(...names: string[]): this {
-    this.eager.push(...names)
+  /** Register relations to eager-load on hydrated models, with nested/constrained specs (`with`). */
+  with(...specs: EagerLoadSpec[]): this {
+    this.eager.push(...specs)
     return this
   }
 

@@ -11,7 +11,21 @@
 /** The Mason version this build of `auth` ships with. */
 export const VERSION = '0.1.0'
 
-export type { Authenticatable, Credentials, Guard, StatefulGuard, UserProvider } from './contracts'
+export type {
+  Authenticatable,
+  Credentials,
+  Guard,
+  Rememberable,
+  StatefulGuard,
+  UserProvider,
+} from './contracts'
+export {
+  EmailVerifier,
+  type EmailVerifierOptions,
+  type MustVerifyEmail,
+  type VerifiableUser,
+  type VerificationSignature,
+} from './email-verification'
 export { SessionGuard, TokenGuard } from './guards'
 export { AuthManager, type GuardFactory } from './manager'
 export { AuthenticationError, authenticateSession, authenticateToken, getUser } from './middleware'

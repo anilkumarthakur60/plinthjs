@@ -17,10 +17,22 @@ export interface Authenticatable {
 /** Login credentials — typically `{ email, password }`. */
 export type Credentials = Record<string, unknown>
 
+/** A user that supports "remember me" persistence (the Laravel remember-token methods). */
+export interface Rememberable {
+  /** The persisted remember-me token, or `null` if none. */
+  getRememberToken(): string | null
+  /** Persist (in memory) a new remember-me token. */
+  setRememberToken(token: string): void
+}
+
 /** Retrieves and validates users from storage. The Laravel `UserProvider` contract. */
 export interface UserProvider {
   /** Find a user by primary key, or `null`. */
   retrieveById(identifier: string | number): Promise<Authenticatable | null>
+  /** Find a user by primary key whose remember-me token matches, or `null` (constant-time). */
+  retrieveByToken(identifier: string | number, token: string): Promise<Authenticatable | null>
+  /** Persist a new remember-me token for `user`. */
+  updateRememberToken(user: Authenticatable, token: string): Promise<void>
   /** Find a user matching the non-password credentials, or `null`. */
   retrieveByCredentials(credentials: Credentials): Promise<Authenticatable | null>
   /** Whether `credentials` validate against `user` (constant-time password check). */

@@ -5,6 +5,8 @@
  * from a bearer/query/input token with no server-side state. Both cache the resolved user per
  * instance so repeated `user()` calls hit the provider once.
  */
+import { randomBytes } from 'node:crypto'
+
 import type { Authenticatable, Credentials, Guard, StatefulGuard, UserProvider } from './contracts'
 import type { Request } from '@mason/http'
 import type { Session } from '@mason/session'
@@ -94,6 +96,42 @@ export class SessionGuard implements StatefulGuard {
     this.cachedUser = user
     this.resolved = true
   }
+
+  /**
+   * Issue a fresh remember-me token for `user`, persist it through the provider, and return the
+   * recaller value (`id|token`) to store in a long-lived cookie. The Laravel "remember me" persist.
+   */
+  async remember(user: Authenticatable): Promise<string> {
+    const token = randomBytes(20).toString('hex')
+    await this.provider.updateRememberToken(user, token)
+    return recallerValue(user.getAuthIdentifier(), token)
+  }
+
+  /**
+   * Authenticate from a recaller cookie value (`id|token`), logging the user in for the session on a
+   * constant-time token match (the Laravel `viaRemember` path). Returns the user, or `null`.
+   */
+  async loginUsingRecaller(value: string): Promise<Authenticatable | null> {
+    const recaller = parseRecaller(value)
+    if (recaller === null) return null
+    const user = await this.provider.retrieveByToken(recaller.id, recaller.token)
+    if (user !== null) this.login(user)
+    return user
+  }
+}
+
+/** Encode a recaller cookie value from a user id and remember-me token. */
+function recallerValue(id: string | number, token: string): string {
+  return `${String(id)}|${token}`
+}
+
+/** Parse a recaller cookie value (`id|token`) into its parts, or `null` if malformed. */
+function parseRecaller(value: string): { id: string; token: string } | null {
+  const separator = value.indexOf('|')
+  if (separator <= 0) return null
+  const token = value.slice(separator + 1)
+  if (token.length === 0) return null
+  return { id: value.slice(0, separator), token }
 }
 
 /** Stateless token guard. The Laravel `TokenGuard` equivalent. */

@@ -290,6 +290,73 @@ export class MorphOne extends MorphOneOrMany {
   }
 }
 
+/**
+ * Polymorphic child → parent (the Laravel `morphTo`). The child carries `${name}_id` + `${name}_type`;
+ * a morph map resolves the type string to a model class (explicit — JS has no class-name reflection).
+ * Eager loading issues one query per distinct type, so it stays N+1-safe.
+ */
+export class MorphTo extends Relation {
+  private readonly resolved: ModelStatic | undefined
+
+  constructor(
+    child: Model,
+    private readonly typeColumn: string,
+    private readonly idColumn: string,
+    private readonly morphMap: Record<string, ModelStatic>,
+    private readonly ownerKey: string,
+  ) {
+    const type = child.getAttribute(typeColumn)
+    const resolved = typeof type === 'string' ? morphMap[type] : undefined
+    super(child, resolved ?? (child.constructor as ModelStatic))
+    this.resolved = resolved
+  }
+
+  override toQuery(): QueryBuilder<Model> {
+    if (this.resolved === undefined) {
+      throw new Error(`No morph type resolved for [${this.typeColumn}]; cannot build a query.`)
+    }
+    return this.resolved.query().where(this.ownerKey, this.parent.getAttribute(this.idColumn))
+  }
+
+  override async getResults(): Promise<Model | null> {
+    if (this.resolved === undefined) return null
+    return this.resolved
+      .query()
+      .where(this.ownerKey, this.parent.getAttribute(this.idColumn))
+      .first()
+  }
+
+  override async eagerLoad(parents: Model[], name: string, nested: string[]): Promise<void> {
+    const byType = new Map<string, Model[]>()
+    for (const parent of parents) {
+      const type = parent.getAttribute(this.typeColumn)
+      if (typeof type !== 'string') {
+        parent.setRelation(name, null)
+        continue
+      }
+      const bucket = byType.get(type) ?? []
+      bucket.push(parent)
+      byType.set(type, bucket)
+    }
+
+    for (const [type, children] of byType) {
+      const model = this.morphMap[type]
+      if (model === undefined) {
+        for (const child of children) child.setRelation(name, null)
+        continue
+      }
+      const ids = unique(children.map((child) => child.getAttribute(this.idColumn)))
+      const query = model.query().whereIn(this.ownerKey, ids)
+      if (nested.length > 0) query.with(...nested)
+      const results = await query.get()
+      const byKey = new Map(results.map((result) => [result.getAttribute(this.ownerKey), result]))
+      for (const child of children) {
+        child.setRelation(name, byKey.get(child.getAttribute(this.idColumn)) ?? null)
+      }
+    }
+  }
+}
+
 function unique<T>(values: T[]): T[] {
   return [...new Set(values)]
 }

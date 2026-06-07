@@ -48,5 +48,6 @@ export {
   HasOne,
   MorphMany,
   MorphOne,
+  MorphTo,
   Relation,
 } from './relations'

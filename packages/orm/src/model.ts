@@ -24,7 +24,15 @@
 import { castGet, castSet } from './casts'
 import { EloquentBuilder } from './eloquent'
 import { eagerLoad, QueryBuilder } from './query-builder'
-import { BelongsTo, BelongsToMany, HasMany, HasOne, MorphMany, MorphOne } from './relations'
+import {
+  BelongsTo,
+  BelongsToMany,
+  HasMany,
+  HasOne,
+  MorphMany,
+  MorphOne,
+  MorphTo,
+} from './relations'
 import { resolveRelation } from './resolve-relation'
 
 import type { CastType } from './casts'
@@ -627,6 +635,11 @@ export abstract class Model {
   /** Polymorphic one-to-one (the Laravel `morphOne`). */
   morphOne(related: ModelStatic, name: string, localKey = 'id'): MorphOne {
     return new MorphOne(this, related, `${name}_type`, `${name}_id`, this.morphClass(), localKey)
+  }
+
+  /** Polymorphic child → parent; pass a morph map (type → model), since JS lacks class-name reflection. */
+  morphTo(name: string, morphMap: Record<string, ModelStatic>, ownerKey = 'id'): MorphTo {
+    return new MorphTo(this, `${name}_type`, `${name}_id`, morphMap, ownerKey)
   }
 
   /** The polymorphic type string stored in `*_type` columns (the class name by default). */

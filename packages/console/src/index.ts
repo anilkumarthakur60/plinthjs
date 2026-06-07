@@ -2,10 +2,13 @@
  * @mason/console — the Laravel `Illuminate\Console` / Artisan equivalent.
  *
  * A command base ({@link Command}) whose static `signature` is parsed into typed arguments and
- * options ({@link parseSignature}/{@link parseInput}), an injectable {@link Output} (with the
- * test-friendly {@link BufferedOutput}), and a {@link Kernel} that registers, resolves, and
- * dispatches commands — plus a built-in `list` command. All output flows through an injected sink,
- * so nothing here touches `process` or the real console unless you let it.
+ * options ({@link parseSignature}/{@link parseInput}), injectable {@link Input}/{@link Output} seams
+ * (with the test-friendly {@link ArrayInput}/{@link BufferedOutput}), interactive prompts and a
+ * table renderer on the command, a {@link GeneratorCommand} base that writes rendered stubs through a
+ * {@link Filesystem} seam (with a {@link MakeClassCommand} example), and a {@link Kernel} that
+ * registers, resolves, and dispatches commands — plus a built-in `list` command. All I/O flows
+ * through injected seams, so nothing here touches `process` or the real console/disk unless you let
+ * it.
  */
 
 import { Kernel } from './kernel'
@@ -14,7 +17,11 @@ import { Kernel } from './kernel'
 export const VERSION = '0.1.0'
 
 export { Command, type CommandClass } from './command'
+export { type Filesystem, InMemoryFilesystem, NodeFilesystem } from './filesystem'
+export { GeneratorCommand, renderStub } from './generator-command'
+export { ArrayInput, Input, type InputOptions, type InputSource } from './input'
 export { createKernel, Kernel } from './kernel'
+export { MakeClassCommand } from './make-class-command'
 export {
   BufferedOutput,
   Output,

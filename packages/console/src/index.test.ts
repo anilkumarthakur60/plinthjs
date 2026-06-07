@@ -1,12 +1,19 @@
 import { describe, expect, it } from 'vitest'
 
 import {
+  ArrayInput,
   BufferedOutput,
   Command,
   consoleKernel,
+  GeneratorCommand,
+  InMemoryFilesystem,
+  Input,
   Kernel,
+  MakeClassCommand,
+  NodeFilesystem,
   parseInput,
   parseSignature,
+  renderStub,
   VERSION,
 } from '.'
 
@@ -45,5 +52,31 @@ describe('@mason/console barrel', () => {
     const code = await kernel.call('ping', ['example.com'], out)
     expect(code).toBe(0)
     expect(out.lines).toEqual(['pong example.com'])
+  })
+
+  it('re-exports the Input seam and ArrayInput', () => {
+    expect(new Input().readLine()).toBeUndefined()
+    expect(new ArrayInput(['x']).readLine()).toBe('x')
+  })
+
+  it('re-exports the filesystem seam and its implementations', () => {
+    expect(new NodeFilesystem()).toBeInstanceOf(NodeFilesystem)
+    const fs = new InMemoryFilesystem()
+    fs.write('a', 'b')
+    expect(fs.get('a')).toBe('b')
+  })
+
+  it('re-exports renderStub', () => {
+    expect(renderStub('{{ a }}', { a: '1' })).toBe('1')
+  })
+
+  it('re-exports GeneratorCommand and the MakeClassCommand example', () => {
+    expect(MakeClassCommand.prototype).toBeInstanceOf(GeneratorCommand)
+    const fs = new InMemoryFilesystem()
+    new MakeClassCommand()
+      .usingFilesystem(fs)
+      .bind({ arguments: { name: 'thing' }, options: { force: false } }, new BufferedOutput())
+      .handle()
+    expect(fs.get('src/Thing.ts')).toBe('export class Thing {\n  //\n}\n')
   })
 })

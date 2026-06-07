@@ -5,6 +5,7 @@
  */
 
 import { Command } from './command'
+import { Input } from './input'
 import { Output } from './output'
 import { parseInput, parseSignature } from './signature'
 
@@ -57,15 +58,20 @@ export class Kernel {
    *
    * @throws if no command is registered under `name`, or input binding fails.
    */
-  async call(name: string, argv: string[] = [], output: Output = new Output()): Promise<number> {
+  async call(
+    name: string,
+    argv: string[] = [],
+    output: Output = new Output(),
+    input: Input = new Input(),
+  ): Promise<number> {
     const registration = this.registry.get(name)
     if (!registration) {
       throw new Error(`Command "${name}" is not defined. ${this.didYouMean()}`)
     }
 
-    const input = parseInput(argv, registration.parsed)
+    const bound = parseInput(argv, registration.parsed)
     const command = new registration.commandClass()
-    command.bind(input, output)
+    command.bind(bound, output, input)
 
     const result = await command.handle()
     return typeof result === 'number' ? result : 0
@@ -78,12 +84,16 @@ export class Kernel {
    *
    * @throws if the named command is unknown.
    */
-  async run(argv: string[], output: Output = new Output()): Promise<number> {
+  async run(
+    argv: string[],
+    output: Output = new Output(),
+    input: Input = new Input(),
+  ): Promise<number> {
     const [name, ...rest] = argv
     if (name === undefined) {
-      return this.call('list', [], output)
+      return this.call('list', [], output, input)
     }
-    return this.call(name, rest, output)
+    return this.call(name, rest, output, input)
   }
 
   /** The parsed signatures of every registered command — used by the `list` command. */

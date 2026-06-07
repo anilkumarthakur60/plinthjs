@@ -74,3 +74,61 @@ describe('BufferedOutput', () => {
     expect(out.lines).toEqual(['boom', 'careful', 'aside'])
   })
 })
+
+describe('Output — table()', () => {
+  it('renders an ASCII table padded to the widest cell per column', () => {
+    const out = new BufferedOutput()
+    out.table(
+      ['Name', 'Email'],
+      [
+        ['Taylor', 'taylor@laravel.com'],
+        ['Bob', 'bob@example.com'],
+      ],
+    )
+    expect(out.lines).toEqual([
+      '+--------+--------------------+',
+      '| Name   | Email              |',
+      '+--------+--------------------+',
+      '| Taylor | taylor@laravel.com |',
+      '| Bob    | bob@example.com    |',
+      '+--------+--------------------+',
+    ])
+  })
+
+  it('widens a column to fit a header longer than every cell', () => {
+    const out = new BufferedOutput()
+    out.table(['Identifier'], [['a'], ['bb']])
+    expect(out.lines).toEqual([
+      '+------------+',
+      '| Identifier |',
+      '+------------+',
+      '| a          |',
+      '| bb         |',
+      '+------------+',
+    ])
+  })
+
+  it('pads ragged rows with empty cells', () => {
+    const out = new BufferedOutput()
+    out.table(['A', 'B'], [['only']])
+    expect(out.lines).toEqual([
+      '+------+---+',
+      '| A    | B |',
+      '+------+---+',
+      '| only |   |',
+      '+------+---+',
+    ])
+  })
+
+  it('drops cells beyond the header count', () => {
+    const out = new BufferedOutput()
+    out.table(['A'], [['keep', 'drop']])
+    expect(out.lines).toEqual(['+------+', '| A    |', '+------+', '| keep |', '+------+'])
+  })
+
+  it('renders just the header rule when there are no rows', () => {
+    const out = new BufferedOutput()
+    out.table(['A', 'B'], [])
+    expect(out.lines).toEqual(['+---+---+', '| A | B |', '+---+---+'])
+  })
+})

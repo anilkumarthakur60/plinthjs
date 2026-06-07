@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { Command } from './command'
+import { ArrayInput } from './input'
 import { createKernel, Kernel } from './kernel'
 import { BufferedOutput } from './output'
 
@@ -50,6 +51,18 @@ class VoidCommand extends Command {
 
   override handle(): void {
     this.line('ran')
+  }
+}
+
+/** An interactive command that asks a question, used to exercise input threading. */
+class InteractiveCommand extends Command {
+  static override signature = 'interactive'
+  static override description = 'Prompts for input'
+
+  override handle(): number {
+    const name = this.ask('Your name?', 'Anonymous')
+    this.line(`Hello, ${String(name)}`)
+    return 0
   }
 }
 
@@ -171,6 +184,30 @@ describe('Kernel — run()', () => {
     await expect(kernel.run(['ghost'], new BufferedOutput())).rejects.toThrow(
       /Command "ghost" is not defined/,
     )
+  })
+})
+
+describe('Kernel — interactive input', () => {
+  it('threads an injected input through call() to the command prompts', async () => {
+    const kernel = createKernel([InteractiveCommand])
+    const out = new BufferedOutput()
+    const code = await kernel.call('interactive', [], out, new ArrayInput(['Taylor']))
+    expect(code).toBe(0)
+    expect(out.lines).toEqual(['Your name? [Anonymous]', 'Hello, Taylor'])
+  })
+
+  it('threads an injected input through run() to the command prompts', async () => {
+    const kernel = createKernel([InteractiveCommand])
+    const out = new BufferedOutput()
+    await kernel.run(['interactive'], out, new ArrayInput(['Bob']))
+    expect(out.lines).toEqual(['Your name? [Anonymous]', 'Hello, Bob'])
+  })
+
+  it('falls back to prompt defaults when no input is wired', async () => {
+    const kernel = createKernel([InteractiveCommand])
+    const out = new BufferedOutput()
+    await kernel.call('interactive', [], out)
+    expect(out.lines).toEqual(['Your name? [Anonymous]', 'Hello, Anonymous'])
   })
 })
 

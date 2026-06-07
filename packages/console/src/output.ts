@@ -62,6 +62,35 @@ export class Output {
     this.write(message)
   }
 
+  /**
+   * Render an ASCII table of `headers` over `rows` and write it line by line. The Laravel
+   * `$this->table($headers, $rows)` equivalent (a minimal box-drawing renderer, not Symfony's full
+   * `Table` helper). Each column is padded to the widest cell in that column; ragged rows are padded
+   * with empty cells and any extra cells are dropped to the header count.
+   */
+  table(headers: string[], rows: string[][]): void {
+    const columns = headers.length
+    const widths = headers.map((header, column) =>
+      rows.reduce((max, row) => Math.max(max, (row[column] ?? '').length), header.length),
+    )
+
+    const separator = `+${widths.map((width) => '-'.repeat(width + 2)).join('+')}+`
+    const renderRow = (cells: string[]): string =>
+      `|${widths.map((width, column) => ` ${(cells[column] ?? '').padEnd(width)} `).join('|')}|`
+
+    this.write(separator)
+    if (columns > 0) {
+      this.write(renderRow(headers))
+      this.write(separator)
+    }
+    for (const row of rows) {
+      this.write(renderRow(row))
+    }
+    if (rows.length > 0) {
+      this.write(separator)
+    }
+  }
+
   /** Send a single rendered line to the sink — the one place output reaches the outside world. */
   protected write(line: string): void {
     this.sink(line)

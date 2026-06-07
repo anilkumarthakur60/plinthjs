@@ -37,4 +37,5 @@ export {
   resolveRelation,
 } from './model'
 export { eagerLoad, QueryBuilder } from './query-builder'
+export { JsonResource, ResourceCollection } from './resource'
 export { BelongsTo, HasMany, HasOne, Relation } from './relations'

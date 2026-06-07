@@ -78,6 +78,21 @@ export type ModelStatic<M extends Model = Model> = (new (attributes?: Row) => M)
   find(id: unknown): Promise<M | null>
   findOrFail(id: unknown): Promise<M>
   create(attributes: Row): Promise<M>
+  newInstance(attributes?: Row): M
+  firstOrNew(attributes: Row, values?: Row): Promise<M>
+  firstOrCreate(attributes: Row, values?: Row): Promise<M>
+  updateOrCreate(attributes: Row, values?: Row): Promise<M>
+  upsert(
+    rows: Row[],
+    uniqueBy: string | readonly string[],
+    update?: readonly string[],
+  ): Promise<number>
+  chunk(size: number, fn: (models: M[]) => unknown): Promise<boolean>
+  each(fn: (model: M, index: number) => unknown, size?: number): Promise<boolean>
+  cursor(chunkSize?: number): AsyncIterableIterator<M>
+  lazy(chunkSize?: number): AsyncIterableIterator<M>
+  prunable(): EloquentBuilder<Model>
+  pruneAll(chunkSize?: number): Promise<number>
   on(event: ModelEvent, listener: ModelEventListener<M>): void
   observe(observer: ModelObserver<M>): void
   flushEventListeners(): void
@@ -396,6 +411,142 @@ export abstract class Model {
     model.fill(attributes)
     await model.save()
     return model
+  }
+
+  /** A new (unsaved) instance, mass-assigning `attributes` (the Laravel `newInstance`). */
+  static newInstance<M extends Model>(this: ModelStatic<M>, attributes: Row = {}): M {
+    return new this(attributes)
+  }
+
+  /**
+   * The first model matching `attributes`, or a **new unsaved** instance filled with
+   * `attributes` + `values` (the Laravel `Model::firstOrNew`). The result is not persisted.
+   */
+  static async firstOrNew<M extends Model>(
+    this: ModelStatic<M>,
+    attributes: Row,
+    values: Row = {},
+  ): Promise<M> {
+    return this.newQuery().firstOrNew(attributes, values)
+  }
+
+  /**
+   * The first model matching `attributes`, or one **created and persisted** from
+   * `attributes` + `values` (the Laravel `Model::firstOrCreate`).
+   */
+  static async firstOrCreate<M extends Model>(
+    this: ModelStatic<M>,
+    attributes: Row,
+    values: Row = {},
+  ): Promise<M> {
+    return this.newQuery().firstOrCreate(attributes, values)
+  }
+
+  /**
+   * Update the first model matching `attributes` with `values`, or create and persist a new one
+   * from `attributes` + `values` (the Laravel `Model::updateOrCreate`).
+   */
+  static async updateOrCreate<M extends Model>(
+    this: ModelStatic<M>,
+    attributes: Row,
+    values: Row = {},
+  ): Promise<M> {
+    return this.newQuery().updateOrCreate(attributes, values)
+  }
+
+  /**
+   * Bulk insert `rows`, updating existing ones on a unique-constraint conflict on `uniqueBy`
+   * (the Laravel `Model::upsert`). `update` (when omitted) defaults to every inserted column not in
+   * `uniqueBy`. When timestamps are enabled, `created_at`/`updated_at` are stamped on every row and
+   * `updated_at` is added to the updated columns. Returns the affected-row count.
+   */
+  static async upsert<M extends Model>(
+    this: ModelStatic<M>,
+    rows: Row[],
+    uniqueBy: string | readonly string[],
+    update?: readonly string[],
+  ): Promise<number> {
+    if (rows.length === 0) return 0
+    const connection = requireConnection(this)
+    let payload = rows
+    let updateColumns = update
+
+    if (this.timestamps) {
+      const now = this.now().toISOString()
+      payload = rows.map((row) => ({
+        [this.createdAtColumn]: now,
+        [this.updatedAtColumn]: now,
+        ...row,
+      }))
+      // Refresh updated_at on conflict; only when caller pinned an explicit column list.
+      if (update !== undefined && !update.includes(this.updatedAtColumn)) {
+        updateColumns = [...update, this.updatedAtColumn]
+      }
+    }
+
+    return connection.table(this.table).upsert(payload, uniqueBy, updateColumns)
+  }
+
+  // --- Chunking / streaming ------------------------------------------------
+
+  /** Page through every row in blocks of `size`, invoking `fn` per chunk (the Laravel `chunk`). */
+  static async chunk<M extends Model>(
+    this: ModelStatic<M>,
+    size: number,
+    fn: (models: M[]) => unknown,
+  ): Promise<boolean> {
+    return this.newQuery().chunk(size, fn)
+  }
+
+  /** Run `fn` for every row across the whole table, paged under the hood (the Laravel `each`). */
+  static async each<M extends Model>(
+    this: ModelStatic<M>,
+    fn: (model: M, index: number) => unknown,
+    size = 1000,
+  ): Promise<boolean> {
+    return this.newQuery().each(fn, size)
+  }
+
+  /** Stream every row one model at a time as an async iterable (the Laravel `cursor`). */
+  static cursor<M extends Model>(this: ModelStatic<M>, chunkSize = 1000): AsyncIterableIterator<M> {
+    return this.newQuery().cursor(chunkSize)
+  }
+
+  /** Alias of {@link cursor}: a chunked async stream of every row (the Laravel `lazy`). */
+  static lazy<M extends Model>(this: ModelStatic<M>, chunkSize = 1000): AsyncIterableIterator<M> {
+    return this.newQuery().lazy(chunkSize)
+  }
+
+  // --- Pruning -------------------------------------------------------------
+
+  /**
+   * A query for the records eligible for pruning (the Laravel `Prunable::prunable`). The base
+   * implementation matches nothing; override it on a model — e.g. return
+   * `this.newQuery().where('expires_at', '<', cutoff)` — to make `pruneAll` remove stale rows.
+   * The return type is `EloquentBuilder<Model>` (not `<M>`) so subclasses can
+   * `static override prunable(): EloquentBuilder<Model>` cleanly.
+   */
+  static prunable<M extends Model>(this: ModelStatic<M>): EloquentBuilder<Model> {
+    return this.newQuery().whereRaw('1 = 0')
+  }
+
+  /**
+   * Delete the {@link prunable} records in blocks of `chunkSize`, returning the number pruned (the
+   * Laravel `php artisan model:prune` loop). Each model is deleted individually so soft-deletes and
+   * model events still fire. Pages from the front, since deletes shrink the result set.
+   */
+  static async pruneAll<M extends Model>(this: ModelStatic<M>, chunkSize = 1000): Promise<number> {
+    let pruned = 0
+    for (;;) {
+      const models = await this.prunable().limit(chunkSize).get()
+      if (models.length === 0) break
+      for (const model of models) {
+        await model.delete()
+        pruned += 1
+      }
+      if (models.length < chunkSize) break
+    }
+    return pruned
   }
 
   // --- Events --------------------------------------------------------------

@@ -82,6 +82,16 @@ export class EloquentBuilder<M extends Model> {
     return this
   }
 
+  whereBetween(column: string, range: [Binding, Binding]): this {
+    this.query.whereBetween(column, range)
+    return this
+  }
+
+  whereRaw(sql: string, bindings: Binding[] = []): this {
+    this.query.whereRaw(sql, bindings)
+    return this
+  }
+
   orderBy(column: string, direction: 'asc' | 'desc' = 'asc'): this {
     this.query.orderBy(column, direction)
     return this
@@ -163,11 +173,7 @@ export class EloquentBuilder<M extends Model> {
 
   /** Apply all scopes, run the query, and hydrate model instances (the Laravel `get`). */
   async get(): Promise<M[]> {
-    this.applyScopes()
-    const rows = await this.query.get()
-    const models = rows.map((row) => this.model.hydrate(row))
-    if (this.eager.length > 0) await eagerLoad(models, this.eager)
-    return models
+    return this.runChunk()
   }
 
   /** The first hydrated model, or `null` (the Laravel `first`). */
@@ -175,6 +181,120 @@ export class EloquentBuilder<M extends Model> {
     this.limit(1)
     const models = await this.get()
     return models[0] ?? null
+  }
+
+  // --- firstOrNew / firstOrCreate / updateOrCreate -------------------------
+
+  /**
+   * The first model matching `attributes`, or a **new unsaved** instance filled with
+   * `attributes` + `values` (the Laravel `firstOrNew`). The returned model is not persisted.
+   */
+  async firstOrNew(attributes: Row, values: Row = {}): Promise<M> {
+    const existing = await this.whereAll(attributes).first()
+    if (existing !== null) return existing
+    return this.model.newInstance({ ...attributes, ...values })
+  }
+
+  /**
+   * The first model matching `attributes`, or one **created and persisted** from
+   * `attributes` + `values` (the Laravel `firstOrCreate`).
+   */
+  async firstOrCreate(attributes: Row, values: Row = {}): Promise<M> {
+    const existing = await this.whereAll(attributes).first()
+    if (existing !== null) return existing
+    const model = this.model.newInstance({ ...attributes, ...values })
+    await model.save()
+    return model
+  }
+
+  /**
+   * Find the first model matching `attributes` and update it with `values`, or create and persist
+   * a new one from `attributes` + `values` (the Laravel `updateOrCreate`).
+   */
+  async updateOrCreate(attributes: Row, values: Row = {}): Promise<M> {
+    const model = await this.firstOrNew(attributes)
+    await model.fill(values).save()
+    return model
+  }
+
+  /** Add each key of `attributes` as an equality `where`, returning `this` (the Laravel array where). */
+  private whereAll(attributes: Row): this {
+    for (const [column, value] of Object.entries(attributes)) {
+      this.query.where(column, '=', value as Binding)
+    }
+    return this
+  }
+
+  // --- Chunking / streaming ------------------------------------------------
+
+  /**
+   * Page through the results in blocks of `size`, invoking `fn` with each chunk of hydrated
+   * models (the Laravel `chunk`). Returning `false` from `fn` stops iteration early. Resolves to
+   * `false` when stopped, otherwise `true`.
+   */
+  async chunk(size: number, fn: (models: M[]) => unknown): Promise<boolean> {
+    let page = 0
+    for (;;) {
+      this.query.offset(page * size).limit(size)
+      const models = await this.runChunk()
+      if (models.length === 0) break
+      if ((await fn(models)) === false) return false
+      // A short page means we have reached the end; avoid an extra empty round-trip.
+      if (models.length < size) break
+      page += 1
+    }
+    return true
+  }
+
+  /**
+   * Run `fn` once per model across the whole result set, paging in blocks of `size` under the hood
+   * (the Laravel `each`). Returning `false` from `fn` stops iteration; resolves likewise.
+   */
+  async each(fn: (model: M, index: number) => unknown, size = 1000): Promise<boolean> {
+    let index = 0
+    return this.chunk(size, async (models) => {
+      for (const model of models) {
+        if ((await fn(model, index)) === false) return false
+        index += 1
+      }
+      return true
+    })
+  }
+
+  /**
+   * Stream hydrated models one row at a time as an async iterable, paging in blocks of `chunkSize`
+   * (the Laravel `cursor`/`lazy`). Eager `with()` loads apply per page.
+   */
+  cursor(chunkSize = 1000): AsyncIterableIterator<M> {
+    return this.lazyIterator(chunkSize)
+  }
+
+  /** Alias of {@link cursor} returning a chunked async stream of models (the Laravel `lazy`). */
+  lazy(chunkSize = 1000): AsyncIterableIterator<M> {
+    return this.lazyIterator(chunkSize)
+  }
+
+  private async *lazyIterator(chunkSize: number): AsyncIterableIterator<M> {
+    let page = 0
+    for (;;) {
+      this.query.offset(page * chunkSize).limit(chunkSize)
+      const models = await this.runChunk()
+      yield* models
+      if (models.length < chunkSize) break
+      page += 1
+    }
+  }
+
+  /**
+   * Execute the current (paged) query and hydrate models, applying scopes and eager loads. Unlike
+   * {@link get} this may be called repeatedly across pages, so eager state is not consumed.
+   */
+  private async runChunk(): Promise<M[]> {
+    this.applyScopes()
+    const rows = await this.query.get()
+    const models = rows.map((row) => this.model.hydrate(row))
+    if (this.eager.length > 0) await eagerLoad(models, this.eager)
+    return models
   }
 
   /** The underlying scalar count, with scopes applied (the Laravel `count`). */

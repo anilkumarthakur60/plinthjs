@@ -15,4 +15,14 @@ export type { Authenticatable, Credentials, Guard, StatefulGuard, UserProvider }
 export { SessionGuard, TokenGuard } from './guards'
 export { AuthManager, type GuardFactory } from './manager'
 export { AuthenticationError, authenticateSession, authenticateToken, getUser } from './middleware'
+export {
+  ArrayTokenRepository,
+  type ArrayTokenRepositoryOptions,
+  PasswordBroker,
+  type PasswordResetCallback,
+  PasswordStatus,
+  type ResetCredentials,
+  type ResetLinkSender,
+  type TokenRepository,
+} from './passwords'
 export { ArrayUserProvider, GenericUser } from './providers'

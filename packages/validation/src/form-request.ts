@@ -16,6 +16,9 @@ import type { Request } from '@mason/http'
 
 /** Thrown when {@link FormRequest.authorize} returns `false` — the Laravel authorization 403. */
 export class AuthorizationError extends Error {
+  /** The HTTP status this renders as — read structurally by `@mason/http`'s handler (a 403). */
+  readonly status = 403
+
   constructor(message = 'This action is unauthorized.') {
     super(message)
     this.name = 'AuthorizationError'

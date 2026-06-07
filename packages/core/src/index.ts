@@ -19,5 +19,6 @@ export {
   identifierName,
   type Newable,
 } from './container'
+export { Context } from './context'
 export { createFacade, Facade } from './facade'
 export { ServiceProvider, type ServiceProviderClass } from './provider'

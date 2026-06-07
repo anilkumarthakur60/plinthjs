@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+
 import { Http, HttpClient } from './client'
 import { FakeHttp } from './fake'
 import { HttpRequestError } from './response'
@@ -123,19 +124,19 @@ describe('HttpClient — headers and auth', () => {
   it('sets a Bearer Authorization header with withToken()', async () => {
     const fake = new FakeHttp()
     await Http({ fetch: fake.fetch }).withToken('secret').get('https://example.com')
-    expect(fake.lastRequest()?.headers.authorization).toBe('Bearer secret')
+    expect(fake.lastRequest()?.headers['authorization']).toBe('Bearer secret')
   })
 
   it('supports a custom token type', async () => {
     const fake = new FakeHttp()
     await Http({ fetch: fake.fetch }).withToken('abc', 'Token').get('https://example.com')
-    expect(fake.lastRequest()?.headers.authorization).toBe('Token abc')
+    expect(fake.lastRequest()?.headers['authorization']).toBe('Token abc')
   })
 
   it('sets the Accept header with accept()', async () => {
     const fake = new FakeHttp()
     await Http({ fetch: fake.fetch }).accept('application/json').get('https://example.com')
-    expect(fake.lastRequest()?.headers.accept).toBe('application/json')
+    expect(fake.lastRequest()?.headers['accept']).toBe('application/json')
   })
 })
 

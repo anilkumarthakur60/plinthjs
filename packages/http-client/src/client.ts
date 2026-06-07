@@ -106,7 +106,7 @@ export class HttpClient {
    * equivalent.
    */
   withToken(token: string, type = 'Bearer'): this {
-    this.state.headers.Authorization = `${type} ${token}`
+    this.state.headers['Authorization'] = `${type} ${token}`
     return this
   }
 
@@ -146,7 +146,7 @@ export class HttpClient {
 
   /** Set the `Accept` header. The Laravel `accept($contentType)` equivalent. */
   accept(type: string): this {
-    this.state.headers.Accept = type
+    this.state.headers['Accept'] = type
     return this
   }
 
@@ -154,32 +154,32 @@ export class HttpClient {
 
   /** Issue a GET request with optional query parameters. The Laravel `get($url, $query)` equivalent. */
   get(url: string, query?: QueryParams): Promise<HttpResponse> {
-    return this.send('GET', url, { query })
+    return this.send('GET', url, query === undefined ? {} : { query })
   }
 
   /** Issue a POST request. The Laravel `post($url, $data)` equivalent. */
   post(url: string, body?: RequestBody): Promise<HttpResponse> {
-    return this.send('POST', url, { body })
+    return this.send('POST', url, body === undefined ? {} : { body })
   }
 
   /** Issue a PUT request. The Laravel `put($url, $data)` equivalent. */
   put(url: string, body?: RequestBody): Promise<HttpResponse> {
-    return this.send('PUT', url, { body })
+    return this.send('PUT', url, body === undefined ? {} : { body })
   }
 
   /** Issue a PATCH request. The Laravel `patch($url, $data)` equivalent. */
   patch(url: string, body?: RequestBody): Promise<HttpResponse> {
-    return this.send('PATCH', url, { body })
+    return this.send('PATCH', url, body === undefined ? {} : { body })
   }
 
   /** Issue a DELETE request. The Laravel `delete($url, $data)` equivalent. */
   delete(url: string, body?: RequestBody): Promise<HttpResponse> {
-    return this.send('DELETE', url, { body })
+    return this.send('DELETE', url, body === undefined ? {} : { body })
   }
 
   /** Issue a HEAD request with optional query parameters. The Laravel `head($url, $query)` equivalent. */
   head(url: string, query?: QueryParams): Promise<HttpResponse> {
-    return this.send('HEAD', url, { query })
+    return this.send('HEAD', url, query === undefined ? {} : { query })
   }
 
   // --- Core dispatch -------------------------------------------------------
@@ -224,7 +224,13 @@ export class HttpClient {
 
     // Only reachable when the final attempt was a retryable 5xx; re-dispatch once to surface it.
     if (lastError !== undefined) {
-      throw lastError
+      throw lastError instanceof Error
+        ? lastError
+        : new Error(
+            typeof lastError === 'string' || typeof lastError === 'number'
+              ? String(lastError)
+              : 'Unknown error',
+          )
     }
     const response = await this.dispatch(resolvedUrl, init)
     return HttpResponse.fromResponse(response)
@@ -326,7 +332,14 @@ export class HttpClient {
         if (value === null || value === undefined) {
           continue
         }
-        params.append(key, String(value))
+        const strValue =
+          typeof value === 'string' ||
+          typeof value === 'number' ||
+          typeof value === 'boolean' ||
+          typeof value === 'bigint'
+            ? String(value)
+            : JSON.stringify(value)
+        params.append(key, strValue)
       }
       return { body: params.toString(), contentType: 'application/x-www-form-urlencoded' }
     }

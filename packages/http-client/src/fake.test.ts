@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+
 import { FakeHttp, fakeFetch } from './fake'
 
 describe('FakeHttp — recording', () => {
@@ -65,9 +66,12 @@ describe('FakeHttp — handlers', () => {
 
   it('sequence() returns specs one per call, then repeats the last', async () => {
     const fake = new FakeHttp().sequence([{ status: 503 }, { status: 200, body: 'ok' }])
-    expect((await fake.fetch('https://example.com')).status).toBe(503)
-    expect((await fake.fetch('https://example.com')).status).toBe(200)
-    expect((await fake.fetch('https://example.com')).status).toBe(200)
+    const res1 = await fake.fetch('https://example.com')
+    expect(res1.status).toBe(503)
+    const res2 = await fake.fetch('https://example.com')
+    expect(res2.status).toBe(200)
+    const res3 = await fake.fetch('https://example.com')
+    expect(res3.status).toBe(200)
   })
 })
 

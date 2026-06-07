@@ -60,15 +60,17 @@ async function record(input: FetchInput, init?: RequestInit): Promise<RecordedRe
   const method = (init?.method ?? 'GET').toUpperCase()
 
   const headers: Record<string, string> = {}
-  new Headers(init?.headers).forEach((value, key) => {
+  for (const [key, value] of new Headers(init?.headers).entries()) {
     headers[key.toLowerCase()] = value
-  })
+  }
 
   let body: string | undefined
   if (typeof init?.body === 'string') {
     body = init.body
+  } else if (init?.body instanceof URLSearchParams) {
+    body = init.body.toString()
   } else if (init?.body !== undefined && init.body !== null) {
-    body = String(init.body)
+    body = '[non-string body]'
   }
 
   return { method, url, headers, body }
@@ -128,10 +130,10 @@ export class FakeHttp {
   respond(spec: FakeResponseSpec, match?: { method?: string; urlContains?: string }): this {
     return this.handle((request) => {
       if (match?.method !== undefined && request.method !== match.method.toUpperCase()) {
-        return undefined
+        return
       }
       if (match?.urlContains !== undefined && !request.url.includes(match.urlContains)) {
-        return undefined
+        return
       }
       return spec
     })
@@ -157,7 +159,7 @@ export class FakeHttp {
 
   /** The last recorded request, or `undefined` if none. */
   lastRequest(): RecordedRequest | undefined {
-    return this.requests[this.requests.length - 1]
+    return this.requests.at(-1)
   }
 }
 

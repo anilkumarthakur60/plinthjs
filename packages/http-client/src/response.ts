@@ -83,6 +83,7 @@ export class HttpResponse {
    * Decode the body as JSON. The Laravel `Response::json()` equivalent. The generic `T`
    * lets callers assert the shape; an empty body decodes to `undefined`.
    */
+  // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters -- T is a caller-side type assertion, removing it would break `res.json<MyType>()` usage
   json<T = unknown>(): T {
     if (this.body.length === 0) {
       return undefined as T
@@ -106,9 +107,9 @@ export class HttpResponse {
   /** All response headers as a plain object. The Laravel `Response::headers()` equivalent. */
   headers(): Record<string, string> {
     const out: Record<string, string> = {}
-    this.raw.headers.forEach((value, key) => {
+    for (const [key, value] of this.raw.headers.entries()) {
       out[key] = value
-    })
+    }
     return out
   }
 

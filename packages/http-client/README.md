@@ -48,7 +48,10 @@ Inject `FakeHttp` (or `fakeFetch`) so no real request is ever made:
 import { Http, FakeHttp } from '@mason/http-client'
 
 const fake = new FakeHttp()
-fake.respond({ status: 200, body: { id: 1, name: 'Ada' } }, { method: 'POST', urlContains: '/users' })
+fake.respond(
+  { status: 200, body: { id: 1, name: 'Ada' } },
+  { method: 'POST', urlContains: '/users' },
+)
 
 const client = Http({ fetch: fake.fetch })
 const res = await client.post('https://api.example.com/users', { name: 'Ada' })

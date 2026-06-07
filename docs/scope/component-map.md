@@ -180,7 +180,7 @@
 | Authentication (guards, providers, remember-me, throttling, confirmation) | `AuthManager` + session/token guards + user providers + `auth` middleware (remember-me/throttling later) | Build      | auth          | 🚧     |
 | Authorization (Gates, Policies, before/after, resource, guest)            | `Gate` + `Response` + policies (before/after, guest)                                                     | Build      | authorization | 🚧     |
 | Email verification                                                        | Verification flow                                                                                        | Build      | auth          | —      |
-| Password reset                                                            | Reset flow                                                                                               | Build      | auth          | —      |
+| Password reset                                                            | `PasswordBroker` + token-repository seam (hashed, expiring, throttled, single-use)                       | Build      | auth          | ✅     |
 | UUID / ULID                                                               | Wrap uuid/ulid                                                                                           | Engine     | support       | —      |
 
 > **Standalone service packages shipped (Tier 3/5 down-payment):** `@mason/validation` (rule
@@ -202,7 +202,14 @@
 > `@mason/encryption`), the stateful `SessionGuard` and stateless `TokenGuard`, an `AuthManager`
 > (named guards + default), and the `authenticateSession` / `authenticateToken` HTTP middleware (the
 > user is attached to the request and read via `getUser(req)`; `401` via `AuthenticationError`). 24
-> tests. Remember-me, throttling, email verification, and password reset are still to come.
+> tests.
+>
+> **Password reset shipped (`@mason/auth`, 8 tests):** a `PasswordBroker` over a `TokenRepository`
+> seam (in-memory `ArrayTokenRepository`) drives the forgot-password flow — resolve the user, throttle
+> re-sends, mint a single-use token (stored only as a `@mason/encryption` hash, expiry + throttle on an
+> injected clock), hand it to a sender callback, then verify it before a callback persists the new
+> password (`PasswordStatus` reports sent / reset / invalid-user / invalid-token / invalid-password /
+> throttled). Transport-agnostic. Remember-me and email verification are still to come.
 
 ## Frontend / full-stack rendering
 

@@ -11,8 +11,35 @@ import { dataGet, dataSet } from '@mason/support'
 
 type ConfigData = Record<string, unknown>
 
+/**
+ * A serialisable snapshot of a {@link Config} repository — the in-memory form of Laravel's
+ * `bootstrap/cache/config.php`. Produced by {@link Config.cache} and consumed by
+ * {@link Config.loadCached} (or the `cached` constructor option).
+ */
+export interface CachedConfig {
+  items: ConfigData
+}
+
+/** Options for hydrating a {@link Config} from a cached snapshot. */
+export interface ConfigOptions {
+  /** A snapshot previously produced by {@link Config.cache}. */
+  cached?: CachedConfig
+}
+
 export class Config {
-  constructor(private items: ConfigData = {}) {}
+  private items: ConfigData
+
+  constructor(items: ConfigData = {}, options: ConfigOptions = {}) {
+    // A cached snapshot wins over the passed-in items (mirrors Laravel loading the cached
+    // config in place of re-reading every `config/*` file). The snapshot is deep-cloned so the
+    // live repository never shares structure with the (potentially reused) cache object.
+    this.items = options.cached ? structuredClone(options.cached.items) : items
+  }
+
+  /** Hydrate a fresh repository from a cached snapshot (the cached-config bootstrap path). */
+  static loadCached(snapshot: CachedConfig): Config {
+    return new Config({}, { cached: snapshot })
+  }
 
   /** Read a value by dot-path, returning `def` when absent. */
   get<T = unknown>(key: string, def?: T): T {
@@ -41,6 +68,14 @@ export class Config {
   /** The entire config tree. */
   all(): ConfigData {
     return this.items
+  }
+
+  /**
+   * Produce a serialisable, deep-cloned snapshot of the repository — the cached-config artifact
+   * (`config:cache`). Restore it with {@link Config.loadCached} or the `cached` constructor option.
+   */
+  cache(): CachedConfig {
+    return { items: structuredClone(this.items) }
   }
 }
 

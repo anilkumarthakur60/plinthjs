@@ -77,6 +77,140 @@ describe('Container', () => {
     expect(c.bound('y')).toBe(false)
   })
 
+  describe('bindIf / singletonIf', () => {
+    it('bindIf only binds when unbound', () => {
+      const c = new Container()
+      c.bindIf('x', () => 'first')
+      c.bindIf('x', () => 'second')
+      expect(c.make('x')).toBe('first')
+    })
+
+    it('singletonIf only binds when unbound and is shared', () => {
+      const c = new Container()
+      c.singletonIf('logger', () => new Logger())
+      c.singletonIf('logger', () => new Logger())
+      expect(c.make('logger')).toBe(c.make('logger'))
+    })
+
+    it('*If treat an existing instance as bound', () => {
+      const c = new Container()
+      const logger = new Logger()
+      c.instance('logger', logger)
+      c.bindIf('logger', () => new Logger())
+      expect(c.make('logger')).toBe(logger)
+    })
+  })
+
+  describe('factory()', () => {
+    it('returns a thunk that resolves afresh each call', () => {
+      const c = new Container()
+      c.bind('logger', () => new Logger())
+      const make = c.factory<Logger>('logger')
+      expect(make()).toBeInstanceOf(Logger)
+      expect(make()).not.toBe(make())
+    })
+
+    it('a thunk over a singleton returns the same instance', () => {
+      const c = new Container()
+      c.singleton('logger', () => new Logger())
+      const make = c.factory('logger')
+      expect(make()).toBe(make())
+    })
+  })
+
+  describe('extend()', () => {
+    it('decorates a freshly resolved value', () => {
+      const c = new Container()
+      c.bind('n', () => 1)
+      c.extend<number>('n', (n) => n + 1)
+      c.extend<number>('n', (n) => n * 10)
+      expect(c.make('n')).toBe(20)
+    })
+
+    it('decorates an already-resolved singleton immediately and re-caches it', () => {
+      const c = new Container()
+      c.singleton('logger', () => new Logger())
+      const original = c.make<Logger>('logger')
+      c.extend<Logger>('logger', (logger) => {
+        logger.log('extended')
+        return logger
+      })
+      const after = c.make<Logger>('logger')
+      expect(after).toBe(original)
+      expect(after.lines).toEqual(['extended'])
+    })
+
+    it('applies extenders through an alias', () => {
+      const c = new Container()
+      c.bind('n', () => 1)
+      c.alias('n', 'number')
+      c.extend<number>('number', (n) => n + 5)
+      expect(c.make('n')).toBe(6)
+    })
+  })
+
+  describe('resolving()', () => {
+    it('fires a per-token callback after resolution', () => {
+      const c = new Container()
+      const seen: Logger[] = []
+      c.bind('logger', () => new Logger())
+      c.resolving<Logger>('logger', (logger) => seen.push(logger))
+      const made = c.make<Logger>('logger')
+      expect(seen).toEqual([made])
+    })
+
+    it('fires a global callback for every resolution', () => {
+      const c = new Container()
+      const ids: unknown[] = []
+      c.bind('a', () => 'A')
+      c.bind('b', () => 'B')
+      c.resolving((object) => ids.push(object))
+      c.make('a')
+      c.make('b')
+      expect(ids).toEqual(['A', 'B'])
+    })
+
+    it('runs after extenders so the callback sees the decorated value', () => {
+      const c = new Container()
+      let seen: number | undefined
+      c.bind('n', () => 1)
+      c.extend<number>('n', (n) => n + 100)
+      c.resolving<number>('n', (n) => {
+        seen = n
+      })
+      c.make('n')
+      expect(seen).toBe(101)
+    })
+  })
+
+  describe('forgetInstance()', () => {
+    it('drops the cached singleton but keeps the binding', () => {
+      const c = new Container()
+      c.singleton('logger', () => new Logger())
+      const first = c.make('logger')
+      c.forgetInstance('logger')
+      const second = c.make('logger')
+      expect(second).not.toBe(first)
+      expect(c.bound('logger')).toBe(true)
+    })
+  })
+
+  describe('flush() clears extenders and resolving callbacks', () => {
+    it('removes registered extenders and callbacks', () => {
+      const c = new Container()
+      let calls = 0
+      c.bind('n', () => 1)
+      c.extend<number>('n', (n) => n + 1)
+      c.resolving(() => {
+        calls++
+      })
+      c.flush()
+      c.bind('n', () => 1)
+      expect(c.make('n')).toBe(1)
+      expect(calls).toBe(0)
+    })
+  })
+
   describe('tagging', () => {
     it('resolves all members of a tag', () => {
       const c = new Container()

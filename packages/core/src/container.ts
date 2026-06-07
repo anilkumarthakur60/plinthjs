@@ -25,6 +25,12 @@ interface Binding {
   shared: boolean
 }
 
+/** An after-resolving callback: receives the resolved object and the container. */
+export type ResolvingCallback<T = unknown> = (object: T, container: Container) => void
+
+/** Decorates a resolved object before it is returned/cached (the `extend` closure). */
+export type ExtendCallback<T = unknown> = (object: T, container: Container) => T
+
 /** Thrown when an unbound, non-constructable identifier is resolved. */
 export class BindingResolutionError extends Error {
   constructor(public readonly id: Identifier) {
@@ -44,6 +50,9 @@ export class Container {
   private readonly aliases = new Map<Identifier, Identifier>()
   private readonly tags = new Map<string, Identifier[]>()
   private readonly contextual = new Map<Identifier, Map<Identifier, ContextualImpl<unknown>>>()
+  private readonly extenders = new Map<Identifier, ExtendCallback[]>()
+  private readonly resolvingCallbacks = new Map<Identifier, ResolvingCallback[]>()
+  private readonly globalResolvingCallbacks: ResolvingCallback[] = []
   private readonly buildStack: Identifier[] = []
 
   /** Register a binding. `concrete` defaults to the abstract (must then be constructable). */
@@ -53,9 +62,21 @@ export class Container {
     return this
   }
 
+  /** Register a binding only if nothing is registered for the identifier yet. */
+  bindIf<T>(abstract: Identifier<T>, concrete?: Factory<T> | Newable<T>, shared = false): this {
+    if (!this.bound(abstract)) this.bind(abstract, concrete, shared)
+    return this
+  }
+
   /** Register a shared (singleton) binding — resolved once, then cached. */
   singleton<T>(abstract: Identifier<T>, concrete?: Factory<T> | Newable<T>): this {
     return this.bind(abstract, concrete, true)
+  }
+
+  /** Register a shared binding only if nothing is registered for the identifier yet. */
+  singletonIf<T>(abstract: Identifier<T>, concrete?: Factory<T> | Newable<T>): this {
+    if (!this.bound(abstract)) this.singleton(abstract, concrete)
+    return this
   }
 
   /** Register an existing instance as a shared binding. */
@@ -87,7 +108,9 @@ export class Container {
 
     const contextual = this.getContextualConcrete(id)
     if (contextual !== undefined) {
-      return this.resolveContextual(contextual, params) as T
+      const built = this.applyExtenders(id, this.resolveContextual(contextual, params))
+      this.fireResolvingCallbacks(id, built)
+      return built as T
     }
 
     if (this.instances.has(id)) {
@@ -110,9 +133,13 @@ export class Container {
       throw new BindingResolutionError(abstract)
     }
 
+    object = this.applyExtenders(id, object)
+
     if (binding?.shared) {
       this.instances.set(id, object)
     }
+
+    this.fireResolvingCallbacks(id, object)
     return object as T
   }
 
@@ -137,11 +164,59 @@ export class Container {
     }
   }
 
+  /** Return a thunk that resolves the identifier afresh on each call (the `factory()` helper). */
+  factory<T>(abstract: Identifier<T>): () => T {
+    return () => this.make<T>(abstract)
+  }
+
+  /**
+   * Decorate a binding: `fn` receives the resolved object and returns the value to use in its
+   * place. Already-resolved shared instances are decorated immediately and re-cached.
+   */
+  extend<T>(abstract: Identifier<T>, fn: ExtendCallback<T>): this {
+    const id = this.resolveAlias(abstract)
+    // If a shared instance is already resolved, extend it now and keep the decorated value.
+    if (this.instances.has(id)) {
+      const extended = fn(this.instances.get(id) as T, this)
+      this.instances.set(id, extended)
+      this.fireResolvingCallbacks(id, extended)
+      return this
+    }
+    const list = this.extenders.get(id) ?? []
+    list.push(fn as ExtendCallback)
+    this.extenders.set(id, list)
+    return this
+  }
+
+  /**
+   * Register an after-resolving callback. With an identifier, it fires only for that token;
+   * without one, it fires for every resolution (the global `resolving` hook).
+   */
+  resolving<T>(abstract: Identifier<T>, cb: ResolvingCallback<T>): this
+  resolving(cb: ResolvingCallback): this
+  resolving<T>(abstractOrCb: Identifier<T> | ResolvingCallback, cb?: ResolvingCallback<T>): this {
+    if (cb === undefined) {
+      this.globalResolvingCallbacks.push(abstractOrCb as ResolvingCallback)
+      return this
+    }
+    const id = this.resolveAlias(abstractOrCb as Identifier<T>)
+    const list = this.resolvingCallbacks.get(id) ?? []
+    list.push(cb as ResolvingCallback)
+    this.resolvingCallbacks.set(id, list)
+    return this
+  }
+
   /** Remove a binding/instance. */
   forget(abstract: Identifier): this {
     const id = this.resolveAlias(abstract)
     this.bindings.delete(id)
     this.instances.delete(id)
+    return this
+  }
+
+  /** Drop a cached shared instance, leaving its binding in place to be re-resolved. */
+  forgetInstance(abstract: Identifier): this {
+    this.instances.delete(this.resolveAlias(abstract))
     return this
   }
 
@@ -152,6 +227,9 @@ export class Container {
     this.aliases.clear()
     this.tags.clear()
     this.contextual.clear()
+    this.extenders.clear()
+    this.resolvingCallbacks.clear()
+    this.globalResolvingCallbacks.length = 0
     this.buildStack.length = 0
     return this
   }
@@ -232,6 +310,25 @@ export class Container {
       return this.make(impl as Identifier)
     }
     return impl
+  }
+
+  private applyExtenders(id: Identifier, object: unknown): unknown {
+    const extenders = this.extenders.get(id)
+    if (!extenders) return object
+    let result = object
+    for (const extend of extenders) {
+      result = extend(result, this)
+    }
+    return result
+  }
+
+  private fireResolvingCallbacks(id: Identifier, object: unknown): void {
+    for (const cb of this.resolvingCallbacks.get(id) ?? []) {
+      cb(object, this)
+    }
+    for (const cb of this.globalResolvingCallbacks) {
+      cb(object, this)
+    }
   }
 }
 

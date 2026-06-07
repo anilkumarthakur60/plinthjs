@@ -90,4 +90,92 @@ describe('Application', () => {
     await app.boot()
     expect(boots).toBe(1)
   })
+
+  describe('booting / booted callbacks', () => {
+    it('fires booting before, and booted after, the providers boot', async () => {
+      const order: string[] = []
+      class P extends ServiceProvider {
+        override boot() {
+          order.push('provider.boot')
+        }
+      }
+      const app = new Application()
+      await app.register(P)
+      app.booting(() => order.push('booting'))
+      app.booted(() => order.push('booted'))
+      await app.boot()
+      expect(order).toEqual(['booting', 'provider.boot', 'booted'])
+    })
+
+    it('passes the application to the callback', async () => {
+      const app = new Application()
+      let received: unknown
+      app.booted((a) => {
+        received = a
+      })
+      await app.boot()
+      expect(received).toBe(app)
+    })
+
+    it('booted() fires immediately when the app has already booted', async () => {
+      const app = new Application()
+      await app.boot()
+      let fired = false
+      app.booted(() => {
+        fired = true
+      })
+      expect(fired).toBe(true)
+    })
+
+    it('booting() does not fire on an already-booted app', async () => {
+      const app = new Application()
+      await app.boot()
+      let fired = false
+      app.booting(() => {
+        fired = true
+      })
+      expect(fired).toBe(false)
+    })
+  })
+
+  describe('environment helpers', () => {
+    it('returns the current env from config when called with no args', () => {
+      const app = new Application({ config: { app: { env: 'staging' } } })
+      expect(app.environment()).toBe('staging')
+    })
+
+    it('returns whether the current env matches any of the given names', () => {
+      const app = new Application({ config: { app: { env: 'local' } } })
+      expect(app.environment('local')).toBe(true)
+      expect(app.environment('production', 'staging')).toBe(false)
+      expect(app.environment('production', 'local')).toBe(true)
+    })
+
+    it('isLocal / isProduction / runningUnitTests reflect the env', () => {
+      const local = new Application({ config: { app: { env: 'local' } } })
+      expect(local.isLocal()).toBe(true)
+      expect(local.isProduction()).toBe(false)
+      expect(local.runningUnitTests()).toBe(false)
+
+      const prod = new Application({ config: { app: { env: 'production' } } })
+      expect(prod.isProduction()).toBe(true)
+
+      const testing = new Application({ config: { app: { env: 'testing' } } })
+      expect(testing.runningUnitTests()).toBe(true)
+    })
+
+    it('falls back to APP_ENV, then production, when config is absent', () => {
+      const prev = process.env['APP_ENV']
+      try {
+        process.env['APP_ENV'] = 'qa'
+        expect(new Application().environment()).toBe('qa')
+        delete process.env['APP_ENV']
+        expect(new Application().environment()).toBe('production')
+        expect(new Application().isProduction()).toBe(true)
+      } finally {
+        if (prev === undefined) delete process.env['APP_ENV']
+        else process.env['APP_ENV'] = prev
+      }
+    })
+  })
 })

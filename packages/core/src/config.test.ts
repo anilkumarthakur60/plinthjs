@@ -19,6 +19,42 @@ describe('Config', () => {
     expect(config.has('flag')).toBe(true)
     expect(config.get('flag')).toBe(false)
   })
+
+  it('all() returns the entire tree', () => {
+    const items = { app: { name: 'Mason' } }
+    const config = new Config(items)
+    expect(config.all()).toEqual(items)
+  })
+
+  describe('caching', () => {
+    it('cache() snapshots and loadCached() rehydrates', () => {
+      const config = new Config({ app: { name: 'Mason', nested: { k: 1 } } })
+      const snapshot = config.cache()
+
+      const restored = Config.loadCached(snapshot)
+      expect(restored.get('app.name')).toBe('Mason')
+      expect(restored.get('app.nested.k')).toBe(1)
+    })
+
+    it('the snapshot is deep-cloned and decoupled from the live repository', () => {
+      const config = new Config({ app: { name: 'Mason' } })
+      const snapshot = config.cache()
+      // Mutating the source after snapshotting must not leak into the snapshot.
+      config.set('app.name', 'Changed')
+      expect((snapshot.items['app'] as { name: string }).name).toBe('Mason')
+
+      // And a repository hydrated from the snapshot is independent of it too.
+      const restored = Config.loadCached(snapshot)
+      restored.set('app.name', 'Restored')
+      expect((snapshot.items['app'] as { name: string }).name).toBe('Mason')
+    })
+
+    it('the cached constructor option wins over passed-in items', () => {
+      const snapshot = new Config({ app: { env: 'production' } }).cache()
+      const config = new Config({ app: { env: 'local' } }, { cached: snapshot })
+      expect(config.get('app.env')).toBe('production')
+    })
+  })
 })
 
 describe('parseDotenv', () => {

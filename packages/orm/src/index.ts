@@ -23,6 +23,13 @@ export {
 } from './data-source'
 export { EloquentBuilder, type GlobalScope, type LocalScope } from './eloquent'
 export {
+  defineFactory,
+  Factory,
+  type FactoryDefinition,
+  type FactoryState,
+  factoryFor,
+} from './factory'
+export {
   Model,
   ModelNotFoundError,
   type ModelStatic,

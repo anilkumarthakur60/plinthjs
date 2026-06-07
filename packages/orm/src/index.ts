@@ -31,7 +31,10 @@ export {
 } from './factory'
 export {
   Model,
+  type ModelEvent,
+  type ModelEventListener,
   ModelNotFoundError,
+  type ModelObserver,
   type ModelStatic,
   RelationNotLoadedError,
   resolveRelation,

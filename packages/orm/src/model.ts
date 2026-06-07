@@ -66,6 +66,9 @@ export type ModelStatic<M extends Model = Model> = (new (attributes?: Row) => M)
   find(id: unknown): Promise<M | null>
   findOrFail(id: unknown): Promise<M>
   create(attributes: Row): Promise<M>
+  on(event: ModelEvent, listener: ModelEventListener<M>): void
+  observe(observer: ModelObserver<M>): void
+  flushEventListeners(): void
 }
 
 /** Thrown when a relation property is read before it has been loaded (ADR-0003). */
@@ -90,6 +93,44 @@ export class ModelNotFoundError extends Error {
     this.name = 'ModelNotFoundError'
   }
 }
+
+/** The lifecycle events a {@link Model} fires around persistence (the Laravel model events). */
+export type ModelEvent =
+  | 'creating'
+  | 'created'
+  | 'updating'
+  | 'updated'
+  | 'saving'
+  | 'saved'
+  | 'deleting'
+  | 'deleted'
+  | 'restoring'
+  | 'restored'
+
+/** A lifecycle listener; returning `false` from a "…ing" event cancels the operation. */
+export type ModelEventListener<M extends Model = Model> = (model: M) => unknown
+
+/** A grouped set of listeners, keyed by event (the Laravel observer class). */
+export type ModelObserver<M extends Model = Model> = Partial<
+  Record<ModelEvent, ModelEventListener<M>>
+>
+
+/** Every lifecycle event, used when wiring up an observer. */
+const MODEL_EVENTS: readonly ModelEvent[] = [
+  'creating',
+  'created',
+  'updating',
+  'updated',
+  'saving',
+  'saved',
+  'deleting',
+  'deleted',
+  'restoring',
+  'restored',
+]
+
+/** Per-model-class listeners, keyed by the concrete model constructor. */
+const modelListeners = new WeakMap<object, Map<ModelEvent, ModelEventListener[]>>()
 
 const booted = new WeakSet()
 
@@ -345,6 +386,48 @@ export abstract class Model {
     return model
   }
 
+  // --- Events --------------------------------------------------------------
+
+  /** Register a lifecycle listener for this model class (the Laravel `Model::registerModelEvent`). */
+  static on<M extends Model>(
+    this: ModelStatic<M>,
+    event: ModelEvent,
+    listener: ModelEventListener<M>,
+  ): void {
+    let map = modelListeners.get(this)
+    if (map === undefined) {
+      map = new Map()
+      modelListeners.set(this, map)
+    }
+    const list = map.get(event) ?? []
+    list.push(listener as ModelEventListener)
+    map.set(event, list)
+  }
+
+  /** Register an observer whose methods map to lifecycle events (the Laravel `Model::observe`). */
+  static observe<M extends Model>(this: ModelStatic<M>, observer: ModelObserver<M>): void {
+    for (const event of MODEL_EVENTS) {
+      const listener = observer[event]
+      if (listener !== undefined) this.on(event, listener)
+    }
+  }
+
+  /** Remove every registered listener for this model class (the Laravel `flushEventListeners`). */
+  static flushEventListeners(): void {
+    modelListeners.delete(this)
+  }
+
+  /** Fire a lifecycle event; when `halt`, a listener returning `false` cancels (returns `false`). */
+  private async fireModelEvent(event: ModelEvent, halt: boolean): Promise<boolean> {
+    const list = modelListeners.get(this.constructor)?.get(event)
+    if (list === undefined) return true
+    for (const listener of list) {
+      const result = await listener(this)
+      if (halt && result === false) return false
+    }
+    return true
+  }
+
   // --- Persistence ---------------------------------------------------------
 
   /**
@@ -355,10 +438,20 @@ export abstract class Model {
     const klass = this.constructor as ModelStatic
     const connection = requireConnection(klass)
 
-    await (this.$exists
-      ? this.performUpdate(klass, connection)
-      : this.performInsert(klass, connection))
+    if (!(await this.fireModelEvent('saving', true))) return this
+
+    if (this.$exists) {
+      if (!(await this.fireModelEvent('updating', true))) return this
+      await this.performUpdate(klass, connection)
+      await this.fireModelEvent('updated', false)
+    } else {
+      if (!(await this.fireModelEvent('creating', true))) return this
+      await this.performInsert(klass, connection)
+      await this.fireModelEvent('created', false)
+    }
+
     this.syncOriginal()
+    await this.fireModelEvent('saved', false)
     return this
   }
 
@@ -408,7 +501,9 @@ export abstract class Model {
     const klass = this.constructor as ModelStatic
     const connection = requireConnection(klass)
     if (!this.$exists) return false
+    if (!(await this.fireModelEvent('deleting', true))) return false
 
+    let result: boolean
     if (klass.softDeletes) {
       const now = klass.now().toISOString()
       this.$attributes[klass.deletedAtColumn] = now
@@ -417,15 +512,18 @@ export abstract class Model {
         .where(klass.primaryKey, '=', this.getKey() as never)
         .update({ [klass.deletedAtColumn]: now })
       this.syncOriginal()
-      return true
+      result = true
+    } else {
+      const affected = await connection
+        .table(klass.table)
+        .where(klass.primaryKey, '=', this.getKey() as never)
+        .delete()
+      this.$exists = false
+      result = affected > 0
     }
 
-    const affected = await connection
-      .table(klass.table)
-      .where(klass.primaryKey, '=', this.getKey() as never)
-      .delete()
-    this.$exists = false
-    return affected > 0
+    await this.fireModelEvent('deleted', false)
+    return result
   }
 
   /** Force a hard DELETE even when soft deletes are enabled (the Laravel `forceDelete`). */
@@ -456,12 +554,14 @@ export abstract class Model {
     const klass = this.constructor as ModelStatic
     if (!klass.softDeletes) return this
     const connection = requireConnection(klass)
+    if (!(await this.fireModelEvent('restoring', true))) return this
     this.$attributes[klass.deletedAtColumn] = null
     await connection
       .table(klass.table)
       .where(klass.primaryKey, '=', this.getKey() as never)
       .update({ [klass.deletedAtColumn]: null })
     this.syncOriginal()
+    await this.fireModelEvent('restored', false)
     return this
   }
 

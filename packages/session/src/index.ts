@@ -40,6 +40,13 @@ export {
   type SameSite,
 } from './cookie'
 export { generateToken, verifyToken } from './csrf'
+export {
+  type CsrfOptions,
+  getSession,
+  startSession,
+  type StartSessionOptions,
+  verifyCsrfToken,
+} from './middleware'
 export { SessionManager, type SessionManagerOptions } from './manager'
 export { Session } from './session'
 export {

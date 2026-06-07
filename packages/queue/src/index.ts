@@ -1,12 +1,17 @@
 /**
  * @mason/queue — the Laravel `Illuminate\Queue` + `Illuminate\Bus` equivalent.
  *
- * A tiny {@link Job} contract, two deterministic drivers — the inline {@link SyncQueue} and the
- * in-memory {@link ArrayQueue} (push/later/size/pop + `work()`/`process()`) — and a {@link Dispatcher}
- * for single dispatch, sequential {@link Dispatcher.dispatchChain | chains} that stop on failure, and
- * {@link Batch | batches} with `onSuccess`/`onFailure`/`onFinally` callbacks and live counters. Nothing here ever
- * sleeps or reads the wall clock: `later(delaySeconds, job)` only records the requested delay, so the
- * whole package is deterministic in tests.
+ * A tiny {@link Job} contract — with optional {@link Job.uniqueId} (dedupe), a {@link Job.middleware}
+ * pipeline that wraps `handle()`, and a {@link Job.failed} hook — two deterministic drivers (the
+ * inline {@link SyncQueue} and the in-memory {@link ArrayQueue} with push/later/size/pop +
+ * `work()`/`process()`), and a {@link Dispatcher} for single dispatch, sequential
+ * {@link Dispatcher.dispatchChain | chains} that stop on failure, and {@link Batch | batches} with
+ * `onSuccess`/`onFailure`/`onFinally` callbacks and live counters.
+ *
+ * Time is injected through a {@link Clock}: `later(delaySeconds, job)` records an absolute
+ * `availableAt`, and the {@link ArrayQueue} only releases due jobs when worked — so delayed jobs stay
+ * deterministic in tests. Exhausted jobs are routed to an injectable {@link FailedJobStore} (defaulting
+ * to an inspectable {@link ArrayFailedJobStore}).
  */
 
 export {
@@ -17,10 +22,12 @@ export {
   type ChainResult,
   Dispatcher,
 } from './dispatcher'
-export { Job, type QueuedJob } from './job'
+export { type FailedJobStore, Job, type JobMiddleware, type QueuedJob } from './job'
 export {
+  ArrayFailedJobStore,
   ArrayQueue,
   type ArrayQueueOptions,
+  type Clock,
   type FailedJob,
   type Queue,
   SyncQueue,

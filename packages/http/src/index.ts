@@ -1,12 +1,15 @@
 /**
  * @mason/http — the Laravel `Illuminate\Http` + `Illuminate\Routing` layer (Tier 3).
  *
- * The {@link Request} / {@link Response} value objects, the async middleware pipeline
- * ({@link Middleware} / {@link runMiddleware}, with {@link TerminableMiddleware} support), the
- * HTTP exception hierarchy ({@link HttpException} and friends) and its {@link ExceptionHandler},
- * the {@link Router} (params, optional params, groups, named routes + URL generation, fallback),
- * the {@link HttpKernel} that drives the request lifecycle over the `@mason/core` container, and a
- * {@link createServer}/{@link serve} adapter over Node's built-in `node:http`.
+ * The {@link Request} / {@link Response} value objects — including response macros
+ * ({@link Response.macro}), redirect helpers with flash intent ({@link Response.redirectTo} /
+ * {@link Response.with}), and file/download builders ({@link Response.file} /
+ * {@link Response.download}) — the async middleware pipeline ({@link Middleware} /
+ * {@link runMiddleware}, with {@link TerminableMiddleware} support), the HTTP exception hierarchy
+ * ({@link HttpException} and friends) and its {@link ExceptionHandler}, the {@link Router} (params,
+ * optional params, groups, named routes + URL generation, signed URLs via {@link Router.signedUrl},
+ * fallback), the {@link HttpKernel} that drives the request lifecycle over the `@mason/core`
+ * container, and a {@link createServer}/{@link serve} adapter over Node's built-in `node:http`.
  */
 
 /** The Mason version this build of `http` ships with. */
@@ -25,7 +28,7 @@ export type { Middleware, MiddlewareEntry, Next, TerminableMiddleware } from './
 export { Request } from './request'
 export type { JsonValue, RequestInit } from './request'
 export { Response } from './response'
-export type { CookieOptions } from './response'
+export type { CookieOptions, FlashBag, ResponseMacro } from './response'
 export {
   type BindingResolver,
   type ControllerAction,
@@ -37,5 +40,7 @@ export {
   type RouteMatch,
   type RouteResult,
   Router,
+  type RouterOptions,
+  type SignatureResult,
 } from './router'
 export { createServer, serve } from './server'

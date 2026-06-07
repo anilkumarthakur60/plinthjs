@@ -4,8 +4,78 @@
  * headers}, {@link Response.body body}) with a chainable builder and a {@link Response.writeTo}
  * that flushes it to a Node {@link ServerResponse}. Builder methods mutate and return `this` for
  * Laravel-style chaining.
+ *
+ * It also carries the redirect helpers ({@link Response.redirectTo}, {@link Response.back}, plus the
+ * fluent {@link Response.with}/{@link Response.withInput} flash intent — the Laravel
+ * `RedirectResponse`), the file/download builders ({@link Response.file}, {@link Response.download} —
+ * the `BinaryFileResponse`), and the macro registry ({@link Response.macro} — the
+ * `Response::macro()` extension point).
  */
+import { readFileSync } from 'node:fs'
+import path from 'node:path'
+
 import type { ServerResponse } from 'node:http'
+
+/** A registered response macro: an arbitrary builder invoked through {@link Response.callMacro}. */
+export type ResponseMacro = (...args: never[]) => Response
+
+/**
+ * A bag of flash data queued onto a {@link Response} by {@link Response.with}. The session layer
+ * reads {@link Response.flashes} after the response is built and flashes each key for the next
+ * request; this keeps `@mason/http` free of any session dependency.
+ */
+export type FlashBag = Record<string, unknown>
+
+/** A minimal `Content-Type` lookup keyed by lower-case file extension (no leading dot). */
+const MIME_TYPES: Readonly<Record<string, string>> = {
+  txt: 'text/plain; charset=utf-8',
+  html: 'text/html; charset=utf-8',
+  htm: 'text/html; charset=utf-8',
+  css: 'text/css; charset=utf-8',
+  csv: 'text/csv; charset=utf-8',
+  js: 'text/javascript; charset=utf-8',
+  mjs: 'text/javascript; charset=utf-8',
+  json: 'application/json; charset=utf-8',
+  xml: 'application/xml; charset=utf-8',
+  pdf: 'application/pdf',
+  zip: 'application/zip',
+  gz: 'application/gzip',
+  png: 'image/png',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  gif: 'image/gif',
+  webp: 'image/webp',
+  svg: 'image/svg+xml',
+  ico: 'image/x-icon',
+  woff: 'font/woff',
+  woff2: 'font/woff2',
+  ttf: 'font/ttf',
+  mp4: 'video/mp4',
+  mp3: 'audio/mpeg',
+  wav: 'audio/wav',
+  bin: 'application/octet-stream',
+}
+
+/** The `Content-Type` for a file path, derived from its extension, defaulting to a binary stream. */
+function mimeTypeFor(filePath: string): string {
+  const ext = path.extname(filePath).slice(1).toLowerCase()
+  return MIME_TYPES[ext] ?? 'application/octet-stream'
+}
+
+/**
+ * Build a `Content-Disposition: attachment` header value for `filename`, escaping it for the quoted
+ * `filename=` form and adding RFC 5987 `filename*` for any non-ASCII characters (the way Symfony's
+ * `BinaryFileResponse` does it).
+ */
+function contentDisposition(filename: string): string {
+  // The quoted form only safely carries ASCII; replace non-ASCII and escape quotes/backslashes.
+  const ascii = filename.replaceAll(/[^ -~]/g, '_').replaceAll(/["\\]/g, String.raw`\$&`)
+  let header = `attachment; filename="${ascii}"`
+  if (/[^ -~]/.test(filename)) {
+    header += `; filename*=UTF-8''${encodeURIComponent(filename)}`
+  }
+  return header
+}
 
 /** Options for {@link Response.cookie} — the common `Set-Cookie` attributes. */
 export interface CookieOptions {
@@ -48,6 +118,19 @@ export class Response {
   /** Any `Set-Cookie` header values, kept separate so multiple cookies survive serialization. */
   private setCookies: string[] = []
 
+  /**
+   * The encoding used to flush {@link Response.body}. Text bodies are UTF-8; binary file bodies are
+   * read and written as `'binary'` (latin1) so every byte survives the string round-trip intact and
+   * matches the `Content-Length` set by {@link Response.file}/{@link Response.download}.
+   */
+  private bodyEncoding: BufferEncoding = 'utf8'
+
+  /** Flash intent queued by {@link Response.with}; drained by the session layer (Laravel flash). */
+  private flashData: FlashBag = {}
+
+  /** The registered response macros, shared across all instances (the `Response::macro` registry). */
+  private static readonly macros = new Map<string, ResponseMacro>()
+
   private constructor(body: string | null, status: number) {
     this.status = status
     this.headers = {}
@@ -82,6 +165,89 @@ export class Response {
   /** Build a redirect to `url`. The `redirect()` helper equivalent. */
   static redirect(url: string, status = 302): Response {
     return new Response(null, status).redirect(url, status)
+  }
+
+  /** Build a redirect to `url`. The `redirect()->to()` / `Redirect::to()` equivalent. */
+  static redirectTo(url: string, status = 302): Response {
+    return new Response(null, status).redirect(url, status)
+  }
+
+  /**
+   * Build a redirect back to the previous URL, falling back to `fallback` (default `/`) when no
+   * referer is known. The `back()` / `redirect()->back()` equivalent.
+   *
+   * As a static this has no request in scope, so it relies on `fallback`; middleware that knows the
+   * incoming `Referer` should pass it explicitly.
+   */
+  static back(fallback = '/', status = 302): Response {
+    return new Response(null, status).redirect(fallback, status)
+  }
+
+  // --- File responses ------------------------------------------------------
+
+  /**
+   * Build a response that serves the file at `path` inline (no download prompt), inferring
+   * `Content-Type` from the extension and setting `Content-Length`. The `response()->file()`
+   * equivalent. The file is read synchronously into the body.
+   */
+  static file(filePath: string, headers: Record<string, string> = {}): Response {
+    const buffer = readFileSync(filePath)
+    const response = new Response(buffer.toString('binary'), 200)
+    response.bodyEncoding = 'binary'
+    response.headers['Content-Type'] = mimeTypeFor(filePath)
+    response.headers['Content-Length'] = String(buffer.byteLength)
+    Object.assign(response.headers, headers)
+    return response
+  }
+
+  /**
+   * Build a download response (`Content-Disposition: attachment`) for the file at `path`, using
+   * `name` as the download filename (defaulting to the path's basename). The `response()->download()`
+   * equivalent. The file is read synchronously into the body.
+   */
+  static download(filePath: string, name?: string, headers: Record<string, string> = {}): Response {
+    const buffer = readFileSync(filePath)
+    const filename = name ?? path.basename(filePath)
+    const response = new Response(buffer.toString('binary'), 200)
+    response.bodyEncoding = 'binary'
+    response.headers['Content-Type'] = mimeTypeFor(filePath)
+    response.headers['Content-Length'] = String(buffer.byteLength)
+    response.headers['Content-Disposition'] = contentDisposition(filename)
+    Object.assign(response.headers, headers)
+    return response
+  }
+
+  // --- Macros (the `Response::macro` extension point) -----------------------
+
+  /**
+   * Register a reusable response builder under `name`. The Laravel `Response::macro()` equivalent —
+   * application code installs a named factory once and invokes it via {@link Response.callMacro}
+   * (`Response.callMacro('caps', text)`). Re-registering a name overwrites the previous macro.
+   */
+  static macro(name: string, fn: ResponseMacro): void {
+    Response.macros.set(name, fn)
+  }
+
+  /** Whether a macro named `name` has been registered. The `Response::hasMacro()` equivalent. */
+  static hasMacro(name: string): boolean {
+    return Response.macros.has(name)
+  }
+
+  /** Install many macros at once from a plain object of builders. The `Macroable::mixin()` analog. */
+  static mixin(macros: Record<string, ResponseMacro>): void {
+    for (const [name, fn] of Object.entries(macros)) Response.macros.set(name, fn)
+  }
+
+  /**
+   * Invoke a previously {@link Response.macro registered} macro by name, forwarding `args` and
+   * returning the {@link Response} it builds. Throws when no macro is registered under `name` (the
+   * `BadMethodCallException` Laravel raises for an unknown macro). Typed pragmatically: callers cast
+   * `args` to the macro's expected parameters.
+   */
+  static callMacro(name: string, ...args: never[]): Response {
+    const fn = Response.macros.get(name)
+    if (fn === undefined) throw new Error(`Response macro [${name}] is not defined.`)
+    return fn(...args)
   }
 
   // --- Fluent builders -----------------------------------------------------
@@ -141,6 +307,66 @@ export class Response {
     return this
   }
 
+  /** Alias of {@link Response.redirect} reading as `redirect()->to()`. */
+  redirectTo(url: string, status = 302): this {
+    return this.redirect(url, status)
+  }
+
+  /** Retarget this redirect at `fallback` (the previous-URL fallback when no referer is known). */
+  back(fallback = '/', status = 302): this {
+    return this.redirect(fallback, status)
+  }
+
+  // --- Flash intent (the `RedirectResponse->with()` chain) ------------------
+
+  /**
+   * Queue a flash value (or a whole bag) to survive to the next request. The Laravel
+   * `redirect()->with('status', 'Saved!')` equivalent: a single `key`/`value` flashes that pair,
+   * while passing an object as the sole argument merges every entry. Returns `this` to chain.
+   *
+   * `@mason/http` has no session, so the data is held as response state ({@link Response.flashes});
+   * the session middleware reads and flashes it after the response is built.
+   */
+  with(key: string, value: unknown): this
+  with(data: FlashBag): this
+  with(keyOrData: string | FlashBag, value?: unknown): this {
+    if (typeof keyOrData === 'string') {
+      this.flashData[keyOrData] = value
+    } else {
+      Object.assign(this.flashData, keyOrData)
+    }
+    return this
+  }
+
+  /**
+   * Flash an `input` bag for repopulating a form after a redirect. The `redirect()->withInput()`
+   * equivalent: the bag is stored under the `input` flash key.
+   */
+  withInput(input: Record<string, unknown>): this {
+    this.flashData['input'] = input
+    return this
+  }
+
+  /**
+   * Flash a validation `errors` bag. The `redirect()->withErrors()` equivalent: the bag is stored
+   * under the `errors` flash key for the next request's view.
+   */
+  withErrors(errors: Record<string, unknown>): this {
+    this.flashData['errors'] = errors
+    return this
+  }
+
+  /** The queued flash intent (a copy) for the session layer to consume. */
+  flashes(): FlashBag {
+    return { ...this.flashData }
+  }
+
+  /** Read a single queued flash value by key, or `undefined` when absent. */
+  // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters -- T is a caller-supplied cast for the stored flash value
+  getFlash<T = unknown>(key: string): T | undefined {
+    return (key in this.flashData ? this.flashData[key] : undefined) as T | undefined
+  }
+
   /** Queue a `Set-Cookie` header. Multiple calls accumulate distinct cookies. */
   cookie(name: string, value: string, options?: CookieOptions): this {
     this.setCookies.push(serializeCookie(name, value, options))
@@ -162,7 +388,9 @@ export class Response {
     if (this.body === null) {
       res.end()
     } else {
-      res.end(this.body)
+      // Binary file bodies were read as latin1; flush them with the same encoding so every byte is
+      // preserved and the wire length matches the `Content-Length` header.
+      res.end(this.body, this.bodyEncoding)
     }
   }
 }

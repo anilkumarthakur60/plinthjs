@@ -6,6 +6,8 @@
  * explicitly via {@link Response.allow}/{@link Response.deny} to attach a message the UI can surface.
  */
 
+import { AuthorizationError } from './authorization-error'
+
 /**
  * `Response` — the `Illuminate\Auth\Access\Response` equivalent. Immutable result of an
  * authorization decision: it is either allowed or denied, optionally with a message and (when
@@ -58,5 +60,16 @@ export class Response {
   /** The attached error code, or `null` when none was given — the `Response::code` equivalent. */
   code(): string | number | null {
     return this.errCode
+  }
+
+  /**
+   * Assert this response allows the action — the `Response::authorize` equivalent. Returns the
+   * response (for chaining) when allowed; otherwise throws so a denial bubbles up to the caller.
+   *
+   * @throws {AuthorizationError} when {@link Response.denied}, carrying this response.
+   */
+  authorize(): this {
+    if (!this.granted) throw new AuthorizationError(this)
+    return this
   }
 }

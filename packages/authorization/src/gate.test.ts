@@ -342,6 +342,17 @@ describe('Gate', () => {
       gate.define('edit', () => true)
       expect(() => gate.authorize('edit', null)).toThrow(AuthorizationError)
     })
+
+    it('carries a 403 status so @mason/http renders a Forbidden', () => {
+      const gate = new Gate<User>()
+      gate.define('edit', () => false)
+      try {
+        gate.authorize('edit', member)
+        expect.unreachable('authorize should have thrown')
+      } catch (error) {
+        expect((error as AuthorizationError).status).toBe(403)
+      }
+    })
   })
 
   describe('policies', () => {
@@ -455,6 +466,104 @@ describe('Gate', () => {
       const bound = gate.forUser(member)
       expect(bound.allows('be-admin', admin)).toBe(true)
       expect(bound.allows('be-admin')).toBe(false)
+    })
+
+    it('authorize on a bound gate throws for a denial', () => {
+      const gate = new Gate<User>()
+      gate.define('edit', () => false)
+      const bound = gate.forUser(member)
+      expect(() => bound.authorize('edit')).toThrow(AuthorizationError)
+    })
+  })
+
+  describe('resource', () => {
+    it('registers the standard CRUD abilities under the name', () => {
+      const gate = new Gate<User>()
+      gate.resource('posts', {
+        viewAny: () => true,
+        view: (user, post: Post) => user.id === post.authorId,
+        create: (user) => user.isAdmin,
+        update: (user, post: Post) => user.id === post.authorId,
+        delete: (user) => user.isAdmin,
+      })
+      expect(gate.allows('posts.viewAny', member)).toBe(true)
+      expect(gate.allows('posts.view', member, new Post(2))).toBe(true)
+      expect(gate.allows('posts.view', member, new Post(99))).toBe(false)
+      expect(gate.allows('posts.create', admin)).toBe(true)
+      expect(gate.allows('posts.create', member)).toBe(false)
+      expect(gate.allows('posts.update', member, new Post(2))).toBe(true)
+      expect(gate.allows('posts.delete', admin)).toBe(true)
+    })
+
+    it('skips abilities the policy does not implement', () => {
+      const gate = new Gate<User>()
+      gate.resource('posts', { view: () => true })
+      expect(gate.allows('posts.view', member)).toBe(true)
+      // `update` was not on the policy, so no ability was defined and it denies.
+      expect(gate.denies('posts.update', member, new Post(1))).toBe(true)
+    })
+
+    it('honors a custom ability list', () => {
+      const gate = new Gate<User>()
+      gate.resource('posts', { publish: (user) => user.isAdmin }, ['publish'])
+      expect(gate.allows('posts.publish', admin)).toBe(true)
+      expect(gate.allows('posts.publish', member)).toBe(false)
+      // The default CRUD abilities are not registered when a custom list is given.
+      expect(gate.denies('posts.viewAny', admin)).toBe(true)
+    })
+
+    it('keeps `this` bound on a class-based policy', () => {
+      class PostPolicy {
+        private readonly floor: number = 0
+        view(_user: User, post: Post): boolean {
+          return post.authorId > this.floor
+        }
+      }
+      const gate = new Gate<User>()
+      gate.resource('posts', new PostPolicy() as unknown as Policy<User>)
+      expect(gate.allows('posts.view', member, new Post(1))).toBe(true)
+      expect(gate.allows('posts.view', member, new Post(0))).toBe(false)
+    })
+
+    it('denies a guest at a resource ability', () => {
+      const gate = new Gate<User>()
+      gate.resource('posts', { viewAny: () => true })
+      expect(gate.denies('posts.viewAny', null)).toBe(true)
+    })
+
+    it('returns the gate for chaining', () => {
+      const gate = new Gate<User>()
+      expect(gate.resource('posts', { view: () => true })).toBe(gate)
+    })
+  })
+
+  describe('getPolicyFor', () => {
+    it('finds a policy registered by constructor via an instance', () => {
+      const gate = new Gate<User>()
+      const policy: Policy<User> = { update: () => true }
+      gate.policy(Post, policy)
+      expect(gate.getPolicyFor(new Post(1))).toBe(policy)
+    })
+
+    it('finds a policy registered by constructor via the class', () => {
+      const gate = new Gate<User>()
+      const policy: Policy<User> = { update: () => true }
+      gate.policy(Post, policy)
+      expect(gate.getPolicyFor(Post)).toBe(policy)
+    })
+
+    it('finds a policy registered by string tag', () => {
+      const gate = new Gate<User>()
+      const policy: Policy<User> = { publish: () => true }
+      gate.policy('post', policy)
+      expect(gate.getPolicyFor('post')).toBe(policy)
+    })
+
+    it('returns undefined when no policy is registered', () => {
+      const gate = new Gate<User>()
+      expect(gate.getPolicyFor(new Post(1))).toBeUndefined()
+      expect(gate.getPolicyFor('missing')).toBeUndefined()
+      expect(gate.getPolicyFor(null)).toBeUndefined()
     })
   })
 })

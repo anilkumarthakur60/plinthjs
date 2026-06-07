@@ -9,6 +9,9 @@
 
 import { Response } from './response'
 
+// Re-exported here so existing importers of `AuthorizationError` from this module keep working.
+export { AuthorizationError } from './authorization-error'
+
 /**
  * The result an ability/hook callback may return. A bare boolean is normalized into a
  * {@link Response}; `undefined` from a hook means "no opinion — keep resolving".
@@ -47,28 +50,6 @@ export type AfterCallback<User> = (
 /** A resource policy — a plain object (or class instance) whose methods are ability callbacks. */
 export type Policy<User> = Record<string, AbilityCallback<User>>
 
-/**
- * Thrown by {@link Gate.authorize} when an ability is denied — the Laravel
- * `Illuminate\Auth\Access\AuthorizationException` equivalent. Carries the denying {@link Response}
- * so callers can read its message/code.
- */
-export class AuthorizationError extends Error {
-  /** The error code attached to the denying {@link Response}, when any. */
-  readonly code: string | number | null
-  /** The full denying {@link Response} that triggered this error. */
-  readonly response: Response
-
-  /**
-   * @param response The denying {@link Response}; its message becomes the error message.
-   */
-  constructor(response: Response) {
-    super(response.message() ?? 'This action is unauthorized.')
-    this.name = 'AuthorizationError'
-    this.response = response
-    this.code = response.code()
-  }
-}
-
 /** Normalize an ability/hook result into a {@link Response}. */
 function toResponse(result: AbilityResult): Response {
   return result instanceof Response ? result : result ? Response.allow() : Response.deny()
@@ -76,6 +57,12 @@ function toResponse(result: AbilityResult): Response {
 
 /** A key used to look up a policy: either a string tag or a class constructor. */
 type PolicyKey = string | (new (...args: never[]) => unknown)
+
+/**
+ * The standard CRUD abilities registered by {@link Gate.resource} — mirrors the methods Laravel's
+ * `Gate::resource` maps by default (`viewAny`, `view`, `create`, `update`, `delete`).
+ */
+const RESOURCE_ABILITIES: readonly string[] = ['viewAny', 'view', 'create', 'update', 'delete']
 
 /**
  * `Gate` — the `Illuminate\Auth\Access\Gate` equivalent. Registers abilities and policies, then
@@ -111,6 +98,27 @@ export class Gate<User = unknown> {
    */
   policy(resourceKey: PolicyKey, policy: Policy<User>): this {
     this.policies.set(resourceKey, policy)
+    return this
+  }
+
+  /**
+   * Register the standard resource abilities for a policy — the `Gate::resource` equivalent. Defines
+   * `{name}.viewAny`, `{name}.view`, `{name}.create`, `{name}.update`, and `{name}.delete` (override
+   * the list via `abilities`), each dispatching to the matching method on `policy`. The policy's
+   * method receives the user and the check's extra arguments, e.g. `allows('posts.update', user, post)`
+   * routes to `policy.update(user, post)`. Methods absent from the policy resolve to a denial.
+   */
+  resource(
+    name: string,
+    policy: Policy<User>,
+    abilities: readonly string[] = RESOURCE_ABILITIES,
+  ): this {
+    for (const ability of abilities) {
+      const method = policy[ability]
+      if (typeof method !== 'function') continue
+      // Bind so the policy method keeps its `this`; forward the user and any extra check args.
+      this.define(`${name}.${ability}`, method.bind(policy))
+    }
     return this
   }
 
@@ -210,9 +218,7 @@ export class Gate<User = unknown> {
    * @throws {AuthorizationError} when the ability is denied, carrying the denying response.
    */
   authorize(ability: string, user?: User | null, ...args: unknown[]): Response {
-    const response = this.inspect(ability, user, ...args)
-    if (response.denied()) throw new AuthorizationError(response)
-    return response
+    return this.inspect(ability, user, ...args).authorize()
   }
 
   /**
@@ -224,7 +230,7 @@ export class Gate<User = unknown> {
     if (direct !== undefined) return direct
 
     const resource = args[0]
-    const policy = this.policyFor(resource)
+    const policy = this.getPolicyFor(resource)
     if (policy === undefined) return undefined
 
     const method = policy[ability]
@@ -234,13 +240,20 @@ export class Gate<User = unknown> {
     return method.bind(policy)
   }
 
-  /** Find a registered policy for a resource by its string tag or its constructor. */
-  private policyFor(resource: unknown): Policy<User> | undefined {
-    if (typeof resource === 'string') {
-      return this.policies.get(resource)
+  /**
+   * Find the policy registered for a model — the `Gate::getPolicyFor` equivalent. Resolves a string
+   * tag, a class constructor, or an instance (by its constructor) to its policy, or `undefined` when
+   * none is registered.
+   */
+  getPolicyFor(model: unknown): Policy<User> | undefined {
+    if (typeof model === 'string') {
+      return this.policies.get(model)
     }
-    if (resource !== null && typeof resource === 'object') {
-      const ctor = (resource as { constructor?: PolicyKey }).constructor
+    if (typeof model === 'function') {
+      return this.policies.get(model as PolicyKey)
+    }
+    if (model !== null && typeof model === 'object') {
+      const ctor = (model as { constructor?: PolicyKey }).constructor
       if (ctor !== undefined) return this.policies.get(ctor)
     }
     return undefined

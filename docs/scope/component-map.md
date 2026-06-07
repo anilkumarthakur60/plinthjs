@@ -130,6 +130,12 @@
 > the FK + loaded relation in memory); and the `hasOne`/`hasMany` family gained
 > `save`/`saveMany`/`create`/`createMany` (set the FK, then persist through `@mason/database`). The
 > relation instance is reachable for mutation via `model.relation(name)`.
+>
+> **Constrained eager loading shipped (5 tests):** `with`/`load` now accept constraint specs —
+> `with({ posts: (q) => q.where('published', true) })` — alongside the existing string paths, and
+> constraints apply at any depth (`{ 'posts.comments': (q) => q.where('approved', true) }`). The
+> single constraint callback threads through every relation's `eagerLoad` (including the multi-query
+> `belongsToMany`/`morphTo`/through relations). Still 🚧 here: `withCount`/`withSum` aggregates.
 
 ## Console, services & security
 

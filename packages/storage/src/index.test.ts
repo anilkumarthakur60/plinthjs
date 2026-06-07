@@ -6,6 +6,7 @@ import {
   MemoryDisk,
   memoryFilesystem,
   PathTraversalError,
+  ScopedDisk,
   VERSION,
 } from '.'
 
@@ -26,6 +27,18 @@ describe('@mason/storage barrel', () => {
 
   it('re-exports PathTraversalError', () => {
     expect(new PathTraversalError('x')).toBeInstanceOf(Error)
+  })
+
+  it('re-exports ScopedDisk as a usable Disk', async () => {
+    const scoped = new ScopedDisk(new MemoryDisk(), 'prefix')
+    await scoped.put('a.txt', 'x')
+    expect(await scoped.get('a.txt')).toBe('x')
+  })
+
+  it('disk.scope() returns a working scoped Disk via the public API', async () => {
+    const scoped = new MemoryDisk().scope('p')
+    await scoped.put('a.txt', 'x')
+    expect(await scoped.get('a.txt')).toBe('x')
   })
 
   it('memoryFilesystem returns a manager whose default disk is in-memory', async () => {

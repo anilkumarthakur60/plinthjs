@@ -86,6 +86,19 @@ describe('LocalDisk', () => {
     await expect(disk.size('missing.txt')).rejects.toBeInstanceOf(FileNotFoundError)
   })
 
+  it('lastModified returns the file mtime in milliseconds', async () => {
+    const before = Date.now()
+    await disk.put('a.txt', 'x')
+    const mtime = await disk.lastModified('a.txt')
+    // Filesystem mtime resolution is coarse; allow a small slack window either side.
+    expect(mtime).toBeGreaterThanOrEqual(before - 2000)
+    expect(mtime).toBeLessThanOrEqual(Date.now() + 2000)
+  })
+
+  it('lastModified rejects a missing file', async () => {
+    await expect(disk.lastModified('missing.txt')).rejects.toBeInstanceOf(FileNotFoundError)
+  })
+
   it('append creates then concatenates', async () => {
     await disk.append('log.txt', 'a')
     await disk.append('log.txt', 'b')
@@ -154,6 +167,14 @@ describe('LocalDisk', () => {
   it('path resolves under the root', async () => {
     expect(disk.path('a/b.txt')).toBe(nodePath.join(root, 'a', 'b.txt'))
     expect(disk.path('')).toBe(root)
+  })
+
+  it('scope returns a disk rooted at a sub-path on the real filesystem', async () => {
+    const scoped = disk.scope('uploads')
+    await scoped.put('a.txt', 'x')
+    expect(await disk.get('uploads/a.txt')).toBe('x')
+    expect(await scoped.get('a.txt')).toBe('x')
+    expect(scoped.path('a.txt')).toBe(nodePath.join(root, 'uploads', 'a.txt'))
   })
 
   it('confines reads inside the root (rejects traversal)', async () => {

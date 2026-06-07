@@ -18,9 +18,10 @@ import {
 } from 'node:fs/promises'
 import nodePath from 'node:path'
 
-import { FileNotFoundError, normalizeSegments, PathTraversalError } from './disk'
+import { FileNotFoundError, normalizeSegments, PathTraversalError } from './paths'
+import { ScopedDisk } from './scoped-disk'
 
-import type { Disk } from './disk'
+import type { Disk } from './contract'
 
 /** Options for constructing a {@link LocalDisk} — the `config('filesystems.disks.local')` equivalent. */
 export interface LocalDiskOptions {
@@ -141,6 +142,18 @@ export class LocalDisk implements Disk {
     }
   }
 
+  /** {@inheritDoc Disk.lastModified} */
+  async lastModified(path: string): Promise<number> {
+    const absolute = this.resolvePath(path)
+    try {
+      const stats = await stat(absolute)
+      return stats.mtimeMs
+    } catch (error) {
+      if (isNotFound(error)) throw new FileNotFoundError(path)
+      throw error
+    }
+  }
+
   /** {@inheritDoc Disk.append} */
   async append(path: string, data: string): Promise<boolean> {
     const absolute = this.resolvePath(path)
@@ -198,6 +211,11 @@ export class LocalDisk implements Disk {
   /** {@inheritDoc Disk.path} */
   path(p: string): string {
     return this.resolvePath(p)
+  }
+
+  /** {@inheritDoc Disk.scope} */
+  scope(prefix: string): Disk {
+    return new ScopedDisk(this, prefix)
   }
 
   /** Read a directory's entries, treating a missing directory as empty. */

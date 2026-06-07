@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import {
   FileNotFoundError,
@@ -132,6 +132,42 @@ describe('MemoryDisk', () => {
     await expect(disk.size('missing.txt')).rejects.toBeInstanceOf(FileNotFoundError)
   })
 
+  it('lastModified returns a millisecond timestamp stamped on write', async () => {
+    const disk = new MemoryDisk()
+    const before = Date.now()
+    await disk.put('a.txt', 'x')
+    const mtime = await disk.lastModified('a.txt')
+    expect(mtime).toBeGreaterThanOrEqual(before)
+    expect(mtime).toBeLessThanOrEqual(Date.now())
+  })
+
+  it('lastModified is refreshed by a subsequent write', async () => {
+    vi.useFakeTimers()
+    try {
+      const disk = new MemoryDisk()
+      vi.setSystemTime(new Date(1000))
+      await disk.put('a.txt', 'one')
+      expect(await disk.lastModified('a.txt')).toBe(1000)
+      vi.setSystemTime(new Date(5000))
+      await disk.append('a.txt', 'two')
+      expect(await disk.lastModified('a.txt')).toBe(5000)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('lastModified rejects a missing file', async () => {
+    const disk = new MemoryDisk()
+    await expect(disk.lastModified('missing.txt')).rejects.toBeInstanceOf(FileNotFoundError)
+  })
+
+  it('lastModified rejects after the file is deleted', async () => {
+    const disk = new MemoryDisk()
+    await disk.put('a.txt', 'x')
+    await disk.delete('a.txt')
+    await expect(disk.lastModified('a.txt')).rejects.toBeInstanceOf(FileNotFoundError)
+  })
+
   it('append creates the file when absent and concatenates afterwards', async () => {
     const disk = new MemoryDisk()
     expect(await disk.append('log.txt', 'a')).toBe(true)
@@ -231,5 +267,15 @@ describe('MemoryDisk', () => {
   it('rejects path traversal on path()', () => {
     const disk = new MemoryDisk()
     expect(() => disk.path('../escape')).toThrow(PathTraversalError)
+  })
+
+  it('scope returns a Disk rooted at the prefix', async () => {
+    const disk = new MemoryDisk()
+    const scoped = disk.scope('tenant-1')
+    await scoped.put('a.txt', 'x')
+    // The write landed beneath the prefix on the parent disk.
+    expect(await disk.get('tenant-1/a.txt')).toBe('x')
+    // And the scoped disk reads it back by the relative key.
+    expect(await scoped.get('a.txt')).toBe('x')
   })
 })

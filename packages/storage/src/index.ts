@@ -30,3 +30,4 @@ export {
 } from './disk'
 export { LocalDisk, type LocalDiskOptions } from './local-disk'
 export { createFilesystemManager, FilesystemManager, type FilesystemManagerConfig } from './manager'
+export { ScopedDisk } from './scoped-disk'

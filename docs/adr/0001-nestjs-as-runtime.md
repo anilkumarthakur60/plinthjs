@@ -49,7 +49,7 @@ CLI on top of Nest:
 
 ## Implementation note — phased container (2026-06-04, Tier 1)
 
-`@mason/core` ships the **container *surface*** (the Laravel-shaped `bind`/`singleton`/`make`/
+`@mason/core` ships the **container _surface_** (the Laravel-shaped `bind`/`singleton`/`make`/
 contextual-binding/tagging API) as a small standalone IoC implementation **first**, before the
 Nest runtime is wired in. Rationale:
 
@@ -63,7 +63,7 @@ Nest runtime is wired in. Rationale:
   DI, or (b) bridge the two so Nest-managed providers and Mason bindings resolve through one
   graph. That decision gets its own ADR when we have the HTTP layer in hand.
 
-This does **not** reverse the bet: Nest remains the runtime. It sequences *when* Nest is adopted
+This does **not** reverse the bet: Nest remains the runtime. It sequences _when_ Nest is adopted
 so the foundation stays usable and testable on its own.
 
 ## Amendment — own lean HTTP layer (2026-06-04, Tier 3)
@@ -72,7 +72,7 @@ so the foundation stays usable and testable on its own.
 Request/Response wrappers, and a middleware pipeline over Node's built-in `node:http` — wired to
 the existing `@mason/core` container, rather than adopting NestJS. Decided at the Tier-3 gate,
 consistent with the [ADR-0002 amendment](0002-eloquent-on-typeorm.md) (own query builder over
-TypeORM) and the user's standing preference to *build* the framework rather than wrap a foreign
+TypeORM) and the user's standing preference to _build_ the framework rather than wrap a foreign
 one.
 
 Why the change:
@@ -88,6 +88,6 @@ Why the change:
 - **Lean + testable.** `node:http` has zero dependencies; the kernel is testable by calling
   `handle(request)` with a synthetic request (no socket), exactly like the rest of the suite.
 
-What stays: NestJS remains a *possible* alternative runtime adapter behind the same kernel
+What stays: NestJS remains a _possible_ alternative runtime adapter behind the same kernel
 interface if a team wants it, and the original "don't reinvent the container" instinct is honoured
 — we did not; we reuse `@mason/core`. We build the **HTTP layer**, not a DI framework.

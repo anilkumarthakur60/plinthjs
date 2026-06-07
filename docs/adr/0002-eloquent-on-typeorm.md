@@ -64,5 +64,5 @@ Why the change:
   support. The orm `DataSource` (ADR-0003 prototype) is reimplemented on top of `Connection`.
 
 What stays from the original decision: we do **not** hand-roll a storage engine or SQL parser —
-execution goes through a real SQL database via the driver. We build the *builder and grammar*,
+execution goes through a real SQL database via the driver. We build the _builder and grammar_,
 not the database.

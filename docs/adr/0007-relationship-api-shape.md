@@ -12,8 +12,8 @@ surfaced a concrete problem PHP doesn't have:
 
 **The name collision.** In Laravel, `$user->posts()` (method) is the query and `$user->posts`
 (property) is the loaded collection — PHP distinguishes the two. In JavaScript a single key
-`posts` can be *either* a method or a data property, not both. So we must choose what the bare
-name `posts` means and where the relation *definition* lives.
+`posts` can be _either_ a method or a data property, not both. So we must choose what the bare
+name `posts` means and where the relation _definition_ lives.
 
 ## Decision
 

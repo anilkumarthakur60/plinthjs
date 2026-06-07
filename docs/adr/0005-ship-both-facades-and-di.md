@@ -11,7 +11,7 @@ container: a static call is proxied to a container-resolved instance. It is one 
 recognizable parts of Laravel code, and porting Laravel snippets literally requires it.
 
 In JavaScript the idiomatic, more testable path is dependency injection — inject the
-dependency and call it directly. But a `Proxy` *can* faithfully reproduce the static-call
+dependency and call it directly. But a `Proxy` _can_ faithfully reproduce the static-call
 syntax by resolving the target from the container under the hood.
 
 A complete port offers both; the question is which is idiomatic and which is for fidelity.

@@ -83,7 +83,7 @@
 | Eager / lazy-eager / nested / constrained loading; withCount/withSum                        | `with` / `load` API                                                                                                 | Build      | orm          | 🚧     |
 | Associating related (attach/sync/save/create/associate), touching parents                   | Relation mutation API                                                                                               | Build      | orm          | —      |
 | Accessors / mutators / casts (custom, value objects, encrypted, json, enum)                 | cast system (int/float/bool/string/json/array/object/date/datetime + custom Cast) + accessors; encrypted/enum later | Build      | orm          | 🚧     |
-| API Resources (resources, collections, conditional attrs, wrapping, pagination)             | Resource/transformer classes                                                                                        | Build      | orm          | —      |
+| API Resources (resources, collections, conditional attrs, wrapping, pagination)             | `JsonResource`/`ResourceCollection` (when/whenLoaded, data wrapping, nested); pagination later                      | Build      | orm          | 🚧     |
 | Serialization (toArray/toJson, hidden/visible/appends, date format)                         | toJSON/toObject with hidden/visible/appends + casts + loaded relations                                              | Build      | orm          | 🚧     |
 | Factories (states, callbacks, relationships, sequences)                                     | `Factory` (count/state/sequence/make/create + registry); bring-your-own data, no Faker dep                          | Build      | orm          | 🚧     |
 
@@ -112,8 +112,9 @@
 > dirty-tracking, global + local scopes, and serialization (hidden/visible/appends). `Model.query()`
 > stays the relationship builder; `Model.newQuery()` returns the new `EloquentBuilder` — the
 > relationship layer is untouched (16 original tests still green). Still to fill: model events/
-> observers, API resources, `belongsToMany` + morphs. **Factories shipped** (`Factory` +
-> `defineFactory`/`factoryFor` — count/state/sequence/make/create, 11 tests).
+> observers, `belongsToMany` + morphs. **Factories shipped** (`Factory` + `defineFactory`/
+> `factoryFor`, 11 tests) and **API resources shipped** (`JsonResource` / `ResourceCollection` —
+> when/whenLoaded, data wrapping, nested resolution, 7 tests).
 
 ## Console, services & security
 

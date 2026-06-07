@@ -15,28 +15,28 @@
 
 ## Core framework (Illuminate)
 
-| Laravel component                                               | Mason approach                                                     | Difficulty | Pkg        | Status |
-| --------------------------------------------------------------- | ------------------------------------------------------------------ | ---------- | ---------- | ------ |
-| Application / bootstrap / lifecycle                             | Kernel over Nest app factory                                       | Build      | core       | 🚧     |
-| Service Container (binding, contextual, tagging)                | Wrap + extend Nest DI                                              | Engine     | core       | 🚧     |
-| Service Providers                                               | Convention layer over Nest modules                                 | Build      | core       | 🚧     |
-| Facades                                                         | `Proxy`-based static proxy → container                             | Hard       | core       | ✅     |
-| Configuration (`config()`, env, caching)                        | Config module + `.env` loader                                      | Build      | core       | 🚧     |
-| Routing (params, groups, subdomain, binding, caching, fallback) | Conventions over Nest routing                                      | Build      | http       | —      |
-| Middleware (global/route/group/terminable/params)               | Nest middleware + conventions                                      | Port       | http       | —      |
-| CSRF protection                                                 | Token middleware + session                                         | Port       | session    | —      |
-| Controllers (resource, single-action, API resource)             | Generators + base classes                                          | Build      | http       | —      |
-| HTTP Request (input, files, old input)                          | Request wrapper                                                    | Build      | http       | —      |
-| HTTP Responses (redirects, macros, streamed, file/download)     | Response helpers + macros                                          | Build      | http       | —      |
-| URL generation (`url`, `route`, `action`, signed)               | URL generator                                                      | Build      | http       | —      |
-| Session (drivers, flash)                                        | Session module + drivers                                           | Build      | session    | —      |
-| Validation (FormRequest, rules, error bags, conditional, array) | Rule-based `Validator` + error bag (FormRequest layer in Tier 3)   | Build      | validation | 🚧     |
-| Error handling (handler, HTTP exceptions, report/render)        | Exception handler over Nest filters                                | Build      | http/core  | —      |
-| Logging (channels, stacks, context, drivers)                    | PSR/Monolog-style levels + handlers + channels (pino driver later) | Build      | logging    | 🚧     |
-| Collections (full Illuminate API, higher-order, lazy)           | Real `Collection` class                                            | Build      | support    | 🚧     |
-| Helpers (`Str`, `Arr`, `Number`, fluent strings)                | Helper suite                                                       | Build      | support    | ✅     |
-| Pipeline                                                        | Port directly                                                      | Port       | support    | ✅     |
-| Macroable / Conditionable / Tappable traits                     | Mixin utilities                                                    | Build      | support    | ✅     |
+| Laravel component                                               | Mason approach                                                                   | Difficulty | Pkg        | Status |
+| --------------------------------------------------------------- | -------------------------------------------------------------------------------- | ---------- | ---------- | ------ |
+| Application / bootstrap / lifecycle                             | Kernel over Nest app factory                                                     | Build      | core       | 🚧     |
+| Service Container (binding, contextual, tagging)                | Wrap + extend Nest DI                                                            | Engine     | core       | 🚧     |
+| Service Providers                                               | Convention layer over Nest modules                                               | Build      | core       | 🚧     |
+| Facades                                                         | `Proxy`-based static proxy → container                                           | Hard       | core       | ✅     |
+| Configuration (`config()`, env, caching)                        | Config module + `.env` loader                                                    | Build      | core       | 🚧     |
+| Routing (params, groups, subdomain, binding, caching, fallback) | Own `Router`: required/optional params, groups, named routes + URL gen, fallback | Build      | http       | 🚧     |
+| Middleware (global/route/group/terminable/params)               | Own middleware pipeline (`runMiddleware` + terminable)                           | Port       | http       | 🚧     |
+| CSRF protection                                                 | `verifyCsrfToken` middleware over the session token (constant-time)              | Port       | session    | 🚧     |
+| Controllers (resource, single-action, API resource)             | Container-resolved `[Controller, method]` actions (base classes later)           | Build      | http       | 🚧     |
+| HTTP Request (input, files, old input)                          | Request wrapper                                                                  | Build      | http       | 🚧     |
+| HTTP Responses (redirects, macros, streamed, file/download)     | Response helpers + macros                                                        | Build      | http       | 🚧     |
+| URL generation (`url`, `route`, `action`, signed)               | Named-route URLs via `Router.url()` (signed later)                               | Build      | http       | 🚧     |
+| Session (drivers, flash)                                        | `Session`/`SessionManager` + store + flash + `startSession` middleware           | Build      | session    | 🚧     |
+| Validation (FormRequest, rules, error bags, conditional, array) | Rule-based `Validator` + error bag (FormRequest layer in Tier 3)                 | Build      | validation | 🚧     |
+| Error handling (handler, HTTP exceptions, report/render)        | Own `ExceptionHandler` (JSON/HTML negotiation)                                   | Build      | http/core  | 🚧     |
+| Logging (channels, stacks, context, drivers)                    | PSR/Monolog-style levels + handlers + channels (pino driver later)               | Build      | logging    | 🚧     |
+| Collections (full Illuminate API, higher-order, lazy)           | Real `Collection` class                                                          | Build      | support    | 🚧     |
+| Helpers (`Str`, `Arr`, `Number`, fluent strings)                | Helper suite                                                                     | Build      | support    | ✅     |
+| Pipeline                                                        | Port directly                                                                    | Port       | support    | ✅     |
+| Macroable / Conditionable / Tappable traits                     | Mixin utilities                                                                  | Build      | support    | ✅     |
 
 > **`support` Tier-1 core is shipped (`@mason/support` 0.1.0):** `Collection`/`collect`, `Arr`,
 > `Str`/`Stringable`, `Num`, `Pipeline`, the three mixins, and the global helpers — 81 tests.
@@ -47,6 +47,22 @@
 > `ServiceProvider`, `Application` (provider lifecycle), and the `Proxy`-backed facades — 26 tests.
 > The container/app/providers stay 🚧 pending the NestJS-DI backing at the Tier-3 HTTP integration
 > (per the ADR-0001 phased-container note) and config-caching.
+>
+> **`http` HTTP layer shipped (`@mason/http` 0.1.0):** an own lean layer over Node's built-in
+> `node:http` — immutable `Request` + fluent `Response`, the `runMiddleware` pipeline (global/route/
+> group + `terminate`), `HttpException`/`ExceptionHandler` (JSON-vs-HTML negotiation), the `Router`
+> (required + optional params, groups with shared prefix/middleware, named routes + `Router.url()`
+> generation, `fallback`, HEAD→GET, 404/405 with `Allow`), and the `HttpKernel` driving the request
+> lifecycle — resolving `[Controller, method]` actions through the `@mason/core` container — plus a
+> `createServer`/`serve` adapter. The kernel is socket-free (`kernel.handle(request)`), so the whole
+> pipeline is unit-testable without a server. 42 tests.
+>
+> **`session` wired into HTTP (`@mason/session`):** `startSession` loads/persists the session over
+> the request cookie and exposes it to handlers via `getSession(req)` (the `Request` now carries a
+> generic attribute bag); `verifyCsrfToken` enforces the token on state-changing requests (`_token`
+> field or `X-CSRF-TOKEN`/`X-XSRF-TOKEN` header, constant-time compare → `419`) and publishes the
+> readable `XSRF-TOKEN` cookie. The kernel renders errors inside the pipeline, so session save and
+> cookies still run on failed requests. 9 tests.
 
 ## Database & ORM
 

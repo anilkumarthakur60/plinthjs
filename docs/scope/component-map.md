@@ -39,8 +39,13 @@
 | Macroable / Conditionable / Tappable traits                     | Mixin utilities                                                                                       | Build      | support    | ✅     |
 
 > **`support` Tier-1 core is shipped (`@mason/support` 0.1.0):** `Collection`/`collect`, `Arr`,
-> `Str`/`Stringable`, `Num`, `Pipeline`, the three mixins, and the global helpers — 81 tests.
-> `Collection` stays 🚧 only for the remaining long tail + the lazy `LazyCollection` variant.
+> `Str`/`Stringable`, `Num`, `Pipeline`, the three mixins, and the global helpers — 104 tests.
+> **`LazyCollection` now ships** (generator-backed, re-iterable, infinite-sequence-safe via `range`/
+> `times` + `take`; `map`/`filter`/`take`/`skip`/`takeWhile` lazy, `toArray`/`each`/`reduce`/`first`/
+> `count`/`sum`/`collect` terminal; `Collection.lazy()` bridges eager→lazy). `Collection` gained a
+> long-tail batch — `keys`/`mapWithKeys`/`firstWhere`/`whereNotIn`/`whereBetween`/`countBy`/`collapse`/
+> `nth`/`sole`/`containsOneItem`/`mapInto`/`whereInstanceOf`/`take|skipWhile`/`take|skipUntil`/
+> `duplicates` + static `times`/`wrap`. It stays 🚧 only for the rarer remaining methods.
 >
 > **`core` Tier-1 surface is shipped (`@mason/core` 0.1.0):** `Container` (bindings, singletons,
 > instances, aliases, tagging, contextual binding), `Config` + `.env` parsing/`env()`,

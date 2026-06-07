@@ -7,6 +7,7 @@
  */
 
 import { dataGet, dataSet } from '@mason/support'
+
 import { ErrorBag } from './error-bag'
 import {
   defaultMessages,
@@ -137,6 +138,7 @@ export class Validator {
     const names = new Set(normalized.map((r) => r.name))
 
     const present = this.fieldIsPresent(field)
+
     const value = dataGet(this.data, field)
 
     // `sometimes`: skip the field entirely when the key is absent.
@@ -198,6 +200,7 @@ export class Validator {
   /** Whether the field's key exists in the data (dot-path aware). */
   private fieldIsPresent(field: string): boolean {
     const sentinel = Symbol('missing')
+
     return dataGet(this.data, field, () => sentinel) !== sentinel
   }
 
@@ -258,7 +261,7 @@ export class Validator {
     }
     const [name, ...params] = entry
     this.assertKnown(name)
-    return { name, params: params.map((p) => String(p)) }
+    return { name, params: params.map(String) }
   }
 
   /** Guard against typos: an unknown rule name is a programmer error, surfaced immediately. */

@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest'
+
 import { ErrorBag } from './error-bag'
 import { ValidationError, Validator } from './validator'
+
+const slugRule = (value: unknown) =>
+  /^[a-z-]+$/.test(String(value)) ? true : 'The slug is invalid.'
 
 describe('Validator — basics', () => {
   it('passes when all rules are satisfied', () => {
@@ -43,10 +47,8 @@ describe('Validator — rule string forms', () => {
   })
 
   it('accepts a closure rule that returns true or a message', () => {
-    const rule = (value: unknown) =>
-      /^[a-z-]+$/.test(String(value)) ? true : 'The slug is invalid.'
-    expect(Validator.make({ slug: 'good-slug' }, { slug: [rule] }).passes()).toBe(true)
-    const bad = Validator.make({ slug: 'Bad Slug' }, { slug: [rule] })
+    expect(Validator.make({ slug: 'good-slug' }, { slug: [slugRule] }).passes()).toBe(true)
+    const bad = Validator.make({ slug: 'Bad Slug' }, { slug: [slugRule] })
     expect(bad.fails()).toBe(true)
     expect(bad.errors().first('slug')).toBe('The slug is invalid.')
   })
@@ -189,15 +191,15 @@ describe('Validator — validate() / validated()', () => {
     let caught: unknown
     try {
       v.validate()
-    } catch (e) {
-      caught = e
+    } catch (error) {
+      caught = error
     }
     expect(caught).toBeInstanceOf(ValidationError)
     const err = caught as ValidationError
-    expect(err.errors.name).toEqual(['The name field is required.'])
+    expect(err.errors['name']).toEqual(['The name field is required.'])
     // An empty value satisfies only the implicit `required` check; `integer` is skipped, so the
     // bag carries just the one message per field (matching Laravel's isValidatable behaviour).
-    expect(err.errors.age).toEqual(['The age field is required.'])
+    expect(err.errors['age']).toEqual(['The age field is required.'])
     expect(err.message).toBe('The given data was invalid.')
     expect(err).toBeInstanceOf(Error)
   })
@@ -291,8 +293,8 @@ describe('Validator — combined real-world example', () => {
     )
     expect(v.passes()).toBe(true)
     const clean = v.validated()
-    expect(clean.email).toBe('ada@example.com')
-    expect((clean.profile as { age: number }).age).toBe(36)
+    expect(clean['email']).toBe('ada@example.com')
+    expect((clean['profile'] as { age: number }).age).toBe(36)
   })
 
   it('collects every error in a failing payload', () => {
@@ -306,6 +308,7 @@ describe('Validator — combined real-world example', () => {
     )
     expect(v.fails()).toBe(true)
     const all = v.errors().all()
+    // eslint-disable-next-line unicorn/no-array-sort -- toSorted unavailable at ES2022 lib target; Object.keys() already returns a fresh array
     expect(Object.keys(all).sort()).toEqual(['email', 'name', 'role'])
   })
 })

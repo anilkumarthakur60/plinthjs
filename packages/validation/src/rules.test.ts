@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+
 import { defaultMessages, formatMessage, isEmpty, rule, ruleExists, sizeOf } from './rules'
 
 // Pull each predicate out via `rule()` so it is a non-optional RulePredicate (the registry is
@@ -124,7 +125,7 @@ describe('rules — individual predicates (pass + fail)', () => {
     expect(regex('abc', ['^[a-z]+$'], {})).toBe(true)
     expect(regex('AB1', ['^[a-z]+$'], {})).toBe(false)
     expect(regex('ABC', ['/^[a-z]+$/i'], {})).toBe(true)
-    expect(regex(42, ['^\\d+$'], {})).toBe(false)
+    expect(regex(42, [String.raw`^\d+$`], {})).toBe(false)
   })
 
   it('same / different (cross-field)', () => {
@@ -162,7 +163,7 @@ describe('rules — registry lookup', () => {
 describe('rules — helpers', () => {
   it('isEmpty', () => {
     expect(isEmpty(null)).toBe(true)
-    expect(isEmpty(undefined)).toBe(true)
+    expect(isEmpty()).toBe(true)
     expect(isEmpty('')).toBe(true)
     expect(isEmpty(0)).toBe(false)
     expect(isEmpty('x')).toBe(false)

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import * as api from './index'
+
+import * as api from '.'
 
 describe('@mason/validation barrel', () => {
   it('exposes a version', () => {

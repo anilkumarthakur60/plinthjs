@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+
 import { ErrorBag } from './error-bag'
 
 describe('ErrorBag', () => {

@@ -20,7 +20,7 @@ import { dataGet } from '@mason/support'
 export type RulePredicate = (value: unknown, params: string[], data: unknown) => boolean
 
 /** True when a value is considered "empty" for validation purposes (Laravel's `Validator::isValidatable`). */
-export function isEmpty(value: unknown): boolean {
+export function isEmpty(value?: unknown): boolean {
   return value === null || value === undefined || value === ''
 }
 
@@ -114,9 +114,9 @@ export const rules: Record<string, RulePredicate> = {
     return size >= lower && size <= upper
   },
 
-  in: (value, params) => params.some((p) => p === stringify(value)),
+  in: (value, params) => params.includes(stringify(value)),
 
-  notIn: (value, params) => !params.some((p) => p === stringify(value)),
+  notIn: (value, params) => !params.includes(stringify(value)),
 
   regex: (value, params) => {
     if (typeof value !== 'string') return false
@@ -161,7 +161,10 @@ export function ruleExists(name: string): boolean {
 /** Coerce a scalar to the string form used by `in`/`notIn` membership checks. */
 function stringify(value: unknown): string {
   if (value === null || value === undefined) return ''
-  return String(value)
+  if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') {
+    return String(value)
+  }
+  return ''
 }
 
 /**

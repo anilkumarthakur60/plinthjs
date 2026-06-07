@@ -449,6 +449,9 @@ importers:
 
   packages/validation:
     dependencies:
+      '@mason/http':
+        specifier: workspace:*
+        version: link:../http
       '@mason/support':
         specifier: workspace:*
         version: link:../support

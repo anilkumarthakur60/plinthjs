@@ -12,6 +12,7 @@
 export const VERSION = '0.1.0'
 
 export { ErrorBag } from './error-bag'
+export { AuthorizationError, FormRequest } from './form-request'
 export {
   defaultMessages,
   formatMessage,

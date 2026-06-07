@@ -36,7 +36,7 @@ cron.nextRunDate(new Date(Date.UTC(2026, 5, 4, 9, 1))) // 09:15
 ```
 
 Supported field syntax: `*`, `*/step`, ranges `a-b`, lists `a,b,c`, and the combo `a-b/step`.
-When both the day-of-month and day-of-week fields are restricted, a date matches if *either*
+When both the day-of-month and day-of-week fields are restricted, a date matches if _either_
 matches (the standard cron convention).
 
 ### Cadence helpers

@@ -8,7 +8,7 @@
 import { CronExpression } from './cron'
 
 /** The callback an {@link Event} runs when it fires. May be sync or async; its result is awaited. */
-export type EventCallback = () => unknown | Promise<unknown>
+export type EventCallback = () => unknown
 
 /** Day-of-week constants for {@link Event.weeklyOn}, mirroring Laravel's `Schedule::SUNDAY` etc. */
 export const Weekday = {

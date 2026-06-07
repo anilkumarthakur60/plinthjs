@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+
 import { CronExpression } from './cron'
 
 /** A fixed UTC instant builder so every assertion is deterministic. */

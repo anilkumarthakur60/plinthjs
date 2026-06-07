@@ -62,7 +62,7 @@ function parseField(raw: string, range: FieldRange, name: string): Set<number> {
       lo = Number(a)
       hi = Number(b)
       if (!Number.isInteger(lo) || !Number.isInteger(hi)) {
-        throw new Error(`Invalid cron ${name} field "${raw}": range bounds must be integers`)
+        throw new TypeError(`Invalid cron ${name} field "${raw}": range bounds must be integers`)
       }
       if (lo > hi) {
         throw new Error(`Invalid cron ${name} field "${raw}": range start ${lo} exceeds end ${hi}`)
@@ -70,11 +70,11 @@ function parseField(raw: string, range: FieldRange, name: string): Set<number> {
     } else {
       const single = Number(rangePart)
       if (!Number.isInteger(single)) {
-        throw new Error(`Invalid cron ${name} field "${raw}": "${rangePart}" is not an integer`)
+        throw new TypeError(`Invalid cron ${name} field "${raw}": "${rangePart}" is not an integer`)
       }
       // A bare number with a step (e.g. `5/15`) means "from 5 to the max, stepping".
       lo = single
-      hi = stepPart !== undefined ? range.max : single
+      hi = stepPart === undefined ? single : range.max
     }
 
     if (lo < range.min || hi > range.max) {
@@ -168,14 +168,14 @@ export class CronExpression {
    * expression throws rather than spinning forever. The `CronExpression::getNextRunDate` equivalent.
    */
   nextRunDate(from: Date): Date {
-    const candidate = new Date(from.getTime())
+    const candidate = new Date(from)
     candidate.setUTCSeconds(0, 0)
 
     // Four years of minutes is well past any reachable schedule (covers leap-year day-of-month).
     const maxIterations = 366 * 4 * 24 * 60
     for (let i = 0; i < maxIterations; i++) {
       if (this.isDue(candidate)) {
-        return new Date(candidate.getTime())
+        return new Date(candidate)
       }
       candidate.setUTCMinutes(candidate.getUTCMinutes() + 1)
     }

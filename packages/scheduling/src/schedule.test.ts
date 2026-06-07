@@ -1,5 +1,6 @@
 import { Collection } from '@mason/support'
 import { describe, expect, it } from 'vitest'
+
 import { Event } from './event'
 import { Schedule } from './schedule'
 
@@ -11,55 +12,55 @@ function at(year: number, month: number, day: number, hour: number, minute: numb
 describe('Schedule registration', () => {
   it('call() registers an Event and returns it', () => {
     const schedule = new Schedule()
-    const event = schedule.call(() => undefined)
+    const event = schedule.call(() => {})
     expect(event).toBeInstanceOf(Event)
     expect(schedule.events()).toHaveLength(1)
   })
 
   it('call() stores the optional name as the description', () => {
     const schedule = new Schedule()
-    const event = schedule.call(() => undefined, 'digest')
+    const event = schedule.call(() => {}, 'digest')
     expect(event.description).toBe('digest')
   })
 
   it('call() without a name leaves the description null', () => {
     const schedule = new Schedule()
-    expect(schedule.call(() => undefined).description).toBeNull()
+    expect(schedule.call(() => {}).description).toBeNull()
   })
 
   it('command() registers a named Event and returns it', () => {
     const schedule = new Schedule()
-    const event = schedule.command('backup:run', () => undefined)
+    const event = schedule.command('backup:run', () => {})
     expect(event.description).toBe('backup:run')
     expect(schedule.events()).toHaveLength(1)
   })
 
   it('returns events in registration order', () => {
     const schedule = new Schedule()
-    schedule.call(() => undefined, 'a')
-    schedule.call(() => undefined, 'b')
-    schedule.command('c', () => undefined)
+    schedule.call(() => {}, 'a')
+    schedule.call(() => {}, 'b')
+    schedule.command('c', () => {})
     expect(schedule.events().map((e) => e.description)).toEqual(['a', 'b', 'c'])
   })
 
   it('events() returns a defensive copy', () => {
     const schedule = new Schedule()
-    schedule.call(() => undefined)
+    schedule.call(() => {})
     const list = schedule.events()
-    list.push(new Event(() => undefined))
+    list.push(new Event(() => {}))
     expect(schedule.events()).toHaveLength(1)
   })
 
   it('the returned Event chains cadence helpers', () => {
     const schedule = new Schedule()
-    const event = schedule.call(() => undefined).dailyAt('13:30')
+    const event = schedule.call(() => {}).dailyAt('13:30')
     expect(event.expression).toBe('30 13 * * *')
   })
 
   it('collect() wraps the events in a Collection', () => {
     const schedule = new Schedule()
-    schedule.call(() => undefined, 'a')
-    schedule.call(() => undefined, 'b')
+    schedule.call(() => {}, 'a')
+    schedule.call(() => {}, 'b')
     const collection = schedule.collect()
     expect(collection).toBeInstanceOf(Collection)
     expect(collection.count()).toBe(2)
@@ -69,12 +70,17 @@ describe('Schedule registration', () => {
 describe('Schedule.dueEvents', () => {
   it('returns only the events due at the given instant', () => {
     const schedule = new Schedule()
-    schedule.call(() => undefined, 'daily').daily()
-    schedule.call(() => undefined, 'hourly').hourly()
-    schedule.call(() => undefined, 'every-minute').everyMinute()
+    schedule.call(() => {}, 'daily').daily()
+    schedule.call(() => {}, 'hourly').hourly()
+    schedule.call(() => {}, 'every-minute').everyMinute()
 
     const midnight = schedule.dueEvents(at(2026, 6, 4, 0, 0))
-    expect(midnight.map((e) => e.description).sort()).toEqual(['daily', 'every-minute', 'hourly'])
+    // eslint-disable-next-line unicorn/no-array-sort -- lib:ES2022 target lacks Array.toSorted; spread copy prevents mutation
+    expect([...midnight.map((e) => e.description)].sort()).toEqual([
+      'daily',
+      'every-minute',
+      'hourly',
+    ])
 
     const oneThirteen = schedule.dueEvents(at(2026, 6, 4, 1, 13))
     expect(oneThirteen.map((e) => e.description)).toEqual(['every-minute'])
@@ -82,15 +88,15 @@ describe('Schedule.dueEvents', () => {
 
   it('returns an empty array when nothing is due', () => {
     const schedule = new Schedule()
-    schedule.call(() => undefined).dailyAt('03:00')
+    schedule.call(() => {}).dailyAt('03:00')
     expect(schedule.dueEvents(at(2026, 6, 4, 9, 0))).toEqual([])
   })
 
   it('preserves registration order among due events', () => {
     const schedule = new Schedule()
-    schedule.call(() => undefined, 'first').everyMinute()
-    schedule.call(() => undefined, 'skip').dailyAt('03:00')
-    schedule.call(() => undefined, 'second').everyMinute()
+    schedule.call(() => {}, 'first').everyMinute()
+    schedule.call(() => {}, 'skip').dailyAt('03:00')
+    schedule.call(() => {}, 'second').everyMinute()
     const due = schedule.dueEvents(at(2026, 6, 4, 9, 0))
     expect(due.map((e) => e.description)).toEqual(['first', 'second'])
   })
@@ -114,7 +120,8 @@ describe('Schedule.run', () => {
     schedule.call(() => ran.push('b'), 'b').everyMinute()
 
     await schedule.run(at(2026, 6, 4, 9, 0))
-    expect(ran.sort()).toEqual(['a', 'b'])
+    // eslint-disable-next-line unicorn/no-array-sort -- lib:ES2022 target lacks Array.toSorted; spread copy prevents mutation
+    expect([...ran].sort()).toEqual(['a', 'b'])
   })
 
   it('awaits async callbacks in registration order', async () => {

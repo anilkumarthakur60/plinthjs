@@ -6,7 +6,10 @@
  */
 
 import { Collection } from '@mason/support'
-import { Event, type EventCallback } from './event'
+
+import { Event } from './event'
+
+import type { EventCallback } from './event'
 
 /**
  * `Schedule` — the container every scheduled {@link Event} registers against. Register tasks with

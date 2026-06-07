@@ -162,7 +162,8 @@ export class Translator {
   private resolve(key: string, locale: string): string | undefined {
     const bag = this.messages.get(locale)
     if (!bag) return undefined
-    const found = dataGet(bag, key)
+
+    const found: unknown = dataGet(bag, key)
     return typeof found === 'string' ? found : undefined
   }
 }
@@ -172,11 +173,10 @@ function mergeBags(base: MessageBag, incoming: MessageBag): MessageBag {
   const result: MessageBag = { ...base }
   for (const [key, value] of Object.entries(incoming)) {
     const existing = result[key]
-    if (isPlainObject(value) && isPlainObject(existing)) {
-      result[key] = mergeBags(existing as MessageBag, value as MessageBag)
-    } else {
-      result[key] = value
-    }
+    result[key] =
+      isPlainObject(value) && isPlainObject(existing)
+        ? mergeBags(existing as MessageBag, value as MessageBag)
+        : value
   }
   return result
 }
@@ -187,15 +187,16 @@ function assignPath(bag: MessageBag, segments: string[], value: string): void {
   for (let i = 0; i < segments.length - 1; i++) {
     const segment = segments[i]!
     const next = current[segment]
-    if (!isPlainObject(next)) {
+
+    if (isPlainObject(next)) {
+      current = next as MessageBag
+    } else {
       const created: MessageBag = {}
       current[segment] = created
       current = created
-    } else {
-      current = next as MessageBag
     }
   }
-  current[segments[segments.length - 1]!] = value
+  current[segments.at(-1)!] = value
 }
 
 /**
@@ -223,7 +224,7 @@ function selectPluralForm(line: string, count: number): string {
 
   // Bare pipe form: first segment for the singular, last for the plural.
   const first = segments[0]!
-  const last = segments[segments.length - 1]!
+  const last = segments.at(-1)!
   return (count === 1 ? first : last).trim()
 }
 
@@ -234,6 +235,7 @@ function selectPluralForm(line: string, count: number): string {
  * Longer keys are substituted first so `:name_full` is not clobbered by `:name`.
  */
 function makeReplacements(line: string, replacements: Replacements): string {
+  // eslint-disable-next-line unicorn/no-array-sort -- lib:ES2022 target lacks Array.toSorted; sort is on a fresh Object.keys array
   const keys = Object.keys(replacements).sort((a, b) => b.length - a.length)
   let result = line
   for (const key of keys) {
@@ -259,7 +261,7 @@ function recase(token: string, value: string): string {
   }
   // Leading-upper token -> capitalize the value.
   const firstChar = matched.charAt(0)
-  if (firstChar && firstChar === firstChar.toUpperCase() && firstChar !== firstChar.toLowerCase()) {
+  if (firstChar === firstChar.toUpperCase() && firstChar !== firstChar.toLowerCase()) {
     return value.charAt(0).toUpperCase() + value.slice(1)
   }
   return value
@@ -267,5 +269,5 @@ function recase(token: string, value: string): string {
 
 /** Escape regex metacharacters in a placeholder key. */
 function escapeRegExp(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  return value.replaceAll(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`)
 }

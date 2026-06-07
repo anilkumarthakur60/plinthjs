@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+
 import { Translator } from './translator'
 
 /** A translator seeded with a small English bag; tests add more per case. */

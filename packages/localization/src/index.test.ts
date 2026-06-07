@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { Translator, VERSION } from './index'
+
+import { Translator, VERSION } from '.'
 
 describe('@mason/localization barrel', () => {
   it('exports the package version', () => {

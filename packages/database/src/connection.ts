@@ -3,9 +3,12 @@
  * The Laravel `Illuminate\Database\Connection` equivalent: `db.table('users')`, raw
  * select/statement, and transactions.
  */
+import { Grammar } from './grammar'
+import { QueryBuilder } from './query-builder'
+
 import type { Binding, Driver, Row, StatementResult } from './driver'
-import { type CompiledQuery, Grammar } from './grammar'
-import { QueryBuilder, type QueryExecutor } from './query-builder'
+import type { CompiledQuery } from './grammar'
+import type { QueryExecutor } from './query-builder'
 import type { QuerySpec } from './types'
 
 const grammars: Record<string, () => Grammar> = {

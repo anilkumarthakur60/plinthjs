@@ -1,7 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import type { Connection } from './connection'
-import { sqliteConnection } from './index'
+
 import { Blueprint, Schema, SchemaGrammar } from './schema'
+
+import { sqliteConnection } from '.'
+
+import type { Connection } from './connection'
 
 describe('SchemaGrammar — DDL compilation', () => {
   const grammar = new SchemaGrammar()
@@ -71,7 +74,7 @@ describe('Schema — execution against node:sqlite', () => {
     await db.table('users').insert({ name: 'Ada', age: 36 })
     const rows = await db.table('users').get()
     expect(rows).toHaveLength(1)
-    expect(rows[0]!.name).toBe('Ada')
+    expect(rows[0]!['name']).toBe('Ada')
   })
 
   it('hasTable / hasColumn reflect reality', async () => {
@@ -116,6 +119,7 @@ describe('Schema — execution against node:sqlite', () => {
       table.boolean('active').default(true)
     })
     await db.statement('insert into "flags" ("id") values (1)')
-    expect((await db.table('flags').first())?.active).toBe(1)
+    const flag = await db.table('flags').first()
+    expect(flag?.['active']).toBe(1)
   })
 })

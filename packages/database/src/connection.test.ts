@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+
+import { sqliteConnection } from '.'
+
 import type { Connection } from './connection'
-import { sqliteConnection } from './index'
 
 let db: Connection
 
@@ -24,17 +26,19 @@ describe('Connection — execution against node:sqlite', () => {
   it('inserts and reads rows back', async () => {
     const rows = await db.table('users').orderBy('id').get()
     expect(rows).toHaveLength(3)
-    expect(rows.map((r) => r.name)).toEqual(['Ada', 'Linus', 'Grace'])
+    expect(rows.map((r) => r['name'])).toEqual(['Ada', 'Linus', 'Grace'])
   })
 
   it('filters with where', async () => {
     const active = await db.table('users').where('active', 1).orderBy('age').get()
-    expect(active.map((r) => r.name)).toEqual(['Ada', 'Linus'])
+    expect(active.map((r) => r['name'])).toEqual(['Ada', 'Linus'])
   })
 
   it('first / find / value / pluck', async () => {
-    expect((await db.table('users').orderBy('id').first())?.name).toBe('Ada')
-    expect((await db.table('users').find(2))?.name).toBe('Linus')
+    const firstUser = await db.table('users').orderBy('id').first()
+    expect(firstUser?.['name']).toBe('Ada')
+    const found = await db.table('users').find(2)
+    expect(found?.['name']).toBe('Linus')
     expect(await db.table('users').orderBy('age').value<string>('name')).toBe('Ada')
     expect(await db.table('users').orderBy('id').pluck<string>('name')).toEqual([
       'Ada',
@@ -57,7 +61,8 @@ describe('Connection — execution against node:sqlite', () => {
   it('insertGetId returns the new id', async () => {
     const id = await db.table('users').insertGetId({ name: 'Margaret', age: 70, active: 1 })
     expect(Number(id)).toBe(4)
-    expect((await db.table('users').find(4))?.name).toBe('Margaret')
+    const margaret = await db.table('users').find(4)
+    expect(margaret?.['name']).toBe('Margaret')
   })
 
   it('update returns affected count', async () => {
@@ -74,7 +79,7 @@ describe('Connection — execution against node:sqlite', () => {
 
   it('whereIn against real data', async () => {
     const rows = await db.table('users').whereIn('name', ['Ada', 'Grace']).orderBy('id').get()
-    expect(rows.map((r) => r.name)).toEqual(['Ada', 'Grace'])
+    expect(rows.map((r) => r['name'])).toEqual(['Ada', 'Grace'])
   })
 
   describe('transactions', () => {

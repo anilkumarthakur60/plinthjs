@@ -4,9 +4,10 @@
  * synchronous call in a resolved promise to satisfy the async `Driver` contract.
  */
 import { createRequire } from 'node:module'
+
 // Type-only import (fully erased — no runtime `node:sqlite` import is emitted).
-import type { DatabaseSync } from 'node:sqlite'
 import type { Binding, Driver, Row, StatementResult } from './driver'
+import type { DatabaseSync } from 'node:sqlite'
 
 // `node:sqlite` is only resolvable *with* the `node:` prefix, but bundlers (esbuild) strip it to
 // a bare `sqlite` that Node can't find. Build the specifier dynamically and resolve it through
@@ -14,7 +15,7 @@ import type { Binding, Driver, Row, StatementResult } from './driver'
 // are unaffected; this guards the bundled dist.)
 const nodeRequire = createRequire(import.meta.url)
 const { DatabaseSync: DatabaseSyncCtor } = nodeRequire(
-  `node:${'sqlite'}`,
+  `node:sqlite`,
 ) as typeof import('node:sqlite')
 
 export interface SqliteDriverOptions {
@@ -32,7 +33,7 @@ export class SqliteDriver implements Driver {
 
   async select(sql: string, bindings: readonly Binding[]): Promise<Row[]> {
     const stmt = this.db.prepare(sql)
-    return stmt.all(...normalize(bindings)) as Row[]
+    return stmt.all(...normalize(bindings))
   }
 
   async statement(sql: string, bindings: readonly Binding[]): Promise<StatementResult> {
@@ -54,6 +55,9 @@ type SqliteValue = null | number | bigint | string | Uint8Array
 
 function normalize(bindings: readonly Binding[]): SqliteValue[] {
   return bindings.map((value): SqliteValue => {
+    // `undefined` is outside the `Binding` type but can arrive at runtime via `row[col] as Binding`
+    // for a missing column; coerce it to NULL here rather than passing it to node:sqlite (rejects it).
+    // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- defensive runtime guard at the driver boundary; `undefined` can reach here despite the static `Binding` type.
     if (value === null || value === undefined) return null
     if (typeof value === 'boolean') return value ? 1 : 0
     if (value instanceof Date) return value.toISOString()

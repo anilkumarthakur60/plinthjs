@@ -255,7 +255,7 @@ export class Blueprint {
 export class SchemaGrammar {
   /** Wrap an identifier in double quotes, escaping embedded quotes. */
   wrap(identifier: string): string {
-    return `"${identifier.replace(/"/g, '""')}"`
+    return `"${identifier.replaceAll('"', '""')}"`
   }
 
   /** Map a logical {@link ColumnType} to its SQLite type affinity. */
@@ -264,19 +264,22 @@ export class SchemaGrammar {
       case 'integer':
       case 'bigInteger':
       case 'boolean':
-      case 'increments':
+      case 'increments': {
         return 'INTEGER'
+      }
       case 'string':
       case 'text':
       case 'uuid':
       case 'json':
       case 'date':
       case 'dateTime':
-      case 'timestamp':
+      case 'timestamp': {
         return 'TEXT'
+      }
       case 'float':
-      case 'decimal':
+      case 'decimal': {
         return 'REAL'
+      }
     }
   }
 
@@ -285,7 +288,7 @@ export class SchemaGrammar {
     if (value === null) return 'null'
     if (typeof value === 'boolean') return value ? '1' : '0'
     if (typeof value === 'number' || typeof value === 'bigint') return String(value)
-    return `'${value.replace(/'/g, "''")}'`
+    return `'${value.replaceAll("'", "''")}'`
   }
 
   /** Compile a single column definition into its DDL fragment (without a trailing comma). */
@@ -418,6 +421,6 @@ export class Schema {
   /** Whether a column exists on a table (the `Schema::hasColumn` equivalent). */
   async hasColumn(table: string, column: string): Promise<boolean> {
     const rows = await this.connection.select(`PRAGMA table_info(${this.grammar.wrap(table)})`)
-    return rows.some((row) => row.name === column)
+    return rows.some((row) => row['name'] === column)
   }
 }

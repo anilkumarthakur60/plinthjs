@@ -4,10 +4,11 @@
  * {@link Grammar}, and executes through the {@link Connection}.
  */
 
+import { emptySpec } from './types'
+
 import type { Binding, Row } from './driver'
 import type { CompiledQuery } from './grammar'
 import type { Column, Direction, Operator, QuerySpec } from './types'
-import { emptySpec } from './types'
 
 /** Minimal connection surface the builder needs (avoids a hard import cycle). */
 export interface QueryExecutor {
@@ -37,7 +38,7 @@ export class QueryBuilder {
   // --- Columns -------------------------------------------------------------
 
   select(...columns: Column[]): this {
-    this.spec.columns = columns.length ? columns : []
+    this.spec.columns = columns.length > 0 ? columns : []
     return this
   }
 
@@ -50,7 +51,7 @@ export class QueryBuilder {
 
   where(
     column: Column | WhereCallback,
-    operator?: Operator | Binding,
+    operator?: Binding,
     value?: Binding,
     boolean: 'and' | 'or' = 'and',
   ): this {
@@ -72,7 +73,7 @@ export class QueryBuilder {
     return this
   }
 
-  orWhere(column: Column | WhereCallback, operator?: Operator | Binding, value?: Binding): this {
+  orWhere(column: Column | WhereCallback, operator?: Binding, value?: Binding): this {
     return this.where(column, operator, value, 'or')
   }
 
@@ -147,12 +148,7 @@ export class QueryBuilder {
     return this
   }
 
-  having(
-    column: Column,
-    operator?: Operator | Binding,
-    value?: Binding,
-    boolean: 'and' | 'or' = 'and',
-  ): this {
+  having(column: Column, operator?: Binding, value?: Binding, boolean: 'and' | 'or' = 'and'): this {
     const [op, val] = normalizeOperator(operator, value)
     this.spec.havings.push({ type: 'basic', column, operator: op, value: val, boolean })
     return this
@@ -260,7 +256,7 @@ export class QueryBuilder {
     query.spec.aggregate = { fn, column }
     query.spec.columns = []
     const rows = await query.get()
-    const value = rows[0]?.aggregate
+    const value = rows[0]?.['aggregate']
     return value == null ? 0 : Number(value)
   }
 
@@ -313,11 +309,11 @@ export class QueryBuilder {
 
 /** Normalise `where`/`having` overloads: `(value)` → `('=', value)`, else `(op, value)`. */
 function normalizeOperator(
-  operator: Operator | Binding | undefined,
+  operator: Binding | undefined,
   value: Binding | undefined,
 ): [Operator, Binding] {
   if (value === undefined) {
-    return ['=', (operator ?? null) as Binding]
+    return ['=', operator ?? null]
   }
   return [operator as Operator, value]
 }

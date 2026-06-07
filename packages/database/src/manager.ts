@@ -6,12 +6,17 @@
 import { Connection } from './connection'
 import { SqliteDriver } from './sqlite-driver'
 
+import type { SqliteDriverOptions } from './sqlite-driver'
+
 /**
  * Per-connection configuration. A discriminated union keyed on `driver` so additional drivers
  * (e.g. `postgres`, `mysql`) can be added as new members without breaking existing ones — the
  * Laravel `config('database.connections.*')` entry equivalent.
  */
-export type ConnectionConfig = { driver: 'sqlite'; filename?: string }
+export interface ConnectionConfig {
+  driver: 'sqlite'
+  filename?: string
+}
 
 /** Options for constructing a {@link DatabaseManager} — the `database.php` config equivalent. */
 export interface DatabaseManagerConfig {
@@ -112,8 +117,14 @@ export class DatabaseManager {
   /** Build a fresh {@link Connection} for a config, dispatching on the driver discriminant. */
   private makeConnection(config: ConnectionConfig): Connection {
     switch (config.driver) {
-      case 'sqlite':
-        return new Connection(new SqliteDriver({ filename: config.filename }))
+      // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- extensible driver discriminant: `ConnectionConfig` is designed to grow (postgres/mysql); the switch + exhaustive `never` guards future members and untrusted runtime config.
+      case 'sqlite': {
+        // `exactOptionalPropertyTypes`: omit `filename` entirely when undefined so the driver's
+        // `:memory:` default applies, rather than assigning `undefined` to the optional property.
+        const options: SqliteDriverOptions =
+          config.filename === undefined ? {} : { filename: config.filename }
+        return new Connection(new SqliteDriver(options))
+      }
       default: {
         // Exhaustiveness guard: every union member is handled above. If a new driver is added to
         // `ConnectionConfig` without a case here, this line becomes a compile error.

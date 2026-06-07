@@ -1,7 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import type { Connection } from './connection'
-import { sqliteConnection } from './index'
+
 import { LengthAwarePaginator, Paginator, paginate, simplePaginate } from './paginator'
+
+import { sqliteConnection } from '.'
+
+import type { Connection } from './connection'
 
 describe('LengthAwarePaginator — pure accessors', () => {
   it('exposes the constructor values', () => {
@@ -115,7 +118,7 @@ describe('paginate / simplePaginate — against node:sqlite', () => {
     expect(p.firstItem()).toBe(1)
     expect(p.lastItem()).toBe(10)
     expect(p.items()).toHaveLength(10)
-    expect(p.items().map((r) => r.n)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10])
+    expect(p.items().map((r) => r['n'])).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10])
     expect(p.onFirstPage()).toBe(true)
     expect(p.hasMorePages()).toBe(true)
   })
@@ -125,7 +128,7 @@ describe('paginate / simplePaginate — against node:sqlite', () => {
     expect(p.currentPage()).toBe(2)
     expect(p.firstItem()).toBe(11)
     expect(p.lastItem()).toBe(20)
-    expect(p.items().map((r) => r.n)).toEqual([11, 12, 13, 14, 15, 16, 17, 18, 19, 20])
+    expect(p.items().map((r) => r['n'])).toEqual([11, 12, 13, 14, 15, 16, 17, 18, 19, 20])
     expect(p.onFirstPage()).toBe(false)
     expect(p.hasMorePages()).toBe(true)
   })
@@ -137,7 +140,7 @@ describe('paginate / simplePaginate — against node:sqlite', () => {
     expect(p.items()).toHaveLength(3)
     expect(p.firstItem()).toBe(21)
     expect(p.lastItem()).toBe(23)
-    expect(p.items().map((r) => r.n)).toEqual([21, 22, 23])
+    expect(p.items().map((r) => r['n'])).toEqual([21, 22, 23])
     expect(p.hasMorePages()).toBe(false)
   })
 
@@ -145,7 +148,7 @@ describe('paginate / simplePaginate — against node:sqlite', () => {
     const p = await paginate(db.table('posts').where('n', '<=', 5).orderBy('n'), 1, 2)
     expect(p.total()).toBe(5)
     expect(p.lastPage()).toBe(3)
-    expect(p.items().map((r) => r.n)).toEqual([1, 2])
+    expect(p.items().map((r) => r['n'])).toEqual([1, 2])
   })
 
   it('does not mutate the source query', async () => {
@@ -178,7 +181,7 @@ describe('paginate / simplePaginate — against node:sqlite', () => {
   it('simplePaginate detects more pages without counting', async () => {
     const p1 = await simplePaginate(db.table('posts').orderBy('n'), 1, 10)
     expect(p1.items()).toHaveLength(10)
-    expect(p1.items().map((r) => r.n)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10])
+    expect(p1.items().map((r) => r['n'])).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10])
     expect(p1.hasMorePages()).toBe(true)
     expect(p1.toJSON()).toEqual({
       data: p1.items(),
@@ -188,18 +191,18 @@ describe('paginate / simplePaginate — against node:sqlite', () => {
 
     const p3 = await simplePaginate(db.table('posts').orderBy('n'), 3, 10)
     expect(p3.items()).toHaveLength(3)
-    expect(p3.items().map((r) => r.n)).toEqual([21, 22, 23])
+    expect(p3.items().map((r) => r['n'])).toEqual([21, 22, 23])
     expect(p3.hasMorePages()).toBe(false)
   })
 
   it('simplePaginate reports no more pages when the page exactly fills', async () => {
     // perPage that exactly divides the remaining rows on the final page.
     const last = await simplePaginate(db.table('posts').orderBy('n'), 23, 1)
-    expect(last.items().map((r) => r.n)).toEqual([23])
+    expect(last.items().map((r) => r['n'])).toEqual([23])
     expect(last.hasMorePages()).toBe(false)
 
     const first = await simplePaginate(db.table('posts').orderBy('n'), 1, 1)
-    expect(first.items().map((r) => r.n)).toEqual([1])
+    expect(first.items().map((r) => r['n'])).toEqual([1])
     expect(first.hasMorePages()).toBe(true)
   })
 })

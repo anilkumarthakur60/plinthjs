@@ -1,5 +1,8 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { type ConnectionConfig, createDatabaseManager, DatabaseManager } from './manager'
+
+import { createDatabaseManager, DatabaseManager } from './manager'
+
+import type { ConnectionConfig } from './manager'
 
 const usersTable = 'create table users (id integer primary key autoincrement, name text)'
 

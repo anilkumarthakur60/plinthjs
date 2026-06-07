@@ -1,8 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import type { Connection } from './connection'
-import { sqliteConnection } from './index'
-import { Migration, type MigrationEntry, Migrator } from './migrations'
+
+import { Migration, Migrator } from './migrations'
 import { Schema } from './schema'
+
+import { sqliteConnection } from '.'
+
+import type { Connection } from './connection'
+import type { MigrationEntry } from './migrations'
 
 class CreateUsers extends Migration {
   async up(schema: Schema): Promise<void> {

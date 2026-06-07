@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
+
 import { raw } from './expression'
-import { sqliteConnection } from './index'
+
+import { sqliteConnection } from '.'
 
 // toSql() compiles without touching the database, so a real connection is fine here.
 const db = sqliteConnection()

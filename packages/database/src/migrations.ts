@@ -4,8 +4,9 @@
  * in order (each in a transaction), records them in a `migrations` table with a batch number, and
  * rolls back the most recent batch(es).
  */
-import type { Connection } from './connection'
 import { Schema } from './schema'
+
+import type { Connection } from './connection'
 
 /**
  * A single migration (the `Illuminate\Database\Migrations\Migration` equivalent). Implement `up`

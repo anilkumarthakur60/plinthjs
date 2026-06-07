@@ -32,12 +32,15 @@ import { sqliteConnection, raw } from '@mason/database'
 const db = sqliteConnection() // in-memory; pass { filename } for a file
 
 await db.statement('create table users (id integer primary key, name text, age integer)')
-await db.table('users').insert([{ name: 'Ada', age: 36 }, { name: 'Linus', age: 54 }])
+await db.table('users').insert([
+  { name: 'Ada', age: 36 },
+  { name: 'Linus', age: 54 },
+])
 
 await db.table('users').where('age', '>', 40).orderBy('name').get()
-await db.table('users').where('name', 'Ada').value('age')        // 36
-await db.table('users').count()                                   // 2
-await db.table('users').where('id', 1).update({ age: 37 })        // affected rows
+await db.table('users').where('name', 'Ada').value('age') // 36
+await db.table('users').count() // 2
+await db.table('users').where('id', 1).update({ age: 37 }) // affected rows
 const id = await db.table('users').insertGetId({ name: 'Grace' }) // new id
 
 await db.transaction(async (tx) => {

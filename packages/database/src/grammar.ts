@@ -3,8 +3,9 @@
  * spec; it holds no state. This is the SQLite-flavoured grammar (double-quoted identifiers,
  * `?` placeholders); other dialects subclass and override the small differences.
  */
+import { isExpression } from './expression'
+
 import type { Binding, Row } from './driver'
-import { type Expression, isExpression } from './expression'
 import type { Aggregate, Column, JoinClause, OrderClause, QuerySpec, WhereClause } from './types'
 
 export interface CompiledQuery {
@@ -22,7 +23,7 @@ export class Grammar {
     if (spec.aggregate) {
       parts.push(`select ${this.compileAggregate(spec.aggregate)}`)
     } else {
-      const cols = spec.columns.length ? this.columnize(spec.columns) : '*'
+      const cols = spec.columns.length > 0 ? this.columnize(spec.columns) : '*'
       parts.push(`select ${spec.distinct ? 'distinct ' : ''}${cols}`)
     }
 
@@ -30,10 +31,10 @@ export class Grammar {
 
     for (const join of spec.joins) parts.push(this.compileJoin(join))
 
-    if (spec.wheres.length) parts.push(`where ${this.compileWheres(spec.wheres, bindings)}`)
-    if (spec.groups.length) parts.push(`group by ${this.columnize(spec.groups)}`)
-    if (spec.havings.length) parts.push(`having ${this.compileWheres(spec.havings, bindings)}`)
-    if (spec.orders.length) {
+    if (spec.wheres.length > 0) parts.push(`where ${this.compileWheres(spec.wheres, bindings)}`)
+    if (spec.groups.length > 0) parts.push(`group by ${this.columnize(spec.groups)}`)
+    if (spec.havings.length > 0) parts.push(`having ${this.compileWheres(spec.havings, bindings)}`)
+    if (spec.orders.length > 0) {
       parts.push(`order by ${spec.orders.map((o) => this.compileOrder(o)).join(', ')}`)
     }
     if (spec.limit !== null) parts.push(`limit ${this.integer(spec.limit)}`)
@@ -68,14 +69,14 @@ export class Grammar {
       return `${this.wrapIdentifier(col)} = ?`
     })
     let sql = `update ${this.wrapTable(spec.table)} set ${sets.join(', ')}`
-    if (spec.wheres.length) sql += ` where ${this.compileWheres(spec.wheres, bindings)}`
+    if (spec.wheres.length > 0) sql += ` where ${this.compileWheres(spec.wheres, bindings)}`
     return { sql, bindings }
   }
 
   compileDelete(spec: QuerySpec): CompiledQuery {
     const bindings: Binding[] = []
     let sql = `delete from ${this.wrapTable(spec.table)}`
-    if (spec.wheres.length) sql += ` where ${this.compileWheres(spec.wheres, bindings)}`
+    if (spec.wheres.length > 0) sql += ` where ${this.compileWheres(spec.wheres, bindings)}`
     return { sql, bindings }
   }
 
@@ -105,34 +106,40 @@ export class Grammar {
 
   protected compileWhere(where: WhereClause, bindings: Binding[]): string {
     switch (where.type) {
-      case 'basic':
+      case 'basic': {
         bindings.push(where.value)
         return `${this.wrap(where.column)} ${where.operator} ?`
+      }
       case 'in': {
         if (where.values.length === 0) return where.not ? '1 = 1' : '0 = 1'
         for (const v of where.values) bindings.push(v)
         const placeholders = where.values.map(() => '?').join(', ')
         return `${this.wrap(where.column)} ${where.not ? 'not in' : 'in'} (${placeholders})`
       }
-      case 'null':
+      case 'null': {
         return `${this.wrap(where.column)} is ${where.not ? 'not ' : ''}null`
-      case 'between':
+      }
+      case 'between': {
         bindings.push(where.from, where.to)
         return `${this.wrap(where.column)} ${where.not ? 'not ' : ''}between ? and ?`
-      case 'column':
+      }
+      case 'column': {
         return `${this.wrap(where.first)} ${where.operator} ${this.wrap(where.second)}`
-      case 'nested':
+      }
+      case 'nested': {
         return `(${this.compileWheres(where.wheres, bindings)})`
-      case 'raw':
+      }
+      case 'raw': {
         for (const v of where.bindings) bindings.push(v)
         return where.sql
+      }
     }
   }
 
   // --- Identifier wrapping -------------------------------------------------
 
   wrap(value: Column): string {
-    if (isExpression(value)) return (value as Expression).value
+    if (isExpression(value)) return value.value
     return this.wrapIdentifier(value)
   }
 
@@ -153,7 +160,7 @@ export class Grammar {
 
   protected wrapSegment(segment: string): string {
     if (segment === '*') return '*'
-    return `"${segment.replace(/"/g, '""')}"`
+    return `"${segment.replaceAll('"', '""')}"`
   }
 
   protected columnize(columns: Column[]): string {
@@ -162,7 +169,7 @@ export class Grammar {
 
   protected integer(value: number): string {
     if (!Number.isInteger(value)) {
-      throw new Error(`Expected an integer for limit/offset, received ${value}.`)
+      throw new TypeError(`Expected an integer for limit/offset, received ${value}.`)
     }
     return String(value)
   }

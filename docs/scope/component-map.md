@@ -27,8 +27,8 @@
 | CSRF protection                                                 | `verifyCsrfToken` middleware over the session token (constant-time)                                     | Port       | session    | 🚧     |
 | Controllers (resource, single-action, API resource)             | Container-resolved `[Controller, method]` actions + base `Controller` (resource/single-action later)    | Build      | http       | 🚧     |
 | HTTP Request (input, files, old input)                          | Request wrapper                                                                                         | Build      | http       | 🚧     |
-| HTTP Responses (redirects, macros, streamed, file/download)     | Response helpers + macros                                                                               | Build      | http       | 🚧     |
-| URL generation (`url`, `route`, `action`, signed)               | Named-route URLs via `Router.url()` (signed later)                                                      | Build      | http       | 🚧     |
+| HTTP Responses (redirects, macros, streamed, file/download)     | Response helpers + macros + redirects (flash intent) + file/download responses                          | Build      | http       | ✅     |
+| URL generation (`url`, `route`, `action`, signed)               | Named-route URLs via `Router.url()` + HMAC signed/temporary URLs + validation                           | Build      | http       | ✅     |
 | Session (drivers, flash)                                        | `Session`/`SessionManager` + store + flash + `startSession` middleware                                  | Build      | session    | 🚧     |
 | Validation (FormRequest, rules, error bags, conditional, array) | Rule `Validator` + error bag + `FormRequest`; conditional `required_*` + wildcard (`items.*.x`) rules   | Build      | validation | ✅     |
 | Error handling (handler, HTTP exceptions, report/render)        | Own `ExceptionHandler` (JSON/HTML negotiation)                                                          | Build      | http/core  | 🚧     |
@@ -52,6 +52,15 @@
 > `ServiceProvider`, `Application` (provider lifecycle), and the `Proxy`-backed facades — 26 tests.
 > The container/app/providers stay 🚧 pending the NestJS-DI backing at the Tier-3 HTTP integration
 > (per the ADR-0001 phased-container note) and config-caching.
+>
+> **`@mason/contracts` shipped (new foundation, 23 tests):** an interfaces/types-only, zero-runtime,
+> dependency-free package — the `Illuminate\Contracts` equivalent. It holds the cross-package
+> interfaces (`Arrayable`/`Jsonable`/`Renderable`; `HasHttpStatus`/`HasErrorBag`; `Hasher`,
+> `Encrypter`; `Authenticatable`/`Guard`/`UserProvider`/`Rememberable`; `CacheStore`/`CacheRepository`;
+> `ShouldQueue`/`QueueJob`; `Mailer`/`MailableContract`; `Disk`; `Container`/`Newable`;
+> `Cast`/`CastEncrypter`) so concrete packages can depend on contracts (and `support`) instead of each
+> other — the cleanest internal dependency, breaking cycles by construction. Existing packages migrate
+> onto it incrementally.
 >
 > **`http` HTTP layer shipped (`@mason/http` 0.1.0):** an own lean layer over Node's built-in
 > `node:http` — immutable `Request` + fluent `Response`, the `runMiddleware` pipeline (global/route/
@@ -97,26 +106,26 @@
 
 ## Database & ORM
 
-| Laravel component                                                                           | Mason approach                                                                                                    | Difficulty | Pkg          | Status |
-| ------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- | ---------- | ------------ | ------ |
-| Query Builder (joins, unions, subqueries, raw, aggregates, locking, chunking, lazy, upsert) | Own fluent builder + grammar over a driver seam; unions, upsert (ON CONFLICT), locking clauses, cursor pagination | Build      | database     | ✅     |
-| Pagination (length-aware, simple, cursor)                                                   | LengthAware/Simple paginators + opaque-cursor `CursorPaginator`                                                   | Build      | database/orm | ✅     |
-| Migrations + Schema builder                                                                 | Fluent `Schema` + migration runner                                                                                | Build      | database     | ✅     |
-| Seeding                                                                                     | `Seeder` base (run + nested `call`) + runner (mason CLI later)                                                    | Build      | database     | 🚧     |
-| DB connections (read/write split, multiple, transactions, deadlock retry)                   | Connection + driver seam (node:sqlite first)                                                                      | Build      | database     | 🚧     |
-| Redis integration                                                                           | Wrap ioredis                                                                                                      | Engine     | database     | —      |
-| Eloquent — models, mass assignment, defaults                                                | `Model` active record: fillable/guarded, fill/create/forceFill                                                    | Build      | orm          | 🚧     |
-| Timestamps, soft deletes, pruning                                                           | created_at/updated_at + soft deletes (trashed/restore/withTrashed); pruning later                                 | Build      | orm          | 🚧     |
-| CRUD, replicate, upsert                                                                     | save/create/find/findOrFail/all/update/delete/fresh (dirty-tracked) + replicate + touch; upsert later             | Build      | orm          | 🚧     |
-| Query scopes (local + global)                                                               | global scopes + named local scopes via `EloquentBuilder`                                                          | Build      | orm          | 🚧     |
-| Model events / observers                                                                    | Lifecycle events (creating/created/…/restored) + `observe()` observers, cancelable via `false`                    | Build      | orm          | 🚧     |
-| Relationships (hasOne/Many, belongsTo(Many), through, all morphs)                           | Relation classes (async — ADR-0003); all types shipped: has/belongs, belongsToMany, through, every morph          | Build      | orm          | ✅     |
-| Eager / lazy-eager / nested / constrained loading; withCount/withSum                        | `with` / `load` API + `withCount`/`withSum`/`withAvg`/`withMin`/`withMax` aggregates                              | Build      | orm          | ✅     |
-| Associating related (attach/sync/save/create/associate), touching parents                   | Relation mutation API (attach/detach/sync/toggle, associate/dissociate, save/saveMany/create/createMany)          | Build      | orm          | 🚧     |
-| Accessors / mutators / casts (custom, value objects, encrypted, json, enum)                 | cast system (int/float/bool/string/json/array/object/date/datetime + custom Cast, enum, encrypted) + accessors    | Build      | orm          | ✅     |
-| API Resources (resources, collections, conditional attrs, wrapping, pagination)             | `JsonResource`/`ResourceCollection` (when/whenLoaded, data wrapping, nested); pagination later                    | Build      | orm          | 🚧     |
-| Serialization (toArray/toJson, hidden/visible/appends, date format)                         | toJSON/toObject with hidden/visible/appends + casts + loaded relations                                            | Build      | orm          | 🚧     |
-| Factories (states, callbacks, relationships, sequences)                                     | `Factory` (count/state/sequence/make/create + registry); bring-your-own data, no Faker dep                        | Build      | orm          | 🚧     |
+| Laravel component                                                                           | Mason approach                                                                                                                                | Difficulty | Pkg          | Status |
+| ------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | ---------- | ------------ | ------ |
+| Query Builder (joins, unions, subqueries, raw, aggregates, locking, chunking, lazy, upsert) | Own fluent builder + grammar over a driver seam; unions, upsert (ON CONFLICT), locking clauses, cursor pagination                             | Build      | database     | ✅     |
+| Pagination (length-aware, simple, cursor)                                                   | LengthAware/Simple paginators + opaque-cursor `CursorPaginator`                                                                               | Build      | database/orm | ✅     |
+| Migrations + Schema builder                                                                 | Fluent `Schema` + migration runner                                                                                                            | Build      | database     | ✅     |
+| Seeding                                                                                     | `Seeder` base (run + nested `call`) + runner (mason CLI later)                                                                                | Build      | database     | 🚧     |
+| DB connections (read/write split, multiple, transactions, deadlock retry)                   | Connection + driver seam (node:sqlite first)                                                                                                  | Build      | database     | 🚧     |
+| Redis integration                                                                           | Wrap ioredis                                                                                                                                  | Engine     | database     | —      |
+| Eloquent — models, mass assignment, defaults                                                | `Model` active record: fillable/guarded, fill/create/forceFill                                                                                | Build      | orm          | 🚧     |
+| Timestamps, soft deletes, pruning                                                           | created_at/updated_at + soft deletes (trashed/restore/withTrashed); pruning later                                                             | Build      | orm          | 🚧     |
+| CRUD, replicate, upsert                                                                     | save/create/find/all/update/delete/fresh + replicate + touch + firstOrCreate/updateOrCreate/firstOrNew + upsert + chunk/cursor/lazy + pruning | Build      | orm          | ✅     |
+| Query scopes (local + global)                                                               | global scopes + named local scopes via `EloquentBuilder`                                                                                      | Build      | orm          | 🚧     |
+| Model events / observers                                                                    | Lifecycle events (creating/created/…/restored) + `observe()` observers, cancelable via `false`                                                | Build      | orm          | 🚧     |
+| Relationships (hasOne/Many, belongsTo(Many), through, all morphs)                           | Relation classes (async — ADR-0003); all types shipped: has/belongs, belongsToMany, through, every morph                                      | Build      | orm          | ✅     |
+| Eager / lazy-eager / nested / constrained loading; withCount/withSum                        | `with` / `load` API + `withCount`/`withSum`/`withAvg`/`withMin`/`withMax` aggregates                                                          | Build      | orm          | ✅     |
+| Associating related (attach/sync/save/create/associate), touching parents                   | Relation mutation API (attach/detach/sync/toggle, associate/dissociate, save/saveMany/create/createMany)                                      | Build      | orm          | 🚧     |
+| Accessors / mutators / casts (custom, value objects, encrypted, json, enum)                 | cast system (int/float/bool/string/json/array/object/date/datetime + custom Cast, enum, encrypted) + accessors                                | Build      | orm          | ✅     |
+| API Resources (resources, collections, conditional attrs, wrapping, pagination)             | `JsonResource`/`ResourceCollection` (when/whenLoaded, data wrapping, nested); pagination later                                                | Build      | orm          | 🚧     |
+| Serialization (toArray/toJson, hidden/visible/appends, date format)                         | toJSON/toObject with hidden/visible/appends + casts + loaded relations                                                                        | Build      | orm          | 🚧     |
+| Factories (states, callbacks, relationships, sequences)                                     | `Factory` (count/state/sequence/make/create + registry); bring-your-own data, no Faker dep                                                    | Build      | orm          | 🚧     |
 
 > **`database` query layer shipped (`@mason/database` 0.1.0):** own `Connection` + `Grammar`
 > (SQL compiler) + fluent `QueryBuilder` over a `Driver` seam, first driver Node's built-in
@@ -185,9 +194,9 @@
 
 | Laravel component                                                         | Mason approach                                                                                                                                  | Difficulty | Pkg           | Status |
 | ------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | ---------- | ------------- | ------ |
-| Artisan console (commands, args/options, I/O, isolatable, signals, stubs) | Command base + signature parser + Kernel (`mason` binary + generators later)                                                                    | Build      | console       | 🚧     |
+| Artisan console (commands, args/options, I/O, isolatable, signals, stubs) | Command base + signature parser + Kernel + injectable I/O (ask/secret/confirm/choice/table) + GeneratorCommand stubs (mason binary later)       | Build      | console       | ✅     |
 | Laravel Prompts (interactive CLI)                                         | Wrap @clack/prompts                                                                                                                             | Engine     | console       | —      |
-| Task scheduling (cron, sub-minute, hooks, single-server, background)      | `CronExpression` + fluent `Schedule`/`Event` (runner/hooks later)                                                                               | Build      | scheduling    | 🚧     |
+| Task scheduling (cron, sub-minute, hooks, single-server, background)      | `CronExpression` + fluent `Schedule`/`Event` + due-resolution runner + before/after/onSuccess/onFailure hooks + withoutOverlapping + when/skip  | Build      | scheduling    | ✅     |
 | Cache (drivers, atomic locks, tagged, events, `remember`)                 | `Repository` + `ArrayStore` + locks + `remember` + tagged cache + bulk ops (`putMany`/`many`/`pull`) (Redis later)                              | Build      | cache         | 🚧     |
 | Events / listeners (queued, subscribers, wildcard, discovery)             | `Dispatcher` (listen/dispatch/until/once/wildcard/subscribers)                                                                                  | Build      | events        | 🚧     |
 | Queues (drivers, batching, chains, unique, rate-limit, retries, failed)   | Job + sync/array drivers + chains/batches/retries + delayed + unique + failed-job store + job middleware (no external broker — dependency-free) | Build      | queue         | ✅     |
@@ -195,7 +204,7 @@
 | Notifications (mail/database/broadcast/SMS/Slack, on-demand, queued)      | `Notification` + `Notifiable` + `NotificationSender` over array/database/mail channels + on-demand (broadcast/SMS later)                        | Build      | notifications | 🚧     |
 | File storage (local/S3/FTP, uploads, streaming, temp URLs, visibility)    | Disk + LocalDisk (node:fs) + MemoryDisk + scoped disk + full file/dir/metadata ops + manager (S3/FTP need deps — out of dependency-free scope)  | Build      | storage       | ✅     |
 | HTTP client (concurrent, retries, macros, fakes)                          | Fluent client over global `fetch`: retries w/ backoff, concurrent pool, auth/query builders, before-sending middleware, injectable fake         | Build      | http-client   | ✅     |
-| Localization (translations, pluralization, JSON strings)                  | `Translator`: nested keys, replacements, choice/ranges, fallback                                                                                | Build      | localization  | 🚧     |
+| Localization (translations, pluralization, JSON strings)                  | `Translator`: nested keys, JSON-string keys, replacements, choice/ranges, fallback locale chain                                                 | Build      | localization  | ✅     |
 | Process (OS processes, async, pools)                                      | Wrap execa                                                                                                                                      | Engine     | core          | —      |
 | Context (contextual data across request/jobs)                             | `Context` over `AsyncLocalStorage` (run/get/set/has/forget/all, async-scoped + isolated)                                                        | Build      | core          | ✅     |
 | Concurrency                                                               | Worker-thread/pool helper                                                                                                                       | Build      | core          | —      |

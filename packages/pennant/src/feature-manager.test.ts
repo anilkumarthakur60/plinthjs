@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+
 import { defaultScopeSerializer, FeatureManager, ScopedFeatures } from './feature-manager'
 
 describe('FeatureManager — define + active/inactive/value', () => {
@@ -455,7 +456,7 @@ describe('FeatureManager — allAreActive / someAreActive', () => {
 
 describe('defaultScopeSerializer + custom serializer', () => {
   it('serializes null and undefined to the same shared key', () => {
-    expect(defaultScopeSerializer(undefined)).toBe(defaultScopeSerializer(null))
+    expect(defaultScopeSerializer()).toBe(defaultScopeSerializer(null))
   })
 
   it('distinguishes primitives by type', () => {

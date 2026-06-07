@@ -18,7 +18,7 @@
  * variant string) that {@link FeatureManager.value} surfaces while {@link FeatureManager.active}
  * coerces to truthiness. May be synchronous or async.
  */
-export type FeatureResolver = (scope?: unknown) => unknown | Promise<unknown>
+export type FeatureResolver = (scope?: unknown) => unknown
 
 /**
  * Serializes a scope to a stable cache key — the Laravel `FeatureScopeable`/`Feature::resolveScope`
@@ -47,21 +47,21 @@ const NULL_SCOPE_KEY = '__mason_null_scope__'
  *    `FeatureScopeable` / Eloquent-model convention).
  *  - anything else: keyed by `JSON.stringify`.
  */
-export function defaultScopeSerializer(scope: unknown): string {
+export function defaultScopeSerializer(scope?: unknown): string {
   if (scope === undefined || scope === null) return NULL_SCOPE_KEY
 
   const kind = typeof scope
   if (kind === 'string' || kind === 'number' || kind === 'boolean' || kind === 'bigint') {
-    return `${kind}:${String(scope)}`
+    return `${kind}:${(scope as string | number | boolean | bigint).toString()}`
   }
 
   if (typeof scope === 'object') {
     // Plain objects, Maps-as-bags, and class instances (e.g. an Eloquent-style model) alike: read
     // the `featureScopeId`/`id` identity convention reflectively before falling back to JSON.
     const record = scope as Record<string, unknown>
-    const identifier = record.featureScopeId ?? record.id
+    const identifier = record['featureScopeId'] ?? record['id']
     if (identifier !== undefined && identifier !== null) {
-      return `id:${String(identifier)}`
+      return `id:${(identifier as string | number | boolean | bigint).toString()}`
     }
   }
 

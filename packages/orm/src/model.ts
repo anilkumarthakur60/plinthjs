@@ -762,6 +762,12 @@ export abstract class Model {
     return this
   }
 
+  /** Remove a loaded relation (the Laravel `unsetRelation`). */
+  unsetRelation(name: string): this {
+    this.$relations.delete(name)
+    return this
+  }
+
   relationLoaded(name: string): boolean {
     return this.$relations.has(name)
   }

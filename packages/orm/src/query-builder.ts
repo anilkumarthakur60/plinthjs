@@ -17,11 +17,21 @@ export type EagerConstraint = (query: QueryBuilder<Model>) => void
 /** An eager-load spec: a relation path (`'posts.comments'`) or a `{ path: constraint }` map. */
 export type EagerLoadSpec = string | Record<string, EagerConstraint>
 
+/** A relationship aggregate to load alongside the models (`withCount`/`withSum`/…). */
+interface AggregateSpec {
+  name: string
+  type: 'count' | 'sum' | 'avg' | 'min' | 'max'
+  column: string | undefined
+  alias: string
+  constrain: EagerConstraint | undefined
+}
+
 const NOARG = Symbol('noarg')
 
 export class QueryBuilder<M extends Model> {
   private readonly constraints: Constraint[] = []
   private readonly eager: EagerLoadSpec[] = []
+  private readonly aggregates: AggregateSpec[] = []
 
   constructor(
     private readonly model: ModelStatic<M>,
@@ -54,7 +64,52 @@ export class QueryBuilder<M extends Model> {
     return this
   }
 
-  /** Execute and hydrate models, applying any eager loads. */
+  /** Load a count of each relation as `${name}_count` (the Laravel `withCount`). */
+  withCount(...names: (string | Record<string, EagerConstraint>)[]): this {
+    for (const spec of names) {
+      if (typeof spec === 'string') {
+        this.pushAggregate(spec, 'count')
+      } else {
+        for (const [name, constrain] of Object.entries(spec)) {
+          this.pushAggregate(name, 'count', undefined, constrain)
+        }
+      }
+    }
+    return this
+  }
+
+  /** Load the sum of `column` over a relation as `${name}_sum_${column}` (the Laravel `withSum`). */
+  withSum(name: string, column: string, constrain?: EagerConstraint): this {
+    return this.pushAggregate(name, 'sum', column, constrain)
+  }
+
+  /** Load the average of `column` over a relation as `${name}_avg_${column}` (the Laravel `withAvg`). */
+  withAvg(name: string, column: string, constrain?: EagerConstraint): this {
+    return this.pushAggregate(name, 'avg', column, constrain)
+  }
+
+  /** Load the minimum of `column` over a relation as `${name}_min_${column}` (the Laravel `withMin`). */
+  withMin(name: string, column: string, constrain?: EagerConstraint): this {
+    return this.pushAggregate(name, 'min', column, constrain)
+  }
+
+  /** Load the maximum of `column` over a relation as `${name}_max_${column}` (the Laravel `withMax`). */
+  withMax(name: string, column: string, constrain?: EagerConstraint): this {
+    return this.pushAggregate(name, 'max', column, constrain)
+  }
+
+  private pushAggregate(
+    name: string,
+    type: AggregateSpec['type'],
+    column?: string,
+    constrain?: EagerConstraint,
+  ): this {
+    const alias = type === 'count' ? `${name}_count` : `${name}_${type}_${column ?? ''}`
+    this.aggregates.push({ name, type, column, alias, constrain })
+    return this
+  }
+
+  /** Execute and hydrate models, applying any eager loads and aggregates. */
   async get(): Promise<M[]> {
     const rows = await this.dataSource.select({
       table: this.model.table,
@@ -63,6 +118,7 @@ export class QueryBuilder<M extends Model> {
     // Hydrate (raw, exists=true) rather than mass-assign: rows from the DB bypass `fillable`.
     const models = rows.map((row) => this.model.hydrate(row))
     if (this.eager.length > 0) await eagerLoad(models, this.eager)
+    if (this.aggregates.length > 0) await this.loadAggregates(models)
     return models
   }
 
@@ -75,8 +131,50 @@ export class QueryBuilder<M extends Model> {
     if (rows.length === 0) return null
     const model = this.model.hydrate(rows[0]!)
     if (this.eager.length > 0) await eagerLoad([model], this.eager)
+    if (this.aggregates.length > 0) await this.loadAggregates([model])
     return model
   }
+
+  /**
+   * Compute each registered aggregate per model and store it under its alias. Reuses each relation's
+   * own `eagerLoad` (into a throwaway relation name) so every relation type — and any per-aggregate
+   * constraint — is honoured, then folds the loaded rows down to a number.
+   */
+  private async loadAggregates(models: M[]): Promise<void> {
+    if (models.length === 0) return
+    for (const spec of this.aggregates) {
+      const relation = resolveRelation(models[0]!, spec.name)
+      const tempName = `__mason_aggregate__${spec.alias}`
+      await relation.eagerLoad(models, tempName, [], spec.constrain)
+      for (const model of models) {
+        const loaded = model.getRelation(tempName)
+        const related =
+          loaded === null || loaded === undefined ? [] : Array.isArray(loaded) ? loaded : [loaded]
+        model.setAttribute(spec.alias, computeAggregate(spec.type, spec.column, related as Model[]))
+        model.unsetRelation(tempName)
+      }
+    }
+  }
+}
+
+/** Fold a relation's loaded rows down to a single aggregate value (`null` when undefined). */
+function computeAggregate(
+  type: AggregateSpec['type'],
+  column: string | undefined,
+  models: Model[],
+): number | null {
+  if (type === 'count') return models.length
+  if (column === undefined) return null
+  const values: number[] = []
+  for (const model of models) {
+    const value = Number(model.getAttribute(column))
+    if (!Number.isNaN(value)) values.push(value)
+  }
+  if (type === 'sum') return values.reduce((total, value) => total + value, 0)
+  if (values.length === 0) return null
+  if (type === 'avg') return values.reduce((total, value) => total + value, 0) / values.length
+  if (type === 'min') return Math.min(...values)
+  return Math.max(...values)
 }
 
 /**

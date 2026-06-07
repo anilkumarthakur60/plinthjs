@@ -9,6 +9,8 @@
  * randomness, and no I/O — so its behaviour is fully reproducible in tests.
  */
 
+import { FakeDispatcher } from './fake'
+
 /**
  * A concrete (non-wildcard) event listener. Receives the dispatched `payload` and the resolved
  * `eventName`, mirroring Laravel's `function ($payload) { ... }` listener signature (with the
@@ -42,10 +44,76 @@ export interface Subscriber {
   subscribe(dispatcher: Dispatcher): void
 }
 
-/** Internal record pairing a concrete listener with its one-shot flag. */
+/**
+ * A queued unit of work as seen by a {@link QueueSeam} — the Laravel `CallQueuedListener` envelope
+ * equivalent. The dispatcher wraps a {@link ShouldQueue} listener in one of these and pushes it onto
+ * the configured seam; calling {@link QueuedListenerJob.handle} runs the deferred listener.
+ */
+export interface QueuedListenerJob {
+  /** The event name the listener was deferred for. */
+  readonly event: string
+  /** The payload captured at push time. */
+  readonly payload: unknown
+  /** Run the deferred listener with its captured `(payload, eventName)`. */
+  handle(): unknown
+}
+
+/**
+ * The seam a dispatcher hands {@link ShouldQueue} listeners to instead of running them inline — the
+ * Laravel `Illuminate\Contracts\Queue\Queue` connection the framework dispatches queued listeners
+ * onto. Intentionally a single method so an in-memory array, the real queue, or a test spy all
+ * satisfy it. The default ({@link runInlineQueue}) runs each job immediately.
+ */
+export interface QueueSeam {
+  /** Accept a job for later (or immediate) execution. The Laravel `Queue::push` equivalent. */
+  push(job: QueuedListenerJob): void
+}
+
+/**
+ * A listener that opts in to being queued — the Laravel `ShouldQueue` marker equivalent. When such a
+ * listener is registered, the dispatcher hands it to its {@link QueueSeam} at dispatch time rather
+ * than invoking it inline. Produce one with {@link queued}, or set {@link SHOULD_QUEUE} on a function.
+ */
+export type QueuedEventListener = EventListener & { readonly [SHOULD_QUEUE]: true }
+
+/**
+ * Property key marking a listener as queueable — the Laravel `ShouldQueue` interface equivalent,
+ * expressed as a branded flag because Mason listeners are plain functions rather than classes. Set
+ * it to `true` (most simply via {@link queued}) to defer a listener onto the {@link QueueSeam}.
+ */
+export const SHOULD_QUEUE: unique symbol = Symbol('mason.events.shouldQueue')
+
+/**
+ * Mark `listener` as queued so the dispatcher defers it onto its {@link QueueSeam} instead of running
+ * it inline — the Laravel `implements ShouldQueue` equivalent for a closure listener. The returned
+ * function behaves identically when invoked; only its {@link SHOULD_QUEUE} flag differs.
+ */
+export function queued(listener: EventListener): QueuedEventListener {
+  const wrapper: EventListener = (arg1, arg2) => listener(arg1, arg2)
+  return Object.assign(wrapper, { [SHOULD_QUEUE]: true as const })
+}
+
+/** Whether `listener` is marked {@link SHOULD_QUEUE} and should be deferred onto the queue seam. */
+function shouldQueue(listener: EventListener): boolean {
+  return (listener as Partial<QueuedEventListener>)[SHOULD_QUEUE] === true
+}
+
+/**
+ * The default {@link QueueSeam}: runs every job inline the moment it is pushed, so a dispatcher with
+ * no configured queue behaves exactly as if its queued listeners were ordinary listeners. Mirrors
+ * Laravel's `sync` queue connection.
+ */
+export const runInlineQueue: QueueSeam = {
+  push(job: QueuedListenerJob): void {
+    job.handle()
+  },
+}
+
+/** Internal record pairing a concrete listener with its one-shot and queued flags. */
 interface ListenerEntry {
   readonly listener: Listener
   readonly once: boolean
+  readonly queued: boolean
 }
 
 /** Internal record pairing a wildcard pattern with its compiled matcher and listener. */
@@ -54,6 +122,7 @@ interface WildcardEntry {
   readonly matches: (eventName: string) => boolean
   readonly listener: WildcardListener
   readonly once: boolean
+  readonly queued: boolean
 }
 
 /** Returns `true` when an event name contains a `*` segment and must be treated as a pattern. */
@@ -83,6 +152,30 @@ export class Dispatcher {
 
   /** Wildcard listeners, in registration order, evaluated after concrete listeners. */
   private readonly wildcards: WildcardEntry[] = []
+
+  /** Deferred events queued by {@link push}, keyed by event name, awaiting {@link flush}. */
+  private readonly pushed = new Map<string, { event: string; payload: unknown }[]>()
+
+  /** The seam {@link ShouldQueue} listeners are handed to; defaults to running them inline. */
+  private queue: QueueSeam
+
+  /**
+   * @param queue The {@link QueueSeam} that queued listeners are dispatched onto. Defaults to
+   * {@link runInlineQueue}, which runs them immediately — so an unconfigured dispatcher treats
+   * queued listeners as ordinary inline listeners (Laravel's `sync` connection behaviour).
+   */
+  constructor(queue: QueueSeam = runInlineQueue) {
+    this.queue = queue
+  }
+
+  /**
+   * Swap the {@link QueueSeam} queued listeners are dispatched onto — the Laravel
+   * `Event::setQueueResolver` equivalent. Returns `this` for chaining.
+   */
+  setQueue(queue: QueueSeam): this {
+    this.queue = queue
+    return this
+  }
 
   /**
    * Register a `listener` for one or more events. A `*` anywhere in the event name registers a
@@ -189,19 +282,77 @@ export class Dispatcher {
     return this
   }
 
+  /**
+   * Queue an `event` to be fired later, when {@link flush} is called for it — the Laravel
+   * `Event::push($event, $payload)` equivalent. Multiple pushes of the same event name accumulate and
+   * are dispatched in push order. Pushing does not invoke any listener until {@link flush}.
+   */
+  push(event: string, payload?: unknown): this {
+    const queued = this.pushed.get(event)
+    const record = { event, payload }
+    if (queued) {
+      queued.push(record)
+    } else {
+      this.pushed.set(event, [record])
+    }
+    return this
+  }
+
+  /**
+   * Dispatch every event previously {@link push}ed under `event`, in push order, then discard them —
+   * the Laravel `Event::flush($event)` equivalent. Returns the concatenated listener results from all
+   * flushed dispatches. Flushing an event with nothing pushed is a no-op returning `[]`.
+   */
+  async flush(event: string): Promise<unknown[]> {
+    const queued = this.pushed.get(event)
+    if (queued === undefined) {
+      return []
+    }
+    this.pushed.delete(event)
+    const results: unknown[] = []
+    for (const record of queued) {
+      results.push(...(await this.dispatch(record.event, record.payload)))
+    }
+    return results
+  }
+
+  /**
+   * Forget all events queued via {@link push} (optionally only those under `event`) without
+   * dispatching them — the Laravel `Event::forgetPushed()` equivalent.
+   */
+  forgetPushed(event?: string): this {
+    if (event === undefined) {
+      this.pushed.clear()
+    } else {
+      this.pushed.delete(event)
+    }
+    return this
+  }
+
+  /**
+   * Replace dispatching with a recording {@link FakeDispatcher} for tests — the Laravel
+   * `Event::fake()` equivalent. The returned fake captures dispatched/pushed events instead of
+   * invoking listeners and exposes assertion helpers; swap it in wherever this dispatcher is used.
+   */
+  fake(): FakeDispatcher {
+    return new FakeDispatcher()
+  }
+
   /** Register a single listener, routing to the concrete or wildcard store by name shape. */
   private addListener(event: string, listener: EventListener, once: boolean): void {
+    const queued = shouldQueue(listener)
     if (isWildcard(event)) {
       this.wildcards.push({
         pattern: event,
         matches: compileWildcard(event),
         listener: listener,
         once,
+        queued,
       })
       return
     }
     const entries = this.listeners.get(event)
-    const entry: ListenerEntry = { listener: listener, once }
+    const entry: ListenerEntry = { listener: listener, once, queued }
     if (entries) {
       entries.push(entry)
     } else {
@@ -229,7 +380,13 @@ export class Dispatcher {
         this.listeners.set(event, survivors)
       }
       for (const entry of snapshot) {
-        invokers.push((name, payload) => entry.listener(payload, name))
+        invokers.push((name, payload) => {
+          if (entry.queued) {
+            this.dispatchToQueue(name, payload, () => entry.listener(payload, name))
+            return
+          }
+          return entry.listener(payload, name)
+        })
       }
     }
 
@@ -240,10 +397,27 @@ export class Dispatcher {
           const index = this.wildcards.indexOf(entry)
           if (index !== -1) this.wildcards.splice(index, 1)
         }
-        invokers.push((name, payload) => entry.listener(name, payload))
+        invokers.push((name, payload) => {
+          if (entry.queued) {
+            this.dispatchToQueue(name, payload, () => entry.listener(name, payload))
+            return
+          }
+          return entry.listener(name, payload)
+        })
       }
     }
 
     return invokers
+  }
+
+  /**
+   * Hand a {@link ShouldQueue} listener to the configured {@link QueueSeam} instead of running it
+   * inline — the Laravel "queue the listener" path. A queued listener is fire-and-forget: the
+   * invoker discards whatever the seam does and yields `undefined` to the dispatch loop, so a queued
+   * listener contributes only a `null`/`undefined` placeholder to {@link dispatch}'s results (as in
+   * Laravel) and can never return `false` to halt propagation. The default seam runs `run` at once.
+   */
+  private dispatchToQueue(event: string, payload: unknown, run: () => unknown): void {
+    this.queue.push({ event, payload, handle: run })
   }
 }

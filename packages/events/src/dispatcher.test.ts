@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
 
-import { Dispatcher } from './dispatcher'
+import { Dispatcher, queued, runInlineQueue, SHOULD_QUEUE } from './dispatcher'
+import { FakeDispatcher } from './fake'
 
-import type { Subscriber } from './dispatcher'
+import type { QueuedListenerJob, QueueSeam, Subscriber } from './dispatcher'
 
 describe('Dispatcher — listen / dispatch', () => {
   it('invokes a single listener with payload and event name', async () => {
@@ -515,5 +516,280 @@ describe('Dispatcher — subscribers', () => {
     await events.dispatch('b')
 
     expect(hits).toEqual(['a', 'b'])
+  })
+})
+
+/** A recording queue seam: captures every job instead of running it, like an array queue driver. */
+function spyQueue(): QueueSeam & { jobs: QueuedListenerJob[] } {
+  const jobs: QueuedListenerJob[] = []
+  return {
+    jobs,
+    push(job) {
+      jobs.push(job)
+    },
+  }
+}
+
+describe('Dispatcher — queued listeners', () => {
+  it('queued() tags a listener with the SHOULD_QUEUE flag', () => {
+    const listener = queued(() => {})
+    expect(listener[SHOULD_QUEUE]).toBe(true)
+  })
+
+  it('runs a queued listener inline with the default seam', async () => {
+    const events = new Dispatcher()
+    let called = 0
+    events.listen(
+      'e',
+      queued(() => void called++),
+    )
+
+    await events.dispatch('e')
+
+    expect(called).toBe(1)
+  })
+
+  it('hands a queued listener to an injected seam instead of running it inline', async () => {
+    const queue = spyQueue()
+    const events = new Dispatcher(queue)
+    let called = 0
+    events.listen(
+      'user.created',
+      queued(() => void called++),
+    )
+
+    const results = await events.dispatch('user.created', { id: 7 })
+
+    // The listener did not run inline — it was deferred onto the seam.
+    expect(called).toBe(0)
+    expect(queue.jobs).toHaveLength(1)
+    expect(queue.jobs[0]?.event).toBe('user.created')
+    expect(queue.jobs[0]?.payload).toEqual({ id: 7 })
+    // A queued listener contributes only an `undefined` placeholder (Laravel pushes a `null`
+    // response for queued listeners) and never halts propagation.
+    expect(results).toEqual([undefined])
+
+    // Running the captured job invokes the deferred listener.
+    queue.jobs[0]?.handle()
+    expect(called).toBe(1)
+  })
+
+  it('passes (payload, eventName) when the queued job runs a concrete listener', async () => {
+    const queue = spyQueue()
+    const events = new Dispatcher(queue)
+    let seen: [unknown, unknown] | undefined
+    events.listen(
+      'order.shipped',
+      queued((payload, name) => {
+        seen = [payload, name]
+      }),
+    )
+
+    await events.dispatch('order.shipped', 42)
+    queue.jobs[0]?.handle()
+
+    expect(seen).toEqual([42, 'order.shipped'])
+  })
+
+  it('queues a matching wildcard listener with (eventName, payload) order', async () => {
+    const queue = spyQueue()
+    const events = new Dispatcher(queue)
+    let seen: [unknown, unknown] | undefined
+    events.listen(
+      'cache.*',
+      queued((name, payload) => {
+        seen = [name, payload]
+      }),
+    )
+
+    await events.dispatch('cache.cleared', { tag: 'users' })
+
+    expect(queue.jobs).toHaveLength(1)
+    queue.jobs[0]?.handle()
+    expect(seen).toEqual(['cache.cleared', { tag: 'users' }])
+  })
+
+  it('runs inline listeners but defers queued ones in the same dispatch', async () => {
+    const queue = spyQueue()
+    const events = new Dispatcher(queue)
+    const order: string[] = []
+    events.listen('e', () => void order.push('inline'))
+    events.listen(
+      'e',
+      queued(() => void order.push('queued')),
+    )
+
+    await events.dispatch('e')
+
+    expect(order).toEqual(['inline'])
+    expect(queue.jobs).toHaveLength(1)
+    queue.jobs[0]?.handle()
+    expect(order).toEqual(['inline', 'queued'])
+  })
+
+  it('a queued listener cannot halt propagation by returning false', async () => {
+    const queue = spyQueue()
+    const events = new Dispatcher(queue)
+    let ran = false
+    events.listen(
+      'e',
+      queued(() => false),
+    )
+    events.listen('e', () => void (ran = true))
+
+    await events.dispatch('e')
+
+    expect(ran).toBe(true)
+  })
+
+  it('setQueue swaps the seam used for subsequent dispatches', async () => {
+    const events = new Dispatcher()
+    const queue = spyQueue()
+    let inline = 0
+    events.listen(
+      'e',
+      queued(() => void inline++),
+    )
+
+    // Default seam runs inline.
+    await events.dispatch('e')
+    expect(inline).toBe(1)
+
+    events.setQueue(queue)
+    await events.dispatch('e')
+    expect(inline).toBe(1)
+    expect(queue.jobs).toHaveLength(1)
+  })
+
+  it('runInlineQueue runs a pushed job immediately', () => {
+    let ran = false
+    runInlineQueue.push({ event: 'e', payload: undefined, handle: () => void (ran = true) })
+    expect(ran).toBe(true)
+  })
+
+  it('respects once together with queued', async () => {
+    const queue = spyQueue()
+    const events = new Dispatcher(queue)
+    events.once(
+      'boot',
+      queued(() => {}),
+    )
+
+    await events.dispatch('boot')
+    await events.dispatch('boot')
+
+    expect(queue.jobs).toHaveLength(1)
+  })
+})
+
+describe('Dispatcher — deferred push / flush', () => {
+  it('does not dispatch a pushed event until flush', async () => {
+    const events = new Dispatcher()
+    const hits: unknown[] = []
+    events.listen('user.created', (payload) => void hits.push(payload))
+
+    events.push('user.created', { id: 1 })
+    expect(hits).toEqual([])
+
+    await events.flush('user.created')
+    expect(hits).toEqual([{ id: 1 }])
+  })
+
+  it('flushes multiple pushes of the same event in push order', async () => {
+    const events = new Dispatcher()
+    const hits: unknown[] = []
+    events.listen('e', (payload) => void hits.push(payload))
+
+    events.push('e', 1).push('e', 2).push('e', 3)
+    await events.flush('e')
+
+    expect(hits).toEqual([1, 2, 3])
+  })
+
+  it('flush returns the concatenated listener results', async () => {
+    const events = new Dispatcher()
+    events.listen('e', (payload) => payload)
+
+    events.push('e', 'a').push('e', 'b')
+
+    expect(await events.flush('e')).toEqual(['a', 'b'])
+  })
+
+  it('discards pushed events after flushing so a second flush is a no-op', async () => {
+    const events = new Dispatcher()
+    const hits: unknown[] = []
+    events.listen('e', (payload) => void hits.push(payload))
+
+    events.push('e', 1)
+    await events.flush('e')
+    await events.flush('e')
+
+    expect(hits).toEqual([1])
+  })
+
+  it('flush of an event with nothing pushed resolves to []', async () => {
+    const events = new Dispatcher()
+    expect(await events.flush('nothing')).toEqual([])
+  })
+
+  it('keeps pushed events for different names independent', async () => {
+    const events = new Dispatcher()
+    const hits: string[] = []
+    events.listen('a', () => void hits.push('a'))
+    events.listen('b', () => void hits.push('b'))
+
+    events.push('a').push('b')
+    await events.flush('a')
+
+    expect(hits).toEqual(['a'])
+  })
+
+  it('forgetPushed(event) drops only that event without dispatching it', async () => {
+    const events = new Dispatcher()
+    const hits: string[] = []
+    events.listen('a', () => void hits.push('a'))
+    events.listen('b', () => void hits.push('b'))
+
+    events.push('a').push('b')
+    events.forgetPushed('a')
+
+    expect(await events.flush('a')).toEqual([])
+    await events.flush('b')
+    expect(hits).toEqual(['b'])
+  })
+
+  it('forgetPushed() drops every pushed event', async () => {
+    const events = new Dispatcher()
+    const hits: string[] = []
+    events.listen('a', () => void hits.push('a'))
+
+    events.push('a').push('a')
+    events.forgetPushed()
+
+    expect(await events.flush('a')).toEqual([])
+    expect(hits).toEqual([])
+  })
+
+  it('push returns this for chaining', () => {
+    const events = new Dispatcher()
+    expect(events.push('e')).toBe(events)
+  })
+
+  it('a pushed event with no payload flushes an undefined payload', async () => {
+    const events = new Dispatcher()
+    let received: unknown = 'untouched'
+    events.listen('ping', (payload) => void (received = payload))
+
+    events.push('ping')
+    await events.flush('ping')
+
+    expect(received).toBeUndefined()
+  })
+})
+
+describe('Dispatcher — fake()', () => {
+  it('returns a FakeDispatcher', () => {
+    const events = new Dispatcher()
+    expect(events.fake()).toBeInstanceOf(FakeDispatcher)
   })
 })

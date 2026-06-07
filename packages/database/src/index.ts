@@ -29,6 +29,9 @@ export {
 } from './manager'
 export { Migration, type MigrationEntry, Migrator } from './migrations'
 export {
+  Cursor,
+  CursorPaginator,
+  type CursorPaginatorJson,
   LengthAwarePaginator,
   type LengthAwarePaginatorJson,
   Paginator,
@@ -37,6 +40,7 @@ export {
   simplePaginate,
 } from './paginator'
 export { QueryBuilder, type QueryExecutor, type WhereCallback } from './query-builder'
+export { Seeder, type SeederClass, type SeederRef, runSeeder } from './seeder'
 export {
   Blueprint,
   ColumnDefinition,
@@ -56,8 +60,10 @@ export {
   type Direction,
   emptySpec,
   type JoinClause,
+  type Lock,
   type Operator,
   type OrderClause,
   type QuerySpec,
+  type UnionClause,
   type WhereClause,
 } from './types'

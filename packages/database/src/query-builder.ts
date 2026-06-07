@@ -4,6 +4,7 @@
  * {@link Grammar}, and executes through the {@link Connection}.
  */
 
+import { Cursor, CursorPaginator } from './paginator'
 import { emptySpec } from './types'
 
 import type { Binding, Row } from './driver'
@@ -19,6 +20,12 @@ export interface QueryExecutor {
     bindings: readonly Binding[],
   ): Promise<{ changes: number; lastInsertId: number | bigint }>
   compileInsert(table: string, rows: Row[]): CompiledQuery
+  compileUpsert(
+    table: string,
+    rows: Row[],
+    uniqueBy: readonly string[],
+    update?: readonly string[],
+  ): CompiledQuery
   compileUpdate(spec: QuerySpec, values: Row): CompiledQuery
   compileDelete(spec: QuerySpec): CompiledQuery
 }
@@ -198,6 +205,33 @@ export class QueryBuilder {
     return this.offset((page - 1) * perPage).limit(perPage)
   }
 
+  // --- Unions --------------------------------------------------------------
+
+  /** Append a `union` of another query — the Laravel `Builder::union` equivalent. */
+  union(other: QueryBuilder, all = false): this {
+    this.spec.unions.push({ spec: other.spec, all })
+    return this
+  }
+
+  /** Append a `union all` of another query — the Laravel `Builder::unionAll` equivalent. */
+  unionAll(other: QueryBuilder): this {
+    return this.union(other, true)
+  }
+
+  // --- Locking -------------------------------------------------------------
+
+  /** Lock the selected rows for update (`for update`) — the `Builder::lockForUpdate` equivalent. */
+  lockForUpdate(): this {
+    this.spec.lock = 'update'
+    return this
+  }
+
+  /** Take a shared lock on the selected rows (`for share`) — the `Builder::sharedLock` equivalent. */
+  sharedLock(): this {
+    this.spec.lock = 'shared'
+    return this
+  }
+
   // --- Terminal: reads -----------------------------------------------------
 
   toSql(): CompiledQuery {
@@ -226,6 +260,58 @@ export class QueryBuilder {
   async pluck<T = unknown>(column: string): Promise<T[]> {
     const rows = await this.clone().select(column).get()
     return rows.map((row) => row[column] as T)
+  }
+
+  /**
+   * Paginate using a stable, position-based cursor — the `Builder::cursorPaginate` equivalent.
+   * Requires at least one `orderBy`; the cursor encodes the ordering-column values of the boundary
+   * row. Fetches `perPage + 1` rows to detect a following page without a `count()`.
+   *
+   * @throws when the query has no column-based ordering to anchor the cursor.
+   */
+  async cursorPaginate(
+    perPage = 15,
+    cursor?: Cursor | string | null,
+  ): Promise<CursorPaginator<Row>> {
+    const orders = this.cursorOrders()
+    const active = typeof cursor === 'string' ? Cursor.fromEncoded(cursor) : (cursor ?? null)
+
+    const query = this.clone()
+    // Paging backward reverses the ordering so we can fetch the rows *before* the cursor, then the
+    // page is flipped back to the natural order below.
+    const reversed = active !== null && !active.pointsToNext()
+    if (reversed) query.reverseOrders()
+    if (active !== null) applyCursorWheres(query, orders, active, reversed)
+
+    const rows = await query.limit(perPage + 1).get()
+    const hasMore = rows.length > perPage
+    let items = hasMore ? rows.slice(0, perPage) : rows
+    // Backward paging fetched rows in reverse order; flip them back to the natural order.
+    if (reversed) items = Array.from(items, (_, i) => items.at(-1 - i)!)
+
+    return buildCursorPaginator(items, perPage, orders, active, reversed, hasMore)
+  }
+
+  /** The column-based orderings that anchor a cursor; throws when there are none. */
+  private cursorOrders(): { column: string; direction: Direction }[] {
+    const orders = this.spec.orders.flatMap((order) =>
+      order.type === 'basic' && typeof order.column === 'string'
+        ? [{ column: order.column, direction: order.direction }]
+        : [],
+    )
+    if (orders.length === 0) {
+      throw new Error('cursorPaginate requires at least one column-based orderBy clause.')
+    }
+    return orders
+  }
+
+  /** Flip every order direction in place — used to fetch the page preceding a backward cursor. */
+  private reverseOrders(): void {
+    this.spec.orders = this.spec.orders.map((order) =>
+      order.type === 'basic'
+        ? { ...order, direction: order.direction === 'asc' ? 'desc' : 'asc' }
+        : order,
+    )
   }
 
   async exists(): Promise<boolean> {
@@ -276,6 +362,24 @@ export class QueryBuilder {
     return result.lastInsertId
   }
 
+  /**
+   * Insert rows, updating existing ones on a unique-constraint conflict — the `Builder::upsert`
+   * equivalent. `uniqueBy` names the column(s) that determine a conflict; `update` (when omitted)
+   * defaults to every inserted column not in `uniqueBy`. Returns the number of affected rows.
+   */
+  async upsert(
+    values: Row | Row[],
+    uniqueBy: string | readonly string[],
+    update?: readonly string[],
+  ): Promise<number> {
+    const rows = Array.isArray(values) ? values : [values]
+    if (rows.length === 0) return 0
+    const columns = typeof uniqueBy === 'string' ? [uniqueBy] : uniqueBy
+    const { sql, bindings } = this.executor.compileUpsert(this.spec.table, rows, columns, update)
+    const result = await this.executor.statement(sql, bindings)
+    return result.changes
+  }
+
   async update(values: Row): Promise<number> {
     const { sql, bindings } = this.executor.compileUpdate(this.spec, values)
     const result = await this.executor.statement(sql, bindings)
@@ -303,6 +407,8 @@ export class QueryBuilder {
     copy.spec.limit = this.spec.limit
     copy.spec.offset = this.spec.offset
     copy.spec.aggregate = this.spec.aggregate
+    copy.spec.unions = [...this.spec.unions]
+    copy.spec.lock = this.spec.lock
     return copy
   }
 }
@@ -316,4 +422,64 @@ function normalizeOperator(
     return ['=', operator ?? null]
   }
   return [operator as Operator, value]
+}
+
+interface CursorOrder {
+  column: string
+  direction: Direction
+}
+
+/**
+ * Constrain `query` to the rows strictly beyond `cursor` in the ordering — the lexicographic
+ * `(c1 op v1) or (c1 = v1 and c2 op v2) or ...` predicate Laravel's `Builder::ensureOrderForCursor`
+ * + cursor where-clauses produce. `op` is `>` for an effectively-ascending column, `<` otherwise.
+ */
+function applyCursorWheres(
+  query: QueryBuilder,
+  orders: CursorOrder[],
+  cursor: Cursor,
+  reversed: boolean,
+): void {
+  query.where((outer) => {
+    for (const [depth, order] of orders.entries()) {
+      const ascending = (order.direction === 'asc') !== reversed
+      outer.orWhere((group) => {
+        // Tie every earlier ordering column to its cursor value, then compare the current one.
+        for (const earlier of orders.slice(0, depth)) {
+          group.where(earlier.column, '=', cursor.parameter(earlier.column))
+        }
+        group.where(order.column, ascending ? '>' : '<', cursor.parameter(order.column))
+      })
+    }
+  })
+}
+
+/** Assemble a {@link CursorPaginator} and its next/previous {@link Cursor}s from a fetched page. */
+function buildCursorPaginator(
+  items: Row[],
+  perPage: number,
+  orders: CursorOrder[],
+  active: Cursor | null,
+  reversed: boolean,
+  hasMore: boolean,
+): CursorPaginator<Row> {
+  const first = items[0]
+  const last = items.at(-1)
+  const cursorFor = (row: Row | undefined, pointsToNext: boolean): Cursor | null => {
+    if (row === undefined) return null
+    const parameters: Record<string, Binding> = {}
+    for (const order of orders) parameters[order.column] = row[order.column] as Binding
+    return new Cursor(parameters, pointsToNext)
+  }
+
+  // When paging backward there is always a next page (the one we came from); when paging forward a
+  // next page exists only if the extra row was fetched. The reverse holds for the previous cursor.
+  const hasNext = reversed ? true : hasMore
+  const hasPrevious = reversed ? hasMore : active !== null
+  return new CursorPaginator(
+    items,
+    perPage,
+    hasNext ? cursorFor(last, true) : null,
+    hasPrevious ? cursorFor(first, false) : null,
+  )
 }

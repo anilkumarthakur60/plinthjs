@@ -7,7 +7,7 @@
  * equivalents, executing a {@link QueryBuilder} into the matching paginator.
  */
 
-import type { Row } from './driver'
+import type { Binding, Row } from './driver'
 import type { QueryBuilder } from './query-builder'
 
 /**
@@ -165,6 +165,132 @@ export class Paginator<T> {
       data: this.itemsForPage,
       per_page: this.perPageCount,
       current_page: this.page,
+    }
+  }
+}
+
+/**
+ * `Cursor` — an opaque, position-based pagination pointer (the
+ * `Illuminate\Pagination\Cursor` equivalent). It carries the ordering-column values of a boundary
+ * row plus a direction flag, and serialises to/from a URL-safe base64 string so it can travel in a
+ * query parameter without exposing offsets.
+ */
+export class Cursor {
+  /**
+   * @param parameters         The ordering-column values of the boundary row, keyed by column.
+   * @param pointsToNextItems  `true` when paging forward (the cursor sits after the last row of
+   *                           the previous page), `false` when paging backward.
+   */
+  constructor(
+    private readonly parameters: Readonly<Record<string, Binding>>,
+    private readonly pointsToNextItems = true,
+  ) {}
+
+  /** The stored value for an ordering column, or `null` when absent. */
+  parameter(name: string): Binding {
+    return Object.prototype.hasOwnProperty.call(this.parameters, name)
+      ? (this.parameters[name] ?? null)
+      : null
+  }
+
+  /** Whether this cursor points at the items following the previous page (forward paging). */
+  pointsToNext(): boolean {
+    return this.pointsToNextItems
+  }
+
+  /** Encode to a URL-safe base64 string — the `Cursor::encode` equivalent. */
+  encode(): string {
+    const payload = { ...this.parameters, _pointsToNextItems: this.pointsToNextItems }
+    return Buffer.from(JSON.stringify(payload), 'utf8')
+      .toString('base64')
+      .replaceAll('+', '-')
+      .replaceAll('/', '_')
+      .replace(/=+$/, '')
+  }
+
+  /** Decode a cursor produced by {@link Cursor.encode}, or `null` when the string is invalid. */
+  static fromEncoded(encoded: string): Cursor | null {
+    try {
+      const base64 = encoded.replaceAll('-', '+').replaceAll('_', '/')
+      const json = Buffer.from(base64, 'base64').toString('utf8')
+      const parsed: unknown = JSON.parse(json)
+      if (typeof parsed !== 'object' || parsed === null) return null
+      const record = parsed as Record<string, Binding>
+      const pointsToNextItems = record['_pointsToNextItems'] !== false
+      const parameters: Record<string, Binding> = {}
+      for (const [key, value] of Object.entries(record)) {
+        if (key !== '_pointsToNextItems') parameters[key] = value
+      }
+      return new Cursor(parameters, pointsToNextItems)
+    } catch {
+      return null
+    }
+  }
+}
+
+/**
+ * The serialized JSON shape of a {@link CursorPaginator}, matching Laravel's
+ * `CursorPaginator::toArray()` — it carries opaque next/previous cursor strings rather than page
+ * numbers, and (like the simple paginator) never counts the full result set.
+ */
+export interface CursorPaginatorJson<T> {
+  data: T[]
+  per_page: number
+  next_cursor: string | null
+  prev_cursor: string | null
+}
+
+/**
+ * `CursorPaginator` — the `Illuminate\Pagination\CursorPaginator` equivalent. Holds the current
+ * page's items and the cursors used to fetch the next/previous page. Cursor pagination is stable
+ * under inserts/deletes and avoids large `offset`s, at the cost of random page access.
+ */
+export class CursorPaginator<T> {
+  /**
+   * @param itemsForPage   The records belonging to the current page.
+   * @param perPageCount   How many records make up a single page.
+   * @param nextCursorRef  The cursor that fetches the next page, or `null` when none follows.
+   * @param prevCursorRef  The cursor that fetches the previous page, or `null` when on page one.
+   */
+  constructor(
+    private readonly itemsForPage: T[],
+    private readonly perPageCount: number,
+    private readonly nextCursorRef: Cursor | null,
+    private readonly prevCursorRef: Cursor | null,
+  ) {}
+
+  /** The records on the current page (the `items()` accessor). */
+  items(): T[] {
+    return this.itemsForPage
+  }
+
+  /** The configured page size. */
+  perPage(): number {
+    return this.perPageCount
+  }
+
+  /** The cursor for the next page, or `null` when no further page exists. */
+  nextCursor(): Cursor | null {
+    return this.nextCursorRef
+  }
+
+  /** The cursor for the previous page, or `null` when on the first page. */
+  previousCursor(): Cursor | null {
+    return this.prevCursorRef
+  }
+
+  /** Whether there is at least one more page after the current one. */
+  hasMorePages(): boolean {
+    return this.nextCursorRef !== null
+  }
+
+  /** Serialize to Laravel's cursor-paginator shape (opaque cursor strings, no totals). */
+  toJSON(): CursorPaginatorJson<T> {
+    return {
+      data: this.itemsForPage,
+      per_page: this.perPageCount,
+      next_cursor: this.nextCursorRef?.encode() ?? null,
+      prev_cursor: this.prevCursorRef?.encode() ?? null,
     }
   }
 }

@@ -44,6 +44,15 @@ export class Connection implements QueryExecutor {
     return this.grammar.compileInsert(table, rows)
   }
 
+  compileUpsert(
+    table: string,
+    rows: Row[],
+    uniqueBy: readonly string[],
+    update?: readonly string[],
+  ): CompiledQuery {
+    return this.grammar.compileUpsert(table, rows, uniqueBy, update)
+  }
+
   compileUpdate(spec: QuerySpec, values: Row): CompiledQuery {
     return this.grammar.compileUpdate(spec, values)
   }

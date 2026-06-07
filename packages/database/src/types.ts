@@ -38,6 +38,15 @@ export interface Aggregate {
   column: Column
 }
 
+/** A pessimistic row-lock requested on a `select` — the `lockForUpdate`/`sharedLock` flag. */
+export type Lock = 'update' | 'shared'
+
+/** A `union` / `unionAll` of another query, appended after the base select. */
+export interface UnionClause {
+  spec: QuerySpec
+  all: boolean
+}
+
 export interface QuerySpec {
   table: string
   columns: Column[]
@@ -50,6 +59,8 @@ export interface QuerySpec {
   limit: number | null
   offset: number | null
   aggregate: Aggregate | null
+  unions: UnionClause[]
+  lock: Lock | null
 }
 
 export function emptySpec(table: string): QuerySpec {
@@ -65,5 +76,7 @@ export function emptySpec(table: string): QuerySpec {
     limit: null,
     offset: null,
     aggregate: null,
+    unions: [],
+    lock: null,
   }
 }

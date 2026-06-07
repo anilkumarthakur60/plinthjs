@@ -5,7 +5,9 @@
  * running each command through a middleware {@link Middleware} pipeline (reusing the
  * `Pipeline`-around-destination shape from @mason/support) before the handler runs. Supports the
  * {@link SelfHandling} convention (a command's own `handle()` runs when nothing is registered),
- * synchronous dispatch, and a queued stub that records commands for a future queue worker.
+ * per-command {@link HasMiddleware} pipes, synchronous dispatch, command chaining via
+ * {@link PendingChain}, and an injectable {@link CommandQueue} seam. {@link FakeBus} records
+ * dispatched commands for assertions in tests.
  */
 
 import { Bus } from './bus'
@@ -18,4 +20,14 @@ export function bus(): Bus {
   return new Bus()
 }
 
-export { Bus, type CommandClass, type Handler, type Middleware, type SelfHandling } from './bus'
+export {
+  Bus,
+  type CommandClass,
+  type CommandQueue,
+  type Handler,
+  type HasMiddleware,
+  type Middleware,
+  type SelfHandling,
+} from './bus'
+export { type ChainCatchCallback, type ChainDispatcher, PendingChain } from './chain'
+export { type CommandPredicate, fake, FakeBus } from './fake'

@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { Bus } from './bus'
 
-import type { Middleware, SelfHandling } from './bus'
+import type { CommandQueue, HasMiddleware, Middleware, SelfHandling } from './bus'
 
 class CreateUser {
   constructor(public readonly name: string) {}
@@ -348,5 +348,166 @@ describe('Bus.dispatchToQueue', () => {
   it('does not require a registered handler to queue', async () => {
     const bus = new Bus()
     await expect(bus.dispatchToQueue(new CreateUser('ada'))).resolves.toBeUndefined()
+  })
+})
+
+describe('Bus.dispatchNow', () => {
+  it('runs the handler inline and resolves with its result, like dispatch', async () => {
+    const bus = new Bus()
+    bus.register(CreateUser, (c) => `now:${c.name}`)
+    expect(await bus.dispatchNow(new CreateUser('ada'))).toBe('now:ada')
+  })
+
+  it('runs middleware and self-handling commands like dispatch', async () => {
+    class Ping {
+      handle() {
+        return 1
+      }
+    }
+    const bus = new Bus()
+    bus.pipeThrough([async (command, next) => ((await next(command)) as number) + 1])
+    expect(await bus.dispatchNow(new Ping())).toBe(2)
+  })
+
+  it('throws for an unregistered, non-self-handling command', async () => {
+    const bus = new Bus()
+    await expect(bus.dispatchNow(new DeleteUser(1))).rejects.toThrow(/No handler registered/)
+  })
+})
+
+describe('Bus injectable queue seam', () => {
+  it('pushes onto an injected queue instead of the public queued array', async () => {
+    const pushed: object[] = []
+    const queue: CommandQueue = { push: (command) => void pushed.push(command) }
+    const bus = new Bus({ queue })
+    const command = new CreateUser('ada')
+    await bus.dispatchToQueue(command)
+    expect(pushed).toEqual([command])
+    expect(bus.queued).toEqual([])
+  })
+
+  it('awaits an async queue push', async () => {
+    const pushed: object[] = []
+    const queue: CommandQueue = {
+      async push(command) {
+        await Promise.resolve()
+        pushed.push(command)
+      },
+    }
+    const bus = new Bus({ queue })
+    await bus.dispatchToQueue(new CreateUser('ada'))
+    expect(pushed).toHaveLength(1)
+  })
+
+  it('useQueue swaps the seam and returns the bus for chaining', async () => {
+    const pushed: object[] = []
+    const bus = new Bus()
+    expect(bus.useQueue({ push: (command) => void pushed.push(command) })).toBe(bus)
+    const command = new DeleteUser(7)
+    await bus.dispatchToQueue(command)
+    expect(pushed).toEqual([command])
+    expect(bus.queued).toEqual([])
+  })
+
+  it('falls back to the public queued array when no queue is injected', async () => {
+    const bus = new Bus()
+    const command = new CreateUser('ada')
+    await bus.dispatchToQueue(command)
+    expect(bus.queued).toEqual([command])
+  })
+})
+
+describe('Bus per-command middleware', () => {
+  class Tracked implements HasMiddleware {
+    constructor(public readonly log: string[]) {}
+    middleware(): Middleware[] {
+      return [
+        (command, next) => {
+          this.log.push('command-mw')
+          return next(command)
+        },
+      ]
+    }
+  }
+
+  it("runs a command's own middleware() inside the bus-wide middleware", async () => {
+    const log: string[] = []
+    const bus = new Bus()
+    bus.register(Tracked, () => {
+      log.push('handler')
+      return 'ok'
+    })
+    bus.pipeThrough([
+      (command, next) => {
+        log.push('bus-mw')
+        return next(command)
+      },
+    ])
+    expect(await bus.dispatch(new Tracked(log))).toBe('ok')
+    // Bus middleware is outermost; the command's own middleware wraps closest to the handler.
+    expect(log).toEqual(['bus-mw', 'command-mw', 'handler'])
+  })
+
+  it('applies command middleware even when no bus middleware is set', async () => {
+    const log: string[] = []
+    const bus = new Bus()
+    bus.register(Tracked, () => 'ok')
+    await bus.dispatch(new Tracked(log))
+    expect(log).toEqual(['command-mw'])
+  })
+
+  it('honours command middleware under dispatchSync', () => {
+    const log: string[] = []
+    const bus = new Bus()
+    bus.register(Tracked, () => 'sync')
+    expect(bus.dispatchSync(new Tracked(log))).toBe('sync')
+    expect(log).toEqual(['command-mw'])
+  })
+
+  it('lets command middleware short-circuit the handler', async () => {
+    class Short implements HasMiddleware {
+      middleware(): Middleware[] {
+        return [() => 'short']
+      }
+    }
+    const bus = new Bus()
+    const handler = vi.fn(() => 'handler')
+    bus.register(Short, handler)
+    expect(await bus.dispatch(new Short())).toBe('short')
+    expect(handler).not.toHaveBeenCalled()
+  })
+})
+
+describe('Bus.chain', () => {
+  it('runs commands in order through the bus and resolves with their results', async () => {
+    const order: string[] = []
+    const bus = new Bus()
+    bus.register(CreateUser, (c) => {
+      order.push(`create:${c.name}`)
+      return c.name
+    })
+    bus.register(DeleteUser, (c) => {
+      order.push(`delete:${c.id}`)
+      return c.id
+    })
+    const results = await bus.chain([new CreateUser('ada'), new DeleteUser(9)]).dispatch()
+    expect(order).toEqual(['create:ada', 'delete:9'])
+    expect(results).toEqual(['ada', 9])
+  })
+
+  it('stops at the first throw and does not run later commands', async () => {
+    const ran: string[] = []
+    const bus = new Bus()
+    bus.register(CreateUser, () => {
+      ran.push('create')
+      throw new Error('boom')
+    })
+    bus.register(DeleteUser, () => {
+      ran.push('delete')
+    })
+    await expect(bus.chain([new CreateUser('ada'), new DeleteUser(1)]).dispatch()).rejects.toThrow(
+      'boom',
+    )
+    expect(ran).toEqual(['create'])
   })
 })

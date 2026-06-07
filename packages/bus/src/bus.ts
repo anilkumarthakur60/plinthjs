@@ -6,10 +6,15 @@
  * the handler by `command.constructor`, runs the command through a middleware {@link Pipeline}, and
  * finally invokes the handler, returning its result.
  *
- * Two conveniences mirror Laravel: a {@link SelfHandling} command carries its own `handle()` so it
- * needs no registration, and {@link Bus.dispatchToQueue} records the command for a (future) queue
- * worker instead of running it inline.
+ * Several conveniences mirror Laravel: a {@link SelfHandling} command carries its own `handle()` so
+ * it needs no registration; a command exposing {@link HasMiddleware} contributes its own pipes that
+ * run inside the bus's; {@link Bus.dispatchNow}/{@link Bus.dispatchSync} run the handler inline; and
+ * {@link Bus.dispatchToQueue} hands the command to an injectable {@link CommandQueue} seam (by
+ * default recording it onto {@link Bus.queued}) instead of running it now. Order an ordered set of
+ * commands with {@link Bus.chain}.
  */
+
+import { PendingChain } from './chain'
 
 /**
  * A command class — anything `new`-able. The class object is the key handlers are registered under,
@@ -41,8 +46,29 @@ export interface SelfHandling {
   handle(): unknown
 }
 
-/** A command instance that may optionally self-handle. */
-type MaybeSelfHandling = object & { handle?: () => unknown }
+/**
+ * A command that contributes its own middleware — the Laravel `Illuminate\Bus\Queueable` /
+ * `$command->middleware()` convention. Its pipes run *inside* the bus-wide ones (closest to the
+ * handler), matching Laravel's `array_merge($this->pipes, $command->middleware)`. A structural
+ * check, not a base class.
+ */
+export interface HasMiddleware {
+  /** Return the command-specific middleware to wrap this command's handling. */
+  middleware(): Middleware[]
+}
+
+/**
+ * The queue seam {@link Bus.dispatchToQueue} pushes onto — the `Illuminate\Contracts\Queue\Queue`
+ * `push` surface, narrowed to what the bus needs. Inject any `{ push(command) }` (e.g. a real
+ * `@mason/queue` driver); the default seam records onto {@link Bus.queued}.
+ */
+export interface CommandQueue {
+  /** Accept a command for later processing. May resolve asynchronously. */
+  push(command: object): void | Promise<void>
+}
+
+/** A command instance that may optionally self-handle and/or contribute middleware. */
+type MaybeHandled = object & { handle?: () => unknown; middleware?: () => Middleware[] }
 
 /**
  * `Bus` — dispatches commands to their handlers through a middleware pipeline.
@@ -55,10 +81,22 @@ export class Bus {
   private middleware: Middleware[] = []
 
   /**
-   * Commands pushed by {@link Bus.dispatchToQueue} instead of being run inline. A public stand-in
-   * for real queue integration; a worker (or a test) can drain it later.
+   * Commands pushed by {@link Bus.dispatchToQueue} when no custom {@link CommandQueue} is injected.
+   * A public stand-in for real queue integration; a worker (or a test) can drain it later.
    */
   readonly queued: object[] = []
+
+  /** The queue seam {@link Bus.dispatchToQueue} hands commands to — defaults to {@link Bus.queued}. */
+  private queue: CommandQueue
+
+  /**
+   * @param options.queue The {@link CommandQueue} seam {@link Bus.dispatchToQueue} pushes onto.
+   *                       Defaults to one recording onto {@link Bus.queued}, so dispatch-to-queue
+   *                       stays inspectable without wiring a real driver.
+   */
+  constructor(options: { queue?: CommandQueue } = {}) {
+    this.queue = options.queue ?? { push: (command) => void this.queued.push(command) }
+  }
 
   /**
    * Register the `handler` that runs instances of `command`. The `Bus::map([Command => Handler])`
@@ -98,22 +136,32 @@ export class Bus {
 
   /**
    * Dispatch `command` to its handler, running it through the middleware pipeline first, and resolve
-   * with the handler's result. The `Bus::dispatch` equivalent.
+   * with the handler's result. The `Bus::dispatch`/`dispatchNow` equivalent.
    *
    * Resolution order: a registered handler wins; otherwise a {@link SelfHandling} command's own
-   * `handle()` runs; otherwise this throws.
+   * `handle()` runs; otherwise this throws. The pipeline is the bus-wide middleware wrapped around
+   * any the command itself contributes via {@link HasMiddleware}.
    */
   async dispatch<R = unknown>(command: object): Promise<R> {
     // Compose the middleware around the handler, innermost (the handler) first. Each layer can call
     // `next(command)` to continue — returning the inner result — or return a value to short-circuit.
     // This is the `Pipeline`-around-destination shape from @mason/support, specialised so the value
     // flowing back out is the *result* (which need not be the command) rather than the passable.
-    const run = this.middleware.reduceRight<(c: object) => Promise<unknown>>(
+    const run = this.pipesFor(command).reduceRight<(c: object) => Promise<unknown>>(
       (next, m) => async (c: object) => m(c, next),
       async (c: object) => this.callHandler(c),
     )
     const result = await run(command)
     return result as R
+  }
+
+  /**
+   * Dispatch `command` to its handler inline, awaiting the result — the `Bus::dispatchNow`
+   * equivalent and an alias of {@link Bus.dispatch}. Provided so call sites reading like Laravel's
+   * `dispatch_now()` stay literal.
+   */
+  dispatchNow<R = unknown>(command: object): Promise<R> {
+    return this.dispatch<R>(command)
   }
 
   /**
@@ -126,7 +174,7 @@ export class Bus {
     // Same composition as dispatch, but `next` hands back the raw (synchronous) value. We cast it to
     // the Promise-typed continuation so the shared Middleware type still applies, then assert the
     // final result is not a Promise — i.e. no step actually did async work.
-    const run = this.middleware.reduceRight<(c: object) => unknown>(
+    const run = this.pipesFor(command).reduceRight<(c: object) => unknown>(
       (next, m) => (c: object) => m(c, next as (c: object) => Promise<unknown>),
       (c: object) => this.callHandler(c),
     )
@@ -134,11 +182,37 @@ export class Bus {
   }
 
   /**
-   * Record `command` onto {@link Bus.queued} for later processing instead of running it now — the
-   * `Bus::dispatchToQueue` / queued-job equivalent. Resolves immediately; no handler runs here.
+   * Hand `command` to the {@link CommandQueue} seam for later processing instead of running it now —
+   * the `Bus::dispatchToQueue` / queued-job equivalent. With the default seam this records onto
+   * {@link Bus.queued}; with an injected queue it pushes there. No handler runs here.
    */
   async dispatchToQueue(command: object): Promise<void> {
-    this.queued.push(command)
+    await this.queue.push(command)
+  }
+
+  /**
+   * Swap the {@link CommandQueue} seam {@link Bus.dispatchToQueue} pushes onto — the equivalent of
+   * rebinding the queue connection in the container. Chainable.
+   */
+  useQueue(queue: CommandQueue): this {
+    this.queue = queue
+    return this
+  }
+
+  /**
+   * Begin a command chain — the `Bus::chain([...])` equivalent. The returned {@link PendingChain}
+   * runs each command through this bus in order when `.dispatch()` is called, stopping at the first
+   * throw.
+   */
+  chain(commands: readonly object[]): PendingChain {
+    return new PendingChain(this, commands)
+  }
+
+  /** The middleware to wrap `command` with: the bus-wide pipes followed by the command's own. */
+  private pipesFor(command: object): Middleware[] {
+    const own = (command as MaybeHandled).middleware
+    if (typeof own !== 'function') return this.middleware
+    return [...this.middleware, ...own.call(command)]
   }
 
   /**
@@ -149,7 +223,7 @@ export class Bus {
     const handler = this.handlers.get(command.constructor as CommandClass)
     if (handler) return handler(command)
 
-    const selfHandling = command as MaybeSelfHandling
+    const selfHandling = command as MaybeHandled
     if (typeof selfHandling.handle === 'function') return selfHandling.handle()
 
     const name = command.constructor.name

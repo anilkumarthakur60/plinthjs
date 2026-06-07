@@ -85,26 +85,26 @@
 
 ## Database & ORM
 
-| Laravel component                                                                           | Mason approach                                                                                                      | Difficulty | Pkg          | Status |
-| ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- | ---------- | ------------ | ------ |
-| Query Builder (joins, unions, subqueries, raw, aggregates, locking, chunking, lazy, upsert) | Own fluent builder + grammar over a driver seam (ADR-0002 amended)                                                  | Build      | database     | 🚧     |
-| Pagination (length-aware, simple, cursor)                                                   | Paginator classes                                                                                                   | Build      | database/orm | 🚧     |
-| Migrations + Schema builder                                                                 | Fluent `Schema` + migration runner                                                                                  | Build      | database     | ✅     |
-| Seeding                                                                                     | Seeder classes + CLI                                                                                                | Build      | database     | —      |
-| DB connections (read/write split, multiple, transactions, deadlock retry)                   | Connection + driver seam (node:sqlite first)                                                                        | Build      | database     | 🚧     |
-| Redis integration                                                                           | Wrap ioredis                                                                                                        | Engine     | database     | —      |
-| Eloquent — models, mass assignment, defaults                                                | `Model` active record: fillable/guarded, fill/create/forceFill                                                      | Build      | orm          | 🚧     |
-| Timestamps, soft deletes, pruning                                                           | created_at/updated_at + soft deletes (trashed/restore/withTrashed); pruning later                                   | Build      | orm          | 🚧     |
-| CRUD, replicate, upsert                                                                     | save/create/find/findOrFail/all/update/delete/fresh (dirty-tracked); replicate/upsert later                         | Build      | orm          | 🚧     |
-| Query scopes (local + global)                                                               | global scopes + named local scopes via `EloquentBuilder`                                                            | Build      | orm          | 🚧     |
-| Model events / observers                                                                    | Lifecycle events (creating/created/…/restored) + `observe()` observers, cancelable via `false`                      | Build      | orm          | 🚧     |
-| Relationships (hasOne/Many, belongsTo(Many), through, all morphs)                           | Relation classes (async — ADR-0003); all types shipped: has/belongs, belongsToMany, through, every morph            | Build      | orm          | ✅     |
-| Eager / lazy-eager / nested / constrained loading; withCount/withSum                        | `with` / `load` API + `withCount`/`withSum`/`withAvg`/`withMin`/`withMax` aggregates                                | Build      | orm          | ✅     |
-| Associating related (attach/sync/save/create/associate), touching parents                   | Relation mutation API (attach/detach/sync/toggle, associate/dissociate, save/saveMany/create/createMany)            | Build      | orm          | 🚧     |
-| Accessors / mutators / casts (custom, value objects, encrypted, json, enum)                 | cast system (int/float/bool/string/json/array/object/date/datetime + custom Cast) + accessors; encrypted/enum later | Build      | orm          | 🚧     |
-| API Resources (resources, collections, conditional attrs, wrapping, pagination)             | `JsonResource`/`ResourceCollection` (when/whenLoaded, data wrapping, nested); pagination later                      | Build      | orm          | 🚧     |
-| Serialization (toArray/toJson, hidden/visible/appends, date format)                         | toJSON/toObject with hidden/visible/appends + casts + loaded relations                                              | Build      | orm          | 🚧     |
-| Factories (states, callbacks, relationships, sequences)                                     | `Factory` (count/state/sequence/make/create + registry); bring-your-own data, no Faker dep                          | Build      | orm          | 🚧     |
+| Laravel component                                                                           | Mason approach                                                                                                 | Difficulty | Pkg          | Status |
+| ------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- | ---------- | ------------ | ------ |
+| Query Builder (joins, unions, subqueries, raw, aggregates, locking, chunking, lazy, upsert) | Own fluent builder + grammar over a driver seam (ADR-0002 amended)                                             | Build      | database     | 🚧     |
+| Pagination (length-aware, simple, cursor)                                                   | Paginator classes                                                                                              | Build      | database/orm | 🚧     |
+| Migrations + Schema builder                                                                 | Fluent `Schema` + migration runner                                                                             | Build      | database     | ✅     |
+| Seeding                                                                                     | Seeder classes + CLI                                                                                           | Build      | database     | —      |
+| DB connections (read/write split, multiple, transactions, deadlock retry)                   | Connection + driver seam (node:sqlite first)                                                                   | Build      | database     | 🚧     |
+| Redis integration                                                                           | Wrap ioredis                                                                                                   | Engine     | database     | —      |
+| Eloquent — models, mass assignment, defaults                                                | `Model` active record: fillable/guarded, fill/create/forceFill                                                 | Build      | orm          | 🚧     |
+| Timestamps, soft deletes, pruning                                                           | created_at/updated_at + soft deletes (trashed/restore/withTrashed); pruning later                              | Build      | orm          | 🚧     |
+| CRUD, replicate, upsert                                                                     | save/create/find/findOrFail/all/update/delete/fresh (dirty-tracked) + replicate + touch; upsert later          | Build      | orm          | 🚧     |
+| Query scopes (local + global)                                                               | global scopes + named local scopes via `EloquentBuilder`                                                       | Build      | orm          | 🚧     |
+| Model events / observers                                                                    | Lifecycle events (creating/created/…/restored) + `observe()` observers, cancelable via `false`                 | Build      | orm          | 🚧     |
+| Relationships (hasOne/Many, belongsTo(Many), through, all morphs)                           | Relation classes (async — ADR-0003); all types shipped: has/belongs, belongsToMany, through, every morph       | Build      | orm          | ✅     |
+| Eager / lazy-eager / nested / constrained loading; withCount/withSum                        | `with` / `load` API + `withCount`/`withSum`/`withAvg`/`withMin`/`withMax` aggregates                           | Build      | orm          | ✅     |
+| Associating related (attach/sync/save/create/associate), touching parents                   | Relation mutation API (attach/detach/sync/toggle, associate/dissociate, save/saveMany/create/createMany)       | Build      | orm          | 🚧     |
+| Accessors / mutators / casts (custom, value objects, encrypted, json, enum)                 | cast system (int/float/bool/string/json/array/object/date/datetime + custom Cast, enum, encrypted) + accessors | Build      | orm          | ✅     |
+| API Resources (resources, collections, conditional attrs, wrapping, pagination)             | `JsonResource`/`ResourceCollection` (when/whenLoaded, data wrapping, nested); pagination later                 | Build      | orm          | 🚧     |
+| Serialization (toArray/toJson, hidden/visible/appends, date format)                         | toJSON/toObject with hidden/visible/appends + casts + loaded relations                                         | Build      | orm          | 🚧     |
+| Factories (states, callbacks, relationships, sequences)                                     | `Factory` (count/state/sequence/make/create + registry); bring-your-own data, no Faker dep                     | Build      | orm          | 🚧     |
 
 > **`database` query layer shipped (`@mason/database` 0.1.0):** own `Connection` + `Grammar`
 > (SQL compiler) + fluent `QueryBuilder` over a `Driver` seam, first driver Node's built-in
@@ -161,6 +161,13 @@
 > own `eagerLoad` (into a throwaway relation) so every relation type and per-aggregate constraint is
 > honoured, then folds the rows to a number — and never clobbers a separately `with()`-loaded
 > relation. With this the ORM eager-loading surface is complete.
+>
+> **Casts completed + `replicate`/`touch` (11 tests).** Two custom casts join the built-ins: `enumCast`
+> (restricts a column to a fixed value set — member on read or `null`, throws on a bad write) and
+> `encryptedCast` (transparent encrypt-at-rest over a structural `CastEncrypter`, so no ORM→encryption
+> dependency). `replicate(except?)` returns an unsaved copy minus the key + timestamps, and `touch()`
+> bumps and persists `updated_at`. Still 🚧 in this area: `upsert` (awaits a query-builder `upsert`)
+> and model pruning.
 
 ## Console, services & security
 

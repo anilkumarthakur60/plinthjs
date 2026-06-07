@@ -79,9 +79,9 @@
 | CRUD, replicate, upsert                                                                     | save/create/find/findOrFail/all/update/delete/fresh (dirty-tracked); replicate/upsert later                         | Build      | orm          | 🚧     |
 | Query scopes (local + global)                                                               | global scopes + named local scopes via `EloquentBuilder`                                                            | Build      | orm          | 🚧     |
 | Model events / observers                                                                    | Lifecycle events (creating/created/…/restored) + `observe()` observers, cancelable via `false`                      | Build      | orm          | 🚧     |
-| Relationships (hasOne/Many, belongsTo(Many), through, all morphs)                           | Relation classes (async — ADR-0003)                                                                                 | Build      | orm          | 🚧     |
+| Relationships (hasOne/Many, belongsTo(Many), through, all morphs)                           | Relation classes (async — ADR-0003); all types shipped: has/belongs, belongsToMany, through, every morph            | Build      | orm          | ✅     |
 | Eager / lazy-eager / nested / constrained loading; withCount/withSum                        | `with` / `load` API                                                                                                 | Build      | orm          | 🚧     |
-| Associating related (attach/sync/save/create/associate), touching parents                   | Relation mutation API                                                                                               | Build      | orm          | —      |
+| Associating related (attach/sync/save/create/associate), touching parents                   | Relation mutation API (attach/detach/sync/toggle, associate/dissociate, save/saveMany/create/createMany)            | Build      | orm          | 🚧     |
 | Accessors / mutators / casts (custom, value objects, encrypted, json, enum)                 | cast system (int/float/bool/string/json/array/object/date/datetime + custom Cast) + accessors; encrypted/enum later | Build      | orm          | 🚧     |
 | API Resources (resources, collections, conditional attrs, wrapping, pagination)             | `JsonResource`/`ResourceCollection` (when/whenLoaded, data wrapping, nested); pagination later                      | Build      | orm          | 🚧     |
 | Serialization (toArray/toJson, hidden/visible/appends, date format)                         | toJSON/toObject with hidden/visible/appends + casts + loaded relations                                              | Build      | orm          | 🚧     |
@@ -111,12 +111,25 @@
 > `@mason/database` (`save`/`create`/`find`/`findOrFail`/`all`/`update`/`delete`/`fresh`) with
 > dirty-tracking, global + local scopes, and serialization (hidden/visible/appends). `Model.query()`
 > stays the relationship builder; `Model.newQuery()` returns the new `EloquentBuilder` — the
-> relationship layer is untouched (16 original tests still green). Still to fill: `hasManyThrough` +
-> `morphToMany`, and association mutation (attach/sync). **Shipped:** factories (`Factory` +
+> relationship layer is untouched (16 original tests still green). **Shipped:** factories (`Factory` +
 > `defineFactory`/`factoryFor`, 11 tests), API resources (`JsonResource`/`ResourceCollection` —
 > when/whenLoaded, wrapping, nesting, 7 tests), model events/observers (creating…restored, cancelable,
 > `observe()` + `flushEventListeners`, 10 tests), and the relationship set `belongsToMany`,
 > `morphMany`/`morphOne`/`morphTo` (pivot and polymorphic, N+1-safe eager loading, 11 tests).
+>
+> **Relationship set completed (10 tests):** `hasManyThrough`/`hasOneThrough` (parent → intermediate
+> → related as two batched, N+1-safe queries over the no-join seam) and `morphToMany`/`morphedByMany`
+> (polymorphic many-to-many — a `belongsToMany` whose pivot carries a `*_type` discriminator that
+> scopes every read, delete, and insert, so one pivot table relates many model types). With these the
+> Eloquent relationship surface is feature-complete: has/belongs-to, belongsToMany, both throughs, and
+> every morph (`morphOne`/`morphMany`/`morphTo`/`morphToMany`/`morphedByMany`).
+>
+> **Association mutation shipped (14 tests):** the read-only `DataSource` seam grew `insert`/`delete`,
+> so `belongsToMany` now supports `attach`/`detach`/`sync`/`toggle` (batched pivot writes, per-id
+> pivot data via a `Map`, accepts ids or models); `belongsTo` gained `associate`/`dissociate` (sets
+> the FK + loaded relation in memory); and the `hasOne`/`hasMany` family gained
+> `save`/`saveMany`/`create`/`createMany` (set the FK, then persist through `@mason/database`). The
+> relation instance is reachable for mutation via `model.relation(name)`.
 
 ## Console, services & security
 
@@ -171,7 +184,7 @@
 | Laravel component                                                                          | Mason approach                                                                                                  | Difficulty | Pkg               | Status |
 | ------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------- | ---------- | ----------------- | ------ |
 | Blade (directives, components, slots, layouts, stacks, dynamic, attribute bags)            | Own compiler: `{{ }}`/`{!! !!}`/comments, `@if`/`@foreach`/`@for`/`@while`, `@include`; layouts/components next | Build      | view              | 🚧     |
-| Vite integration (HMR, manifest, `@vite`-equiv)                                            | Vite plugin + manifest reader                                                                                   | Build      | vite              | —      |
+| Vite integration (HMR, manifest, `@vite`-equiv)                                            | Vite plugin + manifest reader                                                                                   | Build      | vite              | 🚧     |
 | Inertia (shared props, partial reloads, versioning, error sharing)                         | Server adapter                                                                                                  | Build      | inertia           | —      |
 | Livewire-equivalent (lifecycle, wire:model, actions, events, validation, uploads, polling) | Server runtime + wire protocol + client + DOM morphing                                                          | Hard       | reactive(-client) | —      |
 | Volt-equivalent (functional single-file reactive)                                          | Functional API over reactive                                                                                    | Build      | volt              | —      |
@@ -183,8 +196,18 @@
 > `@unless`/`@foreach` (incl. `key => value`) / `@for` / `@while` control flow, compiled to a render
 > function (templates are trusted code; only data is escaped — via a `with`-scope Proxy so undefined
 > vars render empty). A `ViewEngine` adds a named-template registry, shared data, and `@include`
-> partials. 20 tests. **Next:** layouts (`@extends`/`@section`/`@yield`), components/slots, stacks,
-> then Vite/Inertia/Livewire.
+> partials, layout inheritance (`@extends`/`@section`/`@yield`, nested), named stacks
+> (`@push`/`@prepend`/`@stack`, resolved tree-wide), and components with slots (`@component`/`@slot`,
+> isolated scope, slots passed as raw `HtmlString`). 39 tests.
+>
+> **`vite` integration shipped (`@mason/vite` 0.1.0):** the `Illuminate\Foundation\Vite` equivalent —
+> a `manifest.json` reader and a `Vite` class that renders `@vite`-style tags in both modes: **build**
+> (hashed `<script type="module">` per entry, `<link rel="stylesheet">` for the entry + imported-chunk
+> CSS, `<link rel="modulepreload">` for static imports, optional CDN `assetUrl`) and **hot/dev**
+> (dev-server URLs + the `@vite/client` runtime + a `@viteReactRefresh` preamble). Filesystem access is
+> an injectable seam, so it is fully unit-tested without disk (18 tests). Renderer-agnostic — emit it
+> from a Blade template with `{!! vite.tags(['resources/js/app.ts']) !!}`. **Scope note:** the Inertia
+> and Livewire-equivalent adapters are deferred (out of current scope, per direction).
 
 ## First-party ecosystem packages
 

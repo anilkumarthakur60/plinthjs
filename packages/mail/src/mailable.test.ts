@@ -130,6 +130,131 @@ describe('Mailable', () => {
     })
   })
 
+  describe('attach by path', () => {
+    it('stores the path as content and flags it', () => {
+      const msg = new Mailable().attach('/var/files/invoice.pdf').toMessage()
+      expect(msg.attachments).toEqual([
+        { filename: 'invoice.pdf', content: '/var/files/invoice.pdf', path: true },
+      ])
+    })
+
+    it('derives the filename from a backslash path too', () => {
+      const msg = new Mailable().attach(String.raw`C:\docs\report.csv`).toMessage()
+      expect(msg.attachments[0]!.filename).toBe('report.csv')
+    })
+
+    it('uses the bare path when it has no directory segment', () => {
+      const msg = new Mailable().attach('note.txt').toMessage()
+      expect(msg.attachments[0]!.filename).toBe('note.txt')
+    })
+
+    it('honours the as and mime options', () => {
+      const msg = new Mailable()
+        .attach('/tmp/x.bin', { as: 'invoice.pdf', mime: 'application/pdf' })
+        .toMessage()
+      expect(msg.attachments[0]).toEqual({
+        filename: 'invoice.pdf',
+        content: '/tmp/x.bin',
+        path: true,
+        contentType: 'application/pdf',
+      })
+    })
+
+    it('omits contentType when no mime is given', () => {
+      const msg = new Mailable().attach('/tmp/x.bin').toMessage()
+      expect(msg.attachments[0]).not.toHaveProperty('contentType')
+    })
+
+    it('still accepts an explicit Attachment object (no path flag)', () => {
+      const msg = new Mailable().attach({ filename: 'a.txt', content: 'hi' }).toMessage()
+      expect(msg.attachments[0]).toEqual({ filename: 'a.txt', content: 'hi' })
+      expect(msg.attachments[0]).not.toHaveProperty('path')
+    })
+  })
+
+  describe('attachData', () => {
+    it('stores in-memory data under the given name', () => {
+      const msg = new Mailable().attachData('id,name\n1,a', 'export.csv').toMessage()
+      expect(msg.attachments).toEqual([{ filename: 'export.csv', content: 'id,name\n1,a' }])
+    })
+
+    it('accepts binary data and a mime type', () => {
+      const bytes = new Uint8Array([1, 2, 3])
+      const msg = new Mailable()
+        .attachData(bytes, 'blob.bin', { mime: 'application/octet-stream' })
+        .toMessage()
+      expect(msg.attachments[0]).toEqual({
+        filename: 'blob.bin',
+        content: bytes,
+        contentType: 'application/octet-stream',
+      })
+    })
+
+    it('lets the as option override the presented name', () => {
+      const msg = new Mailable().attachData('x', 'original.txt', { as: 'renamed.txt' }).toMessage()
+      expect(msg.attachments[0]!.filename).toBe('renamed.txt')
+    })
+
+    it('never flags attached data as a path', () => {
+      const msg = new Mailable().attachData('x', 'a.txt').toMessage()
+      expect(msg.attachments[0]).not.toHaveProperty('path')
+    })
+
+    it('returns this for chaining', () => {
+      const m = new Mailable()
+      expect(m.attachData('x', 'a.txt')).toBe(m)
+      expect(m.attach('/p/q.txt')).toBe(m)
+    })
+  })
+
+  describe('markdown body', () => {
+    it('sets both the html and text bodies from the rendered markdown', () => {
+      const msg = new Mailable().markdown(['# Hi', '', 'Welcome **aboard**.']).toMessage()
+      expect(msg.html).toBe('<h1>Hi</h1>\n<p>Welcome <strong>aboard</strong>.</p>')
+      expect(msg.text).toBe('Hi\n\nWelcome aboard.')
+    })
+
+    it('returns this for chaining', () => {
+      const m = new Mailable()
+      expect(m.markdown(['hi'])).toBe(m)
+    })
+
+    it('composes with the rest of the fluent envelope', () => {
+      const msg = new Mailable()
+        .to('a@b.com')
+        .subject('Welcome')
+        .markdown(['- one', '- two'])
+        .toMessage()
+      expect(msg.subject).toBe('Welcome')
+      expect(msg.html).toBe('<ul><li>one</li><li>two</li></ul>')
+    })
+  })
+
+  describe('render', () => {
+    it('runs build() then returns the composed message', () => {
+      class WelcomeEmail extends Mailable {
+        override build(): void {
+          this.subject('Welcome').markdown(['# Hello'])
+        }
+      }
+      const msg = new WelcomeEmail().render()
+      expect(msg.subject).toBe('Welcome')
+      expect(msg.html).toBe('<h1>Hello</h1>')
+    })
+
+    it('returns the same shape as toMessage for a fluent mailable', () => {
+      const m = new Mailable().to('a@b.com').subject('Hi')
+      expect(m.render()).toEqual(m.toMessage())
+    })
+
+    it('produces a snapshot independent of later mutation', () => {
+      const m = new Mailable().to('a@b.com')
+      const rendered = m.render()
+      rendered.to[0]!.email = 'mutated@b.com'
+      expect(m.toMessage().to[0]!.email).toBe('a@b.com')
+    })
+  })
+
   describe('build() hook', () => {
     it('does nothing on the base class', () => {
       const m = new Mailable()

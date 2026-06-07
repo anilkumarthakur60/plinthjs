@@ -75,6 +75,25 @@ describe('Mailer', () => {
         { filename: 'invoice.pdf', content: 'PDF', contentType: 'application/pdf' },
       ])
     })
+
+    it('carries data and path attachments plus a markdown body through to the transport', async () => {
+      const transport = new ArrayTransport()
+      const mailer = new Mailer(transport)
+      await mailer.send(
+        new Mailable()
+          .to('a@b.com')
+          .markdown(['# Receipt', '', 'Thanks for your **order**.'])
+          .attachData('id,total\n1,9', 'order.csv', { mime: 'text/csv' })
+          .attach('/var/files/receipt.pdf'),
+      )
+      const sent = transport.sent[0]!
+      expect(sent.html).toBe('<h1>Receipt</h1>\n<p>Thanks for your <strong>order</strong>.</p>')
+      expect(sent.text).toBe('Receipt\n\nThanks for your order.')
+      expect(sent.attachments).toEqual([
+        { filename: 'order.csv', content: 'id,total\n1,9', contentType: 'text/csv' },
+        { filename: 'receipt.pdf', content: '/var/files/receipt.pdf', path: true },
+      ])
+    })
   })
 
   describe('to().send()', () => {

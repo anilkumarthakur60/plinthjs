@@ -5,8 +5,12 @@
  * the accumulated state into a normalized {@link EmailMessage} a transport can send.
  *
  * Nothing here performs I/O or reads the wall clock — a `Mailable` is pure data plus a `build`
- * hook, so it is trivially deterministic in tests.
+ * hook, so it is trivially deterministic in tests. Even {@link Mailable.attach} keeps things
+ * in-memory: a path-based attach stores the path string rather than reading the file, leaving the
+ * actual read to a real transport.
  */
+
+import { renderMarkdown } from './markdown'
 
 /**
  * A single recipient/sender — the Laravel `Address` value object equivalent. `name` is the
@@ -26,10 +30,31 @@ export interface Address {
 export interface Attachment {
   /** The name the attachment is presented under, e.g. `invoice.pdf`. */
   filename: string
-  /** The attachment body — a string or raw bytes. */
+  /** The attachment body — a string or raw bytes. For a path-based attach, the path itself. */
   content: string | Uint8Array
   /** Optional MIME type, e.g. `application/pdf`. */
   contentType?: string
+  /** `true` when {@link Attachment.content} is a filesystem path a transport should read later. */
+  path?: boolean
+}
+
+/**
+ * Options for {@link Mailable.attach}/{@link Mailable.attachData} — the Laravel attachment options
+ * array (`['as' => ..., 'mime' => ...]`) equivalent. `as` overrides the presented filename; `mime`
+ * sets the content type.
+ */
+export interface AttachmentOptions {
+  /** The name to present the attachment under, overriding any derived filename. The `as` key. */
+  as?: string
+  /** The MIME type to tag the attachment with, e.g. `application/pdf`. The `mime` key. */
+  mime?: string
+}
+
+/** Derive a filename from a path by taking the segment after the final `/` or `\`. */
+function basename(path: string): string {
+  const normalized = path.replaceAll('\\', '/')
+  const slash = normalized.lastIndexOf('/')
+  return slash === -1 ? normalized : normalized.slice(slash + 1)
 }
 
 /**
@@ -160,9 +185,52 @@ export class Mailable {
     return this
   }
 
-  /** Append an attachment. The `attach` equivalent. */
-  attach(attachment: Attachment): this {
-    this._attachments.push({ ...attachment })
+  /** Append an explicit {@link Attachment} object. */
+  attach(attachment: Attachment): this
+  /**
+   * Append a file by path — the Laravel `Mailable::attach($file, $options)` equivalent. No file is
+   * read here: the path is stored on the attachment (with `path: true`) for a real transport to
+   * resolve later. `options.as` overrides the presented filename (defaults to the path's basename);
+   * `options.mime` sets the content type.
+   */
+  attach(path: string, options?: AttachmentOptions): this
+  attach(fileOrAttachment: Attachment | string, options: AttachmentOptions = {}): this {
+    if (typeof fileOrAttachment === 'string') {
+      const attachment: Attachment = {
+        filename: options.as ?? basename(fileOrAttachment),
+        content: fileOrAttachment,
+        path: true,
+      }
+      if (options.mime !== undefined) attachment.contentType = options.mime
+      this._attachments.push(attachment)
+      return this
+    }
+    this._attachments.push({ ...fileOrAttachment })
+    return this
+  }
+
+  /**
+   * Append in-memory data as an attachment — the Laravel `Mailable::attachData($data, $name,
+   * $options)` equivalent. `options.as` overrides the presented filename (defaults to `name`);
+   * `options.mime` sets the content type.
+   */
+  attachData(content: string | Uint8Array, name: string, options: AttachmentOptions = {}): this {
+    const attachment: Attachment = { filename: options.as ?? name, content }
+    if (options.mime !== undefined) attachment.contentType = options.mime
+    this._attachments.push(attachment)
+    return this
+  }
+
+  /**
+   * Render a list of Markdown lines into this mailable's HTML and plain-text bodies — the Laravel
+   * `Mailable::markdown()` equivalent (with the template rendered in-house). Sets both {@link
+   * Mailable.html} and {@link Mailable.text} so transports preferring either part are covered. See
+   * {@link renderMarkdown} for the supported grammar.
+   */
+  markdown(lines: readonly string[]): this {
+    const { html, text } = renderMarkdown(lines)
+    this._html = html
+    this._text = text
     return this
   }
 
@@ -183,5 +251,16 @@ export class Mailable {
       html: this._html,
       attachments: this._attachments.map((a) => ({ ...a })),
     }
+  }
+
+  /**
+   * Run {@link Mailable.build} and return the composed {@link EmailMessage} — the Laravel
+   * `Mailable::render()` preview equivalent. Unlike {@link Mailable.toMessage} (a raw snapshot of
+   * current state), `render()` first invokes the `build()` hook, so a subclass's configuration is
+   * applied. Handy for previewing a mailable in tests without dispatching it through a transport.
+   */
+  render(): EmailMessage {
+    this.build()
+    return this.toMessage()
   }
 }

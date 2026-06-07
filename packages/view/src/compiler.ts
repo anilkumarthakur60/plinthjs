@@ -9,8 +9,23 @@
  * escaped.
  */
 
+/** Anything that can render itself as already-safe HTML (the Laravel `Htmlable` contract). */
+export interface Htmlable {
+  toHtml(): string
+}
+
+/** Whether `value` carries a `toHtml()` and so should be emitted raw by `{{ }}` (e.g. `AttributeBag`). */
+function isHtmlable(value: unknown): value is Htmlable {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'toHtml' in value &&
+    typeof (value as Htmlable).toHtml === 'function'
+  )
+}
+
 /** Marks a string as already-safe HTML so `{{ }}` renders it raw (the Laravel `HtmlString`). */
-export class HtmlString {
+export class HtmlString implements Htmlable {
   constructor(private readonly value: string) {}
 
   /** The raw HTML this wraps. */
@@ -57,12 +72,14 @@ export type LayoutTemplate = (
   initialSections: Record<string, string>,
   stacks: Record<string, string>,
   component: ComponentResolver,
+  rt: Runtime,
+  once: Set<string>,
 ) => CompiledResult
 
 /** Stringify a value for interpolation without falling back to `[object Object]`. */
 function stringify(value: unknown): string {
   if (typeof value === 'string') return value
-  if (value instanceof HtmlString) return value.toHtml()
+  if (isHtmlable(value)) return value.toHtml()
   if (typeof value === 'number' || typeof value === 'boolean' || typeof value === 'bigint') {
     return value.toString()
   }
@@ -72,7 +89,7 @@ function stringify(value: unknown): string {
 
 /** HTML-escape a value for `{{ }}` interpolation (`null`/`undefined` render as empty). */
 export function escapeHtml(value?: unknown): string {
-  if (value instanceof HtmlString) return value.toHtml()
+  if (isHtmlable(value)) return value.toHtml()
   if (value === null || value === undefined) return ''
   return stringify(value)
     .replaceAll('&', '&amp;')
@@ -80,6 +97,96 @@ export function escapeHtml(value?: unknown): string {
     .replaceAll('>', '&gt;')
     .replaceAll('"', '&quot;')
     .replaceAll("'", '&#39;')
+}
+
+/** An `@class([...])`/`@style([...])` argument: bare strings, or `value => condition` maps. */
+export type ConditionalClasses = readonly (string | Record<string, unknown>)[]
+
+/** Collect the truthy keys from an `@class`/`@style` argument into an ordered list of tokens. */
+function resolveTokens(classes: ConditionalClasses): string[] {
+  const tokens: string[] = []
+  for (const entry of classes) {
+    if (typeof entry === 'string') {
+      if (entry !== '') tokens.push(entry)
+    } else {
+      for (const [token, active] of Object.entries(entry)) if (active) tokens.push(token)
+    }
+  }
+  return tokens
+}
+
+/**
+ * Build a class string from conditional classes (the Laravel `@class`): plain strings are always
+ * kept, `class => boolean` maps keep the class only when truthy. The result is HTML-escaped.
+ */
+export function classString(classes: ConditionalClasses): string {
+  return escapeHtml(resolveTokens(classes).join(' '))
+}
+
+/**
+ * Build a `style` value from conditional styles (the Laravel `@style`): plain strings are always
+ * kept, `style => boolean` maps keep the style only when truthy. Declarations are `;`-joined and the
+ * result is HTML-escaped.
+ */
+export function styleString(styles: ConditionalClasses): string {
+  const declarations = resolveTokens(styles).map((style) =>
+    style.endsWith(';') ? style : `${style};`,
+  )
+  return escapeHtml(declarations.join(' '))
+}
+
+/** Emit a boolean HTML attribute (e.g. `checked`) when `condition` is truthy, else nothing. */
+export function booleanAttribute(name: string, condition: unknown): string {
+  return condition ? name : ''
+}
+
+/** A `MessageBag`-like errors object exposing `has`/`first` (what `@error` consults). */
+interface MessageBagLike {
+  has(field: string): boolean
+  first(field: string): string | undefined
+}
+
+/** Whether `bag` looks like a Laravel `MessageBag` (carries `has`/`first` methods). */
+function isMessageBag(bag: unknown): bag is MessageBagLike {
+  return (
+    typeof bag === 'object' &&
+    bag !== null &&
+    'first' in bag &&
+    typeof (bag as MessageBagLike).first === 'function'
+  )
+}
+
+/**
+ * Resolve the first validation message for `field` from an `errors` bag (what `@error` exposes as
+ * `$message`). Supports a `MessageBag`-like object or a plain `{ field: string | string[] }` map;
+ * returns `undefined` when there is no error for the field.
+ */
+export function firstError(errors: unknown, field: string): string | undefined {
+  if (errors === null || errors === undefined) return undefined
+  if (isMessageBag(errors)) return errors.has(field) ? errors.first(field) : undefined
+  if (typeof errors === 'object') {
+    const value = (errors as Record<string, unknown>)[field]
+    if (value === undefined || value === null) return undefined
+    if (Array.isArray(value)) return value.length > 0 ? stringify(value[0]) : undefined
+    return stringify(value)
+  }
+  return undefined
+}
+
+/** The pure runtime helpers the compiled body calls for HTML-attribute and `@error` directives. */
+export interface Runtime {
+  class(classes: ConditionalClasses): string
+  style(styles: ConditionalClasses): string
+  attr(name: string, condition: unknown): string
+  firstError(errors: unknown, field: string): string | undefined
+}
+
+/** The runtime helper bundle threaded into every compiled template. */
+const runtime: Runtime = {
+  class: classString,
+  style: styleString,
+  attr: booleanAttribute,
+  firstError,
 }
 
 /** Matches a comment, `{!! !!}`, `{{ }}`, or an `@directive(args)` (one level of nested parens). */
@@ -101,8 +208,14 @@ function emitForeach(args: string): string {
   return `for (const ${binding} of (${collection})) {\n`
 }
 
+/** Mutable compile-time state: a counter for the `@once` ids unique to this template. */
+interface CompileContext {
+  uid: number
+  onceCount: number
+}
+
 /** Translate one `@directive` into JS source. */
-function emitDirective(name: string, args = ''): string {
+function emitDirective(name: string, args: string, ctx: CompileContext): string {
   switch (name) {
     case 'if': {
       return `if (${args}) {\n`
@@ -122,6 +235,18 @@ function emitDirective(name: string, args = ''): string {
     case 'endunless': {
       return `}\n`
     }
+    case 'isset': {
+      return `if ((${args}) !== null && (${args}) !== undefined) {\n`
+    }
+    case 'endisset': {
+      return `}\n`
+    }
+    case 'empty': {
+      return `if (__empty(${args})) {\n`
+    }
+    case 'endempty': {
+      return `}\n`
+    }
     case 'foreach': {
       return emitForeach(args)
     }
@@ -139,6 +264,40 @@ function emitDirective(name: string, args = ''): string {
     }
     case 'endwhile': {
       return `}\n`
+    }
+    case 'once': {
+      const id = JSON.stringify(`${ctx.uid}:${ctx.onceCount++}`)
+      return `if (!__once.has(${id})) { __once.add(${id});\n`
+    }
+    case 'endonce': {
+      return `}\n`
+    }
+    case 'error': {
+      return `{ const $message = __rt.firstError(typeof errors === 'undefined' ? undefined : errors, ${args}); if ($message !== undefined && $message !== null) {\n`
+    }
+    case 'enderror': {
+      return `} }\n`
+    }
+    case 'class': {
+      return `__append(__rt.class(${args}));\n`
+    }
+    case 'style': {
+      return `__append(__rt.style(${args}));\n`
+    }
+    case 'checked': {
+      return `__append(__rt.attr('checked', ${args}));\n`
+    }
+    case 'selected': {
+      return `__append(__rt.attr('selected', ${args}));\n`
+    }
+    case 'disabled': {
+      return `__append(__rt.attr('disabled', ${args}));\n`
+    }
+    case 'readonly': {
+      return `__append(__rt.attr('readonly', ${args}));\n`
+    }
+    case 'required': {
+      return `__append(__rt.attr('required', ${args}));\n`
     }
     case 'section': {
       return `__stack.push({ name: ${args}, buf: '' });\n`
@@ -188,6 +347,12 @@ function emitDirective(name: string, args = ''): string {
   }
 }
 
+/** A monotonic id per compiled template, so `@once` ids never collide across the render tree. */
+let templateUid = 0
+function nextTemplateUid(): number {
+  return templateUid++
+}
+
 /** Build the JS body that accumulates output (into `__out` or the current capture-frame buffer). */
 function compileToBody(template: string): string {
   let body = 'let __out = "";\n'
@@ -207,13 +372,68 @@ function compileToBody(template: string): string {
   body += 'const __stackPlaceholder = (__name) => __NUL + "stack:" + __name + __NUL;\n'
   body +=
     'const __componentFrame = (__name, __props) => ({ name: __name, props: __props ?? {}, buf: "", slots: {} });\n'
+  body +=
+    'const __empty = (__v) => __v === null || __v === undefined || __v === false || __v === 0 || __v === "" || (Array.isArray(__v) && __v.length === 0) || (typeof __v === "object" && Object.keys(__v).length === 0);\n'
+
+  const ctx: CompileContext = { uid: nextTemplateUid(), onceCount: 0 }
+  // `@verbatim … @endverbatim` blocks emit their content literally; tokenize only the rest.
+  for (const segment of splitVerbatim(template)) {
+    if (segment.verbatim) {
+      if (segment.text !== '') body += `__append(${JSON.stringify(segment.text)});\n`
+    } else {
+      body += compileSegment(segment.text, ctx)
+    }
+  }
+  body += 'return { out: __out, sections: __sections, layout: __layout };\n'
+  return body
+}
+
+/** One slice of a template: either a `@verbatim` block (emit literally) or normal source. */
+interface Segment {
+  text: string
+  verbatim: boolean
+}
+
+/** Matches a whole `@verbatim … @endverbatim` block (non-greedy, ignoring its inner content). */
+const VERBATIM = /@verbatim([\s\S]*?)@endverbatim/g
+
+/** Split a template into `@verbatim` blocks (emitted raw) and the normal source between them. */
+function splitVerbatim(template: string): Segment[] {
+  const segments: Segment[] = []
+  let lastIndex = 0
+  VERBATIM.lastIndex = 0
+  let match: RegExpExecArray | null = VERBATIM.exec(template)
+  while (match !== null) {
+    if (match.index > lastIndex) {
+      segments.push({ text: template.slice(lastIndex, match.index), verbatim: false })
+    }
+    segments.push({ text: match[1] ?? '', verbatim: true })
+    lastIndex = match.index + match[0].length
+    match = VERBATIM.exec(template)
+  }
+  if (lastIndex < template.length) {
+    segments.push({ text: template.slice(lastIndex), verbatim: false })
+  }
+  return segments
+}
+
+/** Compile one non-verbatim source segment, tracking `@switch` so stray text is dropped (Blade). */
+function compileSegment(template: string, ctx: CompileContext): string {
+  let body = ''
+  // Each entry tracks one open `@switch`: `true` until its first `@case`/`@default` is seen, so
+  // text between `@switch(x)` and the first case (illegal in a JS `switch`) is discarded.
+  const switchStack: boolean[] = []
+  const inDeadSwitch = (): boolean => switchStack.at(-1) ?? false
+  const append = (chunk: string): void => {
+    if (!inDeadSwitch()) body += chunk
+  }
 
   let lastIndex = 0
   TOKEN.lastIndex = 0
   let match: RegExpExecArray | null = TOKEN.exec(template)
   while (match !== null) {
     if (match.index > lastIndex) {
-      body += `__append(${JSON.stringify(template.slice(lastIndex, match.index))});\n`
+      append(`__append(${JSON.stringify(template.slice(lastIndex, match.index))});\n`)
     }
     lastIndex = match.index + match[0].length
 
@@ -223,19 +443,51 @@ function compileToBody(template: string): string {
     if (match[0].startsWith('{{--')) {
       // comment — emit nothing
     } else if (raw !== undefined) {
-      if (raw.trim() !== '') body += `__append(${raw});\n`
+      if (raw.trim() !== '') append(`__append(${raw});\n`)
     } else if (escaped !== undefined) {
-      if (escaped.trim() !== '') body += `__append(__escape(${escaped}));\n`
+      if (escaped.trim() !== '') append(`__append(__escape(${escaped}));\n`)
     } else if (directive !== undefined) {
-      body += emitDirective(directive, match[4])
+      body += emitSwitchAware(directive, match[4] ?? '', ctx, switchStack)
     }
     match = TOKEN.exec(template)
   }
   if (lastIndex < template.length) {
-    body += `__append(${JSON.stringify(template.slice(lastIndex))});\n`
+    append(`__append(${JSON.stringify(template.slice(lastIndex))});\n`)
   }
-  body += 'return { out: __out, sections: __sections, layout: __layout };\n'
   return body
+}
+
+/** Emit a directive, handling the `@switch` family (which mutates the dead-region `switchStack`). */
+function emitSwitchAware(
+  name: string,
+  args: string,
+  ctx: CompileContext,
+  switchStack: boolean[],
+): string {
+  switch (name) {
+    case 'switch': {
+      switchStack.push(true)
+      return `switch (${args}) {\n`
+    }
+    case 'case': {
+      if (switchStack.length > 0) switchStack[switchStack.length - 1] = false
+      return `case ${args}:\n`
+    }
+    case 'default': {
+      if (switchStack.length > 0) switchStack[switchStack.length - 1] = false
+      return `default:\n`
+    }
+    case 'break': {
+      return `break;\n`
+    }
+    case 'endswitch': {
+      switchStack.pop()
+      return `}\n`
+    }
+    default: {
+      return emitDirective(name, args, ctx)
+    }
+  }
 }
 
 /**
@@ -284,6 +536,8 @@ export function compileLayout(source: string): LayoutTemplate {
     '__initialSections',
     '__stacks',
     '__component',
+    '__rt',
+    '__once',
     body,
   ) as unknown as LayoutTemplate
 }
@@ -296,8 +550,9 @@ export function runCompiled(
   sections: Record<string, string>,
   stacks: Record<string, string>,
   component: ComponentResolver,
+  once: Set<string>,
 ): CompiledResult {
-  return template(makeScope(data), escapeHtml, include, sections, stacks, component)
+  return template(makeScope(data), escapeHtml, include, sections, stacks, component, runtime, once)
 }
 
 /** Compile a template into a render function (standalone; `@extends`/`@component` need a {@link ViewEngine}). */
@@ -312,6 +567,7 @@ export function compile(source: string): CompiledTemplate {
       {},
       stacks,
       defaultComponent,
+      new Set<string>(),
     )
     return resolveStacks(result.out, stacks)
   }

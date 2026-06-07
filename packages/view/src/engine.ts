@@ -6,6 +6,7 @@
  * nested layouts), accumulates `@push`/`@prepend` content for `@stack` placeholders across the whole
  * render tree, and renders `@component`/`@slot` as isolated views fed their slots as raw HTML.
  */
+import { AttributeBag } from './attributes'
 import { compile, compileLayout, HtmlString, resolveStacks, runCompiled } from './compiler'
 
 import type { ComponentResolver, IncludeResolver, LayoutTemplate } from './compiler'
@@ -34,7 +35,7 @@ export class ViewEngine {
   /** Render a registered template with `data`, resolving any `@extends` layout and `@stack`s. */
   render(name: string, data: Record<string, unknown> = {}): string {
     const stacks: Record<string, string> = {}
-    const out = this.renderInto(name, data, {}, stacks)
+    const out = this.renderInto(name, data, {}, stacks, new Set())
     return resolveStacks(out, stacks)
   }
 
@@ -44,15 +45,19 @@ export class ViewEngine {
     data: Record<string, unknown>,
     sections: Record<string, string>,
     stacks: Record<string, string>,
+    once: Set<string>,
   ): string {
     const template = this.templates.get(name)
     if (template === undefined) throw new Error(`View [${name}] is not registered.`)
     const include: IncludeResolver = (parentData, includeName, extra) =>
-      this.renderInto(includeName, { ...parentData, ...extra }, {}, stacks)
+      this.renderInto(includeName, { ...parentData, ...extra }, {}, stacks, once)
     const component: ComponentResolver = (componentName, props, slot, slots) => {
-      const slotData: Record<string, unknown> = { slot: new HtmlString(slot) }
+      const slotData: Record<string, unknown> = {
+        slot: new HtmlString(slot),
+        attributes: new AttributeBag(props),
+      }
       for (const [key, value] of Object.entries(slots)) slotData[key] = new HtmlString(value)
-      return this.renderInto(componentName, { ...props, ...slotData }, {}, stacks)
+      return this.renderInto(componentName, { ...props, ...slotData }, {}, stacks, once)
     }
     const result = runCompiled(
       template,
@@ -61,9 +66,10 @@ export class ViewEngine {
       sections,
       stacks,
       component,
+      once,
     )
     if (result.layout !== undefined) {
-      return this.renderInto(result.layout, data, result.sections, stacks)
+      return this.renderInto(result.layout, data, result.sections, stacks, once)
     }
     return result.out
   }

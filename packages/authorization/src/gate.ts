@@ -21,7 +21,7 @@ export type AbilityResult = boolean | Response
  * guests before this runs, so `user` is always a real user here. The extra args are typed loosely so
  * callbacks may declare their own concrete parameter types (e.g. `(user, post: Post) => ...`).
  */
-// biome-ignore lint/suspicious/noExplicitAny: variadic ability args must accept any concrete param types declared by callbacks.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- variadic ability args must accept any concrete param types declared by callbacks
 export type AbilityCallback<User> = (user: User, ...args: any[]) => AbilityResult
 
 /**
@@ -93,7 +93,7 @@ export class Gate<User = unknown> {
   /**
    * @param defaultUser The user implicitly used when a check omits one — set by {@link Gate.forUser}.
    */
-  constructor(private readonly defaultUser: User | null | undefined = undefined) {}
+  constructor(private readonly defaultUser?: User | null | undefined) {}
 
   /**
    * Define a named ability — the `Gate::define` equivalent. The callback receives the user and the
@@ -180,27 +180,27 @@ export class Gate<User = unknown> {
   }
 
   /** Whether the ability is allowed — the `Gate::allows` equivalent. */
-  allows(ability: string, user?: User | null | undefined, ...args: unknown[]): boolean {
+  allows(ability: string, user?: User | null, ...args: unknown[]): boolean {
     return this.inspect(ability, user, ...args).allowed()
   }
 
   /** Whether the ability is denied — the `Gate::denies` equivalent. */
-  denies(ability: string, user?: User | null | undefined, ...args: unknown[]): boolean {
+  denies(ability: string, user?: User | null, ...args: unknown[]): boolean {
     return this.inspect(ability, user, ...args).denied()
   }
 
   /** Alias of {@link Gate.allows} — the `Gate::check` equivalent. */
-  check(ability: string, user?: User | null | undefined, ...args: unknown[]): boolean {
+  check(ability: string, user?: User | null, ...args: unknown[]): boolean {
     return this.allows(ability, user, ...args)
   }
 
   /** Whether *any* of the abilities is allowed — the `Gate::any` equivalent. */
-  any(abilities: string[], user?: User | null | undefined, ...args: unknown[]): boolean {
+  any(abilities: string[], user?: User | null, ...args: unknown[]): boolean {
     return abilities.some((ability) => this.allows(ability, user, ...args))
   }
 
   /** Whether *none* of the abilities is allowed — the `Gate::none` equivalent. */
-  none(abilities: string[], user?: User | null | undefined, ...args: unknown[]): boolean {
+  none(abilities: string[], user?: User | null, ...args: unknown[]): boolean {
     return !this.any(abilities, user, ...args)
   }
 
@@ -209,7 +209,7 @@ export class Gate<User = unknown> {
    *
    * @throws {AuthorizationError} when the ability is denied, carrying the denying response.
    */
-  authorize(ability: string, user?: User | null | undefined, ...args: unknown[]): Response {
+  authorize(ability: string, user?: User | null, ...args: unknown[]): Response {
     const response = this.inspect(ability, user, ...args)
     if (response.denied()) throw new AuthorizationError(response)
     return response

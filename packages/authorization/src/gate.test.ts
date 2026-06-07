@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { AuthorizationError, Gate, type Policy } from './gate'
+
+import { AuthorizationError, Gate } from './gate'
 import { Response } from './response'
+
+import type { Policy } from './gate'
 
 interface User {
   id: number
@@ -143,7 +146,7 @@ describe('Gate', () => {
     it('defers to the ability when returning undefined', () => {
       const gate = new Gate<User>()
       gate.define('edit', () => true)
-      gate.before(() => undefined)
+      gate.before((): undefined => {})
       expect(gate.allows('edit', member)).toBe(true)
     })
 
@@ -151,9 +154,8 @@ describe('Gate', () => {
       const gate = new Gate<User>()
       gate.define('edit', () => true)
       const order: number[] = []
-      gate.before(() => {
+      gate.before((): undefined => {
         order.push(1)
-        return undefined
       })
       gate.before(() => {
         order.push(2)
@@ -171,9 +173,8 @@ describe('Gate', () => {
       const gate = new Gate<User>()
       gate.define('edit', () => true)
       let seen: { ability: string; args: unknown[] } | null = null
-      gate.before((_user, ability, args) => {
+      gate.before((_user, ability, args): undefined => {
         seen = { ability, args }
-        return undefined
       })
       gate.allows('edit', member, 'extra', 42)
       expect(seen).toEqual({ ability: 'edit', args: ['extra', 42] })
@@ -213,7 +214,7 @@ describe('Gate', () => {
 
     it('falls through to a denial when every after hook abstains', () => {
       const gate = new Gate<User>()
-      gate.after(() => undefined)
+      gate.after((): undefined => {})
       expect(gate.denies('anything', member)).toBe(true)
     })
 
@@ -236,7 +237,7 @@ describe('Gate', () => {
     it('denies an undefined user at a defined ability', () => {
       const gate = new Gate<User>()
       gate.define('edit', () => true)
-      expect(gate.denies('edit', undefined)).toBe(true)
+      expect(gate.denies('edit')).toBe(true)
     })
 
     it('allows a guest when a before hook grants access', () => {
@@ -250,11 +251,10 @@ describe('Gate', () => {
       const gate = new Gate<User>()
       gate.define('edit', () => true)
       let sawGuest = false
-      gate.before((user) => {
+      gate.before((user): undefined => {
         if (user === undefined) sawGuest = true
-        return undefined
       })
-      gate.denies('edit', undefined)
+      gate.denies('edit')
       expect(sawGuest).toBe(true)
     })
   })
@@ -409,7 +409,7 @@ describe('Gate', () => {
 
     it('keeps `this` bound inside a class-based policy instance', () => {
       class PostPolicy {
-        private readonly tag = 'post-policy'
+        private readonly tag: string = 'post-policy'
         update(_user: User, post: Post): boolean {
           return this.tag === 'post-policy' && post.authorId > 0
         }

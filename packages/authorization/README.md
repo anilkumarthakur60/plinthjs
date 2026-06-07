@@ -7,7 +7,10 @@ Mason authorization: the `Gate` + Policies system, the `Illuminate\Auth\Access` 
 ```ts
 import { Gate, Response } from '@mason/authorization'
 
-interface User { id: number; isAdmin: boolean }
+interface User {
+  id: number
+  isAdmin: boolean
+}
 
 const gate = new Gate<User>()
 
@@ -55,7 +58,9 @@ Register a policy keyed by a class constructor or a string tag. When an ability 
 directly, the gate resolves `(ability, user, resource)` to `policy[ability](user, resource, ...args)`.
 
 ```ts
-class Post { constructor(public authorId: number) {} }
+class Post {
+  constructor(public authorId: number) {}
+}
 
 gate.policy(Post, {
   update: (user, post: Post) => user.id === post.authorId,

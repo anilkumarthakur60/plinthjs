@@ -199,7 +199,7 @@ export class RateLimiter {
    * @param name    The limiter name passed to {@link RateLimiter.for}.
    * @param payload The optional request payload forwarded to the resolver.
    */
-  limiter<TPayload = unknown>(name: string, payload?: TPayload): Limit | undefined {
+  limiter(name: string, payload?: unknown): Limit | undefined {
     return this.limiters.get(name)?.(payload)
   }
 

@@ -15,28 +15,28 @@
 
 ## Core framework (Illuminate)
 
-| Laravel component                                               | Mason approach                                                                                        | Difficulty | Pkg        | Status |
-| --------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- | ---------- | ---------- | ------ |
-| Application / bootstrap / lifecycle                             | Kernel over Nest app factory                                                                          | Build      | core       | 🚧     |
-| Service Container (binding, contextual, tagging)                | Wrap + extend Nest DI                                                                                 | Engine     | core       | 🚧     |
-| Service Providers                                               | Convention layer over Nest modules                                                                    | Build      | core       | 🚧     |
-| Facades                                                         | `Proxy`-based static proxy → container                                                                | Hard       | core       | ✅     |
-| Configuration (`config()`, env, caching)                        | Config module + `.env` loader                                                                         | Build      | core       | 🚧     |
-| Routing (params, groups, subdomain, binding, caching, fallback) | Own `Router`: required/optional params, groups, named routes + URL gen, route-model binding, fallback | Build      | http       | 🚧     |
-| Middleware (global/route/group/terminable/params)               | Own middleware pipeline (`runMiddleware` + terminable)                                                | Port       | http       | 🚧     |
-| CSRF protection                                                 | `verifyCsrfToken` middleware over the session token (constant-time)                                   | Port       | session    | 🚧     |
-| Controllers (resource, single-action, API resource)             | Container-resolved `[Controller, method]` actions + base `Controller` (resource/single-action later)  | Build      | http       | 🚧     |
-| HTTP Request (input, files, old input)                          | Request wrapper                                                                                       | Build      | http       | 🚧     |
-| HTTP Responses (redirects, macros, streamed, file/download)     | Response helpers + macros                                                                             | Build      | http       | 🚧     |
-| URL generation (`url`, `route`, `action`, signed)               | Named-route URLs via `Router.url()` (signed later)                                                    | Build      | http       | 🚧     |
-| Session (drivers, flash)                                        | `Session`/`SessionManager` + store + flash + `startSession` middleware                                | Build      | session    | 🚧     |
-| Validation (FormRequest, rules, error bags, conditional, array) | Rule `Validator` + error bag + `FormRequest`; conditional `required_*` + wildcard (`items.*.x`) rules | Build      | validation | ✅     |
-| Error handling (handler, HTTP exceptions, report/render)        | Own `ExceptionHandler` (JSON/HTML negotiation)                                                        | Build      | http/core  | 🚧     |
-| Logging (channels, stacks, context, drivers)                    | PSR/Monolog-style levels + handlers + channels (pino driver later)                                    | Build      | logging    | 🚧     |
-| Collections (full Illuminate API, higher-order, lazy)           | Real `Collection` class                                                                               | Build      | support    | 🚧     |
-| Helpers (`Str`, `Arr`, `Number`, fluent strings)                | Helper suite                                                                                          | Build      | support    | ✅     |
-| Pipeline                                                        | Port directly                                                                                         | Port       | support    | ✅     |
-| Macroable / Conditionable / Tappable traits                     | Mixin utilities                                                                                       | Build      | support    | ✅     |
+| Laravel component                                               | Mason approach                                                                                          | Difficulty | Pkg        | Status |
+| --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- | ---------- | ---------- | ------ |
+| Application / bootstrap / lifecycle                             | Kernel over Nest app factory                                                                            | Build      | core       | 🚧     |
+| Service Container (binding, contextual, tagging)                | Wrap + extend Nest DI                                                                                   | Engine     | core       | 🚧     |
+| Service Providers                                               | Convention layer over Nest modules                                                                      | Build      | core       | 🚧     |
+| Facades                                                         | `Proxy`-based static proxy → container                                                                  | Hard       | core       | ✅     |
+| Configuration (`config()`, env, caching)                        | Config module + `.env` loader                                                                           | Build      | core       | 🚧     |
+| Routing (params, groups, subdomain, binding, caching, fallback) | Own `Router`: required/optional params, groups, named routes + URL gen, route-model binding, fallback   | Build      | http       | 🚧     |
+| Middleware (global/route/group/terminable/params)               | Own middleware pipeline (`runMiddleware` + terminable)                                                  | Port       | http       | 🚧     |
+| CSRF protection                                                 | `verifyCsrfToken` middleware over the session token (constant-time)                                     | Port       | session    | 🚧     |
+| Controllers (resource, single-action, API resource)             | Container-resolved `[Controller, method]` actions + base `Controller` (resource/single-action later)    | Build      | http       | 🚧     |
+| HTTP Request (input, files, old input)                          | Request wrapper                                                                                         | Build      | http       | 🚧     |
+| HTTP Responses (redirects, macros, streamed, file/download)     | Response helpers + macros                                                                               | Build      | http       | 🚧     |
+| URL generation (`url`, `route`, `action`, signed)               | Named-route URLs via `Router.url()` (signed later)                                                      | Build      | http       | 🚧     |
+| Session (drivers, flash)                                        | `Session`/`SessionManager` + store + flash + `startSession` middleware                                  | Build      | session    | 🚧     |
+| Validation (FormRequest, rules, error bags, conditional, array) | Rule `Validator` + error bag + `FormRequest`; conditional `required_*` + wildcard (`items.*.x`) rules   | Build      | validation | ✅     |
+| Error handling (handler, HTTP exceptions, report/render)        | Own `ExceptionHandler` (JSON/HTML negotiation)                                                          | Build      | http/core  | 🚧     |
+| Logging (channels, stacks, context, drivers)                    | PSR/Monolog levels + handlers + channels + shared context + stack channel + JSON formatter (pino later) | Build      | logging    | 🚧     |
+| Collections (full Illuminate API, higher-order, lazy)           | Real `Collection` class                                                                                 | Build      | support    | 🚧     |
+| Helpers (`Str`, `Arr`, `Number`, fluent strings)                | Helper suite                                                                                            | Build      | support    | ✅     |
+| Pipeline                                                        | Port directly                                                                                           | Port       | support    | ✅     |
+| Macroable / Conditionable / Tappable traits                     | Mixin utilities                                                                                         | Build      | support    | ✅     |
 
 > **`support` Tier-1 core is shipped (`@mason/support` 0.1.0):** `Collection`/`collect`, `Arr`,
 > `Str`/`Stringable`, `Num`, `Pipeline`, the three mixins, and the global helpers — 104 tests.
@@ -188,16 +188,16 @@
 | Artisan console (commands, args/options, I/O, isolatable, signals, stubs) | Command base + signature parser + Kernel (`mason` binary + generators later)                                                             | Build      | console       | 🚧     |
 | Laravel Prompts (interactive CLI)                                         | Wrap @clack/prompts                                                                                                                      | Engine     | console       | —      |
 | Task scheduling (cron, sub-minute, hooks, single-server, background)      | `CronExpression` + fluent `Schedule`/`Event` (runner/hooks later)                                                                        | Build      | scheduling    | 🚧     |
-| Cache (drivers, atomic locks, tagged, events, `remember`)                 | `Repository` + `ArrayStore` + locks + `remember` (more drivers/tags later)                                                               | Build      | cache         | 🚧     |
+| Cache (drivers, atomic locks, tagged, events, `remember`)                 | `Repository` + `ArrayStore` + locks + `remember` + tagged cache + bulk ops (`putMany`/`many`/`pull`) (Redis later)                       | Build      | cache         | 🚧     |
 | Events / listeners (queued, subscribers, wildcard, discovery)             | `Dispatcher` (listen/dispatch/until/once/wildcard/subscribers)                                                                           | Build      | events        | 🚧     |
 | Queues (drivers, batching, chains, unique, rate-limit, retries, failed)   | Job + sync/array drivers + chains/batches/retries (BullMQ driver later)                                                                  | Build      | queue         | 🚧     |
 | Mail (mailables, markdown, attachments, queued, drivers, preview)         | Mailable + transports + array/log transport (nodemailer driver later)                                                                    | Engine     | mail          | 🚧     |
-| Notifications (mail/database/broadcast/SMS/Slack, on-demand, queued)      | Notification system + channels                                                                                                           | Build      | notifications | —      |
+| Notifications (mail/database/broadcast/SMS/Slack, on-demand, queued)      | `Notification` + `Notifiable` + `NotificationSender` over array/database/mail channels + on-demand (broadcast/SMS later)                 | Build      | notifications | 🚧     |
 | File storage (local/S3/FTP, uploads, streaming, temp URLs, visibility)    | Disk contract + LocalDisk (node:fs) + MemoryDisk + manager (S3/FTP later)                                                                | Build      | storage       | 🚧     |
 | HTTP client (concurrent, retries, macros, fakes)                          | Fluent client over global `fetch` (retries, timeout, fakes)                                                                              | Build      | http-client   | 🚧     |
 | Localization (translations, pluralization, JSON strings)                  | `Translator`: nested keys, replacements, choice/ranges, fallback                                                                         | Build      | localization  | 🚧     |
 | Process (OS processes, async, pools)                                      | Wrap execa                                                                                                                               | Engine     | core          | —      |
-| Context (contextual data across request/jobs)                             | AsyncLocalStorage                                                                                                                        | Build      | core          | —      |
+| Context (contextual data across request/jobs)                             | `Context` over `AsyncLocalStorage` (run/get/set/has/forget/all, async-scoped + isolated)                                                 | Build      | core          | ✅     |
 | Concurrency                                                               | Worker-thread/pool helper                                                                                                                | Build      | core          | —      |
 | Rate limiting (`RateLimiter`)                                             | `RateLimiter` + `Limit` helpers (injected clock)                                                                                         | Build      | rate-limiter  | 🚧     |
 | Encryption                                                                | `Encrypter` AES-256-GCM over node:crypto                                                                                                 | Port       | encryption    | ✅     |
@@ -244,6 +244,17 @@
 > a hash of the email, and an expiry) and verifies them before marking the user verified — forgery- and
 > stale-email-proof, idempotent, on an injected clock. Login throttling composes `@mason/rate-limiter`
 > rather than duplicating it.
+>
+> **Service-layer batch (notifications + logging/cache context + core Context).** **`@mason/notifications`**
+> ships (new, dependency-free): `Notification` + `Notifiable` + `NotificationSender` over array,
+> database (injected store), and mail (injected transport, fluent `MailMessage`) channels, with
+> on-demand recipients — 35 tests. **`@mason/logging`** gained shared context
+> (`withContext`/`shareContext`/`flushSharedContext`), a `StackHandler` (fan-out), and a JSON
+> formatter — 94 tests. **`@mason/cache`** gained tagged caching (`tags([...]).flush()` via
+> tag-versioning) plus bulk/convenience ops (`putMany`/`many`/`pull`/`add`) — 102 tests.
+> **`@mason/core`** gained `Context` over `AsyncLocalStorage` (async-scoped contextual data, isolated
+> between concurrent scopes) — 31 tests. The real external **drivers** (pino, ioredis, BullMQ,
+> nodemailer) remain deferred pending a dependency decision.
 
 ## Frontend / full-stack rendering
 

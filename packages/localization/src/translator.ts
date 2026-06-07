@@ -15,6 +15,13 @@ export interface MessageBag {
   [key: string]: string | MessageBag
 }
 
+/**
+ * A flat string-keyed map where the key IS the source sentence — Laravel's JSON translation files
+ * (`lang/fr.json`). Looked up literally (never split on dots) by {@link Translator.get}, so a key
+ * like `'I agree to the :attribute'` or `'Mr. Smith'` resolves as a whole.
+ */
+export type StringBag = Record<string, string>
+
 /** Placeholder replacements for `:name`-style tokens. Values are stringified before injection. */
 export type Replacements = Record<string, string | number>
 
@@ -22,8 +29,11 @@ export type Replacements = Record<string, string | number>
 export interface TranslatorOptions {
   /** The active locale, e.g. `'en'`. Resolved first by {@link Translator.get}. */
   locale: string
-  /** The fallback locale consulted when a key is missing in the active locale. */
-  fallback: string
+  /**
+   * The fallback locale (or an ordered chain of them) consulted when a key is missing in the
+   * active locale, in order, before {@link Translator.get} returns the key itself.
+   */
+  fallback: string | readonly string[]
 }
 
 /**
@@ -75,15 +85,16 @@ function parseSegment(segment: string): PluralSegment {
  */
 export class Translator {
   private readonly messages = new Map<string, MessageBag>()
+  private readonly strings = new Map<string, StringBag>()
   private locale: string
-  private fallback: string
+  private fallback: string[]
 
   /**
-   * @param options The active `locale` and the `fallback` locale consulted on a miss.
+   * @param options The active `locale` and the `fallback` locale (or chain) consulted on a miss.
    */
   constructor(options: TranslatorOptions) {
     this.locale = options.locale
-    this.fallback = options.fallback
+    this.fallback = normaliseFallback(options.fallback)
   }
 
   /**
@@ -108,6 +119,18 @@ export class Translator {
     return this.addMessages(locale, expanded)
   }
 
+  /**
+   * Register a flat string-keyed map for `locale`, where each key is the source sentence — the
+   * Laravel JSON translation files (`lang/fr.json`) consumed by `__('Some sentence')`. Keys are
+   * matched literally, so they may contain dots or punctuation. Successive calls merge, with later
+   * values overriding earlier ones for the same key.
+   */
+  addStrings(locale: string, strings: StringBag): this {
+    const existing = this.strings.get(locale) ?? {}
+    this.strings.set(locale, { ...existing, ...strings })
+    return this
+  }
+
   /** The currently active locale — the `App::getLocale()` equivalent. */
   getLocale(): string {
     return this.locale
@@ -119,37 +142,65 @@ export class Translator {
     return this
   }
 
-  /** Set the fallback locale — the `App::setFallbackLocale()` equivalent. */
-  setFallback(fallback: string): this {
-    this.fallback = fallback
+  /**
+   * The fallback locale — the `App::getFallbackLocale()` equivalent. Returns the first locale of
+   * the configured chain (the empty string when no fallback is set).
+   */
+  getFallback(): string {
+    return this.fallback[0] ?? ''
+  }
+
+  /** The full ordered fallback chain consulted on a miss, as a fresh array. */
+  getFallbackChain(): string[] {
+    return [...this.fallback]
+  }
+
+  /**
+   * Set the fallback locale, or an ordered chain of them — the `App::setFallbackLocale()`
+   * equivalent. Each is consulted in turn by {@link Translator.get} before the key is returned.
+   */
+  setFallback(fallback: string | readonly string[]): this {
+    this.fallback = normaliseFallback(fallback)
     return this
   }
 
   /**
+   * Whether `key` resolves to a string in `locale` — the `Lang::hasForLocale()` equivalent. Checks
+   * the JSON-string map then the nested bag; does not consult the fallback chain.
+   */
+  hasForLocale(key: string, locale?: string): boolean {
+    return this.resolve(key, locale ?? this.locale) !== undefined
+  }
+
+  /**
    * Whether `key` resolves to a string in the given (or current) locale — the `Lang::has()`
-   * equivalent. Does not consult the fallback locale.
+   * equivalent. Does not consult the fallback chain.
    */
   has(key: string, locale?: string): boolean {
-    return typeof this.resolve(key, locale ?? this.locale) === 'string'
+    return this.hasForLocale(key, locale ?? this.locale)
   }
 
   /**
    * Resolve `key` to its translated string, then interpolate `replacements`. Tries the given (or
-   * current) locale first, then the fallback locale, and finally returns `key` itself when nothing
-   * matches — the Laravel `trans()` / `__()` equivalent.
+   * current) locale first, then each fallback locale in turn, and finally returns `key` itself when
+   * nothing matches — the Laravel `trans()` / `__()` equivalent. Within each locale the literal
+   * JSON-string map is consulted before the nested dot-path bag.
    */
   get(key: string, replacements: Replacements = {}, locale?: string): string {
     const active = locale ?? this.locale
-    const line = this.resolve(key, active) ?? this.resolve(key, this.fallback)
-    if (typeof line !== 'string') return key
+    let line = this.resolve(key, active)
+    for (let i = 0; line === undefined && i < this.fallback.length; i++) {
+      line = this.resolve(key, this.fallback[i]!)
+    }
+    if (line === undefined) return key
     return makeReplacements(line, replacements)
   }
 
   /**
    * Pick the plural form of `key` for `count`, then interpolate `replacements`. Supports the pipe
    * form `'singular|plural'` (`count === 1` picks the first) and explicit interval forms such as
-   * `'{0} none|[1,19] some|[20,*] many'`. The `count` is injected as `:count` automatically — the
-   * Laravel `trans_choice()` equivalent.
+   * `'{0} none|[1,19] some|[20,*] many'`. The `count` is injected automatically as both `:count`
+   * and the brace form `{count}` — the Laravel `trans_choice()` equivalent.
    */
   choice(key: string, count: number, replacements: Replacements = {}, locale?: string): string {
     const line = this.get(key, {}, locale)
@@ -158,14 +209,26 @@ export class Translator {
     return makeReplacements(form, withCount)
   }
 
-  /** Resolve a dot-path key to a string within `locale`, or `undefined` when absent. */
+  /**
+   * Resolve `key` to a string within `locale`. The literal JSON-string map wins first (Laravel's
+   * JSON loader precedence), then the nested dot-path bag. Returns `undefined` when absent.
+   */
   private resolve(key: string, locale: string): string | undefined {
+    const string = this.strings.get(locale)?.[key]
+    if (typeof string === 'string') return string
+
     const bag = this.messages.get(locale)
     if (!bag) return undefined
 
     const found: unknown = dataGet(bag, key)
     return typeof found === 'string' ? found : undefined
   }
+}
+
+/** Coerce a fallback option (a single locale or a chain) into an array, dropping empty entries. */
+function normaliseFallback(fallback: string | readonly string[]): string[] {
+  const chain = typeof fallback === 'string' ? [fallback] : [...fallback]
+  return chain.filter((locale) => locale.length > 0)
 }
 
 /** Deep-merge `incoming` into a copy of `base`, with nested bags merged recursively. */
@@ -229,10 +292,11 @@ function selectPluralForm(line: string, count: number): string {
 }
 
 /**
- * Interpolate `:name`-style placeholders in `line`. The replacement key is matched
- * case-insensitively against the token, and the token's own casing decides the output casing:
- * `:NAME` upper-cases the value, `:Name` capitalizes it, and `:name` injects it verbatim.
- * Longer keys are substituted first so `:name_full` is not clobbered by `:name`.
+ * Interpolate placeholders in `line`. The Laravel `:name` form honours the token's casing —
+ * `:NAME` upper-cases the value, `:Name` capitalizes it, `:name` injects it verbatim — and the
+ * brace form `{name}` injects the value verbatim (used by the message-format style `{count}`).
+ * The replacement key is matched case-insensitively. Longer keys are substituted first so
+ * `:name_full` is not clobbered by `:name`.
  */
 function makeReplacements(line: string, replacements: Replacements): string {
   // eslint-disable-next-line unicorn/no-array-sort -- lib:ES2022 target lacks Array.toSorted; sort is on a fresh Object.keys array
@@ -240,16 +304,22 @@ function makeReplacements(line: string, replacements: Replacements): string {
   let result = line
   for (const key of keys) {
     const raw = String(replacements[key])
-    result = result.replace(buildTokenPattern(key), (token) => recase(token, raw))
+    result = result.replace(buildColonPattern(key), (token) => recase(token, raw))
+    result = result.replace(buildBracePattern(key), raw)
   }
   return result
 }
 
-/** Build a regex matching `:key` with optional trailing word chars stripped for casing detection. */
-function buildTokenPattern(key: string): RegExp {
+/** Build a regex matching `:key`, with trailing word chars excluded so `:name` skips `:names`. */
+function buildColonPattern(key: string): RegExp {
   // Match a colon, the key (case-insensitively), not followed by a word char so `:name` does not
   // partially match `:names`.
   return new RegExp(`:(${escapeRegExp(key)})(?![A-Za-z0-9_])`, 'gi')
+}
+
+/** Build a regex matching the brace form `{key}` (case-insensitively), e.g. `{count}`. */
+function buildBracePattern(key: string): RegExp {
+  return new RegExp(String.raw`\{${escapeRegExp(key)}\}`, 'gi')
 }
 
 /** Decide the output casing of `value` from the casing of the matched token (sans leading `:`). */

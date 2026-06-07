@@ -232,6 +232,195 @@ describe('Translator', () => {
       expect(t.setLocale('de')).toBe(t)
       expect(t.setFallback('en')).toBe(t)
     })
+
+    it('reports the fallback locale via getFallback', () => {
+      const t = makeTranslator('fr', 'en')
+      expect(t.getFallback()).toBe('en')
+      t.setFallback('de')
+      expect(t.getFallback()).toBe('de')
+    })
+
+    it('getFallback returns the first locale of a chain', () => {
+      const t = new Translator({ locale: 'fr', fallback: ['de', 'en'] })
+      expect(t.getFallback()).toBe('de')
+    })
+
+    it('getFallback returns an empty string when no fallback is set', () => {
+      const t = new Translator({ locale: 'fr', fallback: '' })
+      expect(t.getFallback()).toBe('')
+    })
+
+    it('getFallbackChain returns a fresh copy of the whole chain', () => {
+      const t = new Translator({ locale: 'fr', fallback: ['de', 'en'] })
+      const chain = t.getFallbackChain()
+      expect(chain).toEqual(['de', 'en'])
+      chain.push('mutated')
+      expect(t.getFallbackChain()).toEqual(['de', 'en'])
+    })
+  })
+
+  describe('fallback chain', () => {
+    it('walks the chain in order until a locale resolves the key', () => {
+      const t = new Translator({ locale: 'fr', fallback: ['de', 'en'] })
+      t.addMessages('en', { greeting: 'Hello' })
+      expect(t.get('greeting')).toBe('Hello')
+    })
+
+    it('prefers an earlier chain entry over a later one', () => {
+      const t = new Translator({ locale: 'fr', fallback: ['de', 'en'] })
+      t.addMessages('de', { greeting: 'Hallo' })
+      t.addMessages('en', { greeting: 'Hello' })
+      expect(t.get('greeting')).toBe('Hallo')
+    })
+
+    it('returns the key when no locale in the chain has it', () => {
+      const t = new Translator({ locale: 'fr', fallback: ['de', 'en'] })
+      expect(t.get('greeting')).toBe('greeting')
+    })
+
+    it('accepts a chain via setFallback', () => {
+      const t = makeTranslator('fr', 'fr')
+      t.addMessages('en', { greeting: 'Hello' })
+      t.setFallback(['de', 'en'])
+      expect(t.get('greeting')).toBe('Hello')
+      expect(t.getFallbackChain()).toEqual(['de', 'en'])
+    })
+
+    it('drops empty locales from a configured chain', () => {
+      const t = new Translator({ locale: 'fr', fallback: ['', 'en', ''] })
+      t.addMessages('en', { greeting: 'Hello' })
+      expect(t.getFallbackChain()).toEqual(['en'])
+      expect(t.get('greeting')).toBe('Hello')
+    })
+  })
+
+  describe('JSON-string translations', () => {
+    it('resolves a sentence key from the string map', () => {
+      const t = makeTranslator()
+      t.addStrings('en', { 'I love programming.': 'I love programming.' })
+      expect(t.get('I love programming.')).toBe('I love programming.')
+    })
+
+    it('translates a sentence key for a non-default locale', () => {
+      const t = makeTranslator('fr', 'fr')
+      t.addStrings('fr', { 'Welcome to our application': 'Bienvenue sur notre application' })
+      expect(t.get('Welcome to our application')).toBe('Bienvenue sur notre application')
+    })
+
+    it('matches a key containing dots literally (not as a dot-path)', () => {
+      const t = makeTranslator()
+      t.addStrings('en', { 'Mr. Smith said hi.': 'M. Smith a dit bonjour.' })
+      t.setLocale('en')
+      expect(t.get('Mr. Smith said hi.')).toBe('M. Smith a dit bonjour.')
+    })
+
+    it('applies replacements to a string-map translation', () => {
+      const t = makeTranslator('fr', 'fr')
+      t.addStrings('fr', { 'Hello, :name!': 'Bonjour, :name !' })
+      expect(t.get('Hello, :name!', { name: 'Sam' })).toBe('Bonjour, Sam !')
+    })
+
+    it('prefers the JSON-string map over the nested bag for the same key', () => {
+      const t = makeTranslator()
+      t.addMessages('en', { hi: 'from bag' })
+      t.addStrings('en', { hi: 'from strings' })
+      expect(t.get('hi')).toBe('from strings')
+    })
+
+    it('falls through to the nested bag when the string map lacks the key', () => {
+      const t = makeTranslator()
+      t.addStrings('en', { other: 'x' })
+      t.addMessages('en', { auth: { failed: 'no match' } })
+      expect(t.get('auth.failed')).toBe('no match')
+    })
+
+    it('consults the string map across the fallback chain', () => {
+      const t = makeTranslator('fr', 'en')
+      t.addStrings('en', { Goodbye: 'Goodbye' })
+      expect(t.get('Goodbye')).toBe('Goodbye')
+    })
+
+    it('returns the key itself when absent from both layers', () => {
+      const t = makeTranslator()
+      expect(t.get('Untranslated sentence')).toBe('Untranslated sentence')
+    })
+
+    it('merges successive addStrings calls, later values winning', () => {
+      const t = makeTranslator()
+      t.addStrings('en', { a: 'one', b: 'two' })
+      t.addStrings('en', { b: 'TWO' })
+      expect(t.get('a')).toBe('one')
+      expect(t.get('b')).toBe('TWO')
+    })
+
+    it('returns this for chaining', () => {
+      const t = makeTranslator()
+      expect(t.addStrings('en', { a: 'b' })).toBe(t)
+    })
+
+    it('supports a pluralizable line stored in the string map', () => {
+      const t = makeTranslator()
+      t.addStrings('en', { 'apple count': 'one apple|:count apples' })
+      expect(t.choice('apple count', 1)).toBe('one apple')
+      expect(t.choice('apple count', 3)).toBe('3 apples')
+    })
+  })
+
+  describe('hasForLocale', () => {
+    it('is true for a nested-bag key in the given locale', () => {
+      const t = makeTranslator('en', 'en')
+      t.addMessages('es', { a: { b: 'x' } })
+      expect(t.hasForLocale('a.b', 'es')).toBe(true)
+    })
+
+    it('is true for a JSON-string key in the given locale', () => {
+      const t = makeTranslator('en', 'en')
+      t.addStrings('es', { Hello: 'Hola' })
+      expect(t.hasForLocale('Hello', 'es')).toBe(true)
+    })
+
+    it('is false for a missing key', () => {
+      const t = makeTranslator()
+      expect(t.hasForLocale('nope', 'en')).toBe(false)
+    })
+
+    it('does not consult the fallback chain', () => {
+      const t = makeTranslator('fr', 'en')
+      t.addMessages('en', { greeting: 'Hello' })
+      expect(t.hasForLocale('greeting', 'fr')).toBe(false)
+    })
+
+    it('defaults to the active locale when none is given', () => {
+      const t = makeTranslator('en', 'en')
+      t.addMessages('en', { greeting: 'Hello' })
+      expect(t.hasForLocale('greeting')).toBe(true)
+    })
+  })
+
+  describe('brace placeholders', () => {
+    it('substitutes a {name} brace placeholder', () => {
+      const t = makeTranslator()
+      t.addMessages('en', { line: 'Hello {name}' })
+      expect(t.get('line', { name: 'Sam' })).toBe('Hello Sam')
+    })
+
+    it('substitutes both :name and {name} forms in one line', () => {
+      const t = makeTranslator()
+      t.addMessages('en', { line: ':Name then {name}' })
+      expect(t.get('line', { name: 'sam' })).toBe('Sam then sam')
+    })
+
+    it('injects {count} in a choice line', () => {
+      const t = makeTranslator()
+      t.addLines('en', { apples: 'one apple|{count} apples' })
+      expect(t.choice('apples', 4)).toBe('4 apples')
+    })
+
+    it('leaves an unknown brace placeholder untouched', () => {
+      const t = makeTranslator()
+      t.addMessages('en', { line: 'Hello {name}' })
+      expect(t.get('line', { other: 'x' })).toBe('Hello {name}')
+    })
   })
 
   describe('choice — pipe form', () => {

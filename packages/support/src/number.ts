@@ -11,16 +11,20 @@ export const Num = {
   },
 
   /** Currency formatting via `Intl`. */
-  currency(val: number, currency = 'USD', locale = 'en-US'): string {
-    return new Intl.NumberFormat(locale, { style: 'currency', currency }).format(val)
+  currency(val: number, currency?: string, locale?: string): string {
+    return new Intl.NumberFormat(locale ?? 'en-US', {
+      style: 'currency',
+      currency: currency ?? 'USD',
+    }).format(val)
   },
 
   /** Percentage formatting; `val` is a whole percent (e.g. `25` → "25%"). */
-  percentage(val: number, precision = 0, locale = 'en-US'): string {
-    return new Intl.NumberFormat(locale, {
+  percentage(val: number, precision?: number, locale?: string): string {
+    const digits = precision ?? 0
+    return new Intl.NumberFormat(locale ?? 'en-US', {
       style: 'percent',
-      minimumFractionDigits: precision,
-      maximumFractionDigits: precision,
+      minimumFractionDigits: digits,
+      maximumFractionDigits: digits,
     }).format(val / 100)
   },
 
@@ -42,7 +46,7 @@ export const Num = {
   },
 
   /** Human file size: 1024 → "1 KB". */
-  fileSize(bytes: number, precision = 0): string {
+  fileSize(bytes: number, precision?: number): string {
     const units = ['B', 'KB', 'MB', 'GB', 'TB', 'PB']
     let size = bytes
     let i = 0
@@ -50,11 +54,12 @@ export const Num = {
       size /= 1024
       i++
     }
-    return `${size.toFixed(i === 0 ? 0 : precision)} ${units[i]}`
+    const digits = i === 0 ? 0 : (precision ?? 0)
+    return `${size.toFixed(digits)} ${units[i] ?? ''}`
   },
 
   /** Abbreviate large numbers: 1200 → "1.2K", 1_000_000 → "1M". */
-  abbreviate(val: number, precision = 1): string {
+  abbreviate(val: number, precision?: number): string {
     const tiers = [
       { v: 1e12, s: 'T' },
       { v: 1e9, s: 'B' },
@@ -63,7 +68,7 @@ export const Num = {
     ]
     for (const { v, s } of tiers) {
       if (Math.abs(val) >= v) {
-        return `${Number.parseFloat((val / v).toFixed(precision))}${s}`
+        return `${Number.parseFloat((val / v).toFixed(precision ?? 1))}${s}`
       }
     }
     return String(val)

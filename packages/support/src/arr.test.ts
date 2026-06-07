@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+
 import { Arr } from './arr'
 
 describe('Arr', () => {
@@ -61,8 +62,8 @@ describe('Arr', () => {
   })
 
   it('shuffle is deterministic with a seeded rng', () => {
-    const rng = () => 0 // always picks index 0 in Fisher-Yates
-    expect(Arr.shuffle([1, 2, 3], rng)).toEqual([2, 3, 1])
+    // rng always returns 0 → always picks index 0 in Fisher-Yates
+    expect(Arr.shuffle([1, 2, 3], () => 0)).toEqual([2, 3, 1])
   })
 
   it('get / set / has dot-paths', () => {

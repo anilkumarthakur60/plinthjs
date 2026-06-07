@@ -22,7 +22,7 @@ export class Collection<T> implements Iterable<T> {
   private readonly items: T[]
 
   constructor(items: Iterable<T> = []) {
-    this.items = Array.isArray(items) ? [...items] : [...items]
+    this.items = [...items]
   }
 
   /** Create a collection from an iterable (or a single value, wrapped). */
@@ -82,15 +82,15 @@ export class Collection<T> implements Iterable<T> {
   }
 
   map<U>(fn: (val: T, i: number) => U): Collection<U> {
-    return new Collection(this.items.map(fn))
+    return new Collection(this.items.map((val, i) => fn(val, i)))
   }
 
   flatMap<U>(fn: (val: T, i: number) => U | U[]): Collection<U> {
     return new Collection(this.items.flatMap((v, i) => fn(v, i)))
   }
 
-  filter(predicate: (val: T, i: number) => boolean = (v) => Boolean(v)): Collection<T> {
-    return new Collection(this.items.filter(predicate))
+  filter(predicate: (val: T, i: number) => boolean = Boolean): Collection<T> {
+    return new Collection(this.items.filter((val, i) => predicate(val, i)))
   }
 
   reject(predicate: (val: T, i: number) => boolean): Collection<T> {
@@ -132,13 +132,13 @@ export class Collection<T> implements Iterable<T> {
     if (key === undefined) return new Collection(Arr.unique(this.items))
     const seen = new Set<unknown>()
     const out: T[] = []
-    this.items.forEach((item, i) => {
+    for (const [i, item] of this.items.entries()) {
       const id = resolve(item, i, key)
       if (!seen.has(id)) {
         seen.add(id)
         out.push(item)
       }
-    })
+    }
     return new Collection(out)
   }
 
@@ -147,6 +147,7 @@ export class Collection<T> implements Iterable<T> {
   }
 
   reverse(): Collection<T> {
+    // eslint-disable-next-line unicorn/no-array-reverse -- in-place reverse of a throwaway copy; toReversed() needs ES2023, above target lib.
     return new Collection([...this.items].reverse())
   }
 
@@ -210,7 +211,7 @@ export class Collection<T> implements Iterable<T> {
   }
 
   reduce<U>(fn: (carry: U, val: T, i: number) => U, initial: U): U {
-    return this.items.reduce(fn, initial)
+    return this.items.reduce((carry, val, i) => fn(carry, val, i), initial)
   }
 
   sum(key?: KeySelector<T>): number {
@@ -221,16 +222,16 @@ export class Collection<T> implements Iterable<T> {
   }
 
   avg(key?: KeySelector<T>): number | undefined {
-    return this.items.length ? this.sum(key) / this.items.length : undefined
+    return this.items.length > 0 ? this.sum(key) / this.items.length : undefined
   }
 
   min(key?: KeySelector<T>): number | undefined {
-    if (!this.items.length) return undefined
+    if (this.items.length === 0) return undefined
     return Math.min(...this.items.map((v, i) => Number(key === undefined ? v : resolve(v, i, key))))
   }
 
   max(key?: KeySelector<T>): number | undefined {
-    if (!this.items.length) return undefined
+    if (this.items.length === 0) return undefined
     return Math.max(...this.items.map((v, i) => Number(key === undefined ? v : resolve(v, i, key))))
   }
 
@@ -242,11 +243,11 @@ export class Collection<T> implements Iterable<T> {
   }
 
   every(predicate: (val: T, i: number) => boolean): boolean {
-    return this.items.every(predicate)
+    return this.items.every((val, i) => predicate(val, i))
   }
 
   some(predicate: (val: T, i: number) => boolean): boolean {
-    return this.items.some(predicate)
+    return this.items.some((val, i) => predicate(val, i))
   }
 
   /** Split into `[passing, failing]` by a predicate. */
@@ -271,7 +272,7 @@ export class Collection<T> implements Iterable<T> {
   }
 
   random(rng?: () => number): T | undefined {
-    if (!this.items.length) return undefined
+    if (this.items.length === 0) return undefined
     return Arr.shuffle(this.items, rng)[0]
   }
 
@@ -282,7 +283,7 @@ export class Collection<T> implements Iterable<T> {
   join(glue = ', ', finalGlue?: string): string {
     const parts = this.items.map(String)
     if (finalGlue === undefined || parts.length <= 1) return parts.join(glue)
-    return parts.slice(0, -1).join(glue) + finalGlue + parts[parts.length - 1]
+    return parts.slice(0, -1).join(glue) + finalGlue + parts.at(-1)!
   }
 
   /** Apply `then` when `condition` is truthy, else `otherwise` if given. */

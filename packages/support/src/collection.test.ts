@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+
 import { Collection, collect } from './collection'
 
 describe('Collection', () => {
@@ -53,12 +54,14 @@ describe('Collection', () => {
     ]
     expect((collect(rows).pluck('id') as Collection<number>).all()).toEqual([1, 2, 3])
     expect(Object.keys(collect(rows).keyBy('id'))).toEqual(['1', '2', '3'])
-    expect(collect(rows).groupBy('t').x).toHaveLength(2)
+    expect(collect(rows).groupBy('t')['x']).toHaveLength(2)
   })
 
   it('unique / reverse / sort / sortBy', () => {
     expect(collect([1, 1, 2, 3, 3]).unique().all()).toEqual([1, 2, 3])
+    // eslint-disable-next-line unicorn/no-array-reverse -- Collection.reverse() is the Laravel API, not Array#reverse.
     expect(collect([1, 2, 3]).reverse().all()).toEqual([3, 2, 1])
+    // eslint-disable-next-line unicorn/no-array-sort -- Collection.sort() is the Laravel API, not Array#sort.
     expect(collect([3, 1, 2]).sort().all()).toEqual([1, 2, 3])
     expect(
       collect([{ n: 3 }, { n: 1 }, { n: 2 }])
@@ -107,6 +110,7 @@ describe('Collection', () => {
   it('diff / intersect / concat / prepend / push', () => {
     expect(collect([1, 2, 3]).diff([2]).all()).toEqual([1, 3])
     expect(collect([1, 2, 3]).intersect([2, 3, 9]).all()).toEqual([2, 3])
+    // eslint-disable-next-line unicorn/prefer-spread -- Collection.concat() is the Laravel API, not Array#concat.
     expect(collect([1]).concat([2, 3]).all()).toEqual([1, 2, 3])
     expect(collect([2]).prepend(1).all()).toEqual([1, 2])
     expect(collect([1]).push(2, 3).all()).toEqual([1, 2, 3])
@@ -117,7 +121,7 @@ describe('Collection', () => {
     collect([1, 2, 3, 4]).each((n) => {
       seen.push(n)
       if (n === 2) return false
-      return undefined
+      return
     })
     expect(seen).toEqual([1, 2])
   })

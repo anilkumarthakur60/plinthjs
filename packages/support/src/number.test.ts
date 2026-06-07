@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
+
 import { Num } from './number'
 
 describe('Num', () => {
   it('format', () => {
-    expect(Num.format(1234567)).toBe('1,234,567')
+    expect(Num.format(1_234_567)).toBe('1,234,567')
   })
 
   it('currency', () => {
@@ -28,7 +29,7 @@ describe('Num', () => {
     expect(Num.fileSize(0)).toBe('0 B')
     expect(Num.fileSize(1024)).toBe('1 KB')
     expect(Num.fileSize(1536, 1)).toBe('1.5 KB')
-    expect(Num.fileSize(1048576)).toBe('1 MB')
+    expect(Num.fileSize(1_048_576)).toBe('1 MB')
   })
 
   it('abbreviate', () => {

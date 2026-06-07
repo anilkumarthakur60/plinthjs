@@ -23,13 +23,7 @@ export {
   value,
   whenBlank,
 } from './helpers'
-export {
-  Conditionable,
-  type Constructor,
-  type Macro,
-  Macroable,
-  Tappable,
-} from './mixins'
+export { Conditionable, type Constructor, type Macro, Macroable, Tappable } from './mixins'
 export { Num } from './number'
 export { type Pipe, Pipeline, pipeline } from './pipeline'
 export { Str, Stringable } from './str'

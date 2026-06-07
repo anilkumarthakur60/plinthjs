@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+
 import { Conditionable, Macroable, Tappable } from './mixins'
 
 describe('mixins', () => {

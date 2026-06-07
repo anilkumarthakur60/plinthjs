@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { type Pipe, Pipeline, pipeline } from './pipeline'
+
+import { Pipeline, pipeline } from './pipeline'
 
 describe('Pipeline', () => {
   it('passes through pipes in order to the destination', async () => {
@@ -11,8 +12,10 @@ describe('Pipeline', () => {
   })
 
   it('supports async pipes', async () => {
-    const asyncDouble: Pipe<number> = async (n, next) => next((await Promise.resolve(n)) * 2)
-    const result = await new Pipeline<number>().send(5).pipe(asyncDouble).thenReturn()
+    const result = await new Pipeline<number>()
+      .send(5)
+      .pipe(async (n, next) => next((await Promise.resolve(n)) * 2))
+      .thenReturn()
     expect(result).toBe(10)
   })
 

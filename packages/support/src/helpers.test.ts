@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+
 import { blank, dataGet, dataSet, filled, isPlainObject, tap, value, whenBlank } from './helpers'
 
 describe('helpers', () => {
@@ -20,19 +21,13 @@ describe('helpers', () => {
   })
 
   describe('blank / filled', () => {
-    it.each([
-      null,
-      undefined,
-      '',
-      '   ',
-      [],
-      {},
-      new Map(),
-      new Set(),
-    ])('treats %j as blank', (v) => {
-      expect(blank(v)).toBe(true)
-      expect(filled(v)).toBe(false)
-    })
+    it.each([null, undefined, '', '   ', [], {}, new Map(), new Set()])(
+      'treats %j as blank',
+      (v) => {
+        expect(blank(v)).toBe(true)
+        expect(filled(v)).toBe(false)
+      },
+    )
     it.each([0, false, 'a', [1], { a: 1 }])('treats %j as filled', (v) => {
       expect(filled(v)).toBe(true)
     })

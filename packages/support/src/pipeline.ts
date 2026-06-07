@@ -36,7 +36,7 @@ export class Pipeline<T> {
    * superficially thenable — never `await` the pipeline object itself; always call `.then(fn)`
    * (or {@link Pipeline.thenReturn}) and await that result.
    */
-  // biome-ignore lint/suspicious/noThenProperty: `then` is the Laravel-faithful pipeline API; see the note above.
+  // eslint-disable-next-line unicorn/no-thenable -- `then` is the Laravel-faithful Pipeline API; see the note above.
   async then<R>(destination: (passable: T) => R | Promise<R>): Promise<R> {
     const run = this.pipes.reduceRight<(passable: T) => Promise<T>>(
       (next, pipe) => async (passable: T) => pipe(passable, next),

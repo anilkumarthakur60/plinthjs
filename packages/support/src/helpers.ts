@@ -33,7 +33,7 @@ export function blank(val: unknown): boolean {
   if (typeof val === 'string') return val.trim().length === 0
   if (Array.isArray(val)) return val.length === 0
   if (val instanceof Map || val instanceof Set) return val.size === 0
-  if (typeof val === 'object') return Object.keys(val as object).length === 0
+  if (typeof val === 'object') return Object.keys(val).length === 0
   return false
 }
 
@@ -53,13 +53,13 @@ export function whenBlank<T, D>(val: T, fallback: Thunkable<D, [T]>): T | D {
 /** True for plain objects (object literals / `Object.create(null)`), not arrays/class instances. */
 export function isPlainObject(val: unknown): val is Record<PropertyKey, unknown> {
   if (val === null || typeof val !== 'object') return false
-  const proto = Object.getPrototypeOf(val)
+  const proto: unknown = Object.getPrototypeOf(val)
   return proto === null || proto === Object.prototype
 }
 
 /** Split a dot-path (`"a.b.0.c"`) into segments. A `*` segment is a wildcard. */
 function segments(path: string | readonly string[]): string[] {
-  return Array.isArray(path) ? [...path] : String(path).split('.')
+  return typeof path === 'string' ? path.split('.') : [...path]
 }
 
 function readKey(target: unknown, key: string): unknown {
@@ -90,9 +90,9 @@ export function dataGet<D = undefined>(
     const key = parts[i]!
     if (key === '*') {
       if (!Array.isArray(current)) return value(def as Thunkable<D>)
+      const items = current as unknown[]
       const rest = parts.slice(i + 1)
-      const mapped = current.map((item) => (rest.length ? dataGet(item, rest, undefined) : item))
-      return mapped
+      return items.map((item) => (rest.length > 0 ? dataGet(item, rest) : item))
     }
     const next = readKey(current, key)
     if (next === undefined) return value(def as Thunkable<D>)
@@ -123,7 +123,7 @@ export function dataSet(
     current = current[key] as Record<string, unknown>
   }
 
-  const last = parts[parts.length - 1]!
+  const last = parts.at(-1)!
   if (overwrite || !(last in current)) {
     current[last] = val
   }

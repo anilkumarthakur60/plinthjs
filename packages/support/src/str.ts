@@ -3,14 +3,29 @@
  * {@link Stringable} returned by `Str.of()`.
  */
 
+/** Normalize a single needle or list of needles into a readonly list (avoids `Array.isArray` widening to `any[]`). */
+function toNeedleList(needles: string | readonly string[]): readonly string[] {
+  return typeof needles === 'string' ? [needles] : needles
+}
+
+/** Core slug transform; `sep` is the already-resolved separator. */
+function slugify(val: string, sep: string): string {
+  return val
+    .normalize('NFKD')
+    .replaceAll(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .replaceAll(/[^a-z0-9]+/g, sep)
+    .replaceAll(new RegExp(`^${sep}+|${sep}+$`, 'g'), '')
+}
+
 function splitWords(val: string): string[] {
   return (
     val
       // split camelCase / PascalCase boundaries
-      .replace(/([a-z\d])([A-Z])/g, '$1 $2')
-      .replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2')
+      .replaceAll(/([a-z\d])([A-Z])/g, '$1 $2')
+      .replaceAll(/([A-Z]+)([A-Z][a-z])/g, '$1 $2')
       // treat separators as spaces
-      .replace(/[\s_-]+/g, ' ')
+      .replaceAll(/[\s_-]+/g, ' ')
       .trim()
       .split(' ')
       .filter(Boolean)
@@ -34,10 +49,10 @@ export const Str = {
       .join('')
   },
 
-  snake(val: string, delimiter = '_'): string {
+  snake(val: string, delimiter?: string): string {
     return splitWords(val)
       .map((w) => w.toLowerCase())
-      .join(delimiter)
+      .join(delimiter ?? '_')
   },
 
   kebab(val: string): string {
@@ -55,11 +70,11 @@ export const Str = {
   },
 
   ucfirst(val: string): string {
-    return val.length ? val[0]!.toUpperCase() + val.slice(1) : val
+    return val.length > 0 ? val[0]!.toUpperCase() + val.slice(1) : val
   },
 
   lcfirst(val: string): string {
-    return val.length ? val[0]!.toLowerCase() + val.slice(1) : val
+    return val.length > 0 ? val[0]!.toLowerCase() + val.slice(1) : val
   },
 
   upper(val: string): string {
@@ -71,31 +86,27 @@ export const Str = {
   },
 
   /** A URL-friendly slug. Non-ASCII is stripped after a best-effort accent fold. */
-  slug(val: string, separator = '-'): string {
-    return val
-      .normalize('NFKD')
-      .replace(/[̀-ͯ]/g, '')
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, separator)
-      .replace(new RegExp(`^${separator}+|${separator}+$`, 'g'), '')
+  slug(val: string, separator?: string): string {
+    return slugify(val, separator ?? '-')
   },
 
   /** Truncate to `limit` characters, appending `end` if truncated. */
-  limit(val: string, limit = 100, end = '...'): string {
-    if (val.length <= limit) return val
-    return val.slice(0, limit).trimEnd() + end
+  limit(val: string, limit?: number, end?: string): string {
+    const max = limit ?? 100
+    if (val.length <= max) return val
+    return val.slice(0, max).trimEnd() + (end ?? '...')
   },
 
   /** Limit to a number of words. */
-  words(val: string, words = 100, end = '...'): string {
+  words(val: string, words?: number, end?: string): string {
+    const max = words ?? 100
     const parts = val.split(/\s+/)
-    if (parts.length <= words) return val
-    return parts.slice(0, words).join(' ') + end
+    if (parts.length <= max) return val
+    return parts.slice(0, max).join(' ') + (end ?? '...')
   },
 
   contains(haystack: string, needles: string | readonly string[]): boolean {
-    const list = Array.isArray(needles) ? needles : [needles]
-    return list.some((n) => n !== '' && haystack.includes(n))
+    return toNeedleList(needles).some((n) => n !== '' && haystack.includes(n))
   },
 
   containsAll(haystack: string, needles: readonly string[]): boolean {
@@ -103,13 +114,11 @@ export const Str = {
   },
 
   startsWith(haystack: string, needles: string | readonly string[]): boolean {
-    const list = Array.isArray(needles) ? needles : [needles]
-    return list.some((n) => haystack.startsWith(n))
+    return toNeedleList(needles).some((n) => haystack.startsWith(n))
   },
 
   endsWith(haystack: string, needles: string | readonly string[]): boolean {
-    const list = Array.isArray(needles) ? needles : [needles]
-    return list.some((n) => haystack.endsWith(n))
+    return toNeedleList(needles).some((n) => haystack.endsWith(n))
   },
 
   /** Everything before the first occurrence of `search` (or the whole string if absent). */
@@ -177,26 +186,26 @@ export const Str = {
     return subject.slice(0, start) + masked + subject.slice(Math.min(end, subject.length))
   },
 
-  padLeft(subject: string, length: number, pad = ' '): string {
-    return subject.padStart(length, pad)
+  padLeft(subject: string, length: number, pad?: string): string {
+    return subject.padStart(length, pad ?? ' ')
   },
 
-  padRight(subject: string, length: number, pad = ' '): string {
-    return subject.padEnd(length, pad)
+  padRight(subject: string, length: number, pad?: string): string {
+    return subject.padEnd(length, pad ?? ' ')
   },
 
   /** A random alphanumeric string of the given length. Pass an `rng` for deterministic tests. */
-  random(length = 16, rng: () => number = Math.random): string {
+  random(length?: number, rng: () => number = Math.random): string {
     const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789'
     let out = ''
-    for (let i = 0; i < length; i++) {
-      out += alphabet[Math.floor(rng() * alphabet.length)]
+    for (let i = 0; i < (length ?? 16); i++) {
+      out += alphabet[Math.floor(rng() * alphabet.length)] ?? ''
     }
     return out
   },
 
   /** Naive English pluralization (handles the common rules; not a full inflector). */
-  plural(val: string, count = 2): string {
+  plural(val: string, count?: number): string {
     if (count === 1) return val
     if (/(s|x|z|ch|sh)$/i.test(val)) return `${val}es`
     if (/[^aeiou]y$/i.test(val)) return `${val.slice(0, -1)}ies`
@@ -213,7 +222,7 @@ export const Str = {
 } as const
 
 function escapeRegExp(val: string): string {
-  return val.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  return val.replaceAll(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`)
 }
 
 /** Fluent string wrapper returned by {@link Str.of}. Each method returns a new `Stringable`. */
@@ -286,7 +295,9 @@ export class Stringable {
   }
   trim(chars?: string): Stringable {
     return this.wrap(
-      chars ? this.val.replace(new RegExp(`^[${chars}]+|[${chars}]+$`, 'g'), '') : this.val.trim(),
+      chars
+        ? this.val.replaceAll(new RegExp(`^[${chars}]+|[${chars}]+$`, 'g'), '')
+        : this.val.trim(),
     )
   }
   contains(needles: string | readonly string[]): boolean {

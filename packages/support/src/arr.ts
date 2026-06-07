@@ -7,6 +7,8 @@
  */
 import { dataGet, dataSet, isPlainObject, value } from './helpers'
 
+import type { Thunkable } from './helpers'
+
 type Dict<V = unknown> = Record<string, V>
 
 export const Arr = {
@@ -22,9 +24,9 @@ export const Arr = {
     predicate?: (val: T, index: number) => boolean,
     def?: D,
   ): T | D {
-    if (!predicate) return arr.length ? (arr[0] as T) : (value(def) as D)
-    for (let i = 0; i < arr.length; i++) {
-      if (predicate(arr[i] as T, i)) return arr[i] as T
+    if (!predicate) return arr.length > 0 ? (arr[0] as T) : (value(def) as D)
+    for (const [i, element] of arr.entries()) {
+      if (predicate(element, i)) return element
     }
     return value(def) as D
   },
@@ -35,7 +37,7 @@ export const Arr = {
     predicate?: (val: T, index: number) => boolean,
     def?: D,
   ): T | D {
-    if (!predicate) return arr.length ? (arr[arr.length - 1] as T) : (value(def) as D)
+    if (!predicate) return arr.length > 0 ? (arr.at(-1) as T) : (value(def) as D)
     for (let i = arr.length - 1; i >= 0; i--) {
       if (predicate(arr[i] as T, i)) return arr[i] as T
     }
@@ -43,7 +45,7 @@ export const Arr = {
   },
 
   /** Flatten a nested array up to `depth` levels (default: fully). */
-  flatten<T>(arr: readonly unknown[], depth = Number.POSITIVE_INFINITY): T[] {
+  flatten<T>(arr: readonly unknown[], depth: number = Number.POSITIVE_INFINITY): T[] {
     const out: T[] = []
     for (const item of arr) {
       if (Array.isArray(item) && depth > 0) {
@@ -57,7 +59,9 @@ export const Arr = {
 
   /** Collapse an array of arrays into a single array (one level). */
   collapse<T>(arr: readonly T[][]): T[] {
-    return ([] as T[]).concat(...arr)
+    const out: T[] = []
+    for (const inner of arr) out.push(...inner)
+    return out
   },
 
   /** Pluck a column (and optionally key it) from an array of objects. Dot-paths supported. */
@@ -83,8 +87,11 @@ export const Arr = {
 
   /** Return all but the given keys of an object. */
   except<T extends Dict, K extends keyof T>(obj: T, keys: readonly K[]): Omit<T, K> {
-    const out: Dict = { ...obj }
-    for (const k of keys) delete out[k as string]
+    const excluded = new Set<keyof T>(keys)
+    const out: Dict = {}
+    for (const k of Object.keys(obj)) {
+      if (!excluded.has(k)) out[k] = obj[k]
+    }
     return out as Omit<T, K>
   },
 
@@ -163,10 +170,21 @@ export const Arr = {
   },
 
   /** Read a nested value by dot-path. See {@link dataGet}. */
-  get: dataGet,
+  get(target: unknown, path: string | readonly string[], def?: Thunkable<unknown>): unknown {
+    return dataGet(target, path, def)
+  },
 
   /** Set a nested value by dot-path. See {@link dataSet}. */
-  set: dataSet,
+  set(
+    target: Record<string, unknown>,
+    path: string | readonly string[],
+    val: unknown,
+    overwrite?: boolean,
+  ): Record<string, unknown> {
+    return overwrite === undefined
+      ? dataSet(target, path, val)
+      : dataSet(target, path, val, overwrite)
+  },
 
   /** True if the dot-path exists in the target. */
   has(target: unknown, path: string): boolean {

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+
 import { Str } from './str'
 
 describe('Str', () => {

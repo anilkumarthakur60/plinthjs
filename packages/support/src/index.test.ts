@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+
 import {
   Arr,
   blank,
@@ -16,7 +17,7 @@ import {
   tap,
   VERSION,
   value,
-} from './index'
+} from '.'
 
 describe('@mason/support barrel', () => {
   it('exposes a version string', () => {

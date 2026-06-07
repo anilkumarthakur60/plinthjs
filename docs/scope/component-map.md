@@ -49,9 +49,11 @@
 >
 > **`core` Tier-1 surface is shipped (`@mason/core` 0.1.0):** `Container` (bindings, singletons,
 > instances, aliases, tagging, contextual binding), `Config` + `.env` parsing/`env()`,
-> `ServiceProvider`, `Application` (provider lifecycle), and the `Proxy`-backed facades — 26 tests.
-> The container/app/providers stay 🚧 pending the NestJS-DI backing at the Tier-3 HTTP integration
-> (per the ADR-0001 phased-container note) and config-caching.
+> `ServiceProvider`, `Application` (provider lifecycle), and the `Proxy`-backed facades — 56 tests.
+> Now also: container `bindIf`/`singletonIf`/`extend`/`resolving`/`factory`/`forgetInstance`, app
+> `booting`/`booted` callbacks + environment helpers (`isProduction`/`environment`), and
+> `Config.cache()`/`loadCached` config caching. The container/app/providers stay 🚧 only pending the
+> eventual NestJS-DI backing (per the ADR-0001 phased-container note).
 >
 > **`@mason/contracts` shipped (new foundation, 23 tests):** an interfaces/types-only, zero-runtime,
 > dependency-free package — the `Illuminate\Contracts` equivalent. It holds the cross-package
@@ -61,6 +63,14 @@
 > `Cast`/`CastEncrypter`) so concrete packages can depend on contracts (and `support`) instead of each
 > other — the cleanest internal dependency, breaking cycles by construction. Existing packages migrate
 > onto it incrementally.
+>
+> **Service-layer batch 2 (events / authorization / view / bus).** **`events`** gained `fake()`
+> assertions, deferred `push`/`flush`, and queued listeners over an injectable queue seam (93 tests).
+> **`authorization`** gained `authorize()` (403), `any`/`none`, resource abilities, and `getPolicyFor`
+> (82). **`view`** gained `@isset`/`@empty`/`@switch`/`@once`/`@error`, `@class`/`@style` + boolean
+> attribute directives, `@verbatim`, and component `AttributeBag`s — Blade is now comprehensive (96).
+> **`bus`** gained `fake()` assertions, command chaining, `dispatchSync`/`dispatchNow`, and per-command
+> middleware (83). All dependency-free.
 >
 > **`http` HTTP layer shipped (`@mason/http` 0.1.0):** an own lean layer over Node's built-in
 > `node:http` — immutable `Request` + fluent `Response`, the `runMiddleware` pipeline (global/route/
@@ -192,30 +202,30 @@
 
 ## Console, services & security
 
-| Laravel component                                                         | Mason approach                                                                                                                                  | Difficulty | Pkg           | Status |
-| ------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | ---------- | ------------- | ------ |
-| Artisan console (commands, args/options, I/O, isolatable, signals, stubs) | Command base + signature parser + Kernel + injectable I/O (ask/secret/confirm/choice/table) + GeneratorCommand stubs (mason binary later)       | Build      | console       | ✅     |
-| Laravel Prompts (interactive CLI)                                         | Wrap @clack/prompts                                                                                                                             | Engine     | console       | —      |
-| Task scheduling (cron, sub-minute, hooks, single-server, background)      | `CronExpression` + fluent `Schedule`/`Event` + due-resolution runner + before/after/onSuccess/onFailure hooks + withoutOverlapping + when/skip  | Build      | scheduling    | ✅     |
-| Cache (drivers, atomic locks, tagged, events, `remember`)                 | `Repository` + `ArrayStore` + locks + `remember` + tagged cache + bulk ops (`putMany`/`many`/`pull`) (Redis later)                              | Build      | cache         | 🚧     |
-| Events / listeners (queued, subscribers, wildcard, discovery)             | `Dispatcher` (listen/dispatch/until/once/wildcard/subscribers)                                                                                  | Build      | events        | 🚧     |
-| Queues (drivers, batching, chains, unique, rate-limit, retries, failed)   | Job + sync/array drivers + chains/batches/retries + delayed + unique + failed-job store + job middleware (no external broker — dependency-free) | Build      | queue         | ✅     |
-| Mail (mailables, markdown, attachments, queued, drivers, preview)         | Mailable (from/cc/bcc/replyTo) + attachments + in-house markdown + render/preview + array/log transports (dependency-free)                      | Build      | mail          | ✅     |
-| Notifications (mail/database/broadcast/SMS/Slack, on-demand, queued)      | `Notification` + `Notifiable` + `NotificationSender` over array/database/mail channels + on-demand (broadcast/SMS later)                        | Build      | notifications | 🚧     |
-| File storage (local/S3/FTP, uploads, streaming, temp URLs, visibility)    | Disk + LocalDisk (node:fs) + MemoryDisk + scoped disk + full file/dir/metadata ops + manager (S3/FTP need deps — out of dependency-free scope)  | Build      | storage       | ✅     |
-| HTTP client (concurrent, retries, macros, fakes)                          | Fluent client over global `fetch`: retries w/ backoff, concurrent pool, auth/query builders, before-sending middleware, injectable fake         | Build      | http-client   | ✅     |
-| Localization (translations, pluralization, JSON strings)                  | `Translator`: nested keys, JSON-string keys, replacements, choice/ranges, fallback locale chain                                                 | Build      | localization  | ✅     |
-| Process (OS processes, async, pools)                                      | Wrap execa                                                                                                                                      | Engine     | core          | —      |
-| Context (contextual data across request/jobs)                             | `Context` over `AsyncLocalStorage` (run/get/set/has/forget/all, async-scoped + isolated)                                                        | Build      | core          | ✅     |
-| Concurrency                                                               | Worker-thread/pool helper                                                                                                                       | Build      | core          | —      |
-| Rate limiting (`RateLimiter`)                                             | `RateLimiter` + `Limit` helpers (injected clock)                                                                                                | Build      | rate-limiter  | 🚧     |
-| Encryption                                                                | `Encrypter` AES-256-GCM over node:crypto                                                                                                        | Port       | encryption    | ✅     |
-| Hashing (bcrypt/argon)                                                    | `Hasher` scrypt over node:crypto (argon/bcrypt drivers later)                                                                                   | Engine     | encryption    | ✅     |
-| Authentication (guards, providers, remember-me, throttling, confirmation) | `AuthManager` + session/token guards + user providers + `auth` middleware + remember-me (recaller); throttling via `@mason/rate-limiter`        | Build      | auth          | ✅     |
-| Authorization (Gates, Policies, before/after, resource, guest)            | `Gate` + `Response` + policies (before/after, guest)                                                                                            | Build      | authorization | 🚧     |
-| Email verification                                                        | `EmailVerifier` — signed, expiring, email-hash-bound verification payloads                                                                      | Build      | auth          | ✅     |
-| Password reset                                                            | `PasswordBroker` + token-repository seam (hashed, expiring, throttled, single-use)                                                              | Build      | auth          | ✅     |
-| UUID / ULID                                                               | Wrap uuid/ulid                                                                                                                                  | Engine     | support       | —      |
+| Laravel component                                                         | Mason approach                                                                                                                                      | Difficulty | Pkg           | Status |
+| ------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- | ------------- | ------ |
+| Artisan console (commands, args/options, I/O, isolatable, signals, stubs) | Command base + signature parser + Kernel + injectable I/O (ask/secret/confirm/choice/table) + GeneratorCommand stubs (mason binary later)           | Build      | console       | ✅     |
+| Laravel Prompts (interactive CLI)                                         | Wrap @clack/prompts                                                                                                                                 | Engine     | console       | —      |
+| Task scheduling (cron, sub-minute, hooks, single-server, background)      | `CronExpression` + fluent `Schedule`/`Event` + due-resolution runner + before/after/onSuccess/onFailure hooks + withoutOverlapping + when/skip      | Build      | scheduling    | ✅     |
+| Cache (drivers, atomic locks, tagged, events, `remember`)                 | `Repository` + `ArrayStore` + locks + `remember` + tagged cache + bulk ops (`putMany`/`many`/`pull`) (Redis later)                                  | Build      | cache         | 🚧     |
+| Events / listeners (queued, subscribers, wildcard, discovery)             | `Dispatcher` (listen/dispatch/until/once/wildcard/subscribers) + fake() assertions + deferred push/flush + queued listeners (injectable queue seam) | Build      | events        | ✅     |
+| Queues (drivers, batching, chains, unique, rate-limit, retries, failed)   | Job + sync/array drivers + chains/batches/retries + delayed + unique + failed-job store + job middleware (no external broker — dependency-free)     | Build      | queue         | ✅     |
+| Mail (mailables, markdown, attachments, queued, drivers, preview)         | Mailable (from/cc/bcc/replyTo) + attachments + in-house markdown + render/preview + array/log transports (dependency-free)                          | Build      | mail          | ✅     |
+| Notifications (mail/database/broadcast/SMS/Slack, on-demand, queued)      | `Notification` + `Notifiable` + `NotificationSender` over array/database/mail channels + on-demand (broadcast/SMS later)                            | Build      | notifications | 🚧     |
+| File storage (local/S3/FTP, uploads, streaming, temp URLs, visibility)    | Disk + LocalDisk (node:fs) + MemoryDisk + scoped disk + full file/dir/metadata ops + manager (S3/FTP need deps — out of dependency-free scope)      | Build      | storage       | ✅     |
+| HTTP client (concurrent, retries, macros, fakes)                          | Fluent client over global `fetch`: retries w/ backoff, concurrent pool, auth/query builders, before-sending middleware, injectable fake             | Build      | http-client   | ✅     |
+| Localization (translations, pluralization, JSON strings)                  | `Translator`: nested keys, JSON-string keys, replacements, choice/ranges, fallback locale chain                                                     | Build      | localization  | ✅     |
+| Process (OS processes, async, pools)                                      | Wrap execa                                                                                                                                          | Engine     | core          | —      |
+| Context (contextual data across request/jobs)                             | `Context` over `AsyncLocalStorage` (run/get/set/has/forget/all, async-scoped + isolated)                                                            | Build      | core          | ✅     |
+| Concurrency                                                               | Worker-thread/pool helper                                                                                                                           | Build      | core          | —      |
+| Rate limiting (`RateLimiter`)                                             | `RateLimiter` + `Limit` helpers (injected clock)                                                                                                    | Build      | rate-limiter  | 🚧     |
+| Encryption                                                                | `Encrypter` AES-256-GCM over node:crypto                                                                                                            | Port       | encryption    | ✅     |
+| Hashing (bcrypt/argon)                                                    | `Hasher` scrypt over node:crypto (argon/bcrypt drivers later)                                                                                       | Engine     | encryption    | ✅     |
+| Authentication (guards, providers, remember-me, throttling, confirmation) | `AuthManager` + session/token guards + user providers + `auth` middleware + remember-me (recaller); throttling via `@mason/rate-limiter`            | Build      | auth          | ✅     |
+| Authorization (Gates, Policies, before/after, resource, guest)            | `Gate` + `Response` + policies (before/after, guest) + authorize() (403) + any/none + resource abilities + getPolicyFor                             | Build      | authorization | ✅     |
+| Email verification                                                        | `EmailVerifier` — signed, expiring, email-hash-bound verification payloads                                                                          | Build      | auth          | ✅     |
+| Password reset                                                            | `PasswordBroker` + token-repository seam (hashed, expiring, throttled, single-use)                                                                  | Build      | auth          | ✅     |
+| UUID / ULID                                                               | Wrap uuid/ulid                                                                                                                                      | Engine     | support       | —      |
 
 > **Standalone service packages shipped (Tier 3/5 down-payment):** `@mason/validation` (rule
 > validator + error bag, 69 tests), `@mason/events` (Dispatcher: wildcard/once/until/subscribers,
@@ -267,15 +277,15 @@
 
 ## Frontend / full-stack rendering
 
-| Laravel component                                                                          | Mason approach                                                                                                  | Difficulty | Pkg               | Status |
-| ------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------- | ---------- | ----------------- | ------ |
-| Blade (directives, components, slots, layouts, stacks, dynamic, attribute bags)            | Own compiler: `{{ }}`/`{!! !!}`/comments, `@if`/`@foreach`/`@for`/`@while`, `@include`; layouts/components next | Build      | view              | 🚧     |
-| Vite integration (HMR, manifest, `@vite`-equiv)                                            | Vite plugin + manifest reader                                                                                   | Build      | vite              | 🚧     |
-| Inertia (shared props, partial reloads, versioning, error sharing)                         | Server adapter                                                                                                  | Build      | inertia           | —      |
-| Livewire-equivalent (lifecycle, wire:model, actions, events, validation, uploads, polling) | Server runtime + wire protocol + client + DOM morphing                                                          | Hard       | reactive(-client) | —      |
-| Volt-equivalent (functional single-file reactive)                                          | Functional API over reactive                                                                                    | Build      | volt              | —      |
-| Folio-equivalent (page-based file routing)                                                 | File-router                                                                                                     | Build      | folio             | —      |
-| Alpine.js                                                                                  | Adopt directly                                                                                                  | Engine     | —                 | —      |
+| Laravel component                                                                          | Mason approach                                                                                                                                                                                                     | Difficulty | Pkg               | Status |
+| ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------- | ----------------- | ------ |
+| Blade (directives, components, slots, layouts, stacks, dynamic, attribute bags)            | Own compiler: interpolation, full control flow (incl. isset/empty/switch/once/error), class/style + boolean attrs, verbatim, includes, layouts, stacks, components/slots with AttributeBag (dynamic `<x-*>` later) | Build      | view              | ✅     |
+| Vite integration (HMR, manifest, `@vite`-equiv)                                            | Vite plugin + manifest reader                                                                                                                                                                                      | Build      | vite              | 🚧     |
+| Inertia (shared props, partial reloads, versioning, error sharing)                         | Server adapter                                                                                                                                                                                                     | Build      | inertia           | —      |
+| Livewire-equivalent (lifecycle, wire:model, actions, events, validation, uploads, polling) | Server runtime + wire protocol + client + DOM morphing                                                                                                                                                             | Hard       | reactive(-client) | —      |
+| Volt-equivalent (functional single-file reactive)                                          | Functional API over reactive                                                                                                                                                                                       | Build      | volt              | —      |
+| Folio-equivalent (page-based file routing)                                                 | File-router                                                                                                                                                                                                        | Build      | folio             | —      |
+| Alpine.js                                                                                  | Adopt directly                                                                                                                                                                                                     | Engine     | —                 | —      |
 
 > **`view` Tier-7 down-payment shipped (`@mason/view` 0.1.0):** a Blade-equivalent compiler —
 > `{{ }}` (HTML-escaped) / `{!! !!}` (raw) / `{{-- --}}` interpolation and `@if`/`@elseif`/`@else`/

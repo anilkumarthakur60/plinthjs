@@ -158,30 +158,30 @@
 
 ## Console, services & security
 
-| Laravel component                                                         | Mason approach                                                                                           | Difficulty | Pkg           | Status |
-| ------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- | ---------- | ------------- | ------ |
-| Artisan console (commands, args/options, I/O, isolatable, signals, stubs) | Command base + signature parser + Kernel (`mason` binary + generators later)                             | Build      | console       | 🚧     |
-| Laravel Prompts (interactive CLI)                                         | Wrap @clack/prompts                                                                                      | Engine     | console       | —      |
-| Task scheduling (cron, sub-minute, hooks, single-server, background)      | `CronExpression` + fluent `Schedule`/`Event` (runner/hooks later)                                        | Build      | scheduling    | 🚧     |
-| Cache (drivers, atomic locks, tagged, events, `remember`)                 | `Repository` + `ArrayStore` + locks + `remember` (more drivers/tags later)                               | Build      | cache         | 🚧     |
-| Events / listeners (queued, subscribers, wildcard, discovery)             | `Dispatcher` (listen/dispatch/until/once/wildcard/subscribers)                                           | Build      | events        | 🚧     |
-| Queues (drivers, batching, chains, unique, rate-limit, retries, failed)   | Job + sync/array drivers + chains/batches/retries (BullMQ driver later)                                  | Build      | queue         | 🚧     |
-| Mail (mailables, markdown, attachments, queued, drivers, preview)         | Mailable + transports + array/log transport (nodemailer driver later)                                    | Engine     | mail          | 🚧     |
-| Notifications (mail/database/broadcast/SMS/Slack, on-demand, queued)      | Notification system + channels                                                                           | Build      | notifications | —      |
-| File storage (local/S3/FTP, uploads, streaming, temp URLs, visibility)    | Disk contract + LocalDisk (node:fs) + MemoryDisk + manager (S3/FTP later)                                | Build      | storage       | 🚧     |
-| HTTP client (concurrent, retries, macros, fakes)                          | Fluent client over global `fetch` (retries, timeout, fakes)                                              | Build      | http-client   | 🚧     |
-| Localization (translations, pluralization, JSON strings)                  | `Translator`: nested keys, replacements, choice/ranges, fallback                                         | Build      | localization  | 🚧     |
-| Process (OS processes, async, pools)                                      | Wrap execa                                                                                               | Engine     | core          | —      |
-| Context (contextual data across request/jobs)                             | AsyncLocalStorage                                                                                        | Build      | core          | —      |
-| Concurrency                                                               | Worker-thread/pool helper                                                                                | Build      | core          | —      |
-| Rate limiting (`RateLimiter`)                                             | `RateLimiter` + `Limit` helpers (injected clock)                                                         | Build      | rate-limiter  | 🚧     |
-| Encryption                                                                | `Encrypter` AES-256-GCM over node:crypto                                                                 | Port       | encryption    | ✅     |
-| Hashing (bcrypt/argon)                                                    | `Hasher` scrypt over node:crypto (argon/bcrypt drivers later)                                            | Engine     | encryption    | ✅     |
-| Authentication (guards, providers, remember-me, throttling, confirmation) | `AuthManager` + session/token guards + user providers + `auth` middleware (remember-me/throttling later) | Build      | auth          | 🚧     |
-| Authorization (Gates, Policies, before/after, resource, guest)            | `Gate` + `Response` + policies (before/after, guest)                                                     | Build      | authorization | 🚧     |
-| Email verification                                                        | Verification flow                                                                                        | Build      | auth          | —      |
-| Password reset                                                            | `PasswordBroker` + token-repository seam (hashed, expiring, throttled, single-use)                       | Build      | auth          | ✅     |
-| UUID / ULID                                                               | Wrap uuid/ulid                                                                                           | Engine     | support       | —      |
+| Laravel component                                                         | Mason approach                                                                                                                           | Difficulty | Pkg           | Status |
+| ------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | ---------- | ------------- | ------ |
+| Artisan console (commands, args/options, I/O, isolatable, signals, stubs) | Command base + signature parser + Kernel (`mason` binary + generators later)                                                             | Build      | console       | 🚧     |
+| Laravel Prompts (interactive CLI)                                         | Wrap @clack/prompts                                                                                                                      | Engine     | console       | —      |
+| Task scheduling (cron, sub-minute, hooks, single-server, background)      | `CronExpression` + fluent `Schedule`/`Event` (runner/hooks later)                                                                        | Build      | scheduling    | 🚧     |
+| Cache (drivers, atomic locks, tagged, events, `remember`)                 | `Repository` + `ArrayStore` + locks + `remember` (more drivers/tags later)                                                               | Build      | cache         | 🚧     |
+| Events / listeners (queued, subscribers, wildcard, discovery)             | `Dispatcher` (listen/dispatch/until/once/wildcard/subscribers)                                                                           | Build      | events        | 🚧     |
+| Queues (drivers, batching, chains, unique, rate-limit, retries, failed)   | Job + sync/array drivers + chains/batches/retries (BullMQ driver later)                                                                  | Build      | queue         | 🚧     |
+| Mail (mailables, markdown, attachments, queued, drivers, preview)         | Mailable + transports + array/log transport (nodemailer driver later)                                                                    | Engine     | mail          | 🚧     |
+| Notifications (mail/database/broadcast/SMS/Slack, on-demand, queued)      | Notification system + channels                                                                                                           | Build      | notifications | —      |
+| File storage (local/S3/FTP, uploads, streaming, temp URLs, visibility)    | Disk contract + LocalDisk (node:fs) + MemoryDisk + manager (S3/FTP later)                                                                | Build      | storage       | 🚧     |
+| HTTP client (concurrent, retries, macros, fakes)                          | Fluent client over global `fetch` (retries, timeout, fakes)                                                                              | Build      | http-client   | 🚧     |
+| Localization (translations, pluralization, JSON strings)                  | `Translator`: nested keys, replacements, choice/ranges, fallback                                                                         | Build      | localization  | 🚧     |
+| Process (OS processes, async, pools)                                      | Wrap execa                                                                                                                               | Engine     | core          | —      |
+| Context (contextual data across request/jobs)                             | AsyncLocalStorage                                                                                                                        | Build      | core          | —      |
+| Concurrency                                                               | Worker-thread/pool helper                                                                                                                | Build      | core          | —      |
+| Rate limiting (`RateLimiter`)                                             | `RateLimiter` + `Limit` helpers (injected clock)                                                                                         | Build      | rate-limiter  | 🚧     |
+| Encryption                                                                | `Encrypter` AES-256-GCM over node:crypto                                                                                                 | Port       | encryption    | ✅     |
+| Hashing (bcrypt/argon)                                                    | `Hasher` scrypt over node:crypto (argon/bcrypt drivers later)                                                                            | Engine     | encryption    | ✅     |
+| Authentication (guards, providers, remember-me, throttling, confirmation) | `AuthManager` + session/token guards + user providers + `auth` middleware + remember-me (recaller); throttling via `@mason/rate-limiter` | Build      | auth          | ✅     |
+| Authorization (Gates, Policies, before/after, resource, guest)            | `Gate` + `Response` + policies (before/after, guest)                                                                                     | Build      | authorization | 🚧     |
+| Email verification                                                        | `EmailVerifier` — signed, expiring, email-hash-bound verification payloads                                                               | Build      | auth          | ✅     |
+| Password reset                                                            | `PasswordBroker` + token-repository seam (hashed, expiring, throttled, single-use)                                                       | Build      | auth          | ✅     |
+| UUID / ULID                                                               | Wrap uuid/ulid                                                                                                                           | Engine     | support       | —      |
 
 > **Standalone service packages shipped (Tier 3/5 down-payment):** `@mason/validation` (rule
 > validator + error bag, 69 tests), `@mason/events` (Dispatcher: wildcard/once/until/subscribers,
@@ -209,7 +209,16 @@
 > re-sends, mint a single-use token (stored only as a `@mason/encryption` hash, expiry + throttle on an
 > injected clock), hand it to a sender callback, then verify it before a callback persists the new
 > password (`PasswordStatus` reports sent / reset / invalid-user / invalid-token / invalid-password /
-> throttled). Transport-agnostic. Remember-me and email verification are still to come.
+> throttled). Transport-agnostic.
+>
+> **Remember-me + email verification shipped (9 tests) — `@mason/auth` is now feature-complete.**
+> _Remember-me:_ the `UserProvider` gained `retrieveByToken`/`updateRememberToken` and `GenericUser`
+> implements `Rememberable`; `SessionGuard.remember(user)` issues a recaller (`id|token`, token stored
+> for the app to cookie) and `loginUsingRecaller(value)` re-authenticates from it (constant-time token
+> match). _Email verification:_ `EmailVerifier` mints signed, expiring payloads (HMAC over the user id,
+> a hash of the email, and an expiry) and verifies them before marking the user verified — forgery- and
+> stale-email-proof, idempotent, on an injected clock. Login throttling composes `@mason/rate-limiter`
+> rather than duplicating it.
 
 ## Frontend / full-stack rendering
 

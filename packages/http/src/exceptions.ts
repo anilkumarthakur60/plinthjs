@@ -67,9 +67,13 @@ export class ExceptionHandler {
    */
   constructor(private readonly debug = false) {}
 
-  /** The status code an error should render as: an {@link HttpException}'s status, else `500`. */
+  /**
+   * The status code an error should render as: an {@link HttpException}'s status, a numeric `status`
+   * carried structurally by the error (e.g. a validation `422` or authorization `403`), else `500`.
+   */
   statusFor(error: unknown): number {
-    return error instanceof HttpException ? error.status : 500
+    if (error instanceof HttpException) return error.status
+    return carriedStatus(error) ?? 500
   }
 
   /** Render `error` to a {@link Response}, negotiating JSON vs. HTML from `req`. */
@@ -81,6 +85,9 @@ export class ExceptionHandler {
 
     if (req.wantsJson()) {
       const payload: Record<string, unknown> = { message, status }
+      // A structural `errors` bag (e.g. from a validation 422) is surfaced for the client.
+      const errors = carriedErrors(error)
+      if (errors !== undefined) payload['errors'] = errors
       if (this.debug && error instanceof Error && error.stack) payload['exception'] = error.stack
       return Response.json(payload, status).withHeaders(extraHeaders)
     }
@@ -98,6 +105,30 @@ export class ExceptionHandler {
     if (error instanceof Error && error.message) return error.message
     return reasonPhrase(status)
   }
+}
+
+/**
+ * A numeric `status` carried structurally by a non-{@link HttpException} error — the decoupled
+ * contract that lets a `@mason/validation` `ValidationError` (422) or `AuthorizationError` (403)
+ * render at the right status without `@mason/http` depending on those packages.
+ */
+function carriedStatus(error: unknown): number | undefined {
+  if (typeof error === 'object' && error !== null && 'status' in error) {
+    const { status } = error
+    if (typeof status === 'number') return status
+  }
+  return undefined
+}
+
+/** A structural `field → messages` bag carried by an error (e.g. a validation failure), if any. */
+function carriedErrors(error: unknown): Record<string, string[]> | undefined {
+  if (typeof error === 'object' && error !== null && 'errors' in error) {
+    const { errors } = error
+    if (typeof errors === 'object' && errors !== null) {
+      return errors as Record<string, string[]>
+    }
+  }
+  return undefined
 }
 
 /** Escape the five HTML-significant characters so messages render as text, not markup. */

@@ -16,7 +16,7 @@
  * matched against a dispatched instance's `constructor`. Mirrors passing `MyCommand::class` in
  * Laravel.
  */
-// biome-ignore lint/suspicious/noExplicitAny: a command class may take any constructor arguments.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- a command class may take any constructor arguments
 export type CommandClass<T = object> = new (...args: any[]) => T
 
 /**
@@ -30,10 +30,7 @@ export type Handler<T = object, R = unknown> = (command: T) => R | Promise<R>
  * `next(command)` to continue the pipeline (returning its result), or return a value directly to
  * short-circuit. The Laravel "command pipe" / `pipeThrough` equivalent.
  */
-export type Middleware = (
-  command: object,
-  next: (command: object) => Promise<unknown>,
-) => unknown | Promise<unknown>
+export type Middleware = (command: object, next: (command: object) => Promise<unknown>) => unknown
 
 /**
  * A self-handling command — carries its own `handle()` so the bus can run it without a registered
@@ -41,11 +38,11 @@ export type Middleware = (
  */
 export interface SelfHandling {
   /** Run the command and return its result. Invoked by the bus when no handler is registered. */
-  handle(): unknown | Promise<unknown>
+  handle(): unknown
 }
 
 /** A command instance that may optionally self-handle. */
-type MaybeSelfHandling = object & { handle?: () => unknown | Promise<unknown> }
+type MaybeSelfHandling = object & { handle?: () => unknown }
 
 /**
  * `Bus` — dispatches commands to their handlers through a middleware pipeline.
@@ -68,7 +65,7 @@ export class Bus {
    * single-entry equivalent. Re-registering a command replaces its handler.
    */
   register<T extends object, R>(command: CommandClass<T>, handler: Handler<T, R>): this {
-    this.handlers.set(command as CommandClass, handler as Handler)
+    this.handlers.set(command, handler as Handler)
     return this
   }
 
@@ -76,7 +73,7 @@ export class Bus {
    * Register many command/handler pairs at once — the `Bus::map` equivalent. Each entry is a
    * `[CommandClass, handler]` tuple; later entries win on duplicate classes.
    */
-  map(entries: Array<[CommandClass, Handler]>): this {
+  map(entries: [CommandClass, Handler][]): this {
     for (const [command, handler] of entries) this.register(command, handler)
     return this
   }
@@ -124,6 +121,7 @@ export class Bus {
    * The `Bus::dispatchSync` equivalent. Throws if any step returns a promise, since the result must
    * be available immediately.
    */
+  // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters -- R allows callers to narrow the sync return type; removing it forces casts at every call site
   dispatchSync<R = unknown>(command: object): R {
     // Same composition as dispatch, but `next` hands back the raw (synchronous) value. We cast it to
     // the Promise-typed continuation so the shared Middleware type still applies, then assert the
@@ -147,21 +145,23 @@ export class Bus {
    * Resolve and invoke the handler for `command`: a registered handler, else the command's own
    * `handle()` (the {@link SelfHandling} convention), else throw a clear error.
    */
-  private callHandler(command: object): unknown | Promise<unknown> {
+  private callHandler(command: object): unknown {
     const handler = this.handlers.get(command.constructor as CommandClass)
     if (handler) return handler(command)
 
     const selfHandling = command as MaybeSelfHandling
     if (typeof selfHandling.handle === 'function') return selfHandling.handle()
 
-    const name = command.constructor?.name ?? 'command'
+    const name = command.constructor.name
     throw new Error(`No handler registered for [${name}], and it is not self-handling.`)
   }
 
   /** Unwrap a value that must be synchronous, throwing if a step returned a promise. */
   private assertSync(value: unknown): unknown {
     if (value instanceof Promise) {
-      throw new Error('dispatchSync requires synchronous handlers and middleware; got a Promise.')
+      throw new TypeError(
+        'dispatchSync requires synchronous handlers and middleware; got a Promise.',
+      )
     }
     return value
   }

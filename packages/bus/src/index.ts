@@ -18,10 +18,4 @@ export function bus(): Bus {
   return new Bus()
 }
 
-export {
-  Bus,
-  type CommandClass,
-  type Handler,
-  type Middleware,
-  type SelfHandling,
-} from './bus'
+export { Bus, type CommandClass, type Handler, type Middleware, type SelfHandling } from './bus'

@@ -1,5 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
-import { Bus, type Middleware, type SelfHandling } from './bus'
+
+import { Bus } from './bus'
+
+import type { Middleware, SelfHandling } from './bus'
 
 class CreateUser {
   constructor(public readonly name: string) {}
@@ -62,7 +65,7 @@ describe('Bus.register / dispatch', () => {
     expect(await bus.dispatch(new CreateUser('x'))).toBe(false)
     bus.register(CreateUser, () => null)
     expect(await bus.dispatch(new CreateUser('x'))).toBeNull()
-    bus.register(CreateUser, () => undefined)
+    bus.register(CreateUser, () => {})
     expect(await bus.dispatch(new CreateUser('x'))).toBeUndefined()
   })
 

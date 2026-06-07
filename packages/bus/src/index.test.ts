@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { Bus, bus, VERSION } from './index'
+
+import { Bus, bus, VERSION } from '.'
 
 class Greet {
   constructor(public readonly who: string) {}

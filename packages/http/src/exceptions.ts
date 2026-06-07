@@ -4,8 +4,9 @@
  * `App\Exceptions\Handler`. {@link HttpException} carries a status code; {@link ExceptionHandler}
  * renders any thrown error into a {@link Response}, negotiating JSON vs. HTML from the request.
  */
-import type { Request } from './request'
 import { Response } from './response'
+
+import type { Request } from './request'
 
 /** A base HTTP error carrying a status code. The `HttpException` equivalent. */
 export class HttpException extends Error {
@@ -80,7 +81,7 @@ export class ExceptionHandler {
 
     if (req.wantsJson()) {
       const payload: Record<string, unknown> = { message, status }
-      if (this.debug && error instanceof Error && error.stack) payload.exception = error.stack
+      if (this.debug && error instanceof Error && error.stack) payload['exception'] = error.stack
       return Response.json(payload, status).withHeaders(extraHeaders)
     }
 
@@ -102,9 +103,9 @@ export class ExceptionHandler {
 /** Escape the five HTML-significant characters so messages render as text, not markup. */
 function escapeHtml(input: string): string {
   return input
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;')
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;')
 }

@@ -27,8 +27,7 @@ export interface CookieOptions {
 
 /** Build a single `Set-Cookie` header value from a name/value and options. */
 function serializeCookie(name: string, value: string, options: CookieOptions = {}): string {
-  const parts = [`${name}=${encodeURIComponent(value)}`]
-  parts.push(`Path=${options.path ?? '/'}`)
+  const parts = [`${name}=${encodeURIComponent(value)}`, `Path=${options.path ?? '/'}`]
   if (options.maxAge !== undefined) parts.push(`Max-Age=${Math.floor(options.maxAge)}`)
   if (options.expires) parts.push(`Expires=${options.expires.toUTCString()}`)
   if (options.domain) parts.push(`Domain=${options.domain}`)
@@ -137,7 +136,7 @@ export class Response {
   /** Turn this into a redirect to `url` with a `Location` header. */
   redirect(url: string, status = 302): this {
     this.status = status
-    this.headers.Location = url
+    this.headers['Location'] = url
     this.body = null
     return this
   }

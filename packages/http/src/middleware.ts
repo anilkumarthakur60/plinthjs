@@ -31,7 +31,7 @@ export type MiddlewareEntry = Middleware | TerminableMiddleware
 
 /** Type guard: does this entry carry a `terminate()` hook? */
 export function isTerminable(entry: MiddlewareEntry): entry is TerminableMiddleware {
-  return typeof entry === 'object' && entry !== null && typeof entry.terminate === 'function'
+  return typeof entry === 'object' && typeof entry.terminate === 'function'
 }
 
 /** Normalize an entry to its handling function. */

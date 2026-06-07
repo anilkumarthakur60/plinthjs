@@ -80,7 +80,7 @@ export class Request {
   static async fromNode(req: IncomingMessage): Promise<Request> {
     const chunks: Buffer[] = []
     for await (const chunk of req) {
-      chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk as ArrayBufferView))
+      chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk as Uint8Array))
     }
     const body = Buffer.concat(chunks).toString('utf8')
     return new Request({
@@ -148,7 +148,7 @@ export class Request {
   query(key?: string, def?: string): Record<string, string> | string | undefined {
     if (key === undefined) return this.queryAll()
     const val = this._url.searchParams.get(key)
-    return val === null ? def : val
+    return val ?? def
   }
 
   /** Every query parameter as a plain object. The `$request->query()` (no-arg) equivalent. */

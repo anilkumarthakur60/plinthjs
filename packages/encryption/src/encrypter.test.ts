@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+
 import { DecryptionError, Encrypter, InvalidKeyError } from './encrypter'
 
 /** A fixed 32-byte key so encryption tests are deterministic w.r.t. construction (not output). */
@@ -60,8 +61,8 @@ describe('Encrypter — round-trips', () => {
   })
 
   it('round-trips a number value', () => {
-    const payload = cipher.encrypt(12345.678)
-    expect(cipher.decrypt<number>(payload)).toBe(12345.678)
+    const payload = cipher.encrypt(12_345.678)
+    expect(cipher.decrypt<number>(payload)).toBe(12_345.678)
   })
 
   it('round-trips a boolean and null', () => {

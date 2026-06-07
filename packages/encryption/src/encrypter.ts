@@ -113,6 +113,7 @@ export class Encrypter {
    * Decrypt a payload produced by {@link encrypt} and JSON-parse the result. Throws
    * {@link DecryptionError} on tamper or wrong key. The Laravel `Encrypter::decrypt()` equivalent.
    */
+  // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters -- T is the caller-supplied cast type for the deserialized value; removing it loses call-site inference
   decrypt<T = unknown>(payload: string): T {
     return JSON.parse(this.decryptString(payload)) as T
   }
@@ -192,8 +193,8 @@ function isEnvelope(value: unknown): value is EncryptedEnvelope {
   if (value === null || typeof value !== 'object') return false
   const record = value as Record<string, unknown>
   return (
-    typeof record.iv === 'string' &&
-    typeof record.tag === 'string' &&
-    typeof record.ciphertext === 'string'
+    typeof record['iv'] === 'string' &&
+    typeof record['tag'] === 'string' &&
+    typeof record['ciphertext'] === 'string'
   )
 }

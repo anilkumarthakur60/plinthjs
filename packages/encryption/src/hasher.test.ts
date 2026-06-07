@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+
 import { Hasher, InvalidHashError } from './hasher'
 
 // Use small cost parameters so the suite stays fast and deterministic in CI.

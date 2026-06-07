@@ -39,7 +39,7 @@ interface ResolvedOptions {
   parallelism: number
 }
 
-const DEFAULTS: ResolvedOptions = { cost: 16384, blockSize: 8, parallelism: 1 }
+const DEFAULTS: ResolvedOptions = { cost: 16_384, blockSize: 8, parallelism: 1 }
 
 /** scrypt's `maxmem` ceiling scales with `128 * N * r`; give it generous headroom. */
 function maxmem(opts: ResolvedOptions): number {

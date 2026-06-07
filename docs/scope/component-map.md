@@ -80,7 +80,7 @@
 | Query scopes (local + global)                                                               | global scopes + named local scopes via `EloquentBuilder`                                                            | Build      | orm          | 🚧     |
 | Model events / observers                                                                    | Lifecycle events (creating/created/…/restored) + `observe()` observers, cancelable via `false`                      | Build      | orm          | 🚧     |
 | Relationships (hasOne/Many, belongsTo(Many), through, all morphs)                           | Relation classes (async — ADR-0003); all types shipped: has/belongs, belongsToMany, through, every morph            | Build      | orm          | ✅     |
-| Eager / lazy-eager / nested / constrained loading; withCount/withSum                        | `with` / `load` API                                                                                                 | Build      | orm          | 🚧     |
+| Eager / lazy-eager / nested / constrained loading; withCount/withSum                        | `with` / `load` API + `withCount`/`withSum`/`withAvg`/`withMin`/`withMax` aggregates                                | Build      | orm          | ✅     |
 | Associating related (attach/sync/save/create/associate), touching parents                   | Relation mutation API (attach/detach/sync/toggle, associate/dissociate, save/saveMany/create/createMany)            | Build      | orm          | 🚧     |
 | Accessors / mutators / casts (custom, value objects, encrypted, json, enum)                 | cast system (int/float/bool/string/json/array/object/date/datetime + custom Cast) + accessors; encrypted/enum later | Build      | orm          | 🚧     |
 | API Resources (resources, collections, conditional attrs, wrapping, pagination)             | `JsonResource`/`ResourceCollection` (when/whenLoaded, data wrapping, nested); pagination later                      | Build      | orm          | 🚧     |
@@ -135,7 +135,13 @@
 > `with({ posts: (q) => q.where('published', true) })` — alongside the existing string paths, and
 > constraints apply at any depth (`{ 'posts.comments': (q) => q.where('approved', true) }`). The
 > single constraint callback threads through every relation's `eagerLoad` (including the multi-query
-> `belongsToMany`/`morphTo`/through relations). Still 🚧 here: `withCount`/`withSum` aggregates.
+> `belongsToMany`/`morphTo`/through relations).
+>
+> **Relationship aggregates shipped (6 tests):** `withCount`/`withSum`/`withAvg`/`withMin`/`withMax`
+> store `${relation}_count` / `${relation}_${op}_${column}` on each model. Each reuses the relation's
+> own `eagerLoad` (into a throwaway relation) so every relation type and per-aggregate constraint is
+> honoured, then folds the rows to a number — and never clobbers a separately `with()`-loaded
+> relation. With this the ORM eager-loading surface is complete.
 
 ## Console, services & security
 

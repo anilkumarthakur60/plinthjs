@@ -168,15 +168,23 @@
 
 ## Frontend / full-stack rendering
 
-| Laravel component                                                                          | Mason approach                                         | Difficulty   | Pkg               | Status |
-| ------------------------------------------------------------------------------------------ | ------------------------------------------------------ | ------------ | ----------------- | ------ |
-| Blade (directives, components, slots, layouts, stacks, dynamic, attribute bags)            | Blade-equiv compiler _or_ Edge/Eta                     | Build/Engine | view              | —      |
-| Vite integration (HMR, manifest, `@vite`-equiv)                                            | Vite plugin + manifest reader                          | Build        | vite              | —      |
-| Inertia (shared props, partial reloads, versioning, error sharing)                         | Server adapter                                         | Build        | inertia           | —      |
-| Livewire-equivalent (lifecycle, wire:model, actions, events, validation, uploads, polling) | Server runtime + wire protocol + client + DOM morphing | Hard         | reactive(-client) | —      |
-| Volt-equivalent (functional single-file reactive)                                          | Functional API over reactive                           | Build        | volt              | —      |
-| Folio-equivalent (page-based file routing)                                                 | File-router                                            | Build        | folio             | —      |
-| Alpine.js                                                                                  | Adopt directly                                         | Engine       | —                 | —      |
+| Laravel component                                                                          | Mason approach                                                                                                  | Difficulty | Pkg               | Status |
+| ------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------- | ---------- | ----------------- | ------ |
+| Blade (directives, components, slots, layouts, stacks, dynamic, attribute bags)            | Own compiler: `{{ }}`/`{!! !!}`/comments, `@if`/`@foreach`/`@for`/`@while`, `@include`; layouts/components next | Build      | view              | 🚧     |
+| Vite integration (HMR, manifest, `@vite`-equiv)                                            | Vite plugin + manifest reader                                                                                   | Build      | vite              | —      |
+| Inertia (shared props, partial reloads, versioning, error sharing)                         | Server adapter                                                                                                  | Build      | inertia           | —      |
+| Livewire-equivalent (lifecycle, wire:model, actions, events, validation, uploads, polling) | Server runtime + wire protocol + client + DOM morphing                                                          | Hard       | reactive(-client) | —      |
+| Volt-equivalent (functional single-file reactive)                                          | Functional API over reactive                                                                                    | Build      | volt              | —      |
+| Folio-equivalent (page-based file routing)                                                 | File-router                                                                                                     | Build      | folio             | —      |
+| Alpine.js                                                                                  | Adopt directly                                                                                                  | Engine     | —                 | —      |
+
+> **`view` Tier-7 down-payment shipped (`@mason/view` 0.1.0):** a Blade-equivalent compiler —
+> `{{ }}` (HTML-escaped) / `{!! !!}` (raw) / `{{-- --}}` interpolation and `@if`/`@elseif`/`@else`/
+> `@unless`/`@foreach` (incl. `key => value`) / `@for` / `@while` control flow, compiled to a render
+> function (templates are trusted code; only data is escaped — via a `with`-scope Proxy so undefined
+> vars render empty). A `ViewEngine` adds a named-template registry, shared data, and `@include`
+> partials. 20 tests. **Next:** layouts (`@extends`/`@section`/`@yield`), components/slots, stacks,
+> then Vite/Inertia/Livewire.
 
 ## First-party ecosystem packages
 

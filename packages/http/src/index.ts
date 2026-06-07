@@ -12,6 +12,7 @@
 /** The Mason version this build of `http` ships with. */
 export const VERSION = '0.1.0'
 
+export { Controller } from './controller'
 export {
   ExceptionHandler,
   HttpException,
@@ -26,6 +27,7 @@ export type { JsonValue, RequestInit } from './request'
 export { Response } from './response'
 export type { CookieOptions } from './response'
 export {
+  type BindingResolver,
   type ControllerAction,
   type HttpMethod,
   Route,

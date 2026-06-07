@@ -60,6 +60,7 @@ export class Request {
   private readonly _parsedBody: Record<string, unknown>
   private readonly _routeParams: Record<string, string>
   private readonly _attributes: Map<string, unknown>
+  private readonly _boundModels: Map<string, unknown>
 
   /**
    * Construct from already-resolved primitives. Prefer {@link Request.fromNode} for a live
@@ -73,6 +74,7 @@ export class Request {
     this._parsedBody = this.parseBody()
     this._routeParams = {}
     this._attributes = new Map()
+    this._boundModels = new Map()
   }
 
   /**
@@ -293,6 +295,7 @@ export class Request {
     })
     Object.assign(clone._routeParams, this._routeParams)
     for (const [key, value] of this._attributes) clone._attributes.set(key, value)
+    for (const [key, value] of this._boundModels) clone._boundModels.set(key, value)
     return clone
   }
 
@@ -321,6 +324,27 @@ export class Request {
   // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters -- T is a caller-supplied cast for the stored value; removing it forces a cast at every call site
   attribute<T = unknown>(key: string): T | undefined {
     return this._attributes.get(key) as T | undefined
+  }
+
+  /**
+   * Return a copy with resolved route-model bindings attached. The {@link HttpKernel} calls this
+   * after resolving the {@link import('./router').Router}'s bindings for a matched route; handlers
+   * read the resolved model with {@link route}.
+   */
+  withBoundModels(models: Record<string, unknown>): Request {
+    const clone = this.cloneRequest()
+    for (const [key, value] of Object.entries(models)) clone._boundModels.set(key, value)
+    return clone
+  }
+
+  /**
+   * The route value for `key`: the resolved bound model when route-model binding applied, otherwise
+   * the raw route parameter (the Laravel `$request->route('user')`). `undefined` when neither exists.
+   */
+  // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters -- caller-supplied cast for the resolved bound model
+  route<T = unknown>(key: string): T | undefined {
+    if (this._boundModels.has(key)) return this._boundModels.get(key) as T
+    return (key in this._routeParams ? this._routeParams[key] : undefined) as T | undefined
   }
 
   /** Read a single route parameter, or `def` when absent. The `$request->route('id')` equivalent. */

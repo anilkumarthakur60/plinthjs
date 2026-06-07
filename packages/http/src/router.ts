@@ -23,6 +23,13 @@ export type ControllerAction = readonly [controller: Newable, method: string]
 /** Either supported handler form: a closure or a `[Controller, method]` pair. */
 export type RouteHandler = RouteHandlerClosure | ControllerAction
 
+/**
+ * Resolves a route-bound parameter to a value (typically a model) — the Laravel `Route::bind`
+ * resolver. May return synchronously or as a `Promise` (both covered by `unknown`); returning
+ * `null`/`undefined` makes the route a 404 (implicit-binding "not found").
+ */
+export type BindingResolver = (value: string, req: Request) => unknown
+
 /** The HTTP verbs a route can be registered for. `HEAD` is served by matching a `GET` route. */
 export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | 'OPTIONS' | 'HEAD'
 
@@ -173,6 +180,7 @@ export class Router {
   private readonly routes: Route[] = []
   private readonly groupStack: GroupFrame[] = []
   private fallbackHandler: RouteHandler | undefined
+  private readonly bindings = new Map<string, BindingResolver>()
 
   /** Register a `GET` route (also answers `HEAD`). */
   get(path: string, handler: RouteHandler): Route {
@@ -236,6 +244,17 @@ export class Router {
   fallback(handler: RouteHandler): this {
     this.fallbackHandler = handler
     return this
+  }
+
+  /** Register a route-model binding: a `{key}` param resolves through `resolver` (`Route::bind`). */
+  bind(key: string, resolver: BindingResolver): this {
+    this.bindings.set(key, resolver)
+    return this
+  }
+
+  /** The binding resolver registered for `key`, if any. */
+  binding(key: string): BindingResolver | undefined {
+    return this.bindings.get(key)
   }
 
   /** Every registered route (a copy). */

@@ -63,7 +63,7 @@ export class HttpKernel {
           throw new MethodNotAllowedHttpException(matched.allowed)
         }
         routeMiddleware = matched.route.getMiddleware()
-        const bound = outerReq.withParams(matched.params)
+        const bound = await this.bindModels(outerReq.withParams(matched.params), matched.params)
         return await runMiddleware(bound, routeMiddleware, (finalReq) =>
           this.runAction(matched.route, finalReq),
         )
@@ -83,6 +83,22 @@ export class HttpKernel {
     if (req.method() === 'HEAD') response.body = null
     await terminateMiddleware(req, response, [...this.middleware, ...routeMiddleware])
     return response
+  }
+
+  /**
+   * Resolve the router's route-model bindings for the matched params, attaching the resolved models
+   * to the request. A binding that resolves to nullish is a 404 (implicit-binding "not found").
+   */
+  private async bindModels(req: Request, params: Record<string, string>): Promise<Request> {
+    const resolved: Record<string, unknown> = {}
+    for (const [key, value] of Object.entries(params)) {
+      const resolver = this.router.binding(key)
+      if (resolver === undefined) continue
+      const model = await resolver(value, req)
+      if (model === null || model === undefined) throw new NotFoundHttpException()
+      resolved[key] = model
+    }
+    return Object.keys(resolved).length > 0 ? req.withBoundModels(resolved) : req
   }
 
   /** Invoke a route's handler (closure or resolved controller action) and coerce the result. */

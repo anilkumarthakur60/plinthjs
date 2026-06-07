@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+
 import {
   BufferedOutput,
   Command,
@@ -7,7 +8,7 @@ import {
   parseInput,
   parseSignature,
   VERSION,
-} from './index'
+} from '.'
 
 /** A command defined against the public barrel surface. */
 class PingCommand extends Command {
@@ -15,7 +16,7 @@ class PingCommand extends Command {
   static override description = 'Ping a host'
 
   override handle(): number {
-    this.info(`pong ${this.argument('host')}`)
+    this.info(`pong ${String(this.argument('host'))}`)
     return 0
   }
 }

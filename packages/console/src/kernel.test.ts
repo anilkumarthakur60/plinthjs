@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+
 import { Command } from './command'
 import { createKernel, Kernel } from './kernel'
 import { BufferedOutput } from './output'
@@ -13,7 +14,7 @@ class MailSendCommand extends Command {
     const times = Number(this.option('times'))
     const suffix = this.option('queue') ? ' (queued)' : ''
     for (let i = 0; i < times; i++) {
-      this.info(`Sending mail to ${user}${suffix}`)
+      this.info(`Sending mail to ${String(user)}${suffix}`)
     }
     return 0
   }

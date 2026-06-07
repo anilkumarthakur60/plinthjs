@@ -6,6 +6,7 @@
  */
 
 import { Output } from './output'
+
 import type { BoundInput } from './signature'
 
 /** The constructor shape every concrete command class satisfies — used by the {@link Kernel}. */
@@ -97,6 +98,6 @@ export abstract class Command {
    * Run the command. The Laravel `handle()` equivalent. The return value is the process exit code;
    * `void`/`undefined` is treated as `0` (success) by the {@link Kernel}.
    */
-  // biome-ignore lint/suspicious/noConfusingVoidType: a command's handle() may return an exit code or nothing; `void` lets subclasses implement it without returning a value.
+  // eslint-disable-next-line @typescript-eslint/no-invalid-void-type -- void in union is required so subclasses may implement handle() without returning a value
   abstract handle(): number | void | Promise<number | void>
 }

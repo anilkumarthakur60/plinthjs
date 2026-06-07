@@ -4,9 +4,12 @@
  * by name, then parsed and dispatched. A built-in `list` command prints the registered commands.
  */
 
-import { Command, type CommandClass } from './command'
+import { Command } from './command'
 import { Output } from './output'
-import { type ParsedSignature, parseInput, parseSignature } from './signature'
+import { parseInput, parseSignature } from './signature'
+
+import type { CommandClass } from './command'
+import type { ParsedSignature } from './signature'
 
 /** A registered command: its class plus the once-parsed signature, cached for fast dispatch. */
 interface Registration {
@@ -84,7 +87,7 @@ export class Kernel {
   }
 
   /** The parsed signatures of every registered command — used by the `list` command. */
-  registrations(): Array<{ name: string; description: string }> {
+  registrations(): { name: string; description: string }[] {
     return [...this.registry.values()].map((r) => ({
       name: r.parsed.name,
       description: r.commandClass.description,

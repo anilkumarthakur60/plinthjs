@@ -29,15 +29,15 @@ class MailSendCommand extends Command {
 
 ## Signature tokens
 
-| Token              | Meaning                                            |
-| ------------------ | -------------------------------------------------- |
-| `{user}`           | required positional argument                       |
-| `{user?}`          | optional positional argument                       |
-| `{user=guest}`     | optional positional argument with a default        |
-| `{names*}`         | variadic argument collecting the remaining tokens  |
-| `{--queue}`        | boolean flag                                       |
-| `{--id=}`          | option that takes a value (no default)             |
-| `{--times=1}`      | option that takes a value with a default           |
+| Token          | Meaning                                           |
+| -------------- | ------------------------------------------------- |
+| `{user}`       | required positional argument                      |
+| `{user?}`      | optional positional argument                      |
+| `{user=guest}` | optional positional argument with a default       |
+| `{names*}`     | variadic argument collecting the remaining tokens |
+| `{--queue}`    | boolean flag                                      |
+| `{--id=}`      | option that takes a value (no default)            |
+| `{--times=1}`  | option that takes a value with a default          |
 
 ## Running commands
 

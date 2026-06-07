@@ -209,15 +209,15 @@ export function parseInput(tokens: string[], parsed: ParsedSignature): BoundInpu
     }
 
     // A value option: take it from `--name=value`, else the following token (`--name value`).
-    if (eq !== -1) {
-      resolvedOptions[optName] = body.slice(eq + 1)
-    } else {
+    if (eq === -1) {
       const next = tokens[i + 1]
       if (next === undefined || next.startsWith('--')) {
         throw new Error(`The "--${optName}" option requires a value.`)
       }
       resolvedOptions[optName] = next
       i++ // consume the value token
+    } else {
+      resolvedOptions[optName] = body.slice(eq + 1)
     }
   }
 
@@ -245,13 +245,13 @@ function bindArguments(
   const resolved: Record<string, string | string[]> = {}
   let cursor = 0
 
-  for (let i = 0; i < defs.length; i++) {
-    const def = defs[i]!
+  for (const def_ of defs) {
+    const def = def_
 
     if (def.isArray) {
       // A variadic argument greedily consumes every remaining token.
       const rest = positionals.slice(cursor)
-      resolved[def.name] = rest.length > 0 ? rest : ((def.default as string[]) ?? [])
+      resolved[def.name] = rest.length > 0 ? rest : (def.default as string[])
       cursor = positionals.length
       continue
     }

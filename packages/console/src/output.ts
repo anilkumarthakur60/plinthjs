@@ -30,7 +30,11 @@ export class Output {
    *                while tests capture lines deterministically.
    */
   constructor(options: OutputOptions = {}) {
-    this.sink = options.sink ?? ((line: string) => console.log(line))
+    this.sink =
+      options.sink ??
+      ((line: string) => {
+        console.log(line)
+      })
   }
 
   /** Write a plain, unstyled line. The `$this->line()` equivalent. */

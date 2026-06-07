@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+
 import { parseInput, parseSignature } from './signature'
 
 describe('parseSignature — command name', () => {
@@ -181,7 +182,7 @@ describe('parseInput — option binding', () => {
 
   it('leaves a value option with no default undefined when omitted', () => {
     const parsed = parseSignature('cmd {--id=}')
-    expect(parseInput([], parsed).options.id).toBeUndefined()
+    expect(parseInput([], parsed).options['id']).toBeUndefined()
   })
 
   it('binds a --name=value with an empty value to the empty string', () => {

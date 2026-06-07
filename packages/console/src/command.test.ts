@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+
 import { Command } from './command'
 import { BufferedOutput } from './output'
 
@@ -9,7 +10,7 @@ class GreetCommand extends Command {
 
   override handle(): number {
     const name = this.argument('name')
-    const greeting = `Hello, ${name}`
+    const greeting = `Hello, ${String(name)}`
     this.line(this.option('shout') ? `${greeting}!`.toUpperCase() : greeting)
     return 0
   }
@@ -78,24 +79,24 @@ describe('Command — output delegation', () => {
 })
 
 describe('Command — handle()', () => {
-  it('writes its greeting and returns an exit code', async () => {
+  it('writes its greeting and returns an exit code', () => {
     const out = new BufferedOutput()
     const cmd = new GreetCommand().bind(
       { arguments: { name: 'taylor' }, options: { shout: false } },
       out,
     )
-    const code = await cmd.handle()
+    const code = cmd.handle()
     expect(code).toBe(0)
     expect(out.lines).toEqual(['Hello, taylor'])
   })
 
-  it('observes its bound options', async () => {
+  it('observes its bound options', () => {
     const out = new BufferedOutput()
     const cmd = new GreetCommand().bind(
       { arguments: { name: 'taylor' }, options: { shout: true } },
       out,
     )
-    await cmd.handle()
+    cmd.handle()
     expect(out.lines).toEqual(['HELLO, TAYLOR!'])
   })
 

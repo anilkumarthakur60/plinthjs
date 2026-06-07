@@ -295,6 +295,179 @@ describe('HttpClient — timeout', () => {
   })
 })
 
+describe('HttpClient — withBasicAuth', () => {
+  it('sets a base64-encoded Basic Authorization header', async () => {
+    const fake = new FakeHttp()
+    await Http({ fetch: fake.fetch }).withBasicAuth('aladdin', 'opensesame').get('https://x.test')
+    const expected = `Basic ${Buffer.from('aladdin:opensesame', 'utf8').toString('base64')}`
+    expect(fake.lastRequest()?.headers['authorization']).toBe(expected)
+    // Sanity-check the well-known RFC 7617 example value.
+    expect(fake.lastRequest()?.headers['authorization']).toBe('Basic YWxhZGRpbjpvcGVuc2VzYW1l')
+  })
+
+  it('encodes colons in the password correctly', async () => {
+    const fake = new FakeHttp()
+    await Http({ fetch: fake.fetch }).withBasicAuth('user', 'p:a:ss').get('https://x.test')
+    const decoded = Buffer.from(
+      (fake.lastRequest()?.headers['authorization'] ?? '').replace('Basic ', ''),
+      'base64',
+    ).toString('utf8')
+    expect(decoded).toBe('user:p:a:ss')
+  })
+})
+
+describe('HttpClient — acceptJson', () => {
+  it('sets the Accept header to application/json', async () => {
+    const fake = new FakeHttp()
+    await Http({ fetch: fake.fetch }).acceptJson().get('https://x.test')
+    expect(fake.lastRequest()?.headers['accept']).toBe('application/json')
+  })
+})
+
+describe('HttpClient — withQuery default parameters', () => {
+  it('merges default query parameters into every request', async () => {
+    const fake = new FakeHttp()
+    const client = Http({ fetch: fake.fetch }).withQuery({ api_key: 'k' })
+    await client.get('https://x.test/a')
+    await client.get('https://x.test/b')
+    expect(fake.requests[0]?.url).toBe('https://x.test/a?api_key=k')
+    expect(fake.requests[1]?.url).toBe('https://x.test/b?api_key=k')
+  })
+
+  it('accepts default query parameters from constructor options', async () => {
+    const fake = new FakeHttp()
+    await Http({ fetch: fake.fetch, query: { v: 2 } }).get('https://x.test')
+    expect(fake.lastRequest()?.url).toBe('https://x.test?v=2')
+  })
+
+  it('lets per-call query values override the defaults', async () => {
+    const fake = new FakeHttp()
+    await Http({ fetch: fake.fetch }).withQuery({ page: 1, sort: 'asc' }).get('https://x.test', {
+      page: 5,
+    })
+    expect(fake.lastRequest()?.url).toBe('https://x.test?page=5&sort=asc')
+  })
+
+  it('combines default query with the base url and per-call query', async () => {
+    const fake = new FakeHttp()
+    await Http({ fetch: fake.fetch, baseUrl: 'https://api.test' })
+      .withQuery({ token: 't' })
+      .get('/users', { page: 2 })
+    expect(fake.lastRequest()?.url).toBe('https://api.test/users?token=t&page=2')
+  })
+})
+
+describe('HttpClient — beforeSending middleware', () => {
+  it('runs the hook with the outgoing request before dispatch', async () => {
+    const fake = new FakeHttp()
+    let seenMethod: string | undefined
+    let seenUrl: string | undefined
+    await Http({ fetch: fake.fetch })
+      .beforeSending((request) => {
+        seenMethod = request.method
+        seenUrl = request.url
+      })
+      .get('https://x.test/path')
+    expect(seenMethod).toBe('GET')
+    expect(seenUrl).toBe('https://x.test/path')
+  })
+
+  it('lets a hook add headers for the request', async () => {
+    const fake = new FakeHttp()
+    await Http({ fetch: fake.fetch })
+      .beforeSending((request) => {
+        request.headers['X-Trace'] = 'abc'
+      })
+      .get('https://x.test')
+    expect(fake.lastRequest()?.headers['x-trace']).toBe('abc')
+  })
+
+  it('lets a hook rewrite the url and body', async () => {
+    const fake = new FakeHttp()
+    await Http({ fetch: fake.fetch })
+      .beforeSending((request) => {
+        request.url = 'https://x.test/rewritten'
+        request.body = '{"patched":true}'
+      })
+      .post('https://x.test/original', { patched: false })
+    const req = fake.lastRequest()
+    expect(req?.url).toBe('https://x.test/rewritten')
+    expect(req?.body).toBe('{"patched":true}')
+  })
+
+  it('runs hooks in registration order', async () => {
+    const fake = new FakeHttp()
+    const order: number[] = []
+    await Http({ fetch: fake.fetch })
+      .beforeSending(() => order.push(1))
+      .beforeSending(() => order.push(2))
+      .get('https://x.test')
+    expect(order).toEqual([1, 2])
+  })
+
+  it('runs the hook again on each retry attempt without leaking mutations', async () => {
+    const fake = new FakeHttp().sequence([{ status: 503 }, { status: 200 }])
+    let calls = 0
+    await Http({ fetch: fake.fetch, sleep: instantSleep })
+      .retry(1)
+      .beforeSending((request) => {
+        calls += 1
+        request.headers['X-Attempt'] = String(calls)
+      })
+      .get('https://x.test')
+    expect(calls).toBe(2)
+    // Each attempt built from a fresh copy, so the second request reflects the second hook run.
+    expect(fake.requests[0]?.headers['x-attempt']).toBe('1')
+    expect(fake.requests[1]?.headers['x-attempt']).toBe('2')
+  })
+
+  it('accepts hooks from constructor options', async () => {
+    const fake = new FakeHttp()
+    await Http({
+      fetch: fake.fetch,
+      beforeSending: [
+        (request) => {
+          request.headers['X-Opt'] = 'y'
+        },
+      ],
+    }).get('https://x.test')
+    expect(fake.lastRequest()?.headers['x-opt']).toBe('y')
+  })
+})
+
+describe('HttpClient — retry backoff', () => {
+  it('computes the delay from a backoff function of the attempt number', async () => {
+    const sleep = vi.fn(async () => {})
+    const fake = new FakeHttp().sequence([{ status: 500 }, { status: 500 }, { status: 200 }])
+    await Http({ fetch: fake.fetch, sleep })
+      .retry(3, (attempt) => attempt * 100)
+      .get('https://x.test')
+    expect(sleep).toHaveBeenCalledTimes(2)
+    // Attempt 1 (the first retry) → 100ms, attempt 2 → 200ms (1-based attempt number).
+    expect(sleep).toHaveBeenNthCalledWith(1, 100)
+    expect(sleep).toHaveBeenNthCalledWith(2, 200)
+  })
+
+  it('supports exponential backoff via a function', async () => {
+    const sleep = vi.fn(async () => {})
+    const fake = new FakeHttp().sequence([{ status: 503 }, { status: 503 }, { status: 200 }])
+    await Http({ fetch: fake.fetch, sleep })
+      .retry(3, (attempt) => 2 ** (attempt - 1) * 50)
+      .get('https://x.test')
+    expect(sleep).toHaveBeenNthCalledWith(1, 50)
+    expect(sleep).toHaveBeenNthCalledWith(2, 100)
+  })
+
+  it('does not sleep when the backoff resolves to zero', async () => {
+    const sleep = vi.fn(async () => {})
+    const fake = new FakeHttp().sequence([{ status: 500 }, { status: 200 }])
+    await Http({ fetch: fake.fetch, sleep })
+      .retry(1, () => 0)
+      .get('https://x.test')
+    expect(sleep).not.toHaveBeenCalled()
+  })
+})
+
 describe('Http factory', () => {
   it('returns a fresh HttpClient instance', () => {
     expect(Http()).toBeInstanceOf(HttpClient)

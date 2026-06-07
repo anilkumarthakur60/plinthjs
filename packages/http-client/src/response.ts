@@ -31,7 +31,7 @@ export class HttpRequestError extends Error {
 export class HttpResponse {
   private constructor(
     private readonly raw: Response,
-    private readonly body: string,
+    private readonly rawBody: string,
   ) {}
 
   /**
@@ -85,15 +85,20 @@ export class HttpResponse {
    */
   // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters -- T is a caller-side type assertion, removing it would break `res.json<MyType>()` usage
   json<T = unknown>(): T {
-    if (this.body.length === 0) {
+    if (this.rawBody.length === 0) {
       return undefined as T
     }
-    return JSON.parse(this.body) as T
+    return JSON.parse(this.rawBody) as T
   }
 
-  /** The raw body as text. The Laravel `Response::body()` equivalent. */
+  /** The raw body as text. The Laravel `Response::body()` equivalent (alias of {@link body}). */
   text(): string {
-    return this.body
+    return this.rawBody
+  }
+
+  /** The raw response body as a string. The Laravel `Response::body()` equivalent. */
+  body(): string {
+    return this.rawBody
   }
 
   /**

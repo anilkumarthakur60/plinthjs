@@ -47,6 +47,12 @@ describe('HttpResponse — body decoding', () => {
     expect(res.text()).toBe('hello world')
   })
 
+  it('returns the raw body via body() matching text()', async () => {
+    const res = await make('hello world', { status: 200 })
+    expect(res.body()).toBe('hello world')
+    expect(res.body()).toBe(res.text())
+  })
+
   it('decodes an empty body to undefined', async () => {
     const res = await make('', { status: 200 })
     expect(res.json()).toBeUndefined()

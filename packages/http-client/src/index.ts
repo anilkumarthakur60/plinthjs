@@ -11,13 +11,16 @@
 export const VERSION = '0.1.0'
 
 export {
+  type Backoff,
   type BodyFormat,
   type HeaderBag,
   Http,
   HttpClient,
   type HttpClientOptions,
+  type OutgoingRequest,
   type QueryParams,
   type RequestBody,
+  type RequestMiddleware,
   type SendOptions,
 } from './client'
 export {
@@ -27,4 +30,5 @@ export {
   fakeFetch,
   type RecordedRequest,
 } from './fake'
+export { pool, type PoolOptions, type PoolRequest, type PoolResult, poolValues } from './pool'
 export { HttpRequestError, HttpResponse } from './response'

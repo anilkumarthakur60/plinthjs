@@ -21,6 +21,36 @@ export type BodyFormat = 'json' | 'form'
 /** A request body — an object (encoded per {@link BodyFormat}) or a raw string. */
 export type RequestBody = Record<string, unknown> | readonly unknown[] | string
 
+/**
+ * The mutable, normalised view of an outgoing request handed to a {@link RequestMiddleware}.
+ * Mirrors the Laravel `beforeSending` callback receiving the `Request` so a hook can inspect or
+ * tweak the method/URL/headers/body before dispatch.
+ */
+export interface OutgoingRequest {
+  /** The uppercased HTTP method. */
+  readonly method: string
+  /** The fully-resolved request URL (base + path + query). Reassign to redirect the request. */
+  url: string
+  /** The request headers (mutate in place to add/remove headers for this request). */
+  readonly headers: HeaderBag
+  /** The encoded request body, or `undefined` for bodyless requests. */
+  body: string | undefined
+}
+
+/**
+ * A request hook run just before dispatch (and before each retry attempt). The Laravel
+ * `PendingRequest::beforeSending($callback)` equivalent — mutate {@link OutgoingRequest} in place.
+ */
+export type RequestMiddleware = (request: OutgoingRequest) => void
+
+/**
+ * Backoff strategy between retry attempts. A number is a fixed delay in milliseconds; a function
+ * computes the delay from the 1-based attempt number (e.g. `(n) => n * 100` for linear, or
+ * `(n) => 2 ** (n - 1) * 100` for exponential). The Laravel `retry($times, $sleepMilliseconds)`
+ * backoff-closure equivalent.
+ */
+export type Backoff = number | ((attempt: number) => number)
+
 /** Per-send overrides accepted by {@link HttpClient.send}. */
 export interface SendOptions {
   /** Query parameters merged into the URL. */
@@ -39,16 +69,20 @@ export interface HttpClientOptions {
   baseUrl?: string
   /** Default headers sent with every request. */
   headers?: HeaderBag
+  /** Default query parameters merged into every request. The Laravel `withQueryParameters()` equivalent. */
+  query?: QueryParams
   /** Per-request timeout in milliseconds (via `AbortController`). 0 disables the timeout. */
   timeout?: number
   /** How many times to retry on a network error or 5xx response. */
   retries?: number
-  /** Delay in milliseconds between retries. */
-  retryDelay?: number
+  /** Delay in milliseconds between retries, or a function of the 1-based attempt number. */
+  retryDelay?: Backoff
   /** Sleep function used between retries. Inject a no-op/instant version in tests. */
   sleep?: (ms: number) => Promise<void>
   /** Initial body encoding. Defaults to `'json'`. */
   bodyFormat?: BodyFormat
+  /** Request hooks run before each dispatch. The Laravel `beforeSending()` equivalent. */
+  beforeSending?: readonly RequestMiddleware[]
 }
 
 /** The default real-timer sleep used between retries. */
@@ -56,6 +90,15 @@ function realSleep(ms: number): Promise<void> {
   return new Promise((resolve) => {
     setTimeout(resolve, ms)
   })
+}
+
+/** Base64-encode a UTF-8 string for the `Basic` auth header, preferring Node's `Buffer`. */
+function base64Encode(value: string): string {
+  if (typeof Buffer !== 'undefined') {
+    return Buffer.from(value, 'utf8').toString('base64')
+  }
+  // Fallback for non-Node runtimes exposing the WHATWG `btoa`.
+  return btoa(value)
 }
 
 /**
@@ -66,11 +109,13 @@ interface ClientState {
   fetch: typeof fetch
   baseUrl: string
   headers: HeaderBag
+  query: QueryParams
   timeout: number
   retries: number
-  retryDelay: number
+  retryDelay: Backoff
   sleep: (ms: number) => Promise<void>
   bodyFormat: BodyFormat
+  beforeSending: RequestMiddleware[]
 }
 
 /**
@@ -85,11 +130,13 @@ export class HttpClient {
       fetch: options.fetch ?? globalThis.fetch,
       baseUrl: options.baseUrl ?? '',
       headers: { ...options.headers },
+      query: { ...options.query },
       timeout: options.timeout ?? 0,
       retries: options.retries ?? 0,
       retryDelay: options.retryDelay ?? 0,
       sleep: options.sleep ?? realSleep,
       bodyFormat: options.bodyFormat ?? 'json',
+      beforeSending: [...(options.beforeSending ?? [])],
     }
   }
 
@@ -110,6 +157,31 @@ export class HttpClient {
     return this
   }
 
+  /**
+   * Set a Basic `Authorization` header from a username/password pair. The Laravel
+   * `withBasicAuth($username, $password)` equivalent — the credentials are base64-encoded.
+   */
+  withBasicAuth(username: string, password: string): this {
+    const encoded = base64Encode(`${username}:${password}`)
+    this.state.headers['Authorization'] = `Basic ${encoded}`
+    return this
+  }
+
+  /**
+   * Merge default query parameters sent with every request. The Laravel
+   * `withQueryParameters($params)` equivalent — per-call query values take precedence.
+   */
+  withQuery(query: QueryParams): this {
+    Object.assign(this.state.query, query)
+    return this
+  }
+
+  /** Register a hook run before each dispatch. The Laravel `beforeSending($callback)` equivalent. */
+  beforeSending(middleware: RequestMiddleware): this {
+    this.state.beforeSending.push(middleware)
+    return this
+  }
+
   /** Set the base URL prepended to relative paths. The Laravel `baseUrl($url)` equivalent. */
   baseUrl(url: string): this {
     this.state.baseUrl = url
@@ -123,12 +195,14 @@ export class HttpClient {
   }
 
   /**
-   * Configure retries: `times` attempts beyond the first, with an optional `delayMs` between
-   * each. The Laravel `retry($times, $sleepMilliseconds)` equivalent.
+   * Configure retries: `times` attempts beyond the first, with an optional backoff between each.
+   * `backoff` is either a fixed delay in milliseconds or a function of the 1-based attempt number
+   * (e.g. `(n) => 2 ** (n - 1) * 100` for exponential backoff). The Laravel
+   * `retry($times, $sleepMilliseconds)` equivalent (the function form mirrors its backoff closure).
    */
-  retry(times: number, delayMs = 0): this {
+  retry(times: number, backoff: Backoff = 0): this {
     this.state.retries = times
-    this.state.retryDelay = delayMs
+    this.state.retryDelay = backoff
     return this
   }
 
@@ -147,6 +221,12 @@ export class HttpClient {
   /** Set the `Accept` header. The Laravel `accept($contentType)` equivalent. */
   accept(type: string): this {
     this.state.headers['Accept'] = type
+    return this
+  }
+
+  /** Set the `Accept` header to `application/json`. The Laravel `acceptJson()` equivalent. */
+  acceptJson(): this {
+    this.state.headers['Accept'] = 'application/json'
     return this
   }
 
@@ -191,24 +271,35 @@ export class HttpClient {
    * equivalent.
    */
   async send(method: string, url: string, options: SendOptions = {}): Promise<HttpResponse> {
+    const upperMethod = method.toUpperCase()
     const resolvedUrl = this.resolveUrl(url, options.query)
-    const init = this.buildInit(method, options)
+    const { headers, body } = this.buildRequest(upperMethod, options)
 
     const attempts = this.state.retries + 1
     let lastError: unknown
+    let lastResponse: HttpResponse | undefined
 
     for (let attempt = 0; attempt < attempts; attempt++) {
-      if (attempt > 0 && this.state.retryDelay > 0) {
-        await this.state.sleep(this.state.retryDelay)
+      if (attempt > 0) {
+        const delay = this.backoffFor(attempt)
+        if (delay > 0) {
+          await this.state.sleep(delay)
+        }
       }
 
+      // Run the request hooks each attempt against a fresh, mutable copy so a hook can rewrite
+      // the URL/headers/body without leaking state between retries. Laravel's `beforeSending`.
+      const request = this.applyMiddleware(upperMethod, resolvedUrl, headers, body)
+      const init = this.toInit(upperMethod, request)
+
       try {
-        const response = await this.dispatch(resolvedUrl, init)
+        const response = await this.dispatch(request.url, init)
         const wrapped = await HttpResponse.fromResponse(response)
 
         // Retry on 5xx (server error) only — 4xx is the caller's problem and won't change.
         if (wrapped.serverError() && attempt < attempts - 1) {
           lastError = undefined
+          lastResponse = wrapped
           continue
         }
         return wrapped
@@ -222,18 +313,17 @@ export class HttpClient {
       }
     }
 
-    // Only reachable when the final attempt was a retryable 5xx; re-dispatch once to surface it.
-    if (lastError !== undefined) {
-      throw lastError instanceof Error
-        ? lastError
-        : new Error(
-            typeof lastError === 'string' || typeof lastError === 'number'
-              ? String(lastError)
-              : 'Unknown error',
-          )
+    // Reachable only when every attempt was a retryable 5xx; surface the last response/error.
+    if (lastResponse !== undefined) {
+      return lastResponse
     }
-    const response = await this.dispatch(resolvedUrl, init)
-    return HttpResponse.fromResponse(response)
+    throw lastError instanceof Error
+      ? lastError
+      : new Error(
+          typeof lastError === 'string' || typeof lastError === 'number'
+            ? String(lastError)
+            : 'Unknown error',
+        )
   }
 
   // --- Internals -----------------------------------------------------------
@@ -259,11 +349,13 @@ export class HttpClient {
   /** Join the base URL with a path and serialize query parameters into the final URL string. */
   private resolveUrl(url: string, query?: QueryParams): string {
     const joined = this.joinBaseUrl(url)
-    if (!query) {
+    // Merge default query parameters with the per-call ones; per-call values win on key clash.
+    const merged: QueryParams = { ...this.state.query, ...query }
+    if (Object.keys(merged).length === 0) {
       return joined
     }
 
-    const search = this.buildQueryString(query)
+    const search = this.buildQueryString(merged)
     if (search.length === 0) {
       return joined
     }
@@ -303,22 +395,56 @@ export class HttpClient {
     return params.toString()
   }
 
-  /** Build the `RequestInit` — method, merged headers, and the encoded body. */
-  private buildInit(method: string, options: SendOptions): RequestInit {
+  /** Resolve the merged headers and encoded body for a request (the per-attempt baseline). */
+  private buildRequest(
+    method: string,
+    options: SendOptions,
+  ): { headers: HeaderBag; body: string | undefined } {
     const headers: HeaderBag = { ...this.state.headers, ...options.headers }
-    const init: RequestInit = { method: method.toUpperCase() }
+    let body: string | undefined
 
     if (options.body !== undefined && !this.isBodylessMethod(method)) {
-      const { body, contentType } = this.encodeBody(options.body)
-      init.body = body
+      const encoded = this.encodeBody(options.body)
+      body = encoded.body
       // Respect an explicit Content-Type the caller already set.
-      if (contentType !== undefined && this.findHeader(headers, 'content-type') === undefined) {
-        headers['Content-Type'] = contentType
+      if (
+        encoded.contentType !== undefined &&
+        this.findHeader(headers, 'content-type') === undefined
+      ) {
+        headers['Content-Type'] = encoded.contentType
       }
     }
 
-    init.headers = headers
+    return { headers, body }
+  }
+
+  /** Build a fresh {@link OutgoingRequest} and run every registered hook against it. */
+  private applyMiddleware(
+    method: string,
+    url: string,
+    headers: HeaderBag,
+    body: string | undefined,
+  ): OutgoingRequest {
+    const request: OutgoingRequest = { method, url, headers: { ...headers }, body }
+    for (const middleware of this.state.beforeSending) {
+      middleware(request)
+    }
+    return request
+  }
+
+  /** Convert a (post-middleware) {@link OutgoingRequest} into a `fetch` `RequestInit`. */
+  private toInit(method: string, request: OutgoingRequest): RequestInit {
+    const init: RequestInit = { method, headers: request.headers }
+    if (request.body !== undefined) {
+      init.body = request.body
+    }
     return init
+  }
+
+  /** Compute the backoff delay (ms) before a given 1-based attempt number. */
+  private backoffFor(attempt: number): number {
+    const backoff = this.state.retryDelay
+    return typeof backoff === 'function' ? backoff(attempt) : backoff
   }
 
   /** Encode a body per the configured {@link BodyFormat}, returning the matching Content-Type. */

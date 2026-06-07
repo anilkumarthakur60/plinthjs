@@ -1,19 +1,22 @@
 /**
  * `ViewEngine` — the Laravel `Illuminate\View\Factory` equivalent. It holds named templates
- * (compiled once on registration), shared data available to every view, and resolves `@include`
- * against itself so partials see the parent's data plus any per-include extras.
+ * (compiled once on registration), shared data available to every view, resolves `@include` against
+ * itself, drives `@extends`/`@section`/`@yield` layout inheritance (a child is rendered to collect
+ * its sections, then its parent layout is rendered with those sections in scope, recursing for
+ * nested layouts), accumulates `@push`/`@prepend` content for `@stack` placeholders across the whole
+ * render tree, and renders `@component`/`@slot` as isolated views fed their slots as raw HTML.
  */
-import { compile } from './compiler'
+import { compile, compileLayout, HtmlString, resolveStacks, runCompiled } from './compiler'
 
-import type { CompiledTemplate, IncludeResolver } from './compiler'
+import type { ComponentResolver, IncludeResolver, LayoutTemplate } from './compiler'
 
 export class ViewEngine {
-  private readonly templates = new Map<string, CompiledTemplate>()
+  private readonly templates = new Map<string, LayoutTemplate>()
   private readonly shared: Record<string, unknown> = {}
 
   /** Register (and compile) a named template from its source. */
   register(name: string, source: string): this {
-    this.templates.set(name, compile(source))
+    this.templates.set(name, compileLayout(source))
     return this
   }
 
@@ -28,19 +31,45 @@ export class ViewEngine {
     return this
   }
 
-  /** Render a registered template with `data` overlaid on the shared data. */
+  /** Render a registered template with `data`, resolving any `@extends` layout and `@stack`s. */
   render(name: string, data: Record<string, unknown> = {}): string {
-    const template = this.templates.get(name)
-    if (template === undefined) throw new Error(`View [${name}] is not registered.`)
-    return template({ ...this.shared, ...data }, this.include)
+    const stacks: Record<string, string> = {}
+    const out = this.renderInto(name, data, {}, stacks)
+    return resolveStacks(out, stacks)
   }
 
-  /** Resolve `@include` against this engine: parent data flows down, plus per-include extras. */
-  private readonly include: IncludeResolver = (parentData, name, extra) =>
-    this.render(name, { ...parentData, ...extra })
+  /** Render `name`, seeding `@yield` with `sections`; if it `@extends`, render the parent in turn. */
+  private renderInto(
+    name: string,
+    data: Record<string, unknown>,
+    sections: Record<string, string>,
+    stacks: Record<string, string>,
+  ): string {
+    const template = this.templates.get(name)
+    if (template === undefined) throw new Error(`View [${name}] is not registered.`)
+    const include: IncludeResolver = (parentData, includeName, extra) =>
+      this.renderInto(includeName, { ...parentData, ...extra }, {}, stacks)
+    const component: ComponentResolver = (componentName, props, slot, slots) => {
+      const slotData: Record<string, unknown> = { slot: new HtmlString(slot) }
+      for (const [key, value] of Object.entries(slots)) slotData[key] = new HtmlString(value)
+      return this.renderInto(componentName, { ...props, ...slotData }, {}, stacks)
+    }
+    const result = runCompiled(
+      template,
+      { ...this.shared, ...data },
+      include,
+      sections,
+      stacks,
+      component,
+    )
+    if (result.layout !== undefined) {
+      return this.renderInto(result.layout, data, result.sections, stacks)
+    }
+    return result.out
+  }
 }
 
-/** Compile and render a one-off template in a single call (no `@include` support). */
+/** Compile and render a one-off template in a single call (no `@include`/`@extends`/`@component`). */
 export function render(source: string, data: Record<string, unknown> = {}): string {
   return compile(source)(data)
 }

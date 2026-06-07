@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { compile, escapeHtml } from './compiler'
+import { compile, escapeHtml, HtmlString } from './compiler'
 
 const render = (template: string, data: Record<string, unknown> = {}): string =>
   compile(template)(data)
@@ -13,6 +13,9 @@ describe('escapeHtml', () => {
     expect(escapeHtml(null)).toBe('')
     expect(escapeHtml()).toBe('')
     expect(escapeHtml(42)).toBe('42')
+  })
+  it('passes an HtmlString through unescaped', () => {
+    expect(escapeHtml(new HtmlString('<b>x</b>'))).toBe('<b>x</b>')
   })
 })
 

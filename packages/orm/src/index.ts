@@ -27,8 +27,13 @@ export {
   defineFactory,
   Factory,
   type FactoryDefinition,
+  type FactoryHook,
   type FactoryState,
+  type FactoryStateArg,
   factoryFor,
+  type ForRelation,
+  type HasRelation,
+  type SequenceValue,
 } from './factory'
 export {
   Model,

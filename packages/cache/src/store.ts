@@ -9,6 +9,10 @@
  * expiry is deterministic in tests. The default reads the system clock.
  */
 
+import { createHash } from 'node:crypto'
+import { mkdir, readFile, rm, unlink, writeFile } from 'node:fs/promises'
+import path from 'node:path'
+
 /** Epoch-millisecond clock — the seam Mason injects everywhere time is observed. */
 export type Clock = () => number
 
@@ -157,4 +161,179 @@ export class ArrayStore implements Store {
     if (ttlSeconds === undefined) return null
     return this.now() + ttlSeconds * 1000
   }
+}
+
+/** Options for a {@link FileStore} — injects the clock and the directory entries are written under. */
+export interface FileStoreOptions extends StoreOptions {
+  /** Absolute (or process-relative) directory the cache files live in; created lazily on first write. */
+  directory: string
+}
+
+/**
+ * The on-disk envelope a {@link FileStore} serialises per key: the value, its absolute expiry, and
+ * the raw key (kept for clarity/debugging since the filename is a hash). The `Illuminate` file
+ * driver's `expiry + serialized payload` equivalent, expressed as JSON.
+ */
+interface FileEnvelope {
+  /** The raw cache key, retained so a file is self-describing despite its hashed name. */
+  key: string
+  /** The stored value, round-tripped through JSON. */
+  value: unknown
+  /** Absolute epoch-ms instant the entry expires at, or `null` for a forever entry. */
+  expiresAt: number | null
+}
+
+/**
+ * `FileStore` — the `Illuminate\Cache\FileStore` equivalent. Persists each entry to its own JSON
+ * file under {@link FileStoreOptions.directory}, so the cache survives process restarts. The key is
+ * hashed (sha1) into a filesystem-safe filename while the raw key is kept inside the envelope; the
+ * absolute expiry rides alongside the value, and an entry whose `expiresAt` has passed is unlinked
+ * and treated as a miss on access. Mirrors {@link ArrayStore}'s async contract exactly so a
+ * {@link Repository} works over either backend unchanged.
+ */
+export class FileStore implements Store {
+  private readonly directory: string
+  private readonly now: Clock
+
+  /**
+   * @param options Supplies the storage {@link FileStoreOptions.directory} and injects the clock;
+   *                the clock defaults to `Date.now` so production reads the wall clock while tests
+   *                pass a controllable fake for deterministic expiry.
+   */
+  constructor(options: FileStoreOptions) {
+    this.directory = options.directory
+    this.now = options.now ?? Date.now
+  }
+
+  /** {@inheritDoc Store.get} */
+  async get<T = unknown>(key: string): Promise<T | null> {
+    const envelope = await this.readEnvelope(key)
+    if (envelope === null) return null
+    if (this.isExpired(envelope)) {
+      await this.forget(key)
+      return null
+    }
+    return envelope.value as T
+  }
+
+  /** {@inheritDoc Store.put} */
+  // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters -- T constrains value at call site; removing it loses type-safe writes
+  async put<T>(key: string, value: T, ttlSeconds?: number): Promise<boolean> {
+    await this.writeEnvelope(key, value, this.expiryFor(ttlSeconds))
+    return true
+  }
+
+  /** {@inheritDoc Store.add} */
+  // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters -- T constrains value at call site; removing it loses type-safe writes
+  async add<T>(key: string, value: T, ttlSeconds?: number): Promise<boolean> {
+    if (await this.has(key)) return false
+    return this.put(key, value, ttlSeconds)
+  }
+
+  /** {@inheritDoc Store.forever} */
+  // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters -- T constrains value at call site; removing it loses type-safe writes
+  async forever<T>(key: string, value: T): Promise<boolean> {
+    await this.writeEnvelope(key, value, null)
+    return true
+  }
+
+  /** {@inheritDoc Store.forget} */
+  async forget(key: string): Promise<boolean> {
+    try {
+      await unlink(this.pathFor(key))
+      return true
+    } catch (error) {
+      if (isEnoent(error)) return false
+      throw error
+    }
+  }
+
+  /** {@inheritDoc Store.flush} */
+  async flush(): Promise<boolean> {
+    await rm(this.directory, { recursive: true, force: true })
+    return true
+  }
+
+  /** {@inheritDoc Store.has} */
+  async has(key: string): Promise<boolean> {
+    return (await this.get(key)) !== null
+  }
+
+  /** {@inheritDoc Store.increment} */
+  async increment(key: string, by = 1): Promise<number> {
+    const envelope = await this.liveEnvelope(key)
+    const base = typeof envelope?.value === 'number' ? envelope.value : 0
+    const next = base + by
+    // Preserve any existing expiry window rather than resetting it on each step.
+    await this.writeEnvelope(key, next, envelope?.expiresAt ?? null)
+    return next
+  }
+
+  /** {@inheritDoc Store.decrement} */
+  async decrement(key: string, by = 1): Promise<number> {
+    return this.increment(key, -by)
+  }
+
+  /** Read and parse the envelope for `key`, or `null` when the file is absent. */
+  private async readEnvelope(key: string): Promise<FileEnvelope | null> {
+    let raw: string
+    try {
+      raw = await readFile(this.pathFor(key), 'utf8')
+    } catch (error) {
+      if (isEnoent(error)) return null
+      throw error
+    }
+    const parsed: unknown = JSON.parse(raw)
+    return isEnvelope(parsed) ? parsed : null
+  }
+
+  /** Read the envelope for `key`, returning `null` when it is absent or already expired. */
+  private async liveEnvelope(key: string): Promise<FileEnvelope | null> {
+    const envelope = await this.readEnvelope(key)
+    if (envelope === null || this.isExpired(envelope)) return null
+    return envelope
+  }
+
+  /** Serialise an envelope to the key's file, creating the directory on first write. */
+  private async writeEnvelope(
+    key: string,
+    value: unknown,
+    expiresAt: number | null,
+  ): Promise<void> {
+    await mkdir(this.directory, { recursive: true })
+    const envelope: FileEnvelope = { key, value, expiresAt }
+    await writeFile(this.pathFor(key), JSON.stringify(envelope), 'utf8')
+  }
+
+  /** Whether an envelope's absolute expiry has passed under the injected clock. */
+  private isExpired(envelope: FileEnvelope): boolean {
+    return envelope.expiresAt !== null && envelope.expiresAt <= this.now()
+  }
+
+  /** Convert a TTL in seconds to an absolute epoch-ms expiry, or `null` when no TTL is given. */
+  private expiryFor(ttlSeconds?: number): number | null {
+    if (ttlSeconds === undefined) return null
+    return this.now() + ttlSeconds * 1000
+  }
+
+  /** The absolute file path a key's envelope lives at — its sha1 hash keeps arbitrary keys safe. */
+  private pathFor(key: string): string {
+    const hashed = createHash('sha1').update(key).digest('hex')
+    return path.join(this.directory, `${hashed}.json`)
+  }
+}
+
+/** Whether a caught error is a Node `ENOENT` (missing file/dir), which callers treat as "absent". */
+function isEnoent(error: unknown): boolean {
+  return typeof error === 'object' && error !== null && 'code' in error && error.code === 'ENOENT'
+}
+
+/** Narrow parsed JSON to a well-formed {@link FileEnvelope} envelope. */
+function isEnvelope(value: unknown): value is FileEnvelope {
+  if (typeof value !== 'object' || value === null) return false
+  const record = value as Record<string, unknown>
+  return (
+    typeof record['key'] === 'string' &&
+    (record['expiresAt'] === null || typeof record['expiresAt'] === 'number')
+  )
 }

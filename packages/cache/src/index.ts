@@ -8,10 +8,10 @@
  */
 
 import { Repository } from './repository'
-import { ArrayStore } from './store'
+import { ArrayStore, FileStore } from './store'
 
 import type { RepositoryOptions } from './repository'
-import type { StoreOptions } from './store'
+import type { FileStoreOptions, StoreOptions } from './store'
 
 /** The Mason version this build of `cache` ships with. */
 export const VERSION = '0.1.0'
@@ -25,7 +25,28 @@ export function arrayCache(options: StoreOptions & RepositoryOptions = {}): Repo
   return new Repository(store, options)
 }
 
+/**
+ * Convenience: a {@link Repository} backed by a fresh {@link FileStore} under `directory`, sharing
+ * one injected clock/options across both. The Laravel `Cache::store('file')` quick-start equivalent.
+ */
+export function fileCache(options: FileStoreOptions & RepositoryOptions): Repository {
+  const store = new FileStore(
+    options.now === undefined
+      ? { directory: options.directory }
+      : { directory: options.directory, now: options.now },
+  )
+  return new Repository(store, options)
+}
+
 export { ArrayLock, type ArrayLockOptions, type Lock, LockTimeoutError } from './lock'
+export { CacheManager, type CacheManagerOptions, type StoreFactory } from './manager'
 export { Repository, type RepositoryOptions } from './repository'
-export { ArrayStore, type Clock, type Store, type StoreOptions } from './store'
+export {
+  ArrayStore,
+  type Clock,
+  FileStore,
+  type FileStoreOptions,
+  type Store,
+  type StoreOptions,
+} from './store'
 export { TaggedCache, TagSet } from './tagged'

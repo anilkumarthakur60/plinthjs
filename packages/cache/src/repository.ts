@@ -125,6 +125,11 @@ export class Repository {
     return this.store.has(key)
   }
 
+  /** Whether the key is absent/expired — the inverse of {@link Repository.has}. The `Cache::missing` equivalent. */
+  async missing(key: string): Promise<boolean> {
+    return !(await this.has(key))
+  }
+
   /** Add `by` to a numeric key, returning the new value. The `Cache::increment` equivalent. */
   increment(key: string, by = 1): Promise<number> {
     return this.store.increment(key, by)
@@ -158,6 +163,11 @@ export class Repository {
     const fresh = await callback()
     await this.forever(key, fresh)
     return fresh
+  }
+
+  /** Alias of {@link Repository.rememberForever} — the `Cache::sear` equivalent. */
+  sear<T>(key: string, callback: () => T | Promise<T>): Promise<T> {
+    return this.rememberForever<T>(key, callback)
   }
 
   /**

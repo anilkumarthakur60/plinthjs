@@ -134,6 +134,45 @@ describe('Repository', () => {
     })
   })
 
+  describe('missing', () => {
+    it('is true for an absent key and false once it is present', async () => {
+      const repo = makeRepo()
+      expect(await repo.missing('k')).toBe(true)
+      await repo.put('k', 1)
+      expect(await repo.missing('k')).toBe(false)
+    })
+
+    it('is the inverse of has after expiry (injected clock)', async () => {
+      const clock = fakeClock()
+      const repo = makeRepo(clock.now)
+      await repo.put('k', 'v', 10)
+      expect(await repo.missing('k')).toBe(false)
+      clock.at += 10_000
+      expect(await repo.missing('k')).toBe(true)
+      expect(await repo.has('k')).toBe(false)
+    })
+  })
+
+  describe('sear', () => {
+    it('computes once then caches like rememberForever (injected clock)', async () => {
+      const clock = fakeClock()
+      const repo = makeRepo(clock.now)
+      const callback = vi.fn(async () => 'seared')
+      expect(await repo.sear('k', callback)).toBe('seared')
+      clock.at += 10 ** 12
+      expect(await repo.sear('k', callback)).toBe('seared')
+      expect(callback).toHaveBeenCalledTimes(1)
+    })
+
+    it('returns a pre-existing value without invoking the callback', async () => {
+      const repo = makeRepo()
+      await repo.forever('k', 'pre-existing')
+      const callback = vi.fn(async () => 'fresh')
+      expect(await repo.sear('k', callback)).toBe('pre-existing')
+      expect(callback).not.toHaveBeenCalled()
+    })
+  })
+
   describe('putMany / many', () => {
     it('putMany writes every pair and reports success', async () => {
       const repo = makeRepo()

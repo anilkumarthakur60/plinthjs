@@ -1,8 +1,30 @@
 import { afterEach, describe, expect, it } from 'vitest'
 
+import { Connection } from './connection'
 import { createDatabaseManager, DatabaseManager } from './manager'
 
+import type { Binding, Driver, Row, StatementResult } from './driver'
 import type { ConnectionConfig } from './manager'
+
+/** A no-op driver that records the SQL it sees, for asserting manager wiring without a real DB. */
+class RecordingDriver implements Driver {
+  readonly dialect = 'sqlite'
+  readonly log: string[] = []
+
+  async select(sql: string, _bindings: readonly Binding[]): Promise<Row[]> {
+    this.log.push(sql)
+    return []
+  }
+
+  async statement(sql: string, _bindings: readonly Binding[]): Promise<StatementResult> {
+    this.log.push(sql)
+    return { changes: 0, lastInsertId: 0 }
+  }
+
+  async close(): Promise<void> {
+    // no-op
+  }
+}
 
 const usersTable = 'create table users (id integer primary key autoincrement, name text)'
 
@@ -186,5 +208,86 @@ describe('createDatabaseManager', () => {
   it('defaults its config to an empty object', () => {
     const manager = track(createDatabaseManager())
     expect(manager.getDefaultName()).toBe('default')
+  })
+})
+
+describe('DatabaseManager.extend', () => {
+  it('resolves a connection built by a registered factory', () => {
+    const driver = new RecordingDriver()
+    const built = new Connection(driver)
+    const manager = track(new DatabaseManager())
+    expect(manager.extend('custom', () => built)).toBe(manager)
+    expect(manager.connection('custom')).toBe(built)
+  })
+
+  it('a factory wins over a same-named config', () => {
+    const driver = new RecordingDriver()
+    const built = new Connection(driver)
+    const manager = track(new DatabaseManager({ connections: { primary: { driver: 'sqlite' } } }))
+    manager.extend('primary', () => built)
+    expect(manager.connection('primary')).toBe(built)
+  })
+
+  it('passes the registered config (if any) to the factory', () => {
+    let seen: ConnectionConfig | undefined
+    const manager = track(
+      new DatabaseManager({ connections: { tagged: { driver: 'sqlite', filename: 'x.db' } } }),
+    )
+    manager.extend('tagged', (config) => {
+      seen = config
+      return new Connection(new RecordingDriver())
+    })
+    manager.connection('tagged')
+    expect(seen).toEqual({ driver: 'sqlite', filename: 'x.db' })
+  })
+
+  it('re-extending drops the previously cached connection', () => {
+    const first = new Connection(new RecordingDriver())
+    const second = new Connection(new RecordingDriver())
+    const manager = track(new DatabaseManager())
+    manager.extend('c', () => first)
+    expect(manager.connection('c')).toBe(first)
+    manager.extend('c', () => second)
+    expect(manager.connection('c')).toBe(second)
+  })
+
+  it('lists factory names in the unknown-connection error', () => {
+    const manager = track(new DatabaseManager())
+    manager.extend('known', () => new Connection(new RecordingDriver()))
+    expect(() => manager.connection('missing')).toThrow(/Known connections: known/)
+  })
+})
+
+describe('DatabaseManager — read/write split config', () => {
+  it('builds a split connection when read and write are configured', async () => {
+    const manager = track(
+      new DatabaseManager({
+        connections: {
+          split: { driver: 'sqlite', read: {}, write: {} },
+        },
+      }),
+    )
+    const conn = manager.connection('split')
+    expect(conn.hasReadWriteSplit()).toBe(true)
+    await manager.disconnectAll()
+  })
+
+  it('builds a single-driver connection when only filename is set', () => {
+    const manager = track(new DatabaseManager({ connections: { solo: { driver: 'sqlite' } } }))
+    expect(manager.connection('solo').hasReadWriteSplit()).toBe(false)
+  })
+
+  it('routes reads and writes through the configured split drivers', async () => {
+    const read = new RecordingDriver()
+    const write = new RecordingDriver()
+    const manager = track(new DatabaseManager())
+    manager.extend('split', () => new Connection(write, { read }))
+
+    const conn = manager.connection('split')
+    await conn.select('select * from users')
+    await conn.statement('insert into users (name) values (?)', ['Ada'])
+
+    expect(read.log).toEqual(['select * from users'])
+    expect(write.log).toEqual(['insert into users (name) values (?)'])
   })
 })

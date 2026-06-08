@@ -17,12 +17,13 @@ export function sqliteConnection(options: SqliteDriverOptions = {}): Connection 
   return new Connection(new SqliteDriver(options))
 }
 
-export { Connection } from './connection'
+export { Connection, type ConnectionOptions, causedByConcurrencyError } from './connection'
 export type { Binding, Driver, Row, StatementResult } from './driver'
 export { Expression, isExpression, raw } from './expression'
 export { type CompiledQuery, Grammar } from './grammar'
 export {
   type ConnectionConfig,
+  type ConnectionFactory,
   createDatabaseManager,
   DatabaseManager,
   type DatabaseManagerConfig,
@@ -40,7 +41,14 @@ export {
   simplePaginate,
 } from './paginator'
 export { QueryBuilder, type QueryExecutor, type WhereCallback } from './query-builder'
-export { Seeder, type SeederClass, type SeederRef, runSeeder } from './seeder'
+export {
+  type RunSeederOptions,
+  Seeder,
+  type SeederClass,
+  type SeederRef,
+  runSeeder,
+  runSeeders,
+} from './seeder'
 export {
   Blueprint,
   ColumnDefinition,

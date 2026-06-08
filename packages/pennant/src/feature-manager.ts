@@ -12,6 +12,8 @@
  * so behaviour is fully deterministic in tests.
  */
 
+import { createHash } from 'node:crypto'
+
 /**
  * A feature resolver — the callback passed to `Feature::define`. Receives the optional scope and
  * returns the feature's value: a boolean for a simple on/off flag, or any richer value (e.g. a
@@ -25,6 +27,12 @@ export type FeatureResolver = (scope?: unknown) => unknown
  * equivalent. Two scopes that serialize to the same string share a resolved value.
  */
 export type ScopeSerializer = (scope: unknown) => string
+
+/**
+ * Resolves the *default* scope used when a feature is queried without an explicit one — the Laravel
+ * `Feature::resolveScopeUsing` equivalent. Returning `undefined` selects the global/null scope.
+ */
+export type ScopeResolver = () => unknown
 
 /** Options for a {@link FeatureManager}. */
 export interface FeatureManagerOptions {
@@ -43,8 +51,10 @@ const NULL_SCOPE_KEY = '__mason_null_scope__'
  *  - `undefined`/`null`: the global/null scope (a shared sentinel key).
  *  - primitives (`string`/`number`/`boolean`/`bigint`): keyed by `type:value` so `1` and `"1"`
  *    never collide.
- *  - objects exposing `featureScopeId` or `id`: keyed by that identifier (Pennant's
- *    `FeatureScopeable` / Eloquent-model convention).
+ *  - objects exposing a `featureScopeIdentifier()` method: keyed by its return value (Pennant's
+ *    `FeatureScopeable::toFeatureIdentifier` convention), checked first.
+ *  - objects exposing a `featureScopeId` or `id` property: keyed by that identifier (the
+ *    Eloquent-model convention).
  *  - anything else: keyed by `JSON.stringify`.
  */
 export function defaultScopeSerializer(scope?: unknown): string {
@@ -57,15 +67,32 @@ export function defaultScopeSerializer(scope?: unknown): string {
 
   if (typeof scope === 'object') {
     // Plain objects, Maps-as-bags, and class instances (e.g. an Eloquent-style model) alike: read
-    // the `featureScopeId`/`id` identity convention reflectively before falling back to JSON.
+    // the identity convention reflectively before falling back to JSON. A `featureScopeIdentifier()`
+    // method (Pennant's `FeatureScopeable`) wins over the `featureScopeId`/`id` property.
     const record = scope as Record<string, unknown>
+    const method = record['featureScopeIdentifier']
+    if (typeof method === 'function') {
+      return `id:${stringifyIdentifier((method as (this: unknown) => unknown).call(scope))}`
+    }
     const identifier = record['featureScopeId'] ?? record['id']
     if (identifier !== undefined && identifier !== null) {
-      return `id:${(identifier as string | number | boolean | bigint).toString()}`
+      return `id:${stringifyIdentifier(identifier)}`
     }
   }
 
   return `json:${JSON.stringify(scope)}`
+}
+
+/** Coerce a scope identifier (primitive or richer) to a stable string fragment for keying. */
+function stringifyIdentifier(identifier: unknown): string {
+  const kind = typeof identifier
+  if (kind === 'string' || kind === 'number' || kind === 'boolean' || kind === 'bigint') {
+    return (identifier as string | number | boolean | bigint).toString()
+  }
+  // `JSON.stringify` is typed to return `string` but yields `undefined` at runtime for
+  // `undefined`/functions/symbols; widen so those identifiers key uniformly.
+  const json = JSON.stringify(identifier) as string | undefined
+  return json ?? 'undefined'
 }
 
 /**
@@ -85,6 +112,12 @@ export class FeatureManager {
 
   private readonly serializer: ScopeSerializer
 
+  /**
+   * The default-scope resolver — set via {@link FeatureManager.resolveScopeUsing}. While `undefined`
+   * the default scope is the global/null scope, preserving the no-argument behaviour of every query.
+   */
+  private scopeResolver: ScopeResolver | undefined
+
   /** @param options Injects a custom scope serializer; defaults to {@link defaultScopeSerializer}. */
   constructor(options: FeatureManagerOptions = {}) {
     this.serializer = options.serializer ?? defaultScopeSerializer
@@ -98,6 +131,37 @@ export class FeatureManager {
   define(name: string, resolver: FeatureResolver): this {
     this.resolvers.set(name, resolver)
     return this
+  }
+
+  /**
+   * Set the resolver that supplies the *default* scope for any query made without an explicit one —
+   * the `Feature::resolveScopeUsing` equivalent. Until set, the default scope is the global/null
+   * scope (so `value('x')` behaves exactly as before). Pass `undefined` to clear it.
+   */
+  resolveScopeUsing(resolver: ScopeResolver | undefined): this {
+    this.scopeResolver = resolver
+    return this
+  }
+
+  /**
+   * The default scope currently in effect — the result of the {@link FeatureManager.resolveScopeUsing}
+   * resolver, or `undefined` (the global/null scope) when none is set. This is the scope a query
+   * uses when called without an explicit one.
+   */
+  resolveScope(): unknown {
+    return this.scopeResolver?.()
+  }
+
+  /**
+   * Serialize `scope` to the stable string key under which its values are stored — the seam Laravel
+   * exposes as `Feature::serializeScope`. The default scope is substituted first (so `scopeKey()`
+   * keys the default scope), then the configured {@link ScopeSerializer} runs. Two scopes producing
+   * the same key share storage; the default serializer keys by `featureScopeIdentifier()`/
+   * `featureScopeId`/`id` when present, else a stable string form (primitives by `type:value`, other
+   * objects by JSON).
+   */
+  scopeKey(scope?: unknown): string {
+    return this.serializer(this.applyDefaultScope(scope))
   }
 
   /** Whether a feature has been {@link FeatureManager.define}d. The `Feature::defined` equivalent. */
@@ -116,13 +180,14 @@ export class FeatureManager {
    * precedence over the resolver. Resolving an undefined feature yields `false`.
    */
   async value(name: string, scope?: unknown): Promise<unknown> {
-    const key = this.serializer(scope)
+    const effective = this.applyDefaultScope(scope)
+    const key = this.serializer(effective)
     const bucket = this.bucketFor(name)
 
     if (bucket.has(key)) return bucket.get(key)
 
     const resolver = this.resolvers.get(name)
-    const resolved = resolver === undefined ? false : await resolver(scope)
+    const resolved = resolver === undefined ? false : await resolver(effective)
     bucket.set(key, resolved)
     return resolved
   }
@@ -168,7 +233,7 @@ export class FeatureManager {
    * subsequent {@link FeatureManager.value}/{@link FeatureManager.active} reads return it directly.
    */
   activate(name: string, scope?: unknown, value: unknown = true): this {
-    this.bucketFor(name).set(this.serializer(scope), value)
+    this.bucketFor(name).set(this.scopeKey(scope), value)
     return this
   }
 
@@ -187,7 +252,7 @@ export class FeatureManager {
    * feature, or {@link FeatureManager.flushCache} to drop everything.
    */
   forget(name: string, scope?: unknown): this {
-    this.cache.get(name)?.delete(this.serializer(scope))
+    this.cache.get(name)?.delete(this.scopeKey(scope))
     return this
   }
 
@@ -208,6 +273,66 @@ export class FeatureManager {
   }
 
   /**
+   * Resolve **every** defined feature for `scope` and return a name→value record — the
+   * `Feature::all` equivalent. Each value is resolved through {@link FeatureManager.value}, so this
+   * also warms (and reuses) the per-scope cache. Features whose value was forced via
+   * {@link FeatureManager.activate} report that forced value.
+   */
+  async values(scope?: unknown): Promise<Record<string, unknown>> {
+    const result: Record<string, unknown> = {}
+    for (const name of this.resolvers.keys()) {
+      result[name] = await this.value(name, scope)
+    }
+    return result
+  }
+
+  /**
+   * Eagerly resolve and cache `names` (default: every defined feature) for `scope` — the
+   * `Feature::load` equivalent. Re-resolves and overwrites any value already cached for those
+   * features, mirroring Pennant's bulk hydration; use {@link FeatureManager.loadMissing} to skip
+   * ones already resolved. Returns the resolved name→value record for convenience.
+   */
+  async load(names?: readonly string[], scope?: unknown): Promise<Record<string, unknown>> {
+    const targets = names ?? [...this.resolvers.keys()]
+    const result: Record<string, unknown> = {}
+    for (const name of targets) {
+      this.forget(name, scope)
+      result[name] = await this.value(name, scope)
+    }
+    return result
+  }
+
+  /**
+   * Like {@link FeatureManager.load}, but only resolves `names` (default: every defined feature) that
+   * are **not** already cached for `scope` — the `Feature::loadMissing` equivalent. Already-resolved
+   * (or forced) values are left untouched. Returns the resolved name→value record.
+   */
+  async loadMissing(names?: readonly string[], scope?: unknown): Promise<Record<string, unknown>> {
+    const targets = names ?? [...this.resolvers.keys()]
+    const result: Record<string, unknown> = {}
+    for (const name of targets) {
+      result[name] = await this.value(name, scope)
+    }
+    return result
+  }
+
+  /**
+   * Clear stored values for `names` (default: every feature with stored values) across **all**
+   * scopes — the `Feature::purge` equivalent. Differs from {@link FeatureManager.flushCache} only in
+   * being selectable per feature; definitions survive and the next read re-resolves.
+   */
+  purge(names?: readonly string[]): this {
+    if (names === undefined) {
+      this.cache.clear()
+      return this
+    }
+    for (const name of names) {
+      this.cache.delete(name)
+    }
+    return this
+  }
+
+  /**
    * Return a {@link ScopedFeatures} accessor bound to `scope` — the `Feature::for` equivalent. Every
    * call on it implicitly carries this scope, so callers need not repeat it.
    */
@@ -223,6 +348,14 @@ export class FeatureManager {
       this.cache.set(name, bucket)
     }
     return bucket
+  }
+
+  /**
+   * Substitute the default scope when `scope` is `undefined`. An explicit `null` (the global scope)
+   * is honoured as-is; only the absence of an argument triggers {@link FeatureManager.resolveScope}.
+   */
+  private applyDefaultScope(scope: unknown): unknown {
+    return scope === undefined ? this.resolveScope() : scope
   }
 }
 
@@ -244,6 +377,11 @@ export class ScopedFeatures {
   /** {@link FeatureManager.value} bound to this scope. */
   value(name: string): Promise<unknown> {
     return this.manager.value(name, this.scope)
+  }
+
+  /** {@link FeatureManager.values} bound to this scope. */
+  values(): Promise<Record<string, unknown>> {
+    return this.manager.values(this.scope)
   }
 
   /** {@link FeatureManager.active} bound to this scope. */
@@ -282,5 +420,137 @@ export class ScopedFeatures {
   forget(name: string): this {
     this.manager.forget(name, this.scope)
     return this
+  }
+
+  /** {@link FeatureManager.load} bound to this scope. */
+  load(names?: readonly string[]): Promise<Record<string, unknown>> {
+    return this.manager.load(names, this.scope)
+  }
+
+  /** {@link FeatureManager.loadMissing} bound to this scope. */
+  loadMissing(names?: readonly string[]): Promise<Record<string, unknown>> {
+    return this.manager.loadMissing(names, this.scope)
+  }
+}
+
+/**
+ * Hash an arbitrary `seed` string to a deterministic fraction in the half-open range `[0, 1)`. The
+ * first 48 bits of a SHA-256 digest are read as an unsigned integer and divided by `2 ** 48`; SHA-256
+ * spreads its input evenly, so fractions are well-distributed and — crucially — the same seed always
+ * yields the same fraction. 48 bits sits safely inside `Number.MAX_SAFE_INTEGER` (53 bits), so no
+ * precision is lost. This is the deterministic core both {@link variant} and {@link Lottery} share.
+ */
+export function seedFraction(seed: string): number {
+  const digest = createHash('sha256').update(seed).digest()
+  // Read 6 bytes (48 bits) big-endian. `readUIntBE` returns an exact integer for widths ≤ 6.
+  return digest.readUIntBE(0, 6) / 2 ** 48
+}
+
+/**
+ * Deterministically pick one of `values` for a given `seed` (typically a serialized scope key) — a
+ * dependency-free, `Lottery`-style weighted selector. The same `seed` always returns the same
+ * element, so a feature resolver can assign a stable variant per scope:
+ *
+ * ```ts
+ * feature.define('button', (scope) =>
+ *   variant(['control', 'red', 'green'], defaultScopeSerializer(scope)),
+ * )
+ * ```
+ *
+ * `weights` (optional) biases the selection: each entry is the relative weight of the value at the
+ * same index, so `[8, 1, 1]` gives the first value an 80% share. Weights need not sum to one (they
+ * are normalised) but must be non-negative with a positive total, and — when given — must match
+ * `values` in length. With no `weights`, selection is uniform. Different seeds may land on different
+ * values; identical seeds never do.
+ *
+ * @throws RangeError if `values` is empty, if `weights` length differs from `values`, or if the
+ *   weights are negative or sum to a non-positive total.
+ */
+export function variant<T>(values: readonly T[], seed: string, weights?: readonly number[]): T {
+  if (values.length === 0) {
+    throw new RangeError('variant() requires at least one value to choose from.')
+  }
+
+  const fraction = seedFraction(seed)
+
+  if (weights === undefined) {
+    // Uniform: scale the fraction across the value count. `fraction < 1`, so `index < length`.
+    return values[Math.floor(fraction * values.length)]!
+  }
+
+  if (weights.length !== values.length) {
+    throw new RangeError(
+      `variant() weights length (${weights.length}) must match values length (${values.length}).`,
+    )
+  }
+
+  let total = 0
+  for (const weight of weights) {
+    if (weight < 0) throw new RangeError('variant() weights must be non-negative.')
+    total += weight
+  }
+  if (total <= 0) throw new RangeError('variant() weights must sum to a positive total.')
+
+  // Walk the cumulative distribution; the target lands in exactly one bucket because
+  // `target < total`. A trailing weight of 0 can never be selected, matching intuition.
+  const target = fraction * total
+  let cumulative = 0
+  for (const [index, weight] of weights.entries()) {
+    cumulative += weight
+    if (target < cumulative) return values[index]!
+  }
+
+  // Unreachable for `target < total`; return the last value as a defensive floor.
+  return values.at(-1)!
+}
+
+/**
+ * A deterministic two-outcome lottery — the Laravel `Illuminate\Support\Lottery` analogue, minus the
+ * randomness. Constructed from odds (e.g. `Lottery.odds(1, 100)` for a 1-in-100 chance), it reports
+ * whether a given `seed` *wins*. Because the verdict comes from {@link seedFraction}, the same seed
+ * always wins or always loses — ideal for a stable per-scope rollout inside a feature resolver:
+ *
+ * ```ts
+ * const rollout = Lottery.odds(1, 10) // 10% of scopes
+ * feature.define('beta', (scope) => rollout.wins(defaultScopeSerializer(scope)))
+ * ```
+ */
+export class Lottery {
+  /**
+   * @param chance The win probability in `[0, 1]`. A `seed` wins when its {@link seedFraction} falls
+   *   below this value, so `0` never wins and `1` always wins.
+   */
+  private constructor(private readonly chance: number) {}
+
+  /**
+   * Build a lottery from integer-ish odds — `Lottery.odds(1, 100)` is a 1-in-100 (1%) chance, the
+   * `Lottery::odds` equivalent. `outOf` defaults to `100`, so `Lottery.odds(25)` is 25%.
+   *
+   * @throws RangeError if `outOf` is not positive or `wins` is negative/greater than `outOf`.
+   */
+  static odds(wins: number, outOf = 100): Lottery {
+    if (outOf <= 0) throw new RangeError('Lottery.odds() denominator must be positive.')
+    if (wins < 0 || wins > outOf) {
+      throw new RangeError('Lottery.odds() winning count must be within [0, outOf].')
+    }
+    return new Lottery(wins / outOf)
+  }
+
+  /** Build a lottery directly from a probability in `[0, 1]`. @throws RangeError if out of range. */
+  static chance(probability: number): Lottery {
+    if (probability < 0 || probability > 1) {
+      throw new RangeError('Lottery.chance() probability must be within [0, 1].')
+    }
+    return new Lottery(probability)
+  }
+
+  /** Whether `seed` (typically a serialized scope key) wins. Deterministic per seed. */
+  wins(seed: string): boolean {
+    return seedFraction(seed) < this.chance
+  }
+
+  /** The negation of {@link Lottery.wins}. */
+  loses(seed: string): boolean {
+    return !this.wins(seed)
   }
 }

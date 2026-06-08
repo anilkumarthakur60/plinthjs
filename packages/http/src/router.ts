@@ -13,6 +13,8 @@
 
 import { createHmac, timingSafeEqual } from 'node:crypto'
 
+import { Str } from '@mason/support'
+
 import { HttpException } from './exceptions'
 
 import type { Middleware, MiddlewareEntry, MiddlewareReference } from './middleware'
@@ -41,8 +43,19 @@ export type RouteHandlerClosure = (req: Request) => RouteResult | Promise<RouteR
 /** A controller action: a class plus the method name to invoke, resolved via the container. */
 export type ControllerAction = readonly [controller: Newable, method: string]
 
-/** Either supported handler form: a closure or a `[Controller, method]` pair. */
-export type RouteHandler = RouteHandlerClosure | ControllerAction
+/**
+ * A single-action ("invokable") controller reference — a controller class on its own, or a
+ * one-element `[Controller]` tuple. The kernel resolves the instance via the container and calls its
+ * `__invoke` method. The Laravel single-action controller / `Route::get($uri, Controller::class)`
+ * equivalent.
+ */
+export type InvokableAction = Newable | readonly [controller: Newable]
+
+/**
+ * Either supported handler form: a closure, a `[Controller, method]` pair, or an
+ * {@link InvokableAction} (a controller class — or `[Controller]` — whose `__invoke` is called).
+ */
+export type RouteHandler = RouteHandlerClosure | ControllerAction | InvokableAction
 
 /**
  * Resolves a route-bound parameter to a value (typically a model) — the Laravel `Route::bind`
@@ -230,7 +243,37 @@ function middlewareName(entry: MiddlewareReference): string {
 
 /** Type guard: is a route handler a `[Controller, method]` controller action (not a closure)? */
 function isControllerAction(handler: RouteHandler): handler is ControllerAction {
-  return Array.isArray(handler)
+  return Array.isArray(handler) && handler.length === 2 && typeof handler[1] === 'string'
+}
+
+/**
+ * Type guard: is a route handler an {@link InvokableAction} — a controller class on its own, or a
+ * one-element `[Controller]` tuple (whose `__invoke` the kernel calls)? A plain function is a
+ * closure, never an invokable; classes are distinguished from closures by the kernel at dispatch.
+ */
+function isInvokableTuple(handler: RouteHandler): handler is readonly [controller: Newable] {
+  return Array.isArray(handler) && handler.length === 1
+}
+
+/**
+ * Normalize a non-closure {@link RouteHandler} to a `[Controller, method]` pair for caching: a
+ * `[Controller, method]` action passes through, while an invokable (a bare class or `[Controller]`)
+ * becomes `[Controller, '__invoke']`. Returns `undefined` for closures, which cannot be serialized.
+ */
+function toSerializableAction(handler: RouteHandler): readonly [Newable, string] | undefined {
+  if (isControllerAction(handler)) return handler
+  if (isInvokableTuple(handler)) return [handler[0], '__invoke']
+  if (typeof handler === 'function' && isClass(handler)) return [handler, '__invoke']
+  return undefined
+}
+
+/**
+ * Heuristic: is `fn` a class constructor (an invokable controller) rather than a plain closure? ES
+ * classes stringify starting with `class`. Closures (arrow/function) never do, so this cleanly
+ * separates `router.get(path, MyController)` from `router.get(path, (req) => …)`.
+ */
+function isClass(fn: RouteHandlerClosure | Newable): fn is Newable {
+  return Function.prototype.toString.call(fn).startsWith('class')
 }
 
 /** A single registered route. Builder methods ({@link Route.name}, {@link Route.middleware}) chain. */
@@ -374,6 +417,189 @@ interface GroupFrame {
   readonly domain: string | undefined
 }
 
+/** The seven canonical resource controller methods, in registration order. */
+export type ResourceMethod = 'index' | 'create' | 'store' | 'show' | 'edit' | 'update' | 'destroy'
+
+/**
+ * Options for {@link Router.resource} / {@link Router.apiResource}. Every option also has a chained
+ * counterpart on the returned {@link ResourceRegistration}; values passed here are applied first and
+ * may be further narrowed/renamed by chaining.
+ */
+export interface ResourceOptions {
+  /** Register only these resource methods (others are skipped). The Laravel `->only([...])`. */
+  only?: readonly ResourceMethod[]
+  /** Register every resource method except these. The Laravel `->except([...])`. */
+  except?: readonly ResourceMethod[]
+  /** Override the generated route name for specific methods. The Laravel `->names([...])`. */
+  names?: Partial<Record<ResourceMethod, string>>
+  /**
+   * Override the URI parameter name(s). A single string renames the resource's one parameter; a map
+   * renames per resource-name key (for nested resources). The Laravel `->parameters([...])`.
+   */
+  parameters?: string | Record<string, string>
+  /**
+   * Scope nested-resource child URIs to only the trailing parameter (and prefix it with the resource
+   * name) for `show`/`edit`/`update`/`destroy`. The Laravel `->shallow()` equivalent.
+   */
+  shallow?: boolean
+}
+
+/** The fixed HTTP verb(s), URI suffix, and whether a `{param}` is needed for one resource method. */
+interface ResourceMethodSpec {
+  readonly method: ResourceMethod
+  readonly verbs: readonly HttpMethod[]
+  /** A URI suffix appended after the (optional) `{param}` segment, e.g. `create` / `edit`. */
+  readonly suffix: string | undefined
+  /** Whether this method addresses a single member (needs the `{param}` segment). */
+  readonly member: boolean
+}
+
+/** The canonical resource method table — the Laravel `ResourceRegistrar` route map. */
+const RESOURCE_SPECS: readonly ResourceMethodSpec[] = [
+  { method: 'index', verbs: ['GET'], suffix: undefined, member: false },
+  { method: 'create', verbs: ['GET'], suffix: 'create', member: false },
+  { method: 'store', verbs: ['POST'], suffix: undefined, member: false },
+  { method: 'show', verbs: ['GET'], suffix: undefined, member: true },
+  { method: 'edit', verbs: ['GET'], suffix: 'edit', member: true },
+  { method: 'update', verbs: ['PUT', 'PATCH'], suffix: undefined, member: true },
+  { method: 'destroy', verbs: ['DELETE'], suffix: undefined, member: true },
+]
+
+/** The methods an `apiResource` omits (no HTML form-presenting endpoints). */
+const API_EXCLUDED: readonly ResourceMethod[] = ['create', 'edit']
+
+/** The enclosing-group context captured when a resource is registered, applied at build time. */
+interface ResourceContext {
+  readonly prefix: string
+  readonly middleware: readonly MiddlewareReference[]
+  readonly domain: string | undefined
+}
+
+/**
+ * A pending resource-route registration — the builder returned by {@link Router.resource} /
+ * {@link Router.apiResource}, the Laravel `PendingResourceRegistration` equivalent. Routes are not
+ * created when this is returned; instead the registration is **deferred** and finalized (built into
+ * real {@link Route}s) the first time the owning {@link Router} is matched, enumerated, has a named
+ * URL generated, or is cached. This lets `.only()` / `.except()` / `.names()` / `.parameters()` /
+ * `.shallow()` be chained after the call and still take effect — each just narrows/renames config,
+ * then returns `this`. The group prefix/middleware/domain in force when {@link Router.resource} was
+ * called are captured up-front, so deferred building still honors the enclosing group.
+ *
+ * Resolving (and re-resolving) is idempotent; the registration builds exactly once.
+ */
+export class ResourceRegistration {
+  private onlyMethods: readonly ResourceMethod[] | undefined
+  private exceptMethods: readonly ResourceMethod[] | undefined
+  private readonly nameOverrides: Partial<Record<ResourceMethod, string>> = {}
+  private parameterName: string | undefined
+  private readonly parameterMap: Record<string, string> = {}
+  private isShallow = false
+  private builtRoutes: Route[] | undefined
+
+  constructor(
+    private readonly resourceName: string,
+    private readonly controller: Newable,
+    private readonly api: boolean,
+    private readonly context: ResourceContext,
+    private readonly register: (route: Route) => void,
+    options: ResourceOptions = {},
+  ) {
+    if (options.only !== undefined) this.onlyMethods = [...options.only]
+    if (options.except !== undefined) this.exceptMethods = [...options.except]
+    if (options.names !== undefined) Object.assign(this.nameOverrides, options.names)
+    if (options.shallow === true) this.isShallow = true
+    if (typeof options.parameters === 'string') this.parameterName = options.parameters
+    else if (options.parameters !== undefined) Object.assign(this.parameterMap, options.parameters)
+  }
+
+  /** Register only these resource methods. Chains. Re-resolving after the first build is a no-op. */
+  only(methods: readonly ResourceMethod[]): this {
+    this.onlyMethods = [...methods]
+    return this
+  }
+
+  /** Register every resource method except these. Chains. */
+  except(methods: readonly ResourceMethod[]): this {
+    this.exceptMethods = [...methods]
+    return this
+  }
+
+  /** Override generated route names per method (e.g. `{ show: 'users.profile' }`). Chains. */
+  names(overrides: Partial<Record<ResourceMethod, string>>): this {
+    Object.assign(this.nameOverrides, overrides)
+    return this
+  }
+
+  /** Override the URI parameter name (string) or per-resource-name map. Chains. */
+  parameters(value: string | Record<string, string>): this {
+    if (typeof value === 'string') this.parameterName = value
+    else Object.assign(this.parameterMap, value)
+    return this
+  }
+
+  /** Mark this resource's member routes as shallow (trailing-param-only URIs). Chains. */
+  shallow(value?: boolean): this {
+    this.isShallow = value ?? true
+    return this
+  }
+
+  /** The methods this registration will produce, after applying `only`/`except` (and `api`). */
+  private selectedMethods(): ResourceMethod[] {
+    let excluded = this.api ? [...API_EXCLUDED] : []
+    if (this.exceptMethods !== undefined) excluded = [...excluded, ...this.exceptMethods]
+    return RESOURCE_SPECS.map((spec) => spec.method).filter((method) => {
+      if (this.onlyMethods !== undefined && !this.onlyMethods.includes(method)) return false
+      return !excluded.includes(method)
+    })
+  }
+
+  /** The resolved URI parameter name for this resource (override → string map → singular of name). */
+  private resolvedParameter(): string {
+    const mapped = this.parameterMap[this.resourceName]
+    if (mapped !== undefined) return mapped
+    if (this.parameterName !== undefined) return this.parameterName
+    return Str.singular(this.resourceName)
+  }
+
+  /** Build (once) and register every selected route, returning them. Idempotent. */
+  resolve(): Route[] {
+    if (this.builtRoutes !== undefined) return this.builtRoutes
+    const param = this.resolvedParameter()
+    const selected = new Set(this.selectedMethods())
+    const built: Route[] = []
+    for (const spec of RESOURCE_SPECS) {
+      if (!selected.has(spec.method)) continue
+      const route = this.buildRoute(spec, param)
+      this.register(route)
+      built.push(route)
+    }
+    this.builtRoutes = built
+    return built
+  }
+
+  /**
+   * Construct a single resource {@link Route} for `spec`, naming it `name.method` and applying the
+   * captured group prefix/middleware/domain (so a resource declared inside a group is grouped).
+   */
+  private buildRoute(spec: ResourceMethodSpec, param: string): Route {
+    const shallowMember = this.isShallow && spec.member
+    const base = shallowMember ? Str.singular(this.resourceName) : this.resourceName
+    const segments: string[] = [base]
+    if (spec.member) segments.push(`{${param}}`)
+    if (spec.suffix !== undefined) segments.push(spec.suffix)
+    const fullPath = normalizePath(`${this.context.prefix}/${segments.join('/')}`)
+    const route = new Route(
+      [...spec.verbs],
+      fullPath,
+      [this.controller, spec.method],
+      this.context.middleware,
+      this.context.domain,
+    )
+    route.name(this.nameOverrides[spec.method] ?? `${this.resourceName}.${spec.method}`)
+    return route
+  }
+}
+
 export class Router {
   private readonly routes: Route[] = []
   private readonly groupStack: GroupFrame[] = []
@@ -382,6 +608,7 @@ export class Router {
   private readonly middlewareGroups = new Map<string, MiddlewareReference[]>()
   private readonly middlewareAliases = new Map<string, MiddlewareEntry>()
   private signingKey: string | undefined
+  private readonly pendingResources: ResourceRegistration[] = []
 
   constructor(options: RouterOptions = {}) {
     this.signingKey = options.key
@@ -425,6 +652,82 @@ export class Router {
   /** Register a route for an explicit set of verbs. The `Route::match()` equivalent. */
   on(methods: HttpMethod[], path: string, handler: RouteHandler): Route {
     return this.addRoute(methods, path, handler)
+  }
+
+  // --- Resource routes (the `Route::resource` family) -----------------------
+
+  /**
+   * Register the seven canonical RESTful routes for `controller` under `name`, mapping each verb+URI
+   * to a controller method — the Laravel `Route::resource()` equivalent:
+   *
+   * - `GET name` → `index` (`name.index`)
+   * - `GET name/create` → `create` (`name.create`)
+   * - `POST name` → `store` (`name.store`)
+   * - `GET name/{param}` → `show` (`name.show`)
+   * - `GET name/{param}/edit` → `edit` (`name.edit`)
+   * - `PUT|PATCH name/{param}` → `update` (`name.update`)
+   * - `DELETE name/{param}` → `destroy` (`name.destroy`)
+   *
+   * `{param}` defaults to `Str.singular(name)` (override via `options.parameters` or `.parameters()`).
+   * Returns a {@link ResourceRegistration} whose `.only()` / `.except()` / `.names()` /
+   * `.parameters()` / `.shallow()` narrow or rename the set; the same controls are accepted via
+   * `options`. Routes are **deferred**: they materialize (as normal, named, middleware-able,
+   * cacheable {@link Route}s) the first time the router is matched/enumerated/url'd/cached, so
+   * chaining after this call still takes effect. The enclosing {@link Router.group} context is
+   * captured now and applied at build time.
+   */
+  resource(name: string, controller: Newable, options?: ResourceOptions): ResourceRegistration {
+    return this.registerResource(name, controller, false, options)
+  }
+
+  /**
+   * Like {@link Router.resource} but for APIs: registers the same routes minus `create` and `edit`
+   * (the HTML form-presenting endpoints). The Laravel `Route::apiResource()` equivalent.
+   */
+  apiResource(name: string, controller: Newable, options?: ResourceOptions): ResourceRegistration {
+    return this.registerResource(name, controller, true, options)
+  }
+
+  /** Shared builder for {@link Router.resource} / {@link Router.apiResource}. */
+  private registerResource(
+    name: string,
+    controller: Newable,
+    api: boolean,
+    options?: ResourceOptions,
+  ): ResourceRegistration {
+    const registration = new ResourceRegistration(
+      name,
+      controller,
+      api,
+      this.currentResourceContext(),
+      (route) => this.routes.push(route),
+      options ?? {},
+    )
+    this.pendingResources.push(registration)
+    return registration
+  }
+
+  /** Snapshot the active group stack into a {@link ResourceContext} for deferred resource building. */
+  private currentResourceContext(): ResourceContext {
+    const prefix = this.groupStack.map((frame) => frame.prefix).join('')
+    const middleware = this.groupStack.flatMap((frame) => [...frame.middleware])
+    let domain: string | undefined
+    for (const frame of this.groupStack) {
+      if (frame.domain !== undefined) domain = frame.domain
+    }
+    return { prefix, middleware, domain }
+  }
+
+  /**
+   * Materialize any not-yet-built resource registrations into real routes. Idempotent and cheap
+   * after the first call; invoked by {@link Router.match}, {@link Router.getRoutes},
+   * {@link Router.url}, and {@link Router.toCache} so deferred resources are always resolved before
+   * the routes are observed.
+   */
+  private flushResources(): void {
+    if (this.pendingResources.length === 0) return
+    const pending = this.pendingResources.splice(0)
+    for (const registration of pending) registration.resolve()
   }
 
   /** Apply a shared prefix and/or middleware to every route registered inside `callback`. */
@@ -554,8 +857,9 @@ export class Router {
     return resolved
   }
 
-  /** Every registered route (a copy). */
+  /** Every registered route (a copy). Pending resource registrations are materialized first. */
   getRoutes(): Route[] {
+    this.flushResources()
     return [...this.routes]
   }
 
@@ -571,10 +875,12 @@ export class Router {
    * absent. Rehydrate with {@link Router.loadCache} or {@link Router.fromCache}.
    */
   toCache(): RouteCache {
+    this.flushResources()
     const routes: CachedRoute[] = []
     for (const route of this.routes) {
       const { handler } = route
-      if (!isControllerAction(handler)) {
+      const serializable = toSerializableAction(handler)
+      if (serializable === undefined) {
         const named = route.getName()
         const label = named === undefined ? route.path : `${route.path} (${named})`
         throw new Error(
@@ -582,7 +888,7 @@ export class Router {
             'Convert it to a [Controller, method] action before caching routes.',
         )
       }
-      const [controller, method] = handler
+      const [controller, method] = serializable
       routes.push({
         methods: [...route.methods],
         path: route.path,
@@ -644,6 +950,7 @@ export class Router {
    * (host-agnostic call sites keep their prior behavior for domain-less routes).
    */
   match(method: string, path: string, host?: string): RouteMatch {
+    this.flushResources()
     const normalized = normalizePath(path)
     const allowed = new Set<HttpMethod>()
     for (const route of this.routes) {
@@ -677,6 +984,7 @@ export class Router {
     params: Record<string, string | number> = {},
     query?: Record<string, string | number>,
   ): string {
+    this.flushResources()
     const route = this.routes.find((candidate) => candidate.getName() === name)
     if (route === undefined) throw new Error(`Route [${name}] is not defined.`)
     let url = route.url(params)

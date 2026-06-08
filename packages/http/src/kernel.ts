@@ -23,8 +23,17 @@ import { Response } from './response'
 
 import type { MiddlewareEntry, Next } from './middleware'
 import type { Request } from './request'
-import type { Route, RouteHandlerClosure, RouteResult, Router } from './router'
+import type { Route, RouteHandler, RouteHandlerClosure, RouteResult, Router } from './router'
 import type { Container, Newable } from '@mason/core'
+
+/**
+ * Heuristic: is `fn` a class constructor (an invokable single-action controller) rather than a plain
+ * closure? ES classes stringify starting with `class`; arrow/regular functions never do. Used to
+ * tell `router.get(path, Controller)` (→ `__invoke`) apart from a closure handler.
+ */
+function isClassConstructor(fn: RouteHandlerClosure | Newable): fn is Newable {
+  return Function.prototype.toString.call(fn).startsWith('class')
+}
 
 /** Construction options for {@link HttpKernel}. */
 export interface HttpKernelOptions {
@@ -102,19 +111,43 @@ export class HttpKernel {
     return Object.keys(resolved).length > 0 ? req.withBoundModels(resolved) : req
   }
 
-  /** Invoke a route's handler (closure or resolved controller action) and coerce the result. */
+  /**
+   * Invoke a route's handler and coerce the result. A handler is one of: a closure (called with the
+   * request), a `[Controller, method]` action, a `[Controller]` / bare-class invokable (its
+   * `__invoke` is called), all resolved through the container. Bare-class invokables are told apart
+   * from closures by {@link HttpKernel.resolveAction}.
+   */
   private async runAction(route: Route, req: Request): Promise<Response> {
-    const { handler } = route
-    if (typeof handler === 'function') {
-      return HttpKernel.toResponse(await handler(req))
+    const target = HttpKernel.resolveAction(route.handler)
+    if (target === undefined) {
+      return HttpKernel.toResponse(await (route.handler as RouteHandlerClosure)(req))
     }
-    const [controller, method] = handler
+    const [controller, method] = target
     const instance = this.resolveController(controller)
     const action = instance[method]
     if (typeof action !== 'function') {
       throw new TypeError(`Controller action [${controller.name}@${method}] is not callable.`)
     }
     return HttpKernel.toResponse(await (action as RouteHandlerClosure).call(instance, req))
+  }
+
+  /**
+   * Normalize a {@link RouteHandler} to the controller class plus the method to invoke, or
+   * `undefined` when it is a plain closure. A `[Controller, method]` tuple maps to itself; a
+   * `[Controller]` tuple or a bare controller **class** maps to `[Controller, '__invoke']` (the
+   * single-action controller form). Classes are distinguished from closures by their stringified
+   * source (`class …`), so `router.get(path, Controller)` dispatches to `__invoke` while
+   * `router.get(path, (req) => …)` stays a closure.
+   */
+  private static resolveAction(handler: RouteHandler): readonly [Newable, string] | undefined {
+    if (Array.isArray(handler)) {
+      const [controller, method] = handler as readonly [Newable, string?]
+      return [controller, method ?? '__invoke']
+    }
+    if (typeof handler === 'function' && isClassConstructor(handler)) {
+      return [handler, '__invoke']
+    }
+    return undefined
   }
 
   /** Resolve a controller instance from the container, or construct it directly when none is set. */

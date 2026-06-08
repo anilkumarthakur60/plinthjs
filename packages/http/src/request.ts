@@ -7,6 +7,10 @@
  */
 import { Collection, collect, filled as isFilledValue } from '@mason/support'
 
+import { boundaryFromContentType, parseMultipart } from './multipart'
+import { UploadedFile } from './uploaded-file'
+
+import type { MultipartParseResult } from './multipart'
 import type { IncomingMessage } from 'node:http'
 
 /** A JSON-ish value the body parser may produce. */
@@ -28,6 +32,12 @@ export interface RequestInit {
   headers?: Record<string, string | string[] | undefined>
   /** The raw request body (already-read string), if any. */
   body?: string
+  /**
+   * The raw request body as bytes, used for binary-safe `multipart/form-data` parsing. When omitted
+   * it is derived from {@link RequestInit.body} as utf8, so a string-only construction still yields a
+   * usable buffer. The Node adapter supplies the original {@link Buffer} here so file bytes survive.
+   */
+  bodyBuffer?: Buffer
   /**
    * The request host (e.g. `acme.myapp.com`), used by host/subdomain routing. When omitted it is
    * derived from the `Host` header. An explicit value here takes precedence over the header.
@@ -99,7 +109,10 @@ export class Request {
   private readonly _host: string | undefined
   private readonly _headers: Map<string, string>
   private readonly _rawBody: string
+  private readonly _rawBuffer: Buffer
   private readonly _parsedBody: Record<string, unknown>
+  /** Memoized result of parsing a `multipart/form-data` body; `undefined` until first accessed. */
+  private _multipart: MultipartParseResult | undefined
   private readonly _routeParams: Record<string, string>
   private readonly _attributes: Map<string, unknown>
   private readonly _boundModels: Map<string, unknown>
@@ -115,6 +128,7 @@ export class Request {
     this._host = stripPort(init.host ?? this._headers.get('host'))
     this._url = new URL(init.url ?? '/', DUMMY_HOST)
     this._rawBody = init.body ?? ''
+    this._rawBuffer = init.bodyBuffer ?? Buffer.from(init.body ?? '', 'utf8')
     this._parsedBody = this.parseBody()
     this._routeParams = {}
     this._attributes = new Map()
@@ -131,12 +145,13 @@ export class Request {
     for await (const chunk of req) {
       chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk as Uint8Array))
     }
-    const body = Buffer.concat(chunks).toString('utf8')
+    const buffer = Buffer.concat(chunks)
     return new Request({
       method: req.method ?? 'GET',
       url: req.url ?? '/',
       headers: req.headers,
-      body,
+      body: buffer.toString('utf8'),
+      bodyBuffer: buffer,
     })
   }
 
@@ -160,6 +175,34 @@ export class Request {
       return parseUrlEncoded(this._rawBody)
     }
     return {}
+  }
+
+  /** Whether the `Content-Type` declares a `multipart/form-data` body. */
+  private isMultipart(): boolean {
+    return (this._headers.get('content-type') ?? '').toLowerCase().includes('multipart/form-data')
+  }
+
+  /**
+   * Parse the `multipart/form-data` body once and memoize it. Returns an empty result for any
+   * non-multipart request (so json/urlencoded handling is never disturbed) and is best-effort on a
+   * malformed body. The parse reads the binary-safe {@link Request._rawBuffer}, not the utf8 string.
+   */
+  private multipart(): MultipartParseResult {
+    if (this._multipart !== undefined) return this._multipart
+    let result: MultipartParseResult = { fields: [], files: [] }
+    if (this.isMultipart()) {
+      const boundary = boundaryFromContentType(this._headers.get('content-type'))
+      if (boundary !== undefined) result = parseMultipart(this._rawBuffer, boundary)
+    }
+    this._multipart = result
+    return result
+  }
+
+  /** The multipart TEXT fields as a plain object, last value winning for a repeated name. */
+  private multipartFields(): Record<string, string> {
+    const out: Record<string, string> = {}
+    for (const field of this.multipart().fields) out[field.name] = field.value
+    return out
   }
 
   // --- Method / URL --------------------------------------------------------
@@ -235,7 +278,12 @@ export class Request {
    * values supplied via {@link Request.merge}/{@link Request.mergeIfMissing} (merged values win).
    */
   all(): Record<string, unknown> {
-    return { ...this.queryAll(), ...this._parsedBody, ...this._mergedInput }
+    return {
+      ...this.queryAll(),
+      ...this.multipartFields(),
+      ...this._parsedBody,
+      ...this._mergedInput,
+    }
   }
 
   /** Read a merged input value by key, or `def` when absent. The `$request->input()` equivalent. */
@@ -486,6 +534,62 @@ export class Request {
     return this._headers.get('x-real-ip') ?? undefined
   }
 
+  // --- Files (the `multipart/form-data` upload accessors) -------------------
+
+  /**
+   * The uploaded file(s) for `key`: a single {@link UploadedFile} when one part used the name, an
+   * array when several did, or `undefined` when none did. The `$request->file('avatar')` equivalent.
+   */
+  file(key: string): UploadedFile | UploadedFile[] | undefined {
+    const matches = this.files(key)
+    if (matches.length === 0) return undefined
+    if (matches.length === 1) return matches[0]
+    return matches
+  }
+
+  /** Every uploaded file submitted under `key`, as an array (empty when none). */
+  files(key: string): UploadedFile[] {
+    const out: UploadedFile[] = []
+    for (const part of this.multipart().files) {
+      if (part.name === key) {
+        out.push(
+          new UploadedFile({
+            clientOriginalName: part.filename,
+            mimeType: part.contentType,
+            content: part.content,
+          }),
+        )
+      }
+    }
+    return out
+  }
+
+  /** Whether a file was uploaded under `key`. The `$request->hasFile('avatar')` equivalent. */
+  hasFile(key: string): boolean {
+    return this.multipart().files.some((part) => part.name === key)
+  }
+
+  /**
+   * Every uploaded file keyed by its form field name. A field with multiple files yields an array; a
+   * single-file field yields one {@link UploadedFile}. The `$request->allFiles()` equivalent.
+   */
+  allFiles(): Record<string, UploadedFile | UploadedFile[]> {
+    const grouped = new Map<string, UploadedFile[]>()
+    for (const part of this.multipart().files) {
+      const file = new UploadedFile({
+        clientOriginalName: part.filename,
+        mimeType: part.contentType,
+        content: part.content,
+      })
+      const existing = grouped.get(part.name)
+      if (existing === undefined) grouped.set(part.name, [file])
+      else existing.push(file)
+    }
+    const out: Record<string, UploadedFile | UploadedFile[]> = {}
+    for (const [name, list] of grouped) out[name] = list.length === 1 ? list[0]! : list
+    return out
+  }
+
   // --- Route parameters ----------------------------------------------------
 
   /** A structural copy carrying route parameters and attributes forward (kept immutable). */
@@ -495,6 +599,7 @@ export class Request {
       url: this.url(),
       headers: this.headers(),
       body: this._rawBody,
+      bodyBuffer: this._rawBuffer,
       ...(this._host === undefined ? {} : { host: this._host }),
     })
     Object.assign(clone._routeParams, this._routeParams)

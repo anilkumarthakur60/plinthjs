@@ -34,8 +34,11 @@ export type {
   Next,
   TerminableMiddleware,
 } from './middleware'
+export type { MultipartField, MultipartFilePart, MultipartParseResult } from './multipart'
 export { Request } from './request'
 export type { JsonValue, RequestInit } from './request'
+export { UploadedFile } from './uploaded-file'
+export type { UploadedFileInit } from './uploaded-file'
 export { Response } from './response'
 export type { CookieOptions, FlashBag, ResponseMacro } from './response'
 export {

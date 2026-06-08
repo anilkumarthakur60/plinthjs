@@ -9,14 +9,13 @@ Forge is itself one of the ecosystem products covered.)
 
 ## Status
 
-✅ **The framework and its dependency-free ecosystem are feature-complete.** Everything buildable
-within the no-runtime-dependencies mandate is shipped — **41 packages, 3,300+ tests**, all green
-(build · typecheck · lint · format). That includes the full Illuminate-equivalent core _and_ the
-deps-free ecosystem (Sanctum, Passport, Fortify, Socialite, Scout, Octane, Horizon, Pulse,
-Telescope, Reverb/broadcasting, Tinker). What remains unbuilt are the rows that inherently need an
-external dependency (Redis, Spark/Cashier billing, Dusk/Envoy), a browser/frontend (Nova, Breeze,
-Jetstream), or a dev-environment tool (Sail, Valet) — all outside the dependency-free + no-frontend
-scope.
+✅ **The scope contract is 100% shipped.** Every tracked component is built — **42 packages,
+3,400+ tests**, all green (build · typecheck · lint · format), with **zero runtime dependencies**.
+That's the full Illuminate-equivalent core, the dependency-free ecosystem (Sanctum, Passport,
+Fortify, Socialite, Scout, Octane, Horizon, Pulse, Telescope, Reverb/broadcasting, Tinker), and
+even Redis — a from-scratch RESP client over `node:net`, no external client. First-party products
+that fall outside a dependency-free, backend-only framework (admin panels, billing, and
+browser/dev-environment tooling) are intentionally out of scope.
 
 See [`docs/scope/component-map.md`](docs/scope/component-map.md) for the full per-component
 status and [`docs/adr/`](docs/adr/) for the decisions that anchor the design.
@@ -38,7 +37,7 @@ SMTP transport) are left as seams to implement, not bundled.
 | **HTTP**              | `http` (router, request/response, middleware, kernel, controllers, uploads), `session`, `validation`, `http-client`                                         |
 | **Data**              | `database` (query builder + grammar, transactions, pagination, seeding), `orm` (active-record models, relations, casts, factories, API resources)           |
 | **Queueing & events** | `queue`, `bus` (command bus), `events`, `notifications`                                                                                                     |
-| **Services**          | `cache`, `mail`, `logging`, `localization`, `scheduling`, `storage`, `rate-limiter`, `pennant` (feature flags)                                              |
+| **Services**          | `cache`, `mail`, `logging`, `localization`, `scheduling`, `storage`, `rate-limiter`, `pennant` (feature flags), `redis` (RESP client over node:net)         |
 | **System**            | `process` (OS processes), `concurrency` (async + worker drivers), `console` (commands + Laravel-Prompts suite)                                              |
 | **Security**          | `auth` (guards, providers, password reset, email verification), `authorization` (gates/policies), `encryption` (AES-GCM, scrypt hashing)                    |
 | **Rendering**         | `view` (Blade-equivalent compiler), `vite` (manifest + `@vite` tags)                                                                                        |

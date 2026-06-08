@@ -93,19 +93,47 @@ function throughMiddleware(
 }
 
 /**
+ * The most attempts a job may make before it is failed — the lower of {@link Job.tries} and
+ * {@link Job.maxExceptions} (every attempt here throws, so a "distinct exception" is just an attempt),
+ * floored at `1` so a job is always tried at least once even if `tries` is mis-set to 0 or below.
+ */
+function maxAttemptsFor(job: Job): number {
+  const byTries = Math.max(job.tries, 1)
+  if (job.maxExceptions === undefined) return byTries
+  return Math.max(Math.min(byTries, job.maxExceptions), 1)
+}
+
+/**
+ * Resolve the backoff (in seconds) to wait before re-attempting a job whose attempt number just
+ * failed — the `backoff()` resolution. `attemptJustMade` is 1-based. A scalar backoff applies to every
+ * retry; an array indexes per-attempt (the last entry repeating once exhausted). Returns `0` when the
+ * job declares no backoff (or a non-positive one), signalling the driver to retry inline rather than
+ * re-queue with a delay.
+ */
+async function backoffFor(job: Job, attemptJustMade: number): Promise<number> {
+  const backoff = await job.backoff()
+  if (backoff === undefined) return 0
+  const seconds = Array.isArray(backoff)
+    ? (backoff[Math.min(attemptJustMade - 1, backoff.length - 1)] ?? 0)
+    : backoff
+  return Math.max(seconds, 0)
+}
+
+/**
  * Run a single job applying retry-up-to-`tries` semantics, with each attempt routed through the job's
  * {@link Job.middleware}. Resolves with the number of attempts made on success; on exhaustion it
  * throws an {@link AttemptsExhausted} carrier pairing the final error with the attempt count. Shared
  * by both drivers so their semantics never drift.
  *
+ * @param job The job to run.
+ * @param startAttempt Attempts already made on prior (re-queued) envelopes; defaults to `0`.
  * @returns The number of attempts it took to succeed.
  * @throws {AttemptsExhausted} Once the job's attempts are exhausted; carries the final error.
  */
-async function runWithRetries(job: Job): Promise<number> {
-  // A job must always be attempted at least once, even if `tries` is mis-set to 0 or below.
-  const maxAttempts = Math.max(job.tries, 1)
+async function runWithRetries(job: Job, startAttempt?: number): Promise<number> {
+  const maxAttempts = maxAttemptsFor(job)
   const middleware = job.middleware()
-  let attempt = 0
+  let attempt = startAttempt ?? 0
   let lastError: unknown
   while (attempt < maxAttempts) {
     attempt += 1
@@ -119,6 +147,32 @@ async function runWithRetries(job: Job): Promise<number> {
     }
   }
   throw new AttemptsExhausted(lastError, attempt)
+}
+
+/** The outcome of a single backoff-aware attempt run by {@link runOnce}. */
+type AttemptOutcome =
+  | { readonly status: 'processed'; readonly attempt: number }
+  | { readonly status: 'retry'; readonly attempt: number; readonly backoffSeconds: number }
+  | { readonly status: 'failed'; readonly attempt: number; readonly error: unknown }
+
+/**
+ * Run exactly one attempt of a job (through its {@link Job.middleware}), reporting whether it should be
+ * re-queued with a backoff delay, has exhausted its attempts, or succeeded — the per-attempt half of
+ * the `backoff()` re-queue path. `priorAttempts` is how many attempts earlier envelopes already made.
+ * A `retry` outcome carries the seconds to defer the next attempt; the caller re-queues accordingly.
+ */
+async function runOnce(job: Job, priorAttempts: number): Promise<AttemptOutcome> {
+  const attempt = priorAttempts + 1
+  const middleware = job.middleware()
+  try {
+    await throughMiddleware(job, middleware, async () => {
+      await job.handle()
+    })
+    return { status: 'processed', attempt }
+  } catch (error) {
+    if (attempt >= maxAttemptsFor(job)) return { status: 'failed', attempt, error }
+    return { status: 'retry', attempt, backoffSeconds: await backoffFor(job, attempt) }
+  }
 }
 
 /**
@@ -250,13 +304,20 @@ export interface ArrayQueueOptions extends DriverOptions {
 
 /**
  * `ArrayQueue` — the in-memory array driver, the `Illuminate\Queue` array/test driver equivalent.
- * {@link ArrayQueue.push} stores a job immediately and {@link ArrayQueue.later} stores it with an
- * absolute `availableAt` computed from the injected {@link Clock}. {@link ArrayQueue.work} (alias
- * {@link ArrayQueue.process}) drains the *due* jobs FIFO — a delayed job stays put until the clock
- * reaches its `availableAt` — applying the same retry-then-failed semantics as {@link SyncQueue}.
+ * {@link ArrayQueue.push} stores a job immediately (honouring a job-level {@link Job.delay}) and
+ * {@link ArrayQueue.later} stores it with an absolute `availableAt` computed from the injected
+ * {@link Clock}. {@link ArrayQueue.work} (alias {@link ArrayQueue.process}) drains the *due* jobs FIFO
+ * — a delayed job stays put until the clock reaches its `availableAt`.
  *
- * Jobs carrying a {@link Job.uniqueId} are deduplicated: enqueuing one whose id matches a job still
- * waiting is a no-op, mirroring `ShouldBeUnique`.
+ * Retries: a job with no {@link Job.backoff} is retried inline up to {@link Job.tries} within a single
+ * drain (the original behaviour). A job that declares a positive backoff is instead **re-queued** with
+ * that delay after a failed attempt — it becomes due later, its attempt count carried on the
+ * {@link QueuedJob} envelope — until it succeeds or its attempts (bounded by {@link Job.tries} and
+ * {@link Job.maxExceptions}) are exhausted, at which point it fires {@link Job.failed} and is recorded.
+ *
+ * Jobs carrying a {@link Job.uniqueId} are deduplicated: enqueuing one whose id is still active (a
+ * matching job is queued or in flight, or its {@link Job.uniqueFor} window has not elapsed) is a no-op,
+ * mirroring `ShouldBeUnique`. The lock releases when the job finishes (unless `uniqueFor` holds it).
  */
 export class ArrayQueue implements Queue {
   /** Jobs that exhausted their attempts during the last/ongoing drain. The `failed_jobs` log. */
@@ -268,6 +329,8 @@ export class ArrayQueue implements Queue {
   private readonly jobs: QueuedJob[] = []
   private readonly rethrow: boolean
   private readonly now: Clock
+  /** Active {@link Job.uniqueId} locks → the epoch-ms instant each releases (`Infinity` until done). */
+  private readonly uniqueLocks = new Map<string, number>()
 
   /**
    * @param options Injects the clock (defaults to `Date.now`), the failed-jobs store, and the
@@ -279,9 +342,12 @@ export class ArrayQueue implements Queue {
     this.failer = options.failer ?? new ArrayFailedJobStore()
   }
 
-  /** Enqueue a job available immediately, deduplicating by {@link Job.uniqueId}. The `push` equivalent. */
+  /**
+   * Enqueue a job, deduplicating by {@link Job.uniqueId}. Available immediately unless the job sets a
+   * {@link Job.delay}, in which case it is deferred by that many seconds. The `push` equivalent.
+   */
   async push(job: Job): Promise<void> {
-    this.enqueue(job, 0)
+    this.enqueue(job, job.delay ?? 0, 0)
   }
 
   /**
@@ -290,7 +356,7 @@ export class ArrayQueue implements Queue {
    * {@link ArrayQueue.work} until the injected clock reaches that instant. The `later` equivalent.
    */
   async later(delaySeconds: number, job: Job): Promise<void> {
-    this.enqueue(job, delaySeconds)
+    this.enqueue(job, delaySeconds, 0)
   }
 
   /** Number of jobs waiting to be worked (due or not yet due). The `size` equivalent. */
@@ -304,32 +370,24 @@ export class ArrayQueue implements Queue {
   }
 
   /**
-   * Drain every *due* queued job FIFO, running each with retry-up-to-`tries` semantics and through its
-   * {@link Job.middleware} — the `queue:work` equivalent. A job is due once the injected clock has
-   * reached its `availableAt`; not-yet-due (delayed) jobs are left in place and reported by
-   * {@link ArrayQueue.size}. Successes increment {@link WorkSummary.processed}; exhausted jobs fire
-   * {@link Job.failed} and are recorded into {@link ArrayQueue.failed} and the {@link FailedJobStore}
-   * (or rethrow when constructed with `{ rethrow: true }`). Jobs added during the drain are worked too
-   * if they become due before it ends.
+   * Drain every *due* queued job FIFO, running each through its {@link Job.middleware} — the
+   * `queue:work` equivalent. A job is due once the injected clock has reached its `availableAt`;
+   * not-yet-due (delayed) and backoff-re-queued jobs are left in place and reported by
+   * {@link ArrayQueue.size}. Successes increment {@link WorkSummary.processed}; jobs that exhaust their
+   * attempts fire {@link Job.failed} and are recorded into {@link ArrayQueue.failed} and the
+   * {@link FailedJobStore} (or rethrow when constructed with `{ rethrow: true }`). A job with a
+   * positive {@link Job.backoff} that fails but has attempts left is re-queued (not failed) and worked
+   * again once its backoff elapses. Jobs added during the drain are worked too if they become due.
    */
   async work(): Promise<WorkSummary> {
     let processed = 0
     let failed = 0
     let next = this.popDue()
     while (next !== undefined) {
-      try {
-        await runWithRetries(next.job)
-        processed += 1
-      } catch (error) {
-        const cause = error instanceof AttemptsExhausted ? error.finalError : error
-        const attempts = error instanceof AttemptsExhausted ? error.attempts : next.job.tries
-        if (this.rethrow) {
-          await next.job.failed(cause)
-          throw cause
-        }
-        await recordFailure(next.job, cause, attempts, this.failed, this.failer)
-        failed += 1
-      }
+      const outcome = await this.runQueued(next)
+      if (outcome === 'processed') processed += 1
+      else if (outcome === 'failed') failed += 1
+      // 'retry' re-queued the job (already back on `this.jobs`); it counts as neither here.
       next = this.popDue()
     }
     return { processed, failed }
@@ -340,15 +398,88 @@ export class ArrayQueue implements Queue {
     return this.work()
   }
 
-  /** Store a job (computing its `availableAt`), unless an identical {@link Job.uniqueId} is queued. */
-  private enqueue(job: Job, delaySeconds: number): void {
-    if (job.uniqueId !== undefined && this.hasQueued(job.uniqueId)) return
-    this.jobs.push({ job, delaySeconds, availableAt: this.now() + delaySeconds * 1000 })
+  /**
+   * Run a single popped envelope, returning how the drain should account for it. A job with no
+   * {@link Job.backoff} uses the inline retry-up-to-`tries` loop; one with a positive backoff makes a
+   * single attempt and is re-queued (status `'retry'`) when it fails with attempts to spare.
+   */
+  private async runQueued(queued: QueuedJob): Promise<'processed' | 'failed' | 'retry'> {
+    return (await queued.job.backoff()) === undefined
+      ? this.runInline(queued)
+      : this.runWithBackoff(queued)
   }
 
-  /** Whether a waiting job already carries the given {@link Job.uniqueId}. */
-  private hasQueued(uniqueId: string): boolean {
-    return this.jobs.some((queued) => queued.job.uniqueId === uniqueId)
+  /** The original inline path: retry up to `tries` within this drain, then record/rethrow on failure. */
+  private async runInline(queued: QueuedJob): Promise<'processed' | 'failed'> {
+    try {
+      await runWithRetries(queued.job, queued.attempts ?? 0)
+      this.releaseUnique(queued.job)
+      return 'processed'
+    } catch (error) {
+      const cause = error instanceof AttemptsExhausted ? error.finalError : error
+      const attempts = error instanceof AttemptsExhausted ? error.attempts : queued.job.tries
+      return this.fail(queued.job, cause, attempts)
+    }
+  }
+
+  /** The backoff path: one attempt, then re-queue with the backoff delay or record on exhaustion. */
+  private async runWithBackoff(queued: QueuedJob): Promise<'processed' | 'failed' | 'retry'> {
+    const outcome = await runOnce(queued.job, queued.attempts ?? 0)
+    if (outcome.status === 'processed') {
+      this.releaseUnique(queued.job)
+      return 'processed'
+    }
+    if (outcome.status === 'retry') {
+      // Bypass dedup: the job's unique lock is still held, so it would re-dedup against itself.
+      this.store(queued.job, outcome.backoffSeconds, outcome.attempt)
+      return 'retry'
+    }
+    return this.fail(queued.job, outcome.error, outcome.attempt)
+  }
+
+  /** Fire {@link Job.failed}, release the unique lock, then rethrow or record per the rethrow flag. */
+  private async fail(job: Job, cause: unknown, attempts: number): Promise<'failed'> {
+    this.releaseUnique(job)
+    if (this.rethrow) {
+      await job.failed(cause)
+      throw cause
+    }
+    await recordFailure(job, cause, attempts, this.failed, this.failer)
+    return 'failed'
+  }
+
+  /** Store a fresh job (computing its `availableAt`), unless an identical {@link Job.uniqueId} is active. */
+  private enqueue(job: Job, delaySeconds: number, attempts: number): void {
+    if (job.uniqueId !== undefined) {
+      if (this.uniqueActive(job.uniqueId)) return
+      this.uniqueLocks.set(
+        job.uniqueId,
+        job.uniqueFor === undefined ? Number.POSITIVE_INFINITY : this.now() + job.uniqueFor * 1000,
+      )
+    }
+    this.store(job, delaySeconds, attempts)
+  }
+
+  /** Push an envelope onto the queue without any uniqueness check (used for fresh + re-queued jobs). */
+  private store(job: Job, delaySeconds: number, attempts: number): void {
+    this.jobs.push({ job, delaySeconds, availableAt: this.now() + delaySeconds * 1000, attempts })
+  }
+
+  /** Whether a {@link Job.uniqueId} lock is currently held (purging it lazily once its window passes). */
+  private uniqueActive(uniqueId: string): boolean {
+    const releaseAt = this.uniqueLocks.get(uniqueId)
+    if (releaseAt === undefined) return false
+    if (releaseAt <= this.now()) {
+      this.uniqueLocks.delete(uniqueId)
+      return false
+    }
+    return true
+  }
+
+  /** Release a finished job's {@link Job.uniqueId} lock, unless {@link Job.uniqueFor} still holds it. */
+  private releaseUnique(job: Job): void {
+    if (job.uniqueId === undefined || job.uniqueFor !== undefined) return
+    this.uniqueLocks.delete(job.uniqueId)
   }
 
   /** Remove and return the first job whose `availableAt` has passed (FIFO), or `undefined`. */

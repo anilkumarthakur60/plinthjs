@@ -3,7 +3,9 @@
  * equivalent. A {@link Job} is the unit of deferred work: subclasses implement {@link Job.handle}
  * (sync or async) and may set {@link Job.tries} to control how many attempts a queue driver makes
  * before treating the job as failed. They may also declare a {@link Job.uniqueId} (the
- * `ShouldBeUnique` equivalent), supply {@link Job.middleware} that wraps `handle()` (the
+ * `ShouldBeUnique` equivalent) with an optional {@link Job.uniqueFor} lifetime, request a
+ * {@link Job.delay} or a {@link Job.backoff} between attempts, cap retries on distinct exceptions via
+ * {@link Job.maxExceptions}, supply {@link Job.middleware} that wraps `handle()` (the
  * `Illuminate\Bus\Queueable::middleware` concept), and override {@link Job.failed} to react once
  * attempts are exhausted. Everything in this package — sync/array drivers, chains and batches — runs
  * plain {@link Job} instances, so the contract is intentionally tiny.
@@ -39,23 +41,60 @@ export interface FailedJobStore {
  */
 export abstract class Job {
   /**
+   * Stable identifier used to deduplicate queued jobs — the `ShouldBeUnique::uniqueId` equivalent.
+   * When set, a driver refuses to enqueue another job carrying the same id while one is still
+   * waiting (or until {@link Job.uniqueFor} elapses), so the work happens at most once. `undefined`
+   * (the default) opts out of deduplication.
+   */
+  uniqueId?: string
+
+  /**
+   * How long, in seconds, a {@link Job.uniqueId} lock is held — the `ShouldBeUnique::uniqueFor`
+   * equivalent. When set, a driver keeps the id reserved for this many seconds even after the job
+   * completes, so a duplicate enqueued within the window is still refused. `undefined` (the default)
+   * releases the lock as soon as the job finishes (success or final failure).
+   */
+  uniqueFor?: number
+
+  /**
+   * Seconds to defer this job when it is pushed without an explicit `later()` delay — the Laravel
+   * `$delay`/`Bus::dispatch()->delay()` convention. A driver that defers (the {@link QueuedJob}
+   * envelope) treats `push(job)` like `later(job.delay, job)`. `undefined` (the default) means run as
+   * soon as the job is due. Ignored by the always-inline sync driver.
+   */
+  delay?: number
+
+  /**
    * Maximum number of attempts before the job is treated as failed — the `$tries` equivalent.
    * Defaults to `1` (a single attempt). A driver retries while attempts are below this value.
    */
   tries = 1
 
   /**
-   * Stable identifier used to deduplicate queued jobs — the `ShouldBeUnique::uniqueId` equivalent.
-   * When set, a driver refuses to enqueue another job carrying the same id while one is still
-   * waiting, so the work happens at most once. `undefined` (the default) opts out of deduplication.
+   * Cap on how many distinct exceptions may be thrown before the job is failed early — the
+   * `$maxExceptions` equivalent. When set below {@link Job.tries}, a driver stops retrying (and fails
+   * the job) once this many attempts have thrown, even if attempts remain. `undefined` (the default)
+   * lets {@link Job.tries} alone bound retries.
    */
-  uniqueId?: string
+  maxExceptions?: number
 
   /**
    * Run the job's work — the `handle` equivalent. May be synchronous or return a promise; drivers
    * always `await` the result. Throwing signals a failed attempt, which a driver may retry.
    */
   abstract handle(): Promise<void> | void
+
+  /**
+   * Seconds a driver should wait before retrying this job after a failed attempt — the
+   * `$backoff`/`backoff()` equivalent. Return a single number to wait that many seconds before every
+   * retry, or an array to use per-attempt backoffs (the last entry repeats once exhausted). The base
+   * returns `undefined`, meaning no backoff: a driver retries inline within a single drain rather than
+   * re-queuing the job with a delay. A positive backoff makes the driver re-queue the job to become
+   * due later instead. May be synchronous or async; drivers always `await` it.
+   */
+  backoff(): Promise<number | number[] | undefined> | number | number[] | undefined {
+    return undefined
+  }
 
   /**
    * Return the middleware pipeline that wraps {@link Job.handle} — the `middleware()` equivalent.
@@ -83,7 +122,9 @@ export abstract class Job {
  * `Illuminate\Queue\Jobs\Job` envelope equivalent. {@link QueuedJob.delaySeconds} records the delay
  * requested via `later()`, and {@link QueuedJob.availableAt} is the absolute epoch-millisecond instant
  * the job becomes workable (computed from the driver's injected clock); a job pushed without delay is
- * available immediately.
+ * available immediately. {@link QueuedJob.attempts} carries how many times the job has already been
+ * attempted across re-queues — the `attempts()` equivalent — so a driver that re-queues a failed job
+ * with a {@link Job.backoff} keeps an accurate attempt count.
  */
 export interface QueuedJob {
   /** The underlying unit of work to run. */
@@ -92,4 +133,10 @@ export interface QueuedJob {
   delaySeconds: number
   /** Absolute epoch-ms instant the job becomes available to work — `enqueuedAt + delaySeconds`. */
   availableAt: number
+  /**
+   * Attempts already made before this envelope was (re-)queued — the `attempts()` equivalent. `0` (or
+   * omitted) for a freshly pushed job; a driver increments it each time it re-queues the job after a
+   * failed attempt with a {@link Job.backoff}.
+   */
+  attempts?: number
 }

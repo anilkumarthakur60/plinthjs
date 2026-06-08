@@ -10,8 +10,11 @@
  *
  * Time is injected through a {@link Clock}: `later(delaySeconds, job)` records an absolute
  * `availableAt`, and the {@link ArrayQueue} only releases due jobs when worked — so delayed jobs stay
- * deterministic in tests. Exhausted jobs are routed to an injectable {@link FailedJobStore} (defaulting
- * to an inspectable {@link ArrayFailedJobStore}).
+ * deterministic in tests. A job may also request a {@link Job.delay}, a {@link Job.backoff} (the
+ * {@link ArrayQueue} re-queues a failed job with the backoff delay rather than retrying inline), a
+ * {@link Job.maxExceptions} cap, and a {@link Job.uniqueId}/{@link Job.uniqueFor} dedupe lock.
+ * Exhausted jobs are routed to an injectable {@link FailedJobStore} (defaulting to an inspectable
+ * {@link ArrayFailedJobStore}). A {@link QueueManager} resolves named `sync`/`array` connections.
  */
 
 export {
@@ -23,6 +26,7 @@ export {
   Dispatcher,
 } from './dispatcher'
 export { type FailedJobStore, Job, type JobMiddleware, type QueuedJob } from './job'
+export { type QueueFactory, QueueManager, type QueueManagerOptions } from './manager'
 export {
   ArrayFailedJobStore,
   ArrayQueue,

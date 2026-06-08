@@ -1,0 +1,160 @@
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import nodePath from 'node:path'
+
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+
+import { DailyFileHandler, JsonFormatter, SingleFileHandler } from './handler'
+
+import type { LogRecord } from './handler'
+
+/** Build a record with sane defaults; override only what a test cares about. */
+function makeRecord(overrides: Partial<LogRecord> = {}): LogRecord {
+  return {
+    level: 'info',
+    message: 'hello',
+    context: {},
+    channel: 'test',
+    time: 0,
+    ...overrides,
+  }
+}
+
+/** Epoch ms for a UTC `YYYY-MM-DD` midnight — keeps daily file names readable in tests. */
+function day(date: string): number {
+  return Date.parse(`${date}T00:00:00.000Z`)
+}
+
+let root: string
+
+beforeEach(() => {
+  // A unique temp directory per test under the OS temp dir — local only, never the network.
+  root = mkdtempSync(nodePath.join(tmpdir(), 'mason-logging-'))
+})
+
+afterEach(() => {
+  rmSync(root, { recursive: true, force: true })
+})
+
+describe('SingleFileHandler', () => {
+  it('appends each formatted record as its own line', () => {
+    const path = nodePath.join(root, 'app.log')
+    const handler = new SingleFileHandler(path)
+    handler.handle(makeRecord({ message: 'one', time: 0 }))
+    handler.handle(makeRecord({ message: 'two', time: 0 }))
+    const lines = readFileSync(path, 'utf8').split('\n').filter(Boolean)
+    expect(lines).toEqual([
+      '[1970-01-01T00:00:00.000Z] test.INFO: one',
+      '[1970-01-01T00:00:00.000Z] test.INFO: two',
+    ])
+  })
+
+  it('creates missing parent directories lazily', () => {
+    const path = nodePath.join(root, 'deep', 'nested', 'app.log')
+    const handler = new SingleFileHandler(path)
+    handler.handle(makeRecord({ message: 'made dirs' }))
+    expect(readFileSync(path, 'utf8')).toContain('made dirs')
+  })
+
+  it('respects its level threshold before writing', () => {
+    const path = nodePath.join(root, 'errors.log')
+    const handler = new SingleFileHandler(path, 'error')
+    handler.handle(makeRecord({ level: 'info', message: 'quiet' }))
+    handler.handle(makeRecord({ level: 'error', message: 'loud' }))
+    const contents = readFileSync(path, 'utf8')
+    expect(contents).not.toContain('quiet')
+    expect(contents).toContain('loud')
+  })
+
+  it('does not create the file for an entirely-filtered record', () => {
+    const path = nodePath.join(root, 'never.log')
+    const handler = new SingleFileHandler(path, 'error')
+    handler.handle(makeRecord({ level: 'info', message: 'skipped' }))
+    expect(readdirSync(root)).toEqual([])
+  })
+
+  it('uses a custom formatter when injected', () => {
+    const path = nodePath.join(root, 'json.log')
+    const handler = new SingleFileHandler(path, 'debug', { formatter: new JsonFormatter() })
+    handler.handle(makeRecord({ level: 'warning', message: 'careful', context: { a: 1 } }))
+    const line = readFileSync(path, 'utf8').trim()
+    expect(JSON.parse(line)).toMatchObject({
+      level: 'warning',
+      message: 'careful',
+      context: { a: 1 },
+    })
+  })
+
+  it('exposes the configured path', () => {
+    const path = nodePath.join(root, 'app.log')
+    expect(new SingleFileHandler(path).path).toBe(path)
+  })
+})
+
+describe('DailyFileHandler', () => {
+  it('writes to a date-suffixed file derived from the record time', () => {
+    const handler = new DailyFileHandler(root, 'app')
+    handler.handle(makeRecord({ message: 'today', time: day('2026-06-08') }))
+    const expected = nodePath.join(root, 'app-2026-06-08.log')
+    expect(readFileSync(expected, 'utf8')).toContain('today')
+  })
+
+  it('fileFor derives the dated path without writing', () => {
+    const handler = new DailyFileHandler(root, 'app')
+    expect(handler.fileFor(day('2026-06-08'))).toBe(nodePath.join(root, 'app-2026-06-08.log'))
+    expect(readdirSync(root)).toEqual([])
+  })
+
+  it('routes records to separate files per day', () => {
+    const handler = new DailyFileHandler(root, 'app')
+    handler.handle(makeRecord({ message: 'mon', time: day('2026-06-08') }))
+    handler.handle(makeRecord({ message: 'tue', time: day('2026-06-09') }))
+    expect(readFileSync(nodePath.join(root, 'app-2026-06-08.log'), 'utf8')).toContain('mon')
+    expect(readFileSync(nodePath.join(root, 'app-2026-06-09.log'), 'utf8')).toContain('tue')
+  })
+
+  it('honours a custom extension', () => {
+    const handler = new DailyFileHandler(root, 'app', 'debug', { extension: '.txt' })
+    handler.handle(makeRecord({ time: day('2026-06-08') }))
+    expect(readdirSync(root)).toEqual(['app-2026-06-08.txt'])
+  })
+
+  it('respects its level threshold before writing', () => {
+    const handler = new DailyFileHandler(root, 'app', 'error')
+    handler.handle(makeRecord({ level: 'info', message: 'quiet', time: day('2026-06-08') }))
+    expect(readdirSync(root)).toEqual([])
+    handler.handle(makeRecord({ level: 'error', message: 'loud', time: day('2026-06-08') }))
+    expect(readFileSync(nodePath.join(root, 'app-2026-06-08.log'), 'utf8')).toContain('loud')
+  })
+
+  it('prunes all but the newest maxFiles dated files', () => {
+    const handler = new DailyFileHandler(root, 'app', 'debug', { maxFiles: 2 })
+    handler.handle(makeRecord({ time: day('2026-06-06') }))
+    handler.handle(makeRecord({ time: day('2026-06-07') }))
+    handler.handle(makeRecord({ time: day('2026-06-08') }))
+    // eslint-disable-next-line unicorn/no-array-sort -- toSorted unavailable at ES2022 lib target; readdirSync returns a fresh array
+    const remaining = readdirSync(root).sort()
+    expect(remaining).toEqual(['app-2026-06-07.log', 'app-2026-06-08.log'])
+  })
+
+  it('does not prune when maxFiles is unset', () => {
+    const handler = new DailyFileHandler(root, 'app')
+    handler.handle(makeRecord({ time: day('2026-06-06') }))
+    handler.handle(makeRecord({ time: day('2026-06-07') }))
+    handler.handle(makeRecord({ time: day('2026-06-08') }))
+    expect(readdirSync(root)).toHaveLength(3)
+  })
+
+  it('leaves unrelated files in the directory untouched by pruning', () => {
+    const handler = new DailyFileHandler(root, 'app', 'debug', { maxFiles: 1 })
+    const other = new DailyFileHandler(root, 'queue')
+    other.handle(makeRecord({ time: day('2026-06-01') }))
+    handler.handle(makeRecord({ time: day('2026-06-07') }))
+    handler.handle(makeRecord({ time: day('2026-06-08') }))
+    // eslint-disable-next-line unicorn/no-array-sort -- toSorted unavailable at ES2022 lib target; readdirSync returns a fresh array
+    const files = readdirSync(root).sort()
+    expect(files).toContain('queue-2026-06-01.log')
+    expect(files).toContain('app-2026-06-08.log')
+    expect(files).not.toContain('app-2026-06-07.log')
+  })
+})

@@ -3,7 +3,8 @@
  *
  * A PSR-3 {@link LogLevel} ladder with a numeric severity map, a {@link Handler} contract with the
  * in-memory {@link ArrayHandler} (the test double), {@link ConsoleHandler} (writes formatted lines
- * through an injected sink) and {@link StackHandler} (fans a record out to several handlers), the
+ * through an injected sink), {@link SingleFileHandler} / {@link DailyFileHandler} (append to a file or
+ * a date-rotated file), and {@link StackHandler} (fans a record out to several handlers), the
  * {@link LineFormatter} / {@link JsonFormatter} renderers, the per-channel {@link Logger} with all
  * eight level methods plus `withContext` / `shareContext`, and the {@link LogManager} that resolves
  * named channels, `stack`s them, and shares context across them.
@@ -58,6 +59,8 @@ export {
   ArrayHandler,
   ConsoleHandler,
   type ConsoleHandlerOptions,
+  DailyFileHandler,
+  type DailyFileHandlerOptions,
   type Formatter,
   type Handler,
   JsonFormatter,
@@ -65,6 +68,8 @@ export {
   type LogContext,
   type LogRecord,
   type Sink,
+  SingleFileHandler,
+  type SingleFileHandlerOptions,
   StackHandler,
 } from './handler'
 export {

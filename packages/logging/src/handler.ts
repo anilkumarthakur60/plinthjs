@@ -8,6 +8,9 @@
  * is deterministic and the wall clock / `console` are never touched by surprise.
  */
 
+import { appendFileSync, mkdirSync, readdirSync, unlinkSync } from 'node:fs'
+import nodePath from 'node:path'
+
 import { meetsThreshold } from './level'
 
 import type { LogLevel } from './level'
@@ -215,6 +218,138 @@ export class StackHandler extends AbstractHandler {
   protected override write(record: LogRecord): void {
     for (const handler of this.handlers) {
       handler.handle(record)
+    }
+  }
+}
+
+/** Render a record's {@link LogRecord.time} as a `YYYY-MM-DD` UTC date stamp for daily file names. */
+function dateStamp(time: number): string {
+  return new Date(time).toISOString().slice(0, 10)
+}
+
+/** Sort a fresh array of strings ascending in place — wraps the one ES2022 `.sort()` exception. */
+function sortedAscending(names: string[]): string[] {
+  // eslint-disable-next-line unicorn/no-array-sort -- toSorted unavailable at ES2022 lib target; `names` is a fresh array from filter()
+  return names.sort()
+}
+
+/** Options for a {@link SingleFileHandler} — picks the {@link Formatter} that renders each line. */
+export interface SingleFileHandlerOptions {
+  /** How to render records. Defaults to a {@link LineFormatter}. */
+  formatter?: Formatter
+}
+
+/**
+ * `SingleFileHandler` — appends each formatted record (plus a newline) to one file, the Laravel
+ * `single` log driver / `Monolog\Handler\StreamHandler`-to-a-path equivalent. The parent directory
+ * is created lazily on first write (`mkdir -p`). Writes are synchronous (`appendFileSync`) so lines
+ * land in emission order without await sequencing, matching the synchronous {@link Handler.handle}
+ * contract. Records below {@link SingleFileHandler.level} are skipped like any handler.
+ */
+export class SingleFileHandler extends AbstractHandler {
+  private readonly formatter: Formatter
+  private dirReady = false
+
+  /**
+   * @param path    The file every formatted line is appended to (e.g. `storage/logs/app.log`).
+   * @param level   The minimum severity to write. Defaults to `debug`.
+   * @param options Injects the formatter (default {@link LineFormatter}).
+   */
+  constructor(
+    public readonly path: string,
+    level: LogLevel = 'debug',
+    options: SingleFileHandlerOptions = {},
+  ) {
+    super(level)
+    this.formatter = options.formatter ?? new LineFormatter()
+  }
+
+  /** {@inheritDoc AbstractHandler.write} */
+  protected override write(record: LogRecord): void {
+    if (!this.dirReady) {
+      mkdirSync(nodePath.dirname(this.path), { recursive: true })
+      this.dirReady = true
+    }
+    appendFileSync(this.path, `${this.formatter.format(record)}\n`)
+  }
+}
+
+/** Options for a {@link DailyFileHandler} — formatter, file extension, and retention window. */
+export interface DailyFileHandlerOptions {
+  /** How to render records. Defaults to a {@link LineFormatter}. */
+  formatter?: Formatter
+  /** Extension appended after the date stamp (leading dot included). Defaults to `.log`. */
+  extension?: string
+  /** Keep only this many most-recent dated files; older ones are pruned. `0`/omitted disables it. */
+  maxFiles?: number
+}
+
+/**
+ * `DailyFileHandler` — appends each formatted record to a date-suffixed file derived from the
+ * record's own timestamp (`<basename>-YYYY-MM-DD<ext>`, e.g. `app-2026-06-08.log`), the Laravel
+ * `daily` log driver / `Monolog\Handler\RotatingFileHandler` equivalent. The date comes from the
+ * record so rotation is deterministic under an injected clock. An optional {@link DailyFileHandlerOptions.maxFiles}
+ * retention prunes all but the newest dated files after each write (best-effort: filesystem errors
+ * while pruning are swallowed). Writes are synchronous, matching the {@link Handler.handle} contract.
+ */
+export class DailyFileHandler extends AbstractHandler {
+  private readonly formatter: Formatter
+  private readonly extension: string
+  private readonly maxFiles: number
+  private dirReady = false
+
+  /**
+   * @param directory The directory dated files are written into (e.g. `storage/logs`).
+   * @param basename  The file-name prefix before the date stamp (e.g. `app` → `app-2026-06-08.log`).
+   * @param level     The minimum severity to write. Defaults to `debug`.
+   * @param options   Injects the formatter, the extension (default `.log`), and the retention window.
+   */
+  constructor(
+    public readonly directory: string,
+    public readonly basename: string,
+    level: LogLevel = 'debug',
+    options: DailyFileHandlerOptions = {},
+  ) {
+    super(level)
+    this.formatter = options.formatter ?? new LineFormatter()
+    this.extension = options.extension ?? '.log'
+    this.maxFiles = options.maxFiles ?? 0
+  }
+
+  /** The dated file a record of `time` is written to — the `<basename>-YYYY-MM-DD<ext>` path. */
+  fileFor(time: number): string {
+    return nodePath.join(this.directory, `${this.basename}-${dateStamp(time)}${this.extension}`)
+  }
+
+  /** {@inheritDoc AbstractHandler.write} */
+  protected override write(record: LogRecord): void {
+    if (!this.dirReady) {
+      mkdirSync(this.directory, { recursive: true })
+      this.dirReady = true
+    }
+    appendFileSync(this.fileFor(record.time), `${this.formatter.format(record)}\n`)
+    if (this.maxFiles > 0) this.prune()
+  }
+
+  /** Delete all but the {@link DailyFileHandler.maxFiles} newest dated files (best-effort). */
+  private prune(): void {
+    const prefix = `${this.basename}-`
+    let dated: string[]
+    try {
+      dated = sortedAscending(
+        readdirSync(this.directory).filter(
+          (name) => name.startsWith(prefix) && name.endsWith(this.extension),
+        ),
+      )
+    } catch {
+      return
+    }
+    for (const name of dated.slice(0, Math.max(0, dated.length - this.maxFiles))) {
+      try {
+        unlinkSync(nodePath.join(this.directory, name))
+      } catch {
+        // Best-effort retention: ignore a file that vanished or can't be removed.
+      }
     }
   }
 }

@@ -1,0 +1,29 @@
+/**
+ * @mason/redis — a dependency-free Redis client speaking RESP over `node:net`, the Mason equivalent
+ * of Laravel's `Illuminate\Redis`.
+ *
+ * The package implements the Redis wire protocol itself: {@link encodeCommand}/{@link RespParser}
+ * are the socket-free RESP codec; {@link RedisConnection} drives a single connection (over a
+ * structural {@link SocketLike} seam so it is fully testable with a fake socket); and
+ * {@link RedisManager} resolves named connections the way `Redis::connection()` does. The only
+ * runtime dependencies are Node built-ins (`node:net`) and `@mason/support`.
+ */
+
+/** The Mason version this build of `redis` ships with. */
+export const VERSION = '0.1.0'
+
+export { encodeCommand, RedisError, RespParser, toText } from './resp'
+export type { RedisReply, RespMap } from './resp'
+
+export { asInteger, asRecord, asStringArray, asStringOrNull, RedisConnection } from './connection'
+export type {
+  MessageHandler,
+  PMessageHandler,
+  RedisConnectionConfig,
+  SetOptions,
+  SocketFactory,
+  SocketLike,
+} from './connection'
+
+export { RedisManager } from './manager'
+export type { ConnectionFactory, RedisManagerOptions } from './manager'

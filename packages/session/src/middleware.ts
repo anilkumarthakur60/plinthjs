@@ -6,6 +6,7 @@
  * state-changing requests and (optionally) publishes a readable `XSRF-TOKEN` cookie for SPA clients.
  */
 import { HttpException } from '@mason/http'
+import { Str } from '@mason/support'
 
 import { verifyToken } from './csrf'
 
@@ -73,6 +74,20 @@ export interface CsrfOptions {
   cookie?: boolean
   /** The readable-cookie name. Defaults to `XSRF-TOKEN`. */
   cookieName?: string
+  /**
+   * Request paths exempt from verification (the Laravel `VerifyCsrfToken::$except`). Each entry is
+   * matched against the request path with `*` wildcards; leading slashes are ignored, so both
+   * `'webhooks/*'` and `'/webhooks/*'` work, as does `'*'` to exempt everything.
+   */
+  except?: string[]
+  /** `Secure` flag for the published `XSRF-TOKEN` cookie. */
+  secure?: boolean
+  /** `SameSite` policy for the published cookie. Defaults to `'Lax'`. */
+  sameSite?: 'Lax' | 'Strict' | 'None'
+  /** `Path` for the published cookie. Defaults to `'/'`. */
+  path?: string
+  /** `Domain` for the published cookie. */
+  domain?: string
 }
 
 /**
@@ -84,6 +99,7 @@ export interface CsrfOptions {
 export function verifyCsrfToken(options: CsrfOptions = {}): Middleware {
   const publishCookie = options.cookie ?? true
   const cookieName = options.cookieName ?? 'XSRF-TOKEN'
+  const except = options.except ?? []
   return async (req, next) => {
     const session = getSession(req)
     if (session === undefined) {
@@ -93,7 +109,7 @@ export function verifyCsrfToken(options: CsrfOptions = {}): Middleware {
       )
     }
     const token = session.token()
-    if (!READ_METHODS.has(req.method())) {
+    if (!READ_METHODS.has(req.method()) && !isExcepted(req.path(), except)) {
       const provided = tokenFromRequest(req)
       if (provided === undefined || !verifyToken(token, provided)) {
         throw new HttpException(419, 'CSRF token mismatch.')
@@ -101,10 +117,25 @@ export function verifyCsrfToken(options: CsrfOptions = {}): Middleware {
     }
     const res = await next(req)
     if (publishCookie) {
-      res.cookie(cookieName, token, { path: '/', sameSite: 'Lax' })
+      res.cookie(cookieName, token, {
+        path: options.path ?? '/',
+        sameSite: options.sameSite ?? 'Lax',
+        ...(options.secure === undefined ? {} : { secure: options.secure }),
+        ...(options.domain === undefined ? {} : { domain: options.domain }),
+      })
     }
     return res
   }
+}
+
+/** Whether `path` is exempt from CSRF verification per the configured `*`-wildcard patterns. */
+function isExcepted(path: string, patterns: readonly string[]): boolean {
+  if (patterns.length === 0) return false
+  const target = path.replace(/^\/+/, '')
+  return Str.is(
+    patterns.map((pattern) => pattern.replace(/^\/+/, '')),
+    target,
+  )
 }
 
 /** Extract a client-supplied CSRF token from the request body field or header. */

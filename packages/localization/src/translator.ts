@@ -10,6 +10,10 @@
 
 import { dataGet, isPlainObject } from '@mason/support'
 
+import { FileLoader, JSON_GROUP } from './loader'
+
+import type { Loader } from './loader'
+
 /** A nested message bag — values are strings or further nested objects. */
 export interface MessageBag {
   [key: string]: string | MessageBag
@@ -86,6 +90,12 @@ function parseSegment(segment: string): PluralSegment {
 export class Translator {
   private readonly messages = new Map<string, MessageBag>()
   private readonly strings = new Map<string, StringBag>()
+  /** Per-locale vendor bags, keyed by namespace (`namespace::group.key` resolution). */
+  private readonly namespaced = new Map<string, Map<string, MessageBag>>()
+  /** The `'locale|namespace|group'` slices already pulled from the loader (incl. negative hits). */
+  private readonly loaded = new Set<string>()
+  /** The optional loader seam consulted on a cache-miss; lazily a {@link FileLoader} when needed. */
+  private loader: Loader | undefined
   private locale: string
   private fallback: string[]
 
@@ -128,6 +138,53 @@ export class Translator {
   addStrings(locale: string, strings: StringBag): this {
     const existing = this.strings.get(locale) ?? {}
     this.strings.set(locale, { ...existing, ...strings })
+    return this
+  }
+
+  /**
+   * Install the {@link Loader} consulted on a cache-miss — the `Translator` constructor's loader
+   * argument in Laravel. Replaces any previously installed (or lazily created) loader. Pass it once
+   * up front, or rely on {@link Translator.addPath} / {@link Translator.addNamespace} /
+   * {@link Translator.addJsonPath} to build a {@link FileLoader} on demand.
+   */
+  setLoader(loader: Loader): this {
+    this.loader = loader
+    return this
+  }
+
+  /** The installed loader, or `undefined` when none has been set or lazily created yet. */
+  getLoader(): Loader | undefined {
+    return this.loader
+  }
+
+  /**
+   * Point the translator at a base `directory` of grouped (`<dir>/<locale>/<group>.json`) and flat
+   * JSON (`<dir>/<locale>.json`) files — a convenience that lazily creates a {@link FileLoader}.
+   * Files are only read on a cache-miss, never eagerly scanned. Calling this when a custom
+   * {@link Loader} (non-{@link FileLoader}) is installed throws, since it cannot be configured.
+   */
+  addPath(directory: string): this {
+    this.fileLoader(directory)
+    return this
+  }
+
+  /**
+   * Register a vendor `namespace` served from `directory` — the `Lang::addNamespace()` equivalent.
+   * Resolves `namespace::group.key` by reading `<directory>/<locale>/<group>.json` on a cache-miss.
+   * Lazily creates a backing {@link FileLoader}.
+   */
+  addNamespace(namespace: string, directory: string): this {
+    this.fileLoader().addNamespace(namespace, directory)
+    return this
+  }
+
+  /**
+   * Register a `directory` of flat JSON (string-key) files (`<directory>/<locale>.json`) — the
+   * `Lang::addJsonPath()` equivalent. The message IS the key when no translation is found. Lazily
+   * creates a backing {@link FileLoader}; multiple paths merge in registration order.
+   */
+  addJsonPath(directory: string): this {
+    this.fileLoader().addJsonPath(directory)
     return this
   }
 
@@ -214,14 +271,80 @@ export class Translator {
    * JSON loader precedence), then the nested dot-path bag. Returns `undefined` when absent.
    */
   private resolve(key: string, locale: string): string | undefined {
+    const { namespace, group, item } = parseKey(key)
+
+    if (namespace !== JSON_GROUP) {
+      this.ensureLoaded(locale, group, namespace)
+      const bag = this.namespaced.get(locale)?.get(namespace)
+      const found: unknown = bag && item !== undefined ? dataGet(bag, item) : undefined
+      return typeof found === 'string' ? found : undefined
+    }
+
+    // Default namespace: literal JSON string map first (Laravel's JSON precedence), lazily loaded.
+    this.ensureLoaded(locale, JSON_GROUP, JSON_GROUP)
     const string = this.strings.get(locale)?.[key]
     if (typeof string === 'string') return string
 
+    // Then the nested dot-path bag, loading the addressed group from disk on a cache-miss.
+    if (group !== undefined) this.ensureLoaded(locale, group, JSON_GROUP)
     const bag = this.messages.get(locale)
     if (!bag) return undefined
 
     const found: unknown = dataGet(bag, key)
     return typeof found === 'string' ? found : undefined
+  }
+
+  /**
+   * Pull a `locale`/`group`/`namespace` slice from the loader once, caching the result (and the
+   * fact that it was attempted, so a negative hit is not retried). No-op when no loader is set, when
+   * there is no group to address, or when the slice has already been loaded.
+   */
+  private ensureLoaded(locale: string, group: string | undefined, namespace: string): void {
+    if (this.loader === undefined || group === undefined) return
+    const token = `${locale}|${namespace}|${group}`
+    if (this.loaded.has(token)) return
+    this.loaded.add(token)
+
+    const bag = this.loader.load(locale, group, namespace)
+    if (!bag) return
+
+    if (group === JSON_GROUP) {
+      this.addStrings(locale, bag as StringBag)
+    } else if (namespace === JSON_GROUP) {
+      this.addMessages(locale, { [group]: bag })
+    } else {
+      this.mergeNamespaced(locale, namespace, { [group]: bag })
+    }
+  }
+
+  /** Deep-merge a loaded vendor `bag` into the per-locale namespaced cache. */
+  private mergeNamespaced(locale: string, namespace: string, bag: MessageBag): void {
+    let perLocale = this.namespaced.get(locale)
+    if (!perLocale) {
+      perLocale = new Map<string, MessageBag>()
+      this.namespaced.set(locale, perLocale)
+    }
+    perLocale.set(namespace, mergeBags(perLocale.get(namespace) ?? {}, bag))
+  }
+
+  /**
+   * Return the backing {@link FileLoader}, creating one (optionally rooted at `directory`) when no
+   * loader is set. Throws when a non-{@link FileLoader} loader is installed, since the path /
+   * namespace helpers can only configure a {@link FileLoader}.
+   */
+  private fileLoader(directory?: string): FileLoader {
+    if (this.loader === undefined) {
+      const created = directory === undefined ? new FileLoader() : new FileLoader({ directory })
+      this.loader = created
+      return created
+    }
+    if (!(this.loader instanceof FileLoader)) {
+      throw new TypeError(
+        'addPath/addNamespace/addJsonPath require a FileLoader; a custom Loader is installed.',
+      )
+    }
+    if (directory !== undefined) this.loader.addJsonPath(directory)
+    return this.loader
   }
 }
 
@@ -229,6 +352,31 @@ export class Translator {
 function normaliseFallback(fallback: string | readonly string[]): string[] {
   const chain = typeof fallback === 'string' ? [fallback] : [...fallback]
   return chain.filter((locale) => locale.length > 0)
+}
+
+/** A parsed translation key — the Laravel `NamespacedItemResolver::parseKey()` equivalent. */
+interface ParsedKey {
+  /** The vendor namespace before `::`, or `'*'` (the default app namespace) when absent. */
+  namespace: string
+  /** The first dot-segment — the file/group to load — or `undefined` for an empty key. */
+  group: string | undefined
+  /** The full dot-path within the group's bag, or `undefined` for an empty key. */
+  item: string | undefined
+}
+
+/**
+ * Split `key` into its `namespace::group.item` parts. A leading `namespace::` scopes the lookup to
+ * a vendor namespace (default `'*'`); the remainder's first dot-segment is the group and the whole
+ * remainder is the item path resolved within that group's bag.
+ */
+function parseKey(key: string): ParsedKey {
+  const separator = key.indexOf('::')
+  const namespace = separator === -1 ? JSON_GROUP : key.slice(0, separator)
+  const rest = separator === -1 ? key : key.slice(separator + 2)
+  if (rest.length === 0) return { namespace, group: undefined, item: undefined }
+  const dot = rest.indexOf('.')
+  const group = dot === -1 ? rest : rest.slice(0, dot)
+  return { namespace, group, item: rest }
 }
 
 /** Deep-merge `incoming` into a copy of `base`, with nested bags merged recursively. */

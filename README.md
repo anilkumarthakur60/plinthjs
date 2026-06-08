@@ -9,12 +9,14 @@ Forge is itself one of the ecosystem products covered.)
 
 ## Status
 
-✅ **The dependency-free framework is feature-complete.** Every in-scope row of the
-[scope contract](docs/scope/component-map.md) is shipped — **29 packages, 3,000+ tests**, all
-green (build · typecheck · lint · format). What remains unbuilt is the surrounding first-party
-_ecosystem_ (Nova, Horizon, Telescope, Sanctum, Cashier, Sail, …) — separate products, several
-of which would need external services or dependencies and so fall outside the dependency-free
-mandate.
+✅ **The framework and its dependency-free ecosystem are feature-complete.** Everything buildable
+within the no-runtime-dependencies mandate is shipped — **41 packages, 3,300+ tests**, all green
+(build · typecheck · lint · format). That includes the full Illuminate-equivalent core _and_ the
+deps-free ecosystem (Sanctum, Passport, Fortify, Socialite, Scout, Octane, Horizon, Pulse,
+Telescope, Reverb/broadcasting, Tinker). What remains unbuilt are the rows that inherently need an
+external dependency (Redis, Spark/Cashier billing, Dusk/Envoy), a browser/frontend (Nova, Breeze,
+Jetstream), or a dev-environment tool (Sail, Valet) — all outside the dependency-free + no-frontend
+scope.
 
 See [`docs/scope/component-map.md`](docs/scope/component-map.md) for the full per-component
 status and [`docs/adr/`](docs/adr/) for the decisions that anchor the design.
@@ -40,6 +42,9 @@ SMTP transport) are left as seams to implement, not bundled.
 | **System**            | `process` (OS processes), `concurrency` (async + worker drivers), `console` (commands + Laravel-Prompts suite)                                              |
 | **Security**          | `auth` (guards, providers, password reset, email verification), `authorization` (gates/policies), `encryption` (AES-GCM, scrypt hashing)                    |
 | **Rendering**         | `view` (Blade-equivalent compiler), `vite` (manifest + `@vite` tags)                                                                                        |
+| **Auth ecosystem**    | `sanctum` (API tokens), `passport` (OAuth2 server), `fortify` (headless auth + TOTP 2FA), `socialite` (OAuth2 client)                                       |
+| **Ops ecosystem**     | `octane` (warm-boot server), `horizon` (queue supervisor + metrics), `pulse` (perf recorder), `telescope` (debug recorder)                                  |
+| **Realtime / search** | `broadcasting` (channels + drivers), `reverb` (WebSocket server), `scout` (search), `tinker` (REPL)                                                         |
 
 Dependency floor: `support` → `core` → everything; `http` → `core`; `orm` → `database`;
 `session`/`validation` → `http`. The graph stays acyclic.

@@ -10,6 +10,18 @@ import type { Request } from './request'
 import type { Newable } from '@mason/core'
 
 /**
+ * Container token for the application's {@link ExceptionHandler}. Bind a custom handler under this
+ * token (the Laravel `App\Exceptions\Handler` contract binding) and {@link HttpKernel} resolves and
+ * uses it — `app.singleton(EXCEPTION_HANDLER, () => new MyHandler())`. A symbol token (rather than
+ * the {@link ExceptionHandler} class itself) keeps the binding key decoupled, so an app may bind any
+ * handler shape without the class participating as a key.
+ */
+// The explicit `: symbol` annotation is mandated by `isolatedDeclarations` (TS9010) for this
+// exported const; ESLint's no-inferrable-types disagrees, so it is disabled on this line.
+// eslint-disable-next-line @typescript-eslint/no-inferrable-types -- required by isolatedDeclarations (TS9010) for exported const
+export const EXCEPTION_HANDLER: symbol = Symbol('mason.exceptionHandler')
+
+/**
  * A reportable callback registered via {@link ExceptionHandler.reportable}. Returning `false` halts
  * further reporting of that error (no later reportable callbacks and no default sink run) — the
  * Laravel `reportable(fn)->stop()` / `return false` convention. Any other return (including

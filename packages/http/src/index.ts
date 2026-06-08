@@ -17,6 +17,7 @@ export const VERSION = '0.1.0'
 
 export { Controller } from './controller'
 export {
+  EXCEPTION_HANDLER,
   ExceptionHandler,
   HttpException,
   MethodNotAllowedHttpException,

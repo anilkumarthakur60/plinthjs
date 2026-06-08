@@ -14,6 +14,7 @@
  */
 
 import {
+  EXCEPTION_HANDLER,
   ExceptionHandler,
   MethodNotAllowedHttpException,
   NotFoundHttpException,
@@ -55,7 +56,45 @@ export class HttpKernel {
     this.router = router
     this.middleware = options.middleware ?? []
     this.container = options.container
-    this.exceptionHandler = options.exceptionHandler ?? new ExceptionHandler()
+    this.exceptionHandler = HttpKernel.resolveHandler(options.exceptionHandler, this.container)
+  }
+
+  /**
+   * Choose the {@link ExceptionHandler} by precedence: an explicit `options.exceptionHandler` wins;
+   * otherwise a handler bound under {@link EXCEPTION_HANDLER} in the container (so an app or service
+   * provider can install a custom handler) is resolved; otherwise a fresh {@link ExceptionHandler}.
+   */
+  private static resolveHandler(
+    explicit: ExceptionHandler | undefined,
+    container: Container | undefined,
+  ): ExceptionHandler {
+    if (explicit !== undefined) return explicit
+    if (container?.bound(EXCEPTION_HANDLER) === true) {
+      return container.make<ExceptionHandler>(EXCEPTION_HANDLER)
+    }
+    return new ExceptionHandler()
+  }
+
+  /**
+   * The active {@link ExceptionHandler} (after applying the {@link HttpKernel.resolveHandler}
+   * precedence). Exposed so app wiring can configure its report sink, ignore list, etc.
+   */
+  getExceptionHandler(): ExceptionHandler {
+    return this.exceptionHandler
+  }
+
+  /**
+   * Report `error` (guarded so a throwing report can never break rendering — the Laravel handler
+   * also isolates reporting from rendering), then render it to a {@link Response}. Used at both
+   * pipeline catch sites so every thrown error is both reported and rendered.
+   */
+  private reportThenRender(req: Request, error: unknown): Response {
+    try {
+      this.exceptionHandler.report(error)
+    } catch {
+      // A failure while reporting must not prevent the error from being rendered to a response.
+    }
+    return this.exceptionHandler.render(req, error)
   }
 
   /** Run `req` through the full pipeline and return the resulting {@link Response}. */
@@ -78,7 +117,7 @@ export class HttpKernel {
           this.runAction(matched.route, finalReq),
         )
       } catch (error) {
-        return this.exceptionHandler.render(outerReq, error)
+        return this.reportThenRender(outerReq, error)
       }
     }
 
@@ -87,7 +126,7 @@ export class HttpKernel {
       response = await runMiddleware(req, this.middleware, dispatch)
     } catch (error) {
       // A global middleware threw before a response was produced.
-      response = this.exceptionHandler.render(req, error)
+      response = this.reportThenRender(req, error)
     }
 
     if (req.method() === 'HEAD') response.body = null

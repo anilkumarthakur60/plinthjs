@@ -5,8 +5,32 @@
  * ({@link JsonResource.when} / {@link JsonResource.whenLoaded}) are omitted from the output, nested
  * resources/collections are resolved recursively, and the top-level result is wrapped in a `data`
  * envelope by default (override {@link JsonResource.wrapKey} to change or disable it).
+ *
+ * When a collection is built over a {@link LengthAwarePaginator}/{@link Paginator}/
+ * {@link CursorPaginator} (via {@link JsonResource.collection}), a {@link PaginatedResourceCollection}
+ * is returned instead: its {@link PaginatedResourceCollection.toJSON} emits the Laravel
+ * paginated-resource shape `{ data, links, meta }`, replacing the paginator's own `data` with the
+ * resolved resource items while preserving its `meta`/`links` keys.
  */
+import { CursorPaginator, LengthAwarePaginator, Paginator } from '@mason/database'
+
 import type { Model } from './model'
+import type { CursorPaginatorJson, LengthAwarePaginatorJson, PaginatorJson } from '@mason/database'
+
+/** The union of the three paginators' serialized JSON shapes (each carries a `data` array). */
+type AnyPaginatorJson<T> = LengthAwarePaginatorJson<T> | PaginatorJson<T> | CursorPaginatorJson<T>
+
+/** A value that exposes the underlying records and a Laravel-shaped `toJSON()` — i.e. a paginator. */
+type AnyPaginator<T> = LengthAwarePaginator<T> | Paginator<T> | CursorPaginator<T>
+
+/** Whether `value` is one of the `@mason/database` paginators (carries items + a `data` JSON shape). */
+function isPaginator<T>(value: unknown): value is AnyPaginator<T> {
+  return (
+    value instanceof LengthAwarePaginator ||
+    value instanceof Paginator ||
+    value instanceof CursorPaginator
+  )
+}
 
 /** Sentinel marking a conditional member that should be omitted from the resolved output. */
 const MISSING = Symbol('mason.resource.missing')
@@ -60,12 +84,27 @@ export abstract class JsonResource<T = unknown> {
     return new this(resource)
   }
 
-  /** Build a collection of this resource over `items` (the Laravel `Resource::collection`). */
+  /**
+   * Build a collection of this resource over `source` (the Laravel `Resource::collection`).
+   *
+   * Given a plain array, returns a {@link ResourceCollection} whose `toJSON()` wraps the resolved
+   * items in the `data` envelope. Given one of the `@mason/database` paginators
+   * ({@link LengthAwarePaginator}/{@link Paginator}/{@link CursorPaginator}), returns a
+   * {@link PaginatedResourceCollection} whose `toJSON()` emits the Laravel paginated-resource shape
+   * `{ data, links, meta }` — each page item is mapped through this resource, and the paginator's
+   * own `meta`/`links` keys are carried through.
+   */
   static collection<T, R extends JsonResource<T>>(
     this: new (resource: T) => R,
-    items: readonly T[],
+    source: readonly T[] | AnyPaginator<T>,
   ): ResourceCollection<R> {
-    return new ResourceCollection(items.map((item) => new this(item)))
+    if (isPaginator<T>(source)) {
+      return new PaginatedResourceCollection(
+        source.items().map((item) => new this(item)),
+        source,
+      )
+    }
+    return new ResourceCollection(source.map((item) => new this(item)))
   }
 }
 
@@ -95,5 +134,66 @@ export class ResourceCollection<R extends JsonResource = JsonResource> {
     const key = this.wrapKey()
     const resolved = this.resolveItems()
     return key === null ? resolved : { [key]: resolved }
+  }
+}
+
+/** The Laravel paginated-resource envelope: resolved items plus the paginator's `links`/`meta`. */
+export interface PaginatedResourceJson {
+  data: unknown[]
+  links: Record<string, unknown>
+  meta: Record<string, unknown>
+}
+
+/** Pagination keys Laravel surfaces under `links` (navigation pointers) rather than under `meta`. */
+const LINK_KEYS: ReadonlySet<string> = new Set([
+  'links',
+  'first_page_url',
+  'last_page_url',
+  'next_page_url',
+  'prev_page_url',
+])
+
+/**
+ * Split a paginator's own JSON (minus its `data`) into Laravel's `links`/`meta` buckets: any
+ * navigation pointers ({@link LINK_KEYS}) land in `links`, every remaining key in `meta`.
+ */
+function splitPaginatorMeta(json: AnyPaginatorJson<unknown>): {
+  links: Record<string, unknown>
+  meta: Record<string, unknown>
+} {
+  const links: Record<string, unknown> = {}
+  const meta: Record<string, unknown> = {}
+  for (const [key, value] of Object.entries(json) as [string, unknown][]) {
+    if (key === 'data') continue
+    if (LINK_KEYS.has(key)) {
+      links[key] = value
+    } else {
+      meta[key] = value
+    }
+  }
+  return { links, meta }
+}
+
+/**
+ * A resource collection built over a paginator (the Laravel paginated `AnonymousResourceCollection`).
+ * Unlike {@link ResourceCollection}, its {@link toJSON} emits `{ data, links, meta }`: the resolved
+ * resource items replace the paginator's own `data`, while the paginator's `meta`/`links` keys are
+ * preserved verbatim. {@link resolveItems} (used when nested inside another resource) still yields
+ * the bare resolved array.
+ */
+export class PaginatedResourceCollection<
+  R extends JsonResource = JsonResource,
+> extends ResourceCollection<R> {
+  constructor(
+    items: readonly R[],
+    private readonly paginator: AnyPaginator<unknown>,
+  ) {
+    super(items)
+  }
+
+  /** The paginated envelope: resolved items as `data`, plus the paginator's `links`/`meta`. */
+  override toJSON(): PaginatedResourceJson {
+    const { links, meta } = splitPaginatorMeta(this.paginator.toJSON())
+    return { data: this.resolveItems(), links, meta }
   }
 }

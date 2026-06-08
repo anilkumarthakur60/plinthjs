@@ -46,7 +46,12 @@ export {
   resolveRelation,
 } from './model'
 export { eagerLoad, type EagerConstraint, type EagerLoadSpec, QueryBuilder } from './query-builder'
-export { JsonResource, ResourceCollection } from './resource'
+export {
+  JsonResource,
+  PaginatedResourceCollection,
+  type PaginatedResourceJson,
+  ResourceCollection,
+} from './resource'
 export {
   BelongsTo,
   BelongsToMany,

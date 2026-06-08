@@ -5,6 +5,8 @@
  * `wantsJson`, …). Instances are immutable: {@link Request.withParams} returns a fresh copy with
  * route parameters attached rather than mutating in place.
  */
+import { Collection, collect, filled as isFilledValue } from '@mason/support'
+
 import type { IncomingMessage } from 'node:http'
 
 /** A JSON-ish value the body parser may produce. */
@@ -64,6 +66,33 @@ function stripPort(host: string | undefined): string | undefined {
   return colon === -1 ? host : host.slice(0, colon)
 }
 
+/** The string spellings (case-insensitive, trimmed) {@link Request.boolean} reads as `true`. */
+const TRUTHY_STRINGS: ReadonlySet<string> = new Set(['1', 'true', 'on', 'yes'])
+
+/**
+ * Coerce an arbitrary input value to a boolean the Laravel `boolean()` way: `true`/`1`/`'1'`/
+ * `'true'`/`'on'`/`'yes'` (strings case-insensitive) are `true`; everything else is `false`.
+ */
+function coerceBoolean(val: unknown): boolean {
+  if (typeof val === 'boolean') return val
+  if (typeof val === 'number') return val === 1
+  if (typeof val === 'string') return TRUTHY_STRINGS.has(val.trim().toLowerCase())
+  return false
+}
+
+/** Coerce a value to a finite number, or `undefined` when it has no numeric reading. */
+function coerceNumber(val: unknown): number | undefined {
+  if (typeof val === 'number') return Number.isFinite(val) ? val : undefined
+  if (typeof val === 'boolean') return val ? 1 : 0
+  if (typeof val === 'string') {
+    const trimmed = val.trim()
+    if (trimmed.length === 0) return undefined
+    const num = Number(trimmed)
+    return Number.isFinite(num) ? num : undefined
+  }
+  return undefined
+}
+
 export class Request {
   private readonly _method: string
   private readonly _url: URL
@@ -74,6 +103,7 @@ export class Request {
   private readonly _routeParams: Record<string, string>
   private readonly _attributes: Map<string, unknown>
   private readonly _boundModels: Map<string, unknown>
+  private readonly _mergedInput: Record<string, unknown>
 
   /**
    * Construct from already-resolved primitives. Prefer {@link Request.fromNode} for a live
@@ -89,6 +119,7 @@ export class Request {
     this._routeParams = {}
     this._attributes = new Map()
     this._boundModels = new Map()
+    this._mergedInput = {}
   }
 
   /**
@@ -199,9 +230,12 @@ export class Request {
 
   // --- Input (query + body merged) -----------------------------------------
 
-  /** The merged input bag: query parameters overlaid with the parsed body (body wins). */
+  /**
+   * The merged input bag: query parameters overlaid with the parsed body (body wins), then with any
+   * values supplied via {@link Request.merge}/{@link Request.mergeIfMissing} (merged values win).
+   */
   all(): Record<string, unknown> {
-    return { ...this.queryAll(), ...this._parsedBody }
+    return { ...this.queryAll(), ...this._parsedBody, ...this._mergedInput }
   }
 
   /** Read a merged input value by key, or `def` when absent. The `$request->input()` equivalent. */
@@ -230,6 +264,152 @@ export class Request {
   /** Whether the merged input contains the key. The `$request->has()` equivalent. */
   has(key: string): boolean {
     return key in this.all()
+  }
+
+  // --- Typed input (the `InteractsWithInput` coercion family) ---------------
+
+  /** Every merged-input key. The `$request->keys()` equivalent. */
+  keys(): string[] {
+    return Object.keys(this.all())
+  }
+
+  /**
+   * Read an input value coerced to a boolean — `true`/`1`/`'1'`/`'true'`/`'on'`/`'yes'` (strings
+   * case-insensitive) are `true`, anything else `false`. When the key is absent, `def` (default
+   * `false`) is returned. The `$request->boolean()` equivalent.
+   */
+  boolean(key: string, def?: boolean): boolean {
+    const all = this.all()
+    if (!(key in all)) return def ?? false
+    return coerceBoolean(all[key])
+  }
+
+  /**
+   * Read an input value coerced to an integer (a finite number, truncated toward zero). When the key
+   * is absent or its value has no numeric reading, `def` (default `0`) is returned. The
+   * `$request->integer()` equivalent.
+   */
+  integer(key: string, def?: number): number {
+    const all = this.all()
+    if (!(key in all)) return def ?? 0
+    const num = coerceNumber(all[key])
+    return num === undefined ? (def ?? 0) : Math.trunc(num)
+  }
+
+  /**
+   * Read an input value coerced to a floating-point number. When the key is absent or its value has
+   * no numeric reading, `def` (default `0`) is returned. The `$request->float()` equivalent.
+   */
+  float(key: string, def?: number): number {
+    const all = this.all()
+    if (!(key in all)) return def ?? 0
+    const num = coerceNumber(all[key])
+    return num ?? def ?? 0
+  }
+
+  /**
+   * Read an input value coerced to a primitive string. When the key is absent, `def` (default `''`)
+   * is returned. The Laravel `$request->string()` equivalent — note this returns a primitive
+   * `string` rather than a `Stringable`; wrap it with `@mason/support`'s `Str.of()` for fluent
+   * helpers if needed.
+   */
+  string(key: string, def?: string): string {
+    const all = this.all()
+    if (!(key in all)) return def ?? ''
+    return String(all[key])
+  }
+
+  /**
+   * Read an input value if (and only if) it is one of `values`, else `undefined`. Generic over the
+   * union of allowed values. The Laravel `$request->enum()` equivalent (returning the value, not a
+   * native enum case). Comparison is by strict equality against the supplied members.
+   */
+  enum<T>(key: string, values: readonly T[]): T | undefined {
+    const value = this.input(key)
+    return values.includes(value as T) ? (value as T) : undefined
+  }
+
+  /**
+   * Wrap the input in a `@mason/support` {@link Collection}: the value at `key` when given (an array
+   * value is collected as-is; any other single value is wrapped as a one-element collection), or all
+   * input values when omitted. The `$request->collect()` equivalent.
+   */
+  collect(key?: string): Collection<unknown> {
+    if (key === undefined) return collect(Object.values(this.all()))
+    const value = this.input(key)
+    if (Array.isArray(value)) return collect(value as unknown[])
+    return value === undefined ? collect<unknown>([]) : collect<unknown>([value])
+  }
+
+  /**
+   * Whether the key is present AND its value is not "blank" (empty string/array/object, or nullish).
+   * The `$request->filled()` equivalent.
+   */
+  filled(key: string): boolean {
+    const all = this.all()
+    return key in all && isFilledValue(all[key])
+  }
+
+  /** Whether the key is absent OR its value is blank. The inverse of {@link Request.filled}. */
+  isNotFilled(key: string): boolean {
+    return !this.filled(key)
+  }
+
+  /** Whether the key is absent from the merged input. The `$request->missing()` equivalent. */
+  missing(key: string): boolean {
+    return !this.has(key)
+  }
+
+  /** Whether any of the given keys is present in the merged input. The `$request->hasAny()` equivalent. */
+  hasAny(keys: string[]): boolean {
+    const all = this.all()
+    return keys.some((key) => key in all)
+  }
+
+  /**
+   * Run `cb` with the input value when `key` is present, returning its result; otherwise return
+   * `def`. The `$request->whenHas()` equivalent.
+   */
+  whenHas<R>(key: string, cb: (value: unknown) => R, def?: R): R | undefined {
+    const all = this.all()
+    if (key in all) return cb(all[key])
+    return def
+  }
+
+  /**
+   * Run `cb` with the input value when `key` is present AND not blank, returning its result;
+   * otherwise return `def`. The `$request->whenFilled()` equivalent.
+   */
+  whenFilled<R>(key: string, cb: (value: unknown) => R, def?: R): R | undefined {
+    const all = this.all()
+    if (key in all && isFilledValue(all[key])) return cb(all[key])
+    return def
+  }
+
+  /**
+   * Return a copy of this request with `input` merged into its input bag, overriding any existing
+   * keys. Immutable: the original is unchanged. The `$request->merge()` equivalent.
+   */
+  merge(input: Record<string, unknown>): Request {
+    const clone = this.cloneRequest()
+    Object.assign(clone._mergedInput, input)
+    return clone
+  }
+
+  /**
+   * Return a copy of this request with only the keys of `input` that are not already present in the
+   * merged input added. Immutable: the original is unchanged. The `$request->mergeIfMissing()`
+   * equivalent.
+   */
+  mergeIfMissing(input: Record<string, unknown>): Request {
+    const all = this.all()
+    const additions: Record<string, unknown> = {}
+    for (const [key, val] of Object.entries(input)) {
+      if (!(key in all)) additions[key] = val
+    }
+    const clone = this.cloneRequest()
+    Object.assign(clone._mergedInput, additions)
+    return clone
   }
 
   // --- Body / content negotiation ------------------------------------------
@@ -318,6 +498,7 @@ export class Request {
       ...(this._host === undefined ? {} : { host: this._host }),
     })
     Object.assign(clone._routeParams, this._routeParams)
+    Object.assign(clone._mergedInput, this._mergedInput)
     for (const [key, value] of this._attributes) clone._attributes.set(key, value)
     for (const [key, value] of this._boundModels) clone._boundModels.set(key, value)
     return clone

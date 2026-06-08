@@ -27,7 +27,13 @@ export {
 } from './exceptions'
 export { HttpKernel, type HttpKernelOptions } from './kernel'
 export { isTerminable, runMiddleware, terminateMiddleware } from './middleware'
-export type { Middleware, MiddlewareEntry, Next, TerminableMiddleware } from './middleware'
+export type {
+  Middleware,
+  MiddlewareEntry,
+  MiddlewareReference,
+  Next,
+  TerminableMiddleware,
+} from './middleware'
 export { Request } from './request'
 export type { JsonValue, RequestInit } from './request'
 export { Response } from './response'

@@ -29,6 +29,14 @@ export interface TerminableMiddleware {
 /** A middleware in either supported form: a bare function or a {@link TerminableMiddleware} object. */
 export type MiddlewareEntry = Middleware | TerminableMiddleware
 
+/**
+ * A middleware *reference* accepted on routes and groups: either a concrete {@link MiddlewareEntry}
+ * (function/class) or a `string` naming a registered {@link import('./router').Router.aliasMiddleware
+ * alias} or {@link import('./router').Router.middlewareGroup group}. Strings are resolved to concrete
+ * entries when a matched route's stack is assembled (see {@link import('./router').Router.resolveMiddleware}).
+ */
+export type MiddlewareReference = MiddlewareEntry | string
+
 /** Type guard: does this entry carry a `terminate()` hook? */
 export function isTerminable(entry: MiddlewareEntry): entry is TerminableMiddleware {
   return typeof entry === 'object' && typeof entry.terminate === 'function'

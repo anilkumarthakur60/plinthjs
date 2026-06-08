@@ -15,7 +15,7 @@ import { createHmac, timingSafeEqual } from 'node:crypto'
 
 import { HttpException } from './exceptions'
 
-import type { Middleware, MiddlewareEntry } from './middleware'
+import type { Middleware, MiddlewareEntry, MiddlewareReference } from './middleware'
 import type { Request } from './request'
 import type { Response } from './response'
 import type { Newable } from '@mason/core'
@@ -57,7 +57,12 @@ export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | 'OPTIONS'
 /** Options for {@link Router.group}: a shared path prefix, shared middleware, and/or a host domain. */
 export interface RouteGroupOptions {
   prefix?: string
-  middleware?: MiddlewareEntry | MiddlewareEntry[]
+  /**
+   * Shared middleware for every route in the group. Accepts concrete entries (function/class) and
+   * `string` names referencing a registered alias or middleware group; names are resolved when a
+   * matched route's stack is assembled. The Laravel `Route::group(['middleware' => …])` equivalent.
+   */
+  middleware?: MiddlewareReference | MiddlewareReference[]
   /**
    * A host pattern (e.g. `{account}.myapp.com`) constraining every route in the group. When groups
    * nest, the innermost `domain` wins. The Laravel `Route::group(['domain' => …])` equivalent.
@@ -212,8 +217,13 @@ function toUnixSeconds(expiresAt: Date | number): number {
 /** Why a signature failed to validate, or `'valid'` — surfaced by {@link Router.validateSignature}. */
 export type SignatureResult = 'valid' | 'missing' | 'invalid' | 'expired'
 
-/** A best-effort stable name for a middleware entry: its function or constructor name. */
-function middlewareName(entry: MiddlewareEntry): string {
+/**
+ * A best-effort stable name for a middleware reference: a string name verbatim (so alias/group
+ * references survive {@link Router.toCache} and rehydrate cleanly), else a function or constructor
+ * name.
+ */
+function middlewareName(entry: MiddlewareReference): string {
+  if (typeof entry === 'string') return entry
   if (typeof entry === 'function') return entry.name
   return entry.constructor.name
 }
@@ -230,7 +240,7 @@ export class Route {
   readonly handler: RouteHandler
   private readonly compiled: CompiledPath
   private routeName: string | undefined
-  private readonly routeMiddleware: MiddlewareEntry[]
+  private readonly routeMiddleware: MiddlewareReference[]
   private domainPattern: string | undefined
   private compiledDomain: CompiledPath | undefined
 
@@ -238,7 +248,7 @@ export class Route {
     methods: readonly HttpMethod[],
     path: string,
     handler: RouteHandler,
-    middleware: readonly MiddlewareEntry[] = [],
+    middleware: readonly MiddlewareReference[] = [],
     domain?: string,
   ) {
     this.methods = methods
@@ -301,14 +311,22 @@ export class Route {
     return params
   }
 
-  /** Append middleware that wraps only this route. The `->middleware()` equivalent. */
-  middleware(...entries: MiddlewareEntry[]): this {
+  /**
+   * Append middleware that wraps only this route. Accepts concrete entries (function/class) and
+   * `string` names referencing a registered alias or middleware group (resolved at match time). The
+   * `->middleware()` equivalent.
+   */
+  middleware(...entries: MiddlewareReference[]): this {
     this.routeMiddleware.push(...entries)
     return this
   }
 
-  /** The middleware stack for this route (a copy). */
-  getMiddleware(): MiddlewareEntry[] {
+  /**
+   * The middleware stack for this route (a copy), as registered — so `string` alias/group names are
+   * returned verbatim. The {@link Router} resolves these to concrete entries via
+   * {@link Router.resolveMiddleware} when dispatching a matched route.
+   */
+  getMiddleware(): MiddlewareReference[] {
     return [...this.routeMiddleware]
   }
 
@@ -352,7 +370,7 @@ export class Route {
 
 interface GroupFrame {
   readonly prefix: string
-  readonly middleware: readonly MiddlewareEntry[]
+  readonly middleware: readonly MiddlewareReference[]
   readonly domain: string | undefined
 }
 
@@ -361,6 +379,8 @@ export class Router {
   private readonly groupStack: GroupFrame[] = []
   private fallbackHandler: RouteHandler | undefined
   private readonly bindings = new Map<string, BindingResolver>()
+  private readonly middlewareGroups = new Map<string, MiddlewareReference[]>()
+  private readonly middlewareAliases = new Map<string, MiddlewareEntry>()
   private signingKey: string | undefined
 
   constructor(options: RouterOptions = {}) {
@@ -410,7 +430,7 @@ export class Router {
   /** Apply a shared prefix and/or middleware to every route registered inside `callback`. */
   group(options: RouteGroupOptions, callback: (router: this) => void): this {
     const prefix = options.prefix === undefined ? '' : normalizePath(options.prefix)
-    const middleware =
+    const middleware: MiddlewareReference[] =
       options.middleware === undefined
         ? []
         : Array.isArray(options.middleware)
@@ -440,6 +460,98 @@ export class Router {
   /** The binding resolver registered for `key`, if any. */
   binding(key: string): BindingResolver | undefined {
     return this.bindings.get(key)
+  }
+
+  // --- Middleware groups + aliases (the `$middlewareGroups` / `$middlewareAliases` family) ------
+
+  /**
+   * Register a named middleware *group* — a list of references (concrete entries and/or other
+   * alias/group names) that expand in place wherever the group name is used on a route or group. The
+   * Laravel `Route::middlewareGroup('web', [...])` equivalent. Re-registering a name replaces it.
+   * Names are resolved (recursively) at match time by {@link Router.resolveMiddleware}.
+   */
+  middlewareGroup(name: string, entries: MiddlewareReference[]): this {
+    this.middlewareGroups.set(name, [...entries])
+    return this
+  }
+
+  /**
+   * Register a middleware *alias* — a short `string` name for a single concrete {@link MiddlewareEntry}.
+   * The Laravel `$middlewareAliases` / `Route::aliasMiddleware('auth', Authenticate)` equivalent.
+   * Re-registering a name replaces it.
+   */
+  aliasMiddleware(name: string, entry: MiddlewareEntry): this {
+    this.middlewareAliases.set(name, entry)
+    return this
+  }
+
+  /**
+   * The references registered for a middleware group, or `undefined` when no group is registered
+   * under `name`. Returns a copy; mutating it does not affect the registration.
+   */
+  getMiddlewareGroup(name: string): MiddlewareReference[] | undefined {
+    const group = this.middlewareGroups.get(name)
+    return group === undefined ? undefined : [...group]
+  }
+
+  /** The concrete entry registered for a middleware alias, or `undefined` when none is registered. */
+  getMiddlewareAlias(name: string): MiddlewareEntry | undefined {
+    return this.middlewareAliases.get(name)
+  }
+
+  /**
+   * Resolve a middleware reference list to concrete {@link MiddlewareEntry entries}, expanding
+   * `string` names: a name resolves first as an **alias** (→ its single entry), else as a **group**
+   * (→ its references, expanded recursively). An unknown name **throws** — mirroring Laravel, which
+   * raises when a route references a middleware that is neither an alias nor a group. Cyclic group
+   * references (a group that, directly or transitively, contains itself) also throw rather than
+   * recursing without bound. Function/class entries pass through unchanged and in order.
+   *
+   * The {@link HttpKernel} calls this on a matched route's {@link Route.getMiddleware} stack before
+   * running it.
+   */
+  resolveMiddleware(references: readonly MiddlewareReference[]): MiddlewareEntry[] {
+    return this.expandMiddleware(references, [])
+  }
+
+  /**
+   * Recursive worker for {@link Router.resolveMiddleware}. `groupPath` is the stack of group names
+   * currently being expanded; revisiting a name already on the path is a cycle (a group that
+   * directly or transitively contains itself) and throws. The same group may still appear in
+   * sibling branches — only re-entrancy along a single path is rejected.
+   */
+  private expandMiddleware(
+    references: readonly MiddlewareReference[],
+    groupPath: readonly string[],
+  ): MiddlewareEntry[] {
+    const resolved: MiddlewareEntry[] = []
+    for (const reference of references) {
+      if (typeof reference !== 'string') {
+        resolved.push(reference)
+        continue
+      }
+      const alias = this.middlewareAliases.get(reference)
+      if (alias !== undefined) {
+        resolved.push(alias)
+        continue
+      }
+      const group = this.middlewareGroups.get(reference)
+      if (group !== undefined) {
+        if (groupPath.includes(reference)) {
+          throw new Error(
+            `Middleware group [${reference}] references itself ` +
+              `(via ${[...groupPath, reference].join(' -> ')}); resolve the cycle.`,
+          )
+        }
+        resolved.push(...this.expandMiddleware(group, [...groupPath, reference]))
+        continue
+      }
+      throw new Error(
+        `Middleware [${reference}] is not a registered alias or group. ` +
+          'Register it with aliasMiddleware()/middlewareGroup(), or pass a concrete middleware entry.',
+      )
+    }
+    return resolved
   }
 
   /** Every registered route (a copy). */

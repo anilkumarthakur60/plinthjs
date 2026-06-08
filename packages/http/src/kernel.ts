@@ -62,7 +62,8 @@ export class HttpKernel {
         if (matched.type === 'method-not-allowed') {
           throw new MethodNotAllowedHttpException(matched.allowed)
         }
-        routeMiddleware = matched.route.getMiddleware()
+        // Resolve any string alias/group references on the matched route to concrete entries.
+        routeMiddleware = this.router.resolveMiddleware(matched.route.getMiddleware())
         const bound = await this.bindModels(outerReq.withParams(matched.params), matched.params)
         return await runMiddleware(bound, routeMiddleware, (finalReq) =>
           this.runAction(matched.route, finalReq),

@@ -1,0 +1,32 @@
+{
+  "name": "create-mason-app",
+  "version": "0.1.0",
+  "description": "Scaffold a new Mason application (the `laravel new` equivalent).",
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "create-mason-app": "./dist/index.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "tsup",
+    "dev": "tsup --watch",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "clean": "rm -rf dist .turbo *.tsbuildinfo"
+  },
+  "dependencies": {
+    "@mason/console": "workspace:*",
+    "@mason/support": "workspace:*"
+  },
+  "devDependencies": {
+    "tsup": "^8.3.5",
+    "typescript": "^5.7.2",
+    "vitest": "^3.0.0"
+  }
+}

@@ -1,0 +1,140 @@
+/**
+ * The pure scaffolder: turn a chosen {@link Stack} + project name into a written project tree.
+ *
+ * All filesystem access flows through an injectable {@link FsSeam}, so the generator itself is pure
+ * and testable — production passes the {@link nodeFsSeam} (backed by `node:fs`), while tests inject an
+ * in-memory seam and assert on what would have been written. {@link scaffold} validates the project
+ * name, refuses to overwrite a non-empty target, writes every template file (with `{{name}}` and
+ * `{{masonVersion}}` replaced), creating directories as needed, and returns the relative paths it
+ * wrote.
+ */
+import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs'
+import path from 'node:path'
+
+import {
+  MASON_DEP_RANGE,
+  MASON_VERSION_PLACEHOLDER,
+  NAME_PLACEHOLDER,
+  templates,
+} from './templates.js'
+
+import type { Stack } from './templates.js'
+
+/**
+ * The filesystem operations {@link scaffold} needs, abstracted so tests can supply an in-memory
+ * implementation. The default ({@link nodeFsSeam}) is backed by `node:fs`.
+ */
+export interface FsSeam {
+  /** Recursively create `dir` (a no-op if it already exists). */
+  mkdir(dir: string): void
+  /** Write `contents` to `path`, overwriting any existing file. */
+  writeFile(path: string, contents: string): void
+  /** Whether a directory at `path` exists and contains at least one entry. */
+  isNonEmptyDir(path: string): boolean
+}
+
+/** An error thrown when scaffolding cannot proceed (bad name, or a non-empty target directory). */
+export class ScaffoldError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'ScaffoldError'
+  }
+}
+
+/** Options for {@link scaffold}. */
+export interface ScaffoldOptions {
+  /** The project (and package) name; validated as an npm-package-ish name. */
+  readonly name: string
+  /** Which starter stack to generate. */
+  readonly stack: Stack
+  /** The directory the project is written into (created if absent; must be empty if it exists). */
+  readonly targetDir: string
+  /** The filesystem seam; defaults to {@link nodeFsSeam} (backed by `node:fs`). */
+  readonly fs?: FsSeam
+  /**
+   * Emit `workspace:*` for the generated app's `@mason/*` deps instead of the published range, for
+   * in-monorepo dogfooding. Defaults to `false` (the published {@link MASON_DEP_RANGE}).
+   */
+  readonly link?: boolean
+}
+
+/** The `node:fs`-backed {@link FsSeam} used in production. */
+export const nodeFsSeam: FsSeam = {
+  mkdir(dir: string): void {
+    mkdirSync(dir, { recursive: true })
+  },
+  writeFile(path: string, contents: string): void {
+    writeFileSync(path, contents)
+  },
+  isNonEmptyDir(path: string): boolean {
+    if (!existsSync(path)) return false
+    return readdirSync(path).length > 0
+  },
+}
+
+/**
+ * Validate a project name the way npm validates package names (the subset that matters here): a
+ * non-empty, ≤ 214-char, lower-case string of url-safe characters that does not start with a dot or
+ * underscore. Throws a {@link ScaffoldError} describing the first problem found.
+ */
+export function assertValidName(name: string): void {
+  if (name.trim() === '') {
+    throw new ScaffoldError('Project name is required.')
+  }
+  if (name.length > 214) {
+    throw new ScaffoldError('Project name must be 214 characters or fewer.')
+  }
+  if (name.startsWith('.') || name.startsWith('_')) {
+    throw new ScaffoldError('Project name must not start with a dot or underscore.')
+  }
+  if (name.toLowerCase() !== name) {
+    throw new ScaffoldError('Project name must be lower-case.')
+  }
+  if (!/^[a-z0-9][a-z0-9._-]*$/.test(name)) {
+    throw new ScaffoldError(
+      'Project name may only contain lower-case letters, digits, hyphens, dots, and underscores.',
+    )
+  }
+}
+
+/** Replace every `{{name}}` / `{{masonVersion}}` placeholder in `contents`. */
+function applyPlaceholders(contents: string, name: string, masonRange: string): string {
+  return contents
+    .replaceAll(NAME_PLACEHOLDER, name)
+    .replaceAll(MASON_VERSION_PLACEHOLDER, masonRange)
+}
+
+/**
+ * Generate a new project. Validates the name, ensures the target is writable (absent or empty),
+ * then writes every file for the chosen `stack` with placeholders replaced — creating parent
+ * directories as needed. Returns the project-relative paths written, in template order.
+ *
+ * @throws ScaffoldError when the name is invalid or the target directory already has contents.
+ */
+export function scaffold(options: ScaffoldOptions): string[] {
+  const { name, stack, targetDir } = options
+  const fs = options.fs ?? nodeFsSeam
+  const masonRange = options.link === true ? 'workspace:*' : MASON_DEP_RANGE
+
+  assertValidName(name)
+
+  if (fs.isNonEmptyDir(targetDir)) {
+    throw new ScaffoldError(
+      `Target directory "${targetDir}" already exists and is not empty. ` +
+        'Choose a different name or remove its contents.',
+    )
+  }
+
+  const files = templates[stack]
+  const written: string[] = []
+
+  fs.mkdir(targetDir)
+  for (const file of files) {
+    const fullPath = path.join(targetDir, file.path)
+    fs.mkdir(path.dirname(fullPath))
+    fs.writeFile(fullPath, applyPlaceholders(file.contents, name, masonRange))
+    written.push(file.path)
+  }
+
+  return written
+}

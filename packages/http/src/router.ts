@@ -54,10 +54,15 @@ export type BindingResolver = (value: string, req: Request) => unknown
 /** The HTTP verbs a route can be registered for. `HEAD` is served by matching a `GET` route. */
 export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | 'OPTIONS' | 'HEAD'
 
-/** Options for {@link Router.group}: a shared path prefix and/or shared middleware. */
+/** Options for {@link Router.group}: a shared path prefix, shared middleware, and/or a host domain. */
 export interface RouteGroupOptions {
   prefix?: string
   middleware?: MiddlewareEntry | MiddlewareEntry[]
+  /**
+   * A host pattern (e.g. `{account}.myapp.com`) constraining every route in the group. When groups
+   * nest, the innermost `domain` wins. The Laravel `Route::group(['domain' => …])` equivalent.
+   */
+  domain?: string
 }
 
 /** The outcome of {@link Router.match}. */
@@ -65,6 +70,45 @@ export type RouteMatch =
   | { readonly type: 'matched'; readonly route: Route; readonly params: Record<string, string> }
   | { readonly type: 'method-not-allowed'; readonly allowed: HttpMethod[] }
   | { readonly type: 'not-found' }
+
+/**
+ * A single route in a {@link RouteCache} snapshot — a plain, JSON-serializable description of a
+ * registered route. The handler is recorded as a `[controllerName, method]` pair (closures cannot
+ * be serialized; see {@link Router.toCache}), and middleware are recorded by name only.
+ */
+export interface CachedRoute {
+  readonly methods: readonly HttpMethod[]
+  readonly path: string
+  readonly name: string | undefined
+  readonly domain: string | undefined
+  /** Middleware names (function/class names) — recorded for inspection and optional rehydration. */
+  readonly middleware: readonly string[]
+  /** The controller class name and method invoked for this route. */
+  readonly action: readonly [controller: string, method: string]
+}
+
+/** A JSON-serializable snapshot of a {@link Router}'s routes — the `route:cache` artifact. */
+export interface RouteCache {
+  readonly routes: readonly CachedRoute[]
+}
+
+/** Resolves a cached controller class name back to its constructor during rehydration. */
+export type ControllerResolver = (name: string) => Newable
+
+/** Resolves a cached middleware name back to a {@link MiddlewareEntry} during rehydration. */
+export type MiddlewareResolver = (name: string) => MiddlewareEntry
+
+/** Options controlling how a {@link RouteCache} is rehydrated back into a {@link Router}. */
+export interface LoadCacheOptions {
+  /** Maps a controller class name to its constructor. Required to reconstruct route handlers. */
+  controller: ControllerResolver
+  /**
+   * Maps a middleware name to a {@link MiddlewareEntry}. Optional: when omitted, cached middleware
+   * names are not reattached (the controller action still dispatches), mirroring the fact that the
+   * cache records middleware by name only.
+   */
+  middleware?: MiddlewareResolver
+}
 
 /** Every verb {@link Router.any} registers (HEAD is derived from GET, so it is not listed). */
 const ALL_METHODS: readonly HttpMethod[] = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS']
@@ -85,6 +129,31 @@ function normalizePath(path: string): string {
   result = result.replaceAll(/\/{2,}/g, '/')
   if (result.length > 1 && result.endsWith('/')) result = result.slice(0, -1)
   return result
+}
+
+/**
+ * Compile a domain pattern (e.g. `{account}.myapp.com`) into an anchored, case-insensitive regex
+ * plus the ordered list of `{param}` names. Domain params are matched per dot-delimited label, so a
+ * single `{account}` captures one label (not a dotted span). The literal portions are escaped.
+ */
+function compileDomain(domain: string): CompiledPath {
+  const params: string[] = []
+  let pattern = ''
+  let remaining = domain
+  while (remaining.length > 0) {
+    const required = /^\{(\w+)\}/.exec(remaining)
+    if (required) {
+      params.push(required[1]!)
+      pattern += '([^.]+)'
+      remaining = remaining.slice(required[0].length)
+      continue
+    }
+    const next = remaining.indexOf('{')
+    const literal = next === -1 ? remaining : remaining.slice(0, next)
+    pattern += escapeRegex(literal)
+    remaining = next === -1 ? '' : remaining.slice(literal.length)
+  }
+  return { regex: new RegExp(`^${pattern}$`, 'i'), params }
 }
 
 /** Compile a path pattern into an anchored regex plus the ordered list of parameter names. */
@@ -143,6 +212,17 @@ function toUnixSeconds(expiresAt: Date | number): number {
 /** Why a signature failed to validate, or `'valid'` — surfaced by {@link Router.validateSignature}. */
 export type SignatureResult = 'valid' | 'missing' | 'invalid' | 'expired'
 
+/** A best-effort stable name for a middleware entry: its function or constructor name. */
+function middlewareName(entry: MiddlewareEntry): string {
+  if (typeof entry === 'function') return entry.name
+  return entry.constructor.name
+}
+
+/** Type guard: is a route handler a `[Controller, method]` controller action (not a closure)? */
+function isControllerAction(handler: RouteHandler): handler is ControllerAction {
+  return Array.isArray(handler)
+}
+
 /** A single registered route. Builder methods ({@link Route.name}, {@link Route.middleware}) chain. */
 export class Route {
   readonly methods: readonly HttpMethod[]
@@ -151,18 +231,22 @@ export class Route {
   private readonly compiled: CompiledPath
   private routeName: string | undefined
   private readonly routeMiddleware: MiddlewareEntry[]
+  private domainPattern: string | undefined
+  private compiledDomain: CompiledPath | undefined
 
   constructor(
     methods: readonly HttpMethod[],
     path: string,
     handler: RouteHandler,
     middleware: readonly MiddlewareEntry[] = [],
+    domain?: string,
   ) {
     this.methods = methods
     this.path = path
     this.handler = handler
     this.compiled = compilePath(path)
     this.routeMiddleware = [...middleware]
+    if (domain !== undefined) this.setDomain(domain)
   }
 
   /** Name this route so it can be resolved by {@link Router.url}. The `->name()` equivalent. */
@@ -174,6 +258,47 @@ export class Route {
   /** This route's name, or `undefined` if unnamed. */
   getName(): string | undefined {
     return this.routeName
+  }
+
+  /**
+   * Constrain this route to a host pattern (e.g. `{account}.myapp.com`). The `->domain()`
+   * equivalent: the route only matches when the request host matches, and any `{param}` labels in
+   * the domain are extracted into the route's parameters (ahead of path params). Chains like the
+   * other builders.
+   */
+  domain(domain: string): this {
+    this.setDomain(domain)
+    return this
+  }
+
+  /** Compile and store the domain pattern; shared by the constructor and {@link Route.domain}. */
+  private setDomain(domain: string): void {
+    this.domainPattern = domain
+    this.compiledDomain = compileDomain(domain)
+  }
+
+  /** This route's domain pattern, or `undefined` when it matches any host. */
+  getDomain(): string | undefined {
+    return this.domainPattern
+  }
+
+  /**
+   * Match a request `host` against this route's domain. Returns the extracted domain params (an
+   * empty object when the route has no domain — a domain-less route matches any host, mirroring
+   * Laravel), or `undefined` when the route has a domain that the host does not satisfy (including
+   * when the route requires a domain but no host was supplied).
+   */
+  matchDomain(host: string | undefined): Record<string, string> | undefined {
+    if (this.compiledDomain === undefined) return {}
+    if (host === undefined) return undefined
+    const result = this.compiledDomain.regex.exec(host)
+    if (!result) return undefined
+    const params: Record<string, string> = {}
+    for (const [index, name] of this.compiledDomain.params.entries()) {
+      const value = result[index + 1]
+      if (value !== undefined) params[name] = decodeURIComponent(value)
+    }
+    return params
   }
 
   /** Append middleware that wraps only this route. The `->middleware()` equivalent. */
@@ -228,6 +353,7 @@ export class Route {
 interface GroupFrame {
   readonly prefix: string
   readonly middleware: readonly MiddlewareEntry[]
+  readonly domain: string | undefined
 }
 
 export class Router {
@@ -290,7 +416,7 @@ export class Router {
         : Array.isArray(options.middleware)
           ? options.middleware
           : [options.middleware]
-    this.groupStack.push({ prefix, middleware })
+    this.groupStack.push({ prefix, middleware, domain: options.domain })
     try {
       callback(this)
     } finally {
@@ -321,15 +447,101 @@ export class Router {
     return [...this.routes]
   }
 
-  /** Resolve an inbound `method`+`path` to a route, a 405, or a 404. */
-  match(method: string, path: string): RouteMatch {
+  // --- Route caching (the `route:cache` family) -----------------------------
+
+  /**
+   * Serialize the registered routes to a plain, JSON-serializable {@link RouteCache} snapshot
+   * (methods, path, name, domain, middleware names, and the `[controller, method]` action).
+   *
+   * Closures cannot be serialized. Mirroring Laravel's `route:cache` — which aborts with
+   * "Unable to prepare route … for serialization. Uses Closure." — this **throws** when any route
+   * uses a closure handler, rather than silently dropping it, so a cache is always complete or
+   * absent. Rehydrate with {@link Router.loadCache} or {@link Router.fromCache}.
+   */
+  toCache(): RouteCache {
+    const routes: CachedRoute[] = []
+    for (const route of this.routes) {
+      const { handler } = route
+      if (!isControllerAction(handler)) {
+        const named = route.getName()
+        const label = named === undefined ? route.path : `${route.path} (${named})`
+        throw new Error(
+          `Unable to prepare route [${label}] for caching: it uses a Closure handler. ` +
+            'Convert it to a [Controller, method] action before caching routes.',
+        )
+      }
+      const [controller, method] = handler
+      routes.push({
+        methods: [...route.methods],
+        path: route.path,
+        name: route.getName(),
+        domain: route.getDomain(),
+        middleware: route.getMiddleware().map((entry) => middlewareName(entry)),
+        action: [controller.name, method],
+      })
+    }
+    return { routes }
+  }
+
+  /**
+   * Rehydrate a {@link RouteCache} onto this Router, appending the cached routes. `options.controller`
+   * maps each cached controller name back to its constructor; an optional `options.middleware`
+   * resolver reattaches middleware by name (omitted middleware are skipped). Returns `this`.
+   */
+  loadCache(snapshot: RouteCache, options: LoadCacheOptions): this {
+    for (const cached of snapshot.routes) {
+      const [controllerName, method] = cached.action
+      const controller = options.controller(controllerName)
+      const middleware =
+        options.middleware === undefined
+          ? []
+          : cached.middleware.map((name) => options.middleware!(name))
+      const route = new Route(
+        [...cached.methods],
+        cached.path,
+        [controller, method],
+        middleware,
+        cached.domain,
+      )
+      if (cached.name !== undefined) route.name(cached.name)
+      this.routes.push(route)
+    }
+    return this
+  }
+
+  /**
+   * Build a fresh {@link Router} from a {@link RouteCache} snapshot, resolving cached controller
+   * names through `resolver`. The static `route:cache` rehydration entry point; pass
+   * {@link LoadCacheOptions} (or a bare {@link ControllerResolver}) plus optional {@link RouterOptions}.
+   */
+  static fromCache(
+    snapshot: RouteCache,
+    resolver: ControllerResolver | LoadCacheOptions,
+    options: RouterOptions = {},
+  ): Router {
+    const router = new Router(options)
+    const load = typeof resolver === 'function' ? { controller: resolver } : resolver
+    return router.loadCache(snapshot, load)
+  }
+
+  /**
+   * Resolve an inbound `method`+`path` to a route, a 405, or a 404. When `host` is supplied, routes
+   * carrying a {@link Route.domain domain} only match a host that satisfies the pattern, and the
+   * domain's `{param}` labels are merged into the result ahead of the path params; routes without a
+   * domain match regardless of host. When `host` is omitted, domain-carrying routes are skipped
+   * (host-agnostic call sites keep their prior behavior for domain-less routes).
+   */
+  match(method: string, path: string, host?: string): RouteMatch {
     const normalized = normalizePath(path)
     const allowed = new Set<HttpMethod>()
     for (const route of this.routes) {
+      const domainParams = route.matchDomain(host)
+      if (domainParams === undefined) continue
       const params = route.match(normalized)
       if (params === undefined) continue
+      const merged = { ...domainParams, ...params }
       if (route.handlesMethod(method)) {
-        return { type: 'matched', route, params }
+        return { type: 'matched', route, params: merged }
       }
       for (const verb of route.methods) allowed.add(verb)
     }
@@ -463,7 +675,12 @@ export class Router {
     const prefix = this.groupStack.map((frame) => frame.prefix).join('')
     const groupMiddleware = this.groupStack.flatMap((frame) => [...frame.middleware])
     const fullPath = normalizePath(`${prefix}${normalizePath(path)}`)
-    const route = new Route(methods, fullPath, handler, groupMiddleware)
+    // Innermost group's domain wins (later frames override earlier ones).
+    let domain: string | undefined
+    for (const frame of this.groupStack) {
+      if (frame.domain !== undefined) domain = frame.domain
+    }
+    const route = new Route(methods, fullPath, handler, groupMiddleware, domain)
     this.routes.push(route)
     return route
   }

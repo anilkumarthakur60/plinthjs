@@ -57,7 +57,7 @@ export class HttpKernel {
     // always receive a Response from `next()`.
     const dispatch: Next = async (outerReq) => {
       try {
-        const matched = this.router.match(outerReq.method(), outerReq.path())
+        const matched = this.router.match(outerReq.method(), outerReq.path(), outerReq.host())
         if (matched.type === 'not-found') throw new NotFoundHttpException()
         if (matched.type === 'method-not-allowed') {
           throw new MethodNotAllowedHttpException(matched.allowed)

@@ -7,6 +7,25 @@
 import { Response } from './response'
 
 import type { Request } from './request'
+import type { Newable } from '@mason/core'
+
+/**
+ * A reportable callback registered via {@link ExceptionHandler.reportable}. Returning `false` halts
+ * further reporting of that error (no later reportable callbacks and no default sink run) — the
+ * Laravel `reportable(fn)->stop()` / `return false` convention. Any other return (including
+ * returning nothing) lets reporting continue; the return is `unknown` so void callbacks fit too.
+ */
+export type ReportableCallback = (error: unknown) => unknown
+
+/**
+ * A renderable callback registered via {@link ExceptionHandler.renderable}. Returning a
+ * {@link Response} makes {@link ExceptionHandler.render} use it; returning `undefined` falls through
+ * to the next renderable, then the default rendering. The Laravel `renderable(fn)` convention.
+ */
+export type RenderableCallback = (error: unknown, request?: Request) => Response | undefined
+
+/** The terminal report destination — where un-stopped errors are sent. The settable log seam. */
+export type ReportSink = (error: unknown, context: Record<string, unknown>) => void
 
 /** A base HTTP error carrying a status code. The `HttpException` equivalent. */
 export class HttpException extends Error {
@@ -61,6 +80,31 @@ function reasonPhrase(status: number): string {
  * The handler is deterministic: it derives status and message from the error, never the clock.
  */
 export class ExceptionHandler {
+  /** Reportable callbacks, run in registration order by {@link ExceptionHandler.report}. */
+  private readonly reportCallbacks: ReportableCallback[] = []
+
+  /** Renderable callbacks, tried in registration order by {@link ExceptionHandler.render}. */
+  private readonly renderCallbacks: RenderableCallback[] = []
+
+  /**
+   * Error constructors whose instances are not reported. Seeded with {@link HttpException} (an
+   * `instanceof` check, so every subclass — 404/405/… — is covered too), mirroring Laravel's small
+   * internal don't-report list. Extend with {@link ExceptionHandler.ignore} / shrink with
+   * {@link ExceptionHandler.stopIgnoring}.
+   */
+  private readonly ignored: Newable[] = [HttpException]
+
+  /** The terminal report sink; a no-op by default. Replace via {@link ExceptionHandler.reportUsing}. */
+  private reportSink: ReportSink = () => {
+    // No-op by default: reporting is opt-in via reportUsing() to stay dependency-free.
+  }
+
+  /** When `true`, an already-reported error instance is skipped on later {@link report} calls. */
+  private deduplicate = false
+
+  /** Error instances already reported, for {@link ExceptionHandler.withoutDuplicates} de-duplication. */
+  private readonly reported = new WeakSet()
+
   /**
    * @param debug When `true`, non-HTTP errors expose their real message (and a stack hint in JSON);
    *              otherwise they render a generic `500`. The `APP_DEBUG` equivalent.
@@ -76,8 +120,98 @@ export class ExceptionHandler {
     return carriedStatus(error) ?? 500
   }
 
+  // --- Reporting (the `report()` half of Laravel's Handler) -----------------
+
+  /**
+   * Register a reportable callback. Runs in order during {@link ExceptionHandler.report}; returning
+   * `false` from a callback stops all further reporting of that error. Chains.
+   */
+  reportable(callback: ReportableCallback): this {
+    this.reportCallbacks.push(callback)
+    return this
+  }
+
+  /**
+   * Add error constructors to the don't-report list (the Laravel `ignore()` / `$dontReport`
+   * equivalent). Matching is by `instanceof`, so a base class also suppresses its subclasses. Chains.
+   */
+  ignore(...classes: Newable[]): this {
+    this.ignored.push(...classes)
+    return this
+  }
+
+  /** Alias of {@link ExceptionHandler.ignore} — the Laravel `$dontReport` spelling. */
+  dontReport(...classes: Newable[]): this {
+    return this.ignore(...classes)
+  }
+
+  /** Remove error constructors from the don't-report list. The Laravel `stopIgnoring()` equivalent. */
+  stopIgnoring(...classes: Newable[]): this {
+    const drop = new Set<Newable>(classes)
+    for (let i = this.ignored.length - 1; i >= 0; i--) {
+      if (drop.has(this.ignored[i]!)) this.ignored.splice(i, 1)
+    }
+    return this
+  }
+
+  /** Whether `error` should be reported: `false` when it (or a superclass) is in the ignore list. */
+  shouldReport(error: unknown): boolean {
+    for (const ctor of this.ignored) {
+      if (error instanceof ctor) return false
+    }
+    return true
+  }
+
+  /** Replace the terminal report sink (the logger seam). The Laravel `reportable`/logger wiring. */
+  reportUsing(sink: ReportSink): this {
+    this.reportSink = sink
+    return this
+  }
+
+  /** De-duplicate reports: the same error instance is reported at most once. The `withoutDuplicates()` flag. */
+  withoutDuplicates(): this {
+    this.deduplicate = true
+    return this
+  }
+
+  /**
+   * A hook for additional report context, merged into every report. Override in a subclass to attach
+   * request-scoped data (user id, etc.). The Laravel `Handler::context()` equivalent.
+   */
+  context(): Record<string, unknown> {
+    return {}
+  }
+
+  /**
+   * Report `error`: if {@link ExceptionHandler.shouldReport} and not a duplicate (when
+   * {@link ExceptionHandler.withoutDuplicates} is on), run the reportable callbacks in order — a
+   * `false` return stops the chain (the default sink is skipped) — otherwise fall through to the
+   * terminal sink. The Laravel `Handler::report()` equivalent.
+   */
+  report(error: unknown): void {
+    if (!this.shouldReport(error)) return
+    if (this.deduplicate && typeof error === 'object' && error !== null) {
+      if (this.reported.has(error)) return
+      this.reported.add(error)
+    }
+    for (const callback of this.reportCallbacks) {
+      if (callback(error) === false) return
+    }
+    this.reportSink(error, { ...this.context() })
+  }
+
+  /** Register a renderable callback, tried first by {@link ExceptionHandler.render}. Chains. */
+  renderable(callback: RenderableCallback): this {
+    this.renderCallbacks.push(callback)
+    return this
+  }
+
   /** Render `error` to a {@link Response}, negotiating JSON vs. HTML from `req`. */
   render(req: Request, error: unknown): Response {
+    for (const callback of this.renderCallbacks) {
+      const response = callback(error, req)
+      if (response !== undefined) return response
+    }
     const status = this.statusFor(error)
     const isHttp = error instanceof HttpException
     const message = this.messageFor(error, status, isHttp)

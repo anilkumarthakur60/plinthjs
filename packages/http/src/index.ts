@@ -21,6 +21,9 @@ export {
   HttpException,
   MethodNotAllowedHttpException,
   NotFoundHttpException,
+  type RenderableCallback,
+  type ReportableCallback,
+  type ReportSink,
 } from './exceptions'
 export { HttpKernel, type HttpKernelOptions } from './kernel'
 export { isTerminable, runMiddleware, terminateMiddleware } from './middleware'
@@ -31,9 +34,14 @@ export { Response } from './response'
 export type { CookieOptions, FlashBag, ResponseMacro } from './response'
 export {
   type BindingResolver,
+  type CachedRoute,
   type ControllerAction,
+  type ControllerResolver,
   type HttpMethod,
+  type LoadCacheOptions,
+  type MiddlewareResolver,
   Route,
+  type RouteCache,
   type RouteGroupOptions,
   type RouteHandler,
   type RouteHandlerClosure,

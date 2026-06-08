@@ -26,6 +26,11 @@ export interface RequestInit {
   headers?: Record<string, string | string[] | undefined>
   /** The raw request body (already-read string), if any. */
   body?: string
+  /**
+   * The request host (e.g. `acme.myapp.com`), used by host/subdomain routing. When omitted it is
+   * derived from the `Host` header. An explicit value here takes precedence over the header.
+   */
+  host?: string
 }
 
 /** Lower-case a header map and drop undefined values. */
@@ -52,9 +57,17 @@ function parseUrlEncoded(input: string): Record<string, string> {
 /** Read the `host` for resolving relative URLs; a placeholder host keeps `URL` parsing happy. */
 const DUMMY_HOST = 'http://localhost'
 
+/** Strip a `:port` suffix from a host value, returning `undefined` for an absent host. */
+function stripPort(host: string | undefined): string | undefined {
+  if (host === undefined || host.length === 0) return undefined
+  const colon = host.lastIndexOf(':')
+  return colon === -1 ? host : host.slice(0, colon)
+}
+
 export class Request {
   private readonly _method: string
   private readonly _url: URL
+  private readonly _host: string | undefined
   private readonly _headers: Map<string, string>
   private readonly _rawBody: string
   private readonly _parsedBody: Record<string, unknown>
@@ -69,6 +82,7 @@ export class Request {
   constructor(init: RequestInit = {}) {
     this._method = (init.method ?? 'GET').toUpperCase()
     this._headers = normalizeHeaders(init.headers)
+    this._host = stripPort(init.host ?? this._headers.get('host'))
     this._url = new URL(init.url ?? '/', DUMMY_HOST)
     this._rawBody = init.body ?? ''
     this._parsedBody = this.parseBody()
@@ -139,6 +153,15 @@ export class Request {
   /** The full request target including any query string. The `$request->fullUrl()` equivalent. */
   url(): string {
     return `${this._url.pathname}${this._url.search}`
+  }
+
+  /**
+   * The request host without any port (e.g. `acme.myapp.com`), from the constructor `host` or the
+   * `Host` header, or `undefined` when neither is present. The `$request->host()` equivalent, used
+   * by the {@link import('./router').Router}'s subdomain/domain routing.
+   */
+  host(): string | undefined {
+    return this._host
   }
 
   // --- Query ---------------------------------------------------------------
@@ -292,6 +315,7 @@ export class Request {
       url: this.url(),
       headers: this.headers(),
       body: this._rawBody,
+      ...(this._host === undefined ? {} : { host: this._host }),
     })
     Object.assign(clone._routeParams, this._routeParams)
     for (const [key, value] of this._attributes) clone._attributes.set(key, value)

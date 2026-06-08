@@ -20,6 +20,23 @@ browser/dev-environment tooling) are intentionally out of scope.
 See [`docs/scope/component-map.md`](docs/scope/component-map.md) for the full per-component
 status and [`docs/adr/`](docs/adr/) for the decisions that anchor the design.
 
+## Create a new app
+
+The `laravel new` equivalent — scaffold a project with the npm-ecosystem `create` convention:
+
+```bash
+npm  create mason-app blog       # or: pnpm create mason-app blog
+npx  create-mason-app blog       # equivalent
+
+cd blog && pnpm dev              # boots an HTTP server on node:http
+```
+
+It prompts for a starter **stack** — `web` (routes + controllers + Blade-equivalent views +
+session) or `api` (lean JSON + validation) — or pass `--web` / `--api` (plus `--no-git` /
+`--no-install`). The generated app boots an `Application`, registers a `Router`, and serves through
+the `HttpKernel`. (The scaffolder lives in [`create-mason-app/`](create-mason-app); it dogfoods
+`@mason/console`'s prompt suite.)
+
 ## Dependency-free by design
 
 Mason has **no external runtime dependencies** — every package is built on Node's built-ins

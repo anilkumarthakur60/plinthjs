@@ -1,5 +1,5 @@
 /**
- * Service providers — the convention layer over the container (and, later, over Nest modules).
+ * Service providers — the convention layer over the container.
  * A provider registers bindings in {@link ServiceProvider.register} and performs post-registration
  * wiring in {@link ServiceProvider.boot}. Both may be async.
  */

@@ -1,7 +1,7 @@
 /**
  * `Application` — the kernel. A {@link Container} that also owns configuration and the service
  * provider lifecycle (register-all, then boot-all). The Laravel `Illuminate\Foundation\Application`
- * equivalent, minus the HTTP layer (which arrives with the Nest runtime in Tier 3).
+ * equivalent, minus the HTTP layer (which lives in `@mason/http`, built over `node:http`).
  */
 import path from 'node:path'
 

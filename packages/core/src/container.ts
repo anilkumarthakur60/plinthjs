@@ -2,10 +2,11 @@
  * `Container` — Mason's service container, the Laravel `Illuminate\Container\Container`
  * equivalent: bindings, singletons, instances, aliases, contextual binding, and tagging.
  *
- * This is the standalone container *surface* (see ADR-0001's phased-container note). It is the
- * API Laravel users expect; at the Tier-3 HTTP integration point it is backed by / bridged to
- * NestJS's DI. Identifiers are string/symbol tokens or class constructors — JS has no
- * reflection-based autowiring, so dependencies are wired via factory functions (or `build`).
+ * This is a from-scratch, dependency-free container — the real engine, not a placeholder. (ADR-0001
+ * originally planned to back this with NestJS's DI, but that bet was superseded by its own amendment:
+ * Mason builds its own runtime over Node built-ins.) Identifiers are string/symbol tokens or class
+ * constructors — JS has no reflection-based autowiring, so dependencies are wired via factory
+ * functions (or `build`).
  */
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- constructor signatures are intentionally open; `any[]` args is required so any class is assignable to Newable

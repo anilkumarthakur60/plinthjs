@@ -28,8 +28,29 @@ interface Binding {
 /** An after-resolving callback: receives the resolved object and the container. */
 export type ResolvingCallback<T = unknown> = (object: T, container: Container) => void
 
+/** A before-resolving callback: receives the runtime params and the container. */
+export type BeforeResolvingCallback = (
+  params: Record<string, unknown>,
+  container: Container,
+) => void
+
+/** A rebinding callback: receives the freshly re-bound value and the container. */
+export type RebindingCallback<T = unknown> = (object: T, container: Container) => void
+
 /** Decorates a resolved object before it is returned/cached (the `extend` closure). */
 export type ExtendCallback<T = unknown> = (object: T, container: Container) => T
+
+/** A closure callable via {@link Container.call}: receives the runtime params and the container. */
+export type CallableClosure<T = unknown> = (
+  params: Record<string, unknown>,
+  container: Container,
+) => T
+
+/** A `[target, method]` pair callable via {@link Container.call}. */
+export type CallableMethod = readonly [object | Newable, string | symbol]
+
+/** A callable target for {@link Container.call}: a closure, or a `[target, method]` tuple. */
+export type Callable<T = unknown> = CallableClosure<T> | CallableMethod
 
 /** Thrown when an unbound, non-constructable identifier is resolved. */
 export class BindingResolutionError extends Error {
@@ -53,12 +74,18 @@ export class Container {
   private readonly extenders = new Map<Identifier, ExtendCallback[]>()
   private readonly resolvingCallbacks = new Map<Identifier, ResolvingCallback[]>()
   private readonly globalResolvingCallbacks: ResolvingCallback[] = []
+  private readonly beforeResolvingCallbacks = new Map<Identifier, BeforeResolvingCallback[]>()
+  private readonly globalBeforeResolvingCallbacks: BeforeResolvingCallback[] = []
+  private readonly rebindingCallbacks = new Map<Identifier, RebindingCallback[]>()
+  private readonly scopedInstances = new Set<Identifier>()
   private readonly buildStack: Identifier[] = []
 
   /** Register a binding. `concrete` defaults to the abstract (must then be constructable). */
   bind<T>(abstract: Identifier<T>, concrete?: Factory<T> | Newable<T>, shared = false): this {
+    const wasBound = this.bound(abstract)
     this.bindings.set(abstract, { factory: this.toFactory(abstract, concrete), shared })
     this.instances.delete(abstract)
+    if (wasBound) this.rebound(abstract)
     return this
   }
 
@@ -79,9 +106,26 @@ export class Container {
     return this
   }
 
+  /**
+   * Register a scoped binding — shared like a singleton, but its cached instance is dropped by
+   * {@link forgetScopedInstances} (the Laravel `scoped` binding, used per request/job lifecycle).
+   */
+  scoped<T>(abstract: Identifier<T>, concrete?: Factory<T> | Newable<T>): this {
+    this.scopedInstances.add(this.resolveAlias(abstract))
+    return this.singleton(abstract, concrete)
+  }
+
+  /** Register a scoped binding only if nothing is registered for the identifier yet. */
+  scopedIf<T>(abstract: Identifier<T>, concrete?: Factory<T> | Newable<T>): this {
+    if (!this.bound(abstract)) this.scoped(abstract, concrete)
+    return this
+  }
+
   /** Register an existing instance as a shared binding. */
   instance<T>(abstract: Identifier<T>, value: T): T {
+    const wasBound = this.bound(abstract)
     this.instances.set(abstract, value)
+    if (wasBound) this.rebound(abstract)
     return value
   }
 
@@ -105,6 +149,8 @@ export class Container {
   /** Resolve an identifier, applying contextual bindings active on the build stack. */
   make<T>(abstract: Identifier<T>, params: Record<string, unknown> = {}): T {
     const id = this.resolveAlias(abstract)
+
+    this.fireBeforeResolvingCallbacks(id, params)
 
     const contextual = this.getContextualConcrete(id)
     if (contextual !== undefined) {
@@ -152,6 +198,33 @@ export class Container {
     } finally {
       this.buildStack.pop()
     }
+  }
+
+  /**
+   * Invoke a closure or a `[target, method]` tuple, resolving it from the container — the Laravel
+   * `Container::call` (method/closure injection). JS has no parameter reflection, so the
+   * resolution strategy is pragmatic and explicit:
+   *
+   * - A `[target, method]` tuple: if `target` is a class constructor it is {@link make}-d first;
+   *   the method is then invoked as `method(params, container)`.
+   * - A closure is invoked as `target(params, container)`.
+   *
+   * In both cases the `params` record (defaulting to `{}`) is passed as the first argument so the
+   * callee can pull named dependencies from it, with the container itself available as the second
+   * argument for resolving anything else. The method's/closure's return value is returned.
+   */
+  call<T = unknown>(target: Callable<T>, params?: Record<string, unknown>): T {
+    const args = params ?? {}
+    if (typeof target === 'function') {
+      return target(args, this)
+    }
+    const [receiver, method] = target
+    const instance = typeof receiver === 'function' ? this.make(receiver as Newable) : receiver
+    const fn = (instance as Record<string | symbol, unknown>)[method]
+    if (typeof fn !== 'function') {
+      throw new TypeError(`Method [${String(method)}] is not callable on the given target.`)
+    }
+    return (fn as (...a: unknown[]) => unknown).call(instance, args, this) as T
   }
 
   /** Resolve, returning `def` instead of throwing when unbound and not constructable. */
@@ -206,6 +279,70 @@ export class Container {
     return this
   }
 
+  /**
+   * An explicit alias for {@link resolving}: register an after-resolving callback, per-token with
+   * an identifier or global without one (mirrors Laravel's `afterResolving`).
+   */
+  afterResolving<T>(abstract: Identifier<T>, cb: ResolvingCallback<T>): this
+  afterResolving(cb: ResolvingCallback): this
+  afterResolving<T>(
+    abstractOrCb: Identifier<T> | ResolvingCallback,
+    cb?: ResolvingCallback<T>,
+  ): this {
+    return cb === undefined
+      ? this.resolving(abstractOrCb as ResolvingCallback)
+      : this.resolving(abstractOrCb as Identifier<T>, cb)
+  }
+
+  /**
+   * Register a before-resolving callback that fires just before an identifier is built. With an
+   * identifier it fires only for that token; without one it fires for every resolution (the
+   * Laravel `beforeResolving` hook). The callback receives the runtime params and the container.
+   */
+  beforeResolving<T>(abstract: Identifier<T>, cb: BeforeResolvingCallback): this
+  beforeResolving(cb: BeforeResolvingCallback): this
+  beforeResolving<T>(
+    abstractOrCb: Identifier<T> | BeforeResolvingCallback,
+    cb?: BeforeResolvingCallback,
+  ): this {
+    if (cb === undefined) {
+      this.globalBeforeResolvingCallbacks.push(abstractOrCb as BeforeResolvingCallback)
+      return this
+    }
+    const id = this.resolveAlias(abstractOrCb as Identifier<T>)
+    const list = this.beforeResolvingCallbacks.get(id) ?? []
+    list.push(cb)
+    this.beforeResolvingCallbacks.set(id, list)
+    return this
+  }
+
+  /**
+   * Register a callback to run whenever the given identifier is re-bound (the Laravel `rebinding`
+   * hook). The callback receives the freshly re-bound value and the container.
+   */
+  rebinding<T>(abstract: Identifier<T>, cb: RebindingCallback<T>): this {
+    const id = this.resolveAlias(abstract)
+    const list = this.rebindingCallbacks.get(id) ?? []
+    list.push(cb as RebindingCallback)
+    this.rebindingCallbacks.set(id, list)
+    return this
+  }
+
+  /**
+   * Re-resolve `abstract`, then push the fresh value into `target` via `method` — the Laravel
+   * `refresh` helper for keeping a dependent up to date across rebindings. The dependent is wired
+   * to re-receive the value on every future rebind, and gets the current value immediately.
+   * Returns the current resolved value (caller may assert its type).
+   */
+  refresh(abstract: Identifier, target: object, method: string | symbol): unknown {
+    this.rebinding(abstract, (instance, _c) => {
+      this.callSetter(target, method, instance)
+    })
+    const current = this.make(abstract)
+    this.callSetter(target, method, current)
+    return current
+  }
+
   /** Remove a binding/instance. */
   forget(abstract: Identifier): this {
     const id = this.resolveAlias(abstract)
@@ -220,6 +357,18 @@ export class Container {
     return this
   }
 
+  /**
+   * Drop every cached scoped instance (registered via {@link scoped}/{@link scopedIf}), leaving
+   * their bindings in place — the Laravel `forgetScopedInstances`, run at the end of a request/job
+   * lifecycle so the next scope rebuilds them.
+   */
+  forgetScopedInstances(): this {
+    for (const id of this.scopedInstances) {
+      this.instances.delete(id)
+    }
+    return this
+  }
+
   /** Reset the container entirely. */
   flush(): this {
     this.bindings.clear()
@@ -230,6 +379,10 @@ export class Container {
     this.extenders.clear()
     this.resolvingCallbacks.clear()
     this.globalResolvingCallbacks.length = 0
+    this.beforeResolvingCallbacks.clear()
+    this.globalBeforeResolvingCallbacks.length = 0
+    this.rebindingCallbacks.clear()
+    this.scopedInstances.clear()
     this.buildStack.length = 0
     return this
   }
@@ -328,6 +481,37 @@ export class Container {
     }
     for (const cb of this.globalResolvingCallbacks) {
       cb(object, this)
+    }
+  }
+
+  private fireBeforeResolvingCallbacks(id: Identifier, params: Record<string, unknown>): void {
+    for (const cb of this.globalBeforeResolvingCallbacks) {
+      cb(params, this)
+    }
+    for (const cb of this.beforeResolvingCallbacks.get(id) ?? []) {
+      cb(params, this)
+    }
+  }
+
+  /** Re-resolve `abstract` and notify every {@link rebinding} listener of the new value. */
+  private rebound(abstract: Identifier): void {
+    const id = this.resolveAlias(abstract)
+    const callbacks = this.rebindingCallbacks.get(id)
+    if (!callbacks || callbacks.length === 0) return
+    const object = this.make(id)
+    for (const cb of callbacks) {
+      cb(object, this)
+    }
+  }
+
+  /** Push a value into `target[method]`, calling it if it is a function else assigning it. */
+  private callSetter(target: object, method: string | symbol, value: unknown): void {
+    const holder = target as Record<string | symbol, unknown>
+    const member = holder[method]
+    if (typeof member === 'function') {
+      ;(member as (...a: unknown[]) => unknown).call(target, value)
+    } else {
+      holder[method] = value
     }
   }
 }

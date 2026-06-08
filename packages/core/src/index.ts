@@ -5,7 +5,15 @@
 
 export const VERSION = '0.1.0'
 
-export { APP, Application, type ApplicationOptions, type BootCallback, CONFIG } from './application'
+export {
+  APP,
+  Application,
+  type ApplicationOptions,
+  type BootCallback,
+  CONFIG,
+  type MaintenancePayload,
+  type TerminatingCallback,
+} from './application'
 
 export {
   type CachedConfig,
@@ -16,7 +24,11 @@ export {
   parseDotenv,
 } from './config'
 export {
+  type BeforeResolvingCallback,
   BindingResolutionError,
+  type Callable,
+  type CallableClosure,
+  type CallableMethod,
   Container,
   type ContextualGive,
   type ContextualImpl,
@@ -26,6 +38,7 @@ export {
   type Identifier,
   identifierName,
   type Newable,
+  type RebindingCallback,
   type ResolvingCallback,
 } from './container'
 export { Context } from './context'

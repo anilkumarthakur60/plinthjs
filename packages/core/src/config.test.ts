@@ -104,3 +104,36 @@ describe('env', () => {
     expect(env('MISSING', () => 'lazy', source)).toBe('lazy')
   })
 })
+
+describe('Config.getMany / prepend / push', () => {
+  it('getMany returns a record keyed by the requested dot-paths', () => {
+    const config = new Config({ app: { name: 'Mason', env: 'local' } })
+    expect(config.getMany(['app.name', 'app.env'])).toEqual({
+      'app.name': 'Mason',
+      'app.env': 'local',
+    })
+    expect(config.getMany(['app.missing'])).toEqual({ 'app.missing': undefined })
+  })
+
+  it('push appends to an array value, creating it when absent', () => {
+    const config = new Config({ middleware: ['a'] })
+    config.push('middleware', 'b')
+    expect(config.get('middleware')).toEqual(['a', 'b'])
+    config.push('listeners', 'first')
+    expect(config.get('listeners')).toEqual(['first'])
+  })
+
+  it('prepend prepends to an array value, creating it when absent', () => {
+    const config = new Config({ middleware: ['b'] })
+    config.prepend('middleware', 'a')
+    expect(config.get('middleware')).toEqual(['a', 'b'])
+    config.prepend('fresh', 'only')
+    expect(config.get('fresh')).toEqual(['only'])
+  })
+
+  it('wraps a present non-array value before pushing/prepending', () => {
+    const config = new Config({ scalar: 'x' })
+    config.push('scalar', 'y')
+    expect(config.get('scalar')).toEqual(['x', 'y'])
+  })
+})

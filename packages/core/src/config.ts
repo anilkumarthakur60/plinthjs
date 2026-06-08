@@ -59,6 +59,45 @@ export class Config {
     return this
   }
 
+  /**
+   * Read many values at once, returning a record keyed by the requested dot-paths (the Laravel
+   * `Config::getMany`). Missing keys resolve to `undefined`.
+   */
+  getMany(keys: string[]): Record<string, unknown> {
+    const out: Record<string, unknown> = {}
+    for (const key of keys) {
+      out[key] = this.get(key)
+    }
+    return out
+  }
+
+  /**
+   * Prepend a value to an array config value (the Laravel `Config::prepend`). A missing key is
+   * treated as an empty array; a present non-array value is wrapped before prepending.
+   */
+  prepend(key: string, value: unknown): this {
+    const array = this.asArray(key)
+    array.unshift(value)
+    return this.set(key, array)
+  }
+
+  /**
+   * Append a value to an array config value (the Laravel `Config::push`). A missing key is treated
+   * as an empty array; a present non-array value is wrapped before appending.
+   */
+  push(key: string, value: unknown): this {
+    const array = this.asArray(key)
+    array.push(value)
+    return this.set(key, array)
+  }
+
+  /** Read `key` as a mutable array: `[]` when absent, a one-element wrap when not already an array. */
+  private asArray(key: string): unknown[] {
+    const current = this.get(key)
+    if (Array.isArray(current)) return [...(current as unknown[])]
+    return current === undefined ? [] : [current]
+  }
+
   /** Merge a set of values at the top level (shallow). */
   merge(values: ConfigData): this {
     this.items = { ...this.items, ...values }

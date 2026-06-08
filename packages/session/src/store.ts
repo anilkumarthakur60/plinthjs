@@ -3,12 +3,16 @@
  * contract. A {@link SessionStore} persists a session's serialized attribute bag keyed by its id,
  * exposed as an async API so file/database/Redis-backed handlers slot in without touching the
  * {@link Session} above. The first implementation is {@link ArraySessionStore}, the in-memory
- * `Illuminate\Session\ArraySessionHandler` equivalent.
+ * `Illuminate\Session\ArraySessionHandler` equivalent; {@link FileSessionStore} is the
+ * `Illuminate\Session\FileSessionHandler` equivalent, persisting each bag as a JSON file.
  *
- * Time is injected: the array store takes `{ now?: () => number }` returning epoch milliseconds, so
+ * Time is injected: each store takes `{ now?: () => number }` returning epoch milliseconds, so
  * garbage collection of expired entries is deterministic in tests. The default reads the system
  * clock.
  */
+
+import { mkdir, readdir, readFile, unlink, writeFile } from 'node:fs/promises'
+import path from 'node:path'
 
 /** Epoch-millisecond clock — the seam Mason injects everywhere time is observed. */
 export type Clock = () => number
@@ -35,10 +39,14 @@ export interface SessionStore {
   gc(maxLifetimeSeconds: number): Promise<void>
 }
 
-/** A stored session: its attribute bag plus the epoch-ms instant it was last written. */
+/**
+ * A stored session: its attribute bag plus the epoch-ms instant it was last written. Shared as the
+ * in-memory value of {@link ArraySessionStore} and the on-disk JSON envelope of
+ * {@link FileSessionStore}.
+ */
 interface Entry {
   data: Record<string, unknown>
-  /** Epoch-ms instant of the last {@link ArraySessionStore.write}, used to age entries out in gc. */
+  /** Epoch-ms instant of the last write, used to age entries out in gc. */
   touchedAt: number
 }
 
@@ -85,4 +93,149 @@ export class ArraySessionStore implements SessionStore {
       if (entry.touchedAt <= cutoff) this.entries.delete(id)
     }
   }
+}
+
+/** Options for a {@link FileSessionStore} — the directory, an injected clock, and the file suffix. */
+export interface FileSessionStoreOptions {
+  /** Returns the current time in epoch milliseconds. Defaults to `Date.now`. */
+  now?: Clock
+  /** Extension appended to each session id to form its filename. Defaults to `.json`. */
+  extension?: string
+}
+
+/**
+ * `FileSessionStore` — the `Illuminate\Session\FileSessionHandler` equivalent. Persists each
+ * session's attribute bag as a JSON file `<dir>/<id><ext>` wrapping an
+ * `{ touchedAt, data }` envelope, where `touchedAt` is the epoch-ms instant of the last write taken
+ * from the injected clock so {@link FileSessionStore.gc} can age files out deterministically. The
+ * directory is created lazily (recursive `mkdir`) on the first {@link FileSessionStore.write}.
+ *
+ * Session ids are sanitized via {@link sanitizeId} before they touch the filesystem: only
+ * `[A-Za-z0-9_-]` survives, so a malicious id can neither contain a path separator nor `..` and is
+ * therefore unable to escape the configured directory. Reads of a missing file or of malformed JSON
+ * resolve to `null` rather than throwing, mirroring the array store's "absent -> null" contract.
+ */
+export class FileSessionStore implements SessionStore {
+  private readonly directory: string
+  private readonly now: Clock
+  private readonly extension: string
+  /** Tracks whether the directory has been created yet, so `mkdir` runs at most once. */
+  private ensured = false
+
+  /**
+   * @param directory Where session files live; created recursively on first write.
+   * @param options   Injects the clock (defaults to `Date.now`) and the file extension
+   *                  (defaults to `.json`) so garbage collection stays deterministic in tests.
+   */
+  constructor(directory: string, options: FileSessionStoreOptions = {}) {
+    this.directory = directory
+    this.now = options.now ?? Date.now
+    this.extension = options.extension ?? '.json'
+  }
+
+  /** {@inheritDoc SessionStore.read} */
+  async read(id: string): Promise<Record<string, unknown> | null> {
+    let raw: string
+    try {
+      raw = await readFile(this.pathFor(id), 'utf8')
+    } catch (error) {
+      if (isEnoent(error)) return null
+      throw error
+    }
+    let parsed: unknown
+    try {
+      parsed = JSON.parse(raw)
+    } catch {
+      // Corrupt/partially written file — treat as a missing session rather than throwing.
+      return null
+    }
+    if (!isEnvelope(parsed)) return null
+    return { ...parsed.data }
+  }
+
+  /** {@inheritDoc SessionStore.write} */
+  async write(id: string, data: Record<string, unknown>): Promise<void> {
+    await this.ensureDirectory()
+    const envelope: Entry = { data: { ...data }, touchedAt: this.now() }
+    await writeFile(this.pathFor(id), JSON.stringify(envelope), 'utf8')
+  }
+
+  /** {@inheritDoc SessionStore.destroy} */
+  async destroy(id: string): Promise<void> {
+    try {
+      await unlink(this.pathFor(id))
+    } catch (error) {
+      if (!isEnoent(error)) throw error
+    }
+  }
+
+  /** {@inheritDoc SessionStore.gc} */
+  async gc(maxLifetimeSeconds: number): Promise<void> {
+    const cutoff = this.now() - maxLifetimeSeconds * 1000
+    let files: string[]
+    try {
+      files = await readdir(this.directory)
+    } catch (error) {
+      // No directory yet means nothing to prune.
+      if (isEnoent(error)) return
+      throw error
+    }
+    for (const file of files) {
+      if (!file.endsWith(this.extension)) continue
+      const filePath = path.join(this.directory, file)
+      let touchedAt: number | null
+      try {
+        const parsed: unknown = JSON.parse(await readFile(filePath, 'utf8'))
+        touchedAt = isEnvelope(parsed) ? parsed.touchedAt : null
+      } catch {
+        // Vanished mid-scan or unreadable/corrupt — skip it.
+        continue
+      }
+      if (touchedAt !== null && touchedAt <= cutoff) {
+        try {
+          await unlink(filePath)
+        } catch (error) {
+          // Lost a race with another collector/destroy; ignore the now-absent file.
+          if (!isEnoent(error)) throw error
+        }
+      }
+    }
+  }
+
+  /** Absolute path of the file backing `id`, with the id sanitized so it cannot escape the dir. */
+  private pathFor(id: string): string {
+    return path.join(this.directory, `${sanitizeId(id)}${this.extension}`)
+  }
+
+  /** Create the session directory once (recursive, idempotent) before the first write. */
+  private async ensureDirectory(): Promise<void> {
+    if (this.ensured) return
+    await mkdir(this.directory, { recursive: true })
+    this.ensured = true
+  }
+}
+
+/**
+ * Strip everything but `[A-Za-z0-9_-]` from a session id so it is safe as a filename: path
+ * separators (`/`, `\`) and `.` are removed, which neutralizes traversal sequences like `..` and
+ * keeps the resulting file inside the store's directory. Manager-minted ids (hex) are unaffected.
+ */
+function sanitizeId(id: string): string {
+  return id.replaceAll(/[^A-Za-z0-9_-]/g, '')
+}
+
+/** Whether a caught error is a Node `ENOENT` (missing file/dir), which callers treat as "absent". */
+function isEnoent(error: unknown): boolean {
+  return typeof error === 'object' && error !== null && 'code' in error && error.code === 'ENOENT'
+}
+
+/** Narrow parsed JSON to a well-formed {@link Entry} envelope (`{ touchedAt: number, data: {} }`). */
+function isEnvelope(value: unknown): value is Entry {
+  if (typeof value !== 'object' || value === null) return false
+  const envelope = value as Record<string, unknown>
+  return (
+    typeof envelope['touchedAt'] === 'number' &&
+    typeof envelope['data'] === 'object' &&
+    envelope['data'] !== null
+  )
 }

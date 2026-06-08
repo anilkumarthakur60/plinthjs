@@ -8,6 +8,8 @@
  * the {@link import('./manager').SessionManager}'s concern.
  */
 
+import { dataGet } from '@mason/support'
+
 import { generateToken } from './csrf'
 
 /** Internal key holding the flash bookkeeping (`{ old: string[]; new: string[] }`). */
@@ -16,6 +18,8 @@ const FLASH_KEY = '_flash'
 const TOKEN_KEY = '_token'
 /** Internal key holding the previous URL recorded for redirect-back. */
 const PREVIOUS_URL_KEY = '_previous'
+/** Internal key under which flashed old input lives, matching Laravel's `_old_input`. */
+const OLD_INPUT_KEY = '_old_input'
 
 /** Shape of the flash bookkeeping stored under {@link FLASH_KEY}. */
 interface FlashBag {
@@ -110,6 +114,62 @@ export class Session {
     return this.increment(key, -amount)
   }
 
+  /**
+   * Whether the bag lacks the key or holds `null`/`undefined` there — the `missing` equivalent and
+   * the exact inverse of {@link Session.has}.
+   */
+  missing(key: string): boolean {
+    return !this.has(key)
+  }
+
+  /**
+   * Append `value` to the array stored at `key` — the `push` equivalent. Seeds `[]` when the key is
+   * absent; when the existing value is not an array Laravel's reader yields `[]`, so the prior value
+   * is discarded and replaced with `[value]`.
+   */
+  push(key: string, value: unknown): void {
+    const current = this.get(key)
+    const array = Array.isArray(current) ? [...(current as unknown[])] : []
+    array.push(value)
+    this.put(key, array)
+  }
+
+  /**
+   * Return the value at `key`, or compute it via `callback`, store it, and return it — the
+   * `remember` equivalent. The callback runs only when the key is absent (`has` is false).
+   */
+  remember<T>(key: string, callback: () => T): T {
+    if (this.has(key)) return this.get<T>(key) as T
+    const value = callback()
+    this.put(key, value)
+    return value
+  }
+
+  /** Merge many attributes into the bag at once — the `replace` equivalent. */
+  replace(attributes: Record<string, unknown>): void {
+    for (const key of Object.keys(attributes)) {
+      this.put(key, attributes[key])
+    }
+  }
+
+  /** A new record holding only the given keys that are present — the `only` equivalent. */
+  only(keys: string[]): Record<string, unknown> {
+    const out: Record<string, unknown> = {}
+    for (const key of keys) {
+      if (Object.hasOwn(this.attributes, key)) out[key] = this.attributes[key]
+    }
+    return out
+  }
+
+  /** A copy of the whole bag with the given keys removed — the `except` equivalent. */
+  except(keys: string[]): Record<string, unknown> {
+    const out: Record<string, unknown> = {}
+    for (const key of Object.keys(this.attributes)) {
+      if (!keys.includes(key)) out[key] = this.attributes[key]
+    }
+    return out
+  }
+
   // --- Flash data -----------------------------------------------------------
 
   /**
@@ -167,6 +227,46 @@ export class Session {
     flash.old = [...flash.new]
     flash.new = []
     this.put(FLASH_KEY, flash)
+  }
+
+  // --- Old input ------------------------------------------------------------
+
+  /**
+   * Flash a map of request input under `_old_input` for redirect-back form repopulation — the
+   * `flashInput` equivalent. Routed through {@link Session.flash} so it ages out after exactly one
+   * request like any other flash data.
+   */
+  flashInput(input: Record<string, unknown>): void {
+    this.flash(OLD_INPUT_KEY, input)
+  }
+
+  /**
+   * Read previously flashed input — the `getOldInput` equivalent. With no `key` returns the whole
+   * old-input record (or `{}` when none was flashed); with a `key` returns that entry, resolved with
+   * `dataGet` so dot-paths reach nested values, falling back to `fallback` (default `null`).
+   */
+  getOldInput(key?: string, fallback: unknown = null): unknown {
+    const input = this.get<Record<string, unknown>>(OLD_INPUT_KEY)
+    if (key === undefined) return input ?? {}
+    if (input === null) return fallback
+    return dataGet(input, key, fallback)
+  }
+
+  /** Alias of {@link Session.getOldInput} mirroring Laravel's `old()` helper. */
+  old(key?: string, fallback: unknown = null): unknown {
+    return this.getOldInput(key, fallback)
+  }
+
+  /**
+   * Whether any old input was flashed — the `hasOldInput` equivalent. With a `key`, whether that
+   * (dot-path) entry resolved to a non-`null`/non-`undefined` value.
+   */
+  hasOldInput(key?: string): boolean {
+    if (key === undefined) {
+      const input = this.get<Record<string, unknown>>(OLD_INPUT_KEY)
+      return input !== null && Object.keys(input).length > 0
+    }
+    return this.getOldInput(key) != null
   }
 
   // --- CSRF token -----------------------------------------------------------

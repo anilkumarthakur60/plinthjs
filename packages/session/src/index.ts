@@ -1,7 +1,8 @@
 /**
  * @mason/session — the Laravel `Illuminate\Session` equivalent.
  *
- * A swappable {@link SessionStore} contract (with the in-memory {@link ArraySessionStore}), the
+ * A swappable {@link SessionStore} contract (with the in-memory {@link ArraySessionStore} and the
+ * JSON-file {@link FileSessionStore}), the
  * {@link Session} value object carrying the attribute bag, flash data, and CSRF token, and the
  * {@link SessionManager} that loads/ages/saves sessions over a store. CSRF helpers
  * ({@link generateToken} / {@link verifyToken}) and cookie utilities ({@link parseCookies} /
@@ -53,5 +54,7 @@ export {
   ArraySessionStore,
   type ArraySessionStoreOptions,
   type Clock,
+  FileSessionStore,
+  type FileSessionStoreOptions,
   type SessionStore,
 } from './store'

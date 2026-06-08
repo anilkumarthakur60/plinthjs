@@ -16,7 +16,7 @@ import { Kernel } from './kernel'
 /** The Mason version this build of `console` ships with. */
 export const VERSION = '0.1.0'
 
-export { Command, type CommandClass } from './command'
+export { Command, type CommandClass, type CommandRunner } from './command'
 export { type Filesystem, InMemoryFilesystem, NodeFilesystem } from './filesystem'
 export { GeneratorCommand, renderStub } from './generator-command'
 export { ArrayInput, Input, type InputOptions, type InputSource } from './input'
@@ -28,6 +28,7 @@ export {
   type OutputOptions,
   type OutputSink,
   type OutputStyle,
+  ProgressBar,
 } from './output'
 export {
   type ArgumentDefinition,

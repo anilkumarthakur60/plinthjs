@@ -6,8 +6,9 @@
  */
 
 import { Input } from './input'
-import { Output } from './output'
+import { BufferedOutput, Output } from './output'
 
+import type { ProgressBar } from './output'
 import type { BoundInput } from './signature'
 
 /** The constructor shape every concrete command class satisfies — used by the {@link Kernel}. */
@@ -15,6 +16,18 @@ export type CommandClass = (new () => Command) & {
   signature: string
   description: string
 }
+
+/**
+ * How a {@link Command} runs another registered command — the slice of {@link Kernel.call} it needs.
+ * The {@link Kernel} injects one via {@link Command.setRunner} when it dispatches a command, so
+ * {@link Command.call}/{@link Command.callSilently} can re-enter the kernel without importing it.
+ */
+export type CommandRunner = (
+  name: string,
+  argv: string[],
+  output: Output,
+  input: Input,
+) => Promise<number>
 
 /**
  * `Command` — the abstract base every Mason console command extends. Subclasses set the static
@@ -38,6 +51,19 @@ export abstract class Command {
   private interactiveInput: Input = new Input()
 
   /**
+   * Runs another registered command; injected by the {@link Kernel} via {@link Command.setRunner}.
+   * Defaults to a stub that throws, so calling {@link Command.call} on a command that was never
+   * dispatched through a kernel fails loudly rather than silently doing nothing.
+   */
+  private runner: CommandRunner = (name: string): Promise<number> =>
+    Promise.reject(
+      new Error(
+        `Cannot call command "${name}" — this command is not attached to a Kernel. ` +
+          'Commands gain call()/callSilently() only when dispatched through Kernel.call().',
+      ),
+    )
+
+  /**
    * Inject the bound argv, output, and interactive input before {@link Command.handle} runs. Called
    * by the {@link Kernel}; not part of the public command-authoring surface. The interactive input
    * is optional and defaults to an always-exhausted {@link Input} so a non-interactive command needs
@@ -48,6 +74,41 @@ export abstract class Command {
     this.output = output
     this.interactiveInput = interactiveInput
     return this
+  }
+
+  /**
+   * Attach the {@link CommandRunner} used by {@link Command.call}/{@link Command.callSilently} to
+   * re-enter the kernel. Called by the {@link Kernel} when it dispatches the command; additive and
+   * not part of the command-authoring surface.
+   */
+  setRunner(runner: CommandRunner): this {
+    this.runner = runner
+    return this
+  }
+
+  /**
+   * Run another registered command by `name` with the argv tokens `args`, returning its exit code.
+   * The Laravel `$this->call($command, $arguments)` equivalent — the called command shares this
+   * command's output and interactive input, so its lines appear inline.
+   *
+   * @throws if this command was not dispatched through a {@link Kernel} (no runner attached), or the
+   *         named command is unknown.
+   */
+  call(name: string, args: string[] = []): Promise<number> {
+    return this.runner(name, args, this.output, this.interactiveInput)
+  }
+
+  /**
+   * Run another registered command by `name` while discarding its output. The Laravel
+   * `$this->callSilently($command, $arguments)` equivalent — the called command writes into a
+   * throwaway {@link BufferedOutput}, so nothing reaches this command's output. Its interactive input
+   * is still shared, and its exit code is returned.
+   *
+   * @throws if this command was not dispatched through a {@link Kernel} (no runner attached), or the
+   *         named command is unknown.
+   */
+  callSilently(name: string, args: string[] = []): Promise<number> {
+    return this.runner(name, args, new BufferedOutput(), this.interactiveInput)
   }
 
   /**
@@ -76,9 +137,23 @@ export abstract class Command {
     return this.boundInput.options
   }
 
+  /**
+   * Whether `name` is present among the bound options. The Laravel `$this->hasOption($name)`
+   * equivalent — true for any option resolved onto the command (including flags defaulted to
+   * `false`), false for a value option that was omitted with no default.
+   */
+  hasOption(name: string): boolean {
+    return name in this.boundInput.options
+  }
+
   /** Write a plain line. The `$this->line()` equivalent. */
   line(message = ''): void {
     this.output.line(message)
+  }
+
+  /** Write `count` blank lines (default one). The `$this->newLine()` equivalent. */
+  newLine(count = 1): void {
+    this.output.newLine(count)
   }
 
   /** Write an informational line. The `$this->info()` equivalent. */
@@ -104,6 +179,25 @@ export abstract class Command {
   /** Render an ASCII table of `headers` over `rows`. The `$this->table()` equivalent. */
   table(headers: string[], rows: string[][]): void {
     this.output.table(headers, rows)
+  }
+
+  /**
+   * Create a {@link ProgressBar} over the command's output with `total` steps, driven manually. The
+   * Laravel `$this->getOutput()->createProgressBar($total)` equivalent.
+   */
+  createProgressBar(total: number): ProgressBar {
+    return this.output.createProgressBar(total)
+  }
+
+  /**
+   * Iterate `items`, running `callback` for each while a progress bar advances, returning the
+   * produced values. The Laravel `$this->withProgressBar($items, $callback)` equivalent.
+   */
+  withProgressBar<TItem, TResult>(
+    items: readonly TItem[],
+    callback: (item: TItem) => TResult,
+  ): TResult[] {
+    return this.output.withProgressBar(items, callback)
   }
 
   /**
@@ -188,6 +282,24 @@ export abstract class Command {
       }
     }
     return fallback
+  }
+
+  /**
+   * Ask a free-text `question` while offering `choices` as non-binding suggestions. The Laravel
+   * `$this->anticipate()` equivalent — unlike {@link choice}, any answer is accepted (the suggestions
+   * are a hint only). The suggestion list is shown after the prompt; a blank or exhausted answer
+   * falls back to `defaultAnswer` when given, otherwise `undefined`.
+   */
+  anticipate(question: string, choices: string[], defaultAnswer?: string): string | undefined {
+    this.output.line(this.formatQuestion(question, defaultAnswer))
+    if (choices.length > 0) {
+      this.output.line(`  (suggestions: ${choices.join(', ')})`)
+    }
+    const answer = this.interactiveInput.readLine()
+    if (answer === undefined || answer === '') {
+      return defaultAnswer
+    }
+    return answer
   }
 
   /** Render a question prompt, appending a `[default]` hint when a default answer is supplied. */

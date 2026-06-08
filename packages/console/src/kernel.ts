@@ -72,6 +72,11 @@ export class Kernel {
     const bound = parseInput(argv, registration.parsed)
     const command = new registration.commandClass()
     command.bind(bound, output, input)
+    // Let the command re-enter the kernel via this.call()/callSilently() — the runner mirrors
+    // Laravel attaching the Artisan application to a dispatched command.
+    command.setRunner((subName, subArgv, subOutput, subInput) =>
+      this.call(subName, subArgv, subOutput, subInput),
+    )
 
     const result = await command.handle()
     return typeof result === 'number' ? result : 0

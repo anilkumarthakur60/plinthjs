@@ -62,6 +62,13 @@ export class Output {
     this.write(message)
   }
 
+  /** Write `count` blank lines (default one). The Laravel `$this->newLine()` equivalent. */
+  newLine(count = 1): void {
+    for (let i = 0; i < count; i++) {
+      this.write('')
+    }
+  }
+
   /**
    * Render an ASCII table of `headers` over `rows` and write it line by line. The Laravel
    * `$this->table($headers, $rows)` equivalent (a minimal box-drawing renderer, not Symfony's full
@@ -89,6 +96,35 @@ export class Output {
     if (rows.length > 0) {
       this.write(separator)
     }
+  }
+
+  /**
+   * Create a {@link ProgressBar} bound to this output with `total` steps. The Laravel
+   * `$this->getOutput()->createProgressBar($total)` equivalent — the caller drives it manually via
+   * {@link ProgressBar.start}/{@link ProgressBar.advance}/{@link ProgressBar.finish}.
+   */
+  createProgressBar(total: number): ProgressBar {
+    return new ProgressBar(this, total)
+  }
+
+  /**
+   * Iterate `items`, invoking `callback` for each while rendering a {@link ProgressBar} that advances
+   * one step per item and finishes at the end. The Laravel `$this->withProgressBar()` equivalent;
+   * returns the values `callback` produced, in order, mirroring a mapped iteration.
+   */
+  withProgressBar<TItem, TResult>(
+    items: readonly TItem[],
+    callback: (item: TItem) => TResult,
+  ): TResult[] {
+    const bar = new ProgressBar(this, items.length)
+    bar.start()
+    const results: TResult[] = []
+    for (const item of items) {
+      results.push(callback(item))
+      bar.advance()
+    }
+    bar.finish()
+    return results
   }
 
   /** Send a single rendered line to the sink — the one place output reaches the outside world. */
@@ -121,5 +157,83 @@ export class BufferedOutput extends Output {
   /** Discard all captured lines. */
   clear(): void {
     this.lines.length = 0
+  }
+}
+
+/** The character count of the rendered progress bar's filled/empty track. */
+const PROGRESS_BAR_WIDTH = 20
+
+/**
+ * `ProgressBar` — a minimal textual progress indicator written through an {@link Output}. The Laravel
+ * `Symfony\Component\Console\Helper\ProgressBar` equivalent, pared down to a deterministic line-based
+ * renderer so it can be asserted on in tests rather than driven by ANSI cursor moves.
+ *
+ * Each of {@link ProgressBar.start}, {@link ProgressBar.advance}, and {@link ProgressBar.finish}
+ * writes one line of the form `[====>               ] 1/4 ( 25%)`; the current step is clamped to the
+ * `[0, total]` range, and a zero-`total` bar reads as complete (`100%`) from the first render.
+ */
+export class ProgressBar {
+  /** How many steps have completed so far, always within `[0, total]`. */
+  private current = 0
+
+  /**
+   * @param output The channel each rendered bar line is written through.
+   * @param total  The number of steps the bar represents; values below zero are treated as zero.
+   */
+  constructor(
+    private readonly output: Output,
+    private readonly total: number,
+  ) {}
+
+  /** The current step count — convenient for assertions. */
+  get progress(): number {
+    return this.current
+  }
+
+  /** The configured total step count (never negative). */
+  get max(): number {
+    return Math.max(0, this.total)
+  }
+
+  /** Render the bar at its current (initial) position. The `ProgressBar::start()` equivalent. */
+  start(): void {
+    this.render()
+  }
+
+  /**
+   * Advance the bar by `step` steps (default one) and re-render. The `ProgressBar::advance()`
+   * equivalent; the position is clamped so over-advancing never exceeds the total.
+   */
+  advance(step = 1): void {
+    this.setProgress(this.current + step)
+  }
+
+  /**
+   * Jump the bar to an explicit `step` and re-render. The `ProgressBar::setProgress()` equivalent;
+   * the value is clamped into `[0, total]`.
+   */
+  setProgress(step: number): void {
+    this.current = Math.min(this.max, Math.max(0, step))
+    this.render()
+  }
+
+  /** Fill the bar to completion and render the final line. The `ProgressBar::finish()` equivalent. */
+  finish(): void {
+    this.current = this.max
+    this.render()
+  }
+
+  /** Build and write the current bar line. */
+  private render(): void {
+    const ratio = this.max === 0 ? 1 : this.current / this.max
+    const filled = Math.round(ratio * PROGRESS_BAR_WIDTH)
+    const arrow = filled > 0 && filled < PROGRESS_BAR_WIDTH ? '>' : ''
+    const bar = (
+      '='.repeat(Math.max(0, filled - arrow.length)) +
+      arrow +
+      ' '.repeat(PROGRESS_BAR_WIDTH - filled)
+    ).slice(0, PROGRESS_BAR_WIDTH)
+    const percent = `${String(Math.round(ratio * 100)).padStart(3)}%`
+    this.output.line(`[${bar}] ${String(this.current)}/${String(this.max)} (${percent})`)
   }
 }

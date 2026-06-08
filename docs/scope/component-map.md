@@ -15,31 +15,35 @@
 
 ## Core framework (Illuminate)
 
-| Laravel component                                               | Mason approach                                                                                          | Difficulty | Pkg        | Status |
-| --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- | ---------- | ---------- | ------ |
-| Application / bootstrap / lifecycle                             | Kernel over Nest app factory                                                                            | Build      | core       | 🚧     |
-| Service Container (binding, contextual, tagging)                | Wrap + extend Nest DI                                                                                   | Engine     | core       | 🚧     |
-| Service Providers                                               | Convention layer over Nest modules                                                                      | Build      | core       | 🚧     |
-| Facades                                                         | `Proxy`-based static proxy → container                                                                  | Hard       | core       | ✅     |
-| Configuration (`config()`, env, caching)                        | Config module + `.env` loader                                                                           | Build      | core       | 🚧     |
-| Routing (params, groups, subdomain, binding, caching, fallback) | Own `Router`: required/optional params, groups, named routes + URL gen, route-model binding, fallback   | Build      | http       | 🚧     |
-| Middleware (global/route/group/terminable/params)               | Own middleware pipeline (`runMiddleware` + terminable)                                                  | Port       | http       | 🚧     |
-| CSRF protection                                                 | `verifyCsrfToken` middleware over the session token (constant-time)                                     | Port       | session    | 🚧     |
-| Controllers (resource, single-action, API resource)             | Container-resolved `[Controller, method]` actions + base `Controller` (resource/single-action later)    | Build      | http       | 🚧     |
-| HTTP Request (input, files, old input)                          | Request wrapper                                                                                         | Build      | http       | 🚧     |
-| HTTP Responses (redirects, macros, streamed, file/download)     | Response helpers + macros + redirects (flash intent) + file/download responses                          | Build      | http       | ✅     |
-| URL generation (`url`, `route`, `action`, signed)               | Named-route URLs via `Router.url()` + HMAC signed/temporary URLs + validation                           | Build      | http       | ✅     |
-| Session (drivers, flash)                                        | `Session`/`SessionManager` + store + flash + `startSession` middleware                                  | Build      | session    | 🚧     |
-| Validation (FormRequest, rules, error bags, conditional, array) | Rule `Validator` + error bag + `FormRequest`; conditional `required_*` + wildcard (`items.*.x`) rules   | Build      | validation | ✅     |
-| Error handling (handler, HTTP exceptions, report/render)        | Own `ExceptionHandler` (JSON/HTML negotiation)                                                          | Build      | http/core  | 🚧     |
-| Logging (channels, stacks, context, drivers)                    | PSR/Monolog levels + handlers + channels + shared context + stack channel + JSON formatter (pino later) | Build      | logging    | 🚧     |
-| Collections (full Illuminate API, higher-order, lazy)           | Real `Collection` class                                                                                 | Build      | support    | 🚧     |
-| Helpers (`Str`, `Arr`, `Number`, fluent strings)                | Helper suite                                                                                            | Build      | support    | ✅     |
-| Pipeline                                                        | Port directly                                                                                           | Port       | support    | ✅     |
-| Macroable / Conditionable / Tappable traits                     | Mixin utilities                                                                                         | Build      | support    | ✅     |
+| Laravel component                                               | Mason approach                                                                                                                                                                                        | Difficulty | Pkg        | Status |
+| --------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- | ---------- | ------ |
+| Application / bootstrap / lifecycle                             | Kernel over Nest app factory                                                                                                                                                                          | Build      | core       | 🚧     |
+| Service Container (binding, contextual, tagging)                | Wrap + extend Nest DI                                                                                                                                                                                 | Engine     | core       | 🚧     |
+| Service Providers                                               | Convention layer over Nest modules                                                                                                                                                                    | Build      | core       | 🚧     |
+| Facades                                                         | `Proxy`-based static proxy → container                                                                                                                                                                | Hard       | core       | ✅     |
+| Configuration (`config()`, env, caching)                        | Config module + `.env` loader                                                                                                                                                                         | Build      | core       | 🚧     |
+| Routing (params, groups, subdomain, binding, caching, fallback) | Own `Router`: required/optional params, groups, named routes + URL gen, route-model binding, subdomain/domain routing, serializable route caching, fallback                                           | Build      | http       | ✅     |
+| Middleware (global/route/group/terminable/params)               | Own middleware pipeline (`runMiddleware` + terminable)                                                                                                                                                | Port       | http       | 🚧     |
+| CSRF protection                                                 | `verifyCsrfToken` middleware over the session token (constant-time)                                                                                                                                   | Port       | session    | 🚧     |
+| Controllers (resource, single-action, API resource)             | Container-resolved `[Controller, method]` actions + base `Controller` (resource/single-action later)                                                                                                  | Build      | http       | 🚧     |
+| HTTP Request (input, files, old input)                          | Request wrapper                                                                                                                                                                                       | Build      | http       | 🚧     |
+| HTTP Responses (redirects, macros, streamed, file/download)     | Response helpers + macros + redirects (flash intent) + file/download responses                                                                                                                        | Build      | http       | ✅     |
+| URL generation (`url`, `route`, `action`, signed)               | Named-route URLs via `Router.url()` + HMAC signed/temporary URLs + validation                                                                                                                         | Build      | http       | ✅     |
+| Session (drivers, flash)                                        | `Session`/`SessionManager` + `SessionStore` seam (Array + File/node:fs drivers; redis/db need drivers, out of dependency-free scope) + flash/now/reflash/keep + old-input + `startSession` middleware | Build      | session    | ✅     |
+| Validation (FormRequest, rules, error bags, conditional, array) | Rule `Validator` + error bag + `FormRequest`; conditional `required_*` + wildcard (`items.*.x`) rules                                                                                                 | Build      | validation | ✅     |
+| Error handling (handler, HTTP exceptions, report/render)        | Own `ExceptionHandler`: JSON/HTML negotiation + structural status/errors render + reportable/renderable + ignore list + de-dup (core lifecycle wiring pending)                                        | Build      | http/core  | 🚧     |
+| Logging (channels, stacks, context, drivers)                    | PSR/Monolog levels + handlers + channels + shared context + stack channel + JSON formatter (pino later)                                                                                               | Build      | logging    | 🚧     |
+| Collections (full Illuminate API, higher-order, lazy)           | Real `Collection` class                                                                                                                                                                               | Build      | support    | 🚧     |
+| Helpers (`Str`, `Arr`, `Number`, fluent strings)                | Helper suite                                                                                                                                                                                          | Build      | support    | ✅     |
+| Pipeline                                                        | Port directly                                                                                                                                                                                         | Port       | support    | ✅     |
+| Macroable / Conditionable / Tappable traits                     | Mixin utilities                                                                                                                                                                                       | Build      | support    | ✅     |
 
 > **`support` Tier-1 core is shipped (`@mason/support` 0.1.0):** `Collection`/`collect`, `Arr`,
-> `Str`/`Stringable`, `Num`, `Pipeline`, the three mixins, and the global helpers — 104 tests.
+> `Str`/`Stringable`, `Num`, `Pipeline`, the three mixins, and the global helpers — 169 tests.
+> The `Str`/`Number` long-tail and UUID/ULID generators now ship too: `Str` gains pattern matching
+> (`is`/`isMatch`/`match`/`matchAll`), substring/word/replace/trim/wrap helpers, `swap`/`squish`/
+> `ascii`/`excerpt`/base64, and `uuid`/`orderedUuid`/`ulid`/`isUuid`/`isUlid` (monotonic, node:crypto);
+> `Num` gains `spell`, `forHumans`, `pairs`, and `parseInt`/`parseFloat`.
 > **`LazyCollection` now ships** (generator-backed, re-iterable, infinite-sequence-safe via `range`/
 > `times` + `take`; `map`/`filter`/`take`/`skip`/`takeWhile` lazy, `toArray`/`each`/`reduce`/`first`/
 > `count`/`sum`/`collect` terminal; `Collection.lazy()` bridges eager→lazy). `Collection` gained a
@@ -95,6 +99,13 @@
 > readable `XSRF-TOKEN` cookie. The kernel renders errors inside the pipeline, so session save and
 > cookies still run on failed requests. 9 tests.
 >
+> **Session driver + old-input depth (31 tests).** A second `SessionStore` driver ships —
+> `FileSessionStore` over `node:fs/promises` (envelope-on-disk, lazy dir creation, `gc()` by
+> `touchedAt`, path-traversal-safe ids) alongside `ArraySessionStore` (redis/database drivers stay
+> out of the dependency-free scope, behind the same seam). `Session` gained old-input/flash-input
+> (`flashInput`/`getOldInput`/`old`/`hasOldInput`, dot-path via `dataGet`, aging out after one
+> request) plus `push`/`remember`/`replace`/`only`/`except`/`missing`.
+>
 > **`validation` FormRequest layer shipped (`@mason/validation`, 9 tests):** `FormRequest` binds the
 > rule `Validator` to an HTTP `Request`. Subclass it with `rules()` (plus optional `messages()`,
 > `authorize()`, `prepareForValidation()`), then `validate()` — or the static `FormRequest.validate(req)`
@@ -107,6 +118,15 @@
 > at that status, with the bag included as JSON. So a failed `FormRequest` becomes a `422` with its
 > errors and an unauthorized one a `403` — and `ValidationError`/`AuthorizationError` carry those
 > statuses — all without `@mason/http` depending on `@mason/validation` (no import cycle).
+>
+> **HTTP routing depth + handler report side (23 tests).** Routing gained subdomain/domain matching
+> (`Route.domain('{account}.myapp.com')` — domain `{param}`s merge ahead of path params; a request
+> `host()` accessor feeds matching, and domain-less routes still match any host) and serializable
+> **route caching** (`Router.toCache()`/`fromCache()` round-trip controller-action routes; closure
+> routes throw, mirroring Laravel's `route:cache`). The `ExceptionHandler` gained the full report side:
+> `reportable`/`renderable` callbacks, an `ignore`/`dontReport` list (`HttpException` ignored by
+> default) + `shouldReport`, `report()` with a settable sink, `withoutDuplicates()` de-dup, and an
+> overridable `context()`.
 >
 > **Conditional + array validation shipped (10 tests) — `@mason/validation` is now complete.** The
 > implicit conditional rules `required_if`/`required_unless`/`required_with`/`required_with_all`/
@@ -225,7 +245,7 @@
 | Authorization (Gates, Policies, before/after, resource, guest)            | `Gate` + `Response` + policies (before/after, guest) + authorize() (403) + any/none + resource abilities + getPolicyFor                             | Build      | authorization | ✅     |
 | Email verification                                                        | `EmailVerifier` — signed, expiring, email-hash-bound verification payloads                                                                          | Build      | auth          | ✅     |
 | Password reset                                                            | `PasswordBroker` + token-repository seam (hashed, expiring, throttled, single-use)                                                                  | Build      | auth          | ✅     |
-| UUID / ULID                                                               | Wrap uuid/ulid                                                                                                                                      | Engine     | support       | —      |
+| UUID / ULID                                                               | v4 + ordered v7 UUID & Crockford-Base32 ULID over node:crypto (monotonic) + isUuid/isUlid                                                           | Build      | support       | ✅     |
 
 > **Standalone service packages shipped (Tier 3/5 down-payment):** `@mason/validation` (rule
 > validator + error bag, 69 tests), `@mason/events` (Dispatcher: wildcard/once/until/subscribers,
@@ -237,7 +257,7 @@
 > drivers + chains/batches/retries, 43), `@mason/mail` (Mailable + transports + array/log, 46),
 > `@mason/console` (command base + signature parser + Kernel, 81), `@mason/scheduling`
 > (`CronExpression` + fluent `Schedule`, 75), `@mason/authorization` (Gate + policies, 62),
-> `@mason/pennant` (feature flags, 58), `@mason/bus` (command bus + middleware, 40),
+> `@mason/pennant` (feature flags: per-scope, rich values, variants/Lottery, 103), `@mason/bus` (command bus + middleware, 40),
 > `@mason/rate-limiter` (`RateLimiter` + `Limit`, 52). Each depends only on `@mason/support`.
 > **Workspace total: 23 packages, 1,286 tests, all green.**
 >
@@ -307,33 +327,33 @@
 
 ## First-party ecosystem packages
 
-| Laravel package   | Mason equivalent                              | Difficulty                                              | Pkg              | Status  |
-| ----------------- | --------------------------------------------- | ------------------------------------------------------- | ---------------- | ------- | --- |
-| Breeze            | `create-mason-app` + Breeze stacks            | Build                                                   | create-mason-app | —       |
-| Jetstream         | Teams/2FA/API tokens/profile/sessions starter | Build                                                   | create-mason-app | —       |
-| Fortify           | Headless auth package                         | Build                                                   | fortify          | —       |
-| Sanctum           | Token/SPA auth                                | Build                                                   | sanctum          | —       |
-| Passport          | OAuth2 server                                 | Hard                                                    | passport         | —       |
-| Socialite         | Social-auth + providers                       | Engine                                                  | socialite        | —       |
-| Cashier           | Billing (Stripe/Paddle)                       | Build                                                   | cashier          | —       |
-| Spark             | SaaS starter on billing                       | Build                                                   | create-mason-app | —       |
-| Scout             | Search + Algolia/Meilisearch/DB drivers       | Build                                                   | scout            | —       |
-| Reverb            | WebSocket server (ws/uWebSockets.js)          | Hard                                                    | reverb           | —       |
-| Echo              | Broadcasting client                           | Build                                                   | echo             | —       |
-| Horizon           | Queue dashboard (extend bull-board)           | Build                                                   | horizon          | —       |
-| Telescope         | Debug/inspector                               | Build                                                   | telescope        | —       |
-| Pulse             | Performance dashboard                         | Build                                                   | pulse            | —       |
-| Pennant           | Feature flags                                 | `FeatureManager` (scopes, caching, overrides, variants) | Build            | pennant | 🚧  |
-| Nightwatch        | Monitoring agent + dashboard                  | Build                                                   | nightwatch       | —       |
-| Tinker            | REPL over the container                       | Build                                                   | tinker           | —       |
-| Sail              | Docker-compose scaffolding                    | Port                                                    | (scaffold)       | —       |
-| Dusk              | Wrap Playwright                               | Engine                                                  | dusk             | —       |
-| Pint              | Biome/ESLint config + `mason format`          | Engine                                                  | (toolchain)      | —       |
-| Envoy             | SSH task runner (node-ssh)                    | Build                                                   | envoy            | —       |
-| Octane            | Tuned cluster/worker + Bun fast path          | Build                                                   | octane           | —       |
-| Nova              | Admin panel (standalone product)              | Build                                                   | admin            | —       |
-| UI (legacy)       | Skip (superseded by Breeze)                   | —                                                       | —                | —       |
-| Valet / Homestead | Skip (Node tooling differs)                   | —                                                       | —                | —       |
+| Laravel package   | Mason equivalent                              | Difficulty                                                                                                            | Pkg              | Status  |
+| ----------------- | --------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- | ---------------- | ------- | --- |
+| Breeze            | `create-mason-app` + Breeze stacks            | Build                                                                                                                 | create-mason-app | —       |
+| Jetstream         | Teams/2FA/API tokens/profile/sessions starter | Build                                                                                                                 | create-mason-app | —       |
+| Fortify           | Headless auth package                         | Build                                                                                                                 | fortify          | —       |
+| Sanctum           | Token/SPA auth                                | Build                                                                                                                 | sanctum          | —       |
+| Passport          | OAuth2 server                                 | Hard                                                                                                                  | passport         | —       |
+| Socialite         | Social-auth + providers                       | Engine                                                                                                                | socialite        | —       |
+| Cashier           | Billing (Stripe/Paddle)                       | Build                                                                                                                 | cashier          | —       |
+| Spark             | SaaS starter on billing                       | Build                                                                                                                 | create-mason-app | —       |
+| Scout             | Search + Algolia/Meilisearch/DB drivers       | Build                                                                                                                 | scout            | —       |
+| Reverb            | WebSocket server (ws/uWebSockets.js)          | Hard                                                                                                                  | reverb           | —       |
+| Echo              | Broadcasting client                           | Build                                                                                                                 | echo             | —       |
+| Horizon           | Queue dashboard (extend bull-board)           | Build                                                                                                                 | horizon          | —       |
+| Telescope         | Debug/inspector                               | Build                                                                                                                 | telescope        | —       |
+| Pulse             | Performance dashboard                         | Build                                                                                                                 | pulse            | —       |
+| Pennant           | Feature flags                                 | `FeatureManager` (per-scope resolution, caching/resolve-once, overrides, rich values, deterministic variants/Lottery) | Build            | pennant | ✅  |
+| Nightwatch        | Monitoring agent + dashboard                  | Build                                                                                                                 | nightwatch       | —       |
+| Tinker            | REPL over the container                       | Build                                                                                                                 | tinker           | —       |
+| Sail              | Docker-compose scaffolding                    | Port                                                                                                                  | (scaffold)       | —       |
+| Dusk              | Wrap Playwright                               | Engine                                                                                                                | dusk             | —       |
+| Pint              | Biome/ESLint config + `mason format`          | Engine                                                                                                                | (toolchain)      | —       |
+| Envoy             | SSH task runner (node-ssh)                    | Build                                                                                                                 | envoy            | —       |
+| Octane            | Tuned cluster/worker + Bun fast path          | Build                                                                                                                 | octane           | —       |
+| Nova              | Admin panel (standalone product)              | Build                                                                                                                 | admin            | —       |
+| UI (legacy)       | Skip (superseded by Breeze)                   | —                                                                                                                     | —                | —       |
+| Valet / Homestead | Skip (Node tooling differs)                   | —                                                                                                                     | —                | —       |
 
 ## Platform / commercial horizon (products, not packages)
 

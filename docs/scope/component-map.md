@@ -17,9 +17,9 @@
 
 | Laravel component                                               | Mason approach                                                                                                                                                                                                                                                           | Difficulty | Pkg        | Status |
 | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------- | ---------- | ------ |
-| Application / bootstrap / lifecycle                             | Kernel over Nest app factory                                                                                                                                                                                                                                             | Build      | core       | 🚧     |
-| Service Container (binding, contextual, tagging)                | Wrap + extend Nest DI                                                                                                                                                                                                                                                    | Engine     | core       | 🚧     |
-| Service Providers                                               | Convention layer over Nest modules                                                                                                                                                                                                                                       | Build      | core       | 🚧     |
+| Application / bootstrap / lifecycle                             | From-scratch `Application` (a `Container` subclass): provider register+boot lifecycle, booting/booted/terminating, env helpers, maintenance mode, node:path path helpers                                                                                                 | Build      | core       | ✅     |
+| Service Container (binding, contextual, tagging)                | From-scratch `Container`: bind/singleton/instance/alias, contextual binding, tagging, bindIf/extend/resolving + before/after-resolving, `call` method injection, scoped, rebinding/refresh, flush                                                                        | Build      | core       | ✅     |
+| Service Providers                                               | `ServiceProvider` base (register+boot lifecycle, async) orchestrated by the `Application`; deferred providers + asset publishing pending                                                                                                                                 | Build      | core       | 🚧     |
 | Facades                                                         | `Proxy`-based static proxy → container                                                                                                                                                                                                                                   | Hard       | core       | ✅     |
 | Configuration (`config()`, env, caching)                        | `Config`: dot get/set/has/all + getMany/prepend/push, `.env` parsing + `env()`, config caching                                                                                                                                                                           | Build      | core       | ✅     |
 | Routing (params, groups, subdomain, binding, caching, fallback) | Own `Router`: required/optional params, groups, named routes + URL gen, route-model binding, subdomain/domain routing, serializable route caching, fallback                                                                                                              | Build      | http       | ✅     |
@@ -66,8 +66,10 @@
 > injection), `scoped`/`scopedIf`/`forgetScopedInstances`, `beforeResolving`/`afterResolving`,
 > `rebinding`/`refresh`, `flush`; app `terminating`/`terminate`, `runningInConsole` seam, maintenance
 > mode (`down`/`up`/`isDownForMaintenance`), and `node:path` path helpers; `Config` `getMany`/`prepend`/
-> `push` — so **Configuration is now ✅**. The container/app/providers stay 🚧 only pending the
-> eventual NestJS-DI backing (per the ADR-0001 phased-container note).
+> `push` — so **Configuration, the `Container`, and the `Application` are now ✅** (all from-scratch
+> and dependency-free). ADR-0001's original NestJS-as-runtime bet was superseded by its own
+> amendment, so there is no Nest backing to wait on. **Service Providers** stays 🚧 only for
+> deferred providers + asset-publishing helpers; the register→boot lifecycle itself is shipped.
 >
 > **`@mason/contracts` shipped (new foundation, 23 tests):** an interfaces/types-only, zero-runtime,
 > dependency-free package — the `Illuminate\Contracts` equivalent. It holds the cross-package

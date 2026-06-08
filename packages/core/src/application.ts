@@ -8,7 +8,8 @@ import path from 'node:path'
 import { Config, env } from './config'
 import { Container } from './container'
 
-import type { ServiceProvider, ServiceProviderClass } from './provider'
+import type { Identifier } from './container'
+import type { PublishableEntry, ServiceProvider, ServiceProviderClass } from './provider'
 
 /** A lifecycle callback fired around the boot phase, receiving the application. */
 export type BootCallback = (app: Application) => void
@@ -46,12 +47,21 @@ export class Application extends Container {
   readonly basePath: string | undefined
 
   private readonly providers: ServiceProvider[] = []
+  private readonly registeredProviders = new Set<ServiceProvider>()
+  private readonly deferredServices = new Map<string | symbol, ServiceProvider>()
   private readonly bootingCallbacks: BootCallback[] = []
   private readonly bootedCallbacks: BootCallback[] = []
   private readonly terminatingCallbacks: TerminatingCallback[] = []
   private hasBooted = false
   private consoleFlag: boolean | undefined
   private maintenance: MaintenancePayload | undefined
+
+  /** group → providers that contribute to it (insertion-ordered, de-duplicated). */
+  private readonly publishGroups = new Map<string, Set<ServiceProvider>>()
+  /** provider → its recorded source→destination publish entries (in declaration order). */
+  private readonly publishEntries = new Map<ServiceProvider, PublishableEntry[]>()
+  /** provider → group → indices into that provider's {@link publishEntries} list. */
+  private readonly publishGroupEntries = new Map<ServiceProvider, Map<string, number[]>>()
 
   constructor(options: ApplicationOptions = {}) {
     super()
@@ -65,10 +75,16 @@ export class Application extends Container {
     this.instance(Config, this.config)
   }
 
-  /** Instantiate (if needed), record, and `register()` a provider. */
+  /**
+   * Instantiate (if needed), record, and `register()` a provider. Registering a provider
+   * explicitly always registers it eagerly — deferral applies only to the {@link bootstrapWith}
+   * provider list. A provider already registered (by identity) is returned without re-registering.
+   */
   async register(provider: ServiceProviderClass | ServiceProvider): Promise<ServiceProvider> {
     const instance = typeof provider === 'function' ? new provider(this) : provider
+    if (this.registeredProviders.has(instance)) return instance
     this.providers.push(instance)
+    this.registeredProviders.add(instance)
     await instance.register()
     // If we register after the app has already booted, boot this provider immediately.
     if (this.hasBooted) {
@@ -77,15 +93,41 @@ export class Application extends Container {
     return instance
   }
 
-  /** Register many providers (all `register()` first), then boot the application. */
+  /**
+   * Register many providers (all `register()` first), then boot the application. Deferred providers
+   * are *not* registered here: their {@link ServiceProvider.provides provided} abstracts are
+   * recorded so they register lazily on first resolution (see {@link make}).
+   */
   async bootstrapWith(providers: ServiceProviderClass[]): Promise<this> {
     for (const provider of providers) {
       const instance = new provider(this)
-      this.providers.push(instance)
-      await instance.register()
+      if (instance.isDeferred()) {
+        this.markDeferred(instance)
+      } else {
+        await this.register(instance)
+      }
     }
     await this.boot()
     return this
+  }
+
+  /** Record a deferred provider's provided abstracts so they trigger lazy registration. */
+  private markDeferred(provider: ServiceProvider): void {
+    for (const abstract of provider.provides()) {
+      this.deferredServices.set(abstract, provider)
+    }
+  }
+
+  /**
+   * Register a deferred provider now (the Laravel `registerDeferredProvider`): runs its
+   * `register()`, records it, drops all of its provided abstracts from the deferred map, and
+   * `boot()`s it when the application has already booted. Idempotent per provider instance.
+   */
+  async registerDeferredProvider(provider: ServiceProvider): Promise<ServiceProvider> {
+    for (const abstract of provider.provides()) {
+      this.deferredServices.delete(abstract)
+    }
+    return this.register(provider)
   }
 
   /** Boot every registered provider exactly once, firing booting/booted callbacks around it. */
@@ -126,6 +168,119 @@ export class Application extends Container {
   /** The registered providers (a copy). */
   getProviders(): readonly ServiceProvider[] {
     return [...this.providers]
+  }
+
+  // --- Deferred providers --------------------------------------------------
+
+  /**
+   * Resolve an identifier, registering any {@link ServiceProvider.isDeferred deferred} provider
+   * that provides it first. Overrides {@link Container.make} additively: an abstract that is not
+   * yet bound but is provided by a known deferred provider triggers that provider's lazy
+   * registration before resolution proceeds exactly as before.
+   *
+   * Deviation from Laravel: the container's `make` is synchronous, so a deferred provider's
+   * `register()` (and its `boot()`, when the app has already booted) is invoked synchronously here
+   * — any promise it returns is not awaited on this path. Deferred providers resolved lazily via
+   * `make` must therefore establish their bindings synchronously (the common case). Use
+   * {@link registerDeferredProvider} directly when async registration must be awaited.
+   */
+  override make<T>(abstract: Identifier<T>, params: Record<string, unknown> = {}): T {
+    if (
+      (typeof abstract === 'string' || typeof abstract === 'symbol') &&
+      this.deferredServices.has(abstract) &&
+      !this.bound(abstract)
+    ) {
+      this.loadDeferredProviderSync(this.deferredServices.get(abstract)!)
+    }
+    return super.make<T>(abstract, params)
+  }
+
+  /** Is `abstract` provided by a registered-but-deferred provider that has not yet loaded? */
+  isDeferredService(abstract: string | symbol): boolean {
+    return this.deferredServices.has(abstract)
+  }
+
+  /** Synchronous deferred registration used by the {@link make} resolve hook. */
+  private loadDeferredProviderSync(provider: ServiceProvider): void {
+    for (const abstract of provider.provides()) {
+      this.deferredServices.delete(abstract)
+    }
+    if (this.registeredProviders.has(provider)) return
+    this.providers.push(provider)
+    this.registeredProviders.add(provider)
+    settle(provider.register())
+    if (this.hasBooted) settle(provider.boot())
+  }
+
+  // --- Asset publishing ----------------------------------------------------
+
+  /**
+   * Record `from → to` publishable path mappings for `provider`, optionally tagged under one or
+   * more groups (the backing store for {@link ServiceProvider.publishes}). Mason records the
+   * publish *intent* only — copying files is a CLI concern, so no filesystem access happens here.
+   */
+  registerPublishable(
+    provider: ServiceProviderClass,
+    paths: Record<string, string>,
+    group?: string | string[],
+  ): void {
+    const instance = this.findProvider(provider) ?? new provider(this)
+    const entries = this.publishEntries.get(instance) ?? []
+    const groups = group === undefined ? [] : Array.isArray(group) ? group : [group]
+    const groupIndex = this.publishGroupEntries.get(instance) ?? new Map<string, number[]>()
+
+    for (const from of Object.keys(paths)) {
+      const index = entries.length
+      entries.push({ from, to: paths[from]! })
+      for (const name of groups) {
+        const providers = this.publishGroups.get(name) ?? new Set<ServiceProvider>()
+        providers.add(instance)
+        this.publishGroups.set(name, providers)
+        const indices = groupIndex.get(name) ?? []
+        indices.push(index)
+        groupIndex.set(name, indices)
+      }
+    }
+
+    this.publishEntries.set(instance, entries)
+    this.publishGroupEntries.set(instance, groupIndex)
+  }
+
+  /**
+   * The recorded publishable `from → to` entries, optionally narrowed to a `provider` and/or a
+   * `group`. With no arguments, returns every entry across all providers (the Laravel
+   * `ServiceProvider::pathsToPublish` shape).
+   */
+  publishablePaths(provider?: ServiceProviderClass, group?: string): PublishableEntry[] {
+    const out: PublishableEntry[] = []
+    for (const [instance, entries] of this.publishEntries) {
+      if (provider !== undefined && !(instance instanceof provider)) continue
+      if (group === undefined) {
+        out.push(...entries)
+        continue
+      }
+      const indices = this.publishGroupEntries.get(instance)?.get(group) ?? []
+      for (const index of indices) {
+        out.push(entries[index]!)
+      }
+    }
+    return out
+  }
+
+  /** The names of every registered publish group (the Laravel `publishableGroups`). */
+  publishableGroups(): string[] {
+    return [...this.publishGroups.keys()]
+  }
+
+  /** Find an already-registered provider instance of the given class, if any. */
+  private findProvider(provider: ServiceProviderClass): ServiceProvider | undefined {
+    for (const instance of this.providers) {
+      if (instance instanceof provider) return instance
+    }
+    for (const instance of this.deferredServices.values()) {
+      if (instance instanceof provider) return instance
+    }
+    return undefined
   }
 
   // --- Termination ---------------------------------------------------------
@@ -279,5 +434,19 @@ export class Application extends Container {
     for (let i = 0; i < count; i++) {
       callbacks[i]!(this)
     }
+  }
+}
+
+/**
+ * Discard a provider lifecycle result on the synchronous deferred-resolution path: a `void` return
+ * is a no-op, while a stray promise gets a no-op rejection handler so it never surfaces as an
+ * unhandled rejection (it is intentionally not awaited — `make` is synchronous). Passing the value
+ * to this function also satisfies the no-floating-promises rule.
+ */
+function settle(result: void | Promise<void>): void {
+  if (result instanceof Promise) {
+    result.catch(() => {
+      /* swallow: the sync resolve path cannot propagate this; callers must register synchronously */
+    })
   }
 }

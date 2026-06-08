@@ -1,9 +1,9 @@
 /**
  * @mason/support — the foundation package.
  *
- * Collections, fluent string/array/number helpers, the Pipeline, the trait-equivalent mixins,
- * and the global helper functions that the rest of Mason (and user code) builds on. This package
- * depends on nothing; everything else depends on it.
+ * Collections, fluent string/array/number helpers, UUID/ULID generators, the Pipeline, the
+ * trait-equivalent mixins, and the global helper functions that the rest of Mason (and user code)
+ * builds on. This package depends on nothing; everything else depends on it.
  */
 
 /** The Mason version this build of `support` ships with. */
@@ -27,3 +27,4 @@ export { Conditionable, type Constructor, type Macro, Macroable, Tappable } from
 export { Num } from './number'
 export { type Pipe, Pipeline, pipeline } from './pipeline'
 export { Str, Stringable } from './str'
+export { isUlid, isUuid, orderedUuid, ulid, uuid } from './unique-id'

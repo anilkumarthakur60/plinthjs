@@ -30,6 +30,20 @@ export abstract class Notification {
   abstract via(notifiable: Notifiable): string[]
 
   /**
+   * Gate whether this notification should actually be delivered to `notifiable` on `channel` — the
+   * `Notification::shouldSend($notifiable, $channel)` equivalent. Returning `false` skips that one
+   * channel for that one recipient (the others still send). The base allows every channel; override
+   * to honour per-recipient, per-channel preferences. Consulted by {@link NotificationSender} after
+   * {@link Notification.via} but before the channel runs.
+   *
+   * @param _notifiable The recipient being delivered to.
+   * @param _channel    The channel name `via()` returned that is about to run.
+   */
+  shouldSend(_notifiable: Notifiable, _channel: string): boolean {
+    return true
+  }
+
+  /**
    * The notification's array representation — the `Notification::toArray` equivalent, and the
    * default source for {@link Notification.toDatabase}. Override in subclasses that use array- or
    * database-backed channels; the base throws to flag the missing implementation.

@@ -25,7 +25,25 @@ export {
   type NotificationChannel,
   type RecordedNotification,
 } from './channels'
+export {
+  fake,
+  FakeNotificationSender,
+  type NotificationClass,
+  type SentNotification,
+  type SentPredicate,
+} from './fake'
 export { MailMessage, type RenderedMailMessage } from './mail-message'
 export { AnonymousNotifiable, type Notifiable, onDemand } from './notifiable'
 export { Notification } from './notification'
+export {
+  delayOf,
+  type NotificationQueue,
+  QUEUE_DELAY,
+  type QueuedNotificationJob,
+  queueable,
+  runInlineQueue,
+  SHOULD_QUEUE,
+  shouldQueue,
+  type ShouldQueue,
+} from './queue'
 export { NotificationSender } from './sender'

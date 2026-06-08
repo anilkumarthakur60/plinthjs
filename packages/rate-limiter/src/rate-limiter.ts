@@ -14,6 +14,9 @@ import type { Limit } from './limit'
 /** Epoch-millisecond clock — the seam Mason injects everywhere time is observed. */
 export type Clock = () => number
 
+/** Number of milliseconds in one second — the unit gap between the clock (ms) and decay (seconds). */
+const MILLISECONDS_PER_SECOND = 1000
+
 /** Options for a {@link RateLimiter} — injects the clock so window expiry is testable. */
 export interface RateLimiterOptions {
   /** Returns the current time in epoch milliseconds. Defaults to `Date.now`. */
@@ -26,6 +29,13 @@ export interface RateLimiterOptions {
  * applies, mirroring `RateLimiter::for('login', fn ($request) => Limit::perMinute(5))`.
  */
 export type LimiterResolver<TPayload = unknown> = (payload?: TPayload) => Limit
+
+/**
+ * A named-limiter resolver that may return several {@link Limit}s — the full Laravel `RateLimiter::for`
+ * shape, where a limiter can layer rules (e.g. per-minute *and* per-day) by returning an array. A
+ * plain {@link LimiterResolver} (single {@link Limit}) is assignable here.
+ */
+export type LimitsResolver<TPayload = unknown> = (payload?: TPayload) => Limit | Limit[]
 
 /** A counter bucket for one key: the attempt count plus the absolute epoch-ms instant it expires. */
 interface Bucket {
@@ -42,7 +52,7 @@ interface Bucket {
  */
 export class RateLimiter {
   private readonly buckets = new Map<string, Bucket>()
-  private readonly limiters = new Map<string, LimiterResolver>()
+  private readonly registeredLimiters = new Map<string, LimitsResolver>()
   private readonly now: Clock
 
   /**
@@ -64,7 +74,10 @@ export class RateLimiter {
   hit(key: string, decaySeconds = 60): number {
     const live = this.liveBucket(key)
     if (live === undefined) {
-      const bucket: Bucket = { attempts: 1, expiresAt: this.now() + decaySeconds * 1000 }
+      const bucket: Bucket = {
+        attempts: 1,
+        expiresAt: this.now() + decaySeconds * MILLISECONDS_PER_SECOND,
+      }
       this.buckets.set(key, bucket)
       return bucket.attempts
     }
@@ -144,7 +157,7 @@ export class RateLimiter {
   availableIn(key: string): number {
     const bucket = this.liveBucket(key)
     if (bucket === undefined) return 0
-    return Math.max(0, Math.ceil((bucket.expiresAt - this.now()) / 1000))
+    return Math.max(0, Math.ceil((bucket.expiresAt - this.now()) / MILLISECONDS_PER_SECOND))
   }
 
   /**
@@ -153,8 +166,21 @@ export class RateLimiter {
    *
    * @param key The throttle key.
    */
-  availableAt(key: string): number {
-    return this.liveBucket(key)?.expiresAt ?? this.now()
+  availableAt(key: string): number
+  /**
+   * The absolute epoch-ms instant reached `delaySeconds` from now — the `InteractsWithTime::availableAt`
+   * equivalent (Laravel returns a UNIX timestamp in seconds; Mason keeps everything in the injected
+   * clock's epoch-ms). With no argument (or `0`) this is simply "now", the instant a freshly opened
+   * window would reset against. Selected over the key form by passing a `number`.
+   *
+   * @param delaySeconds Seconds to add to the current time. Defaults to `0`.
+   */
+  availableAt(delaySeconds?: number): number
+  availableAt(keyOrDelay?: string | number): number {
+    if (typeof keyOrDelay === 'string') {
+      return this.liveBucket(keyOrDelay)?.expiresAt ?? this.now()
+    }
+    return this.now() + (keyOrDelay ?? 0) * MILLISECONDS_PER_SECOND
   }
 
   /**
@@ -180,27 +206,44 @@ export class RateLimiter {
 
   /**
    * Register a named limiter resolver — the `RateLimiter::for` equivalent. The resolver returns the
-   * {@link Limit} that applies for a request, retrievable later via {@link RateLimiter.limiter}.
-   * Returns `this` for chaining.
+   * {@link Limit} (or an array of {@link Limit}s, to layer rules) that applies for a request,
+   * retrievable later via {@link RateLimiter.limiter} / {@link RateLimiter.limiters}. Returns `this`
+   * for chaining.
    *
    * @param name     The limiter name (e.g. `login`).
-   * @param resolver A callback returning the applicable {@link Limit}.
+   * @param resolver A callback returning the applicable {@link Limit} or array of {@link Limit}s.
    */
-  for<TPayload = unknown>(name: string, resolver: LimiterResolver<TPayload>): this {
-    this.limiters.set(name, resolver as LimiterResolver)
+  for<TPayload = unknown>(name: string, resolver: LimitsResolver<TPayload>): this {
+    this.registeredLimiters.set(name, resolver as LimitsResolver)
     return this
   }
 
   /**
    * Resolve a registered named limiter to its {@link Limit}, or `undefined` when none is registered
-   * under `name` — the `RateLimiter::limiter` equivalent (which returns the resolver; here we invoke
-   * it for the resulting config).
+   * under `name` — the `RateLimiter::limiter` equivalent (Laravel returns the resolver; here we
+   * invoke it for the resulting config). When the resolver yields several limits, the first is
+   * returned; use {@link RateLimiter.limiters} for the full set.
    *
    * @param name    The limiter name passed to {@link RateLimiter.for}.
    * @param payload The optional request payload forwarded to the resolver.
    */
   limiter(name: string, payload?: unknown): Limit | undefined {
-    return this.limiters.get(name)?.(payload)
+    return this.limiters(name, payload)[0]
+  }
+
+  /**
+   * Resolve a registered named limiter to the full list of {@link Limit}s it applies — the array
+   * form of {@link RateLimiter.limiter} that mirrors Laravel folding a `Limit`-or-`Limit[]` resolver
+   * into an array. An unregistered `name` yields an empty array; a single-{@link Limit} resolver
+   * yields a one-element array.
+   *
+   * @param name    The limiter name passed to {@link RateLimiter.for}.
+   * @param payload The optional request payload forwarded to the resolver.
+   */
+  limiters(name: string, payload?: unknown): Limit[] {
+    const resolved = this.registeredLimiters.get(name)?.(payload)
+    if (resolved === undefined) return []
+    return Array.isArray(resolved) ? resolved : [resolved]
   }
 
   /**

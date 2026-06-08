@@ -11,10 +11,11 @@
 /** The Mason version this build of `rate-limiter` ships with. */
 export const VERSION = '0.1.0'
 
-export { Limit } from './limit'
+export { GlobalLimit, Limit, type ResponseCallback } from './limit'
 export {
   type Clock,
   type LimiterResolver,
+  type LimitsResolver,
   RateLimiter,
   type RateLimiterOptions,
 } from './rate-limiter'

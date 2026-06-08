@@ -7,7 +7,7 @@
  * passes; this is the high-frequency core, fully tested.
  */
 import { Arr } from './arr'
-import { dataGet, value } from './helpers'
+import { dataGet, dataSet, isPlainObject, value } from './helpers'
 
 type KeySelector<T> = string | ((item: T, index: number) => unknown)
 
@@ -44,6 +44,14 @@ export class Collection<T> implements Iterable<T> {
       return new Collection<U>(items)
     }
     return new Collection<U>([items])
+  }
+
+  /** An inclusive numeric range, ascending or descending (the Laravel `Collection::range`). */
+  static range(start: number, end: number): Collection<number> {
+    const out: number[] = []
+    if (start <= end) for (let n = start; n <= end; n += 1) out.push(n)
+    else for (let n = start; n >= end; n -= 1) out.push(n)
+    return new Collection(out)
   }
 
   [Symbol.iterator](): Iterator<T> {
@@ -447,6 +455,422 @@ export class Collection<T> implements Iterable<T> {
     return new Collection(dupes)
   }
 
+  // --- Long-tail (Tier-1 pass 3) ------------------------------------------
+
+  /** True if `value` is present by strict (`===`) equality (the Laravel `containsStrict`). */
+  containsStrict(value: T): boolean {
+    return this.items.includes(value)
+  }
+
+  /** True if no item satisfies the predicate / equals the value (the Laravel `doesntContain`). */
+  doesntContain(predicate: T | ((val: T, i: number) => boolean)): boolean {
+    return !this.contains(predicate)
+  }
+
+  /** Keep items where the dot-path `key` strictly equals `val` (alias of {@link where}). */
+  whereStrict(key: string, val: unknown): Collection<T> {
+    return new Collection(this.items.filter((item) => dataGet(item, key) === val))
+  }
+
+  /** Keep items where the dot-path `key`'s value is strictly one of `vals` (the Laravel `whereInStrict`). */
+  whereInStrict(key: string, vals: readonly unknown[]): Collection<T> {
+    return new Collection(this.items.filter((item) => vals.includes(dataGet(item, key))))
+  }
+
+  /** Keep items where the dot-path `key`'s value is strictly NOT one of `vals` (the Laravel `whereNotInStrict`). */
+  whereNotInStrict(key: string, vals: readonly unknown[]): Collection<T> {
+    return new Collection(this.items.filter((item) => !vals.includes(dataGet(item, key))))
+  }
+
+  /** Keep items whose dot-path `key` is `null`/`undefined` (or the item itself if omitted). */
+  whereNull(key?: string): Collection<T> {
+    return new Collection(
+      this.items.filter((item) => (key === undefined ? item : dataGet(item, key)) == null),
+    )
+  }
+
+  /** Keep items whose dot-path `key` is outside `[min, max]` (the Laravel `whereNotBetween`). */
+  whereNotBetween(key: string, [min, max]: readonly [number, number]): Collection<T> {
+    return new Collection(
+      this.items.filter((item) => {
+        const v = Number(dataGet(item, key))
+        return v < min || v > max
+      }),
+    )
+  }
+
+  /** Unique items by strict (`===`) identity (the Laravel `uniqueStrict`). */
+  uniqueStrict(key?: KeySelector<T>): Collection<T> {
+    return this.unique(key)
+  }
+
+  /** Search for a value (or first item matching a predicate); returns its index or `false`. */
+  search(target: T | ((val: T, i: number) => boolean), strict?: boolean): number | false {
+    for (const [i, item] of this.items.entries()) {
+      if (typeof target === 'function') {
+        if ((target as (val: T, i: number) => boolean)(item, i)) return i
+      } else if ((strict ?? false) ? item === target : item == target) {
+        return i
+      }
+    }
+    return false
+  }
+
+  /** The value at dot-path `key` of the first item, else `def` (the Laravel `value`). */
+  value(key: string, def?: unknown): unknown {
+    const first = this.items[0]
+    if (first === undefined) return value(def)
+    return dataGet(first, key, () => value(def))
+  }
+
+  /** Combine this collection's items (as keys) with `values` (the Laravel `combine`). */
+  combine<V>(values: Iterable<V>): Record<string, V> {
+    const vals = [...values]
+    const out: Record<string, V> = {}
+    for (const [i, key] of this.items.entries()) {
+      if (i < vals.length) out[String(key)] = vals[i] as V
+    }
+    return out
+  }
+
+  /** Flip values and indices: `{ value: index }` (the Laravel `flip`). */
+  flip(): Record<string, number> {
+    const out: Record<string, number> = {}
+    for (const [i, item] of this.items.entries()) out[String(item)] = i
+    return out
+  }
+
+  /** Cartesian product of this collection with the given lists (the Laravel `crossJoin`). */
+  crossJoin(...lists: Iterable<unknown>[]): Collection<unknown[]> {
+    let result: unknown[][] = this.items.map((item) => [item])
+    for (const list of lists) {
+      const next: unknown[][] = []
+      const others = [...list]
+      for (const row of result) {
+        for (const item of others) next.push([...row, item])
+      }
+      result = next
+    }
+    return new Collection(result)
+  }
+
+  /** Zip this collection with one or more iterables into tuples (the Laravel `zip`). */
+  zip(...lists: Iterable<unknown>[]): Collection<unknown[]> {
+    const others = lists.map((l) => [...l])
+    return new Collection(this.items.map((item, i) => [item, ...others.map((o) => o[i])]))
+  }
+
+  /** Flatten an object-of-objects (or this collection's single object item) to dot-keyed pairs. */
+  dot(): Record<string, unknown> {
+    return dotFlatten(this.items.length === 1 ? this.items[0] : this.items)
+  }
+
+  /** Expand dot-keyed entries of this collection's single object item back into nested form. */
+  undot(): Record<string, unknown> {
+    const source = (this.items.length === 1 ? this.items[0] : this.items) as Record<string, unknown>
+    const out: Record<string, unknown> = {}
+    for (const key of Object.keys(source)) dataSet(out, key, source[key])
+    return out
+  }
+
+  /** Run a side effect over each item, spreading array items as arguments (the Laravel `eachSpread`). */
+  eachSpread(fn: (...args: unknown[]) => undefined | false): this {
+    for (const [i, item] of this.items.entries()) {
+      const args = Array.isArray(item) ? [...item, i] : [item, i]
+      if (fn(...args) === false) break
+    }
+    return this
+  }
+
+  /** Map over items, spreading each array item as arguments (the Laravel `mapSpread`). */
+  mapSpread<U>(fn: (...args: unknown[]) => U): Collection<U> {
+    return new Collection(
+      this.items.map((item, i) => (Array.isArray(item) ? fn(...item, i) : fn(item, i))),
+    )
+  }
+
+  /** Map items to `[group, value]` pairs, grouping values under each group (the Laravel `mapToGroups`). */
+  mapToGroups<V>(fn: (val: T, i: number) => readonly [string | number, V]): Record<string, V[]> {
+    const out: Record<string, V[]> = {}
+    for (const [i, item] of this.items.entries()) {
+      const [key, val] = fn(item, i)
+      const k = String(key)
+      let bucket = out[k]
+      if (!bucket) {
+        bucket = []
+        out[k] = bucket
+      }
+      bucket.push(val)
+    }
+    return out
+  }
+
+  /** All but the items at the given integer index keys (the Laravel `except`). */
+  except(keys: Iterable<number>): Collection<T> {
+    const drop = new Set(keys)
+    return new Collection(this.items.filter((_item, i) => !drop.has(i)))
+  }
+
+  /** Only the items at the given integer index keys, in original order (the Laravel `only`). */
+  only(keys: Iterable<number>): Collection<T> {
+    const keep = new Set(keys)
+    return new Collection(this.items.filter((_item, i) => keep.has(i)))
+  }
+
+  /** True if every given integer index exists (the Laravel `has`). */
+  has(...keys: number[]): boolean {
+    return keys.every((k) => k >= 0 && k < this.items.length)
+  }
+
+  /** True if any given integer index exists (the Laravel `hasAny`). */
+  hasAny(...keys: number[]): boolean {
+    return keys.some((k) => k >= 0 && k < this.items.length)
+  }
+
+  /** Join items by `glue`, optionally plucking a column first (the Laravel `implode`). */
+  implode(glueOrKey: string, glue?: string): string {
+    if (glue === undefined) return this.items.map(String).join(glueOrKey)
+    return this.items.map((item) => String(dataGet(item, glueOrKey))).join(glue)
+  }
+
+  /** A slice for page `page` of `perPage` items (the Laravel `forPage`). */
+  forPage(page: number, perPage: number): Collection<T> {
+    const start = Math.max(page - 1, 0) * perPage
+    return new Collection(this.items.slice(start, start + perPage))
+  }
+
+  /** The first item, or throw when empty / no match (the Laravel `firstOrFail`). */
+  firstOrFail(predicate?: (val: T, i: number) => boolean): T {
+    for (const [i, item] of this.items.entries()) {
+      if (predicate === undefined || predicate(item, i)) return item
+    }
+    throw new Error('Collection.firstOrFail(): no matching items.')
+  }
+
+  /** The median of the items (or of a plucked column), or `undefined` when empty. */
+  median(key?: KeySelector<T>): number | undefined {
+    const nums = this.items
+      .map((item, i) => Number(key === undefined ? item : resolve(item, i, key)))
+      .filter((n) => !Number.isNaN(n))
+    if (nums.length === 0) return undefined
+    // eslint-disable-next-line unicorn/no-array-sort -- toSorted is ES2023, above target lib.
+    const sorted = [...nums].sort((a, b) => a - b)
+    const mid = Math.floor(sorted.length / 2)
+    return sorted.length % 2 === 0 ? (sorted[mid - 1]! + sorted[mid]!) / 2 : sorted[mid]!
+  }
+
+  /** The most frequent value(s) (or of a plucked column), or `undefined` when empty. */
+  mode(key?: KeySelector<T>): number[] | undefined {
+    if (this.items.length === 0) return undefined
+    const counts = new Map<number, number>()
+    for (const [i, item] of this.items.entries()) {
+      const n = Number(key === undefined ? item : resolve(item, i, key))
+      counts.set(n, (counts.get(n) ?? 0) + 1)
+    }
+    const highest = Math.max(...counts.values())
+    const modes: number[] = []
+    for (const [n, c] of counts) if (c === highest) modes.push(n)
+    // eslint-disable-next-line unicorn/no-array-sort -- toSorted is ES2023, above target lib.
+    return [...modes].sort((a, b) => a - b)
+  }
+
+  /** The percentage of items satisfying the predicate (the Laravel `percentage`). */
+  percentage(predicate: (val: T, i: number) => boolean, precision?: number): number | undefined {
+    if (this.items.length === 0) return undefined
+    const matched = this.items.filter((v, i) => predicate(v, i)).length
+    const factor = 10 ** (precision ?? 2)
+    return Math.round((matched / this.items.length) * 100 * factor) / factor
+  }
+
+  /** Append all items from the given iterable (list-backed `merge` — the Laravel `merge`). */
+  merge(items: Iterable<T>): Collection<T> {
+    return new Collection([...this.items, ...items])
+  }
+
+  /** Recursively merge object items by index (the Laravel `mergeRecursive`). */
+  mergeRecursive(items: Iterable<T>): Collection<unknown> {
+    const other = [...items]
+    const length = Math.max(this.items.length, other.length)
+    const out: unknown[] = []
+    for (let i = 0; i < length; i += 1) {
+      if (i >= this.items.length) out.push(other[i])
+      else if (i >= other.length) out.push(this.items[i])
+      else out.push(mergeRecursiveValue(this.items[i], other[i]))
+    }
+    return new Collection(out)
+  }
+
+  /** Replace items at the given integer index keys with new values (the Laravel `replace`). */
+  replace(items: Iterable<T>): Collection<T> {
+    const replacements = [...items]
+    return new Collection(
+      this.items.map((item, i) => (i < replacements.length ? (replacements[i] as T) : item)),
+    )
+  }
+
+  /** Recursively replace object items by index (the Laravel `replaceRecursive`). */
+  replaceRecursive(items: Iterable<T>): Collection<unknown> {
+    const other = [...items]
+    return new Collection(
+      this.items.map((item, i) => (i < other.length ? mergeRecursiveValue(item, other[i]) : item)),
+    )
+  }
+
+  /** Items from this collection plus any from `items` at indices beyond its length (the Laravel `union`). */
+  union(items: Iterable<T>): Collection<T> {
+    const other = [...items]
+    return new Collection([...this.items, ...other.slice(this.items.length)])
+  }
+
+  /** Repeat the collection `times` times (the Laravel `multiply`). */
+  multiply(times: number): Collection<T> {
+    const out: T[] = []
+    for (let n = 0; n < times; n += 1) out.push(...this.items)
+    return new Collection(out)
+  }
+
+  /** Pad to `size` with `value`; negative `size` pads on the left (the Laravel `pad`). */
+  pad(size: number, value: T): Collection<T> {
+    const need = Math.abs(size) - this.items.length
+    if (need <= 0) return new Collection([...this.items])
+    const filler = Array.from({ length: need }, () => value)
+    return new Collection(size < 0 ? [...filler, ...this.items] : [...this.items, ...filler])
+  }
+
+  /** Fixed-size windows over the items, advancing by `step` (the Laravel `sliding`). */
+  sliding(size: number, step?: number): Collection<Collection<T>> {
+    const out: Collection<T>[] = []
+    for (let i = 0; i + size <= this.items.length; i += Math.max(step ?? 1, 1)) {
+      out.push(new Collection(this.items.slice(i, i + size)))
+    }
+    return new Collection(out)
+  }
+
+  /** Split into at most `groups` roughly-equal chunks (the Laravel `split`). */
+  split(groups: number): Collection<Collection<T>> {
+    if (groups < 1 || this.items.length === 0) return new Collection<Collection<T>>([])
+    const size = Math.floor(this.items.length / groups)
+    const remainder = this.items.length % groups
+    const out: Collection<T>[] = []
+    let start = 0
+    for (let g = 0; g < groups && start < this.items.length; g += 1) {
+      const take = size + (g < remainder ? 1 : 0)
+      out.push(new Collection(this.items.slice(start, start + take)))
+      start += take
+    }
+    return new Collection(out)
+  }
+
+  /** Split into `groups` chunks, filling each to capacity before the next (the Laravel `splitIn`). */
+  splitIn(groups: number): Collection<Collection<T>> {
+    const size = Math.ceil(this.items.length / groups)
+    return new Collection(
+      this.chunk(size)
+        .all()
+        .map((chunk) => new Collection(chunk)),
+    )
+  }
+
+  /** Sort by value descending (the Laravel `sortDesc`). */
+  sortDesc(): Collection<T> {
+    const out = [...this.items]
+    out.sort((a, b) => -defaultCompare(a, b))
+    return new Collection(out)
+  }
+
+  /** Sort object items by their keys ascending (the Laravel `sortKeys`). */
+  sortKeys(): Collection<T> {
+    return new Collection(this.items.map((item) => sortObjectKeys(item, false) as T))
+  }
+
+  /** Sort object items by their keys descending (the Laravel `sortKeysDesc`). */
+  sortKeysDesc(): Collection<T> {
+    return new Collection(this.items.map((item) => sortObjectKeys(item, true) as T))
+  }
+
+  /** Sort object items by their keys using a custom comparator (the Laravel `sortKeysUsing`). */
+  sortKeysUsing(compare: (a: string, b: string) => number): Collection<T> {
+    return new Collection(this.items.map((item) => sortObjectKeysUsing(item, compare) as T))
+  }
+
+  /** Pass the collection through a series of callbacks, folding the result (the Laravel `pipeThrough`). */
+  pipeThrough(callbacks: Iterable<(c: unknown) => unknown>): unknown {
+    return [...callbacks].reduce<unknown>((carry, cb) => cb(carry), this)
+  }
+
+  /** Construct an instance of `ctor` from this whole collection (the Laravel `pipeInto`). */
+  pipeInto<U>(ctor: new (c: this) => U): U {
+    return new ctor(this)
+  }
+
+  /** Reduce, spreading the carry tuple as separate arguments (the Laravel `reduceSpread`). */
+  reduceSpread<U extends unknown[]>(fn: (...args: [...U, T, number]) => U, ...initial: U): U {
+    let carry: U = initial
+    for (const [i, item] of this.items.entries()) {
+      carry = fn(...carry, item, i)
+    }
+    return carry
+  }
+
+  // --- Mutating operations (mirror Laravel's in-place collection methods) ---
+
+  /** Mutate in place by mapping each item, returning this (the Laravel `transform`). */
+  transform(fn: (val: T, i: number) => T): this {
+    for (let i = 0; i < this.items.length; i += 1) {
+      this.items[i] = fn(this.items[i] as T, i)
+    }
+    return this
+  }
+
+  /** Remove the item(s) at the given integer index key(s), in place (the Laravel `forget`). */
+  forget(...keys: number[]): this {
+    // eslint-disable-next-line unicorn/no-array-sort -- toSorted is ES2023, above target lib.
+    const sorted = [...keys].sort((a, b) => b - a)
+    for (const k of sorted) {
+      if (k >= 0 && k < this.items.length) this.items.splice(k, 1)
+    }
+    return this
+  }
+
+  /** Get and remove the item at an integer index key, in place (the Laravel `pull`). */
+  pull<D = undefined>(key: number, def?: D): T | D {
+    if (key < 0 || key >= this.items.length) return value(def) as D
+    const [removed] = this.items.splice(key, 1)
+    return removed as T
+  }
+
+  /** Set the item at an integer index key (appending when out of range), in place (the Laravel `put`). */
+  put(key: number, val: T): this {
+    if (key >= 0 && key < this.items.length) this.items[key] = val
+    else this.items.push(val)
+    return this
+  }
+
+  /** Remove and return the last `count` items, in place (the Laravel `pop`). */
+  pop(count?: number): T | Collection<T> | undefined {
+    if (count === undefined) return this.items.pop()
+    const out: T[] = []
+    for (let i = 0; i < count && this.items.length > 0; i += 1) out.push(this.items.pop() as T)
+    return new Collection(out)
+  }
+
+  /** Remove and return the first `count` items, in place (the Laravel `shift`). */
+  shift(count?: number): T | Collection<T> | undefined {
+    if (count === undefined) return this.items.shift()
+    const out: T[] = []
+    for (let i = 0; i < count && this.items.length > 0; i += 1) out.push(this.items.shift() as T)
+    return new Collection(out)
+  }
+
+  /** Remove a slice and optionally splice in items, in place; returns the removed items (the Laravel `splice`). */
+  splice(start: number, deleteCount?: number, ...items: T[]): Collection<T> {
+    const removed =
+      deleteCount === undefined
+        ? this.items.splice(start)
+        : this.items.splice(start, deleteCount, ...items)
+    return new Collection(removed)
+  }
+
   /** A lazy view over this collection's items (the Laravel `lazy`). */
   lazy(): LazyCollection<T> {
     return new LazyCollection<T>(this.items)
@@ -476,6 +900,58 @@ function asKey(val: unknown): string {
     return val.toString()
   }
   return JSON.stringify(val)
+}
+
+/** Flatten a nested array/object structure into a single level of dot-keyed entries. */
+function dotFlatten(input: unknown, prefix = ''): Record<string, unknown> {
+  const out: Record<string, unknown> = {}
+  const entries: [string, unknown][] = Array.isArray(input)
+    ? input.map((v, i) => [String(i), v])
+    : isPlainObject(input)
+      ? Object.keys(input).map((k) => [k, input[k]])
+      : []
+  for (const [key, val] of entries) {
+    const path = prefix === '' ? key : `${prefix}.${key}`
+    if (Array.isArray(val) || isPlainObject(val)) {
+      const nested = dotFlatten(val, path)
+      if (Object.keys(nested).length === 0) out[path] = val
+      else Object.assign(out, nested)
+    } else {
+      out[path] = val
+    }
+  }
+  return out
+}
+
+/** Recursively merge two values: plain objects deep-merge, everything else takes `b`. */
+function mergeRecursiveValue(a: unknown, b: unknown): unknown {
+  if (isPlainObject(a) && isPlainObject(b)) {
+    const out: Record<string, unknown> = { ...a }
+    for (const key of Object.keys(b)) {
+      out[key] = key in out ? mergeRecursiveValue(out[key], b[key]) : b[key]
+    }
+    return out
+  }
+  return b
+}
+
+/** Return a copy of a plain object with its keys sorted (ascending or descending). */
+function sortObjectKeys(item: unknown, desc: boolean): unknown {
+  if (!isPlainObject(item)) return item
+  return sortObjectKeysUsing(item, (a, b) => {
+    const cmp = a < b ? -1 : a > b ? 1 : 0
+    return desc ? -cmp : cmp
+  })
+}
+
+/** Return a copy of a plain object with its keys sorted by a custom comparator. */
+function sortObjectKeysUsing(item: unknown, compare: (a: string, b: string) => number): unknown {
+  if (!isPlainObject(item)) return item
+  // eslint-disable-next-line unicorn/no-array-sort -- toSorted is ES2023, above target lib.
+  const keys = Object.keys(item).sort(compare)
+  const out: Record<string, unknown> = {}
+  for (const key of keys) out[key] = item[key]
+  return out
 }
 
 /** A source for a {@link LazyCollection}: any iterable, or a factory producing one (re-iterable). */

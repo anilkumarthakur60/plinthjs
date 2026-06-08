@@ -7,21 +7,34 @@
  * transports ship in the box: {@link ArrayTransport} captures full messages in memory for
  * assertions, and {@link LogTransport} renders them to an injected sink. No transport here touches
  * the network, and message ids come from an injected counter — so the whole stack is deterministic
- * in tests.
+ * in tests. {@link Mailer} also exposes a dependency-free queue seam ({@link Mailer.queue}/
+ * {@link Mailer.later}), and {@link FakeMailer} records sent/queued mailables for assertions.
  */
 
 /** The Mason version this build of `mail` ships with. */
 export const VERSION = '0.1.0'
 
+export { type MailableClass, type MailablePredicate, FakeMailer, fake } from './fake'
 export {
   type Address,
   type Attachment,
   type AttachmentOptions,
   type EmailMessage,
   Mailable,
+  type Metadata,
+  type Priority,
   type Recipients,
+  type ViewData,
 } from './mailable'
-export { Mailer, PendingMail, type Sendable } from './mailer'
+export {
+  type MailDispatcher,
+  type MailerOptions,
+  type MailQueueSeam,
+  Mailer,
+  PendingMail,
+  type QueuedMail,
+  type Sendable,
+} from './mailer'
 export { renderMarkdown, type RenderedMarkdown } from './markdown'
 export {
   ArrayTransport,

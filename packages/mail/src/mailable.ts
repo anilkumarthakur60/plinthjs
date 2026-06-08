@@ -57,10 +57,23 @@ function basename(path: string): string {
   return slash === -1 ? normalized : normalized.slice(slash + 1)
 }
 
+/** The importance level of a message — the Laravel `priority()` / Symfony priority equivalent. */
+export type Priority = 'highest' | 'high' | 'normal' | 'low' | 'lowest'
+
+/** A bag of view "props" passed to a templated body — the Laravel `Mailable::with()` data array. */
+export type ViewData = Record<string, unknown>
+
+/** A bag of message metadata — the Laravel `Mailable::metadata()` key/value pairs. */
+export type Metadata = Record<string, string | number>
+
 /**
  * The resolved, transport-ready message — the Laravel `Symfony\Component\Mime\Email` equivalent.
  * Every recipient list is concrete (never `undefined`); a {@link Mailable} produces one of these
  * via {@link Mailable.toMessage}.
+ *
+ * The fields below {@link EmailMessage.attachments} are optional and present **only when set** on the
+ * mailable, so a message with no tags/metadata/priority/view stays the same nine-key shape it always
+ * was.
  */
 export interface EmailMessage {
   /** The sender, or `null` when the mailer's global "from" should be applied later. */
@@ -81,6 +94,16 @@ export interface EmailMessage {
   html: string | null
   /** Files attached to the message. */
   attachments: Attachment[]
+  /** The template name set by {@link Mailable.view}, when one was given. */
+  view?: string
+  /** The view "props" accumulated by {@link Mailable.with}, when any were set. */
+  viewData?: ViewData
+  /** The tags set by {@link Mailable.tag}, when any were added. */
+  tags?: string[]
+  /** The metadata set by {@link Mailable.metadata}, when any were added. */
+  metadata?: Metadata
+  /** The importance level set by {@link Mailable.priority}, when one was given. */
+  priority?: Priority
 }
 
 /** Anything acceptable where a recipient is expected: a string email, an {@link Address}, or a list. */
@@ -127,6 +150,16 @@ export class Mailable {
   protected _html: string | null = null
   /** Accumulated attachments. */
   protected _attachments: Attachment[] = []
+  /** The template name set by {@link Mailable.view}, or `null`. */
+  protected _view: string | null = null
+  /** Accumulated view "props" set by {@link Mailable.with}. */
+  protected _viewData: ViewData = {}
+  /** Accumulated tags set by {@link Mailable.tag}. */
+  protected _tags: string[] = []
+  /** Accumulated metadata set by {@link Mailable.metadata}. */
+  protected _metadata: Metadata = {}
+  /** The importance level set by {@link Mailable.priority}, or `null`. */
+  protected _priority: Priority | null = null
 
   /**
    * Configure the message — the Laravel `Mailable::build()` equivalent. Subclasses override this
@@ -234,13 +267,57 @@ export class Mailable {
     return this
   }
 
+  /** Bind a single view "prop" under `key` — the Laravel `Mailable::with($key, $value)` form. */
+  with(key: string, value: unknown): this
+  /** Merge a bag of view "props" — the Laravel `Mailable::with($array)` form. */
+  with(values: ViewData): this
+  with(keyOrValues: string | ViewData, value?: unknown): this {
+    if (typeof keyOrValues === 'string') {
+      this._viewData[keyOrValues] = value
+      return this
+    }
+    Object.assign(this._viewData, keyOrValues)
+    return this
+  }
+
+  /**
+   * Set the HTML view `template` (recorded on the message as {@link EmailMessage.view}) and, when
+   * given, merge `data` into the view "props" — the Laravel `Mailable::view($template, $data)`
+   * equivalent. With no view engine wired in, the template name is the rendered HTML body, so this
+   * also sets {@link Mailable.html}; bind props with {@link Mailable.with} or the `data` argument.
+   */
+  view(template: string, data?: ViewData): this {
+    this._view = template
+    this._html = template
+    if (data !== undefined) Object.assign(this._viewData, data)
+    return this
+  }
+
+  /** Append a tag — the Laravel `Mailable::tag($name)` equivalent. Tags accumulate in order. */
+  tag(name: string): this {
+    this._tags.push(name)
+    return this
+  }
+
+  /** Set a metadata pair under `key` — the Laravel `Mailable::metadata($key, $value)` equivalent. */
+  metadata(key: string, value: string | number): this {
+    this._metadata[key] = value
+    return this
+  }
+
+  /** Set the importance level — the Laravel `Mailable::priority($level)` equivalent. */
+  priority(level: Priority): this {
+    this._priority = level
+    return this
+  }
+
   /**
    * Flatten the accumulated state into a transport-ready {@link EmailMessage}. Returns fresh
    * copies of every list so the message is a stable snapshot, independent of later mutation.
    * The Laravel `Mailable::toMail()`/render-to-`Email` equivalent.
    */
   toMessage(): EmailMessage {
-    return {
+    const message: EmailMessage = {
       from: this._from ? { ...this._from } : null,
       to: this._to.map((a) => ({ ...a })),
       cc: this._cc.map((a) => ({ ...a })),
@@ -251,6 +328,12 @@ export class Mailable {
       html: this._html,
       attachments: this._attachments.map((a) => ({ ...a })),
     }
+    if (this._view !== null) message.view = this._view
+    if (Object.keys(this._viewData).length > 0) message.viewData = { ...this._viewData }
+    if (this._tags.length > 0) message.tags = [...this._tags]
+    if (Object.keys(this._metadata).length > 0) message.metadata = { ...this._metadata }
+    if (this._priority !== null) message.priority = this._priority
+    return message
   }
 
   /**

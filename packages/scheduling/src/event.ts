@@ -28,6 +28,30 @@ export type EventFailureHook = (error: unknown) => unknown
  */
 export type EventCondition = () => boolean | Promise<boolean>
 
+/**
+ * An output sink for {@link Event.sendOutputTo} / {@link Event.appendOutputTo}: a dependency-free
+ * seam that receives whatever string the event's callback returns. Mason keeps this a callback
+ * (rather than a file path) so output routing stays testable without touching the filesystem — the
+ * analogue of Laravel's `sendOutputTo($path)`, with the sink standing in for the file. May be sync
+ * or async; its result is awaited.
+ */
+export type OutputSink = (output: string) => unknown
+
+/**
+ * A ping seam for {@link Event.pingBefore} / {@link Event.thenPing}: a dependency-free callback fired
+ * before/after a run. Mason injects a callback instead of performing a real HTTP request (Laravel's
+ * `pingBefore($url)` / `thenPing($url)`), so health-check pings stay testable and free of deps. May
+ * be sync or async; its result is awaited.
+ */
+export type EventPing = () => unknown
+
+/**
+ * A `() => Date` clock seam. The {@link Event} reads "now" through this for its wall-clock gates
+ * ({@link Event.between} / {@link Event.unlessBetween}), so those windows can be exercised with a
+ * fake clock in tests rather than real timers. Defaults to `() => new Date()`.
+ */
+export type Clock = () => Date
+
 /** Day-of-week constants for {@link Event.weeklyOn}, mirroring Laravel's `Schedule::SUNDAY` etc. */
 export const Weekday = {
   Sunday: 0,
@@ -53,6 +77,37 @@ function parseTime(time: string): { hour: number; minute: number } {
   return { hour, minute }
 }
 
+/** Minutes since UTC midnight for `date` — the comparable unit behind the time-of-day windows. */
+function minutesOfDay(date: Date): number {
+  return date.getUTCHours() * 60 + date.getUTCMinutes()
+}
+
+/** Zero-pad a small non-negative integer to two digits, for the one-server lock's minute stamp. */
+function pad2(value: number): string {
+  return value.toString().padStart(2, '0')
+}
+
+/** Whether `date` falls on the final calendar day of its (UTC) month, e.g. the 30th in June. */
+function isLastDayOfMonth(date: Date): boolean {
+  const probe = new Date(date)
+  probe.setUTCDate(date.getUTCDate() + 1)
+  return probe.getUTCMonth() !== date.getUTCMonth()
+}
+
+/** Convert a `"HH:MM"` string to minutes since midnight, for the time-of-day window comparisons. */
+function timeToMinutes(time: string): number {
+  const { hour, minute } = parseTime(time)
+  return hour * 60 + minute
+}
+
+/**
+ * Whether `minute` (minutes since midnight) lies in the inclusive window `[start, end]`. When
+ * `end < start` the window is taken to wrap past midnight, so e.g. 22:00-02:00 includes 23:30.
+ */
+function inTimeWindow(minute: number, start: number, end: number): boolean {
+  return start <= end ? minute >= start && minute <= end : minute >= start || minute <= end
+}
+
 /**
  * `Event` — one scheduled task. Construct it with a callback (and optionally a starting cron
  * expression, defaulting to every minute), then shape its cadence fluently. The cadence helpers
@@ -67,6 +122,41 @@ export class Event {
 
   /** Whether {@link Event.withoutOverlapping} guards this event with a lock. The `->withoutOverlapping`. */
   private preventOverlapping = false
+
+  /**
+   * How long (in seconds) the overlap lock from {@link Event.withoutOverlapping} lives before it is
+   * treated as stale, so a crashed run cannot wedge it forever. Mirrors Laravel's default of 1440
+   * minutes (24 h). Only consulted when {@link Event.preventOverlapping} is set.
+   */
+  private overlapTtlSeconds = 24 * 60 * 60
+
+  /** Whether {@link Event.onOneServer} restricts the event to a single runner. The `->onOneServer`. */
+  private runOnOneServer = false
+
+  /**
+   * Whether the event is flagged to run detached/in the background, the `->runInBackground()` marker.
+   * Mason exposes the flag (read via {@link Event.runsInBackground}) as a seam; the runner decides
+   * what "background" means for its host, exactly as Laravel hands the decision to its process layer.
+   */
+  private background = false
+
+  /** The set of environment names this event may run in, or `null` when it runs in any. */
+  private allowedEnvironments: ReadonlySet<string> | null = null
+
+  /** The current environment name, consulted by the {@link Event.environments} gate. */
+  private currentEnvironment: string | null = null
+
+  /** The clock supplying "now" for the wall-clock gates ({@link Event.between} / unlessBetween). */
+  private clock: Clock = () => new Date()
+
+  /** Sinks that receive the callback's string output. The `->sendOutputTo`/`->appendOutputTo`. */
+  private readonly outputSinks: OutputSink[] = []
+
+  /** Pings fired before the callback runs. The `->pingBefore()` equivalent. */
+  private readonly beforePings: EventPing[] = []
+
+  /** Pings fired after the callback completes (success or failure). The `->thenPing()` equivalent. */
+  private readonly afterPings: EventPing[] = []
 
   /** Predicates that must *all* pass for the event to run. The Laravel `filters` array. */
   private readonly filters: EventCondition[] = []
@@ -124,6 +214,11 @@ export class Event {
     return this.cron('* * * * *')
   }
 
+  /** Run every two minutes (`* /2 * * * *`). */
+  everyTwoMinutes(): this {
+    return this.cron('*/2 * * * *')
+  }
+
   /** Run every five minutes (`* /5 * * * *`). */
   everyFiveMinutes(): this {
     return this.cron('*/5 * * * *')
@@ -132,6 +227,11 @@ export class Event {
   /** Run every ten minutes (`* /10 * * * *`). */
   everyTenMinutes(): this {
     return this.cron('*/10 * * * *')
+  }
+
+  /** Run every fifteen minutes (`* /15 * * * *`). */
+  everyFifteenMinutes(): this {
+    return this.cron('*/15 * * * *')
   }
 
   /** Run every thirty minutes (`* /30 * * * *`). */
@@ -163,6 +263,19 @@ export class Event {
     return this.cron(`${minute} ${hour} * * *`)
   }
 
+  /**
+   * Run twice a day, at minute 0 of the two given hours (`0 {first},{second} * * *`). Hours default
+   * to `1` and `13`, matching Laravel's `twiceDaily()` defaults.
+   */
+  twiceDaily(first = 1, second = 13): this {
+    for (const hour of [first, second]) {
+      if (!Number.isInteger(hour) || hour < 0 || hour > 23) {
+        throw new Error(`Invalid hour "${hour}": must be 0-23`)
+      }
+    }
+    return this.cron(`0 ${first},${second} * * *`)
+  }
+
   /** Run once a week at midnight on Sunday (`0 0 * * 0`). */
   weekly(): this {
     return this.cron('0 0 * * 0')
@@ -182,14 +295,125 @@ export class Event {
     return this.cron('0 0 1 * *')
   }
 
+  /** Run once a month on day-of-month `day` (1-31) at the given `"HH:MM"` time. */
+  monthlyOn(day: number, time = '0:00'): this {
+    if (!Number.isInteger(day) || day < 1 || day > 31) {
+      throw new Error(`Invalid day-of-month "${day}": must be 1-31`)
+    }
+    const { hour, minute } = parseTime(time)
+    return this.cron(`${minute} ${hour} ${day} * *`)
+  }
+
+  /**
+   * Run on the final calendar day of every month at the given `"HH:MM"` time. The cron part matches
+   * days 28-31; a wall-clock gate ({@link Event.filtersPass}, read through the event's clock) then
+   * keeps only the actual last day, so February and the 30-day months are handled correctly without a
+   * cron `L` token. The `->lastDayOfMonth()` equivalent.
+   */
+  lastDayOfMonth(time = '0:00'): this {
+    const { hour, minute } = parseTime(time)
+    this.cron(`${minute} ${hour} 28-31 * *`)
+    return this.when(() => isLastDayOfMonth(this.clock()))
+  }
+
+  /** Run once a quarter, at midnight on the 1st of Jan/Apr/Jul/Oct (`0 0 1 1,4,7,10 *`). */
+  quarterly(): this {
+    return this.cron('0 0 1 1,4,7,10 *')
+  }
+
+  /** Run once a year, at midnight on January 1st (`0 0 1 1 *`). */
+  yearly(): this {
+    return this.cron('0 0 1 1 *')
+  }
+
+  /**
+   * Replace a single field of the current cron expression in place, leaving the others untouched.
+   * The shared primitive behind {@link Event.at}, {@link Event.days}, {@link Event.weekdays} and
+   * {@link Event.weekends} — the analogue of Laravel's `Event::spliceIntoPosition()`.
+   *
+   * @param position Field index: 0 = minute, 1 = hour, 2 = day-of-month, 3 = month, 4 = day-of-week.
+   * @param value    The new value for that field.
+   */
+  private spliceIntoPosition(position: number, value: string): this {
+    const fields = this.expression.split(/\s+/)
+    fields[position] = value
+    return this.cron(fields.join(' '))
+  }
+
+  /**
+   * Set the time of day the event runs to `"HH:MM"`, rewriting only the minute and hour fields and
+   * preserving the rest of the cadence. The `->at()` / `->dailyAt()`-without-resetting equivalent.
+   */
+  at(time: string): this {
+    const { hour, minute } = parseTime(time)
+    this.spliceIntoPosition(0, String(minute))
+    return this.spliceIntoPosition(1, String(hour))
+  }
+
+  /**
+   * Restrict the event to the given day(s) of the week (0-6, Sunday = 0), rewriting only the
+   * day-of-week field. Accepts any number of days, e.g. `days(Weekday.Monday, Weekday.Friday)`. The
+   * `->days()` equivalent.
+   */
+  days(...days: number[]): this {
+    if (days.length === 0) {
+      throw new Error('days() requires at least one day-of-week')
+    }
+    for (const day of days) {
+      if (!Number.isInteger(day) || day < 0 || day > 6) {
+        throw new Error(`Invalid day-of-week "${day}": must be 0-6`)
+      }
+    }
+    return this.spliceIntoPosition(4, days.join(','))
+  }
+
+  /** Restrict the event to weekdays (Monday-Friday), rewriting only the day-of-week field. */
+  weekdays(): this {
+    return this.spliceIntoPosition(4, '1-5')
+  }
+
+  /** Restrict the event to weekends (Saturday and Sunday), rewriting only the day-of-week field. */
+  weekends(): this {
+    return this.spliceIntoPosition(4, '0,6')
+  }
+
   /**
    * Guard the event with its {@link LockStore} so it never overlaps itself: a run that starts while a
-   * previous one is still in flight is skipped (the lock is released in a `finally`). The
-   * `->withoutOverlapping()` equivalent.
+   * previous one is still in flight is skipped (the lock is released in a `finally`). When
+   * `expiresMinutes` is given, the lock is taken with that time-to-live so a crashed run cannot wedge
+   * it forever (defaulting to 1440 minutes / 24 h, as Laravel does). The `->withoutOverlapping()`.
    */
-  withoutOverlapping(): this {
+  withoutOverlapping(expiresMinutes?: number): this {
     this.preventOverlapping = true
+    if (expiresMinutes !== undefined) {
+      if (!Number.isFinite(expiresMinutes) || expiresMinutes <= 0) {
+        throw new Error(`Invalid expiresMinutes "${expiresMinutes}": must be a positive number`)
+      }
+      this.overlapTtlSeconds = expiresMinutes * 60
+    }
     return this
+  }
+
+  /**
+   * Restrict the event to a single runner: across machines sharing the {@link LockStore}, only the
+   * one that wins the lock executes; the rest skip. The lock is *not* released after the run and
+   * carries a TTL keyed to the due minute, so exactly one server runs the task per due window — the
+   * `->onOneServer()` equivalent (Laravel's single-server scheduling).
+   */
+  onOneServer(): this {
+    this.runOnOneServer = true
+    return this
+  }
+
+  /** Flag the event to run detached/in the background; read the flag via {@link Event.runsInBackground}. */
+  runInBackground(): this {
+    this.background = true
+    return this
+  }
+
+  /** Whether {@link Event.runInBackground} flagged this event to run detached. */
+  runsInBackground(): boolean {
+    return this.background
   }
 
   /**
@@ -199,6 +423,16 @@ export class Event {
    */
   mutexName(): string {
     return `mason/schedule-${this.description ?? this.expression}`
+  }
+
+  /**
+   * The lock key for {@link Event.onOneServer}, derived from {@link Event.mutexName} plus the given
+   * minute so each due window has its own single-server claim. The analogue of Laravel's
+   * `Event::mutexNameWithExpression()` for one-server runs.
+   */
+  oneServerKey(now: Date): string {
+    const stamp = `${now.getUTCFullYear()}${pad2(now.getUTCMonth() + 1)}${pad2(now.getUTCDate())}${pad2(now.getUTCHours())}${pad2(now.getUTCMinutes())}`
+    return `${this.mutexName()}-${stamp}`
   }
 
   /**
@@ -217,6 +451,64 @@ export class Event {
   skip(callback: EventCondition): this {
     this.rejects.push(callback)
     return this
+  }
+
+  /**
+   * Set the clock seam ({@link Clock}) supplying "now" for the wall-clock windows
+   * ({@link Event.between} / {@link Event.unlessBetween}). Inject a fake clock in tests to exercise
+   * those windows deterministically. Returns `this`.
+   */
+  useClock(clock: Clock): this {
+    this.clock = clock
+    return this
+  }
+
+  /**
+   * Limit the event to run only when the current wall-clock time falls inside the inclusive
+   * `"HH:MM"`-`"HH:MM"` window, evaluated through the event's {@link Clock}. A window whose end is
+   * before its start wraps past midnight (e.g. `between('22:00', '02:00')`). Registers a
+   * {@link Event.when} gate, so it composes with cron dueness. The `->between()` equivalent.
+   */
+  between(start: string, end: string): this {
+    const startMinutes = timeToMinutes(start)
+    const endMinutes = timeToMinutes(end)
+    return this.when(() => inTimeWindow(minutesOfDay(this.clock()), startMinutes, endMinutes))
+  }
+
+  /**
+   * The inverse of {@link Event.between}: skip the event whenever the current wall-clock time falls
+   * inside the inclusive `"HH:MM"`-`"HH:MM"` window (wrapping past midnight when end < start),
+   * evaluated through the event's {@link Clock}. Registers a {@link Event.skip} gate. The
+   * `->unlessBetween()` equivalent.
+   */
+  unlessBetween(start: string, end: string): this {
+    const startMinutes = timeToMinutes(start)
+    const endMinutes = timeToMinutes(end)
+    return this.skip(() => inTimeWindow(minutesOfDay(this.clock()), startMinutes, endMinutes))
+  }
+
+  /** Set the current environment name, consulted by the {@link Event.environments} gate. Returns `this`. */
+  useEnvironment(environment: string): this {
+    this.currentEnvironment = environment
+    return this
+  }
+
+  /**
+   * Limit the event to the given environment name(s): it runs only when the current environment (set
+   * via {@link Event.useEnvironment}, or by the owning {@link Schedule}) is one of them. With no
+   * current environment set, the gate passes (matching Laravel, which only filters when an
+   * environment is known). Registers a {@link Event.when} gate. The `->environments()` equivalent.
+   */
+  environments(...environments: string[]): this {
+    this.allowedEnvironments = new Set(environments)
+    return this.when(() => {
+      const current = this.currentEnvironment
+      const allowed = this.allowedEnvironments
+      if (current === null || allowed === null) {
+        return true
+      }
+      return allowed.has(current)
+    })
   }
 
   /** Register a hook to run before the callback. The `->before()` equivalent. */
@@ -240,6 +532,37 @@ export class Event {
   /** Register a hook to run only when the callback throws, receiving the error. The `->onFailure()`. */
   onFailure(callback: EventFailureHook): this {
     this.failureCallbacks.push(callback)
+    return this
+  }
+
+  /**
+   * Route the event's output to `sink`, a `(output: string) => void` seam that receives whatever
+   * string the callback returns (a non-string result is ignored). Replaces any previously configured
+   * sinks. Mason keeps this a callback rather than a file path so output routing stays testable
+   * without the filesystem — the `->sendOutputTo()` equivalent. See {@link Event.appendOutputTo} to
+   * add a sink without clearing the others.
+   */
+  sendOutputTo(sink: OutputSink): this {
+    this.outputSinks.length = 0
+    this.outputSinks.push(sink)
+    return this
+  }
+
+  /** Add an output sink without clearing existing ones. The `->appendOutputTo()` equivalent. */
+  appendOutputTo(sink: OutputSink): this {
+    this.outputSinks.push(sink)
+    return this
+  }
+
+  /** Register a ping to fire before the callback runs. The `->pingBefore()` equivalent (a seam, not HTTP). */
+  pingBefore(ping: EventPing): this {
+    this.beforePings.push(ping)
+    return this
+  }
+
+  /** Register a ping to fire after the callback completes. The `->thenPing()` equivalent (a seam, not HTTP). */
+  thenPing(ping: EventPing): this {
+    this.afterPings.push(ping)
     return this
   }
 
@@ -273,20 +596,44 @@ export class Event {
   }
 
   /**
-   * Execute the event's callback with its full lifecycle: acquire the overlap lock (skipping the run
-   * and returning `undefined` if it is held), fire {@link Event.before} hooks, await the callback,
-   * then fire {@link Event.onSuccess} (or {@link Event.onFailure} with the error and re-throw),
-   * always firing {@link Event.after} hooks and releasing the lock in a `finally`. Returns the
-   * callback's result. Run-time gates ({@link Event.when} / {@link Event.skip}) are *not* checked
-   * here — callers gate with {@link Event.filtersPass}, mirroring Laravel's scheduler. The
-   * `Event::run()` / `CallbackEvent::run()` equivalent.
+   * Execute the event's callback with its full lifecycle:
+   *
+   * 1. Acquire the {@link Event.onOneServer} lock (skipping, returning `undefined`, if another runner
+   *    already holds this due window) and then the {@link Event.withoutOverlapping} lock (skipping if
+   *    a prior run is still in flight). The one-server lock is keyed to `now`'s minute and is *not*
+   *    released, so only one runner claims each window; the overlap lock is released in `finally`.
+   * 2. Fire {@link Event.pingBefore} pings, then {@link Event.before} hooks.
+   * 3. Await the callback; route a string result to every {@link Event.sendOutputTo} /
+   *    {@link Event.appendOutputTo} sink; fire {@link Event.onSuccess} (or {@link Event.onFailure}
+   *    with the error and re-throw).
+   * 4. Always fire {@link Event.after} hooks and {@link Event.thenPing} pings, and release the overlap
+   *    lock, in `finally`.
+   *
+   * Returns the callback's result. Run-time gates ({@link Event.when} / {@link Event.skip}, and the
+   * {@link Event.between} / {@link Event.environments} gates built on them) are *not* checked here —
+   * callers gate with {@link Event.filtersPass}, mirroring Laravel's scheduler. The `Event::run()` /
+   * `CallbackEvent::run()` equivalent.
+   *
+   * @param now The reference instant for the {@link Event.onOneServer} lock window. Defaults to the
+   *            event's {@link Clock}, so the existing zero-argument `run()` call site keeps working.
    */
-  async run(): Promise<unknown> {
-    if (this.preventOverlapping && !this.lockStore.acquire(this.mutexName())) {
+  async run(now?: Date): Promise<unknown> {
+    const reference = now ?? this.clock()
+
+    if (this.runOnOneServer && !this.lockStore.acquire(this.oneServerKey(reference), 60)) {
+      return undefined
+    }
+    if (
+      this.preventOverlapping &&
+      !this.lockStore.acquire(this.mutexName(), this.overlapTtlSeconds)
+    ) {
       return undefined
     }
 
     try {
+      for (const ping of this.beforePings) {
+        await ping()
+      }
       for (const hook of this.beforeCallbacks) {
         await hook()
       }
@@ -301,6 +648,12 @@ export class Event {
         throw error
       }
 
+      if (typeof result === 'string') {
+        for (const sink of this.outputSinks) {
+          await sink(result)
+        }
+      }
+
       for (const hook of this.successCallbacks) {
         await hook()
       }
@@ -308,6 +661,9 @@ export class Event {
     } finally {
       for (const hook of this.afterCallbacks) {
         await hook()
+      }
+      for (const ping of this.afterPings) {
+        await ping()
       }
       if (this.preventOverlapping) {
         this.lockStore.release(this.mutexName())

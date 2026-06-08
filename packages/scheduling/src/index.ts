@@ -14,11 +14,14 @@ export const VERSION = '0.1.0'
 
 export { CronExpression } from './cron'
 export {
+  type Clock,
   Event,
   type EventCallback,
   type EventCondition,
   type EventFailureHook,
   type EventHook,
+  type EventPing,
+  type OutputSink,
   Weekday,
 } from './event'
 export { InMemoryLockStore, type LockStore } from './lock'

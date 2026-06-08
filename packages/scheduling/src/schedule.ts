@@ -22,6 +22,9 @@ export class Schedule {
   /** Every registered event, in registration order. */
   private readonly registered: Event[] = []
 
+  /** The current environment name applied to every event, or `null` when unset. */
+  private environment: string | null = null
+
   /**
    * @param lockStore The mutex shared by every {@link Event} this schedule registers, backing
    *                  {@link Event.withoutOverlapping}. Defaults to a single-process
@@ -29,6 +32,20 @@ export class Schedule {
    *                  across machines. The Mason analogue of the scheduler's `EventMutex`.
    */
   constructor(private readonly lockStore: LockStore = new InMemoryLockStore()) {}
+
+  /**
+   * Set the current environment name for the schedule, propagated to every already-registered event
+   * and to every event registered afterwards. This is the value each {@link Event.environments} gate
+   * checks against, so `schedule.useEnvironment('production')` makes `->environments('production')`
+   * events run while filtering out events scoped to other environments. Returns `this`.
+   */
+  useEnvironment(environment: string): this {
+    this.environment = environment
+    for (const event of this.registered) {
+      event.useEnvironment(environment)
+    }
+    return this
+  }
 
   /**
    * Register a callback as a scheduled {@link Event} (defaulting to every minute) and return it for
@@ -42,8 +59,7 @@ export class Schedule {
     if (name !== undefined) {
       event.named(name)
     }
-    this.registered.push(event)
-    return event
+    return this.add(event)
   }
 
   /**
@@ -54,7 +70,18 @@ export class Schedule {
    * @param callback The work to run when the command fires.
    */
   command(name: string, callback: EventCallback): Event {
-    const event = new Event(callback, '* * * * *', this.lockStore).named(name)
+    return this.add(new Event(callback, '* * * * *', this.lockStore).named(name))
+  }
+
+  /**
+   * Record an event in registration order, seeding it with the schedule's current environment (so
+   * its {@link Event.environments} gate sees the same value), and return it. The shared tail of
+   * {@link Schedule.call} and {@link Schedule.command}.
+   */
+  private add(event: Event): Event {
+    if (this.environment !== null) {
+      event.useEnvironment(this.environment)
+    }
     this.registered.push(event)
     return event
   }
@@ -84,7 +111,7 @@ export class Schedule {
    */
   async run(now: Date): Promise<void> {
     for (const event of this.dueEvents(now)) {
-      await event.run()
+      await event.run(now)
     }
   }
 
@@ -102,7 +129,7 @@ export class Schedule {
         continue
       }
       try {
-        await event.run()
+        await event.run(now)
       } catch {
         // The event's onFailure hooks have already received the error; keep the tick going.
       }

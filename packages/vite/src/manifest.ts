@@ -23,6 +23,11 @@ export interface ManifestChunk {
   css?: string[]
   /** Other built assets (images, fonts, …) referenced by this chunk. */
   assets?: string[]
+  /**
+   * Extra keys a Vite plugin may add to a chunk (e.g. the `integrity` hash written by an SRI
+   * plugin). Looked up by name for Subresource Integrity; see {@link import('./vite').Vite}.
+   */
+  [key: string]: unknown
 }
 
 /** A parsed Vite build manifest: each source path mapped to its built chunk. */

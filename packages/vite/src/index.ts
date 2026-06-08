@@ -15,4 +15,13 @@
 export const VERSION = '0.1.0'
 
 export { type Manifest, type ManifestChunk, parseManifest } from './manifest'
-export { Vite, type ViteFileSystem, type ViteOptions } from './vite'
+export {
+  type TagAttributes,
+  type TagAttributesContext,
+  type TagAttributesInput,
+  type TagAttributesResolver,
+  type TagAttributeValue,
+  Vite,
+  type ViteFileSystem,
+  type ViteOptions,
+} from './vite'

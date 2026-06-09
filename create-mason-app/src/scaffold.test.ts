@@ -30,14 +30,21 @@ function allContents(fs: MemoryFs): string {
 }
 
 describe('scaffold', () => {
-  it('writes the web stack with the project name and no leftover placeholders', () => {
+  it('writes the web stack with the Laravel layout under src/ and no leftover placeholders', () => {
     const fs = new MemoryFs()
     const written = scaffold({ name: 'my-blog', stack: 'web', targetDir: '/out', fs })
 
-    // Returns relative paths, web-specific files present.
-    expect(written).toContain('src/main.ts')
-    expect(written).toContain('resources/views/home.mason')
-    expect(written).toContain('src/controllers/HomeController.ts')
+    // The Laravel skeleton, rooted under src/, plus the top-level entries.
+    expect(written).toContain('public/index.ts')
+    expect(written).toContain('artisan')
+    expect(written).toContain('src/bootstrap/app.ts')
+    expect(written).toContain('src/app/Http/Controllers/Controller.ts')
+    expect(written).toContain('src/app/Http/Controllers/HomeController.ts')
+    expect(written).toContain('src/app/Providers/AppServiceProvider.ts')
+    expect(written).toContain('src/database/migrations/0001_01_01_000000_create_users_table.ts')
+    expect(written).toContain('resources/views/welcome.mason')
+    expect(written).toContain('storage/logs/.gitkeep')
+    expect(written).toContain('tests/Feature/ExampleTest.ts')
 
     // package.json carries the name and the published @mason range (not workspace).
     const pkg = JSON.parse(fs.files.get('/out/package.json') ?? '{}') as {
@@ -46,21 +53,23 @@ describe('scaffold', () => {
     }
     expect(pkg.name).toBe('my-blog')
     expect(pkg.dependencies['@mason/view']).toBe('^0.1.0')
+    expect(pkg.dependencies['@mason/database']).toBe('^0.1.0')
 
     // No template placeholders survive anywhere.
-    expect(allContents(fs)).not.toContain('{{')
+    expect(allContents(fs)).not.toContain('{{name}}')
+    expect(allContents(fs)).not.toContain('{{masonVersion}}')
   })
 
   it('writes the api stack with a JSON controller and no view files', () => {
     const fs = new MemoryFs()
     const written = scaffold({ name: 'my-api', stack: 'api', targetDir: '/api', fs })
 
-    expect(written).toContain('src/controllers/HealthController.ts')
+    expect(written).toContain('src/app/Http/Controllers/HealthController.ts')
     expect(written).toContain('src/routes/api.ts')
-    // API stack has no views and no session/view deps.
-    expect(written).not.toContain('resources/views/home.mason')
+    // API stack has no views and no view dependency.
+    expect(written).not.toContain('resources/views/welcome.mason')
 
-    const controller = fs.files.get('/api/src/controllers/HealthController.ts') ?? ''
+    const controller = fs.files.get('/api/src/app/Http/Controllers/HealthController.ts') ?? ''
     expect(controller).toContain('Response.json')
 
     const pkg = JSON.parse(fs.files.get('/api/package.json') ?? '{}') as {
@@ -68,7 +77,68 @@ describe('scaffold', () => {
     }
     expect(pkg.dependencies['@mason/validation']).toBe('^0.1.0')
     expect(pkg.dependencies['@mason/view']).toBeUndefined()
-    expect(allContents(fs)).not.toContain('{{')
+    expect(allContents(fs)).not.toContain('{{name}}')
+  })
+
+  it('defaults the web stack to the mason frontend (server-rendered views)', () => {
+    const fs = new MemoryFs()
+    const written = scaffold({ name: 'srv', stack: 'web', targetDir: '/s', fs })
+    expect(written).toContain('resources/views/welcome.mason')
+    expect(written).not.toContain('vite.config.ts')
+  })
+
+  it('writes the React frontend with Vite + React wiring', () => {
+    const fs = new MemoryFs()
+    const written = scaffold({ name: 'rapp', stack: 'web', frontend: 'react', targetDir: '/r', fs })
+
+    expect(written).toContain('vite.config.ts')
+    expect(written).toContain('resources/js/app.tsx')
+    expect(written).not.toContain('resources/views/welcome.mason')
+
+    const pkg = JSON.parse(fs.files.get('/r/package.json') ?? '{}') as {
+      dependencies: Record<string, string>
+      devDependencies: Record<string, string>
+    }
+    expect(pkg.dependencies['react']).toBeDefined()
+    expect(pkg.dependencies['@mason/vite']).toBe('^0.1.0')
+    expect(pkg.devDependencies['@vitejs/plugin-react']).toBeDefined()
+
+    // The React controller emits the Fast Refresh preamble; the Vue one does not.
+    const controller = fs.files.get('/r/src/app/Http/Controllers/HomeController.ts') ?? ''
+    expect(controller).toContain('reactRefresh')
+    expect(allContents(fs)).not.toContain('{{name}}')
+  })
+
+  it('writes the Vue frontend with Vite + Vue wiring', () => {
+    const fs = new MemoryFs()
+    const written = scaffold({ name: 'vapp', stack: 'web', frontend: 'vue', targetDir: '/v', fs })
+
+    expect(written).toContain('vite.config.ts')
+    expect(written).toContain('resources/js/app.ts')
+    expect(written).toContain('resources/js/App.vue')
+    expect(written).not.toContain('resources/views/welcome.mason')
+
+    const pkg = JSON.parse(fs.files.get('/v/package.json') ?? '{}') as {
+      dependencies: Record<string, string>
+      devDependencies: Record<string, string>
+    }
+    expect(pkg.dependencies['vue']).toBeDefined()
+    expect(pkg.devDependencies['@vitejs/plugin-vue']).toBeDefined()
+    // The project name is substituted; only the Vue {{ message }} interpolation remains.
+    expect(allContents(fs)).not.toContain('{{name}}')
+  })
+
+  it('ignores the frontend for the api stack', () => {
+    const fs = new MemoryFs()
+    const written = scaffold({
+      name: 'api2',
+      stack: 'api',
+      frontend: 'react',
+      targetDir: '/a2',
+      fs,
+    })
+    expect(written).toContain('src/app/Http/Controllers/HealthController.ts')
+    expect(written).not.toContain('vite.config.ts')
   })
 
   it('emits workspace:* ranges when link is set', () => {

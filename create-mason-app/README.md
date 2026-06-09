@@ -18,6 +18,7 @@ npx  create-mason-app blog            # equivalent, explicit
 
 cd blog
 npm install
+npx tsx artisan migrate               # create the SQLite schema (storage/database.sqlite)
 npm run dev                           # boots an HTTP server on node:http (default :3000)
 ```
 
@@ -29,46 +30,87 @@ You're asked to pick a stack (or pass a flag):
 
 | Stack   | Flag    | Includes                                                                   |
 | ------- | ------- | -------------------------------------------------------------------------- |
-| **web** | `--web` | Routes + controllers + Blade-equivalent views (`@mason/view`) + session    |
+| **web** | `--web` | Routes + controllers + a frontend (your pick of `.mason` / Vue / React)    |
 | **api** | `--api` | Lean JSON controllers + request validation (`@mason/validation`), no views |
+
+### Web frontend
+
+For the **web** stack you also pick a frontend (or pass a flag):
+
+| Frontend  | Flag      | Includes                                                                           |
+| --------- | --------- | ---------------------------------------------------------------------------------- |
+| **mason** | `--mason` | Server-rendered `.mason` templates via `@mason/view` + session (the default)       |
+| **vue**   | `--vue`   | A Vite-bundled Vue SPA wired through `@mason/vite` (+ a `/api/message` endpoint)   |
+| **react** | `--react` | A Vite-bundled React SPA wired through `@mason/vite` (+ a `/api/message` endpoint) |
+
+The Vue/React stacks serve an HTML shell carrying the `@mason/vite` tags and an empty `#app`; the
+SPA boots client-side and calls a small JSON route to prove the round-trip. `@mason/vite` switches
+between the Vite dev server (HMR) and the built manifest automatically. A frontend flag implies
+`--web`, so `create-mason-app blog --react` is all you need.
 
 ## Options
 
-| Flag                 | Description                                                        |
-| -------------------- | ------------------------------------------------------------------ |
-| `<name>`             | Project directory/name (positional; prompted if omitted)           |
-| `--stack=<web\|api>` | Choose the starter stack (or use `--web` / `--api`)                |
-| `--no-git`           | Skip initialising a git repository                                 |
-| `--no-install`       | Skip installing dependencies                                       |
-| `--link`             | Use `workspace:*` for `@mason/*` deps (for in-monorepo dogfooding) |
-| `-h`, `--help`       | Show help                                                          |
-| `-v`, `--version`    | Show the version                                                   |
+| Flag                             | Description                                                        |
+| -------------------------------- | ------------------------------------------------------------------ |
+| `<name>`                         | Project directory/name (positional; prompted if omitted)           |
+| `--stack=<web\|api>`             | Choose the starter stack (or use `--web` / `--api`)                |
+| `--frontend=<mason\|vue\|react>` | Web frontend (or use `--mason` / `--vue` / `--react`)              |
+| `--no-git`                       | Skip initialising a git repository                                 |
+| `--no-install`                   | Skip installing dependencies                                       |
+| `--link`                         | Use `workspace:*` for `@mason/*` deps (for in-monorepo dogfooding) |
+| `-h`, `--help`                   | Show help                                                          |
+| `-v`, `--version`                | Show the version                                                   |
 
 The package manager is auto-detected from `npm_config_user_agent` (npm / pnpm / yarn).
 
 ## What it generates
 
-A **web** project looks like:
+Every app mirrors a fresh **Laravel** skeleton, with the source rooted under `src/`:
 
 ```
 blog/
-├── package.json                 # deps: @mason/core, @mason/http, @mason/view, @mason/session
-├── tsconfig.json
-├── .env.example
-├── .gitignore
-├── README.md
-├── resources/
-│   └── views/home.mason         # Blade-equivalent template
-└── src/
-    ├── main.ts                  # boots Application → Router → HttpKernel → serve (node:http)
-    ├── config/app.ts
-    ├── providers/AppServiceProvider.ts
-    ├── controllers/HomeController.ts
-    └── routes/web.ts
+├── src/
+│   ├── app/
+│   │   ├── Http/Controllers/        # base Controller + HomeController / HealthController
+│   │   ├── Models/User.ts           # typed query-builder helper (Mason has no Eloquent yet)
+│   │   └── Providers/AppServiceProvider.ts
+│   ├── bootstrap/{app.ts, providers.ts}     # the bootstrap/app.php equivalent
+│   ├── config/{app.ts, database.ts}
+│   ├── console.ts                   # console entry (run by ./artisan)
+│   ├── database/
+│   │   ├── migrations/0001_..._create_users_table.ts
+│   │   ├── seeders/DatabaseSeeder.ts
+│   │   └── factories/UserFactory.ts
+│   └── routes/                      # web.ts | api.ts + console.ts
+├── public/index.ts                  # HTTP entry (the public/index.php equivalent)
+├── resources/views/welcome.mason    # (mason) — or resources/js + css (vue/react)
+├── storage/{app, framework, logs}/
+├── tests/{Feature, Unit}/
+├── artisan                          # console launcher — npx tsx artisan <command>
+└── package.json  tsconfig.json  .editorconfig  .env.example  .gitattributes  .gitignore
 ```
 
-The **api** stack is the same minus `resources/views`, with a JSON `HealthController` and
-`@mason/validation` instead of view/session.
+- **mason** (default): server-rendered `resources/views/welcome.mason` via `@mason/view`.
+- **vue / react**: a Vite SPA (`resources/js`, `vite.config.ts`) served through `@mason/vite` — run
+  `npm run frontend:dev` alongside `npm run dev`, then `npm run frontend:build` for production.
+- **api**: a JSON `HealthController` with `@mason/validation`; no `resources/`.
+
+The default database is SQLite at `storage/database.sqlite` (Node's built-in `node:sqlite` — no
+native deps).
+
+## Artisan
+
+Every app ships an `artisan` console (the Laravel equivalent — a tiny launcher that runs the
+TypeScript console through `tsx`):
+
+```bash
+npx tsx artisan list       # list commands
+npx tsx artisan migrate    # run database migrations
+npx tsx artisan db:seed    # seed the database
+npx tsx artisan inspire    # a closure-command example
+```
+
+Add your own commands in `src/routes/console.ts`.
 
 ## Requirements
 
@@ -90,8 +132,8 @@ After publishing (`pnpm release`), `npm install && npm run dev` just works, anyw
 ## How it's built
 
 `create-mason-app` is a small Node CLI that dogfoods Mason's own `@mason/console` prompt suite. The
-two starter stacks are embedded as data and written through a pure, fs-seam-injected `scaffold()`
-function, so the generator is fully unit-tested without touching disk.
+starter stacks (and the web frontends) are embedded as data and written through a pure,
+fs-seam-injected `scaffold()` function, so the generator is fully unit-tested without touching disk.
 
 ## License
 

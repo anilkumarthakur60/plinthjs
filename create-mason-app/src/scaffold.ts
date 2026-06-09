@@ -15,10 +15,10 @@ import {
   MASON_DEP_RANGE,
   MASON_VERSION_PLACEHOLDER,
   NAME_PLACEHOLDER,
-  templates,
+  templatesFor,
 } from './templates.js'
 
-import type { Stack } from './templates.js'
+import type { Frontend, Stack } from './templates.js'
 
 /**
  * The filesystem operations {@link scaffold} needs, abstracted so tests can supply an in-memory
@@ -47,6 +47,11 @@ export interface ScaffoldOptions {
   readonly name: string
   /** Which starter stack to generate. */
   readonly stack: Stack
+  /**
+   * The web frontend flavour: `mason` (server-rendered views), or a `vue` / `react` SPA. Ignored for
+   * the `api` stack. Defaults to `'mason'`.
+   */
+  readonly frontend?: Frontend
   /** The directory the project is written into (created if absent; must be empty if it exists). */
   readonly targetDir: string
   /** The filesystem seam; defaults to {@link nodeFsSeam} (backed by `node:fs`). */
@@ -114,6 +119,7 @@ function applyPlaceholders(contents: string, name: string, masonRange: string): 
 export function scaffold(options: ScaffoldOptions): string[] {
   const { name, stack, targetDir } = options
   const fs = options.fs ?? nodeFsSeam
+  const frontend = options.frontend ?? 'mason'
   const masonRange = options.link === true ? 'workspace:*' : MASON_DEP_RANGE
 
   assertValidName(name)
@@ -125,7 +131,7 @@ export function scaffold(options: ScaffoldOptions): string[] {
     )
   }
 
-  const files = templates[stack]
+  const files = templatesFor(stack, frontend)
   const written: string[] = []
 
   fs.mkdir(targetDir)

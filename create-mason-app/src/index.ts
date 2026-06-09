@@ -24,11 +24,11 @@ import { intro, noteWith, outro, promptConfirm, select, text, Input, Output } fr
 
 import { scaffold, ScaffoldError } from './scaffold.js'
 
-import type { Stack } from './templates.js'
+import type { Frontend, Stack } from './templates.js'
 
 export { scaffold, ScaffoldError } from './scaffold.js'
 export type { FsSeam, ScaffoldOptions } from './scaffold.js'
-export type { Stack, TemplateFile } from './templates.js'
+export type { Frontend, Stack, TemplateFile } from './templates.js'
 
 /** The package version, surfaced by `--version`. Kept in sync with `package.json` at release. */
 export const VERSION = '0.1.0'
@@ -39,6 +39,8 @@ export interface ParsedArgs {
   readonly name: string | undefined
   /** The chosen stack, or `undefined` when not specified via flag (prompted for interactively). */
   readonly stack: Stack | undefined
+  /** The chosen web frontend, or `undefined` when not specified via flag (prompted interactively). */
+  readonly frontend: Frontend | undefined
   /** Whether to run `git init` after scaffolding. */
   readonly git: boolean
   /** Whether to install dependencies after scaffolding. */
@@ -65,6 +67,12 @@ function toStack(value: string): Stack | undefined {
   return undefined
 }
 
+/** Coerce a `--frontend=` value to a {@link Frontend}, or `undefined` when unrecognised. */
+function toFrontend(value: string): Frontend | undefined {
+  if (value === 'mason' || value === 'vue' || value === 'react') return value
+  return undefined
+}
+
 /**
  * Parse a raw argv tail (everything after `node script.js`) into {@link ParsedArgs}. Recognises the
  * first non-flag token as the project name; `--stack=web|api` (or the `--web`/`--api` shorthands);
@@ -74,6 +82,7 @@ function toStack(value: string): Stack | undefined {
 export function parseArgs(argv: readonly string[]): ParsedArgs {
   let name: string | undefined
   let stack: Stack | undefined
+  let frontend: Frontend | undefined
   let git = true
   let install = true
   let link = false
@@ -83,6 +92,10 @@ export function parseArgs(argv: readonly string[]): ParsedArgs {
   for (const arg of argv) {
     if (arg.startsWith('--stack=')) {
       stack = toStack(arg.slice('--stack='.length)) ?? stack
+      continue
+    }
+    if (arg.startsWith('--frontend=')) {
+      frontend = toFrontend(arg.slice('--frontend='.length)) ?? frontend
       continue
     }
     if (!arg.startsWith('-')) {
@@ -120,6 +133,18 @@ export function parseArgs(argv: readonly string[]): ParsedArgs {
         stack = 'api'
         break
       }
+      case '--mason': {
+        frontend = 'mason'
+        break
+      }
+      case '--vue': {
+        frontend = 'vue'
+        break
+      }
+      case '--react': {
+        frontend = 'react'
+        break
+      }
       default: {
         // Unknown flags are ignored so the parser stays forgiving.
         break
@@ -127,7 +152,7 @@ export function parseArgs(argv: readonly string[]): ParsedArgs {
     }
   }
 
-  return { name, stack, git, install, link, help, version }
+  return { name, stack, frontend, git, install, link, help, version }
 }
 
 /** Detect the package manager from the `npm_config_user_agent` env var, defaulting to npm. */
@@ -154,6 +179,10 @@ export function helpText(): string {
     '  --stack=<web|api>   Which starter to generate (or use --web / --api)',
     '  --web               Shorthand for --stack=web',
     '  --api               Shorthand for --stack=api',
+    '  --frontend=<mason|vue|react>  Web frontend (or use --mason / --vue / --react)',
+    '  --mason             Web stack with server-rendered .mason templates (default)',
+    '  --vue               Web stack with a Vite + Vue SPA',
+    '  --react             Web stack with a Vite + React SPA',
     '  --no-git            Skip initialising a git repository',
     '  --no-install        Skip installing dependencies',
     '  --link              Use workspace:* for @mason/* deps (in-monorepo dogfooding)',
@@ -201,6 +230,7 @@ function makeStdoutOutput(): Output {
 interface Answers {
   readonly name: string
   readonly stack: Stack
+  readonly frontend: Frontend
   readonly git: boolean
   readonly install: boolean
 }
@@ -222,10 +252,12 @@ function resolveAnswers(
   if (!interactive) {
     const name = args.name ?? DEFAULT_NAME
     const stack = args.stack ?? 'web'
-    if (args.name === undefined || args.stack === undefined) {
-      noteWith(output, `Non-interactive: defaulting to name "${name}" and the "${stack}" stack.`)
+    const frontend = stack === 'web' ? (args.frontend ?? 'mason') : 'mason'
+    if (args.name === undefined || (args.stack === undefined && args.frontend === undefined)) {
+      const suffix = stack === 'web' ? ` with the "${frontend}" frontend` : ''
+      noteWith(output, `Non-interactive: defaulting to "${name}", the "${stack}" stack${suffix}.`)
     }
-    return { name, stack, git: args.git, install: args.install }
+    return { name, stack, frontend, git: args.git, install: args.install }
   }
 
   const name =
@@ -238,18 +270,42 @@ function resolveAnswers(
       output,
     })
 
+  // A frontend flag (e.g. --vue) implies the web stack, so only prompt for the stack when neither
+  // a stack nor a frontend was given.
   const stack =
     args.stack ??
-    toStack(
-      select({
-        label: 'Which starter would you like?',
-        options: { web: 'web — server-rendered pages (view + session)', api: 'api — JSON API' },
-        default: 'web',
-        input,
-        output,
-      }),
-    ) ??
+    (args.frontend === undefined
+      ? toStack(
+          select({
+            label: 'Which starter would you like?',
+            options: { web: 'web — browser app (views or a Vite SPA)', api: 'api — JSON API' },
+            default: 'web',
+            input,
+            output,
+          }),
+        )
+      : 'web') ??
     'web'
+
+  let frontend: Frontend = 'mason'
+  if (stack === 'web') {
+    frontend =
+      args.frontend ??
+      toFrontend(
+        select({
+          label: 'Which frontend would you like?',
+          options: {
+            mason: 'mason — server-rendered .mason templates',
+            vue: 'vue — Vite + Vue SPA',
+            react: 'react — Vite + React SPA',
+          },
+          default: 'mason',
+          input,
+          output,
+        }),
+      ) ??
+      'mason'
+  }
 
   const git =
     args.git &&
@@ -258,7 +314,7 @@ function resolveAnswers(
     args.install &&
     promptConfirm({ label: 'Install dependencies now?', default: true, input, output })
 
-  return { name, stack, git, install }
+  return { name, stack, frontend, git, install }
 }
 
 /** Run `command` with `args` in `cwd`, swallowing its stdio; returns whether it succeeded. */
@@ -313,7 +369,13 @@ export function run(argv?: readonly string[]): void {
   const targetDir = path.resolve(process.cwd(), answers.name)
   let written: string[]
   try {
-    written = scaffold({ name: answers.name, stack: answers.stack, targetDir, link: args.link })
+    written = scaffold({
+      name: answers.name,
+      stack: answers.stack,
+      frontend: answers.frontend,
+      targetDir,
+      link: args.link,
+    })
   } catch (error) {
     if (error instanceof ScaffoldError) {
       output.error(error.message)

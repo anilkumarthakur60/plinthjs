@@ -28,12 +28,21 @@ describe('parseArgs', () => {
     expect(parseArgs(['-v']).version).toBe(true)
   })
 
-  it('defaults name and stack to undefined when omitted', () => {
+  it('defaults name, stack, and frontend to undefined when omitted', () => {
     const args = parseArgs([])
     expect(args.name).toBeUndefined()
     expect(args.stack).toBeUndefined()
+    expect(args.frontend).toBeUndefined()
     expect(args.git).toBe(true)
     expect(args.install).toBe(true)
+  })
+
+  it('parses frontend flags (long + shorthand) and ignores unknown values', () => {
+    expect(parseArgs(['app', '--react']).frontend).toBe('react')
+    expect(parseArgs(['app', '--vue']).frontend).toBe('vue')
+    expect(parseArgs(['app', '--mason']).frontend).toBe('mason')
+    expect(parseArgs(['app', '--frontend=react']).frontend).toBe('react')
+    expect(parseArgs(['app', '--frontend=bogus']).frontend).toBeUndefined()
   })
 
   it('takes the first non-flag token as the name and ignores unknown flags', () => {
@@ -62,6 +71,8 @@ describe('helpText / VERSION', () => {
     const help = helpText()
     expect(help).toContain('create-mason-app')
     expect(help).toContain('--stack=<web|api>')
+    expect(help).toContain('--vue')
+    expect(help).toContain('--react')
     expect(help).toContain('--no-install')
   })
 

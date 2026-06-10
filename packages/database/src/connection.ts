@@ -12,7 +12,7 @@
  * underlying engine cannot run `begin`/`commit` as statements (rare) would need to special-case
  * them, but `node:sqlite` and standard SQL drivers handle them natively.
  */
-import { Grammar } from './grammar'
+import { Grammar, MySqlGrammar } from './grammar'
 import { QueryBuilder } from './query-builder'
 
 import type { Binding, Driver, Row, StatementResult } from './driver'
@@ -22,6 +22,8 @@ import type { QuerySpec } from './types'
 
 const grammars: Record<string, () => Grammar> = {
   sqlite: () => new Grammar(),
+  mysql: () => new MySqlGrammar(),
+  mariadb: () => new MySqlGrammar(),
 }
 
 /** The default number of times {@link Connection.transaction} re-runs after a deadlock. */
@@ -76,6 +78,9 @@ export interface ConnectionOptions {
 export class Connection implements QueryExecutor {
   readonly grammar: Grammar
 
+  /** The driver's grammar dialect (e.g. `'sqlite'`, `'mysql'`), so callers can branch on it. */
+  readonly dialect: string
+
   /** The driver writes and transactions run against (the Laravel "write PDO"). */
   private readonly writeDriver: Driver
   /** The driver reads run against; identical to {@link writeDriver} for a single-driver connection. */
@@ -101,6 +106,7 @@ export class Connection implements QueryExecutor {
     this.writeDriver = driver
     this.readDriver = options?.read ?? driver
     this.sticky = options?.sticky ?? false
+    this.dialect = driver.dialect
     const factory = grammars[driver.dialect] ?? (() => new Grammar())
     this.grammar = factory()
   }

@@ -60,6 +60,111 @@ describe('scaffold', () => {
     expect(allContents(fs)).not.toContain('{{masonVersion}}')
   })
 
+  it('scaffolds the mason stack with the auth + landing + dashboard starter', () => {
+    const fs = new MemoryFs()
+    const written = scaffold({
+      name: 'my-blog',
+      stack: 'web',
+      frontend: 'mason',
+      targetDir: '/out',
+      fs,
+    })
+
+    // Auth wiring: provider, database user provider, middleware, and the Breeze-style controllers.
+    expect(written).toContain('src/app/Providers/AuthServiceProvider.ts')
+    expect(written).toContain('src/app/Auth/DatabaseUserProvider.ts')
+    expect(written).toContain('src/app/Http/Middleware/Authenticate.ts')
+    expect(written).toContain('src/app/Http/Middleware/RedirectIfAuthenticated.ts')
+    expect(written).toContain('src/app/Http/Middleware/ShareCurrentUser.ts')
+    expect(written).toContain('src/app/Http/Controllers/Auth/RegisteredUserController.ts')
+    expect(written).toContain('src/app/Http/Controllers/Auth/AuthenticatedSessionController.ts')
+    expect(written).toContain('src/app/Http/Controllers/DashboardController.ts')
+    expect(written).toContain('src/app/Support/view.ts')
+    expect(written).toContain('src/app/Support/container.ts')
+
+    // Views: a shared layout, the landing page, the auth forms, and the dashboard.
+    expect(written).toContain('resources/views/layouts/app.mason')
+    expect(written).toContain('resources/views/welcome.mason')
+    expect(written).toContain('resources/views/auth/login.mason')
+    expect(written).toContain('resources/views/auth/register.mason')
+    expect(written).toContain('resources/views/dashboard.mason')
+
+    // The auth provider is registered in bootstrap/providers.ts.
+    expect(fs.files.get('/out/src/bootstrap/providers.ts')).toContain('AuthServiceProvider')
+
+    // The migration adds Laravel's auth columns.
+    const migration =
+      fs.files.get('/out/src/database/migrations/0001_01_01_000000_create_users_table.ts') ?? ''
+    expect(migration).toContain('remember_token')
+    expect(migration).toContain('email_verified_at')
+
+    // The auth packages are wired into package.json.
+    const pkg = JSON.parse(fs.files.get('/out/package.json') ?? '{}') as {
+      dependencies: Record<string, string>
+    }
+    expect(pkg.dependencies['@mason/auth']).toBe('^0.1.0')
+    expect(pkg.dependencies['@mason/session']).toBe('^0.1.0')
+    expect(pkg.dependencies['@mason/encryption']).toBe('^0.1.0')
+    expect(pkg.dependencies['@mason/validation']).toBe('^0.1.0')
+  })
+
+  it('scaffolds the full Laravel config tree and a MySQL driver (SQLite stays the default)', () => {
+    const fs = new MemoryFs()
+    const written = scaffold({ name: 'shop', stack: 'web', targetDir: '/c', fs })
+
+    // The fresh-Laravel config set, as .ts modules.
+    for (const name of [
+      'app',
+      'auth',
+      'cache',
+      'database',
+      'filesystems',
+      'hashing',
+      'logging',
+      'mail',
+      'queue',
+      'services',
+      'session',
+    ]) {
+      expect(written).toContain(`src/config/${name}.ts`)
+    }
+
+    // A working mysql2-backed driver ships in the app; the framework stays dependency-free.
+    expect(written).toContain('src/app/Database/MySqlDriver.ts')
+    const driver = fs.files.get('/c/src/app/Database/MySqlDriver.ts') ?? ''
+    expect(driver).toContain("requireModule('mysql2/promise')")
+    expect(driver).toContain("readonly dialect = 'mysql'")
+
+    // database.ts defaults to sqlite but configures mysql/mariadb/pgsql.
+    const dbConfig = fs.files.get('/c/src/config/database.ts') ?? ''
+    expect(dbConfig).toContain("env('DB_CONNECTION', 'sqlite')")
+    expect(dbConfig).toContain("driver: 'mysql'")
+    expect(dbConfig).toContain("driver: 'mariadb'")
+    expect(dbConfig).toContain("driver: 'pgsql'")
+
+    // mysql2 is declared so the MySQL path resolves once installed.
+    const pkg = JSON.parse(fs.files.get('/c/package.json') ?? '{}') as {
+      dependencies: Record<string, string>
+    }
+    expect(pkg.dependencies['mysql2']).toBeDefined()
+
+    // The config tree is merged into bootstrap/app.ts.
+    const bootstrap = fs.files.get('/c/src/bootstrap/app.ts') ?? ''
+    expect(bootstrap).toContain('sessionConfig')
+    expect(bootstrap).toContain('mailConfig')
+  })
+
+  it('configures MySQL for the api stack too (shared core)', () => {
+    const fs = new MemoryFs()
+    const written = scaffold({ name: 'shop-api', stack: 'api', targetDir: '/ca', fs })
+    expect(written).toContain('src/app/Database/MySqlDriver.ts')
+    expect(written).toContain('src/config/session.ts')
+    const pkg = JSON.parse(fs.files.get('/ca/package.json') ?? '{}') as {
+      dependencies: Record<string, string>
+    }
+    expect(pkg.dependencies['mysql2']).toBeDefined()
+  })
+
   it('writes the api stack with a JSON controller and no view files', () => {
     const fs = new MemoryFs()
     const written = scaffold({ name: 'my-api', stack: 'api', targetDir: '/api', fs })

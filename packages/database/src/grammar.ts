@@ -257,3 +257,47 @@ export class Grammar {
     return String(value)
   }
 }
+
+/**
+ * `MySqlGrammar` — the MySQL/MariaDB-flavoured query grammar (the
+ * `Illuminate\Database\Query\Grammars\MySqlGrammar` equivalent). It differs from the SQLite base in
+ * only a few places: identifiers are wrapped in backticks, compound (union) operands may be
+ * parenthesised directly, and an upsert compiles to `ON DUPLICATE KEY UPDATE col = VALUES(col)`
+ * rather than SQLite's `ON CONFLICT ... DO UPDATE`. Bindings still use `?` placeholders, which
+ * `mysql2` accepts, so nothing else changes.
+ */
+export class MySqlGrammar extends Grammar {
+  /** Wrap an identifier segment in backticks, escaping any embedded backtick. */
+  protected override wrapSegment(segment: string): string {
+    if (segment === '*') return '*'
+    return `\`${segment.replaceAll('`', '``')}\``
+  }
+
+  /** MySQL allows a parenthesised compound operand directly (no `from (...)` subquery wrapper). */
+  protected override wrapUnion(sql: string): string {
+    return `(${sql})`
+  }
+
+  /**
+   * Compile an upsert as `insert ... on duplicate key update col = values(col)` — the MySQL
+   * `compileUpsert` form. `uniqueBy` is unused (MySQL keys off any unique/primary index); `update`
+   * defaults to every inserted column not named in `uniqueBy`.
+   */
+  override compileUpsert(
+    table: string,
+    rows: Row[],
+    uniqueBy: readonly string[],
+    update?: readonly string[],
+  ): CompiledQuery {
+    const insert = this.compileInsert(table, rows)
+    const columns = Object.keys(rows[0] ?? {})
+    const updateColumns = update ?? columns.filter((column) => !uniqueBy.includes(column))
+    const assignments = updateColumns
+      .map((column) => `${this.wrapIdentifier(column)} = values(${this.wrapIdentifier(column)})`)
+      .join(', ')
+    return {
+      sql: `${insert.sql} on duplicate key update ${assignments}`,
+      bindings: insert.bindings,
+    }
+  }
+}

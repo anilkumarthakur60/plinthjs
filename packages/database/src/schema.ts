@@ -360,15 +360,121 @@ export class SchemaGrammar {
 }
 
 /**
+ * `MySqlSchemaGrammar` — compiles a {@link Blueprint} into MySQL/MariaDB DDL (the
+ * `Illuminate\Database\Schema\Grammars\MySqlGrammar` equivalent). Unlike the SQLite base — which
+ * leans on type affinity — MySQL needs concrete column types (`VARCHAR(n)`, `BIGINT`, `TINYINT(1)`,
+ * `DATETIME`, …), `AUTO_INCREMENT`, backtick-quoted identifiers, and an `ENGINE`/charset suffix.
+ */
+export class MySqlSchemaGrammar extends SchemaGrammar {
+  /** Wrap an identifier in backticks, escaping any embedded backtick. */
+  override wrap(identifier: string): string {
+    return `\`${identifier.replaceAll('`', '``')}\``
+  }
+
+  /** Map a logical {@link ColumnType} (with its parameters) to a concrete MySQL column type. */
+  columnType(column: ColumnDefinition): string {
+    const { length, precision, scale } = column.parameters
+    let type: string
+    switch (column.type) {
+      case 'increments':
+      case 'bigInteger': {
+        type = 'BIGINT'
+        break
+      }
+      case 'integer': {
+        type = 'INT'
+        break
+      }
+      case 'boolean': {
+        type = 'TINYINT(1)'
+        break
+      }
+      case 'string': {
+        type = `VARCHAR(${String(length ?? 255)})`
+        break
+      }
+      case 'text': {
+        type = 'TEXT'
+        break
+      }
+      case 'uuid': {
+        type = 'CHAR(36)'
+        break
+      }
+      case 'json': {
+        type = 'JSON'
+        break
+      }
+      case 'date': {
+        type = 'DATE'
+        break
+      }
+      case 'dateTime': {
+        type = 'DATETIME'
+        break
+      }
+      case 'timestamp': {
+        type = 'TIMESTAMP'
+        break
+      }
+      case 'float': {
+        type = 'DOUBLE'
+        break
+      }
+      case 'decimal': {
+        type = `DECIMAL(${String(precision ?? 8)}, ${String(scale ?? 2)})`
+        break
+      }
+    }
+    const numeric =
+      column.type === 'integer' || column.type === 'bigInteger' || column.type === 'increments'
+    if (column.isUnsigned && numeric) type += ' UNSIGNED'
+    return type
+  }
+
+  /** Compile a single column into its MySQL DDL fragment (concrete type, AUTO_INCREMENT, etc.). */
+  override compileColumn(column: ColumnDefinition): string {
+    const parts = [
+      `${this.wrap(column.name)} ${this.columnType(column)}`,
+      column.isNullable ? 'NULL' : 'NOT NULL',
+    ]
+
+    if (column.defaultValue !== undefined) {
+      parts.push(`DEFAULT ${this.formatDefault(column.defaultValue)}`)
+    }
+
+    if (column.isAutoIncrement) parts.push('AUTO_INCREMENT')
+    if (column.isPrimary) parts.push('PRIMARY KEY')
+    if (column.isUnique && !column.isPrimary) parts.push('UNIQUE')
+
+    return parts.join(' ')
+  }
+
+  /** Compile a `CREATE TABLE`, appending the InnoDB engine + utf8mb4 charset like Laravel. */
+  override compileCreate(table: string, blueprint: Blueprint): string {
+    return `${super.compileCreate(table, blueprint)} ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`
+  }
+}
+
+/** Schema-grammar factories keyed by driver dialect; the base SQLite grammar is the fallback. */
+const schemaGrammars: Record<string, () => SchemaGrammar> = {
+  sqlite: () => new SchemaGrammar(),
+  mysql: () => new MySqlSchemaGrammar(),
+  mariadb: () => new MySqlSchemaGrammar(),
+}
+
+/**
  * `Schema` — the high-level schema facade (the `Illuminate\Support\Facades\Schema` equivalent).
- * Builds blueprints, compiles them via a {@link SchemaGrammar}, and runs the DDL through a
- * {@link Connection}.
+ * Builds blueprints, compiles them via the {@link SchemaGrammar} matching the connection's dialect,
+ * and runs the DDL through a {@link Connection}.
  */
 export class Schema {
   private readonly grammar: SchemaGrammar
+  private readonly dialect: string
 
   constructor(private readonly connection: Connection) {
-    this.grammar = new SchemaGrammar()
+    this.dialect = connection.dialect
+    this.grammar = (schemaGrammars[this.dialect] ?? (() => new SchemaGrammar()))()
   }
 
   /** Create a new table from a blueprint callback (the `Schema::create` equivalent). */
@@ -411,6 +517,13 @@ export class Schema {
 
   /** Whether a table exists (the `Schema::hasTable` equivalent). */
   async hasTable(table: string): Promise<boolean> {
+    if (this.isMysql()) {
+      const rows = await this.connection.select(
+        `select table_name from information_schema.tables where table_schema = database() and table_name = ?`,
+        [table],
+      )
+      return rows.length > 0
+    }
     const rows = await this.connection.select(
       `select "name" from "sqlite_master" where "type" = ? and "name" = ?`,
       ['table', table],
@@ -420,7 +533,19 @@ export class Schema {
 
   /** Whether a column exists on a table (the `Schema::hasColumn` equivalent). */
   async hasColumn(table: string, column: string): Promise<boolean> {
+    if (this.isMysql()) {
+      const rows = await this.connection.select(
+        `select column_name from information_schema.columns where table_schema = database() and table_name = ? and column_name = ?`,
+        [table, column],
+      )
+      return rows.length > 0
+    }
     const rows = await this.connection.select(`PRAGMA table_info(${this.grammar.wrap(table)})`)
     return rows.some((row) => row['name'] === column)
+  }
+
+  /** Whether the bound connection speaks the MySQL/MariaDB dialect. */
+  private isMysql(): boolean {
+    return this.dialect === 'mysql' || this.dialect === 'mariadb'
   }
 }

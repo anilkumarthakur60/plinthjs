@@ -20,7 +20,7 @@ export function sqliteConnection(options: SqliteDriverOptions = {}): Connection 
 export { Connection, type ConnectionOptions, causedByConcurrencyError } from './connection'
 export type { Binding, Driver, Row, StatementResult } from './driver'
 export { Expression, isExpression, raw } from './expression'
-export { type CompiledQuery, Grammar } from './grammar'
+export { type CompiledQuery, Grammar, MySqlGrammar } from './grammar'
 export {
   type ConnectionConfig,
   type ConnectionFactory,
@@ -57,6 +57,7 @@ export {
   type ForeignAction,
   ForeignKeyBuilder,
   type ForeignKeyDefinition,
+  MySqlSchemaGrammar,
   Schema,
   SchemaGrammar,
 } from './schema'

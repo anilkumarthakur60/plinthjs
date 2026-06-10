@@ -67,11 +67,41 @@ PORT=3000
 # Application.
 APP_NAME={{name}}
 APP_ENV=local
+APP_DEBUG=true
 APP_KEY=change-me-to-a-random-secret
+APP_URL=http://localhost:3000
 
-# Database (SQLite via node:sqlite — zero native deps).
+APP_LOCALE=en
+APP_FALLBACK_LOCALE=en
+
+LOG_CHANNEL=stack
+LOG_LEVEL=debug
+
+# Database.
+# The default is SQLite (zero-config, via node:sqlite). To use MySQL, set
+# DB_CONNECTION=mysql and fill in the connection details below (the app ships a
+# mysql2-backed driver), then run: npx tsx artisan migrate
 DB_CONNECTION=sqlite
 DB_DATABASE=storage/database.sqlite
+
+# MySQL / MariaDB (used when DB_CONNECTION=mysql or mariadb).
+DB_HOST=127.0.0.1
+DB_PORT=3306
+DB_USERNAME=root
+DB_PASSWORD=
+
+# Sessions.
+SESSION_DRIVER=file
+SESSION_LIFETIME=120
+
+# Cache & queue.
+CACHE_STORE=file
+QUEUE_CONNECTION=sync
+
+# Mail.
+MAIL_MAILER=log
+MAIL_FROM_ADDRESS="hello@example.com"
+MAIL_FROM_NAME="{{name}}"
 `
 
 const tsconfigJson = `{
@@ -121,14 +151,35 @@ const bootstrapApp = `/**
 import { Application } from '@mason/core'
 
 import appConfig from '../config/app.js'
+import authConfig from '../config/auth.js'
+import cacheConfig from '../config/cache.js'
 import databaseConfig from '../config/database.js'
+import filesystemsConfig from '../config/filesystems.js'
+import hashingConfig from '../config/hashing.js'
+import loggingConfig from '../config/logging.js'
+import mailConfig from '../config/mail.js'
+import queueConfig from '../config/queue.js'
+import servicesConfig from '../config/services.js'
+import sessionConfig from '../config/session.js'
 import { providers } from './providers.js'
 
 /** Build a fully-booted {@link Application}. */
 export async function createApplication(): Promise<Application> {
   const app = new Application({
     basePath: process.cwd(),
-    config: { app: appConfig, database: databaseConfig },
+    config: {
+      app: appConfig,
+      auth: authConfig,
+      cache: cacheConfig,
+      database: databaseConfig,
+      filesystems: filesystemsConfig,
+      hashing: hashingConfig,
+      logging: loggingConfig,
+      mail: mailConfig,
+      queue: queueConfig,
+      services: servicesConfig,
+      session: sessionConfig,
+    },
   })
 
   await app.bootstrapWith(providers)
@@ -148,6 +199,19 @@ import type { ServiceProviderClass } from '@mason/core'
 export const providers: ServiceProviderClass[] = [AppServiceProvider]
 `
 
+const bootstrapProvidersMason = `/**
+ * The application's service providers — the bootstrap/providers.php equivalent. Add your providers
+ * here; createApplication() registers (then boots) them in order. The AuthServiceProvider binds the
+ * password hasher, session manager, and database-backed user provider that power authentication.
+ */
+import { AppServiceProvider } from '../app/Providers/AppServiceProvider.js'
+import { AuthServiceProvider } from '../app/Providers/AuthServiceProvider.js'
+
+import type { ServiceProviderClass } from '@mason/core'
+
+export const providers: ServiceProviderClass[] = [AppServiceProvider, AuthServiceProvider]
+`
+
 const configApp = `/**
  * Application configuration — the config/app.php equivalent. Read via the container's Config, e.g.
  * \`app.config.get('app.name')\`.
@@ -157,24 +221,337 @@ import { env } from '@mason/core'
 export default {
   name: env('APP_NAME', '{{name}}'),
   env: env('APP_ENV', 'production'),
+  debug: env('APP_DEBUG', false),
+  url: env('APP_URL', 'http://localhost'),
+  timezone: 'UTC',
+  locale: env('APP_LOCALE', 'en'),
+  fallbackLocale: env('APP_FALLBACK_LOCALE', 'en'),
   key: env('APP_KEY', ''),
 }
 `
 
 const configDatabase = `/**
- * Database configuration — the config/database.php equivalent. The default connection is SQLite via
- * Node's built-in node:sqlite (zero native dependencies).
+ * Database configuration — the config/database.php equivalent.
+ *
+ * The default connection is SQLite via Node's built-in node:sqlite (zero native dependencies), so a
+ * freshly scaffolded app runs with no setup. A full MySQL/MariaDB connection is configured and ready:
+ * set DB_CONNECTION=mysql in your .env and the app's mysql2-backed driver
+ * (src/app/Database/MySqlDriver.ts) takes over — migrations and queries use the MySQL SQL grammar.
  */
 import { env } from '@mason/core'
 
 export default {
   default: env('DB_CONNECTION', 'sqlite'),
+
   connections: {
     sqlite: {
       driver: 'sqlite',
       database: env('DB_DATABASE', 'storage/database.sqlite'),
+      foreignKeyConstraints: env('DB_FOREIGN_KEYS', true),
+    },
+
+    mysql: {
+      driver: 'mysql',
+      host: env('DB_HOST', '127.0.0.1'),
+      port: env('DB_PORT', 3306),
+      database: env('DB_DATABASE', '{{name}}'),
+      username: env('DB_USERNAME', 'root'),
+      password: env('DB_PASSWORD', ''),
+      charset: 'utf8mb4',
+      collation: 'utf8mb4_unicode_ci',
+    },
+
+    mariadb: {
+      driver: 'mariadb',
+      host: env('DB_HOST', '127.0.0.1'),
+      port: env('DB_PORT', 3306),
+      database: env('DB_DATABASE', '{{name}}'),
+      username: env('DB_USERNAME', 'root'),
+      password: env('DB_PASSWORD', ''),
+      charset: 'utf8mb4',
+      collation: 'utf8mb4_unicode_ci',
+    },
+
+    pgsql: {
+      driver: 'pgsql',
+      host: env('DB_HOST', '127.0.0.1'),
+      port: env('DB_PORT', 5432),
+      database: env('DB_DATABASE', '{{name}}'),
+      username: env('DB_USERNAME', 'root'),
+      password: env('DB_PASSWORD', ''),
+      charset: 'utf8',
+      schema: 'public',
     },
   },
+
+  migrations: 'migrations',
+}
+`
+
+const configAuth = `/**
+ * Authentication configuration — the config/auth.php equivalent. Defines the default guard, the
+ * guards (session for web, token for API), the user provider (database-backed), and password-reset
+ * settings.
+ */
+export default {
+  defaults: {
+    guard: 'web',
+    passwords: 'users',
+  },
+
+  guards: {
+    web: { driver: 'session', provider: 'users' },
+    api: { driver: 'token', provider: 'users' },
+  },
+
+  providers: {
+    users: { driver: 'database', table: 'users' },
+  },
+
+  passwords: {
+    users: {
+      provider: 'users',
+      table: 'password_reset_tokens',
+      expire: 60,
+      throttle: 60,
+    },
+  },
+
+  passwordTimeout: 10800,
+}
+`
+
+const configCache = `/**
+ * Cache configuration — the config/cache.php equivalent.
+ */
+import { env } from '@mason/core'
+
+export default {
+  default: env('CACHE_STORE', 'file'),
+
+  stores: {
+    array: { driver: 'array', serialize: false },
+    file: { driver: 'file', path: 'storage/framework/cache/data' },
+    database: { driver: 'database', table: 'cache', connection: null },
+  },
+
+  prefix: env('CACHE_PREFIX', 'mason_cache_'),
+}
+`
+
+const configFilesystems = `/**
+ * Filesystem configuration — the config/filesystems.php equivalent.
+ */
+import { env } from '@mason/core'
+
+export default {
+  default: env('FILESYSTEM_DISK', 'local'),
+
+  disks: {
+    local: {
+      driver: 'local',
+      root: 'storage/app/private',
+      serve: true,
+      throw: false,
+    },
+    public: {
+      driver: 'local',
+      root: 'storage/app/public',
+      url: env('APP_URL', 'http://localhost') + '/storage',
+      visibility: 'public',
+      throw: false,
+    },
+  },
+
+  links: {
+    'public/storage': 'storage/app/public',
+  },
+}
+`
+
+const configLogging = `/**
+ * Logging configuration — the config/logging.php equivalent.
+ */
+import { env } from '@mason/core'
+
+export default {
+  default: env('LOG_CHANNEL', 'stack'),
+
+  channels: {
+    stack: { driver: 'stack', channels: ['single'], ignoreExceptions: false },
+    single: { driver: 'single', path: 'storage/logs/mason.log', level: env('LOG_LEVEL', 'debug') },
+    daily: {
+      driver: 'daily',
+      path: 'storage/logs/mason.log',
+      level: env('LOG_LEVEL', 'debug'),
+      days: 14,
+    },
+    stderr: { driver: 'stderr', level: env('LOG_LEVEL', 'debug') },
+  },
+}
+`
+
+const configMail = `/**
+ * Mail configuration — the config/mail.php equivalent.
+ */
+import { env } from '@mason/core'
+
+export default {
+  default: env('MAIL_MAILER', 'log'),
+
+  mailers: {
+    smtp: {
+      transport: 'smtp',
+      host: env('MAIL_HOST', '127.0.0.1'),
+      port: env('MAIL_PORT', 587),
+      encryption: env('MAIL_ENCRYPTION', 'tls'),
+      username: env('MAIL_USERNAME', null),
+      password: env('MAIL_PASSWORD', null),
+    },
+    log: { transport: 'log', channel: env('MAIL_LOG_CHANNEL', null) },
+    array: { transport: 'array' },
+  },
+
+  from: {
+    address: env('MAIL_FROM_ADDRESS', 'hello@example.com'),
+    name: env('MAIL_FROM_NAME', '{{name}}'),
+  },
+}
+`
+
+const configQueue = `/**
+ * Queue configuration — the config/queue.php equivalent.
+ */
+import { env } from '@mason/core'
+
+export default {
+  default: env('QUEUE_CONNECTION', 'sync'),
+
+  connections: {
+    sync: { driver: 'sync' },
+    database: {
+      driver: 'database',
+      connection: null,
+      table: 'jobs',
+      queue: 'default',
+      retryAfter: 90,
+    },
+  },
+
+  failed: { driver: 'database', database: null, table: 'failed_jobs' },
+}
+`
+
+const configServices = `/**
+ * Third-party service credentials — the config/services.php equivalent. Add entries as you wire up
+ * external services, e.g.:
+ *
+ *   import { env } from '@mason/core'
+ *   export default {
+ *     mailgun: { domain: env('MAILGUN_DOMAIN', null), secret: env('MAILGUN_SECRET', null) },
+ *   }
+ */
+export default {}
+`
+
+const configSession = `/**
+ * Session configuration — the config/session.php equivalent.
+ */
+import { env } from '@mason/core'
+
+export default {
+  driver: env('SESSION_DRIVER', 'file'),
+  lifetime: env('SESSION_LIFETIME', 120),
+  expireOnClose: false,
+  encrypt: false,
+  files: 'storage/framework/sessions',
+  connection: env('SESSION_CONNECTION', null),
+  table: 'sessions',
+  cookie: env('SESSION_COOKIE', 'mason_session'),
+  path: '/',
+  domain: env('SESSION_DOMAIN', null),
+  secure: env('SESSION_SECURE_COOKIE', false),
+  httpOnly: true,
+  sameSite: 'lax',
+}
+`
+
+const configHashing = `/**
+ * Hashing configuration — the config/hashing.php equivalent. Mason hashes passwords with scrypt (a
+ * memory-hard KDF built into node:crypto), the dependency-free stand-in for bcrypt/argon2.
+ */
+export default {
+  driver: 'scrypt',
+  scrypt: {
+    cost: 16384,
+    blockSize: 8,
+    parallelism: 1,
+  },
+}
+`
+
+// ── src/app/Database (MySQL driver — used when DB_CONNECTION=mysql) ──────────────
+
+const mysqlDriver = `/**
+ * A MySQL/MariaDB {@link Driver} for @mason/database, backed by the \`mysql2\` client. The framework
+ * stays dependency-free, so the actual database client lives here in the application; @mason/database
+ * supplies the MySQL SQL grammar. Only loaded when DB_CONNECTION=mysql (or mariadb) — SQLite apps
+ * never touch \`mysql2\`.
+ *
+ * Install the client (already in package.json): \`npm install mysql2\`.
+ */
+import { createRequire } from 'node:module'
+
+import type { Binding, Driver, Row, StatementResult } from '@mason/database'
+
+const requireModule = createRequire(import.meta.url)
+
+/** Connection settings for {@link MySqlDriver}. */
+export interface MySqlConfig {
+  host: string
+  port: number
+  user: string
+  password: string
+  database: string
+}
+
+/** The slice of the \`mysql2/promise\` pool API this driver uses. */
+interface MySqlPool {
+  query(sql: string, values: readonly unknown[]): Promise<[unknown, unknown]>
+  end(): Promise<void>
+}
+
+/** The MySQL result-set header returned for writes (INSERT/UPDATE/DELETE/DDL). */
+interface MySqlResultHeader {
+  affectedRows?: number
+  insertId?: number
+}
+
+export class MySqlDriver implements Driver {
+  readonly dialect = 'mysql'
+  private readonly pool: MySqlPool
+
+  constructor(config: MySqlConfig) {
+    const mysql = requireModule('mysql2/promise') as {
+      createPool(options: MySqlConfig & { waitForConnections: boolean; connectionLimit: number }): MySqlPool
+    }
+    this.pool = mysql.createPool({ ...config, waitForConnections: true, connectionLimit: 10 })
+  }
+
+  async select(sql: string, bindings: readonly Binding[]): Promise<Row[]> {
+    const [rows] = await this.pool.query(sql, bindings)
+    return rows as Row[]
+  }
+
+  async statement(sql: string, bindings: readonly Binding[]): Promise<StatementResult> {
+    const [result] = await this.pool.query(sql, bindings)
+    const header = result as MySqlResultHeader
+    return { changes: header.affectedRows ?? 0, lastInsertId: header.insertId ?? 0 }
+  }
+
+  async close(): Promise<void> {
+    await this.pool.end()
+  }
 }
 `
 
@@ -216,31 +593,53 @@ export function users(db: Connection): QueryBuilder {
 
 const appServiceProvider = `/**
  * The application's primary service provider — the app/Providers/AppServiceProvider equivalent.
- * Binds the default database connection (SQLite) as a container singleton so controllers, commands,
- * and seeders can resolve it via \`app.make(DB)\`.
+ * Binds the database {@link Connection} as a container singleton so controllers, commands, and
+ * seeders can resolve it via \`app.make(DB)\`. The connection is built from config/database.ts: the
+ * default is SQLite (zero-config), and setting DB_CONNECTION=mysql swaps in the mysql2-backed driver.
  */
 import { ServiceProvider } from '@mason/core'
-import { sqliteConnection } from '@mason/database'
+import { Connection, sqliteConnection } from '@mason/database'
 
 import { mkdirSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 
-import type { Connection } from '@mason/database'
+import { MySqlDriver } from '../Database/MySqlDriver.js'
 
-/** The container token the default database {@link Connection} is bound under. */
+/** The container token the database {@link Connection} is bound under. */
 export const DB = Symbol.for('app.db')
 
 export class AppServiceProvider extends ServiceProvider {
   override register(): void {
-    this.app.singleton(DB, (): Connection => {
-      const configured = this.app.config.get<string>(
-        'database.connections.sqlite.database',
-        'storage/database.sqlite',
+    this.app.singleton(DB, (): Connection => this.makeConnection())
+  }
+
+  /** Build the {@link Connection} for the default-configured driver (sqlite or mysql/mariadb). */
+  private makeConnection(): Connection {
+    const config = this.app.config
+    const name = config.get<string>('database.default', 'sqlite')
+    const connections = config.get<Record<string, Record<string, unknown>>>(
+      'database.connections',
+      {},
+    )
+    const connection = connections[name] ?? {}
+    const driver = String(connection['driver'] ?? 'sqlite')
+
+    if (driver === 'mysql' || driver === 'mariadb') {
+      return new Connection(
+        new MySqlDriver({
+          host: String(connection['host'] ?? '127.0.0.1'),
+          port: Number(connection['port'] ?? 3306),
+          user: String(connection['username'] ?? 'root'),
+          password: String(connection['password'] ?? ''),
+          database: String(connection['database'] ?? ''),
+        }),
       )
-      const file = resolve(configured)
-      mkdirSync(dirname(file), { recursive: true })
-      return sqliteConnection({ filename: file })
-    })
+    }
+
+    // SQLite (the zero-config default) — ensure the parent directory exists, then open the file.
+    const file = resolve(String(connection['database'] ?? 'storage/database.sqlite'))
+    mkdirSync(dirname(file), { recursive: true })
+    return sqliteConnection({ filename: file })
   }
 
   override boot(): void {
@@ -264,7 +663,9 @@ export default class extends Migration {
       table.id()
       table.string('name')
       table.string('email').unique()
+      table.timestamp('email_verified_at').nullable()
       table.string('password')
+      table.string('remember_token', 100).nullable()
       table.timestamps()
     })
   }
@@ -538,90 +939,879 @@ bootstrap().catch((error: unknown) => {
 // ── MASON frontend (server-rendered .mason views) ───────────────────────────────
 
 const routesWebMason = `/**
- * Web routes — the routes/web.ts equivalent (Laravel's routes/web.php).
+ * Web routes — the routes/web.ts equivalent (Laravel's routes/web.php). The landing page is public;
+ * the dashboard requires authentication; the login/register pages are for guests only. Auth state is
+ * shared with every request by the ShareCurrentUser global middleware (see public/index.ts).
  */
+import { AuthenticatedSessionController } from '../app/Http/Controllers/Auth/AuthenticatedSessionController.js'
+import { RegisteredUserController } from '../app/Http/Controllers/Auth/RegisteredUserController.js'
+import { DashboardController } from '../app/Http/Controllers/DashboardController.js'
 import { HomeController } from '../app/Http/Controllers/HomeController.js'
+import { authenticate } from '../app/Http/Middleware/Authenticate.js'
+import { guest } from '../app/Http/Middleware/RedirectIfAuthenticated.js'
 
 import type { Router } from '@mason/http'
 
 export function registerWebRoutes(router: Router): void {
   router.get('/', [HomeController, 'index']).name('home')
+
+  router.get('/dashboard', [DashboardController, 'index']).middleware(authenticate()).name('dashboard')
+
+  // Guest-only authentication pages (the Laravel Breeze routes).
+  router.get('/register', [RegisteredUserController, 'create']).middleware(guest()).name('register')
+  router.post('/register', [RegisteredUserController, 'store']).middleware(guest())
+  router.get('/login', [AuthenticatedSessionController, 'create']).middleware(guest()).name('login')
+  router.post('/login', [AuthenticatedSessionController, 'store']).middleware(guest())
+
+  router.post('/logout', [AuthenticatedSessionController, 'destroy']).middleware(authenticate()).name('logout')
 }
 `
 
 const homeControllerMason = `/**
  * Serves the welcome page — the app/Http/Controllers/HomeController equivalent. Renders the
- * resources/views/welcome.mason template through @mason/view's ViewEngine.
+ * resources/views/welcome.mason template (which extends layouts/app) through the shared view helper,
+ * so the navigation reflects whether the visitor is signed in.
  */
 import { Response } from '@mason/http'
-import { ViewEngine } from '@mason/view'
-
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 
 import { Controller } from './Controller.js'
+import { view } from '../../Support/view.js'
 
 import type { Request } from '@mason/http'
 
-let engine: ViewEngine | undefined
-
-/** Lazily build a ViewEngine with the welcome template registered. */
-function views(): ViewEngine {
-  if (engine === undefined) {
-    engine = new ViewEngine()
-    const file = join(process.cwd(), 'resources', 'views', 'welcome.mason')
-    engine.register('welcome', readFileSync(file, 'utf8'))
-  }
-  return engine
-}
-
 export class HomeController extends Controller {
-  /** GET / — render the welcome view. */
-  index(_request: Request): Response {
-    return Response.html(views().render('welcome', { framework: 'Mason' }))
+  /** GET / — render the marketing landing page. */
+  index(request: Request): Response {
+    return Response.html(view(request, 'welcome'))
   }
 }
 `
 
-const welcomeMason = `<!doctype html>
+const welcomeMason = `@extends('layouts.app')
+
+@section('content')
+  <section class="hero">
+    <span class="eyebrow">Built on Mason — Laravel, for TypeScript</span>
+    <h1>Ship your idea on <span class="grad">{{ appName }}</span>.</h1>
+    <p class="lead">
+      A dependency-free TypeScript framework with batteries included: routing, an expressive query
+      builder, server-rendered views, and authentication — all wired up and ready to go.
+    </p>
+    <div class="cta">
+      @if (user)
+        <a class="btn btn-primary" href="/dashboard">Go to dashboard</a>
+      @else
+        <a class="btn btn-primary" href="/register">Get started</a>
+        <a class="btn btn-ghost" href="/login">Sign in</a>
+      @endif
+    </div>
+  </section>
+
+  <section class="features">
+    <article class="feature">
+      <div class="feature-icon">🔐</div>
+      <h3>Authentication, done</h3>
+      <p>Register, login, logout and a protected dashboard ship out of the box — sessions and scrypt password hashing included.</p>
+    </article>
+    <article class="feature">
+      <div class="feature-icon">🗄️</div>
+      <h3>Expressive data layer</h3>
+      <p>A fluent query builder over SQLite (via <code>node:sqlite</code>) with migrations, seeders, and factories. Zero native deps.</p>
+    </article>
+    <article class="feature">
+      <div class="feature-icon">⚡</div>
+      <h3>Artisan console</h3>
+      <p>Run <code>npx tsx artisan migrate</code>, scaffold commands, and automate tasks with a familiar console kernel.</p>
+    </article>
+  </section>
+@endsection
+`
+
+// ── MASON auth views (layout + login + register + dashboard) ────────────────────
+
+const layoutMason = `<!doctype html>
 <html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>{{name}}</title>
+    <title>{{ appName }}</title>
     <style>
+      :root {
+        --bg: #0b1120;
+        --panel: #111a2e;
+        --panel-2: #16213c;
+        --border: #243049;
+        --text: #e6ecf8;
+        --muted: #94a3b8;
+        --brand: #6366f1;
+        --brand-2: #8b5cf6;
+        --accent: #22d3ee;
+        --danger: #f87171;
+        --ok: #34d399;
+      }
+      * { box-sizing: border-box; }
       body {
-        font-family: system-ui, sans-serif;
-        display: grid;
-        place-items: center;
-        min-height: 100vh;
         margin: 0;
-        background: #0f172a;
-        color: #e2e8f0;
+        min-height: 100vh;
+        font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+        color: var(--text);
+        background:
+          radial-gradient(1100px 600px at 80% -10%, rgba(139, 92, 246, 0.18), transparent 60%),
+          radial-gradient(900px 500px at 0% 0%, rgba(34, 211, 238, 0.12), transparent 55%),
+          var(--bg);
+        display: flex;
+        flex-direction: column;
       }
-      .card {
-        text-align: center;
-        padding: 2rem 3rem;
+      a { color: inherit; text-decoration: none; }
+      .nav {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+        padding: 1.1rem clamp(1rem, 5vw, 3rem);
+        border-bottom: 1px solid var(--border);
+        backdrop-filter: blur(6px);
       }
-      h1 {
-        font-size: 2.5rem;
-        margin: 0 0 0.5rem;
+      .brand { display: flex; align-items: center; gap: 0.6rem; font-weight: 700; font-size: 1.15rem; }
+      .brand .dot {
+        width: 1.6rem; height: 1.6rem; border-radius: 0.5rem;
+        background: linear-gradient(135deg, var(--brand), var(--brand-2));
+        box-shadow: 0 6px 20px rgba(99, 102, 241, 0.45);
       }
-      code {
-        background: #1e293b;
-        padding: 0.15rem 0.4rem;
-        border-radius: 0.25rem;
+      .nav-links { display: flex; align-items: center; gap: 0.5rem; }
+      .btn {
+        display: inline-flex; align-items: center; justify-content: center;
+        padding: 0.6rem 1.1rem; border-radius: 0.7rem; font-weight: 600; font-size: 0.95rem;
+        border: 1px solid transparent; cursor: pointer; transition: transform 0.05s ease, background 0.2s ease;
       }
+      .btn:active { transform: translateY(1px); }
+      .btn-primary { background: linear-gradient(135deg, var(--brand), var(--brand-2)); color: white; }
+      .btn-primary:hover { filter: brightness(1.07); }
+      .btn-ghost { border-color: var(--border); color: var(--text); background: transparent; }
+      .btn-ghost:hover { background: var(--panel-2); }
+      .btn-block { width: 100%; }
+      .nav-links a.link { padding: 0.6rem 0.9rem; color: var(--muted); font-weight: 600; }
+      .nav-links a.link:hover { color: var(--text); }
+      .logout { display: inline; margin: 0; }
+      .main { flex: 1; padding: clamp(2rem, 6vw, 5rem) clamp(1rem, 5vw, 3rem); }
+      .flash {
+        max-width: 60rem; margin: 0 auto 1.5rem; padding: 0.85rem 1.1rem;
+        border-radius: 0.7rem; border: 1px solid rgba(52, 211, 153, 0.4);
+        background: rgba(52, 211, 153, 0.12); color: var(--ok); font-weight: 600;
+      }
+      .hero { max-width: 52rem; margin: 0 auto; text-align: center; }
+      .eyebrow {
+        display: inline-block; padding: 0.35rem 0.8rem; border-radius: 999px;
+        border: 1px solid var(--border); background: var(--panel); color: var(--muted);
+        font-size: 0.8rem; font-weight: 600; letter-spacing: 0.02em; margin-bottom: 1.4rem;
+      }
+      .hero h1 { font-size: clamp(2.2rem, 6vw, 3.6rem); line-height: 1.05; margin: 0 0 1rem; letter-spacing: -0.02em; }
+      .grad { background: linear-gradient(135deg, var(--accent), var(--brand-2)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+      .lead { font-size: 1.15rem; color: var(--muted); max-width: 38rem; margin: 0 auto 2rem; }
+      .cta { display: flex; gap: 0.8rem; justify-content: center; flex-wrap: wrap; }
+      .features { max-width: 62rem; margin: 4rem auto 0; display: grid; gap: 1.2rem; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); }
+      .feature { padding: 1.5rem; border-radius: 1rem; border: 1px solid var(--border); background: linear-gradient(180deg, var(--panel), var(--panel-2)); }
+      .feature-icon { font-size: 1.8rem; }
+      .feature h3 { margin: 0.8rem 0 0.4rem; font-size: 1.1rem; }
+      .feature p { margin: 0; color: var(--muted); font-size: 0.95rem; line-height: 1.5; }
+      .auth-wrap { max-width: 26rem; margin: 0 auto; }
+      .card { padding: 2rem; border-radius: 1rem; border: 1px solid var(--border); background: linear-gradient(180deg, var(--panel), var(--panel-2)); box-shadow: 0 30px 60px -30px rgba(0, 0, 0, 0.6); }
+      .card h1 { margin: 0 0 0.3rem; font-size: 1.6rem; }
+      .card .sub { margin: 0 0 1.5rem; color: var(--muted); }
+      .field { margin-bottom: 1.1rem; }
+      .field label { display: block; margin-bottom: 0.4rem; font-size: 0.9rem; font-weight: 600; color: var(--muted); }
+      .field input {
+        width: 100%; padding: 0.7rem 0.85rem; border-radius: 0.6rem;
+        border: 1px solid var(--border); background: #0c1426; color: var(--text); font-size: 0.95rem;
+      }
+      .field input:focus { outline: none; border-color: var(--brand); box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.25); }
+      .field .error { display: block; margin-top: 0.4rem; color: var(--danger); font-size: 0.85rem; }
+      .form-foot { margin-top: 1.4rem; text-align: center; color: var(--muted); font-size: 0.9rem; }
+      .form-foot a { color: var(--accent); font-weight: 600; }
+      .grid { display: grid; gap: 1.2rem; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); margin-top: 1.5rem; }
+      .stat { padding: 1.3rem; border-radius: 1rem; border: 1px solid var(--border); background: linear-gradient(180deg, var(--panel), var(--panel-2)); }
+      .stat .label { color: var(--muted); font-size: 0.85rem; }
+      .stat .value { font-size: 1.5rem; font-weight: 700; margin-top: 0.3rem; }
+      .page-head { max-width: 60rem; margin: 0 auto; }
+      .page-head h1 { margin: 0 0 0.3rem; font-size: 1.9rem; }
+      .page-head p { margin: 0; color: var(--muted); }
+      .dashboard { max-width: 60rem; margin: 0 auto; }
+      .footer { padding: 1.5rem; text-align: center; color: var(--muted); font-size: 0.85rem; border-top: 1px solid var(--border); }
+      code { background: #0c1426; padding: 0.12rem 0.4rem; border-radius: 0.3rem; font-size: 0.85em; }
     </style>
   </head>
   <body>
-    <div class="card">
-      <h1>{{name}}</h1>
-      <p>Your Mason application is up and running.</p>
-      <p>Powered by {{ framework }}. Edit <code>resources/views/welcome.mason</code> to change this page.</p>
-    </div>
+    <nav class="nav">
+      <a class="brand" href="/"><span class="dot"></span>{{ appName }}</a>
+      <div class="nav-links">
+        @if (user)
+          <a class="link" href="/dashboard">Dashboard</a>
+          <form class="logout" method="POST" action="/logout">
+            <input type="hidden" name="_token" value="{{ csrf }}" />
+            <button type="submit" class="btn btn-ghost">Log out</button>
+          </form>
+        @else
+          <a class="link" href="/login">Log in</a>
+          <a class="btn btn-primary" href="/register">Register</a>
+        @endif
+      </div>
+    </nav>
+    <main class="main">
+      @if (status)
+        <div class="flash">{{ status }}</div>
+      @endif
+      @yield('content')
+    </main>
+    <footer class="footer">Built with Mason — the dependency-free TypeScript framework.</footer>
   </body>
 </html>
+`
+
+const loginMason = `@extends('layouts.app')
+
+@section('content')
+  <div class="auth-wrap">
+    <div class="card">
+      <h1>Welcome back</h1>
+      <p class="sub">Sign in to your {{ appName }} account.</p>
+      <form method="POST" action="/login">
+        <input type="hidden" name="_token" value="{{ csrf }}" />
+        <div class="field">
+          <label for="email">Email</label>
+          <input id="email" type="email" name="email" value="{{ old('email') }}" autocomplete="email" autofocus />
+          @if (errors.email)
+            <span class="error">{{ errors.email }}</span>
+          @endif
+        </div>
+        <div class="field">
+          <label for="password">Password</label>
+          <input id="password" type="password" name="password" autocomplete="current-password" />
+          @if (errors.password)
+            <span class="error">{{ errors.password }}</span>
+          @endif
+        </div>
+        <button type="submit" class="btn btn-primary btn-block">Log in</button>
+      </form>
+      <p class="form-foot">New here? <a href="/register">Create an account</a></p>
+    </div>
+  </div>
+@endsection
+`
+
+const registerMason = `@extends('layouts.app')
+
+@section('content')
+  <div class="auth-wrap">
+    <div class="card">
+      <h1>Create your account</h1>
+      <p class="sub">Get started with {{ appName }} in seconds.</p>
+      <form method="POST" action="/register">
+        <input type="hidden" name="_token" value="{{ csrf }}" />
+        <div class="field">
+          <label for="name">Name</label>
+          <input id="name" type="text" name="name" value="{{ old('name') }}" autocomplete="name" autofocus />
+          @if (errors.name)
+            <span class="error">{{ errors.name }}</span>
+          @endif
+        </div>
+        <div class="field">
+          <label for="email">Email</label>
+          <input id="email" type="email" name="email" value="{{ old('email') }}" autocomplete="email" />
+          @if (errors.email)
+            <span class="error">{{ errors.email }}</span>
+          @endif
+        </div>
+        <div class="field">
+          <label for="password">Password</label>
+          <input id="password" type="password" name="password" autocomplete="new-password" />
+          @if (errors.password)
+            <span class="error">{{ errors.password }}</span>
+          @endif
+        </div>
+        <div class="field">
+          <label for="password_confirmation">Confirm password</label>
+          <input id="password_confirmation" type="password" name="password_confirmation" autocomplete="new-password" />
+        </div>
+        <button type="submit" class="btn btn-primary btn-block">Create account</button>
+      </form>
+      <p class="form-foot">Already registered? <a href="/login">Log in</a></p>
+    </div>
+  </div>
+@endsection
+`
+
+const dashboardMason = `@extends('layouts.app')
+
+@section('content')
+  <div class="dashboard">
+    <div class="page-head">
+      <h1>Welcome back, {{ user.name }} 👋</h1>
+      <p>You are signed in to your {{ appName }} dashboard.</p>
+    </div>
+    <div class="grid">
+      <div class="stat">
+        <div class="label">Signed in as</div>
+        <div class="value">{{ user.email }}</div>
+      </div>
+      <div class="stat">
+        <div class="label">Account ID</div>
+        <div class="value">#{{ user.id }}</div>
+      </div>
+      <div class="stat">
+        <div class="label">Member since</div>
+        <div class="value">{{ user.created_at }}</div>
+      </div>
+    </div>
+    <p style="margin-top:2rem;color:var(--muted)">
+      This protected page is rendered by <code>DashboardController</code> and guarded by the
+      <code>authenticate</code> middleware. Edit <code>resources/views/dashboard.mason</code> to build out your app.
+    </p>
+  </div>
+@endsection
+`
+
+// ── MASON auth wiring (providers, user provider, middleware, controllers, helpers) ──
+
+const authServiceProvider = `/**
+ * Wires authentication services into the container — the app/Providers/AuthServiceProvider equivalent.
+ * Binds the password hasher (scrypt), the session manager (file-backed sessions in
+ * storage/framework/sessions), and the database-backed user provider used by the auth guards.
+ */
+import { ServiceProvider } from '@mason/core'
+import { Hasher } from '@mason/encryption'
+import { FileSessionStore, SessionManager } from '@mason/session'
+
+import { resolve } from 'node:path'
+
+import { DatabaseUserProvider } from '../Auth/DatabaseUserProvider.js'
+import { DB } from './AppServiceProvider.js'
+
+import type { Connection } from '@mason/database'
+
+/** Container token for the password {@link Hasher}. */
+export const HASHER = Symbol.for('app.hasher')
+/** Container token for the {@link SessionManager}. */
+export const SESSION_MANAGER = Symbol.for('app.session.manager')
+/** Container token for the authentication user provider. */
+export const USER_PROVIDER = Symbol.for('app.auth.provider')
+
+export class AuthServiceProvider extends ServiceProvider {
+  override register(): void {
+    this.app.singleton(HASHER, () => new Hasher())
+
+    this.app.singleton(
+      SESSION_MANAGER,
+      () => new SessionManager(new FileSessionStore(resolve('storage/framework/sessions'))),
+    )
+
+    this.app.singleton(
+      USER_PROVIDER,
+      () => new DatabaseUserProvider(this.app.make<Connection>(DB), this.app.make<Hasher>(HASHER)),
+    )
+  }
+}
+`
+
+const databaseUserProvider = `/**
+ * A database-backed {@link UserProvider} — the Laravel EloquentUserProvider equivalent for Mason's
+ * query builder. Resolves users from the \`users\` table and verifies passwords through the scrypt
+ * {@link Hasher}, returning the framework's {@link GenericUser} so the auth guards can consume them.
+ */
+import { GenericUser } from '@mason/auth'
+
+import { timingSafeEqual } from 'node:crypto'
+
+import type { Authenticatable, Credentials, UserProvider } from '@mason/auth'
+import type { Connection } from '@mason/database'
+import type { Hasher } from '@mason/encryption'
+
+export class DatabaseUserProvider implements UserProvider {
+  constructor(
+    private readonly db: Connection,
+    private readonly hasher: Hasher,
+  ) {}
+
+  async retrieveById(identifier: string | number): Promise<Authenticatable | null> {
+    const row = await this.db.table('users').where('id', identifier).first()
+    return row === null ? null : new GenericUser(row)
+  }
+
+  async retrieveByToken(
+    identifier: string | number,
+    token: string,
+  ): Promise<Authenticatable | null> {
+    const row = await this.db.table('users').where('id', identifier).first()
+    if (row === null) return null
+    const user = new GenericUser(row)
+    const stored = user.getRememberToken()
+    if (stored === null || stored.length === 0) return null
+    return safeEqual(stored, token) ? user : null
+  }
+
+  async updateRememberToken(user: Authenticatable, token: string): Promise<void> {
+    await this.db.table('users').where('id', user.getAuthIdentifier()).update({ remember_token: token })
+  }
+
+  async retrieveByCredentials(credentials: Credentials): Promise<Authenticatable | null> {
+    const email = credentials['email']
+    if (typeof email !== 'string') return null
+    const row = await this.db.table('users').where('email', email).first()
+    return row === null ? null : new GenericUser(row)
+  }
+
+  validateCredentials(user: Authenticatable, credentials: Credentials): Promise<boolean> {
+    const password = credentials['password']
+    if (typeof password !== 'string') return Promise.resolve(false)
+    return Promise.resolve(this.hasher.check(password, user.getAuthPassword()))
+  }
+}
+
+/** Constant-time comparison of two remember-me tokens. */
+function safeEqual(a: string, b: string): boolean {
+  const bufferA = Buffer.from(a)
+  const bufferB = Buffer.from(b)
+  if (bufferA.length !== bufferB.length) return false
+  return timingSafeEqual(bufferA, bufferB)
+}
+`
+
+const supportAuth = `/**
+ * Authentication helpers shared across the app. The current user is resolved once per request by the
+ * ShareCurrentUser middleware and attached to the request; {@link currentUser} reads it back.
+ */
+import type { Request } from '@mason/http'
+
+/** Request-attribute key holding the signed-in user (or absent for a guest). */
+export const AUTH_USER = 'mason.auth.user'
+
+/** A plain, view-safe representation of the signed-in user (no password hash). */
+export interface AuthUser {
+  id: number
+  name: string
+  email: string
+  email_verified_at: string | null
+  created_at: string | null
+  updated_at: string | null
+}
+
+/** The signed-in user for this request, or \`null\` when the visitor is a guest. */
+export function currentUser(request: Request): AuthUser | null {
+  return request.attribute<AuthUser>(AUTH_USER) ?? null
+}
+`
+
+const supportContainer = `/**
+ * A tiny application accessor — the Laravel \`app()\` helper equivalent. The HTTP entry point sets the
+ * booted application once; controllers and other request-time code resolve services from it.
+ */
+import type { Application } from '@mason/core'
+
+let instance: Application | null = null
+
+/** Record the booted application (called once from the HTTP entry point). */
+export function setApplication(application: Application): void {
+  instance = application
+}
+
+/** The booted application. Throws if accessed before {@link setApplication} has run. */
+export function app(): Application {
+  if (instance === null) {
+    throw new Error('The application has not been bootstrapped yet.')
+  }
+  return instance
+}
+`
+
+const supportView = `/**
+ * The view helper — the Laravel \`view()\` helper equivalent. Builds a {@link ViewEngine} from every
+ * \`.mason\` template under resources/views (dotted view names, e.g. \`auth/login.mason\` -> \`auth.login\`),
+ * shares the app name, and injects the per-request data every page needs: the CSRF token, the signed-in
+ * user, the flashed status message, validation errors, and an \`old()\` accessor for form repopulation.
+ */
+import { getSession } from '@mason/session'
+import { ViewEngine } from '@mason/view'
+
+import { readdirSync, readFileSync } from 'node:fs'
+import { join, relative, sep } from 'node:path'
+
+import { currentUser } from './auth.js'
+
+import type { Request } from '@mason/http'
+
+/** The app name baked in at scaffold time; shared with every view. */
+const APP_NAME = '{{name}}'
+
+let engine: ViewEngine | undefined
+
+/** The resources/views directory of the running app. */
+function viewsRoot(): string {
+  return join(process.cwd(), 'resources', 'views')
+}
+
+/** Turn an absolute template path into its dotted view name (\`auth/login.mason\` -> \`auth.login\`). */
+function viewName(file: string, root: string): string {
+  return relative(root, file).replace(/\\.mason$/, '').split(sep).join('.')
+}
+
+/** Every \`.mason\` file under \`dir\`, recursively. */
+function masonFilesIn(dir: string): string[] {
+  const found: string[] = []
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const full = join(dir, entry.name)
+    if (entry.isDirectory()) found.push(...masonFilesIn(full))
+    else if (entry.name.endsWith('.mason')) found.push(full)
+  }
+  return found
+}
+
+/** Build (once) the engine with every view registered under its dotted name. */
+function viewEngine(): ViewEngine {
+  if (engine === undefined) {
+    const root = viewsRoot()
+    const built = new ViewEngine()
+    built.share({ appName: APP_NAME })
+    for (const file of masonFilesIn(root)) {
+      built.register(viewName(file, root), readFileSync(file, 'utf8'))
+    }
+    engine = built
+  }
+  return engine
+}
+
+/** Render a view by dotted name, injecting the per-request data (csrf, user, errors, old, status). */
+export function view(
+  request: Request,
+  name: string,
+  data: Record<string, unknown> = {},
+): string {
+  const session = getSession(request)
+  const errors = session?.get<Record<string, string>>('errors') ?? {}
+  const old = (key: string, fallback = ''): unknown => {
+    const value = session?.getOldInput(key)
+    return value === null || value === undefined ? fallback : value
+  }
+  return viewEngine().render(name, {
+    csrf: session?.token() ?? '',
+    user: currentUser(request),
+    status: session?.get<string>('status') ?? null,
+    errors,
+    old,
+    ...data,
+  })
+}
+`
+
+const supportForms = `/**
+ * Form helpers — flash validation errors and old input back to the session so a redirect can
+ * repopulate the form (the Laravel \`back()->withErrors()->withInput()\` convention).
+ */
+import type { Request } from '@mason/http'
+import type { Session } from '@mason/session'
+import type { Validator } from '@mason/validation'
+
+/** Fields never flashed back to the browser. */
+const NEVER_FLASH = ['password', 'password_confirmation', '_token']
+
+/** Flash a validator's first error per field, plus the (sanitised) old input, onto the session. */
+export function flashErrors(session: Session, validator: Validator, request: Request): void {
+  const bag = validator.errors()
+  const flat: Record<string, string> = {}
+  for (const field of bag.keys()) flat[field] = bag.first(field)
+  session.flash('errors', flat)
+  session.flashInput(request.except(NEVER_FLASH))
+}
+
+/** Flash a single field error plus the given old input — for checks the validator cannot express. */
+export function flashError(
+  session: Session,
+  errors: Record<string, string>,
+  input: Record<string, unknown>,
+): void {
+  session.flash('errors', errors)
+  session.flashInput(input)
+}
+`
+
+const middlewareAuthenticate = `/**
+ * The \`authenticate\` route middleware — the Laravel \`auth\` middleware for web routes. Guests are
+ * redirected to the login page instead of receiving a 401. The current user is resolved upstream by
+ * the ShareCurrentUser global middleware.
+ */
+import { Response } from '@mason/http'
+
+import { currentUser } from '../../Support/auth.js'
+
+import type { Middleware } from '@mason/http'
+
+/** Require an authenticated user, redirecting guests to \`/login\`. */
+export function authenticate(): Middleware {
+  return async (request, next) => {
+    if (currentUser(request) === null) return Response.redirectTo('/login')
+    return next(request)
+  }
+}
+`
+
+const middlewareGuest = `/**
+ * The \`guest\` route middleware — the Laravel \`RedirectIfAuthenticated\` middleware. Already
+ * authenticated users are bounced from the login/register pages to their dashboard.
+ */
+import { Response } from '@mason/http'
+
+import { currentUser } from '../../Support/auth.js'
+
+import type { Middleware } from '@mason/http'
+
+/** Allow only guests, redirecting authenticated users to \`/dashboard\`. */
+export function guest(): Middleware {
+  return async (request, next) => {
+    if (currentUser(request) !== null) return Response.redirectTo('/dashboard')
+    return next(request)
+  }
+}
+`
+
+const middlewareShareCurrentUser = `/**
+ * The ShareCurrentUser global middleware — resolves the signed-in user once per request from the
+ * session id and attaches a view-safe copy to the request (read via \`currentUser()\`). Runs after the
+ * session middleware so every downstream layer (routes, controllers, views) sees the auth state.
+ */
+import { getSession } from '@mason/session'
+
+import { DB } from '../../Providers/AppServiceProvider.js'
+import { AUTH_USER } from '../../Support/auth.js'
+
+import type { AuthUser } from '../../Support/auth.js'
+import type { Application } from '@mason/core'
+import type { Connection } from '@mason/database'
+import type { Middleware } from '@mason/http'
+
+/** Build the middleware, closing over the booted application to resolve the database connection. */
+export function shareCurrentUser(application: Application): Middleware {
+  return async (request, next) => {
+    const session = getSession(request)
+    const id = session?.get<number | string>('auth.id') ?? null
+    if (id === null) return next(request)
+
+    const db = application.make<Connection>(DB)
+    const row = await db.table('users').where('id', id).first()
+    if (row === null) return next(request)
+
+    const user: AuthUser = {
+      id: Number(row['id']),
+      name: String(row['name'] ?? ''),
+      email: String(row['email'] ?? ''),
+      email_verified_at: (row['email_verified_at'] as string | null) ?? null,
+      created_at: (row['created_at'] as string | null) ?? null,
+      updated_at: (row['updated_at'] as string | null) ?? null,
+    }
+    return next(request.withAttribute(AUTH_USER, user))
+  }
+}
+`
+
+const dashboardController = `/**
+ * The dashboard — the protected landing area after sign-in. Guarded by the \`authenticate\` middleware,
+ * so \`currentUser()\` is always present here.
+ */
+import { Response } from '@mason/http'
+
+import { Controller } from './Controller.js'
+import { view } from '../../Support/view.js'
+
+import type { Request } from '@mason/http'
+
+export class DashboardController extends Controller {
+  /** GET /dashboard — render the authenticated dashboard. */
+  index(request: Request): Response {
+    return Response.html(view(request, 'dashboard'))
+  }
+}
+`
+
+const registeredUserController = `/**
+ * Registration — the Laravel Breeze \`RegisteredUserController\` equivalent. Shows the form and creates
+ * the user (hashing the password with scrypt), then signs them in and sends them to the dashboard.
+ */
+import { SessionGuard } from '@mason/auth'
+import { Response } from '@mason/http'
+import { getSession } from '@mason/session'
+import { Validator } from '@mason/validation'
+
+import { Controller } from '../Controller.js'
+import { DB } from '../../../Providers/AppServiceProvider.js'
+import { HASHER, SESSION_MANAGER, USER_PROVIDER } from '../../../Providers/AuthServiceProvider.js'
+import { app } from '../../../Support/container.js'
+import { flashError, flashErrors } from '../../../Support/forms.js'
+import { view } from '../../../Support/view.js'
+
+import type { UserProvider } from '@mason/auth'
+import type { Connection } from '@mason/database'
+import type { Hasher } from '@mason/encryption'
+import type { Request } from '@mason/http'
+import type { SessionManager } from '@mason/session'
+
+export class RegisteredUserController extends Controller {
+  /** GET /register — show the registration form. */
+  create(request: Request): Response {
+    return Response.html(view(request, 'auth.register'))
+  }
+
+  /** POST /register — validate, create the user, sign in, and redirect to the dashboard. */
+  async store(request: Request): Promise<Response> {
+    const session = getSession(request)
+    if (session === undefined) return Response.redirectTo('/register')
+
+    const validator = Validator.make(request.all(), {
+      name: 'required|string|max:255',
+      email: 'required|email|max:255',
+      password: 'required|string|min:8|confirmed',
+    })
+    if (validator.fails()) {
+      flashErrors(session, validator, request)
+      return Response.redirectTo('/register')
+    }
+
+    const name = request.string('name')
+    const email = request.string('email')
+    const password = request.string('password')
+
+    const db = app().make<Connection>(DB)
+    const taken = await db.table('users').where('email', email).exists()
+    if (taken) {
+      flashError(session, { email: 'That email address is already registered.' }, { name, email })
+      return Response.redirectTo('/register')
+    }
+
+    const hasher = app().make<Hasher>(HASHER)
+    const now = new Date().toISOString()
+    const id = Number(
+      await db.table('users').insertGetId({
+        name,
+        email,
+        email_verified_at: null,
+        password: hasher.make(password),
+        remember_token: null,
+        created_at: now,
+        updated_at: now,
+      }),
+    )
+
+    const guard = new SessionGuard(app().make<UserProvider>(USER_PROVIDER), session)
+    await guard.loginUsingId(id)
+    session.regenerate(app().make<SessionManager>(SESSION_MANAGER).newId())
+    session.flash('status', 'Welcome aboard! Your account is ready.')
+
+    return Response.redirectTo('/dashboard')
+  }
+}
+`
+
+const authenticatedSessionController = `/**
+ * Login + logout — the Laravel Breeze \`AuthenticatedSessionController\` equivalent. Uses the
+ * @mason/auth SessionGuard to attempt credentials, regenerates the session on login (thwarting
+ * fixation), and invalidates it on logout.
+ */
+import { SessionGuard } from '@mason/auth'
+import { Response } from '@mason/http'
+import { getSession } from '@mason/session'
+import { Validator } from '@mason/validation'
+
+import { Controller } from '../Controller.js'
+import { USER_PROVIDER, SESSION_MANAGER } from '../../../Providers/AuthServiceProvider.js'
+import { app } from '../../../Support/container.js'
+import { flashError, flashErrors } from '../../../Support/forms.js'
+import { view } from '../../../Support/view.js'
+
+import type { UserProvider } from '@mason/auth'
+import type { Request } from '@mason/http'
+import type { SessionManager } from '@mason/session'
+
+export class AuthenticatedSessionController extends Controller {
+  /** GET /login — show the login form. */
+  create(request: Request): Response {
+    return Response.html(view(request, 'auth.login'))
+  }
+
+  /** POST /login — validate, attempt the credentials, and redirect to the dashboard on success. */
+  async store(request: Request): Promise<Response> {
+    const session = getSession(request)
+    if (session === undefined) return Response.redirectTo('/login')
+
+    const validator = Validator.make(request.all(), {
+      email: 'required|email',
+      password: 'required|string',
+    })
+    if (validator.fails()) {
+      flashErrors(session, validator, request)
+      return Response.redirectTo('/login')
+    }
+
+    const email = request.string('email')
+    const password = request.string('password')
+
+    const guard = new SessionGuard(app().make<UserProvider>(USER_PROVIDER), session)
+    if (!(await guard.attempt({ email, password }))) {
+      flashError(session, { email: 'These credentials do not match our records.' }, { email })
+      return Response.redirectTo('/login')
+    }
+
+    session.regenerate(app().make<SessionManager>(SESSION_MANAGER).newId())
+    return Response.redirectTo('/dashboard')
+  }
+
+  /** POST /logout — log the user out and invalidate the session. */
+  destroy(request: Request): Response {
+    const session = getSession(request)
+    if (session !== undefined) {
+      new SessionGuard(app().make<UserProvider>(USER_PROVIDER), session).logout()
+      session.invalidate(app().make<SessionManager>(SESSION_MANAGER).newId())
+    }
+    return Response.redirectTo('/')
+  }
+}
+`
+
+const publicIndexMason = `/**
+ * The HTTP entry point — the public/index.php equivalent. Bootstraps the application, registers the
+ * global middleware (session, CSRF, and current-user sharing), builds the router from the web routes,
+ * and serves it over node:http.
+ */
+import { env } from '@mason/core'
+import { HttpKernel, Router, serve } from '@mason/http'
+import { startSession, verifyCsrfToken } from '@mason/session'
+
+import { createApplication } from '../src/bootstrap/app.js'
+import { shareCurrentUser } from '../src/app/Http/Middleware/ShareCurrentUser.js'
+import { SESSION_MANAGER } from '../src/app/Providers/AuthServiceProvider.js'
+import { setApplication } from '../src/app/Support/container.js'
+import { registerWebRoutes } from '../src/routes/web.js'
+
+import type { SessionManager } from '@mason/session'
+
+async function bootstrap(): Promise<void> {
+  const app = await createApplication()
+  setApplication(app)
+
+  const manager = app.make<SessionManager>(SESSION_MANAGER)
+
+  const router = new Router()
+  registerWebRoutes(router)
+
+  const kernel = new HttpKernel(router, {
+    container: app,
+    middleware: [startSession(manager), verifyCsrfToken({ cookie: false }), shareCurrentUser(app)],
+  })
+
+  const port = Number(env('PORT', '3000'))
+  await serve(kernel, port)
+  console.log(\`{{name}} is running at http://localhost:\${String(port)}\`)
+}
+
+bootstrap().catch((error: unknown) => {
+  console.error('Failed to start the application:', error)
+  process.exitCode = 1
+})
 `
 
 // ── SPA frontends (Vue / React via @mason/vite) ─────────────────────────────────
@@ -981,11 +2171,16 @@ const masonPackageJson = `{
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@mason/auth": "{{masonVersion}}",
     "@mason/console": "{{masonVersion}}",
     "@mason/core": "{{masonVersion}}",
     "@mason/database": "{{masonVersion}}",
+    "@mason/encryption": "{{masonVersion}}",
     "@mason/http": "{{masonVersion}}",
-    "@mason/view": "{{masonVersion}}"
+    "@mason/session": "{{masonVersion}}",
+    "@mason/validation": "{{masonVersion}}",
+    "@mason/view": "{{masonVersion}}",
+    "mysql2": "^3.11.0"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
@@ -1015,7 +2210,8 @@ const apiPackageJson = `{
     "@mason/core": "{{masonVersion}}",
     "@mason/database": "{{masonVersion}}",
     "@mason/http": "{{masonVersion}}",
-    "@mason/validation": "{{masonVersion}}"
+    "@mason/validation": "{{masonVersion}}",
+    "mysql2": "^3.11.0"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
@@ -1049,7 +2245,8 @@ const reactPackageJson = `{
     "@mason/http": "{{masonVersion}}",
     "@mason/vite": "{{masonVersion}}",
     "react": "^18.3.1",
-    "react-dom": "^18.3.1"
+    "react-dom": "^18.3.1",
+    "mysql2": "^3.11.0"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
@@ -1087,7 +2284,8 @@ const vuePackageJson = `{
     "@mason/database": "{{masonVersion}}",
     "@mason/http": "{{masonVersion}}",
     "@mason/vite": "{{masonVersion}}",
-    "vue": "^3.5.13"
+    "vue": "^3.5.13",
+    "mysql2": "^3.11.0"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
@@ -1273,11 +2471,20 @@ const sharedCore: readonly TemplateFile[] = [
   { path: 'artisan', contents: artisanBin },
   { path: 'src/console.ts', contents: consoleEntry },
   { path: 'src/bootstrap/app.ts', contents: bootstrapApp },
-  { path: 'src/bootstrap/providers.ts', contents: bootstrapProviders },
   { path: 'src/config/app.ts', contents: configApp },
+  { path: 'src/config/auth.ts', contents: configAuth },
+  { path: 'src/config/cache.ts', contents: configCache },
   { path: 'src/config/database.ts', contents: configDatabase },
+  { path: 'src/config/filesystems.ts', contents: configFilesystems },
+  { path: 'src/config/hashing.ts', contents: configHashing },
+  { path: 'src/config/logging.ts', contents: configLogging },
+  { path: 'src/config/mail.ts', contents: configMail },
+  { path: 'src/config/queue.ts', contents: configQueue },
+  { path: 'src/config/services.ts', contents: configServices },
+  { path: 'src/config/session.ts', contents: configSession },
   { path: 'src/app/Http/Controllers/Controller.ts', contents: baseController },
   { path: 'src/app/Models/User.ts', contents: userModel },
+  { path: 'src/app/Database/MySqlDriver.ts', contents: mysqlDriver },
   { path: 'src/app/Providers/AppServiceProvider.ts', contents: appServiceProvider },
   {
     path: 'src/database/migrations/0001_01_01_000000_create_users_table.ts',
@@ -1295,16 +2502,48 @@ const sharedCore: readonly TemplateFile[] = [
   { path: 'tests/Unit/ExampleTest.ts', contents: unitTest },
 ]
 
-/** The `mason` web stack: server-rendered `.mason` templates via the {@link ViewEngine}. */
+/**
+ * The `mason` web stack: server-rendered `.mason` templates via the {@link ViewEngine}, plus a
+ * beautiful landing page, full session authentication (register / login / logout), and a protected
+ * dashboard — the Laravel Breeze starter, baked in.
+ */
 const masonFiles: readonly TemplateFile[] = [
   ...sharedCore,
   { path: 'package.json', contents: masonPackageJson },
   { path: '.gitignore', contents: gitignoreServer },
   { path: 'README.md', contents: masonReadme },
-  { path: 'public/index.ts', contents: publicIndexWeb },
+  { path: 'src/bootstrap/providers.ts', contents: bootstrapProvidersMason },
+  { path: 'public/index.ts', contents: publicIndexMason },
   { path: 'src/routes/web.ts', contents: routesWebMason },
+  // Providers + auth wiring.
+  { path: 'src/app/Providers/AuthServiceProvider.ts', contents: authServiceProvider },
+  { path: 'src/app/Auth/DatabaseUserProvider.ts', contents: databaseUserProvider },
+  // Support helpers (app() accessor, view(), forms, current user).
+  { path: 'src/app/Support/auth.ts', contents: supportAuth },
+  { path: 'src/app/Support/container.ts', contents: supportContainer },
+  { path: 'src/app/Support/view.ts', contents: supportView },
+  { path: 'src/app/Support/forms.ts', contents: supportForms },
+  // Middleware.
+  { path: 'src/app/Http/Middleware/Authenticate.ts', contents: middlewareAuthenticate },
+  { path: 'src/app/Http/Middleware/RedirectIfAuthenticated.ts', contents: middlewareGuest },
+  { path: 'src/app/Http/Middleware/ShareCurrentUser.ts', contents: middlewareShareCurrentUser },
+  // Controllers.
   { path: 'src/app/Http/Controllers/HomeController.ts', contents: homeControllerMason },
+  { path: 'src/app/Http/Controllers/DashboardController.ts', contents: dashboardController },
+  {
+    path: 'src/app/Http/Controllers/Auth/RegisteredUserController.ts',
+    contents: registeredUserController,
+  },
+  {
+    path: 'src/app/Http/Controllers/Auth/AuthenticatedSessionController.ts',
+    contents: authenticatedSessionController,
+  },
+  // Views (layout + landing + auth + dashboard).
+  { path: 'resources/views/layouts/app.mason', contents: layoutMason },
   { path: 'resources/views/welcome.mason', contents: welcomeMason },
+  { path: 'resources/views/auth/login.mason', contents: loginMason },
+  { path: 'resources/views/auth/register.mason', contents: registerMason },
+  { path: 'resources/views/dashboard.mason', contents: dashboardMason },
 ]
 
 /** The React web stack: a Vite-bundled React SPA served through the `@mason/vite` glue. */
@@ -1313,6 +2552,7 @@ const reactFiles: readonly TemplateFile[] = [
   { path: 'package.json', contents: reactPackageJson },
   { path: '.gitignore', contents: gitignoreSpa },
   { path: 'README.md', contents: reactReadme },
+  { path: 'src/bootstrap/providers.ts', contents: bootstrapProviders },
   { path: 'public/index.ts', contents: publicIndexWeb },
   { path: 'src/routes/web.ts', contents: routesWebSpa },
   { path: 'src/app/Http/Controllers/HomeController.ts', contents: homeControllerReact },
@@ -1328,6 +2568,7 @@ const vueFiles: readonly TemplateFile[] = [
   { path: 'package.json', contents: vuePackageJson },
   { path: '.gitignore', contents: gitignoreSpa },
   { path: 'README.md', contents: vueReadme },
+  { path: 'src/bootstrap/providers.ts', contents: bootstrapProviders },
   { path: 'public/index.ts', contents: publicIndexWeb },
   { path: 'src/routes/web.ts', contents: routesWebSpa },
   { path: 'src/app/Http/Controllers/HomeController.ts', contents: homeControllerVue },
@@ -1345,6 +2586,7 @@ const apiFiles: readonly TemplateFile[] = [
   { path: 'package.json', contents: apiPackageJson },
   { path: '.gitignore', contents: gitignoreServer },
   { path: 'README.md', contents: apiReadme },
+  { path: 'src/bootstrap/providers.ts', contents: bootstrapProviders },
   { path: 'public/index.ts', contents: publicIndexApi },
   { path: 'src/routes/api.ts', contents: routesApi },
   { path: 'src/app/Http/Controllers/HealthController.ts', contents: healthController },

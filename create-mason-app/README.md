@@ -39,7 +39,7 @@ For the **web** stack you also pick a frontend (or pass a flag):
 
 | Frontend  | Flag      | Includes                                                                           |
 | --------- | --------- | ---------------------------------------------------------------------------------- |
-| **mason** | `--mason` | Server-rendered `.mason` templates via `@mason/view` + session (the default)       |
+| **mason** | `--mason` | Server-rendered `.mason` views + **a full auth starter** (the default; see below)  |
 | **vue**   | `--vue`   | A Vite-bundled Vue SPA wired through `@mason/vite` (+ a `/api/message` endpoint)   |
 | **react** | `--react` | A Vite-bundled React SPA wired through `@mason/vite` (+ a `/api/message` endpoint) |
 
@@ -47,6 +47,24 @@ The Vue/React stacks serve an HTML shell carrying the `@mason/vite` tags and an 
 SPA boots client-side and calls a small JSON route to prove the round-trip. `@mason/vite` switches
 between the Vite dev server (HMR) and the built manifest automatically. A frontend flag implies
 `--web`, so `create-mason-app blog --react` is all you need.
+
+### The mason auth starter (default)
+
+The default **mason** stack is more than a hello-world — it ships a working app, the way
+`laravel new` + Breeze does, but baked in:
+
+- **A beautiful landing page** — a gradient hero + feature cards (`resources/views/welcome.mason`),
+  with a shared layout (`resources/views/layouts/app.mason`) whose nav reflects the auth state.
+- **Complete authentication** — register, login, and logout, built on `@mason/auth`'s
+  `SessionGuard`, `@mason/session` (file-backed sessions), and scrypt password hashing via
+  `@mason/encryption`. Forms are CSRF-protected and validated with `@mason/validation`, with
+  errors and old input flashed back on failure.
+- **A protected dashboard** — guarded by an `authenticate` middleware (guests are redirected to
+  `/login`); login/register are guarded by a `guest` middleware.
+
+It's wired through an `AuthServiceProvider` (binding the hasher, session manager, and a
+database-backed `DatabaseUserProvider`), a `ShareCurrentUser` global middleware, and an `app()`
+helper — all type-checked, lint-clean, and ready to extend.
 
 ## Options
 
@@ -90,7 +108,8 @@ blog/
 └── package.json  tsconfig.json  .editorconfig  .env.example  .gitattributes  .gitignore
 ```
 
-- **mason** (default): server-rendered `resources/views/welcome.mason` via `@mason/view`.
+- **mason** (default): the auth starter — a landing page, a shared layout, register/login/dashboard
+  views under `resources/views/`, plus the controllers, middleware, and providers that power them.
 - **vue / react**: a Vite SPA (`resources/js`, `vite.config.ts`) served through `@mason/vite` — run
   `npm run frontend:dev` alongside `npm run dev`, then `npm run frontend:build` for production.
 - **api**: a JSON `HealthController` with `@mason/validation`; no `resources/`.

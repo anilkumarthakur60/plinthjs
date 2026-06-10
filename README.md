@@ -33,9 +33,12 @@ cd blog && pnpm dev              # boots an HTTP server on node:http
 
 It prompts for a starter **stack** — `web` (routes + controllers + a frontend) or `api` (lean JSON +
 validation) — or pass `--web` / `--api`. The **web** stack then offers a **frontend**: `--mason`
-(server-rendered `.mason` templates via `@mason/view`, the default), `--vue`, or `--react` (a
-Vite-bundled SPA wired through `@mason/vite`). A frontend flag implies `--web`, so
-`create-mason-app blog --react` is enough. Every generated app mirrors a fresh **Laravel** layout
+(server-rendered `.mason` views, the default), `--vue`, or `--react` (a Vite-bundled SPA wired
+through `@mason/vite`). A frontend flag implies `--web`, so `create-mason-app blog --react` is
+enough. The default **mason** stack isn't a hello-world — it's a Breeze-style starter with a
+beautiful landing page, complete session authentication (register / login / logout, CSRF-protected
+and validated, scrypt-hashed passwords), and a protected dashboard, all baked in. Every generated
+app mirrors a fresh **Laravel** layout
 with the source under `src/` (`app/Http/Controllers`, `app/Models`, `app/Providers`, `bootstrap/`,
 `config/`, `database/{migrations,seeders,factories}`, `routes/`, plus top-level `public/`,
 `storage/`, `tests/`) and an `artisan` console (`npx tsx artisan migrate`). (The scaffolder lives in

@@ -148,6 +148,8 @@ const bootstrapApp = `/**
  * service providers, and returns the ready application. Shared by the HTTP entry (public/index.ts)
  * and the console entry (artisan).
  */
+import './env.js'
+
 import { Application } from '@mason/core'
 
 import appConfig from '../config/app.js'
@@ -185,6 +187,56 @@ export async function createApplication(): Promise<Application> {
   await app.bootstrapWith(providers)
 
   return app
+}
+`
+
+const bootstrapEnv = `/**
+ * Loads the .env file into process.env — the Laravel \`Dotenv\` step. Imported first by
+ * bootstrap/app.ts (before any config module is evaluated) so \`env()\` reads the .env values. Real
+ * environment variables take precedence over the file, and a missing .env is fine (defaults apply).
+ */
+import { parseDotenv } from '@mason/core'
+
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+
+try {
+  const parsed = parseDotenv(readFileSync(join(process.cwd(), '.env'), 'utf8'))
+  for (const [key, value] of Object.entries(parsed)) {
+    if (process.env[key] === undefined) process.env[key] = value
+  }
+} catch {
+  // No .env file (or it could not be read) — fall back to the real environment + config defaults.
+}
+`
+
+const bootstrapRouterWeb = `/**
+ * Build the application's HTTP router — registers the web routes onto a fresh {@link Router}. Shared
+ * by the route:list console command (the HTTP entry builds its own router with middleware).
+ */
+import { Router } from '@mason/http'
+
+import { registerWebRoutes } from '../routes/web.js'
+
+export function buildRouter(): Router {
+  const router = new Router()
+  registerWebRoutes(router)
+  return router
+}
+`
+
+const bootstrapRouterApi = `/**
+ * Build the application's HTTP router — registers the API routes onto a fresh {@link Router}. Shared
+ * by the route:list console command (the HTTP entry builds its own router with middleware).
+ */
+import { Router } from '@mason/http'
+
+import { registerApiRoutes } from '../routes/api.js'
+
+export function buildRouter(): Router {
+  const router = new Router()
+  registerApiRoutes(router)
+  return router
 }
 `
 
@@ -539,12 +591,12 @@ export class MySqlDriver implements Driver {
   }
 
   async select(sql: string, bindings: readonly Binding[]): Promise<Row[]> {
-    const [rows] = await this.pool.query(sql, bindings)
+    const [rows] = await this.pool.query(sql, bindings.map(toMysqlValue))
     return rows as Row[]
   }
 
   async statement(sql: string, bindings: readonly Binding[]): Promise<StatementResult> {
-    const [result] = await this.pool.query(sql, bindings)
+    const [result] = await this.pool.query(sql, bindings.map(toMysqlValue))
     const header = result as MySqlResultHeader
     return { changes: header.affectedRows ?? 0, lastInsertId: header.insertId ?? 0 }
   }
@@ -552,6 +604,26 @@ export class MySqlDriver implements Driver {
   async close(): Promise<void> {
     await this.pool.end()
   }
+}
+
+/** Matches an ISO-8601 datetime (what \`new Date().toISOString()\` produces). */
+const ISO_DATETIME = /^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?(?:Z|[+-]\\d{2}:\\d{2})?$/
+
+/**
+ * Normalise a binding for MySQL. The app stores timestamps as ISO-8601 strings (portable, and what
+ * SQLite's TEXT columns take), but MySQL's DATETIME/TIMESTAMP columns reject the \`T\`/\`Z\` form — so
+ * an ISO string (or a Date) is converted to MySQL's \`YYYY-MM-DD HH:MM:SS\` (UTC). Everything else
+ * passes through untouched; \`mysql2\` handles numbers, booleans, bigints, buffers, and null itself.
+ */
+function toMysqlValue(value: Binding): Binding {
+  if (value instanceof Date) return formatDateTime(value)
+  if (typeof value === 'string' && ISO_DATETIME.test(value)) return formatDateTime(new Date(value))
+  return value
+}
+
+/** Format a {@link Date} as a UTC \`YYYY-MM-DD HH:MM:SS\` MySQL datetime literal. */
+function formatDateTime(date: Date): string {
+  return date.toISOString().slice(0, 19).replace('T', ' ')
 }
 `
 
@@ -608,6 +680,22 @@ import { MySqlDriver } from '../Database/MySqlDriver.js'
 /** The container token the database {@link Connection} is bound under. */
 export const DB = Symbol.for('app.db')
 
+/** The connection built by the provider, captured so console commands can close it and exit cleanly. */
+let activeConnection: Connection | null = null
+
+/**
+ * Close the active database connection if one was opened. The console entry calls this after running
+ * a command so a pooled driver (e.g. MySQL) does not keep the process alive. A no-op for commands
+ * that never touched the database.
+ */
+export async function closeDatabase(): Promise<void> {
+  if (activeConnection !== null) {
+    const connection = activeConnection
+    activeConnection = null
+    await connection.close()
+  }
+}
+
 export class AppServiceProvider extends ServiceProvider {
   override register(): void {
     this.app.singleton(DB, (): Connection => this.makeConnection())
@@ -624,6 +712,12 @@ export class AppServiceProvider extends ServiceProvider {
     const connection = connections[name] ?? {}
     const driver = String(connection['driver'] ?? 'sqlite')
 
+    activeConnection = this.buildConnection(driver, connection)
+    return activeConnection
+  }
+
+  /** Construct the concrete {@link Connection} for a driver + its config block. */
+  private buildConnection(driver: string, connection: Record<string, unknown>): Connection {
     if (driver === 'mysql' || driver === 'mariadb') {
       return new Connection(
         new MySqlDriver({
@@ -697,6 +791,43 @@ export class DatabaseSeeder extends Seeder {
 }
 `
 
+const databaseSeederMason = `/**
+ * The root database seeder — the DatabaseSeeder equivalent. Creates a ready-to-use demo account with
+ * a scrypt-hashed password so you can sign in immediately:
+ *
+ *   Email:    test@example.com
+ *   Password: password
+ *
+ * The login page is pre-filled with these credentials. Run it with: npx tsx artisan db:seed
+ */
+import { Seeder } from '@mason/database'
+import { Hasher } from '@mason/encryption'
+
+import type { Connection } from '@mason/database'
+
+/** The seeded demo account, pre-filled on the login form (see resources/views/auth/login.mason). */
+export const DEMO_EMAIL = 'test@example.com'
+export const DEMO_PASSWORD = 'password'
+
+export class DatabaseSeeder extends Seeder {
+  async run(connection: Connection): Promise<void> {
+    const exists = await connection.table('users').where('email', DEMO_EMAIL).exists()
+    if (exists) return
+
+    const now = new Date().toISOString()
+    await connection.table('users').insert({
+      name: 'Test User',
+      email: DEMO_EMAIL,
+      email_verified_at: now,
+      password: new Hasher().make(DEMO_PASSWORD),
+      remember_token: null,
+      created_at: now,
+      updated_at: now,
+    })
+  }
+}
+`
+
 const userFactory = `/**
  * The user factory — the database/factories/UserFactory.php equivalent. Mason is dependency-free (no
  * Faker), so this generates simple sequential data; pass overrides to customise any field.
@@ -722,85 +853,600 @@ export function makeUser(overrides: Partial<Row> = {}): Row {
 
 // ── src/routes/console + artisan (shared) ───────────────────────────────────────
 
-const routesConsole = `/**
- * Console routes — the routes/console.ts equivalent (Laravel's routes/console.php). Registers the
- * application's commands on the kernel. Closing over the booted application gives each command access
- * to the container (e.g. the database connection bound by AppServiceProvider).
+const consoleMigrationsHelper = `/**
+ * Discover the application's migrations — the loader shared by the migrate / rollback / status
+ * commands. Scans src/database/migrations, dynamic-imports each file, and returns ordered
+ * {@link MigrationEntry} records (the file name without extension is the migration name).
  */
-import { Command } from '@mason/console'
-import { Migrator, runSeeder } from '@mason/database'
-
 import { readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
-import { DB } from '../app/Providers/AppServiceProvider.js'
-import { DatabaseSeeder } from '../database/seeders/DatabaseSeeder.js'
+import type { Migration, MigrationEntry } from '@mason/database'
+
+/** Load every migration under src/database/migrations, sorted by file name (timestamp order). */
+export async function loadMigrations(): Promise<MigrationEntry[]> {
+  const dir = join(process.cwd(), 'src', 'database', 'migrations')
+  const files = readdirSync(dir)
+    .filter((file) => file.endsWith('.ts') || file.endsWith('.js'))
+    .sort()
+
+  const entries: MigrationEntry[] = []
+  for (const file of files) {
+    const loaded = (await import(pathToFileURL(join(dir, file)).href)) as {
+      default: new () => Migration
+    }
+    entries.push({ name: file.slice(0, file.lastIndexOf('.')), migration: new loaded.default() })
+  }
+  return entries
+}
+`
+
+const migrateCommand = `import { Command } from '@mason/console'
+import { Migrator } from '@mason/database'
+
+import { DB } from '../../Providers/AppServiceProvider.js'
+import { app } from '../../Support/container.js'
+import { loadMigrations } from '../migrations.js'
+
+import type { Connection } from '@mason/database'
+
+/** \`artisan migrate\` — run any pending database migrations. */
+export class MigrateCommand extends Command {
+  static override signature = 'migrate'
+  static override description = 'Run the database migrations'
+
+  override async handle(): Promise<number> {
+    const db = app().make<Connection>(DB)
+    const ran = await new Migrator(db).run(await loadMigrations())
+    if (ran.length === 0) {
+      this.info('Nothing to migrate.')
+    } else {
+      for (const name of ran) this.line('Migrated: ' + name)
+    }
+    return 0
+  }
+}
+`
+
+const migrateRollbackCommand = `import { Command } from '@mason/console'
+import { Migrator } from '@mason/database'
+
+import { DB } from '../../Providers/AppServiceProvider.js'
+import { app } from '../../Support/container.js'
+import { loadMigrations } from '../migrations.js'
+
+import type { Connection } from '@mason/database'
+
+/** \`artisan migrate:rollback\` — reverse the most recent migration batch(es). */
+export class MigrateRollbackCommand extends Command {
+  static override signature = 'migrate:rollback {--step=1}'
+  static override description = 'Rollback the last database migration batch'
+
+  override async handle(): Promise<number> {
+    const db = app().make<Connection>(DB)
+    const steps = Number(this.option('step') ?? 1) || 1
+    const rolledBack = await new Migrator(db).rollback(await loadMigrations(), steps)
+    if (rolledBack.length === 0) {
+      this.info('Nothing to rollback.')
+    } else {
+      for (const name of rolledBack) this.line('Rolled back: ' + name)
+    }
+    return 0
+  }
+}
+`
+
+const migrateStatusCommand = `import { Command } from '@mason/console'
+import { Migrator } from '@mason/database'
+
+import { DB } from '../../Providers/AppServiceProvider.js'
+import { app } from '../../Support/container.js'
+import { loadMigrations } from '../migrations.js'
+
+import type { Connection } from '@mason/database'
+
+/** \`artisan migrate:status\` — show which migrations have run. */
+export class MigrateStatusCommand extends Command {
+  static override signature = 'migrate:status'
+  static override description = 'Show the status of each migration'
+
+  override async handle(): Promise<number> {
+    const db = app().make<Connection>(DB)
+    const ran = new Set(await new Migrator(db).ran())
+    const rows = (await loadMigrations()).map((entry) => [
+      ran.has(entry.name) ? 'Yes' : 'No',
+      entry.name,
+    ])
+    if (rows.length === 0) {
+      this.info('No migrations found.')
+    } else {
+      this.table(['Ran?', 'Migration'], rows)
+    }
+    return 0
+  }
+}
+`
+
+const migrateRefreshCommand = `import { Command } from '@mason/console'
+import { Migrator } from '@mason/database'
+
+import { DB } from '../../Providers/AppServiceProvider.js'
+import { app } from '../../Support/container.js'
+import { loadMigrations } from '../migrations.js'
+
+import type { Connection } from '@mason/database'
+
+/** \`artisan migrate:refresh\` — roll back every migration, then run them all again. */
+export class MigrateRefreshCommand extends Command {
+  static override signature = 'migrate:refresh {--seed}'
+  static override description = 'Reset and re-run all migrations'
+
+  override async handle(): Promise<number> {
+    const db = app().make<Connection>(DB)
+    const migrator = new Migrator(db)
+    const entries = await loadMigrations()
+
+    const rolledBack = await migrator.rollback(entries, Number.MAX_SAFE_INTEGER)
+    for (const name of rolledBack) this.line('Rolled back: ' + name)
+
+    const ran = await migrator.run(entries)
+    for (const name of ran) this.line('Migrated: ' + name)
+
+    if (this.option('seed') === true) {
+      await this.call('db:seed')
+    }
+    return 0
+  }
+}
+`
+
+const dbSeedCommand = `import { Command } from '@mason/console'
+import { runSeeder } from '@mason/database'
+
+import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
+
+import { DB } from '../../Providers/AppServiceProvider.js'
+import { app } from '../../Support/container.js'
+import { DatabaseSeeder } from '../../../database/seeders/DatabaseSeeder.js'
+
+import type { Connection, Seeder } from '@mason/database'
+
+/** \`artisan db:seed\` — run the DatabaseSeeder, or a specific seeder via --class. */
+export class DbSeedCommand extends Command {
+  static override signature = 'db:seed {--class=}'
+  static override description = 'Seed the database with records'
+
+  override async handle(): Promise<number> {
+    const db = app().make<Connection>(DB)
+    const seeder = await this.resolveSeeder()
+    await runSeeder(db, seeder)
+    this.info('Database seeding completed successfully.')
+    return 0
+  }
+
+  /** Resolve the seeder to run: the named --class (from src/database/seeders) or DatabaseSeeder. */
+  private async resolveSeeder(): Promise<Seeder> {
+    const name = this.option('class')
+    if (typeof name !== 'string' || name === '') return new DatabaseSeeder()
+
+    const file = join(process.cwd(), 'src', 'database', 'seeders', name + '.ts')
+    const loaded = (await import(pathToFileURL(file).href)) as Record<string, new () => Seeder>
+    const SeederClass = loaded[name] ?? loaded['default']
+    if (SeederClass === undefined) {
+      throw new Error('Seeder [' + name + '] was not found in src/database/seeders.')
+    }
+    return new SeederClass()
+  }
+}
+`
+
+const keyGenerateCommand = `import { Command } from '@mason/console'
+
+import { randomBytes } from 'node:crypto'
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+
+/** \`artisan key:generate\` — set a fresh random APP_KEY in the .env file. */
+export class KeyGenerateCommand extends Command {
+  static override signature = 'key:generate'
+  static override description = 'Set the application key in the .env file'
+
+  override handle(): number {
+    const key = 'base64:' + randomBytes(32).toString('base64')
+    const envPath = join(process.cwd(), '.env')
+
+    if (!existsSync(envPath)) {
+      this.error('No .env file found. Copy .env.example to .env first.')
+      return 1
+    }
+
+    const contents = readFileSync(envPath, 'utf8')
+    const next = /^APP_KEY=.*$/m.test(contents)
+      ? contents.replace(/^APP_KEY=.*$/m, 'APP_KEY=' + key)
+      : contents.replace(/\\n?$/, '\\n') + 'APP_KEY=' + key + '\\n'
+    writeFileSync(envPath, next)
+
+    this.info('Application key set successfully.')
+    return 0
+  }
+}
+`
+
+const routeListCommand = `import { Command } from '@mason/console'
+
+import { buildRouter } from '../../../bootstrap/router.js'
+
+import type { RouteHandler } from '@mason/http'
+
+/** \`artisan route:list\` — list the application's registered routes. */
+export class RouteListCommand extends Command {
+  static override signature = 'route:list'
+  static override description = 'List all registered routes'
+
+  override handle(): number {
+    const routes = buildRouter().getRoutes()
+    if (routes.length === 0) {
+      this.info('No routes registered.')
+      return 0
+    }
+    const rows = routes.map((route) => [
+      route.methods.join('|'),
+      route.path,
+      route.getName() ?? '',
+      actionLabel(route.handler),
+    ])
+    this.table(['Method', 'URI', 'Name', 'Action'], rows)
+    return 0
+  }
+}
+
+/** A short label for a route's handler: \`Controller@method\`, the class name, or \`Closure\`. */
+function actionLabel(handler: RouteHandler): string {
+  if (Array.isArray(handler)) {
+    const [controller, method] = handler as [{ name: string }, string?]
+    return controller.name + '@' + (method ?? '__invoke')
+  }
+  if (typeof handler === 'function') {
+    return handler.name === '' ? 'Closure' : handler.name
+  }
+  return 'Closure'
+}
+`
+
+const inspireCommand = `import { Command } from '@mason/console'
+
+/** \`artisan inspire\` — display an inspiring quote (the closure-command example). */
+export class InspireCommand extends Command {
+  static override signature = 'inspire'
+  static override description = 'Display an inspiring quote'
+
+  override handle(): number {
+    this.comment('"Simplicity is the ultimate sophistication." — Leonardo da Vinci')
+    return 0
+  }
+}
+`
+
+// ── make:* generators (the Laravel generator commands) ──────────────────────────
+
+const makeControllerCommand = `import { GeneratorCommand } from '@mason/console'
+import { Str } from '@mason/support'
+
+const STUB = \`import { Response } from '@mason/http'
+
+import { Controller } from './Controller.js'
+
+import type { Request } from '@mason/http'
+
+export class {{ class }} extends Controller {
+  index(request: Request): Response {
+    return Response.json({ message: 'Hello from {{ class }}' })
+  }
+}
+\`
+
+const RESOURCE_STUB = \`import { Response } from '@mason/http'
+
+import { Controller } from './Controller.js'
+
+import type { Request } from '@mason/http'
+
+export class {{ class }} extends Controller {
+  index(request: Request): Response {
+    return Response.json({ data: [] })
+  }
+
+  store(request: Request): Response {
+    return Response.json({ created: true }, 201)
+  }
+
+  show(request: Request): Response {
+    return Response.json({ id: request.param('id') })
+  }
+
+  update(request: Request): Response {
+    return Response.json({ updated: request.param('id') })
+  }
+
+  destroy(request: Request): Response {
+    return Response.json({ deleted: request.param('id') })
+  }
+}
+\`
+
+/** \`artisan make:controller {name} {--resource}\` — generate a controller class. */
+export class MakeControllerCommand extends GeneratorCommand {
+  static override signature = 'make:controller {name} {--resource} {--force}'
+  static override description = 'Create a new controller class'
+
+  protected override stub(): string {
+    return this.option('resource') === true ? RESOURCE_STUB : STUB
+  }
+
+  protected override getPath(name: string): string {
+    return 'src/app/Http/Controllers/' + Str.studly(name) + '.ts'
+  }
+
+  protected override replacements(name: string): Record<string, string> {
+    return { class: Str.studly(name) }
+  }
+
+  protected override type(): string {
+    return 'Controller'
+  }
+}
+`
+
+const makeModelCommand = `import { GeneratorCommand } from '@mason/console'
+import { Str } from '@mason/support'
+
+const STUB = \`import type { Connection, QueryBuilder } from '@mason/database'
+
+/** The shape of a row in the \\\`{{ table }}\\\` table. */
+export interface {{ class }} {
+  id: number
+  created_at: string | null
+  updated_at: string | null
+}
+
+/** The table backing the {{ class }} model. */
+export const {{ constant }}_TABLE = '{{ table }}'
+
+/** A query builder scoped to the {{ table }} table. */
+export function {{ plural }}(db: Connection): QueryBuilder {
+  return db.table({{ constant }}_TABLE)
+}
+\`
+
+/** \`artisan make:model {name}\` — generate a typed query-builder model helper. */
+export class MakeModelCommand extends GeneratorCommand {
+  static override signature = 'make:model {name} {--force}'
+  static override description = 'Create a new model'
+
+  protected override stub(): string {
+    return STUB
+  }
+
+  protected override getPath(name: string): string {
+    return 'src/app/Models/' + Str.studly(name) + '.ts'
+  }
+
+  protected override replacements(name: string): Record<string, string> {
+    const klass = Str.studly(name)
+    const table = Str.snake(Str.plural(name))
+    return {
+      class: klass,
+      table,
+      plural: Str.camel(Str.plural(name)),
+      constant: Str.snake(name).toUpperCase(),
+    }
+  }
+
+  protected override type(): string {
+    return 'Model'
+  }
+}
+`
+
+const makeMigrationCommand = `import { GeneratorCommand } from '@mason/console'
+import { Str } from '@mason/support'
+
+const CREATE_STUB = \`import { Migration } from '@mason/database'
+
+import type { Schema } from '@mason/database'
+
+export default class extends Migration {
+  async up(schema: Schema): Promise<void> {
+    await schema.create('{{ table }}', (table) => {
+      table.id()
+      table.timestamps()
+    })
+  }
+
+  async down(schema: Schema): Promise<void> {
+    await schema.dropIfExists('{{ table }}')
+  }
+}
+\`
+
+const BLANK_STUB = \`import { Migration } from '@mason/database'
+
+import type { Schema } from '@mason/database'
+
+export default class extends Migration {
+  async up(schema: Schema): Promise<void> {
+    // ...
+  }
+
+  async down(schema: Schema): Promise<void> {
+    // ...
+  }
+}
+\`
+
+/** \`artisan make:migration {name} {--create=table}\` — generate a timestamped migration. */
+export class MakeMigrationCommand extends GeneratorCommand {
+  static override signature = 'make:migration {name} {--create=} {--table=} {--force}'
+  static override description = 'Create a new migration file'
+
+  protected override stub(): string {
+    return this.tableName() === '' ? BLANK_STUB : CREATE_STUB
+  }
+
+  protected override getPath(name: string): string {
+    return 'src/database/migrations/' + timestamp() + '_' + Str.snake(name) + '.ts'
+  }
+
+  protected override replacements(): Record<string, string> {
+    return { table: this.tableName() }
+  }
+
+  protected override type(): string {
+    return 'Migration'
+  }
+
+  /** The target table from --create or --table (empty when neither is given). */
+  private tableName(): string {
+    const create = this.option('create')
+    if (typeof create === 'string' && create !== '') return create
+    const table = this.option('table')
+    return typeof table === 'string' ? table : ''
+  }
+}
+
+/** A migration timestamp prefix (YYYY_MM_DD_HHMMSS), matching Laravel's ordering. */
+function timestamp(): string {
+  const now = new Date()
+  const pad = (value: number): string => String(value).padStart(2, '0')
+  return (
+    String(now.getFullYear()) +
+    '_' +
+    pad(now.getMonth() + 1) +
+    '_' +
+    pad(now.getDate()) +
+    '_' +
+    pad(now.getHours()) +
+    pad(now.getMinutes()) +
+    pad(now.getSeconds())
+  )
+}
+`
+
+const makeSeederCommand = `import { GeneratorCommand } from '@mason/console'
+import { Str } from '@mason/support'
+
+const STUB = \`import { Seeder } from '@mason/database'
+
+import type { Connection } from '@mason/database'
+
+export class {{ class }} extends Seeder {
+  async run(connection: Connection): Promise<void> {
+    // await connection.table('users').insert({ ... })
+  }
+}
+\`
+
+/** \`artisan make:seeder {name}\` — generate a database seeder. */
+export class MakeSeederCommand extends GeneratorCommand {
+  static override signature = 'make:seeder {name} {--force}'
+  static override description = 'Create a new seeder class'
+
+  protected override stub(): string {
+    return STUB
+  }
+
+  protected override getPath(name: string): string {
+    return 'src/database/seeders/' + Str.studly(name) + '.ts'
+  }
+
+  protected override replacements(name: string): Record<string, string> {
+    return { class: Str.studly(name) }
+  }
+
+  protected override type(): string {
+    return 'Seeder'
+  }
+}
+`
+
+const makeMiddlewareCommand = `import { GeneratorCommand } from '@mason/console'
+import { Str } from '@mason/support'
+
+const STUB = \`import type { Middleware } from '@mason/http'
+
+/** The {{ class }} middleware. */
+export function {{ camel }}(): Middleware {
+  return async (request, next) => {
+    // ... before
+    const response = await next(request)
+    // ... after
+    return response
+  }
+}
+\`
+
+/** \`artisan make:middleware {name}\` — generate an HTTP middleware. */
+export class MakeMiddlewareCommand extends GeneratorCommand {
+  static override signature = 'make:middleware {name} {--force}'
+  static override description = 'Create a new middleware'
+
+  protected override stub(): string {
+    return STUB
+  }
+
+  protected override getPath(name: string): string {
+    return 'src/app/Http/Middleware/' + Str.studly(name) + '.ts'
+  }
+
+  protected override replacements(name: string): Record<string, string> {
+    return { class: Str.studly(name), camel: Str.camel(name) }
+  }
+
+  protected override type(): string {
+    return 'Middleware'
+  }
+}
+`
+
+const routesConsole = `/**
+ * Console routes — the routes/console.ts equivalent (Laravel's routes/console.php). Registers the
+ * application's console commands on the kernel. Database-aware commands resolve services through the
+ * \`app()\` helper, which the console entry binds before dispatch.
+ */
+import { DbSeedCommand } from '../app/Console/Commands/DbSeedCommand.js'
+import { InspireCommand } from '../app/Console/Commands/InspireCommand.js'
+import { KeyGenerateCommand } from '../app/Console/Commands/KeyGenerateCommand.js'
+import { MakeControllerCommand } from '../app/Console/Commands/MakeControllerCommand.js'
+import { MakeMiddlewareCommand } from '../app/Console/Commands/MakeMiddlewareCommand.js'
+import { MakeMigrationCommand } from '../app/Console/Commands/MakeMigrationCommand.js'
+import { MakeModelCommand } from '../app/Console/Commands/MakeModelCommand.js'
+import { MakeSeederCommand } from '../app/Console/Commands/MakeSeederCommand.js'
+import { MigrateCommand } from '../app/Console/Commands/MigrateCommand.js'
+import { MigrateRefreshCommand } from '../app/Console/Commands/MigrateRefreshCommand.js'
+import { MigrateRollbackCommand } from '../app/Console/Commands/MigrateRollbackCommand.js'
+import { MigrateStatusCommand } from '../app/Console/Commands/MigrateStatusCommand.js'
+import { RouteListCommand } from '../app/Console/Commands/RouteListCommand.js'
 
 import type { Kernel } from '@mason/console'
-import type { Application } from '@mason/core'
-import type { Connection, Migration, MigrationEntry } from '@mason/database'
 
 /** Register the application's console commands on the given kernel. */
-export function registerConsole(kernel: Kernel, app: Application): void {
-  const db = app.make<Connection>(DB)
-
-  /** \`artisan migrate\` — discover and run pending migrations from src/database/migrations. */
-  class MigrateCommand extends Command {
-    static override signature = 'migrate'
-    static override description = 'Run the database migrations'
-
-    override async handle(): Promise<number> {
-      const dir = join(process.cwd(), 'src', 'database', 'migrations')
-      const files = readdirSync(dir)
-        .filter((file) => file.endsWith('.ts') || file.endsWith('.js'))
-        .sort()
-
-      const entries: MigrationEntry[] = []
-      for (const file of files) {
-        const loaded = (await import(pathToFileURL(join(dir, file)).href)) as {
-          default: new () => Migration
-        }
-        entries.push({
-          name: file.slice(0, file.lastIndexOf('.')),
-          migration: new loaded.default(),
-        })
-      }
-
-      const ran = await new Migrator(db).run(entries)
-      if (ran.length === 0) {
-        this.info('Nothing to migrate.')
-      } else {
-        for (const name of ran) this.line(\`Migrated: \${name}\`)
-      }
-      return 0
-    }
-  }
-
-  /** \`artisan db:seed\` — run the DatabaseSeeder. */
-  class SeedCommand extends Command {
-    static override signature = 'db:seed'
-    static override description = 'Seed the database with records'
-
-    override async handle(): Promise<number> {
-      await runSeeder(db, new DatabaseSeeder())
-      this.info('Database seeding completed successfully.')
-      return 0
-    }
-  }
-
-  /** \`artisan inspire\` — the classic closure-command example. */
-  class InspireCommand extends Command {
-    static override signature = 'inspire'
-    static override description = 'Display an inspiring quote'
-
-    override handle(): number {
-      this.comment('"Simplicity is the ultimate sophistication." — Leonardo da Vinci')
-      return 0
-    }
-  }
-
-  kernel.register(MigrateCommand).register(SeedCommand).register(InspireCommand)
+export function registerConsole(kernel: Kernel): void {
+  kernel
+    .register(MigrateCommand)
+    .register(MigrateRollbackCommand)
+    .register(MigrateStatusCommand)
+    .register(MigrateRefreshCommand)
+    .register(DbSeedCommand)
+    .register(RouteListCommand)
+    .register(KeyGenerateCommand)
+    .register(InspireCommand)
+    .register(MakeControllerCommand)
+    .register(MakeModelCommand)
+    .register(MakeMigrationCommand)
+    .register(MakeSeederCommand)
+    .register(MakeMiddlewareCommand)
 }
 `
 
@@ -834,13 +1480,16 @@ const consoleEntry = `/**
  */
 import { createKernel, Output } from '@mason/console'
 
+import { closeDatabase } from './app/Providers/AppServiceProvider.js'
+import { setApplication } from './app/Support/container.js'
 import { createApplication } from './bootstrap/app.js'
 import { registerConsole } from './routes/console.js'
 
 const app = await createApplication()
+setApplication(app)
 
 const kernel = createKernel()
-registerConsole(kernel, app)
+registerConsole(kernel)
 
 const output = new Output({
   sink: (line: string) => {
@@ -849,6 +1498,10 @@ const output = new Output({
 })
 
 process.exitCode = await kernel.run(process.argv.slice(2), output)
+
+// Close the database connection (if one was opened) so a pooled driver like MySQL lets the
+// process exit instead of hanging on an open connection.
+await closeDatabase()
 `
 
 // ── tests (shared) ──────────────────────────────────────────────────────────────
@@ -1126,6 +1779,12 @@ const layoutMason = `<!doctype html>
       }
       .field input:focus { outline: none; border-color: var(--brand); box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.25); }
       .field .error { display: block; margin-top: 0.4rem; color: var(--danger); font-size: 0.85rem; }
+      .demo-note {
+        margin-bottom: 1.4rem; padding: 0.75rem 0.9rem; border-radius: 0.6rem;
+        border: 1px dashed var(--border); background: rgba(34, 211, 238, 0.07);
+        color: var(--muted); font-size: 0.85rem; line-height: 1.5;
+      }
+      .demo-note strong { color: var(--text); }
       .form-foot { margin-top: 1.4rem; text-align: center; color: var(--muted); font-size: 0.9rem; }
       .form-foot a { color: var(--accent); font-weight: 600; }
       .grid { display: grid; gap: 1.2rem; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); margin-top: 1.5rem; }
@@ -1174,18 +1833,22 @@ const loginMason = `@extends('layouts.app')
     <div class="card">
       <h1>Welcome back</h1>
       <p class="sub">Sign in to your {{ appName }} account.</p>
+      <div class="demo-note">
+        <strong>Demo account</strong> — pre-filled below. Run <code>npx tsx artisan db:seed</code> once to create it.<br />
+        <code>{{ demoEmail }}</code> / <code>{{ demoPassword }}</code>
+      </div>
       <form method="POST" action="/login">
         <input type="hidden" name="_token" value="{{ csrf }}" />
         <div class="field">
           <label for="email">Email</label>
-          <input id="email" type="email" name="email" value="{{ old('email') }}" autocomplete="email" autofocus />
+          <input id="email" type="email" name="email" value="{{ old('email', demoEmail) }}" autocomplete="email" autofocus />
           @if (errors.email)
             <span class="error">{{ errors.email }}</span>
           @endif
         </div>
         <div class="field">
           <label for="password">Password</label>
-          <input id="password" type="password" name="password" autocomplete="current-password" />
+          <input id="password" type="password" name="password" value="{{ demoPassword }}" autocomplete="current-password" />
           @if (errors.password)
             <span class="error">{{ errors.password }}</span>
           @endif
@@ -1719,6 +2382,7 @@ import { Validator } from '@mason/validation'
 
 import { Controller } from '../Controller.js'
 import { USER_PROVIDER, SESSION_MANAGER } from '../../../Providers/AuthServiceProvider.js'
+import { DEMO_EMAIL, DEMO_PASSWORD } from '../../../../database/seeders/DatabaseSeeder.js'
 import { app } from '../../../Support/container.js'
 import { flashError, flashErrors } from '../../../Support/forms.js'
 import { view } from '../../../Support/view.js'
@@ -1728,9 +2392,11 @@ import type { Request } from '@mason/http'
 import type { SessionManager } from '@mason/session'
 
 export class AuthenticatedSessionController extends Controller {
-  /** GET /login — show the login form. */
+  /** GET /login — show the login form, pre-filled with the seeded demo account. */
   create(request: Request): Response {
-    return Response.html(view(request, 'auth.login'))
+    return Response.html(
+      view(request, 'auth.login', { demoEmail: DEMO_EMAIL, demoPassword: DEMO_PASSWORD }),
+    )
   }
 
   /** POST /login — validate, attempt the credentials, and redirect to the dashboard on success. */
@@ -2175,6 +2841,7 @@ const masonPackageJson = `{
     "@mason/console": "{{masonVersion}}",
     "@mason/core": "{{masonVersion}}",
     "@mason/database": "{{masonVersion}}",
+    "@mason/support": "{{masonVersion}}",
     "@mason/encryption": "{{masonVersion}}",
     "@mason/http": "{{masonVersion}}",
     "@mason/session": "{{masonVersion}}",
@@ -2209,6 +2876,7 @@ const apiPackageJson = `{
     "@mason/console": "{{masonVersion}}",
     "@mason/core": "{{masonVersion}}",
     "@mason/database": "{{masonVersion}}",
+    "@mason/support": "{{masonVersion}}",
     "@mason/http": "{{masonVersion}}",
     "@mason/validation": "{{masonVersion}}",
     "mysql2": "^3.11.0"
@@ -2242,6 +2910,7 @@ const reactPackageJson = `{
     "@mason/console": "{{masonVersion}}",
     "@mason/core": "{{masonVersion}}",
     "@mason/database": "{{masonVersion}}",
+    "@mason/support": "{{masonVersion}}",
     "@mason/http": "{{masonVersion}}",
     "@mason/vite": "{{masonVersion}}",
     "react": "^18.3.1",
@@ -2282,6 +2951,7 @@ const vuePackageJson = `{
     "@mason/console": "{{masonVersion}}",
     "@mason/core": "{{masonVersion}}",
     "@mason/database": "{{masonVersion}}",
+    "@mason/support": "{{masonVersion}}",
     "@mason/http": "{{masonVersion}}",
     "@mason/vite": "{{masonVersion}}",
     "vue": "^3.5.13",
@@ -2331,8 +3001,12 @@ A [Mason](https://github.com/) web application (server-rendered \`.mason\` views
 cp .env.example .env
 npm install
 npx tsx artisan migrate   # create the SQLite schema (storage/database.sqlite)
+npx tsx artisan db:seed   # create the demo account (test@example.com / password)
 npm run dev               # serve on http://localhost:3000
 \`\`\`
+
+The login page is pre-filled with the seeded demo account — **test@example.com** / **password** — so
+you can sign in with one click.
 
 ## Artisan
 
@@ -2470,6 +3144,7 @@ const sharedCore: readonly TemplateFile[] = [
   { path: 'tsconfig.json', contents: tsconfigJson },
   { path: 'artisan', contents: artisanBin },
   { path: 'src/console.ts', contents: consoleEntry },
+  { path: 'src/bootstrap/env.ts', contents: bootstrapEnv },
   { path: 'src/bootstrap/app.ts', contents: bootstrapApp },
   { path: 'src/config/app.ts', contents: configApp },
   { path: 'src/config/auth.ts', contents: configAuth },
@@ -2490,9 +3165,27 @@ const sharedCore: readonly TemplateFile[] = [
     path: 'src/database/migrations/0001_01_01_000000_create_users_table.ts',
     contents: migrationCreateUsers,
   },
-  { path: 'src/database/seeders/DatabaseSeeder.ts', contents: databaseSeeder },
   { path: 'src/database/factories/UserFactory.ts', contents: userFactory },
   { path: 'src/routes/console.ts', contents: routesConsole },
+  // The app() accessor + the artisan console commands (Laravel-style), shared by every stack.
+  { path: 'src/app/Support/container.ts', contents: supportContainer },
+  { path: 'src/app/Console/migrations.ts', contents: consoleMigrationsHelper },
+  { path: 'src/app/Console/Commands/MigrateCommand.ts', contents: migrateCommand },
+  {
+    path: 'src/app/Console/Commands/MigrateRollbackCommand.ts',
+    contents: migrateRollbackCommand,
+  },
+  { path: 'src/app/Console/Commands/MigrateStatusCommand.ts', contents: migrateStatusCommand },
+  { path: 'src/app/Console/Commands/MigrateRefreshCommand.ts', contents: migrateRefreshCommand },
+  { path: 'src/app/Console/Commands/DbSeedCommand.ts', contents: dbSeedCommand },
+  { path: 'src/app/Console/Commands/RouteListCommand.ts', contents: routeListCommand },
+  { path: 'src/app/Console/Commands/KeyGenerateCommand.ts', contents: keyGenerateCommand },
+  { path: 'src/app/Console/Commands/InspireCommand.ts', contents: inspireCommand },
+  { path: 'src/app/Console/Commands/MakeControllerCommand.ts', contents: makeControllerCommand },
+  { path: 'src/app/Console/Commands/MakeModelCommand.ts', contents: makeModelCommand },
+  { path: 'src/app/Console/Commands/MakeMigrationCommand.ts', contents: makeMigrationCommand },
+  { path: 'src/app/Console/Commands/MakeSeederCommand.ts', contents: makeSeederCommand },
+  { path: 'src/app/Console/Commands/MakeMiddlewareCommand.ts', contents: makeMiddlewareCommand },
   { path: 'storage/app/.gitkeep', contents: '' },
   { path: 'storage/framework/cache/.gitkeep', contents: '' },
   { path: 'storage/framework/sessions/.gitkeep', contents: '' },
@@ -2513,16 +3206,17 @@ const masonFiles: readonly TemplateFile[] = [
   { path: '.gitignore', contents: gitignoreServer },
   { path: 'README.md', contents: masonReadme },
   { path: 'src/bootstrap/providers.ts', contents: bootstrapProvidersMason },
+  { path: 'src/database/seeders/DatabaseSeeder.ts', contents: databaseSeederMason },
   { path: 'public/index.ts', contents: publicIndexMason },
   { path: 'src/routes/web.ts', contents: routesWebMason },
   // Providers + auth wiring.
   { path: 'src/app/Providers/AuthServiceProvider.ts', contents: authServiceProvider },
   { path: 'src/app/Auth/DatabaseUserProvider.ts', contents: databaseUserProvider },
-  // Support helpers (app() accessor, view(), forms, current user).
+  // Support helpers (view(), forms, current user). The app() accessor is in the shared core.
   { path: 'src/app/Support/auth.ts', contents: supportAuth },
-  { path: 'src/app/Support/container.ts', contents: supportContainer },
   { path: 'src/app/Support/view.ts', contents: supportView },
   { path: 'src/app/Support/forms.ts', contents: supportForms },
+  { path: 'src/bootstrap/router.ts', contents: bootstrapRouterWeb },
   // Middleware.
   { path: 'src/app/Http/Middleware/Authenticate.ts', contents: middlewareAuthenticate },
   { path: 'src/app/Http/Middleware/RedirectIfAuthenticated.ts', contents: middlewareGuest },
@@ -2553,6 +3247,8 @@ const reactFiles: readonly TemplateFile[] = [
   { path: '.gitignore', contents: gitignoreSpa },
   { path: 'README.md', contents: reactReadme },
   { path: 'src/bootstrap/providers.ts', contents: bootstrapProviders },
+  { path: 'src/bootstrap/router.ts', contents: bootstrapRouterWeb },
+  { path: 'src/database/seeders/DatabaseSeeder.ts', contents: databaseSeeder },
   { path: 'public/index.ts', contents: publicIndexWeb },
   { path: 'src/routes/web.ts', contents: routesWebSpa },
   { path: 'src/app/Http/Controllers/HomeController.ts', contents: homeControllerReact },
@@ -2569,6 +3265,8 @@ const vueFiles: readonly TemplateFile[] = [
   { path: '.gitignore', contents: gitignoreSpa },
   { path: 'README.md', contents: vueReadme },
   { path: 'src/bootstrap/providers.ts', contents: bootstrapProviders },
+  { path: 'src/bootstrap/router.ts', contents: bootstrapRouterWeb },
+  { path: 'src/database/seeders/DatabaseSeeder.ts', contents: databaseSeeder },
   { path: 'public/index.ts', contents: publicIndexWeb },
   { path: 'src/routes/web.ts', contents: routesWebSpa },
   { path: 'src/app/Http/Controllers/HomeController.ts', contents: homeControllerVue },
@@ -2587,6 +3285,8 @@ const apiFiles: readonly TemplateFile[] = [
   { path: '.gitignore', contents: gitignoreServer },
   { path: 'README.md', contents: apiReadme },
   { path: 'src/bootstrap/providers.ts', contents: bootstrapProviders },
+  { path: 'src/bootstrap/router.ts', contents: bootstrapRouterApi },
+  { path: 'src/database/seeders/DatabaseSeeder.ts', contents: databaseSeeder },
   { path: 'public/index.ts', contents: publicIndexApi },
   { path: 'src/routes/api.ts', contents: routesApi },
   { path: 'src/app/Http/Controllers/HealthController.ts', contents: healthController },

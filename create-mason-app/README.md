@@ -75,6 +75,7 @@ helper — all type-checked, lint-clean, and ready to extend.
 | `--frontend=<mason\|vue\|react>` | Web frontend (or use `--mason` / `--vue` / `--react`)              |
 | `--no-git`                       | Skip initialising a git repository                                 |
 | `--no-install`                   | Skip installing dependencies                                       |
+| `--dry-run`                      | Print the files that would be created, without writing anything    |
 | `--link`                         | Use `workspace:*` for `@mason/*` deps (for in-monorepo dogfooding) |
 | `-h`, `--help`                   | Show help                                                          |
 | `-v`, `--version`                | Show the version                                                   |
@@ -91,9 +92,11 @@ blog/
 │   ├── app/
 │   │   ├── Http/Controllers/        # base Controller + HomeController / HealthController
 │   │   ├── Models/User.ts           # typed query-builder helper (Mason has no Eloquent yet)
+│   │   ├── Database/MySqlDriver.ts   # mysql2-backed driver (used when DB_CONNECTION=mysql)
 │   │   └── Providers/AppServiceProvider.ts
-│   ├── bootstrap/{app.ts, providers.ts}     # the bootstrap/app.php equivalent
-│   ├── config/{app.ts, database.ts}
+│   ├── bootstrap/{env.ts, app.ts, providers.ts}   # loads .env, then boots the app
+│   ├── config/                      # app, auth, cache, database, filesystems, hashing,
+│   │                                # logging, mail, queue, services, session (fresh-Laravel set)
 │   ├── console.ts                   # console entry (run by ./artisan)
 │   ├── database/
 │   │   ├── migrations/0001_..._create_users_table.ts
@@ -114,22 +117,65 @@ blog/
   `npm run frontend:dev` alongside `npm run dev`, then `npm run frontend:build` for production.
 - **api**: a JSON `HealthController` with `@mason/validation`; no `resources/`.
 
-The default database is SQLite at `storage/database.sqlite` (Node's built-in `node:sqlite` — no
-native deps).
+It also ships the full **fresh-Laravel config tree** (`config/app.ts`, `auth`, `cache`, `database`,
+`filesystems`, `hashing`, `logging`, `mail`, `queue`, `services`, `session`), loaded from `.env` via
+`bootstrap/env.ts` and merged into the container's config.
+
+### Database (SQLite by default, MySQL ready)
+
+The default database is **SQLite** at `storage/database.sqlite` (Node's built-in `node:sqlite` — no
+native deps), so a fresh app runs with zero setup. **MySQL/MariaDB is configured and ready to go:**
+
+```bash
+npm install mysql2          # the driver lives in your app (the framework stays dependency-free)
+# then in .env:
+#   DB_CONNECTION=mysql
+#   DB_HOST=127.0.0.1
+#   DB_PORT=3306
+#   DB_DATABASE=your_db
+#   DB_USERNAME=root
+#   DB_PASSWORD=secret
+npx tsx artisan migrate     # builds the schema with MySQL's SQL grammar
+```
+
+`AppServiceProvider` reads `config/database.ts` and builds the connection for the selected driver:
+SQLite uses the built-in driver, while MySQL/MariaDB uses the app's `src/app/Database/MySqlDriver.ts`
+(backed by `mysql2`). The MySQL SQL dialect — backtick quoting, `AUTO_INCREMENT`, real column types,
+`ON DUPLICATE KEY UPDATE` — is supplied by `@mason/database`, so migrations and queries Just Work on
+either engine.
 
 ## Artisan
 
 Every app ships an `artisan` console (the Laravel equivalent — a tiny launcher that runs the
-TypeScript console through `tsx`):
+TypeScript console through `tsx`). `npx tsx artisan list` shows everything; the commands mirror
+Laravel's:
+
+| Command                                  | What it does                                       |
+| ---------------------------------------- | -------------------------------------------------- |
+| `migrate`                                | Run pending migrations                             |
+| `migrate:rollback [--step=N]`            | Reverse the last migration batch(es)               |
+| `migrate:status`                         | Show which migrations have run (as a table)        |
+| `migrate:refresh [--seed]`               | Roll everything back, re-migrate, optionally seed  |
+| `db:seed [--class=Name]`                 | Run the `DatabaseSeeder` (or a named seeder)       |
+| `route:list`                             | List registered routes (method, URI, name, action) |
+| `key:generate`                           | Set a fresh `APP_KEY` in `.env`                    |
+| `make:controller {name} [--resource]`    | Generate a controller                              |
+| `make:model {name}`                      | Generate a typed query-builder model helper        |
+| `make:migration {name} [--create=table]` | Generate a timestamped migration                   |
+| `make:seeder {name}`                     | Generate a seeder                                  |
+| `make:middleware {name}`                 | Generate an HTTP middleware                        |
+| `inspire`                                | The closure-command example                        |
 
 ```bash
-npx tsx artisan list       # list commands
-npx tsx artisan migrate    # run database migrations
-npx tsx artisan db:seed    # seed the database
-npx tsx artisan inspire    # a closure-command example
+npx tsx artisan make:controller PostController --resource
+npx tsx artisan make:migration create_posts_table --create=posts
+npx tsx artisan migrate
+npx tsx artisan route:list
 ```
 
-Add your own commands in `src/routes/console.ts`.
+The commands live in `src/app/Console/Commands/` and are registered in `src/routes/console.ts` — add
+your own command classes there. Database-aware commands resolve services through the `app()` helper
+(`src/app/Support/container.ts`).
 
 ## Requirements
 

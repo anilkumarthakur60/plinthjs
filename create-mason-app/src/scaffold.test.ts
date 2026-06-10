@@ -165,6 +165,49 @@ describe('scaffold', () => {
     expect(pkg.dependencies['mysql2']).toBeDefined()
   })
 
+  it('scaffolds the artisan console commands (shared across stacks)', () => {
+    const fs = new MemoryFs()
+    const written = scaffold({ name: 'cli', stack: 'web', targetDir: '/cli', fs })
+
+    // The app() accessor + migrations loader + per-stack router builder.
+    expect(written).toContain('src/app/Support/container.ts')
+    expect(written).toContain('src/app/Console/migrations.ts')
+    expect(written).toContain('src/bootstrap/router.ts')
+
+    // The Laravel-style command set under src/app/Console/Commands.
+    for (const command of [
+      'MigrateCommand',
+      'MigrateRollbackCommand',
+      'MigrateStatusCommand',
+      'MigrateRefreshCommand',
+      'DbSeedCommand',
+      'RouteListCommand',
+      'KeyGenerateCommand',
+      'InspireCommand',
+      'MakeControllerCommand',
+      'MakeModelCommand',
+      'MakeMigrationCommand',
+      'MakeSeederCommand',
+      'MakeMiddlewareCommand',
+    ]) {
+      expect(written).toContain(`src/app/Console/Commands/${command}.ts`)
+    }
+
+    // routes/console.ts registers them, and @mason/support is a declared dependency (Str helpers).
+    const routes = fs.files.get('/cli/src/routes/console.ts') ?? ''
+    expect(routes).toContain('MakeControllerCommand')
+    expect(routes).toContain('RouteListCommand')
+    const pkg = JSON.parse(fs.files.get('/cli/package.json') ?? '{}') as {
+      dependencies: Record<string, string>
+    }
+    expect(pkg.dependencies['@mason/support']).toBe('^0.1.0')
+
+    // The api stack gets the api router builder instead of the web one.
+    const apiFs = new MemoryFs()
+    scaffold({ name: 'cli-api', stack: 'api', targetDir: '/cliapi', fs: apiFs })
+    expect(apiFs.files.get('/cliapi/src/bootstrap/router.ts')).toContain('registerApiRoutes')
+  })
+
   it('writes the api stack with a JSON controller and no view files', () => {
     const fs = new MemoryFs()
     const written = scaffold({ name: 'my-api', stack: 'api', targetDir: '/api', fs })

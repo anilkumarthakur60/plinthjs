@@ -22,8 +22,9 @@ import { fileURLToPath } from 'node:url'
 
 import { intro, noteWith, outro, promptConfirm, select, text, Input, Output } from '@mason/console'
 
-import { scaffold, ScaffoldError } from './scaffold.js'
+import { assertValidName, scaffold, ScaffoldError } from './scaffold.js'
 
+import type { FsSeam } from './scaffold.js'
 import type { Frontend, Stack } from './templates.js'
 
 export { scaffold, ScaffoldError } from './scaffold.js'
@@ -47,6 +48,8 @@ export interface ParsedArgs {
   readonly install: boolean
   /** Whether to emit `workspace:*` ranges for `@mason/*` (in-monorepo dogfooding). */
   readonly link: boolean
+  /** Whether `--dry-run` was requested: print the file plan without writing anything. */
+  readonly dryRun: boolean
   /** Whether `--help`/`-h` was requested. */
   readonly help: boolean
   /** Whether `--version`/`-v` was requested. */
@@ -86,6 +89,7 @@ export function parseArgs(argv: readonly string[]): ParsedArgs {
   let git = true
   let install = true
   let link = false
+  let dryRun = false
   let help = false
   let version = false
 
@@ -125,6 +129,10 @@ export function parseArgs(argv: readonly string[]): ParsedArgs {
         link = true
         break
       }
+      case '--dry-run': {
+        dryRun = true
+        break
+      }
       case '--web': {
         stack = 'web'
         break
@@ -152,7 +160,7 @@ export function parseArgs(argv: readonly string[]): ParsedArgs {
     }
   }
 
-  return { name, stack, frontend, git, install, link, help, version }
+  return { name, stack, frontend, git, install, link, dryRun, help, version }
 }
 
 /** Detect the package manager from the `npm_config_user_agent` env var, defaulting to npm. */
@@ -185,9 +193,16 @@ export function helpText(): string {
     '  --react             Web stack with a Vite + React SPA',
     '  --no-git            Skip initialising a git repository',
     '  --no-install        Skip installing dependencies',
+    '  --dry-run           Print the files that would be created, without writing anything',
     '  --link              Use workspace:* for @mason/* deps (in-monorepo dogfooding)',
     '  -h, --help          Show this help',
     '  -v, --version       Show the version',
+    '',
+    'Examples:',
+    '  npm create mason-app blog              # interactive, web + .mason auth starter',
+    '  npx create-mason-app blog --react      # web stack with a Vite + React SPA',
+    '  npx create-mason-app api --api         # lean JSON API stack',
+    '  npx create-mason-app blog --dry-run    # preview the generated file tree',
   ].join('\n')
 }
 
@@ -266,6 +281,7 @@ function resolveAnswers(
       label: 'What is your project named?',
       placeholder: DEFAULT_NAME,
       default: DEFAULT_NAME,
+      validate: validateName,
       input,
       output,
     })
@@ -335,6 +351,55 @@ function initGit(dir: string): boolean {
 }
 
 /**
+ * Validate a typed project name for the interactive prompt — returns an error message to re-prompt,
+ * or `undefined` when valid. A blank answer is accepted (the default name is applied).
+ */
+function validateName(value: string): string | undefined {
+  if (value.trim() === '') return undefined
+  try {
+    assertValidName(value.trim())
+    return undefined
+  } catch (error) {
+    return error instanceof Error ? error.message : 'Invalid project name.'
+  }
+}
+
+/** The post-scaffold next steps, tailored to the chosen stack/frontend. */
+function nextSteps(answers: Answers, pm: PackageManager): string[] {
+  const isMason = answers.stack === 'web' && answers.frontend === 'mason'
+  const isSpa = answers.stack === 'web' && answers.frontend !== 'mason'
+  return [
+    `cd ${answers.name}`,
+    ...(answers.install ? [] : [`${pm.name} ${pm.install}`]),
+    'cp .env.example .env',
+    'npx tsx artisan key:generate',
+    'npx tsx artisan migrate',
+    ...(isMason ? ['npx tsx artisan db:seed'] : []),
+    ...(isSpa ? [`${pm.name} run frontend:dev   # in a second terminal`] : []),
+    `${pm.name} run dev`,
+  ]
+}
+
+/** A {@link FsSeam} that records intended writes without touching disk — backs `--dry-run`. */
+class PlanFilesystem implements FsSeam {
+  /** Every path that would be written, in template order. */
+  readonly planned: string[] = []
+
+  mkdir(): void {
+    // No directories are created in a dry run.
+  }
+
+  writeFile(filePath: string): void {
+    this.planned.push(filePath)
+  }
+
+  isNonEmptyDir(): boolean {
+    // A dry run never blocks on an existing directory; nothing is written anyway.
+    return false
+  }
+}
+
+/**
  * The CLI body. Parses `argv`, handles `--help`/`--version`, resolves answers, scaffolds, then runs
  * the best-effort git + install steps and prints next steps. Sets `process.exitCode` (rather than
  * calling `process.exit`) on a known {@link ScaffoldError}. Returns nothing; all output goes through
@@ -366,7 +431,17 @@ export function run(argv?: readonly string[]): void {
     return
   }
 
+  // Summarise the choice before doing anything (and flag a dry run).
+  const frontendNote = answers.stack === 'web' ? `, frontend: ${answers.frontend}` : ''
+  const dryNote = args.dryRun ? ' (dry run — nothing will be written)' : ''
+  noteWith(
+    output,
+    `Scaffolding "${answers.name}" — stack: ${answers.stack}${frontendNote}${dryNote}.`,
+  )
+
   const targetDir = path.resolve(process.cwd(), answers.name)
+  const planFs = args.dryRun ? new PlanFilesystem() : undefined
+
   let written: string[]
   try {
     written = scaffold({
@@ -375,6 +450,7 @@ export function run(argv?: readonly string[]): void {
       frontend: answers.frontend,
       targetDir,
       link: args.link,
+      ...(planFs ? { fs: planFs } : {}),
     })
   } catch (error) {
     if (error instanceof ScaffoldError) {
@@ -383,6 +459,15 @@ export function run(argv?: readonly string[]): void {
       return
     }
     throw error
+  }
+
+  // Dry run: print the file plan and stop before any side effects.
+  if (args.dryRun) {
+    output.line('')
+    output.line(`Would create ${String(written.length)} files in ${answers.name}/:`)
+    for (const file of written) output.line(`  ${file}`)
+    outro('Dry run complete — nothing was written.', output)
+    return
   }
 
   noteWith(output, `Created ${String(written.length)} files in ${answers.name}/`)
@@ -402,12 +487,14 @@ export function run(argv?: readonly string[]): void {
     }
   }
 
-  const steps = [`cd ${answers.name}`]
-  if (!answers.install) steps.push(`${pm.name} ${pm.install}`)
-  steps.push(`${pm.name} run dev`)
   output.line('')
   output.line('Next steps:')
-  for (const step of steps) output.line(`  ${step}`)
+  for (const step of nextSteps(answers, pm)) output.line(`  ${step}`)
+  if (answers.stack === 'web' && answers.frontend === 'mason') {
+    output.line('')
+    output.line('Then open http://localhost:3000 and sign in with the demo account:')
+    output.line('  test@example.com / password')
+  }
   outro('Happy building!', output)
 }
 

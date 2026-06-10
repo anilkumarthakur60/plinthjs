@@ -35,6 +35,12 @@ describe('parseArgs', () => {
     expect(args.frontend).toBeUndefined()
     expect(args.git).toBe(true)
     expect(args.install).toBe(true)
+    expect(args.dryRun).toBe(false)
+  })
+
+  it('parses --dry-run', () => {
+    expect(parseArgs(['blog', '--dry-run']).dryRun).toBe(true)
+    expect(parseArgs(['blog']).dryRun).toBe(false)
   })
 
   it('parses frontend flags (long + shorthand) and ignores unknown values', () => {
@@ -74,6 +80,8 @@ describe('helpText / VERSION', () => {
     expect(help).toContain('--vue')
     expect(help).toContain('--react')
     expect(help).toContain('--no-install')
+    expect(help).toContain('--dry-run')
+    expect(help).toContain('Examples:')
   })
 
   it('re-exports scaffold and a version string', () => {

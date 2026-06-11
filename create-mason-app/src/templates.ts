@@ -59,6 +59,15 @@ trim_trailing_whitespace = false
 `
 
 const gitattributes = `* text=auto eol=lf
+
+*.css diff=css
+*.html diff=html
+*.md diff=markdown
+*.mason linguist-language=Blade diff=html
+
+package-lock.json -diff
+pnpm-lock.yaml -diff
+yarn.lock -diff
 `
 
 const envExample = `# The HTTP port the dev server listens on.
@@ -74,7 +83,10 @@ APP_URL=http://localhost:3000
 APP_LOCALE=en
 APP_FALLBACK_LOCALE=en
 
+APP_MAINTENANCE_DRIVER=file
+
 LOG_CHANNEL=stack
+LOG_STACK=single
 LOG_LEVEL=debug
 
 # Database.
@@ -93,13 +105,30 @@ DB_PASSWORD=
 # Sessions.
 SESSION_DRIVER=file
 SESSION_LIFETIME=120
+SESSION_ENCRYPT=false
+SESSION_PATH=/
+SESSION_DOMAIN=null
 
-# Cache & queue.
-CACHE_STORE=file
+# Broadcasting, filesystem, cache & queue.
+BROADCAST_CONNECTION=log
+FILESYSTEM_DISK=local
 QUEUE_CONNECTION=sync
+
+CACHE_STORE=file
+# CACHE_PREFIX=
+
+# Redis (used when a redis-backed cache/session/queue store is configured).
+REDIS_HOST=127.0.0.1
+REDIS_PASSWORD=null
+REDIS_PORT=6379
 
 # Mail.
 MAIL_MAILER=log
+MAIL_SCHEME=null
+MAIL_HOST=127.0.0.1
+MAIL_PORT=2525
+MAIL_USERNAME=null
+MAIL_PASSWORD=null
 MAIL_FROM_ADDRESS="hello@example.com"
 MAIL_FROM_NAME="{{name}}"
 `
@@ -138,6 +167,15 @@ dist
 /storage/*.sqlite
 /public/build
 /public/hot
+`
+
+/** Keeps a storage directory in git while ignoring its runtime contents (the Laravel convention). */
+const storageGitignore = `*
+!.gitignore
+`
+
+const robotsTxt = `User-agent: *
+Allow: /
 `
 
 // ── src/bootstrap, src/config (shared) ──────────────────────────────────────────
@@ -279,6 +317,13 @@ export default {
   locale: env('APP_LOCALE', 'en'),
   fallbackLocale: env('APP_FALLBACK_LOCALE', 'en'),
   key: env('APP_KEY', ''),
+  cipher: 'aes-256-gcm',
+  previousKeys: String(env('APP_PREVIOUS_KEYS', '') ?? '')
+    .split(',')
+    .filter((key) => key !== ''),
+  maintenance: {
+    driver: env('APP_MAINTENANCE_DRIVER', 'file'),
+  },
 }
 `
 
@@ -430,7 +475,11 @@ export default {
   default: env('LOG_CHANNEL', 'stack'),
 
   channels: {
-    stack: { driver: 'stack', channels: ['single'], ignoreExceptions: false },
+    stack: {
+      driver: 'stack',
+      channels: String(env('LOG_STACK', 'single')).split(','),
+      ignoreExceptions: false,
+    },
     single: { driver: 'single', path: 'storage/logs/mason.log', level: env('LOG_LEVEL', 'debug') },
     daily: {
       driver: 'daily',
@@ -515,12 +564,12 @@ export default {
   driver: env('SESSION_DRIVER', 'file'),
   lifetime: env('SESSION_LIFETIME', 120),
   expireOnClose: false,
-  encrypt: false,
+  encrypt: env('SESSION_ENCRYPT', false),
   files: 'storage/framework/sessions',
   connection: env('SESSION_CONNECTION', null),
   table: 'sessions',
   cookie: env('SESSION_COOKIE', 'mason_session'),
-  path: '/',
+  path: env('SESSION_PATH', '/'),
   domain: env('SESSION_DOMAIN', null),
   secure: env('SESSION_SECURE_COOKIE', false),
   httpOnly: true,
@@ -585,7 +634,9 @@ export class MySqlDriver implements Driver {
 
   constructor(config: MySqlConfig) {
     const mysql = requireModule('mysql2/promise') as {
-      createPool(options: MySqlConfig & { waitForConnections: boolean; connectionLimit: number }): MySqlPool
+      createPool(
+        options: MySqlConfig & { waitForConnections: boolean; connectionLimit: number },
+      ): MySqlPool
     }
     this.pool = mysql.createPool({ ...config, waitForConnections: true, connectionLimit: 10 })
   }
@@ -745,7 +796,8 @@ export class AppServiceProvider extends ServiceProvider {
 // ── src/database (shared: migration, seeder, factory) ───────────────────────────
 
 const migrationCreateUsers = `/**
- * Create the users table — the create_users_table migration equivalent.
+ * Create the users, password_reset_tokens, and sessions tables — the Laravel
+ * 0001_01_01_000000_create_users_table migration equivalent.
  */
 import { Migration } from '@mason/database'
 
@@ -762,10 +814,113 @@ export default class extends Migration {
       table.string('remember_token', 100).nullable()
       table.timestamps()
     })
+
+    await schema.create('password_reset_tokens', (table) => {
+      table.string('email').primary()
+      table.string('token')
+      table.timestamp('created_at').nullable()
+    })
+
+    await schema.create('sessions', (table) => {
+      table.string('id').primary()
+      table.foreignId('user_id').nullable()
+      table.string('ip_address', 45).nullable()
+      table.text('user_agent').nullable()
+      table.text('payload')
+      table.integer('last_activity')
+    })
   }
 
   async down(schema: Schema): Promise<void> {
+    await schema.dropIfExists('sessions')
+    await schema.dropIfExists('password_reset_tokens')
     await schema.dropIfExists('users')
+  }
+}
+`
+
+const migrationCreateCache = `/**
+ * Create the cache and cache_locks tables — the Laravel
+ * 0001_01_01_000001_create_cache_table migration equivalent. Backs the database cache store
+ * (config/cache.ts) and its atomic locks.
+ */
+import { Migration } from '@mason/database'
+
+import type { Schema } from '@mason/database'
+
+export default class extends Migration {
+  async up(schema: Schema): Promise<void> {
+    await schema.create('cache', (table) => {
+      table.string('key').primary()
+      table.text('value')
+      table.integer('expiration')
+    })
+
+    await schema.create('cache_locks', (table) => {
+      table.string('key').primary()
+      table.string('owner')
+      table.integer('expiration')
+    })
+  }
+
+  async down(schema: Schema): Promise<void> {
+    await schema.dropIfExists('cache_locks')
+    await schema.dropIfExists('cache')
+  }
+}
+`
+
+const migrationCreateJobs = `/**
+ * Create the jobs, job_batches, and failed_jobs tables — the Laravel
+ * 0001_01_01_000002_create_jobs_table migration equivalent. Backs the database queue connection
+ * (config/queue.ts), job batching, and the failed-job log.
+ */
+import { Migration } from '@mason/database'
+
+import type { Schema } from '@mason/database'
+
+export default class extends Migration {
+  async up(schema: Schema): Promise<void> {
+    await schema.create('jobs', (table) => {
+      table.id()
+      table.string('queue')
+      table.text('payload')
+      table.integer('attempts').unsigned()
+      table.integer('reserved_at').unsigned().nullable()
+      table.integer('available_at').unsigned()
+      table.integer('created_at').unsigned()
+    })
+
+    await schema.create('job_batches', (table) => {
+      table.string('id').primary()
+      table.string('name')
+      table.integer('total_jobs')
+      table.integer('pending_jobs')
+      table.integer('failed_jobs')
+      table.text('failed_job_ids')
+      table.text('options').nullable()
+      table.integer('cancelled_at').nullable()
+      table.integer('created_at')
+      table.integer('finished_at').nullable()
+    })
+
+    await schema.create('failed_jobs', (table) => {
+      table.id()
+      table.string('uuid').unique()
+      table.text('connection')
+      table.text('queue')
+      table.text('payload')
+      table.text('exception')
+      // Laravel defaults this to CURRENT_TIMESTAMP; Mason's Blueprint has no useCurrent(), so the
+      // queue writes the timestamp explicitly when recording a failure.
+      table.timestamp('failed_at').nullable()
+    })
+  }
+
+  async down(schema: Schema): Promise<void> {
+    await schema.dropIfExists('failed_jobs')
+    await schema.dropIfExists('job_batches')
+    await schema.dropIfExists('jobs')
   }
 }
 `
@@ -1596,6 +1751,8 @@ const routesWebMason = `/**
  * the dashboard requires authentication; the login/register pages are for guests only. Auth state is
  * shared with every request by the ShareCurrentUser global middleware (see public/index.ts).
  */
+import { Response } from '@mason/http'
+
 import { AuthenticatedSessionController } from '../app/Http/Controllers/Auth/AuthenticatedSessionController.js'
 import { RegisteredUserController } from '../app/Http/Controllers/Auth/RegisteredUserController.js'
 import { DashboardController } from '../app/Http/Controllers/DashboardController.js'
@@ -1608,7 +1765,13 @@ import type { Router } from '@mason/http'
 export function registerWebRoutes(router: Router): void {
   router.get('/', [HomeController, 'index']).name('home')
 
-  router.get('/dashboard', [DashboardController, 'index']).middleware(authenticate()).name('dashboard')
+  // Health check — the Laravel 11+ health: '/up' equivalent.
+  router.get('/up', (): Response => Response.html('OK')).name('up')
+
+  router
+    .get('/dashboard', [DashboardController, 'index'])
+    .middleware(authenticate())
+    .name('dashboard')
 
   // Guest-only authentication pages (the Laravel Breeze routes).
   router.get('/register', [RegisteredUserController, 'create']).middleware(guest()).name('register')
@@ -1616,7 +1779,10 @@ export function registerWebRoutes(router: Router): void {
   router.get('/login', [AuthenticatedSessionController, 'create']).middleware(guest()).name('login')
   router.post('/login', [AuthenticatedSessionController, 'store']).middleware(guest())
 
-  router.post('/logout', [AuthenticatedSessionController, 'destroy']).middleware(authenticate()).name('logout')
+  router
+    .post('/logout', [AuthenticatedSessionController, 'destroy'])
+    .middleware(authenticate())
+    .name('logout')
 }
 `
 
@@ -2012,7 +2178,10 @@ export class DatabaseUserProvider implements UserProvider {
   }
 
   async updateRememberToken(user: Authenticatable, token: string): Promise<void> {
-    await this.db.table('users').where('id', user.getAuthIdentifier()).update({ remember_token: token })
+    await this.db
+      .table('users')
+      .where('id', user.getAuthIdentifier())
+      .update({ remember_token: token })
   }
 
   async retrieveByCredentials(credentials: Credentials): Promise<Authenticatable | null> {
@@ -2113,7 +2282,10 @@ function viewsRoot(): string {
 
 /** Turn an absolute template path into its dotted view name (\`auth/login.mason\` -> \`auth.login\`). */
 function viewName(file: string, root: string): string {
-  return relative(root, file).replace(/\\.mason$/, '').split(sep).join('.')
+  return relative(root, file)
+    .replace(/\\.mason$/, '')
+    .split(sep)
+    .join('.')
 }
 
 /** Every \`.mason\` file under \`dir\`, recursively. */
@@ -2127,26 +2299,30 @@ function masonFilesIn(dir: string): string[] {
   return found
 }
 
-/** Build (once) the engine with every view registered under its dotted name. */
+/**
+ * Whether compiled views may be cached for the process lifetime. On in production; off everywhere
+ * else so editing a \`.mason\` file reflects on the next request without restarting the server (the
+ * Laravel \`view.cache\` / dev recompile behaviour).
+ */
+function cacheViews(): boolean {
+  return process.env['APP_ENV'] === 'production'
+}
+
+/** Build the engine with every view registered under its dotted name (rebuilt per request in dev). */
 function viewEngine(): ViewEngine {
-  if (engine === undefined) {
-    const root = viewsRoot()
-    const built = new ViewEngine()
-    built.share({ appName: APP_NAME })
-    for (const file of masonFilesIn(root)) {
-      built.register(viewName(file, root), readFileSync(file, 'utf8'))
-    }
-    engine = built
+  if (engine !== undefined && cacheViews()) return engine
+  const root = viewsRoot()
+  const built = new ViewEngine()
+  built.share({ appName: APP_NAME })
+  for (const file of masonFilesIn(root)) {
+    built.register(viewName(file, root), readFileSync(file, 'utf8'))
   }
-  return engine
+  engine = built
+  return built
 }
 
 /** Render a view by dotted name, injecting the per-request data (csrf, user, errors, old, status). */
-export function view(
-  request: Request,
-  name: string,
-  data: Record<string, unknown> = {},
-): string {
+export function view(request: Request, name: string, data: Record<string, unknown> = {}): string {
   const session = getSession(request)
   const errors = session?.get<Record<string, string>>('errors') ?? {}
   const old = (key: string, fallback = ''): unknown => {
@@ -2502,6 +2678,9 @@ export function registerWebRoutes(router: Router): void {
   router.get('/', [HomeController, 'index']).name('home')
   router.get('/api/message', [HomeController, 'message']).name('api.message')
 
+  // Health check — the Laravel 11+ health: '/up' equivalent.
+  router.get('/up', (): Response => Response.html('OK')).name('up')
+
   // Mason's kernel only routes — it does not serve static files — so in production the hashed JS/CSS
   // that @mason/vite references need a handler. In development the Vite dev server serves them.
   router.fallback((request: Request) => serveBuildAsset(request))
@@ -2643,21 +2822,21 @@ body {
 }
 `
 
-const reactViteConfig = `import react from '@vitejs/plugin-react'
-import laravel from 'laravel-vite-plugin'
+const reactViteConfig = `import mason from '@mason/vite-plugin'
+import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 
 export default defineConfig({
-  plugins: [laravel({ input: ['resources/js/app.tsx'], refresh: true }), react()],
+  plugins: [mason({ input: ['resources/js/app.tsx'], refresh: true }), react()],
 })
 `
 
-const vueViteConfig = `import vue from '@vitejs/plugin-vue'
-import laravel from 'laravel-vite-plugin'
+const vueViteConfig = `import mason from '@mason/vite-plugin'
+import vue from '@vitejs/plugin-vue'
 import { defineConfig } from 'vite'
 
 export default defineConfig({
-  plugins: [laravel({ input: ['resources/js/app.ts'], refresh: true }), vue()],
+  plugins: [mason({ input: ['resources/js/app.ts'], refresh: true }), vue()],
 })
 `
 
@@ -2780,11 +2959,16 @@ const vueResourcesTsconfig = `{
 const routesApi = `/**
  * API routes — the routes/api.ts equivalent. Registered under the /api prefix; everything returns JSON.
  */
+import { Response } from '@mason/http'
+
 import { HealthController } from '../app/Http/Controllers/HealthController.js'
 
 import type { Router } from '@mason/http'
 
 export function registerApiRoutes(router: Router): void {
+  // Health check — the Laravel 11+ health: '/up' equivalent (JSON for the API stack).
+  router.get('/up', (): Response => Response.json({ status: 'ok' })).name('up')
+
   router.group({ prefix: '/api' }, (routes) => {
     routes.get('/health', [HealthController, 'health']).name('health')
     routes.post('/greet', [HealthController, 'greet']).name('greet')
@@ -2922,7 +3106,7 @@ const reactPackageJson = `{
     "@types/react": "^18.3.12",
     "@types/react-dom": "^18.3.1",
     "@vitejs/plugin-react": "^4.3.4",
-    "laravel-vite-plugin": "^1.1.1",
+    "@mason/vite-plugin": "{{masonVersion}}",
     "tsup": "^8.3.5",
     "tsx": "^4.19.2",
     "typescript": "^5.7.2",
@@ -2960,7 +3144,7 @@ const vuePackageJson = `{
   "devDependencies": {
     "@types/node": "^22.10.0",
     "@vitejs/plugin-vue": "^5.2.1",
-    "laravel-vite-plugin": "^1.1.1",
+    "@mason/vite-plugin": "{{masonVersion}}",
     "tsup": "^8.3.5",
     "tsx": "^4.19.2",
     "typescript": "^5.7.2",
@@ -3165,6 +3349,14 @@ const sharedCore: readonly TemplateFile[] = [
     path: 'src/database/migrations/0001_01_01_000000_create_users_table.ts',
     contents: migrationCreateUsers,
   },
+  {
+    path: 'src/database/migrations/0001_01_01_000001_create_cache_table.ts',
+    contents: migrationCreateCache,
+  },
+  {
+    path: 'src/database/migrations/0001_01_01_000002_create_jobs_table.ts',
+    contents: migrationCreateJobs,
+  },
   { path: 'src/database/factories/UserFactory.ts', contents: userFactory },
   { path: 'src/routes/console.ts', contents: routesConsole },
   // The app() accessor + the artisan console commands (Laravel-style), shared by every stack.
@@ -3186,11 +3378,13 @@ const sharedCore: readonly TemplateFile[] = [
   { path: 'src/app/Console/Commands/MakeMigrationCommand.ts', contents: makeMigrationCommand },
   { path: 'src/app/Console/Commands/MakeSeederCommand.ts', contents: makeSeederCommand },
   { path: 'src/app/Console/Commands/MakeMiddlewareCommand.ts', contents: makeMiddlewareCommand },
-  { path: 'storage/app/.gitkeep', contents: '' },
-  { path: 'storage/framework/cache/.gitkeep', contents: '' },
-  { path: 'storage/framework/sessions/.gitkeep', contents: '' },
-  { path: 'storage/framework/views/.gitkeep', contents: '' },
-  { path: 'storage/logs/.gitkeep', contents: '' },
+  { path: 'public/robots.txt', contents: robotsTxt },
+  // Keep the storage tree in git but ignore its runtime contents (the Laravel .gitignore layout).
+  { path: 'storage/app/.gitignore', contents: storageGitignore },
+  { path: 'storage/framework/cache/.gitignore', contents: storageGitignore },
+  { path: 'storage/framework/sessions/.gitignore', contents: storageGitignore },
+  { path: 'storage/framework/views/.gitignore', contents: storageGitignore },
+  { path: 'storage/logs/.gitignore', contents: storageGitignore },
   { path: 'tests/Feature/ExampleTest.ts', contents: featureTest },
   { path: 'tests/Unit/ExampleTest.ts', contents: unitTest },
 ]

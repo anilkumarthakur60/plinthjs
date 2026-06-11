@@ -15,7 +15,7 @@
  * be published. Pass `--link` to emit `workspace:*` ranges for in-monorepo dogfooding instead.
  */
 import { execFileSync } from 'node:child_process'
-import { readSync } from 'node:fs'
+import { readSync, realpathSync } from 'node:fs'
 import path from 'node:path'
 import process from 'node:process'
 import { fileURLToPath } from 'node:url'
@@ -499,15 +499,16 @@ export function run(argv?: readonly string[]): void {
 }
 
 /**
- * Whether this module is the process entry point. Compares the resolved file URL of this module to
- * `process.argv[1]`, so importing it (in tests) does not run the CLI, while executing
- * `node dist/index.js` does.
+ * Whether this module is the process entry point. Resolves both this module's path and
+ * `process.argv[1]` through {@link realpathSync} before comparing, so a symlinked `bin` — how a global
+ * install, `npm link`, and `npx` all invoke the CLI — still matches. Importing it (in tests) does not
+ * run the CLI; executing `node dist/index.js`, `create-mason-app`, or `npx create-mason-app` does.
  */
 function isEntryPoint(): boolean {
   const entry = process.argv[1]
   if (entry === undefined) return false
   try {
-    return fileURLToPath(import.meta.url) === path.resolve(entry)
+    return realpathSync(fileURLToPath(import.meta.url)) === realpathSync(entry)
   } catch {
     return false
   }

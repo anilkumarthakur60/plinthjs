@@ -45,8 +45,10 @@ For the **web** stack you also pick a frontend (or pass a flag):
 
 The Vue/React stacks serve an HTML shell carrying the `@mason/vite` tags and an empty `#app`; the
 SPA boots client-side and calls a small JSON route to prove the round-trip. `@mason/vite` switches
-between the Vite dev server (HMR) and the built manifest automatically. A frontend flag implies
-`--web`, so `create-mason-app blog --react` is all you need.
+between the Vite dev server (HMR) and the built manifest automatically. The build is configured by
+**`@mason/vite-plugin`** — Mason's own `laravel-vite-plugin` equivalent (input entries, the dev
+`hot` file, the build manifest, and full-reload refresh) — so a Mason app pulls in no Laravel npm
+packages. A frontend flag implies `--web`, so `create-mason-app blog --react` is all you need.
 
 ### The mason auth starter (default)
 
@@ -99,17 +101,32 @@ blog/
 │   │                                # logging, mail, queue, services, session (fresh-Laravel set)
 │   ├── console.ts                   # console entry (run by ./artisan)
 │   ├── database/
-│   │   ├── migrations/0001_..._create_users_table.ts
+│   │   ├── migrations/              # the Laravel default trio (see below)
 │   │   ├── seeders/DatabaseSeeder.ts
 │   │   └── factories/UserFactory.ts
-│   └── routes/                      # web.ts | api.ts + console.ts
-├── public/index.ts                  # HTTP entry (the public/index.php equivalent)
+│   └── routes/                      # web.ts | api.ts + console.ts (each wires GET /up)
+├── public/{index.ts, robots.txt}    # HTTP entry (the public/index.php equivalent)
 ├── resources/views/welcome.mason    # (mason) — or resources/js + css (vue/react)
-├── storage/{app, framework, logs}/
+├── storage/{app, framework, logs}/  # each runtime dir carries a Laravel-style .gitignore
 ├── tests/{Feature, Unit}/
 ├── artisan                          # console launcher — npx tsx artisan <command>
 └── package.json  tsconfig.json  .editorconfig  .env.example  .gitattributes  .gitignore
 ```
+
+Like `laravel new`, every app ships the **three default migrations**:
+
+| Migration                              | Tables                                       |
+| -------------------------------------- | -------------------------------------------- |
+| `0001_01_01_000000_create_users_table` | `users`, `password_reset_tokens`, `sessions` |
+| `0001_01_01_000001_create_cache_table` | `cache`, `cache_locks`                       |
+| `0001_01_01_000002_create_jobs_table`  | `jobs`, `job_batches`, `failed_jobs`         |
+
+…plus a **`GET /up` health route** (Laravel 11+'s `health: '/up'`) on every stack — HTML `OK` for
+the web stacks, `{ "status": "ok" }` JSON for the api stack — and the fresh-Laravel `.env.example`
+key set (`APP_MAINTENANCE_DRIVER`, `LOG_STACK`, `SESSION_ENCRYPT`/`SESSION_PATH`/`SESSION_DOMAIN`,
+`BROADCAST_CONNECTION`, `FILESYSTEM_DISK`, `QUEUE_CONNECTION`, `CACHE_STORE`, `REDIS_*`, `MAIL_*`).
+`config/app.ts` carries the matching `cipher`, `previousKeys` (from `APP_PREVIOUS_KEYS`), and
+`maintenance.driver` keys.
 
 - **mason** (default): the auth starter — a landing page, a shared layout, register/login/dashboard
   views under `resources/views/`, plus the controllers, middleware, and providers that power them.

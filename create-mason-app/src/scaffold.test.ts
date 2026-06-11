@@ -43,7 +43,8 @@ describe('scaffold', () => {
     expect(written).toContain('src/app/Providers/AppServiceProvider.ts')
     expect(written).toContain('src/database/migrations/0001_01_01_000000_create_users_table.ts')
     expect(written).toContain('resources/views/welcome.mason')
-    expect(written).toContain('storage/logs/.gitkeep')
+    expect(written).toContain('storage/logs/.gitignore')
+    expect(written).toContain('public/robots.txt')
     expect(written).toContain('tests/Feature/ExampleTest.ts')
 
     // package.json carries the name and the published @mason range (not workspace).
@@ -154,6 +155,120 @@ describe('scaffold', () => {
     expect(bootstrap).toContain('mailConfig')
   })
 
+  it('ships the three default Laravel migrations (users, cache, jobs)', () => {
+    const fs = new MemoryFs()
+    const written = scaffold({ name: 'migrated', stack: 'web', targetDir: '/m', fs })
+
+    expect(written).toContain('src/database/migrations/0001_01_01_000000_create_users_table.ts')
+    expect(written).toContain('src/database/migrations/0001_01_01_000001_create_cache_table.ts')
+    expect(written).toContain('src/database/migrations/0001_01_01_000002_create_jobs_table.ts')
+
+    // The users migration also creates password_reset_tokens + sessions (the Laravel layout).
+    const users =
+      fs.files.get('/m/src/database/migrations/0001_01_01_000000_create_users_table.ts') ?? ''
+    expect(users).toContain("schema.create('users'")
+    expect(users).toContain("schema.create('password_reset_tokens'")
+    expect(users).toContain("schema.create('sessions'")
+    expect(users).toContain("table.string('email').primary()")
+    expect(users).toContain("table.foreignId('user_id').nullable()")
+    expect(users).toContain("table.integer('last_activity')")
+    expect(users).toContain("schema.dropIfExists('sessions')")
+
+    // cache + cache_locks.
+    const cache =
+      fs.files.get('/m/src/database/migrations/0001_01_01_000001_create_cache_table.ts') ?? ''
+    expect(cache).toContain("schema.create('cache'")
+    expect(cache).toContain("schema.create('cache_locks'")
+    expect(cache).toContain("table.string('key').primary()")
+    expect(cache).toContain("table.integer('expiration')")
+    expect(cache).toContain("schema.dropIfExists('cache_locks')")
+
+    // jobs + job_batches + failed_jobs.
+    const jobs =
+      fs.files.get('/m/src/database/migrations/0001_01_01_000002_create_jobs_table.ts') ?? ''
+    expect(jobs).toContain("schema.create('jobs'")
+    expect(jobs).toContain("schema.create('job_batches'")
+    expect(jobs).toContain("schema.create('failed_jobs'")
+    expect(jobs).toContain("table.string('uuid').unique()")
+    expect(jobs).toContain("table.integer('reserved_at').unsigned().nullable()")
+    expect(jobs).toContain("schema.dropIfExists('failed_jobs')")
+
+    // The api stack carries the same shared migrations.
+    const apiFs = new MemoryFs()
+    const apiWritten = scaffold({ name: 'migrated-api', stack: 'api', targetDir: '/ma', fs: apiFs })
+    expect(apiWritten).toContain('src/database/migrations/0001_01_01_000001_create_cache_table.ts')
+    expect(apiWritten).toContain('src/database/migrations/0001_01_01_000002_create_jobs_table.ts')
+  })
+
+  it('fills the Laravel skeleton gaps: env keys, app config, /up route, and public/storage files', () => {
+    const fs = new MemoryFs()
+    scaffold({ name: 'parity', stack: 'web', targetDir: '/p', fs })
+
+    // .env.example carries the fresh-Laravel key set.
+    const dotenv = fs.files.get('/p/.env.example') ?? ''
+    for (const line of [
+      'APP_MAINTENANCE_DRIVER=file',
+      'LOG_STACK=single',
+      'SESSION_ENCRYPT=false',
+      'SESSION_PATH=/',
+      'SESSION_DOMAIN=null',
+      'BROADCAST_CONNECTION=log',
+      'FILESYSTEM_DISK=local',
+      'QUEUE_CONNECTION=sync',
+      'CACHE_STORE=file',
+      'REDIS_HOST=127.0.0.1',
+      'REDIS_PASSWORD=null',
+      'REDIS_PORT=6379',
+      'MAIL_SCHEME=null',
+      'MAIL_HOST=127.0.0.1',
+      'MAIL_PORT=2525',
+      'MAIL_USERNAME=null',
+      'MAIL_PASSWORD=null',
+    ]) {
+      expect(dotenv).toContain(line)
+    }
+
+    // config/app.ts gains cipher, previousKeys, and the maintenance block.
+    const appConfig = fs.files.get('/p/src/config/app.ts') ?? ''
+    expect(appConfig).toContain("cipher: 'aes-256-gcm'")
+    expect(appConfig).toContain("env('APP_PREVIOUS_KEYS', '')")
+    expect(appConfig).toContain("driver: env('APP_MAINTENANCE_DRIVER', 'file')")
+
+    // The /up health route (Laravel 11+'s health: '/up') on the web routes.
+    const webRoutes = fs.files.get('/p/src/routes/web.ts') ?? ''
+    expect(webRoutes).toContain("router.get('/up'")
+    expect(webRoutes).toContain("Response.html('OK')")
+
+    // public/robots.txt and the storage .gitignore tree (instead of .gitkeep).
+    expect(fs.files.get('/p/public/robots.txt')).toBe('User-agent: *\nAllow: /\n')
+    for (const dir of [
+      'storage/app',
+      'storage/framework/cache',
+      'storage/framework/sessions',
+      'storage/framework/views',
+      'storage/logs',
+    ]) {
+      expect(fs.files.get(`/p/${dir}/.gitignore`)).toBe('*\n!.gitignore\n')
+    }
+
+    // .gitattributes is enriched (line endings, .mason as Blade, lockfiles undiffed).
+    const attributes = fs.files.get('/p/.gitattributes') ?? ''
+    expect(attributes).toContain('* text=auto eol=lf')
+    expect(attributes).toContain('*.mason linguist-language=Blade diff=html')
+    expect(attributes).toContain('pnpm-lock.yaml -diff')
+
+    // The SPA web routes and the api routes expose /up too.
+    const spaFs = new MemoryFs()
+    scaffold({ name: 'parity-spa', stack: 'web', frontend: 'vue', targetDir: '/ps', fs: spaFs })
+    expect(spaFs.files.get('/ps/src/routes/web.ts')).toContain("router.get('/up'")
+
+    const apiFs = new MemoryFs()
+    scaffold({ name: 'parity-api', stack: 'api', targetDir: '/pa', fs: apiFs })
+    const apiRoutes = apiFs.files.get('/pa/src/routes/api.ts') ?? ''
+    expect(apiRoutes).toContain("router.get('/up'")
+    expect(apiRoutes).toContain("Response.json({ status: 'ok' })")
+  })
+
   it('configures MySQL for the api stack too (shared core)', () => {
     const fs = new MemoryFs()
     const written = scaffold({ name: 'shop-api', stack: 'api', targetDir: '/ca', fs })
@@ -250,6 +365,13 @@ describe('scaffold', () => {
     expect(pkg.dependencies['react']).toBeDefined()
     expect(pkg.dependencies['@mason/vite']).toBe('^0.1.0')
     expect(pkg.devDependencies['@vitejs/plugin-react']).toBeDefined()
+
+    // The Vite build plugin is Mason's own, not laravel-vite-plugin.
+    expect(pkg.devDependencies['@mason/vite-plugin']).toBe('^0.1.0')
+    expect(pkg.devDependencies['laravel-vite-plugin']).toBeUndefined()
+    const viteConfig = fs.files.get('/r/vite.config.ts') ?? ''
+    expect(viteConfig).toContain("import mason from '@mason/vite-plugin'")
+    expect(viteConfig).not.toContain('laravel-vite-plugin')
 
     // The React controller emits the Fast Refresh preamble; the Vue one does not.
     const controller = fs.files.get('/r/src/app/Http/Controllers/HomeController.ts') ?? ''

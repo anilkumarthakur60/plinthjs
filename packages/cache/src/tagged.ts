@@ -153,6 +153,11 @@ export class TaggedCache extends Repository {
     return super.decrement(await this.taggedItemKey(key), by)
   }
 
+  /** {@inheritDoc Repository.touch} */
+  override async touch(key: string, ttlSeconds?: number): Promise<boolean> {
+    return super.touch(await this.taggedItemKey(key), ttlSeconds)
+  }
+
   /**
    * Invalidate only the entries written under this tag set — the `TaggedCache::flush` equivalent.
    * Re-versions every member tag so all keys derived from the old namespace are orphaned; entries

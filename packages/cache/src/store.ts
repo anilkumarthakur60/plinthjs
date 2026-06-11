@@ -53,6 +53,13 @@ export interface Store {
   increment(key: string, by?: number): Promise<number>
   /** Atomically subtract `by` from a numeric key, returning the new value. */
   decrement(key: string, by?: number): Promise<number>
+  /**
+   * Refresh a live key's expiry to `ttlSeconds` from now (forever when omitted) without rewriting
+   * its value, returning `false` when the key is absent/expired — the `touch` equivalent. Optional:
+   * stores that cannot reset expiry in place omit it and {@link Repository.touch} falls back to a
+   * read-then-rewrite.
+   */
+  touch?(key: string, ttlSeconds?: number): Promise<boolean>
 }
 
 /** A stored entry: the value plus an absolute expiry in epoch ms (`null` means it never expires). */
@@ -101,8 +108,12 @@ export class ArrayStore implements Store {
   /** {@inheritDoc Store.add} */
   // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters -- T constrains value at call site; removing it loses type-safe writes
   async add<T>(key: string, value: T, ttlSeconds?: number): Promise<boolean> {
-    if (await this.has(key)) return false
-    return this.put(key, value, ttlSeconds)
+    // Check-and-set with no intervening `await`, so concurrent adds (the lock-acquisition
+    // primitive) cannot interleave between the existence check and the write.
+    const entry = this.entries.get(key)
+    if (entry !== undefined && !this.isExpired(entry)) return false
+    this.entries.set(key, { value, expiresAt: this.expiryFor(ttlSeconds) })
+    return true
   }
 
   /** {@inheritDoc Store.forever} */
@@ -149,6 +160,14 @@ export class ArrayStore implements Store {
   /** {@inheritDoc Store.decrement} */
   async decrement(key: string, by = 1): Promise<number> {
     return this.increment(key, -by)
+  }
+
+  /** {@inheritDoc Store.touch} — resets the entry's expiry in place, leaving its value untouched. */
+  async touch(key: string, ttlSeconds?: number): Promise<boolean> {
+    const entry = this.entries.get(key)
+    if (entry === undefined || this.isExpired(entry)) return false
+    entry.expiresAt = this.expiryFor(ttlSeconds)
+    return true
   }
 
   /** Whether an entry's absolute expiry has passed under the injected clock. */
@@ -272,6 +291,17 @@ export class FileStore implements Store {
   /** {@inheritDoc Store.decrement} */
   async decrement(key: string, by = 1): Promise<number> {
     return this.increment(key, -by)
+  }
+
+  /**
+   * {@inheritDoc Store.touch} — rewrites the envelope with a new expiry while carrying the stored
+   * value across verbatim.
+   */
+  async touch(key: string, ttlSeconds?: number): Promise<boolean> {
+    const envelope = await this.liveEnvelope(key)
+    if (envelope === null) return false
+    await this.writeEnvelope(key, envelope.value, this.expiryFor(ttlSeconds))
+    return true
   }
 
   /** Read and parse the envelope for `key`, or `null` when the file is absent. */

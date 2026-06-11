@@ -38,6 +38,16 @@ export function fileCache(options: FileStoreOptions & RepositoryOptions): Reposi
   return new Repository(store, options)
 }
 
+export {
+  CacheEvent,
+  type CacheEventDispatcher,
+  CacheFlushed,
+  CacheHit,
+  CacheMissed,
+  KeyForgotten,
+  KeyWriteFailed,
+  KeyWritten,
+} from './events'
 export { ArrayLock, type ArrayLockOptions, type Lock, LockTimeoutError } from './lock'
 export { CacheManager, type CacheManagerOptions, type StoreFactory } from './manager'
 export { Repository, type RepositoryOptions } from './repository'

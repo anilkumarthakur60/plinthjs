@@ -5,8 +5,17 @@
  * factory. The store stays the swappable backend; the repository is what application code holds.
  */
 
+import {
+  CacheFlushed,
+  CacheHit,
+  CacheMissed,
+  KeyForgotten,
+  KeyWriteFailed,
+  KeyWritten,
+} from './events'
 import { ArrayLock } from './lock'
 
+import type { CacheEventDispatcher } from './events'
 import type { ArrayLockOptions, Lock } from './lock'
 import type { Clock, Store } from './store'
 import type { TaggedCache } from './tagged'
@@ -34,6 +43,14 @@ export interface RepositoryOptions {
   retryAfterMs?: number
   /** Async sleep used by blocking locks; injected so tests advance a fake clock. */
   sleep?: (ms: number) => Promise<void>
+  /**
+   * Optional dispatcher cache events (`CacheHit`, `KeyWritten`, …) are announced through — the
+   * Laravel `Repository::setEventDispatcher` equivalent. When omitted, no event objects are even
+   * constructed, so the seam costs nothing unless it is wired up.
+   */
+  events?: CacheEventDispatcher
+  /** The configured store name stamped onto dispatched events (`'array'`, `'file'`, …). */
+  storeName?: string
 }
 
 /**
@@ -42,10 +59,14 @@ export interface RepositoryOptions {
  */
 export class Repository {
   private readonly lockOptions: ArrayLockOptions
+  private readonly now: Clock
+  private readonly events: CacheEventDispatcher | undefined
+  private readonly storeName: string | undefined
 
   /**
    * @param store   The backing {@link Store} every operation forwards to.
-   * @param options Injects the clock/retry/sleep used by {@link Repository.lock}.
+   * @param options Injects the clock/retry/sleep used by {@link Repository.lock}, plus the
+   *                optional event dispatcher and the store name stamped onto events.
    */
   constructor(
     protected readonly store: Store,
@@ -56,11 +77,22 @@ export class Repository {
       ...(options.retryAfterMs === undefined ? {} : { retryAfterMs: options.retryAfterMs }),
       ...(options.sleep === undefined ? {} : { sleep: options.sleep }),
     }
+    this.now = options.now ?? Date.now
+    this.events = options.events
+    this.storeName = options.storeName
   }
 
   /** Fetch a value by key, or `null` when missing/expired. The `Cache::get` equivalent. */
-  get<T = unknown>(key: string): Promise<T | null> {
-    return this.store.get<T>(key)
+  async get<T = unknown>(key: string): Promise<T | null> {
+    const value = await this.store.get<T>(key)
+    if (this.events !== undefined) {
+      this.events.dispatch(
+        value === null
+          ? new CacheMissed(this.storeName, key)
+          : new CacheHit(this.storeName, key, value),
+      )
+    }
+    return value
   }
 
   /**
@@ -82,8 +114,10 @@ export class Repository {
 
   /** Store a value for `ttlSeconds` (or forever when omitted). The `Cache::put` equivalent. */
   // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters -- T constrains value at the call site; removing it loses type-safe writes
-  put<T>(key: string, value: T, ttlSeconds?: number): Promise<boolean> {
-    return this.store.put(key, value, ttlSeconds)
+  async put<T>(key: string, value: T, ttlSeconds?: number): Promise<boolean> {
+    const written = await this.store.put(key, value, ttlSeconds)
+    this.dispatchWrite(written, key, value, ttlSeconds)
+    return written
   }
 
   /**
@@ -100,24 +134,39 @@ export class Repository {
 
   /** Store only if absent, returning whether it was written. The `Cache::add` equivalent. */
   // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters -- T constrains value at the call site; removing it loses type-safe writes
-  add<T>(key: string, value: T, ttlSeconds?: number): Promise<boolean> {
-    return this.store.add(key, value, ttlSeconds)
+  async add<T>(key: string, value: T, ttlSeconds?: number): Promise<boolean> {
+    const written = await this.store.add(key, value, ttlSeconds)
+    // Laravel only announces `add` when it actually wrote; a declined add is silent, not a failure.
+    if (written && this.events !== undefined) {
+      this.events.dispatch(new KeyWritten(this.storeName, key, value, ttlSeconds))
+    }
+    return written
   }
 
   /** Store a value that never expires. The `Cache::forever` equivalent. */
   // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters -- T constrains value at the call site; removing it loses type-safe writes
-  forever<T>(key: string, value: T): Promise<boolean> {
-    return this.store.forever(key, value)
+  async forever<T>(key: string, value: T): Promise<boolean> {
+    const written = await this.store.forever(key, value)
+    this.dispatchWrite(written, key, value)
+    return written
   }
 
   /** Remove a key, returning whether it existed. The `Cache::forget` equivalent. */
-  forget(key: string): Promise<boolean> {
-    return this.store.forget(key)
+  async forget(key: string): Promise<boolean> {
+    const removed = await this.store.forget(key)
+    if (removed && this.events !== undefined) {
+      this.events.dispatch(new KeyForgotten(this.storeName, key))
+    }
+    return removed
   }
 
   /** Remove every key. The `Cache::flush` equivalent. */
-  flush(): Promise<boolean> {
-    return this.store.flush()
+  async flush(): Promise<boolean> {
+    const flushed = await this.store.flush()
+    if (flushed && this.events !== undefined) {
+      this.events.dispatch(new CacheFlushed(this.storeName))
+    }
+    return flushed
   }
 
   /** Whether a live value exists for the key. The `Cache::has` equivalent. */
@@ -181,6 +230,137 @@ export class Repository {
   }
 
   /**
+   * Stale-while-revalidate caching — the `Cache::flexible` equivalent. `ttl` is `[fresh, stale]`
+   * in seconds: a value younger than `fresh` is returned as-is; one between `fresh` and `stale` is
+   * returned immediately while a fire-and-forget refresh recomputes it in the background (guarded
+   * by an atomic lock so concurrent stale readers trigger exactly one refresh); past `stale` the
+   * entry has expired outright, so the callback runs synchronously like a plain miss.
+   *
+   * Storage mirrors Laravel's: the value lives under `key` (a plain {@link Repository.get} reads
+   * it unchanged) and the created-at instant rides in a sibling `flexible:created` key, both with
+   * the `stale` TTL — so non-flexible entries are completely unaffected by this format.
+   */
+  async flexible<T>(
+    key: string,
+    ttl: readonly [number, number],
+    callback: () => T | Promise<T>,
+  ): Promise<T> {
+    const [fresh, stale] = ttl
+    const createdKey = `mason:cache:flexible:created:${key}`
+    const value = await this.get<T>(key)
+    const created = await this.get<number>(createdKey)
+
+    // Missing value or metadata: this is a plain miss — compute synchronously and stamp created-at.
+    if (value === null || created === null) {
+      const computed = await callback()
+      await this.putMany({ [key]: computed, [createdKey]: this.now() }, stale)
+      return computed
+    }
+
+    // Still fresh: serve it untouched.
+    if (created + fresh * 1000 > this.now()) return value
+
+    // Stale but alive: serve immediately and refresh in the background. The lock makes one stale
+    // reader the refresher; the created-at recheck inside drops refreshes another caller beat us to.
+    const refresh = async (): Promise<void> => {
+      await this.lock(`mason:cache:flexible:lock:${key}`).get(async () => {
+        if ((await this.get<number>(createdKey)) !== created) return
+        const computed = await callback()
+        await this.putMany({ [key]: computed, [createdKey]: this.now() }, stale)
+      })
+    }
+    void refresh().catch(() => {
+      // A failed background refresh is deliberately swallowed: the stale value was already served,
+      // and the next stale read will simply attempt the refresh again.
+    })
+
+    return value
+  }
+
+  /**
+   * Refresh a key's expiry to `ttlSeconds` from now (forever when omitted) without changing its
+   * value — the `Cache::touch` equivalent. Uses the store's native {@link Store.touch} when it has
+   * one; otherwise falls back to reading the value and rewriting it with the new TTL. Returns
+   * `false` when the key is absent/expired (an expired entry cannot be revived).
+   */
+  async touch(key: string, ttlSeconds?: number): Promise<boolean> {
+    if (this.store.touch !== undefined) return this.store.touch(key, ttlSeconds)
+    const value = await this.store.get(key)
+    if (value === null) return false
+    return ttlSeconds === undefined
+      ? this.store.forever(key, value)
+      : this.store.put(key, value, ttlSeconds)
+  }
+
+  /**
+   * Fetch a string value — the `Cache::string` equivalent. Returns `defaultValue` on a miss and
+   * throws when the resolved value is not a string at runtime, like Laravel's typed getters.
+   *
+   * @throws {TypeError} when the resolved value is not a string.
+   */
+  async string(key: string, defaultValue?: string): Promise<string> {
+    const value = (await this.get(key)) ?? defaultValue ?? null
+    if (typeof value !== 'string') throw typedGetterError(key, 'string', value)
+    return value
+  }
+
+  /**
+   * Fetch an integer value — the `Cache::integer` equivalent. Returns `defaultValue` on a miss,
+   * coerces integer-shaped strings (`'42'`) the way Laravel's `FILTER_VALIDATE_INT` does, and
+   * throws for anything else.
+   *
+   * @throws {TypeError} when the resolved value is not an integer (or an integer string).
+   */
+  async integer(key: string, defaultValue?: number): Promise<number> {
+    const value = (await this.get(key)) ?? defaultValue ?? null
+    if (typeof value === 'number' && Number.isInteger(value)) return value
+    if (typeof value === 'string' && /^[+-]?\d+$/.test(value.trim())) {
+      return Number.parseInt(value, 10)
+    }
+    throw typedGetterError(key, 'integer', value)
+  }
+
+  /**
+   * Fetch a float value — the `Cache::float` equivalent. Returns `defaultValue` on a miss, coerces
+   * numeric strings (`'3.14'`) the way Laravel's `FILTER_VALIDATE_FLOAT` does, and throws for
+   * anything else.
+   *
+   * @throws {TypeError} when the resolved value is not a number (or a numeric string).
+   */
+  async float(key: string, defaultValue?: number): Promise<number> {
+    const value = (await this.get(key)) ?? defaultValue ?? null
+    if (typeof value === 'number' && Number.isFinite(value)) return value
+    if (typeof value === 'string' && value.trim() !== '' && Number.isFinite(Number(value))) {
+      return Number(value)
+    }
+    throw typedGetterError(key, 'float', value)
+  }
+
+  /**
+   * Fetch a boolean value — the `Cache::boolean` equivalent. Returns `defaultValue` on a miss and
+   * throws when the resolved value is not a boolean (no truthiness coercion, matching Laravel).
+   *
+   * @throws {TypeError} when the resolved value is not a boolean.
+   */
+  async boolean(key: string, defaultValue?: boolean): Promise<boolean> {
+    const value = (await this.get(key)) ?? defaultValue ?? null
+    if (typeof value !== 'boolean') throw typedGetterError(key, 'boolean', value)
+    return value
+  }
+
+  /**
+   * Fetch an array value — the `Cache::array` equivalent. Returns `defaultValue` on a miss and
+   * throws when the resolved value is not an array at runtime.
+   *
+   * @throws {TypeError} when the resolved value is not an array.
+   */
+  async array<T = unknown>(key: string, defaultValue?: T[]): Promise<T[]> {
+    const value = (await this.get(key)) ?? defaultValue ?? null
+    if (!Array.isArray(value)) throw typedGetterError(key, 'array', value)
+    return value as T[]
+  }
+
+  /**
    * Open a tag-scoped view of this cache — the `Cache::tags(['a', 'b'])` equivalent. Reads and
    * writes through the returned {@link TaggedCache} are namespaced to the tag set, and its
    * `flush()` invalidates only entries stored under those tags (the tag-version technique).
@@ -200,4 +380,31 @@ export class Repository {
   lock(name: string, seconds?: number): Lock {
     return new ArrayLock(this.store, name, seconds, this.lockOptions)
   }
+
+  /** Announce a write's outcome (`KeyWritten`/`KeyWriteFailed`) when a dispatcher is wired up. */
+  private dispatchWrite(written: boolean, key: string, value: unknown, seconds?: number): void {
+    if (this.events === undefined) return
+    this.events.dispatch(
+      written
+        ? new KeyWritten(this.storeName, key, value, seconds)
+        : new KeyWriteFailed(this.storeName, key, value, seconds),
+    )
+  }
+}
+
+/**
+ * Build the error a typed getter throws when the cached value has the wrong runtime type — the
+ * Laravel `InvalidArgumentException` message, as a `TypeError` naming the key and expected type.
+ */
+function typedGetterError(key: string, expected: string, value: unknown): TypeError {
+  return new TypeError(
+    `Cache value for key [${key}] must be ${expected === 'integer' || expected === 'array' ? 'an' : 'a'} ${expected}, ${describeType(value)} given.`,
+  )
+}
+
+/** A `gettype`-style description of a runtime value for error messages. */
+function describeType(value: unknown): string {
+  if (value === null) return 'null'
+  if (Array.isArray(value)) return 'array'
+  return typeof value
 }

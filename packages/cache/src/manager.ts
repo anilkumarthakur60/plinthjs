@@ -12,6 +12,7 @@
 import { Repository } from './repository'
 import { ArrayStore, FileStore } from './store'
 
+import type { CacheEventDispatcher } from './events'
 import type { RepositoryOptions } from './repository'
 import type { Clock, Store } from './store'
 
@@ -26,6 +27,11 @@ export interface CacheManagerOptions {
   retryAfterMs?: number
   /** Async sleep used by blocking locks; injected so tests advance a fake clock. */
   sleep?: (ms: number) => Promise<void>
+  /**
+   * Optional dispatcher cache events are announced through; forwarded to every resolved
+   * {@link Repository} with the store's configured name stamped on each event.
+   */
+  events?: CacheEventDispatcher
   /** The store name {@link CacheManager.store} resolves when called with no argument. */
   default?: string
   /** Directory the built-in `file` store writes under; required only if that store is resolved. */
@@ -56,6 +62,7 @@ export class CacheManager {
       ...(options.now === undefined ? {} : { now: options.now }),
       ...(options.retryAfterMs === undefined ? {} : { retryAfterMs: options.retryAfterMs }),
       ...(options.sleep === undefined ? {} : { sleep: options.sleep }),
+      ...(options.events === undefined ? {} : { events: options.events }),
     }
     const clockOptions = options.now === undefined ? {} : { now: options.now }
     this.factories.set('array', () => new ArrayStore(clockOptions))
@@ -97,7 +104,10 @@ export class CacheManager {
     if (factory === undefined) {
       throw new Error(`Cache store [${resolvedName}] is not defined.`)
     }
-    const repository = new Repository(factory(), this.repositoryOptions)
+    const repository = new Repository(factory(), {
+      ...this.repositoryOptions,
+      storeName: resolvedName,
+    })
     this.resolved.set(resolvedName, repository)
     return repository
   }

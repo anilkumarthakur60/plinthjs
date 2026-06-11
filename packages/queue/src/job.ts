@@ -21,6 +21,43 @@
 export type JobMiddleware = (job: Job, next: () => Promise<void>) => Promise<void> | void
 
 /**
+ * Compose a job's {@link Job.middleware} pipeline around a terminal action — the Laravel
+ * `Pipeline::send($job)->through($middleware)->then(...)` equivalent. Middleware run outermost-first
+ * (array order); each decides whether to `await next()`. Skipping `next` short-circuits the rest of
+ * the pipeline and the terminal action. Shared by the queue drivers and {@link Batch} dispatch so
+ * pipeline semantics never drift.
+ */
+export function runThroughMiddleware(
+  job: Job,
+  middleware: readonly JobMiddleware[],
+  terminal: () => Promise<void>,
+): Promise<void> {
+  const pipeline = middleware.reduceRight<() => Promise<void>>(
+    (next, layer) => () => Promise.resolve(layer(job, next)),
+    terminal,
+  )
+  return pipeline()
+}
+
+/**
+ * The slice of a batch a job can observe and steer — the `Illuminate\Bus\Batchable` concept's view of
+ * `Illuminate\Bus\Batch`. Kept structural (and defined here rather than importing the `Batch` class)
+ * so `job.ts` stays dependency-free; the real `Batch` satisfies it. Jobs typically consult
+ * {@link JobBatch.cancelled} (the `skipIfBatchCancelled` middleware does), {@link JobBatch.cancel} a
+ * failing workflow, report {@link JobBatch.progress}, or {@link JobBatch.add} follow-up jobs.
+ */
+export interface JobBatch {
+  /** Mark the batch as cancelled — the `Batch::cancel()` equivalent. */
+  cancel(): void
+  /** Whether the batch has been cancelled — the `Batch::cancelled()` equivalent. */
+  cancelled(): boolean
+  /** Percentage of jobs that have finished, `0`–`100` — the `Batch::progress()` equivalent. */
+  progress(): number
+  /** Append more jobs to the batch — the `Batch::add()` equivalent. */
+  add(jobs: Job | readonly Job[]): unknown
+}
+
+/**
  * The failed-jobs store — the `Illuminate\Queue\Failed\FailedJobProviderInterface` equivalent. A
  * driver calls {@link FailedJobStore.log} once a job exhausts its {@link Job.tries}, handing over the
  * job and the error that finally killed it so they can be persisted (a `failed_jobs` row) and later
@@ -71,6 +108,21 @@ export abstract class Job {
   tries = 1
 
   /**
+   * Defer enqueueing until the surrounding database transaction commits — the
+   * `ShouldQueueAfterCommit` / `$afterCommit` equivalent. Honoured by {@link Dispatcher.dispatch}
+   * when the dispatcher is constructed with a {@link TransactionsAware} seam: while
+   * `inTransaction()` reports `true`, the push is registered via `addAfterCommitCallback` instead of
+   * happening immediately. `undefined`/`false` (the default) enqueues right away.
+   */
+  afterCommit?: boolean
+
+  /** The pending re-queue delay requested via {@link Job.release}, or `undefined` when not released. */
+  private releaseDelaySeconds: number | undefined
+
+  /** The batch this job belongs to, attached by `Batch` when the job is grouped — the Batchable link. */
+  private attachedBatch: JobBatch | undefined
+
+  /**
    * Cap on how many distinct exceptions may be thrown before the job is failed early — the
    * `$maxExceptions` equivalent. When set below {@link Job.tries}, a driver stops retrying (and fails
    * the job) once this many attempts have thrown, even if attempts remain. `undefined` (the default)
@@ -114,6 +166,44 @@ export abstract class Job {
    */
   failed(_error: unknown): Promise<void> | void {
     // No-op by default — the Laravel base job has no `failed` handler either.
+  }
+
+  /**
+   * Ask the driver to put this job back on the queue, to be retried after `delaySeconds` — the
+   * `InteractsWithQueue::release()` equivalent. Meaningful while the job is being processed
+   * (middleware such as `withoutOverlapping`/`rateLimited`/`throttlesExceptions` call it instead of
+   * running `handle()`): the {@link ArrayQueue} re-queues the envelope with the delay (the release
+   * does **not** consume an attempt), while the {@link SyncQueue} — which cannot defer — ignores it,
+   * matching Laravel's sync connection. Drivers consume the request via {@link Job.pullReleaseDelay}.
+   */
+  release(delaySeconds = 0): void {
+    this.releaseDelaySeconds = Math.max(delaySeconds, 0)
+  }
+
+  /**
+   * Consume a pending {@link Job.release} request: returns the delay in seconds when `release()` was
+   * called during the current attempt (clearing the flag), or `undefined` otherwise. A driver seam —
+   * application code never calls this.
+   */
+  pullReleaseDelay(): number | undefined {
+    const delay = this.releaseDelaySeconds
+    this.releaseDelaySeconds = undefined
+    return delay
+  }
+
+  /**
+   * The batch this job belongs to, or `undefined` when it was not dispatched as part of one — the
+   * `Batchable::batch()` equivalent. Attached automatically when the job is grouped into a `Batch`,
+   * so `handle()` (and middleware such as `skipIfBatchCancelled`) can consult or cancel it.
+   */
+  batch(): JobBatch | undefined {
+    return this.attachedBatch
+  }
+
+  /** Attach the owning batch — called by `Batch` when the job is grouped. The `withBatchId` analogue. */
+  withBatch(batch: JobBatch): this {
+    this.attachedBatch = batch
+    return this
   }
 }
 

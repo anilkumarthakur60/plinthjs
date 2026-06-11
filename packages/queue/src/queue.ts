@@ -13,7 +13,11 @@
  * has passed, while the {@link SyncQueue} still runs inline (matching Laravel's sync connection).
  */
 
-import type { FailedJobStore, Job, JobMiddleware, QueuedJob } from './job'
+import { JobFailed, JobProcessed, JobProcessing, JobQueued, JobReleased } from './events'
+import { runThroughMiddleware } from './job'
+
+import type { EventsDispatcher } from './events'
+import type { FailedJobStore, Job, QueuedJob } from './job'
 
 /** Epoch-millisecond clock — the seam Mason injects everywhere time is observed. */
 export type Clock = () => number
@@ -75,24 +79,6 @@ export interface WorkSummary {
 }
 
 /**
- * Compose a job's {@link Job.middleware} pipeline around a terminal action — the Laravel
- * `Pipeline::send($job)->through($middleware)->then(...)` equivalent. Middleware run outermost-first
- * (array order); each decides whether to `await next()`. Skipping `next` short-circuits the rest of
- * the pipeline and the terminal action.
- */
-function throughMiddleware(
-  job: Job,
-  middleware: readonly JobMiddleware[],
-  terminal: () => Promise<void>,
-): Promise<void> {
-  const pipeline = middleware.reduceRight<() => Promise<void>>(
-    (next, layer) => () => Promise.resolve(layer(job, next)),
-    terminal,
-  )
-  return pipeline()
-}
-
-/**
  * The most attempts a job may make before it is failed — the lower of {@link Job.tries} and
  * {@link Job.maxExceptions} (every attempt here throws, so a "distinct exception" is just an attempt),
  * floored at `1` so a job is always tried at least once even if `tries` is mis-set to 0 or below.
@@ -119,30 +105,48 @@ async function backoffFor(job: Job, attemptJustMade: number): Promise<number> {
   return Math.max(seconds, 0)
 }
 
+/** The outcome of an inline retry loop run by {@link runWithRetries}. */
+type InlineOutcome =
+  | { readonly status: 'processed'; readonly attempts: number }
+  | { readonly status: 'released'; readonly attempts: number; readonly delaySeconds: number }
+
 /**
  * Run a single job applying retry-up-to-`tries` semantics, with each attempt routed through the job's
- * {@link Job.middleware}. Resolves with the number of attempts made on success; on exhaustion it
- * throws an {@link AttemptsExhausted} carrier pairing the final error with the attempt count. Shared
- * by both drivers so their semantics never drift.
+ * {@link Job.middleware}. Resolves with a `processed` outcome carrying the attempt count, or a
+ * `released` outcome when a middleware asked to {@link Job.release} (a release does not consume an
+ * attempt — `attempts` reports only the failed ones); on exhaustion it throws an
+ * {@link AttemptsExhausted} carrier pairing the final error with the attempt count. Shared by both
+ * drivers so their semantics never drift.
  *
  * @param job The job to run.
  * @param startAttempt Attempts already made on prior (re-queued) envelopes; defaults to `0`.
- * @returns The number of attempts it took to succeed.
+ * @param events Optional lifecycle events seam; fires `JobProcessing`/`JobProcessed` per attempt.
  * @throws {AttemptsExhausted} Once the job's attempts are exhausted; carries the final error.
  */
-async function runWithRetries(job: Job, startAttempt?: number): Promise<number> {
+async function runWithRetries(
+  job: Job,
+  startAttempt?: number,
+  events?: EventsDispatcher,
+): Promise<InlineOutcome> {
   const maxAttempts = maxAttemptsFor(job)
   const middleware = job.middleware()
   let attempt = startAttempt ?? 0
   let lastError: unknown
   while (attempt < maxAttempts) {
     attempt += 1
+    events?.dispatch(new JobProcessing(job, attempt))
     try {
-      await throughMiddleware(job, middleware, async () => {
+      await runThroughMiddleware(job, middleware, async () => {
         await job.handle()
       })
-      return attempt
+      const releaseDelay = job.pullReleaseDelay()
+      if (releaseDelay !== undefined) {
+        return { status: 'released', attempts: attempt - 1, delaySeconds: releaseDelay }
+      }
+      events?.dispatch(new JobProcessed(job, attempt))
+      return { status: 'processed', attempts: attempt }
     } catch (error) {
+      job.pullReleaseDelay() // discard a release requested by a layer that then threw
       lastError = error
     }
   }
@@ -152,24 +156,38 @@ async function runWithRetries(job: Job, startAttempt?: number): Promise<number> 
 /** The outcome of a single backoff-aware attempt run by {@link runOnce}. */
 type AttemptOutcome =
   | { readonly status: 'processed'; readonly attempt: number }
+  | { readonly status: 'released'; readonly attempt: number; readonly delaySeconds: number }
   | { readonly status: 'retry'; readonly attempt: number; readonly backoffSeconds: number }
   | { readonly status: 'failed'; readonly attempt: number; readonly error: unknown }
 
 /**
  * Run exactly one attempt of a job (through its {@link Job.middleware}), reporting whether it should be
- * re-queued with a backoff delay, has exhausted its attempts, or succeeded — the per-attempt half of
- * the `backoff()` re-queue path. `priorAttempts` is how many attempts earlier envelopes already made.
- * A `retry` outcome carries the seconds to defer the next attempt; the caller re-queues accordingly.
+ * re-queued with a backoff delay, was {@link Job.release}d by a middleware (which does not consume an
+ * attempt — the outcome's `attempt` stays at `priorAttempts`), has exhausted its attempts, or
+ * succeeded — the per-attempt half of the `backoff()` re-queue path. `priorAttempts` is how many
+ * attempts earlier envelopes already made. A `retry` outcome carries the seconds to defer the next
+ * attempt; the caller re-queues accordingly.
  */
-async function runOnce(job: Job, priorAttempts: number): Promise<AttemptOutcome> {
+async function runOnce(
+  job: Job,
+  priorAttempts: number,
+  events?: EventsDispatcher,
+): Promise<AttemptOutcome> {
   const attempt = priorAttempts + 1
   const middleware = job.middleware()
+  events?.dispatch(new JobProcessing(job, attempt))
   try {
-    await throughMiddleware(job, middleware, async () => {
+    await runThroughMiddleware(job, middleware, async () => {
       await job.handle()
     })
+    const releaseDelay = job.pullReleaseDelay()
+    if (releaseDelay !== undefined) {
+      return { status: 'released', attempt: priorAttempts, delaySeconds: releaseDelay }
+    }
+    events?.dispatch(new JobProcessed(job, attempt))
     return { status: 'processed', attempt }
   } catch (error) {
+    job.pullReleaseDelay() // discard a release requested by a layer that then threw
     if (attempt >= maxAttemptsFor(job)) return { status: 'failed', attempt, error }
     return { status: 'retry', attempt, backoffSeconds: await backoffFor(job, attempt) }
   }
@@ -204,10 +222,12 @@ async function recordFailure(
   attempts: number,
   failed: FailedJob[],
   store: FailedJobStore | undefined,
+  events: EventsDispatcher | undefined,
 ): Promise<void> {
   await job.failed(cause)
   failed.push({ job, error: cause, attempts })
   store?.log(job, cause)
+  events?.dispatch(new JobFailed(job, cause, attempts))
 }
 
 /** Options shared by both drivers — injects the clock and an optional failed-jobs store. */
@@ -219,6 +239,11 @@ interface DriverOptions {
    * fresh {@link ArrayFailedJobStore} is created so failures are always inspectable.
    */
   failer?: FailedJobStore
+  /**
+   * Lifecycle events seam — when set, the driver dispatches `JobQueued`/`JobProcessing`/
+   * `JobProcessed`/`JobReleased`/`JobFailed` event objects as jobs move through it. Omit for silence.
+   */
+  events?: EventsDispatcher
 }
 
 /** Options for a {@link SyncQueue}. */
@@ -248,10 +273,12 @@ export class SyncQueue implements Queue {
   readonly failer: FailedJobStore
 
   private readonly rethrow: boolean
+  private readonly events: EventsDispatcher | undefined
 
   constructor(options: SyncQueueOptions = {}) {
     this.rethrow = options.rethrow ?? false
     this.failer = options.failer ?? new ArrayFailedJobStore()
+    this.events = options.events
   }
 
   /** Run the job right now, awaiting it and applying retry/failed semantics. The `push` equivalent. */
@@ -279,15 +306,18 @@ export class SyncQueue implements Queue {
 
   private async run(job: Job): Promise<void> {
     try {
-      await runWithRetries(job)
+      // A `released` outcome is ignored: the sync driver cannot defer, matching Laravel's sync
+      // connection where `release()` is a no-op and the job simply ends.
+      await runWithRetries(job, 0, this.events)
     } catch (error) {
       const cause = error instanceof AttemptsExhausted ? error.finalError : error
       const attempts = error instanceof AttemptsExhausted ? error.attempts : job.tries
       if (this.rethrow) {
         await job.failed(cause)
+        this.events?.dispatch(new JobFailed(job, cause, attempts))
         throw cause
       }
-      await recordFailure(job, cause, attempts, this.failed, this.failer)
+      await recordFailure(job, cause, attempts, this.failed, this.failer, this.events)
     }
   }
 }
@@ -329,6 +359,7 @@ export class ArrayQueue implements Queue {
   private readonly jobs: QueuedJob[] = []
   private readonly rethrow: boolean
   private readonly now: Clock
+  private readonly events: EventsDispatcher | undefined
   /** Active {@link Job.uniqueId} locks → the epoch-ms instant each releases (`Infinity` until done). */
   private readonly uniqueLocks = new Map<string, number>()
 
@@ -340,6 +371,7 @@ export class ArrayQueue implements Queue {
     this.rethrow = options.rethrow ?? false
     this.now = options.now ?? Date.now
     this.failer = options.failer ?? new ArrayFailedJobStore()
+    this.events = options.events
   }
 
   /**
@@ -377,18 +409,22 @@ export class ArrayQueue implements Queue {
    * attempts fire {@link Job.failed} and are recorded into {@link ArrayQueue.failed} and the
    * {@link FailedJobStore} (or rethrow when constructed with `{ rethrow: true }`). A job with a
    * positive {@link Job.backoff} that fails but has attempts left is re-queued (not failed) and worked
-   * again once its backoff elapses. Jobs added during the drain are worked too if they become due.
+   * again once its backoff elapses. Due-ness is measured against the instant the drain *started*:
+   * jobs added or zero-delay-released mid-drain are worked in the same drain only while the clock
+   * still reads that instant (always, under a frozen test clock), so a job that re-releases itself
+   * forever — say an overlap lock held by another worker — cannot spin the drain indefinitely.
    */
   async work(): Promise<WorkSummary> {
     let processed = 0
     let failed = 0
-    let next = this.popDue()
+    const startedAt = this.now()
+    let next = this.popDue(startedAt)
     while (next !== undefined) {
       const outcome = await this.runQueued(next)
       if (outcome === 'processed') processed += 1
       else if (outcome === 'failed') failed += 1
       // 'retry' re-queued the job (already back on `this.jobs`); it counts as neither here.
-      next = this.popDue()
+      next = this.popDue(startedAt)
     }
     return { processed, failed }
   }
@@ -410,9 +446,12 @@ export class ArrayQueue implements Queue {
   }
 
   /** The original inline path: retry up to `tries` within this drain, then record/rethrow on failure. */
-  private async runInline(queued: QueuedJob): Promise<'processed' | 'failed'> {
+  private async runInline(queued: QueuedJob): Promise<'processed' | 'failed' | 'retry'> {
     try {
-      await runWithRetries(queued.job, queued.attempts ?? 0)
+      const outcome = await runWithRetries(queued.job, queued.attempts ?? 0, this.events)
+      if (outcome.status === 'released') {
+        return this.requeueReleased(queued.job, outcome.delaySeconds, outcome.attempts)
+      }
       this.releaseUnique(queued.job)
       return 'processed'
     } catch (error) {
@@ -424,17 +463,31 @@ export class ArrayQueue implements Queue {
 
   /** The backoff path: one attempt, then re-queue with the backoff delay or record on exhaustion. */
   private async runWithBackoff(queued: QueuedJob): Promise<'processed' | 'failed' | 'retry'> {
-    const outcome = await runOnce(queued.job, queued.attempts ?? 0)
+    const outcome = await runOnce(queued.job, queued.attempts ?? 0, this.events)
     if (outcome.status === 'processed') {
       this.releaseUnique(queued.job)
       return 'processed'
     }
+    if (outcome.status === 'released') {
+      return this.requeueReleased(queued.job, outcome.delaySeconds, outcome.attempt)
+    }
     if (outcome.status === 'retry') {
       // Bypass dedup: the job's unique lock is still held, so it would re-dedup against itself.
       this.store(queued.job, outcome.backoffSeconds, outcome.attempt)
+      this.events?.dispatch(new JobReleased(queued.job, outcome.backoffSeconds))
       return 'retry'
     }
     return this.fail(queued.job, outcome.error, outcome.attempt)
+  }
+
+  /**
+   * Re-queue a job a middleware {@link Job.release}d, keeping its attempt count (a release does not
+   * consume an attempt) and bypassing dedup — the envelope's unique lock is still held.
+   */
+  private requeueReleased(job: Job, delaySeconds: number, attempts: number): 'retry' {
+    this.store(job, delaySeconds, attempts)
+    this.events?.dispatch(new JobReleased(job, delaySeconds))
+    return 'retry'
   }
 
   /** Fire {@link Job.failed}, release the unique lock, then rethrow or record per the rethrow flag. */
@@ -442,9 +495,10 @@ export class ArrayQueue implements Queue {
     this.releaseUnique(job)
     if (this.rethrow) {
       await job.failed(cause)
+      this.events?.dispatch(new JobFailed(job, cause, attempts))
       throw cause
     }
-    await recordFailure(job, cause, attempts, this.failed, this.failer)
+    await recordFailure(job, cause, attempts, this.failed, this.failer, this.events)
     return 'failed'
   }
 
@@ -458,6 +512,7 @@ export class ArrayQueue implements Queue {
       )
     }
     this.store(job, delaySeconds, attempts)
+    this.events?.dispatch(new JobQueued(job, delaySeconds))
   }
 
   /** Push an envelope onto the queue without any uniqueness check (used for fresh + re-queued jobs). */
@@ -482,9 +537,8 @@ export class ArrayQueue implements Queue {
     this.uniqueLocks.delete(job.uniqueId)
   }
 
-  /** Remove and return the first job whose `availableAt` has passed (FIFO), or `undefined`. */
-  private popDue(): QueuedJob | undefined {
-    const at = this.now()
+  /** Remove and return the first job whose `availableAt` had passed at `at` (FIFO), or `undefined`. */
+  private popDue(at: number): QueuedJob | undefined {
     const index = this.jobs.findIndex((queued) => queued.availableAt <= at)
     if (index === -1) return undefined
     return this.jobs.splice(index, 1)[0]

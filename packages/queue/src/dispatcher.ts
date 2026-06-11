@@ -1,24 +1,27 @@
 /**
- * The dispatcher, chains and batches — the Laravel `Illuminate\Bus\Dispatcher`,
- * `Illuminate\Bus\PendingChain` and `Illuminate\Bus\Batch`/`PendingBatch` equivalents.
+ * The dispatcher and chains — the Laravel `Illuminate\Bus\Dispatcher` and
+ * `Illuminate\Bus\PendingChain` equivalents (batches live in `batch.ts`).
  *
  * {@link Dispatcher.dispatch} hands a single job to a queue (defaulting to a {@link SyncQueue} so
- * dispatch runs inline). {@link Dispatcher.dispatchChain} runs an ordered list of jobs sequentially,
- * stopping at the first failure — the chain equivalent. {@link Dispatcher.batch} builds a
- * {@link Batch} that runs a group of jobs, tracks per-job counters, and fires `then`/`catch`/`finally`
- * callbacks on completion — the bus batch equivalent. Everything stays deterministic: no timers, the
+ * dispatch runs inline), honouring {@link Job.afterCommit} when a {@link TransactionsAware} seam is
+ * injected. {@link Dispatcher.dispatchChain} runs an ordered list of jobs sequentially, stopping at
+ * the first failure — the chain equivalent. {@link Dispatcher.batch} builds a {@link Batch} (stored
+ * in the configured {@link BatchRepository} so {@link Dispatcher.findBatch} resolves it later — even
+ * from another dispatcher sharing the repository). Everything stays deterministic: no timers, the
  * default queue runs jobs inline, and counters are plain integers.
  */
 
+import { Batch } from './batch'
 import { SyncQueue } from './queue'
 
+import type { BatchRepository } from './batch'
 import type { Job } from './job'
 import type { Queue } from './queue'
 
 /**
- * Run a job once, awaiting it. Resolves on success, rejects with the thrown error. Chains and batches
- * use this directly (rather than the queue's retry loop) so a job's own `tries` still governs retries
- * only when dispatched through a driver, while chain/batch sequencing stays explicit.
+ * Run a job once, awaiting it. Resolves on success, rejects with the thrown error. Chains use this
+ * directly (rather than the queue's retry loop) so a job's own `tries` still governs retries only
+ * when dispatched through a driver, while chain sequencing stays explicit.
  */
 async function runJob(job: Job): Promise<void> {
   await job.handle()
@@ -35,27 +38,78 @@ export interface ChainResult {
 }
 
 /**
+ * The database-transactions seam {@link Dispatcher.dispatch} consults for {@link Job.afterCommit}
+ * jobs — the `Illuminate\Database\DatabaseTransactionsManager` surface reduced to what queueing
+ * needs. Structural on purpose: `@mason/database`'s `Connection` exposes `afterCommit(cb)` and
+ * transaction tracking, so an app adapter wires the two by shape without this package importing it:
+ *
+ * @example
+ * ```ts
+ * // app wiring — adapt a @mason/database Connection to the seam:
+ * const transactions: TransactionsAware = {
+ *   inTransaction: () => connection.transactionLevel() > 0,
+ *   addAfterCommitCallback: (cb) => connection.afterCommit(cb),
+ * }
+ * const dispatcher = new Dispatcher(queue, { transactions })
+ * ```
+ */
+export interface TransactionsAware {
+  /** Register a callback to run once the current transaction commits. */
+  addAfterCommitCallback(callback: () => void | Promise<void>): void
+  /** Whether a database transaction is currently open. */
+  inTransaction(): boolean
+}
+
+/** Options for a {@link Dispatcher} — the transactions and batch-persistence seams. */
+export interface DispatcherOptions {
+  /**
+   * The transactions seam consulted for {@link Job.afterCommit} jobs. When omitted, `afterCommit`
+   * is ignored and every dispatch enqueues immediately.
+   */
+  transactions?: TransactionsAware
+  /**
+   * Where {@link Dispatcher.batch} stores the batches it builds (and where
+   * {@link Dispatcher.findBatch} looks them up). Share one repository across dispatchers so batches
+   * survive instance boundaries. When omitted, batches are returned but not persisted.
+   */
+  batches?: BatchRepository
+}
+
+/**
  * `Dispatcher` — the `Illuminate\Bus\Dispatcher`/`Illuminate\Contracts\Bus\Dispatcher` equivalent.
  * Routes jobs to a {@link Queue}, runs chains, and builds batches. Constructed with a default queue
  * (a {@link SyncQueue}, so dispatch runs inline like Laravel's sync connection in tests).
  */
 export class Dispatcher {
   private readonly defaultQueue: Queue
+  private readonly transactions: TransactionsAware | undefined
+  private readonly batches: BatchRepository | undefined
 
   /**
    * @param defaultQueue The queue {@link Dispatcher.dispatch} targets when none is passed. Defaults
    *                     to a fresh {@link SyncQueue}, which runs each job immediately.
+   * @param options      The {@link TransactionsAware} and {@link BatchRepository} seams.
    */
-  constructor(defaultQueue: Queue = new SyncQueue()) {
+  constructor(defaultQueue: Queue = new SyncQueue(), options: DispatcherOptions = {}) {
     this.defaultQueue = defaultQueue
+    this.transactions = options.transactions
+    this.batches = options.batches
   }
 
   /**
    * Dispatch a single job onto a queue — the `dispatch` equivalent. Uses {@link Dispatcher}'s default
    * queue unless an explicit `queue` is supplied. Returns once the queue has accepted (or, for the
-   * sync driver, run) the job.
+   * sync driver, run) the job — except for an {@link Job.afterCommit} job dispatched while the
+   * injected {@link TransactionsAware} seam reports an open transaction: that job is enqueued only
+   * when the transaction commits (the `afterCommit` equivalent).
    */
   async dispatch(job: Job, queue: Queue = this.defaultQueue): Promise<void> {
+    if (job.afterCommit === true && this.transactions?.inTransaction() === true) {
+      this.transactions.addAfterCommitCallback(async () => {
+        await queue.push(job)
+      })
+      return
+    }
     await queue.push(job)
   }
 
@@ -79,119 +133,23 @@ export class Dispatcher {
   }
 
   /**
-   * Build a {@link Batch} over `jobs` — the `Bus::batch([...])` equivalent. The batch is not run until
+   * Build a {@link Batch} over `jobs` — the `Bus::batch([...])` equivalent. The batch is stored in
+   * the configured {@link BatchRepository} (when one was injected) and is not run until
    * {@link Batch.dispatch} is called; chain {@link Batch.onSuccess}/{@link Batch.onFailure}/
-   * {@link Batch.onFinally} first to register completion callbacks.
+   * {@link Batch.onFinally}/{@link Batch.allowFailures} first to configure it.
    */
   batch(jobs: readonly Job[]): Batch {
-    return new Batch(jobs)
-  }
-}
-
-/** A callback invoked with the finished {@link Batch} once all jobs complete successfully. */
-export type BatchThenCallback = (batch: Batch) => void | Promise<void>
-/** A callback invoked with the {@link Batch} and the first failure's error when any job fails. */
-export type BatchCatchCallback = (batch: Batch, error: unknown) => void | Promise<void>
-/** A callback invoked with the finished {@link Batch} after it settles, regardless of outcome. */
-export type BatchFinallyCallback = (batch: Batch) => void | Promise<void>
-
-/**
- * `Batch` — the `Illuminate\Bus\Batch`/`PendingBatch` equivalent. Holds a group of jobs and, once
- * {@link Batch.dispatch}ed, runs them while tracking {@link Batch.totalJobs}, {@link Batch.pendingJobs},
- * {@link Batch.processedJobs} and {@link Batch.failedJobs}. Register completion handlers fluently with
- * {@link Batch.onSuccess}, {@link Batch.onFailure} and {@link Batch.onFinally} before dispatching.
- * (Named `onSuccess`/`onFailure`/`onFinally` rather than Laravel's `then`/`catch`/`finally` so the
- * batch is not a thenable, which would otherwise hang any `await batch.dispatch()`.)
- *
- * Semantics mirror Laravel's: every job is attempted (the batch does not stop on the first failure),
- * `onSuccess` runs only when no job failed, `onFailure` runs once with the first failure's error, and
- * `onFinally` always runs after the batch settles.
- */
-export class Batch {
-  /** Total number of jobs in the batch — the `totalJobs` property. */
-  readonly totalJobs: number
-  /** Jobs not yet run; counts down as the batch processes — the `pendingJobs` property. */
-  pendingJobs: number
-  /** Jobs that completed successfully — the `processedJobs()` equivalent. */
-  processedJobs = 0
-  /** Jobs that threw while running — the `failedJobs` property. */
-  failedJobs = 0
-
-  private readonly jobs: readonly Job[]
-  private thenCallback?: BatchThenCallback
-  private catchCallback?: BatchCatchCallback
-  private finallyCallback?: BatchFinallyCallback
-  private firstError: unknown
-  private dispatched = false
-
-  constructor(jobs: readonly Job[]) {
-    this.jobs = jobs
-    this.totalJobs = jobs.length
-    this.pendingJobs = jobs.length
-  }
-
-  /** Whether the batch finished with no failed jobs — the `finished()`-with-no-failures check. */
-  get successful(): boolean {
-    return this.dispatched && this.failedJobs === 0
-  }
-
-  /** Whether any job in the batch failed — the `hasFailures()` equivalent. */
-  get cancelled(): boolean {
-    return this.failedJobs > 0
+    const batch = new Batch(jobs)
+    this.batches?.store(batch)
+    return batch
   }
 
   /**
-   * Register the success callback (runs only if no job fails) — the `Bus::batch()->then()`
-   * equivalent. Named `onSuccess` rather than `then` so the {@link Batch} is not a thenable, which
-   * would otherwise hang any `await batch.dispatch()`. Chainable.
+   * Look a batch up by id in the configured {@link BatchRepository} — the `Bus::findBatch`
+   * equivalent. Returns `undefined` when no repository was injected or the id is unknown.
    */
-  onSuccess(callback: BatchThenCallback): this {
-    this.thenCallback = callback
-    return this
-  }
-
-  /**
-   * Register the failure callback (runs once, with the first error) — the
-   * `Bus::batch()->catch()` equivalent. Chainable.
-   */
-  onFailure(callback: BatchCatchCallback): this {
-    this.catchCallback = callback
-    return this
-  }
-
-  /**
-   * Register the always-runs callback — the `Bus::batch()->finally()` equivalent. Chainable.
-   */
-  onFinally(callback: BatchFinallyCallback): this {
-    this.finallyCallback = callback
-    return this
-  }
-
-  /**
-   * Run every job in the batch, updating the counters and firing the registered callbacks — the
-   * `PendingBatch::dispatch()` equivalent. Resolves with this {@link Batch} so callers can read the
-   * final counters. Jobs run in order; a failure does not stop later jobs, matching Laravel.
-   */
-  async dispatch(): Promise<this> {
-    this.dispatched = true
-    for (const job of this.jobs) {
-      try {
-        await runJob(job)
-        this.processedJobs += 1
-      } catch (error) {
-        this.failedJobs += 1
-        if (this.failedJobs === 1) this.firstError = error
-      } finally {
-        this.pendingJobs -= 1
-      }
-    }
-
-    if (this.failedJobs === 0) {
-      if (this.thenCallback) await this.thenCallback(this)
-    } else if (this.catchCallback) {
-      await this.catchCallback(this, this.firstError)
-    }
-    if (this.finallyCallback) await this.finallyCallback(this)
-    return this
+  findBatch(id: string): Batch | undefined {
+    // eslint-disable-next-line unicorn/no-array-callback-reference -- BatchRepository.find takes an id, not a predicate
+    return this.batches?.find(id)
   }
 }

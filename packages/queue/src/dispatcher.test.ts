@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { Batch, Dispatcher } from './dispatcher'
+import { Batch } from './batch'
+import { Dispatcher } from './dispatcher'
 import { Job } from './job'
 import { ArrayQueue, SyncQueue } from './queue'
 
@@ -133,7 +134,7 @@ describe('Dispatcher.batch', () => {
     expect(batch.failedJobs).toBe(0)
     expect(batch.pendingJobs).toBe(0)
     expect(batch.successful).toBe(true)
-    expect(batch.cancelled).toBe(false)
+    expect(batch.cancelled()).toBe(false)
     expect(then).toHaveBeenCalledTimes(1)
     expect(then).toHaveBeenCalledWith(batch)
     expect(fin).toHaveBeenCalledTimes(1)
@@ -157,7 +158,7 @@ describe('Dispatcher.batch', () => {
     expect(batch.failedJobs).toBe(2)
     expect(batch.pendingJobs).toBe(0)
     expect(batch.successful).toBe(false)
-    expect(batch.cancelled).toBe(true)
+    expect(batch.cancelled()).toBe(true)
     expect(then).not.toHaveBeenCalled()
     expect(caught).toHaveBeenCalledTimes(1)
     const [batchArg, errorArg] = caught.mock.calls[0]!

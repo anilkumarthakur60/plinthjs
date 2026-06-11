@@ -12,6 +12,7 @@
 
 import { ArrayQueue, SyncQueue } from './queue'
 
+import type { EventsDispatcher } from './events'
 import type { FailedJobStore, Job } from './job'
 import type { Clock, Queue } from './queue'
 
@@ -28,6 +29,8 @@ export interface QueueManagerOptions {
   now?: Clock
   /** Shared failed-jobs store forwarded to the built-in `sync`/`array` connections when set. */
   failer?: FailedJobStore
+  /** Lifecycle events seam forwarded to the built-in `sync`/`array` connections when set. */
+  events?: EventsDispatcher
   /** The connection name {@link QueueManager.connection} resolves when called with no argument. */
   default?: string
   /** Named connection factories registered up front, alongside the built-in `sync`/`array` drivers. */
@@ -53,6 +56,7 @@ export class QueueManager {
     const shared = {
       ...(options.now === undefined ? {} : { now: options.now }),
       ...(options.failer === undefined ? {} : { failer: options.failer }),
+      ...(options.events === undefined ? {} : { events: options.events }),
     }
     this.factories.set('sync', () => new SyncQueue(shared))
     this.factories.set('array', () => new ArrayQueue(shared))

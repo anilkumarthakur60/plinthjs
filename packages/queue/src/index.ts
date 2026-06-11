@@ -15,18 +15,64 @@
  * {@link Job.maxExceptions} cap, and a {@link Job.uniqueId}/{@link Job.uniqueFor} dedupe lock.
  * Exhausted jobs are routed to an injectable {@link FailedJobStore} (defaulting to an inspectable
  * {@link ArrayFailedJobStore}). A {@link QueueManager} resolves named `sync`/`array` connections.
+ *
+ * Cross-cutting job behaviour ships as named middleware factories — {@link withoutOverlapping},
+ * {@link rateLimited}, {@link throttlesExceptions}, {@link skip} and {@link skipIfBatchCancelled} —
+ * over structural seams ({@link LockProvider}, {@link RateLimiterLike}) so no cache/rate-limiter
+ * import is needed. Batches carry `cancel()`/`cancelled()`/`progress()`/`add()`/`allowFailures()`
+ * and persist through a {@link BatchRepository} ({@link ArrayBatchRepository} in memory). Jobs may
+ * declare {@link Job.afterCommit} — honoured when the {@link Dispatcher} is given a
+ * {@link TransactionsAware} seam — and drivers announce {@link JobQueued}/{@link JobProcessing}/
+ * {@link JobProcessed}/{@link JobReleased}/{@link JobFailed} through an optional
+ * {@link EventsDispatcher}.
  */
 
 export {
+  ArrayBatchRepository,
   Batch,
   type BatchCatchCallback,
   type BatchFinallyCallback,
+  type BatchRepository,
   type BatchThenCallback,
+} from './batch'
+export {
   type ChainResult,
   Dispatcher,
+  type DispatcherOptions,
+  type TransactionsAware,
 } from './dispatcher'
-export { type FailedJobStore, Job, type JobMiddleware, type QueuedJob } from './job'
+export {
+  type EventsDispatcher,
+  JobFailed,
+  JobProcessed,
+  JobProcessing,
+  JobQueued,
+  JobReleased,
+} from './events'
+export {
+  type FailedJobStore,
+  Job,
+  type JobBatch,
+  type JobMiddleware,
+  type QueuedJob,
+  runThroughMiddleware,
+} from './job'
 export { type QueueFactory, QueueManager, type QueueManagerOptions } from './manager'
+export {
+  type LockProvider,
+  type RateLimitedMiddleware,
+  type RateLimitedOptions,
+  type RateLimiterLike,
+  rateLimited,
+  skip,
+  skipIfBatchCancelled,
+  type ThrottlesExceptionsMiddleware,
+  type ThrottlesExceptionsOptions,
+  throttlesExceptions,
+  type WithoutOverlappingMiddleware,
+  type WithoutOverlappingOptions,
+  withoutOverlapping,
+} from './middleware'
 export {
   ArrayFailedJobStore,
   ArrayQueue,

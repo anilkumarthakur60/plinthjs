@@ -4,16 +4,17 @@
  * {@link Grammar}, and executes through the {@link Connection}.
  */
 
+import { raw } from './expression'
 import { Cursor, CursorPaginator } from './paginator'
 import { emptySpec } from './types'
 
 import type { Binding, Row } from './driver'
-import type { CompiledQuery } from './grammar'
-import type { Column, Direction, Operator, QuerySpec } from './types'
+import type { CompiledQuery, Grammar } from './grammar'
+import type { Bool, Column, DatePart, Direction, Operator, QuerySpec } from './types'
 
 /** Minimal connection surface the builder needs (avoids a hard import cycle). */
 export interface QueryExecutor {
-  grammar: { compileSelect(spec: QuerySpec): CompiledQuery }
+  grammar: Grammar
   select(sql: string, bindings: readonly Binding[]): Promise<Row[]>
   statement(
     sql: string,
@@ -32,6 +33,34 @@ export interface QueryExecutor {
 
 export type WhereCallback = (query: QueryBuilder) => void
 
+/** A subquery argument: a prepared builder or a callback that configures a fresh one. */
+export type SubQuery = QueryBuilder | ((query: QueryBuilder) => void)
+
+/**
+ * Thrown by {@link QueryBuilder.sole} when no row matches — the
+ * `Illuminate\Database\RecordsNotFoundException` equivalent.
+ */
+export class RecordsNotFoundError extends Error {
+  constructor(message = 'No records found.') {
+    super(message)
+    this.name = 'RecordsNotFoundError'
+  }
+}
+
+/**
+ * Thrown by {@link QueryBuilder.sole} when more than one row matches — the
+ * `Illuminate\Database\MultipleRecordsFoundException` equivalent.
+ */
+export class MultipleRecordsFoundError extends Error {
+  constructor(
+    readonly count: number,
+    message?: string,
+  ) {
+    super(message ?? `${String(count)} records were found.`)
+    this.name = 'MultipleRecordsFoundError'
+  }
+}
+
 export class QueryBuilder {
   private readonly spec: QuerySpec
 
@@ -42,10 +71,29 @@ export class QueryBuilder {
     this.spec = emptySpec(table)
   }
 
-  // --- Columns -------------------------------------------------------------
+  // --- Columns / from --------------------------------------------------------
 
   select(...columns: Column[]): this {
     this.spec.columns = columns.length > 0 ? columns : []
+    return this
+  }
+
+  /** Add a subquery as a selected column — the `Builder::selectSub` equivalent. */
+  selectSub(query: SubQuery, as: string): this {
+    this.spec.columns.push({ spec: this.subQuerySpec(query), as })
+    return this
+  }
+
+  /** Set the table the query targets — the `Builder::from` equivalent. */
+  from(table: string): this {
+    this.spec.table = table
+    this.spec.fromSub = null
+    return this
+  }
+
+  /** Use a subquery (under an alias) as the `from` source — the `Builder::fromSub` equivalent. */
+  fromSub(query: SubQuery, as: string): this {
+    this.spec.fromSub = { spec: this.subQuerySpec(query), as }
     return this
   }
 
@@ -60,12 +108,12 @@ export class QueryBuilder {
     column: Column | WhereCallback,
     operator?: Binding,
     value?: Binding,
-    boolean: 'and' | 'or' = 'and',
+    boolean: Bool = 'and',
   ): this {
     if (typeof column === 'function') {
       const nested = new QueryBuilder(this.executor, this.spec.table)
       column(nested)
-      this.spec.wheres.push({ type: 'nested', wheres: nested.spec.wheres, boolean })
+      this.spec.wheres.push({ type: 'nested', wheres: nested.spec.wheres, boolean, not: false })
       return this
     }
 
@@ -84,7 +132,28 @@ export class QueryBuilder {
     return this.where(column, operator, value, 'or')
   }
 
-  whereIn(column: Column, values: Binding[], boolean: 'and' | 'or' = 'and', not = false): this {
+  /**
+   * Negate a where (or a whole callback group) — `whereNot('admin', true)` compiles to
+   * `not ("admin" = ?)`. The Laravel `Builder::whereNot` equivalent.
+   */
+  whereNot(
+    column: Column | WhereCallback,
+    operator?: Binding,
+    value?: Binding,
+    boolean: Bool = 'and',
+  ): this {
+    const nested = new QueryBuilder(this.executor, this.spec.table)
+    if (typeof column === 'function') column(nested)
+    else nested.where(column, operator, value)
+    this.spec.wheres.push({ type: 'nested', wheres: nested.spec.wheres, boolean, not: true })
+    return this
+  }
+
+  orWhereNot(column: Column | WhereCallback, operator?: Binding, value?: Binding): this {
+    return this.whereNot(column, operator, value, 'or')
+  }
+
+  whereIn(column: Column, values: Binding[], boolean: Bool = 'and', not = false): this {
     this.spec.wheres.push({ type: 'in', column, values, not, boolean })
     return this
   }
@@ -97,37 +166,230 @@ export class QueryBuilder {
     return this.whereIn(column, values, 'or')
   }
 
-  whereNull(column: Column, boolean: 'and' | 'or' = 'and', not = false): this {
+  /**
+   * Constrain a column to a list of integers inlined as literals (no bindings) — the
+   * `Builder::whereIntegerInRaw` equivalent. Values are validated as integers, so the inlining is
+   * injection-safe and avoids per-value placeholders on huge id lists.
+   *
+   * @throws TypeError when a value is not an integer.
+   */
+  whereIntegerInRaw(
+    column: Column,
+    values: readonly (number | bigint)[],
+    boolean: Bool = 'and',
+    not = false,
+  ): this {
+    for (const value of values) {
+      if (typeof value !== 'bigint' && !Number.isInteger(value)) {
+        throw new TypeError(`whereIntegerInRaw expects integers, received ${String(value)}.`)
+      }
+    }
+    this.spec.wheres.push({ type: 'inRaw', column, values: [...values], not, boolean })
+    return this
+  }
+
+  /** The negated form of {@link whereIntegerInRaw}. */
+  whereIntegerNotInRaw(column: Column, values: readonly (number | bigint)[]): this {
+    return this.whereIntegerInRaw(column, values, 'and', true)
+  }
+
+  whereNull(column: Column, boolean: Bool = 'and', not = false): this {
     this.spec.wheres.push({ type: 'null', column, not, boolean })
     return this
   }
 
-  whereNotNull(column: Column, boolean: 'and' | 'or' = 'and'): this {
+  whereNotNull(column: Column, boolean: Bool = 'and'): this {
     return this.whereNull(column, boolean, true)
   }
 
   whereBetween(
     column: Column,
     range: [Binding, Binding],
-    boolean: 'and' | 'or' = 'and',
+    boolean: Bool = 'and',
     not = false,
   ): this {
     this.spec.wheres.push({ type: 'between', column, from: range[0], to: range[1], not, boolean })
     return this
   }
 
-  whereColumn(
-    first: Column,
-    operator: Operator,
-    second: Column,
-    boolean: 'and' | 'or' = 'and',
-  ): this {
+  whereColumn(first: Column, operator: Operator, second: Column, boolean: Bool = 'and'): this {
     this.spec.wheres.push({ type: 'column', first, operator, second, boolean })
     return this
   }
 
-  whereRaw(sql: string, bindings: Binding[] = [], boolean: 'and' | 'or' = 'and'): this {
+  whereRaw(sql: string, bindings: Binding[] = [], boolean: Bool = 'and'): this {
     this.spec.wheres.push({ type: 'raw', sql, bindings, boolean })
+    return this
+  }
+
+  /**
+   * A LIKE with an explicit case-sensitivity flag — the Laravel 11 `Builder::whereLike`
+   * equivalent. Defaults to case-insensitive, whatever the dialect's native `like` does.
+   */
+  whereLike(
+    column: Column,
+    value: string,
+    caseSensitive = false,
+    boolean: Bool = 'and',
+    not = false,
+  ): this {
+    this.spec.wheres.push({ type: 'like', column, value, caseSensitive, not, boolean })
+    return this
+  }
+
+  orWhereLike(column: Column, value: string, caseSensitive = false): this {
+    return this.whereLike(column, value, caseSensitive, 'or')
+  }
+
+  /** The negated `whereLike` — the Laravel `Builder::whereNotLike` equivalent. */
+  whereNotLike(column: Column, value: string, caseSensitive = false): this {
+    return this.whereLike(column, value, caseSensitive, 'and', true)
+  }
+
+  orWhereNotLike(column: Column, value: string, caseSensitive = false): this {
+    return this.whereLike(column, value, caseSensitive, 'or', true)
+  }
+
+  /**
+   * Require *any* of `columns` to satisfy the condition — `("a" = ? or "b" = ?)`. The Laravel
+   * `Builder::whereAny` equivalent.
+   */
+  whereAny(columns: Column[], operator?: Binding, value?: Binding, boolean: Bool = 'and'): this {
+    return this.columnGroupWhere(columns, operator, value, boolean, 'or', false)
+  }
+
+  /** Require *all* of `columns` to satisfy the condition — the `Builder::whereAll` equivalent. */
+  whereAll(columns: Column[], operator?: Binding, value?: Binding, boolean: Bool = 'and'): this {
+    return this.columnGroupWhere(columns, operator, value, boolean, 'and', false)
+  }
+
+  /**
+   * Require *none* of `columns` to satisfy the condition — `not ("a" = ? or "b" = ?)`. The
+   * Laravel `Builder::whereNone` equivalent.
+   */
+  whereNone(columns: Column[], operator?: Binding, value?: Binding, boolean: Bool = 'and'): this {
+    return this.columnGroupWhere(columns, operator, value, boolean, 'or', true)
+  }
+
+  /** Shared engine of `whereAny`/`whereAll`/`whereNone`: a (possibly negated) column group. */
+  private columnGroupWhere(
+    columns: Column[],
+    operator: Binding | undefined,
+    value: Binding | undefined,
+    boolean: Bool,
+    inner: Bool,
+    not: boolean,
+  ): this {
+    const [op, val] = normalizeOperator(operator, value)
+    const nested = new QueryBuilder(this.executor, this.spec.table)
+    for (const column of columns) nested.where(column, op, val, inner)
+    this.spec.wheres.push({ type: 'nested', wheres: nested.spec.wheres, boolean, not })
+    return this
+  }
+
+  // --- Date-based wheres -----------------------------------------------------
+
+  /** Compare the date part of a column (`Y-m-d`) — the `Builder::whereDate` equivalent. */
+  whereDate(column: Column, operator: Binding, value?: Binding, boolean: Bool = 'and'): this {
+    return this.addDateBasedWhere('date', column, operator, value, boolean)
+  }
+
+  orWhereDate(column: Column, operator: Binding, value?: Binding): this {
+    return this.whereDate(column, operator, value, 'or')
+  }
+
+  /** Compare the day-of-month of a column — the `Builder::whereDay` equivalent. */
+  whereDay(column: Column, operator: Binding, value?: Binding, boolean: Bool = 'and'): this {
+    return this.addDateBasedWhere('day', column, operator, value, boolean)
+  }
+
+  orWhereDay(column: Column, operator: Binding, value?: Binding): this {
+    return this.whereDay(column, operator, value, 'or')
+  }
+
+  /** Compare the month of a column — the `Builder::whereMonth` equivalent. */
+  whereMonth(column: Column, operator: Binding, value?: Binding, boolean: Bool = 'and'): this {
+    return this.addDateBasedWhere('month', column, operator, value, boolean)
+  }
+
+  orWhereMonth(column: Column, operator: Binding, value?: Binding): this {
+    return this.whereMonth(column, operator, value, 'or')
+  }
+
+  /** Compare the year of a column — the `Builder::whereYear` equivalent. */
+  whereYear(column: Column, operator: Binding, value?: Binding, boolean: Bool = 'and'): this {
+    return this.addDateBasedWhere('year', column, operator, value, boolean)
+  }
+
+  orWhereYear(column: Column, operator: Binding, value?: Binding): this {
+    return this.whereYear(column, operator, value, 'or')
+  }
+
+  /** Compare the time part of a column (`H:i:s`) — the `Builder::whereTime` equivalent. */
+  whereTime(column: Column, operator: Binding, value?: Binding, boolean: Bool = 'and'): this {
+    return this.addDateBasedWhere('time', column, operator, value, boolean)
+  }
+
+  orWhereTime(column: Column, operator: Binding, value?: Binding): this {
+    return this.whereTime(column, operator, value, 'or')
+  }
+
+  private addDateBasedWhere(
+    part: DatePart,
+    column: Column,
+    operator: Binding | undefined,
+    value: Binding | undefined,
+    boolean: Bool,
+  ): this {
+    const [op, val] = normalizeOperator(operator, value)
+    this.spec.wheres.push({
+      type: 'date',
+      part,
+      column,
+      operator: op,
+      value: formatDateValue(part, val),
+      boolean,
+    })
+    return this
+  }
+
+  // --- Exists / JSON wheres ----------------------------------------------------
+
+  /** Constrain on a correlated subquery existing — the `Builder::whereExists` equivalent. */
+  whereExists(query: SubQuery, boolean: Bool = 'and', not = false): this {
+    this.spec.wheres.push({ type: 'exists', spec: this.subQuerySpec(query), not, boolean })
+    return this
+  }
+
+  whereNotExists(query: SubQuery): this {
+    return this.whereExists(query, 'and', true)
+  }
+
+  orWhereExists(query: SubQuery, not = false): this {
+    return this.whereExists(query, 'or', not)
+  }
+
+  orWhereNotExists(query: SubQuery): this {
+    return this.whereExists(query, 'or', true)
+  }
+
+  /**
+   * Constrain a JSON column (optionally a `col->path`) to contain `value` — the
+   * `Builder::whereJsonContains` equivalent (per-dialect compilation).
+   */
+  whereJsonContains(column: string, value: unknown, boolean: Bool = 'and', not = false): this {
+    this.spec.wheres.push({ type: 'jsonContains', column, value, not, boolean })
+    return this
+  }
+
+  whereJsonDoesntContain(column: string, value: unknown): this {
+    return this.whereJsonContains(column, value, 'and', true)
+  }
+
+  /** Compare a JSON array's length — the `Builder::whereJsonLength` equivalent. */
+  whereJsonLength(column: string, operator: Binding, value?: Binding, boolean: Bool = 'and'): this {
+    const [op, val] = normalizeOperator(operator, value)
+    this.spec.wheres.push({ type: 'jsonLength', column, operator: op, value: Number(val), boolean })
     return this
   }
 
@@ -148,6 +410,79 @@ export class QueryBuilder {
     return this
   }
 
+  /** A `cross join` (cartesian product) — the `Builder::crossJoin` equivalent. */
+  crossJoin(table: string): this {
+    this.spec.joins.push({ type: 'cross', table })
+    return this
+  }
+
+  /** Join a subquery under an alias — the `Builder::joinSub` equivalent. */
+  joinSub(query: SubQuery, as: string, first: Column, operator: Operator, second: Column): this {
+    this.spec.joins.push({
+      type: 'sub',
+      joinType: 'inner',
+      spec: this.subQuerySpec(query),
+      as,
+      first,
+      operator,
+      second,
+    })
+    return this
+  }
+
+  /** Left-join a subquery under an alias — the `Builder::leftJoinSub` equivalent. */
+  leftJoinSub(
+    query: SubQuery,
+    as: string,
+    first: Column,
+    operator: Operator,
+    second: Column,
+  ): this {
+    this.spec.joins.push({
+      type: 'sub',
+      joinType: 'left',
+      spec: this.subQuerySpec(query),
+      as,
+      first,
+      operator,
+      second,
+    })
+    return this
+  }
+
+  // --- Conditionals ----------------------------------------------------------
+
+  /**
+   * Apply `callback` when `value` is truthy, else `defaultCallback` — the
+   * `Conditionable::when` equivalent. Both receive the builder and the value.
+   */
+  when<T>(
+    value: T,
+    callback: (query: QueryBuilder, value: T) => unknown,
+    defaultCallback?: (query: QueryBuilder, value: T) => unknown,
+  ): this {
+    if (value) callback(this, value)
+    else if (defaultCallback) defaultCallback(this, value)
+    return this
+  }
+
+  /** The inverse of {@link when}: apply `callback` when `value` is falsy. */
+  unless<T>(
+    value: T,
+    callback: (query: QueryBuilder, value: T) => unknown,
+    defaultCallback?: (query: QueryBuilder, value: T) => unknown,
+  ): this {
+    if (!value) callback(this, value)
+    else if (defaultCallback) defaultCallback(this, value)
+    return this
+  }
+
+  /** Pass the builder through `callback` and keep chaining — the `tap` equivalent. */
+  tap(callback: (query: QueryBuilder) => unknown): this {
+    callback(this)
+    return this
+  }
+
   // --- Grouping / ordering / limits ---------------------------------------
 
   groupBy(...columns: Column[]): this {
@@ -155,7 +490,7 @@ export class QueryBuilder {
     return this
   }
 
-  having(column: Column, operator?: Binding, value?: Binding, boolean: 'and' | 'or' = 'and'): this {
+  having(column: Column, operator?: Binding, value?: Binding, boolean: Bool = 'and'): this {
     const [op, val] = normalizeOperator(operator, value)
     this.spec.havings.push({ type: 'basic', column, operator: op, value: val, boolean })
     return this
@@ -238,6 +573,15 @@ export class QueryBuilder {
     return this.executor.grammar.compileSelect(this.spec)
   }
 
+  /**
+   * The compiled SQL with bindings interpolated as quoted literals — the `Builder::toRawSql`
+   * equivalent. For debugging/logging; always execute with bindings instead.
+   */
+  toRawSql(): string {
+    const { sql, bindings } = this.toSql()
+    return this.executor.grammar.substituteBindings(sql, bindings)
+  }
+
   async get(): Promise<Row[]> {
     const { sql, bindings } = this.executor.grammar.compileSelect(this.spec)
     return this.executor.select(sql, bindings)
@@ -252,6 +596,26 @@ export class QueryBuilder {
     return this.where(idColumn, '=', id).first()
   }
 
+  /**
+   * Fetch exactly one row, throwing when none or several match — the `Builder::sole` equivalent.
+   *
+   * @throws {RecordsNotFoundError} when no row matches.
+   * @throws {MultipleRecordsFoundError} when more than one row matches.
+   */
+  async sole(): Promise<Row> {
+    const rows = await this.clone().limit(2).get()
+    const first = rows[0]
+    if (first === undefined) throw new RecordsNotFoundError()
+    if (rows.length > 1) throw new MultipleRecordsFoundError(rows.length)
+    return first
+  }
+
+  /** The single matching row's value for `column` — the `Builder::soleValue` equivalent. */
+  async soleValue<T = unknown>(column: string): Promise<T> {
+    const row = await this.clone().select(column).sole()
+    return row[column] as T
+  }
+
   async value<T = unknown>(column: string): Promise<T | undefined> {
     const row = await this.clone().select(column).first()
     return row?.[column] as T | undefined
@@ -260,6 +624,103 @@ export class QueryBuilder {
   async pluck<T = unknown>(column: string): Promise<T[]> {
     const rows = await this.clone().select(column).get()
     return rows.map((row) => row[column] as T)
+  }
+
+  // --- Iteration -------------------------------------------------------------
+
+  /**
+   * Process the results in pages of `count` rows — the `Builder::chunk` equivalent. The callback
+   * may return `false` to stop early; `chunk` then returns `false`. Requires an `orderBy` so the
+   * pagination is deterministic.
+   */
+  async chunk(count: number, callback: (rows: Row[], page: number) => unknown): Promise<boolean> {
+    this.enforceOrderBy()
+    for (let page = 1; ; page += 1) {
+      const rows = await this.clone().forPage(page, count).get()
+      if (rows.length === 0) break
+      if ((await callback(rows, page)) === false) return false
+      if (rows.length < count) break
+    }
+    return true
+  }
+
+  /**
+   * Chunk by comparing an always-increasing id column instead of offsets — stable while rows are
+   * being deleted/modified between chunks. The `Builder::chunkById` equivalent.
+   */
+  async chunkById(
+    count: number,
+    callback: (rows: Row[], page: number) => unknown,
+    column = 'id',
+  ): Promise<boolean> {
+    let lastId: Binding | null = null
+    for (let page = 1; ; page += 1) {
+      const query = this.clone().orderBy(column, 'asc').limit(count)
+      if (lastId !== null) query.where(column, '>', lastId)
+      const rows = await query.get()
+      if (rows.length === 0) break
+      if ((await callback(rows, page)) === false) return false
+      lastId = rows.at(-1)![column] as Binding
+      if (rows.length < count) break
+    }
+    return true
+  }
+
+  /**
+   * Run `callback` once per row, chunking under the hood — the `Builder::each` equivalent. The
+   * callback may return `false` to stop early; the row index is global across chunks.
+   */
+  async each(callback: (row: Row, index: number) => unknown, count = 1000): Promise<boolean> {
+    let index = 0
+    return this.chunk(count, async (rows) => {
+      for (const row of rows) {
+        if ((await callback(row, index)) === false) return false
+        index += 1
+      }
+      return true
+    })
+  }
+
+  /**
+   * Iterate the results lazily, fetching `chunkSize` rows per query — the `Builder::lazy`
+   * equivalent (an `AsyncGenerator` instead of a `LazyCollection`). Requires an `orderBy`.
+   */
+  async *lazy(chunkSize = 1000): AsyncGenerator<Row, void, undefined> {
+    this.enforceOrderBy()
+    for (let page = 1; ; page += 1) {
+      const rows = await this.clone().forPage(page, chunkSize).get()
+      yield* rows
+      if (rows.length < chunkSize) return
+    }
+  }
+
+  /** The id-anchored variant of {@link lazy} — the `Builder::lazyById` equivalent. */
+  async *lazyById(chunkSize = 1000, column = 'id'): AsyncGenerator<Row, void, undefined> {
+    let lastId: Binding | null = null
+    for (;;) {
+      const query = this.clone().orderBy(column, 'asc').limit(chunkSize)
+      if (lastId !== null) query.where(column, '>', lastId)
+      const rows = await query.get()
+      if (rows.length === 0) return
+      yield* rows
+      lastId = rows.at(-1)![column] as Binding
+      if (rows.length < chunkSize) return
+    }
+  }
+
+  /**
+   * Yield the results one row at a time — the `Builder::cursor` equivalent. Runs a single query
+   * (the driver seam has no row streaming yet) and hands rows to the consumer lazily.
+   */
+  async *cursor(): AsyncGenerator<Row, void, undefined> {
+    yield* await this.get()
+  }
+
+  /** Throw unless the query carries an order — offset chunking needs a deterministic order. */
+  private enforceOrderBy(): void {
+    if (this.spec.orders.length === 0) {
+      throw new Error('You must specify an orderBy clause when using this function.')
+    }
   }
 
   /**
@@ -318,6 +779,11 @@ export class QueryBuilder {
     return (await this.count()) > 0
   }
 
+  /** The inverse of {@link exists} — the `Builder::doesntExist` equivalent. */
+  async doesntExist(): Promise<boolean> {
+    return !(await this.exists())
+  }
+
   count(column: Column = '*'): Promise<number> {
     return this.aggregate('count', column)
   }
@@ -356,10 +822,41 @@ export class QueryBuilder {
     return true
   }
 
-  async insertGetId(values: Row): Promise<number | bigint> {
-    const { sql, bindings } = this.executor.compileInsert(this.spec.table, [values])
+  async insertGetId(values: Row, sequence = 'id'): Promise<number | bigint> {
+    const { sql, bindings } = this.executor.grammar.compileInsertGetId(
+      this.spec.table,
+      values,
+      sequence,
+    )
     const result = await this.executor.statement(sql, bindings)
     return result.lastInsertId
+  }
+
+  /**
+   * Insert rows, silently skipping any that hit a unique-constraint conflict — the
+   * `Builder::insertOrIgnore` equivalent (`insert or ignore` / `insert ignore` /
+   * `on conflict do nothing` per dialect). Returns the number of rows actually inserted.
+   */
+  async insertOrIgnore(values: Row | Row[]): Promise<number> {
+    const rows = Array.isArray(values) ? values : [values]
+    if (rows.length === 0) return 0
+    const { sql, bindings } = this.executor.grammar.compileInsertOrIgnore(this.spec.table, rows)
+    const result = await this.executor.statement(sql, bindings)
+    return result.changes
+  }
+
+  /**
+   * Insert rows produced by a subquery — `insert into t (cols) select …` — the
+   * `Builder::insertUsing` equivalent. Returns the number of rows inserted.
+   */
+  async insertUsing(columns: readonly string[], query: SubQuery): Promise<number> {
+    const { sql, bindings } = this.executor.grammar.compileInsertUsing(
+      this.spec.table,
+      columns,
+      this.subQuerySpec(query),
+    )
+    const result = await this.executor.statement(sql, bindings)
+    return result.changes
   }
 
   /**
@@ -386,6 +883,48 @@ export class QueryBuilder {
     return result.changes
   }
 
+  /**
+   * Update the first row matching `attributes`, inserting `{...attributes, ...values}` when none
+   * exists — the `Builder::updateOrInsert` equivalent.
+   */
+  async updateOrInsert(attributes: Row, values: Row = {}): Promise<boolean> {
+    const query = this.clone()
+    for (const [column, value] of Object.entries(attributes)) {
+      query.where(column, '=', value as Binding)
+    }
+    if (await query.doesntExist()) {
+      return this.insert({ ...attributes, ...values })
+    }
+    if (Object.keys(values).length === 0) return true
+    await query.limit(1).update(values)
+    return true
+  }
+
+  /**
+   * Increment several columns by their own amounts in one update — the `Builder::incrementEach`
+   * equivalent. `extra` columns are set verbatim alongside. Returns affected rows.
+   */
+  async incrementEach(columns: Record<string, number>, extra: Row = {}): Promise<number> {
+    return this.update(this.stepEach(columns, '+', extra))
+  }
+
+  /** The decrementing twin of {@link incrementEach}. */
+  async decrementEach(columns: Record<string, number>, extra: Row = {}): Promise<number> {
+    return this.update(this.stepEach(columns, '-', extra))
+  }
+
+  /** Build the `col = col ± amount` raw assignments for `incrementEach`/`decrementEach`. */
+  private stepEach(columns: Record<string, number>, sign: '+' | '-', extra: Row): Row {
+    const values: Row = { ...extra }
+    for (const [column, amount] of Object.entries(columns)) {
+      if (!Number.isFinite(amount)) {
+        throw new TypeError(`Non-numeric amount passed for column "${column}".`)
+      }
+      values[column] = raw(`${this.executor.grammar.wrap(column)} ${sign} ${String(amount)}`)
+    }
+    return values
+  }
+
   async delete(): Promise<number> {
     const { sql, bindings } = this.executor.compileDelete(this.spec)
     const result = await this.executor.statement(sql, bindings)
@@ -397,6 +936,7 @@ export class QueryBuilder {
   /** A deep-enough copy to branch a query without mutating the original. */
   clone(): QueryBuilder {
     const copy = new QueryBuilder(this.executor, this.spec.table)
+    copy.spec.fromSub = this.spec.fromSub
     copy.spec.columns = [...this.spec.columns]
     copy.spec.distinct = this.spec.distinct
     copy.spec.joins = [...this.spec.joins]
@@ -411,6 +951,16 @@ export class QueryBuilder {
     copy.spec.lock = this.spec.lock
     return copy
   }
+
+  /** Resolve a {@link SubQuery} (builder or callback) to its spec. */
+  private subQuerySpec(query: SubQuery): QuerySpec {
+    if (typeof query === 'function') {
+      const sub = new QueryBuilder(this.executor, this.spec.table)
+      query(sub)
+      return sub.spec
+    }
+    return query.spec
+  }
 }
 
 /** Normalise `where`/`having` overloads: `(value)` → `('=', value)`, else `(op, value)`. */
@@ -422,6 +972,36 @@ function normalizeOperator(
     return ['=', operator ?? null]
   }
   return [operator as Operator, value]
+}
+
+/**
+ * Normalise a date-based where's value to the text the grammars compare against: `YYYY-MM-DD`
+ * dates, zero-padded 2-digit days/months, 4-digit years, `HH:MM:SS` times. `Date` instances use
+ * their UTC fields, matching the driver's `toISOString()` storage of bound dates.
+ */
+function formatDateValue(part: DatePart, value: Binding): string {
+  if (value instanceof Date) {
+    switch (part) {
+      case 'date': {
+        return value.toISOString().slice(0, 10)
+      }
+      case 'day': {
+        return String(value.getUTCDate()).padStart(2, '0')
+      }
+      case 'month': {
+        return String(value.getUTCMonth() + 1).padStart(2, '0')
+      }
+      case 'year': {
+        return String(value.getUTCFullYear())
+      }
+      case 'time': {
+        return value.toISOString().slice(11, 19)
+      }
+    }
+  }
+  const text = String(value)
+  if (part === 'day' || part === 'month') return text.padStart(2, '0')
+  return text
 }
 
 interface CursorOrder {

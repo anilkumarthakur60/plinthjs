@@ -17,10 +17,17 @@ export function sqliteConnection(options: SqliteDriverOptions = {}): Connection 
   return new Connection(new SqliteDriver(options))
 }
 
-export { Connection, type ConnectionOptions, causedByConcurrencyError } from './connection'
+export {
+  Connection,
+  type ConnectionOptions,
+  type PretendedQuery,
+  type QueryExecutedEvent,
+  type TransactionsAware,
+  causedByConcurrencyError,
+} from './connection'
 export type { Binding, Driver, Row, StatementResult } from './driver'
 export { Expression, isExpression, raw } from './expression'
-export { type CompiledQuery, Grammar, MySqlGrammar } from './grammar'
+export { type CompiledQuery, Grammar, MySqlGrammar, PostgresGrammar } from './grammar'
 export {
   type ConnectionConfig,
   type ConnectionFactory,
@@ -40,7 +47,14 @@ export {
   paginate,
   simplePaginate,
 } from './paginator'
-export { QueryBuilder, type QueryExecutor, type WhereCallback } from './query-builder'
+export {
+  MultipleRecordsFoundError,
+  QueryBuilder,
+  type QueryExecutor,
+  RecordsNotFoundError,
+  type SubQuery,
+  type WhereCallback,
+} from './query-builder'
 export {
   type RunSeederOptions,
   Seeder,
@@ -52,13 +66,19 @@ export {
 export {
   Blueprint,
   ColumnDefinition,
+  type ColumnParameters,
   type ColumnType,
   type DefaultValue,
   type ForeignAction,
+  ForeignIdColumnDefinition,
   ForeignKeyBuilder,
   type ForeignKeyDefinition,
+  type IndexDefinition,
+  type IndexType,
   MySqlSchemaGrammar,
+  PostgresSchemaGrammar,
   Schema,
+  type SchemaCommand,
   SchemaGrammar,
 } from './schema'
 export { SqliteDriver, type SqliteDriverOptions } from './sqlite-driver'
@@ -66,6 +86,7 @@ export {
   type Aggregate,
   type Bool,
   type Column,
+  type DatePart,
   type Direction,
   emptySpec,
   type JoinClause,
@@ -73,6 +94,8 @@ export {
   type Operator,
   type OrderClause,
   type QuerySpec,
+  type SelectColumn,
+  type SubQueryColumn,
   type UnionClause,
   type WhereClause,
 } from './types'

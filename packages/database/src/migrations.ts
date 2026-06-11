@@ -117,4 +117,31 @@ export class Migrator {
     }
     return rolledBack
   }
+
+  /**
+   * Roll back *every* applied migration, newest first, by calling each `down` and removing its
+   * record. Returns the names rolled back in that order. The `migrate:reset` equivalent.
+   */
+  async reset(migrations: MigrationEntry[]): Promise<string[]> {
+    await this.ensureMigrationsTable()
+    const byName = new Map(migrations.map((entry) => [entry.name, entry.migration]))
+
+    const names = await this.connection
+      .table('migrations')
+      .orderByDesc('batch')
+      .orderByDesc('id')
+      .pluck<string>('name')
+
+    const rolledBack: string[] = []
+    for (const name of names) {
+      const migration = byName.get(name)
+      if (!migration) continue
+      await this.connection.transaction(async (tx) => {
+        await migration.down(new Schema(tx))
+        await tx.table('migrations').where('name', name).delete()
+      })
+      rolledBack.push(name)
+    }
+    return rolledBack
+  }
 }

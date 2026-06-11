@@ -22,6 +22,8 @@ export default tseslint.config(
       '**/node_modules/**',
       '**/.turbo/**',
       '**/coverage/**',
+      // Dev-only throughput harness; its express/fastify contenders sit outside the type-aware project.
+      'benchmarks/**',
       '**/*.tsbuildinfo',
       '.changeset/**',
       // Build/tool config files sit outside the per-package `src` TS projects, so

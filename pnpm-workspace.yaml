@@ -3,3 +3,4 @@ packages:
   - 'admin'
   - 'create-mason-app'
   - 'apps/*'
+  - 'benchmarks'

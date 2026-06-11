@@ -1,0 +1,19 @@
+{
+  "name": "@mason/benchmarks",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "HTTP throughput benchmarks: Mason vs Fastify vs Express. Dev tooling only — never shipped.",
+  "scripts": {
+    "bench": "tsx run.ts"
+  },
+  "dependencies": {
+    "@mason/http": "workspace:*"
+  },
+  "devDependencies": {
+    "autocannon": "^8.0.0",
+    "express": "^5.1.0",
+    "fastify": "^5.2.0",
+    "tsx": "^4.19.0"
+  }
+}

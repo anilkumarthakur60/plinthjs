@@ -60,6 +60,86 @@ export class Config {
   }
 
   /**
+   * Read a value by dot-path, asserting it is a string (the Laravel `Config::string`). A missing
+   * key takes `def` first, so a string default passes; the resolved value is then type-checked.
+   *
+   * @throws TypeError when the resolved value (including `undefined` for a missing key with no
+   *         default) is not a string.
+   */
+  string(key: string, def?: string): string {
+    return this.typed(key, def, 'a string', (value): value is string => typeof value === 'string')
+  }
+
+  /**
+   * Read a value by dot-path, asserting it is an integer (the Laravel `Config::integer` — like
+   * PHP's `is_int`, a fractional number fails).
+   *
+   * @throws TypeError when the resolved value is not an integer number.
+   */
+  integer(key: string, def?: number): number {
+    return this.typed(key, def, 'an integer', (value): value is number => Number.isInteger(value))
+  }
+
+  /**
+   * Read a value by dot-path, asserting it is a number (the Laravel `Config::float`). JavaScript
+   * has no int/float split, so — deviating from PHP's `is_float` — any finite number passes,
+   * integers included.
+   *
+   * @throws TypeError when the resolved value is not a finite number.
+   */
+  float(key: string, def?: number): number {
+    return this.typed(
+      key,
+      def,
+      'a float',
+      (value): value is number => typeof value === 'number' && Number.isFinite(value),
+    )
+  }
+
+  /**
+   * Read a value by dot-path, asserting it is a boolean (the Laravel `Config::boolean`).
+   *
+   * @throws TypeError when the resolved value is not a boolean.
+   */
+  boolean(key: string, def?: boolean): boolean {
+    return this.typed(
+      key,
+      def,
+      'a boolean',
+      (value): value is boolean => typeof value === 'boolean',
+    )
+  }
+
+  /**
+   * Read a value by dot-path, asserting it is an array (the Laravel `Config::array`).
+   *
+   * @throws TypeError when the resolved value is not an array.
+   */
+  array(key: string, def?: unknown[]): unknown[] {
+    return this.typed(key, def, 'an array', (value): value is unknown[] => Array.isArray(value))
+  }
+
+  /**
+   * The shared body of the typed getters: resolve `key` (falling back to `def` when absent), then
+   * either return the value or throw the Laravel-style descriptive `TypeError` when the resolved
+   * value fails the `check` guard.
+   */
+  private typed<T>(
+    key: string,
+    def: T | undefined,
+    expected: string,
+    check: (value: unknown) => value is T,
+  ): T {
+    const value = this.get(key, def)
+    if (!check(value)) {
+      throw new TypeError(
+        `Configuration value for key [${key}] must be ${expected}, ${describeType(value)} given.`,
+      )
+    }
+    return value
+  }
+
+  /**
    * Read many values at once, returning a record keyed by the requested dot-paths (the Laravel
    * `Config::getMany`). Missing keys resolve to `undefined`.
    */
@@ -116,6 +196,13 @@ export class Config {
   cache(): CachedConfig {
     return { items: structuredClone(this.items) }
   }
+}
+
+/** Describe a value's runtime type for the typed-getter error messages (`null`/`array` made explicit). */
+function describeType(value: unknown): string {
+  if (value === null) return 'null'
+  if (Array.isArray(value)) return 'array'
+  return typeof value
 }
 
 /**

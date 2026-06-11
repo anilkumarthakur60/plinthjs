@@ -34,6 +34,12 @@ export interface ApplicationOptions {
   runningInConsole?: boolean
 }
 
+/**
+ * The Mason framework version this build ships with — matching the package version, the constant
+ * behind {@link Application.version} (the Laravel `Application::VERSION` equivalent).
+ */
+export const VERSION = '0.1.0'
+
 /** Token for resolving the application/config from the container. */
 // The explicit `: symbol` annotations are mandated by `isolatedDeclarations` (TS9010) for these
 // exported consts; ESLint's no-inferrable-types disagrees, so it is disabled on these two lines.
@@ -73,6 +79,11 @@ export class Application extends Container {
     this.instance(Application, this)
     this.instance(CONFIG, this.config)
     this.instance(Config, this.config)
+  }
+
+  /** The Mason framework version string — the Laravel `App::version()` equivalent. */
+  version(): string {
+    return VERSION
   }
 
   /**

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { APP, Application } from './application'
+import { APP, Application, VERSION } from './application'
 import { Config } from './config'
 import { ServiceProvider } from './provider'
 
@@ -177,5 +177,13 @@ describe('Application', () => {
         else process.env['APP_ENV'] = prev
       }
     })
+  })
+})
+
+describe('Application.version', () => {
+  it('returns the framework VERSION constant', () => {
+    const app = new Application()
+    expect(app.version()).toBe(VERSION)
+    expect(app.version()).toBe('0.1.0')
   })
 })

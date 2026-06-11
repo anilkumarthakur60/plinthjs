@@ -3,8 +3,6 @@
  * application, and facades. Depends only on `@mason/support`.
  */
 
-export const VERSION = '0.1.0'
-
 export {
   APP,
   Application,
@@ -13,6 +11,7 @@ export {
   CONFIG,
   type MaintenancePayload,
   type TerminatingCallback,
+  VERSION,
 } from './application'
 
 export {

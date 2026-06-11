@@ -137,3 +137,95 @@ describe('Config.getMany / prepend / push', () => {
     expect(config.get('scalar')).toEqual(['x', 'y'])
   })
 })
+
+/** A fresh repository covering every runtime type the typed getters distinguish. */
+const repo = (): Config =>
+  new Config({
+    app: {
+      name: 'Mason',
+      workers: 4,
+      ratio: 1.5,
+      debug: true,
+      providers: ['a', 'b'],
+      nothing: null,
+    },
+  })
+
+describe('Config typed getters', () => {
+  describe('string()', () => {
+    it('returns a present string and a default for a missing key', () => {
+      expect(repo().string('app.name')).toBe('Mason')
+      expect(repo().string('app.missing', 'fallback')).toBe('fallback')
+    })
+
+    it('throws a descriptive TypeError for a present non-string', () => {
+      expect(() => repo().string('app.workers')).toThrow(TypeError)
+      expect(() => repo().string('app.workers')).toThrow(
+        'Configuration value for key [app.workers] must be a string, number given.',
+      )
+    })
+
+    it('throws for a missing key with no default', () => {
+      expect(() => repo().string('app.missing')).toThrow(
+        'Configuration value for key [app.missing] must be a string, undefined given.',
+      )
+    })
+  })
+
+  describe('integer()', () => {
+    it('returns a present integer and a default for a missing key', () => {
+      expect(repo().integer('app.workers')).toBe(4)
+      expect(repo().integer('app.missing', 8)).toBe(8)
+    })
+
+    it('rejects a fractional number (the is_int semantics)', () => {
+      expect(() => repo().integer('app.ratio')).toThrow(
+        'Configuration value for key [app.ratio] must be an integer, number given.',
+      )
+    })
+
+    it('rejects a string', () => {
+      expect(() => repo().integer('app.name')).toThrow(TypeError)
+    })
+  })
+
+  describe('float()', () => {
+    it('returns any finite number — fractional or integral', () => {
+      expect(repo().float('app.ratio')).toBe(1.5)
+      expect(repo().float('app.workers')).toBe(4)
+      expect(repo().float('app.missing', 0.25)).toBe(0.25)
+    })
+
+    it('throws for a present non-number', () => {
+      expect(() => repo().float('app.name')).toThrow(
+        'Configuration value for key [app.name] must be a float, string given.',
+      )
+    })
+  })
+
+  describe('boolean()', () => {
+    it('returns a present boolean and a default for a missing key', () => {
+      expect(repo().boolean('app.debug')).toBe(true)
+      expect(repo().boolean('app.missing', false)).toBe(false)
+    })
+
+    it('throws for a present non-boolean (null is reported as null)', () => {
+      expect(() => repo().boolean('app.nothing')).toThrow(
+        'Configuration value for key [app.nothing] must be a boolean, null given.',
+      )
+    })
+  })
+
+  describe('array()', () => {
+    it('returns a present array and a default for a missing key', () => {
+      expect(repo().array('app.providers')).toEqual(['a', 'b'])
+      expect(repo().array('app.missing', [1])).toEqual([1])
+    })
+
+    it('throws for a present non-array (an object is reported as object)', () => {
+      expect(() => repo().array('app')).toThrow(
+        'Configuration value for key [app] must be an array, object given.',
+      )
+    })
+  })
+})

@@ -17,12 +17,33 @@ export type { RedisReply, RespMap } from './resp'
 
 export { asInteger, asRecord, asStringArray, asStringOrNull, RedisConnection } from './connection'
 export type {
+  GetExOptions,
+  HscanPage,
+  InsertPosition,
+  ListDirection,
+  LposOptions,
+  MatchCountOptions,
   MessageHandler,
   PMessageHandler,
   RedisConnectionConfig,
+  ScanOptions,
+  ScanPage,
+  ServerTime,
   SetOptions,
   SocketFactory,
   SocketLike,
+  SscanPage,
+  StreamEntry,
+  StreamMessages,
+  XReadOptions,
+  ZAddEntry,
+  ZAddOptions,
+  ZMember,
+  ZRangeByScoreOptions,
+  ZRangeLimit,
+  ZRangeOptions,
+  ZscanPage,
+  ZStoreOptions,
 } from './connection'
 
 export { RedisManager } from './manager'

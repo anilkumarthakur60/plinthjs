@@ -9,7 +9,7 @@ Forge is itself one of the ecosystem products covered.)
 
 ## Status
 
-✅ **The scope contract is 100% shipped.** Every tracked component is built — **42 packages,
+✅ **The scope contract is 100% shipped.** Every tracked component is built — **43 packages,
 3,400+ tests**, all green (build · typecheck · lint · format), with **zero runtime dependencies**.
 That's the full Illuminate-equivalent core, the dependency-free ecosystem (Sanctum, Passport,
 Fortify, Socialite, Scout, Octane, Horizon, Pulse, Telescope, Reverb/broadcasting, Tinker), and
@@ -69,7 +69,7 @@ SMTP transport) are left as seams to implement, not bundled.
 | **Services**          | `cache`, `mail`, `logging`, `localization`, `scheduling`, `storage`, `rate-limiter`, `pennant` (feature flags), `redis` (RESP client over node:net)         |
 | **System**            | `process` (OS processes), `concurrency` (async + worker drivers), `console` (commands + Laravel-Prompts suite)                                              |
 | **Security**          | `auth` (guards, providers, password reset, email verification), `authorization` (gates/policies), `encryption` (AES-GCM, scrypt hashing)                    |
-| **Rendering**         | `view` (Blade-equivalent compiler), `vite` (manifest + `@vite` tags)                                                                                        |
+| **Rendering**         | `view` (Blade-equivalent compiler), `vite` (manifest + `@vite` tags), `vite-plugin` (the laravel-vite-plugin equivalent)                                    |
 | **Auth ecosystem**    | `sanctum` (API tokens), `passport` (OAuth2 server), `fortify` (headless auth + TOTP 2FA), `socialite` (OAuth2 client)                                       |
 | **Ops ecosystem**     | `octane` (warm-boot server), `horizon` (queue supervisor + metrics), `pulse` (perf recorder), `telescope` (debug recorder)                                  |
 | **Realtime / search** | `broadcasting` (channels + drivers), `reverb` (WebSocket server), `scout` (search), `tinker` (REPL)                                                         |

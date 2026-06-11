@@ -87,7 +87,39 @@ describe('compiler — control flow', () => {
     expect(out).toBe('<ul><li>Ada</li><li>Cyd</li></ul>')
   })
 
-  it('throws on an unknown directive', () => {
-    expect(() => compile('@bogus')).toThrow(/Unknown template directive/)
+  it('leaves an unknown directive in the output verbatim', () => {
+    expect(render('@bogus')).toBe('@bogus')
+  })
+})
+
+describe('compiler — @-literal passthrough and escaping', () => {
+  it('leaves a literal email address untouched (regression)', () => {
+    expect(render('Contact test@example.com today')).toBe('Contact test@example.com today')
+  })
+
+  it('keeps unknown directives with arguments verbatim (e.g. CSS at-rules)', () => {
+    const css = '@media (max-width: 600px) { body { color: red; } }'
+    expect(render(css)).toBe(css)
+  })
+
+  it('keeps client-side framework attributes like @click verbatim', () => {
+    expect(render('<button @click="open = true">x</button>')).toBe(
+      '<button @click="open = true">x</button>',
+    )
+  })
+
+  it('@@ compiles to a literal directive', () => {
+    expect(render('@@if')).toBe('@if')
+    expect(render('@@if(x)hidden@@endif', { x: true })).toBe('@if(x)hidden@endif')
+    expect(render('@@json(payload)')).toBe('@json(payload)')
+  })
+
+  it('@{{ }} and @{!! !!} emit the braces literally', () => {
+    expect(render('@{{ name }}', { name: 'NO' })).toBe('{{ name }}')
+    expect(render('@{!! html !!}', { html: 'NO' })).toBe('{!! html !!}')
+  })
+
+  it('still compiles real directives next to literal @ text', () => {
+    expect(render('@if (ok)a@b c@endif', { ok: true })).toBe('a@b c')
   })
 })

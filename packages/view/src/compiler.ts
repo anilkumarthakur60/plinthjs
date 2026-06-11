@@ -7,7 +7,24 @@
  * {@link import('./engine').ViewEngine}). Templates are *author* code (trusted), so they compile to
  * a function via the `Function` constructor with the view data in scope; only interpolated *data* is
  * escaped.
+ *
+ * Like Blade (`Illuminate\View\Compilers\BladeCompiler`), unknown `@word` sequences are left in the
+ * output verbatim (so `test@example.com` is just text), `@@directive` compiles to a literal
+ * `@directive`, and `@{{ … }}` / `@{!! … !!}` emit the braces untouched for client-side frameworks.
  */
+import {
+  defaultEnvironment,
+  envMatches,
+  gateAny,
+  gateCheck,
+  isLoop,
+  jsEncode,
+  jsonEncode,
+  loopEntries,
+  loopItems,
+  LoopVariable,
+  sessionGet,
+} from './runtime'
 
 /** Anything that can render itself as already-safe HTML (the Laravel `Htmlable` contract). */
 export interface Htmlable {
@@ -57,6 +74,33 @@ export type ComponentResolver = (
   slots: Record<string, string>,
 ) => string
 
+/**
+ * A compile-time custom directive (the Laravel `Blade::directive`): receives the raw expression
+ * between the directive's parentheses (already trimmed, `''` when there are none) and returns
+ * JavaScript statements spliced into the compiled template. The snippet runs with the view data in
+ * scope and may call `__append(html)` to emit output and `__escape(value)` to HTML-escape it.
+ */
+export type DirectiveHandler = (expression: string) => string
+
+/** A runtime predicate backing a `Blade::if`-style conditional family (see `ViewEngine.if`). */
+export type ConditionPredicate = (...args: unknown[]) => boolean
+
+/** Per-render context the engine threads into a compiled template (environment, lookups). */
+export interface ViewContext {
+  /** Whether a view is registered under `name` (drives `@includeIf`/`@includeFirst`). */
+  exists(name: string): boolean
+  /** The application environment `@env`/`@production` test against. */
+  env: string
+  /** The registered `Blade::if`-style condition predicates, by name. */
+  conditions: Record<string, ConditionPredicate>
+}
+
+/** Compile-time extensions (custom directives and condition names) for {@link compileLayout}. */
+export interface CompileOptions {
+  directives?: ReadonlyMap<string, DirectiveHandler>
+  conditions?: ReadonlySet<string>
+}
+
 /** The raw result of running a template: its output, the sections it captured, and a parent layout. */
 export interface CompiledResult {
   out: string
@@ -74,6 +118,7 @@ export type LayoutTemplate = (
   component: ComponentResolver,
   rt: Runtime,
   once: Set<string>,
+  view: ViewContext,
 ) => CompiledResult
 
 /** Stringify a value for interpolation without falling back to `[object Object]`. */
@@ -173,12 +218,22 @@ export function firstError(errors: unknown, field: string): string | undefined {
   return undefined
 }
 
-/** The pure runtime helpers the compiled body calls for HTML-attribute and `@error` directives. */
+/** The pure runtime helpers the compiled body calls (HTML attributes, loops, `@can`, `@json`, …). */
 export interface Runtime {
   class(classes: ConditionalClasses): string
   style(styles: ConditionalClasses): string
   attr(name: string, condition: unknown): string
   firstError(errors: unknown, field: string): string | undefined
+  loopItems(value: unknown): unknown[]
+  loopEntries(value: unknown): [unknown, unknown][]
+  loop(count: number, parent: LoopVariable | undefined): LoopVariable
+  isLoop(value: unknown): value is LoopVariable
+  gateCheck(gate: unknown, ...args: unknown[]): boolean
+  gateAny(gate: unknown, abilities: unknown, ...args: unknown[]): boolean
+  json(value: unknown, space?: number | string): string
+  js(value: unknown): string
+  sessionGet(source: unknown, key: string): unknown
+  envMatches(current: string, target: unknown): boolean
 }
 
 /** The runtime helper bundle threaded into every compiled template. */
@@ -187,35 +242,129 @@ const runtime: Runtime = {
   style: styleString,
   attr: booleanAttribute,
   firstError,
+  loopItems,
+  loopEntries,
+  loop: (count, parent) => new LoopVariable(count, parent),
+  isLoop,
+  gateCheck,
+  gateAny,
+  json: jsonEncode,
+  js: jsEncode,
+  sessionGet,
+  envMatches,
 }
 
-/** Matches a comment, `{!! !!}`, `{{ }}`, or an `@directive(args)` (one level of nested parens). */
+/**
+ * Matches a comment, `{!! !!}`, `{{ }}`, an `@@directive` escape, an `@{{ }}`/`@{!! !!}` echo
+ * escape, or an `@directive(args)` (one level of nested parens).
+ */
 const TOKEN =
-  /\{\{--[\s\S]*?--\}\}|\{!!\s*([\s\S]*?)\s*!!\}|\{\{\s*([\s\S]*?)\s*\}\}|@(\w+)(?:[ \t]*\(((?:[^()]|\([^()]*\))*)\))?/g
+  /\{\{--[\s\S]*?--\}\}|\{!!\s*([\s\S]*?)\s*!!\}|\{\{\s*([\s\S]*?)\s*\}\}|@@(\w+(?:[ \t]*\((?:[^()]|\([^()]*\))*\))?)|@(\{\{[\s\S]*?\}\}|\{!![\s\S]*?!!\})|@(\w+)(?:[ \t]*\(((?:[^()]|\([^()]*\))*)\))?/g
 
-/** Compile a `@foreach (items as item)` / `(items as key => value)` header to a JS loop. */
-function emitForeach(args: string): string {
+/** One open loop at compile time: its kind, the label `@break(n)` targets, and `@empty` state. */
+interface LoopFrame {
+  kind: 'foreach' | 'forelse' | 'for' | 'while'
+  label: string
+  emptySeen: boolean
+}
+
+/** Mutable compile-time state threaded through one {@link compileToBody} pass. */
+interface CompileContext {
+  /** A per-template id so `@once`/`@pushOnce` ids never collide across the render tree. */
+  uid: number
+  /** Counter for `@once`/`@pushOnce` ids unique to this template. */
+  onceCount: number
+  /** Counter for unique loop labels (`@break(2)`/`@continue(2)` compile to labeled jumps). */
+  loopCount: number
+  /** The stack of open loops (innermost last). */
+  loops: LoopFrame[]
+  /** Custom `Blade::directive`-style directives (checked before built-ins). */
+  directives: ReadonlyMap<string, DirectiveHandler>
+  /** Names registered through `Blade::if`-style conditions (`@name`/`@unlessname`/…). */
+  conditions: ReadonlySet<string>
+}
+
+/** Open a loop frame and return the label the generated loop statement is tagged with. */
+function pushLoop(ctx: CompileContext, kind: LoopFrame['kind']): string {
+  const label = `__loop${ctx.loopCount++}`
+  ctx.loops.push({ kind, label, emptySeen: false })
+  return label
+}
+
+/** Close the innermost loop frame, validating that it matches the `@end…` directive. */
+function popLoop(ctx: CompileContext, kind: LoopFrame['kind'], directive: string): LoopFrame {
+  const frame = ctx.loops.pop()
+  if (frame?.kind !== kind) {
+    throw new Error(`@${directive} without a matching @${kind}.`)
+  }
+  return frame
+}
+
+/**
+ * Compile a `@foreach`/`@forelse` header (`items as item` or `items as key => value`) to a JS
+ * loop that exposes the Laravel `$loop` variable as `loop` (`Concerns/CompilesLoops.php`).
+ */
+function emitLoopHeader(args: string, ctx: CompileContext, forelse: boolean): string {
+  const directive = forelse ? 'forelse' : 'foreach'
   const match = /^([\s\S]+?)\s+as\s+([\s\S]+)$/.exec(args.trim())
-  if (match === null) throw new Error(`Malformed @foreach (${args}); expected "items as item".`)
+  if (match === null)
+    throw new Error(`Malformed @${directive} (${args}); expected "items as item".`)
   const collection = match[1]!
   const binding = match[2]!.trim()
+  let items: string
+  let target: string
   if (binding.includes('=>')) {
     const parts = binding.split('=>')
     const key = (parts[0] ?? '').trim()
     const value = (parts[1] ?? '').trim()
-    return `for (const [${key}, ${value}] of Object.entries(${collection})) {\n`
+    items = `__rt.loopEntries(${collection})`
+    target = `[${key}, ${value}]`
+  } else {
+    items = `__rt.loopItems(${collection})`
+    target = binding
   }
-  return `for (const ${binding} of (${collection})) {\n`
+  const label = pushLoop(ctx, directive)
+  let code = `{ const __loopParent = __rt.isLoop(loop) ? loop : undefined; const __loopItems = ${items};`
+  if (forelse) code += ' let __forelseEmpty = true;'
+  code += ` { const loop = __rt.loop(__loopItems.length, __loopParent); ${label}: for (const ${target} of __loopItems) { loop.advance();`
+  if (forelse) code += ' __forelseEmpty = false;'
+  return `${code}\n`
 }
 
-/** Mutable compile-time state: a counter for the `@once` ids unique to this template. */
-interface CompileContext {
-  uid: number
-  onceCount: number
+/**
+ * Compile `@break`/`@continue`, with the full Blade matrix (`Concerns/CompilesLoops.php`): bare,
+ * `(condition)` guards the jump, and an integer literal `(n)` jumps `n` loop levels out (via the
+ * labels loops are compiled with; values below 1 clamp to the innermost loop, like Blade's `max`).
+ */
+function emitLoopJump(keyword: 'break' | 'continue', args: string, ctx: CompileContext): string {
+  const trimmed = args.trim()
+  if (trimmed === '') return `${keyword};\n`
+  if (!/^-?\d+$/.test(trimmed)) return `if (${trimmed}) ${keyword};\n`
+  const depth = Math.max(1, Number.parseInt(trimmed, 10))
+  const frame = ctx.loops[Math.max(0, ctx.loops.length - depth)]
+  if (frame === undefined) return `${keyword};\n`
+  return `${keyword} ${frame.label};\n`
 }
 
-/** Translate one `@directive` into JS source. */
-function emitDirective(name: string, args: string, ctx: CompileContext): string {
+/** Splice `expression` after the `can` gate argument, handling the no-arguments form. */
+function gateArguments(args: string): string {
+  return args.trim() === '' ? '(can)' : `(can, ${args})`
+}
+
+/** Build a `__condition('name', …args)` call for a `Blade::if`-style conditional. */
+function conditionCall(name: string, args: string): string {
+  const tail = args.trim() === '' ? '' : `, ${args}`
+  return `__condition(${JSON.stringify(name)}${tail})`
+}
+
+/** Open a `@pushOnce`/`@prependOnce` frame, deduped by the optional key (else a compile-time id). */
+function emitOnceStack(args: string, ctx: CompileContext): string {
+  const fallback = JSON.stringify(`${ctx.uid}:${ctx.onceCount++}`)
+  return `{ const __sa = [${args}]; const __id = "push:" + String(__sa[1] ?? ${fallback}); const __skip = __once.has(__id); if (!__skip) __once.add(__id); __stack.push({ name: __sa[0], buf: "", skip: __skip }); }\n`
+}
+
+/** Translate one `@directive` into JS source; `undefined` means "not a directive, leave verbatim". */
+function emitDirective(name: string, args: string, ctx: CompileContext): string | undefined {
   switch (name) {
     case 'if': {
       return `if (${args}) {\n`
@@ -242,28 +391,54 @@ function emitDirective(name: string, args: string, ctx: CompileContext): string 
       return `}\n`
     }
     case 'empty': {
-      return `if (__empty(${args})) {\n`
+      // With an expression this is the emptiness conditional; bare, it is the
+      // `@forelse` "no items" branch (Blade disambiguates the same way).
+      if (args.trim() !== '') return `if (__empty(${args})) {\n`
+      const frame = ctx.loops.at(-1)
+      if (frame?.kind !== 'forelse' || frame.emptySeen) {
+        throw new Error('@empty without an expression must appear inside @forelse.')
+      }
+      frame.emptySeen = true
+      return '} } if (__forelseEmpty) {\n'
     }
     case 'endempty': {
       return `}\n`
     }
     case 'foreach': {
-      return emitForeach(args)
+      return emitLoopHeader(args, ctx, false)
     }
     case 'endforeach': {
-      return `}\n`
+      popLoop(ctx, 'foreach', 'endforeach')
+      return '} } }\n'
+    }
+    case 'forelse': {
+      return emitLoopHeader(args, ctx, true)
+    }
+    case 'endforelse': {
+      const frame = popLoop(ctx, 'forelse', 'endforelse')
+      return frame.emptySeen ? '} }\n' : '} } }\n'
     }
     case 'for': {
-      return `for (${args}) {\n`
+      const label = pushLoop(ctx, 'for')
+      return `${label}: for (${args}) {\n`
     }
     case 'endfor': {
+      popLoop(ctx, 'for', 'endfor')
       return `}\n`
     }
     case 'while': {
-      return `while (${args}) {\n`
+      const label = pushLoop(ctx, 'while')
+      return `${label}: while (${args}) {\n`
     }
     case 'endwhile': {
+      popLoop(ctx, 'while', 'endwhile')
       return `}\n`
+    }
+    case 'break': {
+      return emitLoopJump('break', args, ctx)
+    }
+    case 'continue': {
+      return emitLoopJump('continue', args, ctx)
     }
     case 'once': {
       const id = JSON.stringify(`${ctx.uid}:${ctx.onceCount++}`)
@@ -277,6 +452,76 @@ function emitDirective(name: string, args: string, ctx: CompileContext): string 
     }
     case 'enderror': {
       return `} }\n`
+    }
+    case 'session': {
+      // `$value` mirrors Laravel's `@session` block variable; `session` itself follows the
+      // engine convention documented on `sessionGet` (function, Map/`get` object, or plain map).
+      return `{ const $value = __rt.sessionGet(session, ${args}); if ($value !== undefined && $value !== null) {\n`
+    }
+    case 'endsession': {
+      return `} }\n`
+    }
+    case 'auth': {
+      // Keyed on the truthiness of the `user` view variable (guard arguments are ignored).
+      return `if (user) {\n`
+    }
+    case 'elseauth': {
+      return `} else if (user) {\n`
+    }
+    case 'guest': {
+      return `if (!user) {\n`
+    }
+    case 'elseguest': {
+      return `} else if (!user) {\n`
+    }
+    case 'endauth':
+    case 'endguest': {
+      return `}\n`
+    }
+    case 'can': {
+      return `if (__rt.gateCheck${gateArguments(args)}) {\n`
+    }
+    case 'elsecan': {
+      return `} else if (__rt.gateCheck${gateArguments(args)}) {\n`
+    }
+    case 'cannot': {
+      return `if (!__rt.gateCheck${gateArguments(args)}) {\n`
+    }
+    case 'elsecannot': {
+      return `} else if (!__rt.gateCheck${gateArguments(args)}) {\n`
+    }
+    case 'canany': {
+      return `if (__rt.gateAny${gateArguments(args)}) {\n`
+    }
+    case 'elsecanany': {
+      return `} else if (__rt.gateAny${gateArguments(args)}) {\n`
+    }
+    case 'endcan':
+    case 'endcannot':
+    case 'endcanany': {
+      return `}\n`
+    }
+    case 'env': {
+      return `if (__rt.envMatches(__view.env, ${args})) {\n`
+    }
+    case 'production': {
+      return `if (__view.env === "production") {\n`
+    }
+    case 'endenv':
+    case 'endproduction': {
+      return `}\n`
+    }
+    case 'csrf': {
+      return `__append(${JSON.stringify('<input type="hidden" name="_token" value="')} + __escape(csrf) + ${JSON.stringify('">')});\n`
+    }
+    case 'method': {
+      return `__append(${JSON.stringify('<input type="hidden" name="_method" value="')} + __escape(${args}) + ${JSON.stringify('">')});\n`
+    }
+    case 'json': {
+      return `__append(__rt.json(${args}));\n`
+    }
+    case 'js': {
+      return `__append(__rt.js(${args}));\n`
     }
     case 'class': {
       return `__append(__rt.class(${args}));\n`
@@ -300,10 +545,24 @@ function emitDirective(name: string, args: string, ctx: CompileContext): string 
       return `__append(__rt.attr('required', ${args}));\n`
     }
     case 'section': {
-      return `__stack.push({ name: ${args}, buf: '' });\n`
+      // `@section('name', value)` is the inline shorthand (value escaped, like Blade's
+      // `startSection` with content); `@section('name')` opens a capture frame.
+      return `{ const __sa = [${args}]; if (__sa.length > 1) __endSection({ name: __sa[0], buf: __escape(__sa[1]) }); else __stack.push({ name: __sa[0], buf: "" }); }\n`
     }
     case 'endsection': {
-      return `{ const __f = __stack.pop(); if (__f !== undefined) __sections[__f.name] = __f.buf; }\n`
+      return `{ const __f = __stack.pop(); if (__f !== undefined) __endSection(__f); }\n`
+    }
+    case 'show': {
+      return `{ const __f = __stack.pop(); if (__f !== undefined) { __endSection(__f); __append(__yield(__f.name)); } }\n`
+    }
+    case 'parent': {
+      return `__append(__parentMark(__stack.length > 0 ? __stack[__stack.length - 1].name : ""));\n`
+    }
+    case 'hasSection': {
+      return `if (__yield(${args}).trim() !== "") {\n`
+    }
+    case 'sectionMissing': {
+      return `if (__yield(${args}).trim() === "") {\n`
     }
     case 'yield': {
       return `__append(__yield(${args}));\n`
@@ -323,6 +582,16 @@ function emitDirective(name: string, args: string, ctx: CompileContext): string 
     case 'endprepend': {
       return `{ const __f = __stack.pop(); if (__f !== undefined) __push(__f.name, __f.buf, true); }\n`
     }
+    case 'pushOnce':
+    case 'prependOnce': {
+      return emitOnceStack(args, ctx)
+    }
+    case 'endPushOnce': {
+      return `{ const __f = __stack.pop(); if (__f !== undefined && __f.skip !== true) __push(__f.name, __f.buf, false); }\n`
+    }
+    case 'endPrependOnce': {
+      return `{ const __f = __stack.pop(); if (__f !== undefined && __f.skip !== true) __push(__f.name, __f.buf, true); }\n`
+    }
     case 'stack': {
       return `__append(__stackPlaceholder(${args}));\n`
     }
@@ -341,10 +610,38 @@ function emitDirective(name: string, args: string, ctx: CompileContext): string 
     case 'include': {
       return `__append(__include(__data, ${args}));\n`
     }
+    case 'includeIf': {
+      return `{ const __ia = [${args}]; if (__view.exists(__ia[0])) __append(__include(__data, __ia[0], __ia[1])); }\n`
+    }
+    case 'includeWhen': {
+      return `{ const __ia = [${args}]; if (__ia[0]) __append(__include(__data, __ia[1], __ia[2])); }\n`
+    }
+    case 'includeUnless': {
+      return `{ const __ia = [${args}]; if (!__ia[0]) __append(__include(__data, __ia[1], __ia[2])); }\n`
+    }
+    case 'includeFirst': {
+      return `{ const __ia = [${args}]; const __v = __ia[0].find((__n) => __view.exists(__n)); if (__v === undefined) throw new Error("None of the views in the @includeFirst directive exist."); __append(__include(__data, __v, __ia[1])); }\n`
+    }
+    case 'each': {
+      return `{ const __ia = [${args}]; const __entries = __rt.loopEntries(__ia[1]); if (__entries.length === 0) { if (typeof __ia[3] === "string") __append(__ia[3].startsWith("raw|") ? __ia[3].slice(4) : __include(__data, __ia[3])); } else for (const [__k, __v] of __entries) __append(__include(__data, __ia[0], { [__ia[2]]: __v, key: __k })); }\n`
+    }
     default: {
-      throw new Error(`Unknown template directive: @${name}`)
+      return undefined
     }
   }
+}
+
+/** Compile a `Blade::if`-style conditional family (`@name`/`@unlessname`/`@elsename`/`@endname`). */
+function emitCondition(name: string, args: string, ctx: CompileContext): string | undefined {
+  if (ctx.conditions.has(name)) return `if (${conditionCall(name, args)}) {\n`
+  if (name.startsWith('unless') && ctx.conditions.has(name.slice(6))) {
+    return `if (!${conditionCall(name.slice(6), args)}) {\n`
+  }
+  if (name.startsWith('else') && ctx.conditions.has(name.slice(4))) {
+    return `} else if (${conditionCall(name.slice(4), args)}) {\n`
+  }
+  if (name.startsWith('end') && ctx.conditions.has(name.slice(3))) return `}\n`
+  return undefined
 }
 
 /** A monotonic id per compiled template, so `@once` ids never collide across the render tree. */
@@ -354,7 +651,7 @@ function nextTemplateUid(): number {
 }
 
 /** Build the JS body that accumulates output (into `__out` or the current capture-frame buffer). */
-function compileToBody(template: string): string {
+function compileToBody(template: string, options: CompileOptions): string {
   let body = 'let __out = "";\n'
   body += 'const __sections = Object.assign({}, __initialSections);\n'
   body += 'let __layout;\n'
@@ -364,7 +661,12 @@ function compileToBody(template: string): string {
   body += '  if (__stack.length > 0) { __stack[__stack.length - 1].buf += __chunk; }\n'
   body += '  else { __out += __chunk; }\n'
   body += '};\n'
-  body += 'const __yield = (__name, __def) => __sections[__name] ?? (__def ?? "");\n'
+  body += 'const __parentMark = (__name) => __NUL + "parent:" + __name + __NUL;\n'
+  body += 'const __PARENT_RE = new RegExp(__NUL + "parent:[^" + __NUL + "]*" + __NUL, "g");\n'
+  body +=
+    'const __yield = (__name, __def) => String(__sections[__name] ?? __def ?? "").replace(__PARENT_RE, "");\n'
+  body +=
+    'const __endSection = (__f) => { const __cur = __sections[__f.name]; __sections[__f.name] = __cur === undefined ? __f.buf : __cur.split(__parentMark(__f.name)).join(__f.buf); };\n'
   body += 'const __push = (__name, __buf, __prepend) => {\n'
   body += '  const __cur = __stacks[__name] ?? "";\n'
   body += '  __stacks[__name] = __prepend ? (__buf + __cur) : (__cur + __buf);\n'
@@ -374,8 +676,17 @@ function compileToBody(template: string): string {
     'const __componentFrame = (__name, __props) => ({ name: __name, props: __props ?? {}, buf: "", slots: {} });\n'
   body +=
     'const __empty = (__v) => __v === null || __v === undefined || __v === false || __v === 0 || __v === "" || (Array.isArray(__v) && __v.length === 0) || (typeof __v === "object" && Object.keys(__v).length === 0);\n'
+  body +=
+    'const __condition = (__name, ...__args) => { const __fn = __view.conditions[__name]; return __fn === undefined ? false : Boolean(__fn(...__args)); };\n'
 
-  const ctx: CompileContext = { uid: nextTemplateUid(), onceCount: 0 }
+  const ctx: CompileContext = {
+    uid: nextTemplateUid(),
+    onceCount: 0,
+    loopCount: 0,
+    loops: [],
+    directives: options.directives ?? new Map<string, DirectiveHandler>(),
+    conditions: options.conditions ?? new Set<string>(),
+  }
   // `@verbatim … @endverbatim` blocks emit their content literally; tokenize only the rest.
   for (const segment of splitVerbatim(template)) {
     if (segment.verbatim) {
@@ -439,15 +750,30 @@ function compileSegment(template: string, ctx: CompileContext): string {
 
     const raw = match[1]
     const escaped = match[2]
-    const directive = match[3]
+    const escapedDirective = match[3]
+    const escapedEcho = match[4]
+    const directive = match[5]
     if (match[0].startsWith('{{--')) {
       // comment — emit nothing
     } else if (raw !== undefined) {
       if (raw.trim() !== '') append(`__append(${raw});\n`)
     } else if (escaped !== undefined) {
       if (escaped.trim() !== '') append(`__append(__escape(${escaped}));\n`)
+    } else if (escapedDirective !== undefined) {
+      append(`__append(${JSON.stringify(`@${escapedDirective}`)});\n`)
+    } else if (escapedEcho !== undefined) {
+      append(`__append(${JSON.stringify(escapedEcho)});\n`)
     } else if (directive !== undefined) {
-      body += emitSwitchAware(directive, match[4] ?? '', ctx, switchStack)
+      const args = match[6] ?? ''
+      const custom = ctx.directives.get(directive)
+      if (custom === undefined) {
+        const code = emitSwitchAware(directive, args, ctx, switchStack)
+        // Unknown directives stay in the output verbatim (Blade leaves `test@example.com` alone).
+        if (code === undefined) append(`__append(${JSON.stringify(match[0])});\n`)
+        else body += code
+      } else {
+        body += `${custom(args.trim())}\n`
+      }
     }
     match = TOKEN.exec(template)
   }
@@ -463,7 +789,7 @@ function emitSwitchAware(
   args: string,
   ctx: CompileContext,
   switchStack: boolean[],
-): string {
+): string | undefined {
   switch (name) {
     case 'switch': {
       switchStack.push(true)
@@ -477,15 +803,12 @@ function emitSwitchAware(
       if (switchStack.length > 0) switchStack[switchStack.length - 1] = false
       return `default:\n`
     }
-    case 'break': {
-      return `break;\n`
-    }
     case 'endswitch': {
       switchStack.pop()
       return `}\n`
     }
     default: {
-      return emitDirective(name, args, ctx)
+      return emitDirective(name, args, ctx) ?? emitCondition(name, args, ctx)
     }
   }
 }
@@ -521,13 +844,16 @@ const defaultComponent: ComponentResolver = (name) => {
 /** Replace `@stack` placeholders with their accumulated content (run after the whole tree renders). */
 const NUL = String.fromCodePoint(0)
 const STACK_PLACEHOLDER = new RegExp(String.raw`${NUL}stack:([\s\S]*?)${NUL}`, 'g')
+const PARENT_PLACEHOLDER = new RegExp(`${NUL}parent:[^${NUL}]*${NUL}`, 'g')
 export function resolveStacks(html: string, stacks: Record<string, string>): string {
-  return html.replaceAll(STACK_PLACEHOLDER, (_match, name: string) => stacks[name] ?? '')
+  return html
+    .replaceAll(STACK_PLACEHOLDER, (_match, name: string) => stacks[name] ?? '')
+    .replaceAll(PARENT_PLACEHOLDER, '')
 }
 
 /** Compile a template into a layout-aware render function (used by the {@link ViewEngine}). */
-export function compileLayout(source: string): LayoutTemplate {
-  const body = `with (__data) {\n${compileToBody(source)}}`
+export function compileLayout(source: string, options: CompileOptions = {}): LayoutTemplate {
+  const body = `with (__data) {\n${compileToBody(source, options)}}`
   // eslint-disable-next-line @typescript-eslint/no-implied-eval -- templates are trusted author code compiled to a render function
   return new Function(
     '__data',
@@ -538,6 +864,7 @@ export function compileLayout(source: string): LayoutTemplate {
     '__component',
     '__rt',
     '__once',
+    '__view',
     body,
   ) as unknown as LayoutTemplate
 }
@@ -551,8 +878,24 @@ export function runCompiled(
   stacks: Record<string, string>,
   component: ComponentResolver,
   once: Set<string>,
+  view: ViewContext,
 ): CompiledResult {
-  return template(makeScope(data), escapeHtml, include, sections, stacks, component, runtime, once)
+  return template(
+    makeScope(data),
+    escapeHtml,
+    include,
+    sections,
+    stacks,
+    component,
+    runtime,
+    once,
+    view,
+  )
+}
+
+/** The {@link ViewContext} used outside a `ViewEngine`: nothing exists, default environment. */
+function standaloneView(): ViewContext {
+  return { exists: () => false, env: defaultEnvironment(), conditions: {} }
 }
 
 /** Compile a template into a render function (standalone; `@extends`/`@component` need a {@link ViewEngine}). */
@@ -568,6 +911,7 @@ export function compile(source: string): CompiledTemplate {
       stacks,
       defaultComponent,
       new Set<string>(),
+      standaloneView(),
     )
     return resolveStacks(result.out, stacks)
   }

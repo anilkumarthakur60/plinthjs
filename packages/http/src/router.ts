@@ -16,16 +16,21 @@ import { createHmac, timingSafeEqual } from 'node:crypto'
 import { Str } from '@mason/support'
 
 import { HttpException } from './exceptions'
+import { Response } from './response'
 
 import type { Middleware, MiddlewareEntry, MiddlewareReference } from './middleware'
 import type { Request } from './request'
-import type { Response } from './response'
 import type { Newable } from '@mason/core'
 
 /** Construction options for {@link Router}. */
 export interface RouterOptions {
   /** The secret used to sign and verify URLs (the `app.key` equivalent for {@link Router.signedUrl}). */
   key?: string
+  /**
+   * The renderer {@link Router.view} routes defer to. Can also be installed later via
+   * {@link Router.renderViewsUsing}; dispatching a view route without one throws.
+   */
+  viewRenderer?: ViewRenderer
 }
 
 /** The query parameter carrying a URL's HMAC signature (the Laravel `signature` parameter). */
@@ -67,9 +72,33 @@ export type BindingResolver = (value: string, req: Request) => unknown
 /** The HTTP verbs a route can be registered for. `HEAD` is served by matching a `GET` route. */
 export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | 'OPTIONS' | 'HEAD'
 
+/**
+ * A route-parameter constraint: a regex pattern (string or `RegExp`) the parameter's value must
+ * fully match for the route to match. The Laravel `->where()` pattern value equivalent.
+ */
+export type WherePattern = string | RegExp
+
+/**
+ * A renderer the {@link Router} defers {@link Router.view} routes to — given the view name, the
+ * data bag, and the request, it produces the HTML string. The Laravel view-factory seam: `@mason/http`
+ * has no templating, so the app (or `@mason/view`-style package) installs one via
+ * {@link Router.renderViewsUsing} or the `viewRenderer` {@link RouterOptions construction option}.
+ */
+export type ViewRenderer = (
+  view: string,
+  data: Record<string, unknown>,
+  req: Request,
+) => string | Promise<string>
+
 /** Options for {@link Router.group}: a shared path prefix, shared middleware, and/or a host domain. */
 export interface RouteGroupOptions {
   prefix?: string
+  /**
+   * Parameter constraints applied to every route registered inside the group — the Laravel
+   * `Route::group(['where' => [...]])` / group-level `pattern` equivalent. A route's own
+   * {@link Route.where} for the same parameter overrides the group's.
+   */
+  where?: Record<string, WherePattern>
   /**
    * Shared middleware for every route in the group. Accepts concrete entries (function/class) and
    * `string` names referencing a registered alias or middleware group; names are resolved when a
@@ -276,6 +305,21 @@ function isClass(fn: RouteHandlerClosure | Newable): fn is Newable {
   return Function.prototype.toString.call(fn).startsWith('class')
 }
 
+/** The canonical constraint patterns behind the `whereNumber`/`whereUuid`/… shorthands. */
+const WHERE_PATTERNS = {
+  number: '[0-9]+',
+  alpha: '[a-zA-Z]+',
+  alphanumeric: '[a-zA-Z0-9]+',
+  uuid: '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}',
+  ulid: '[0-7][0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{25}',
+} as const
+
+/** Anchor a {@link WherePattern} so a constraint must match the whole parameter value. */
+function compileConstraint(pattern: WherePattern): RegExp {
+  const source = typeof pattern === 'string' ? pattern : pattern.source
+  return new RegExp(`^(?:${source})$`)
+}
+
 /** A single registered route. Builder methods ({@link Route.name}, {@link Route.middleware}) chain. */
 export class Route {
   readonly methods: readonly HttpMethod[]
@@ -286,6 +330,8 @@ export class Route {
   private readonly routeMiddleware: MiddlewareReference[]
   private domainPattern: string | undefined
   private compiledDomain: CompiledPath | undefined
+  /** Per-parameter constraints; a parameter only matches when its value satisfies the regex. */
+  private readonly constraints = new Map<string, RegExp>()
 
   constructor(
     methods: readonly HttpMethod[],
@@ -354,6 +400,61 @@ export class Route {
     return params
   }
 
+  // --- Parameter constraints (the `->where()` family) ------------------------
+
+  /**
+   * Constrain route parameter(s) to a regex pattern — the Laravel `->where()` equivalent. Accepts a
+   * single `param`/`pattern` pair or a `{ param: pattern }` record; patterns are strings or
+   * `RegExp`s, anchored so the **whole** parameter value must match. A non-matching value makes this
+   * route not match at all, so the request falls through to later routes (or a 404). Chains.
+   */
+  where(param: string, pattern: WherePattern): this
+  where(patterns: Record<string, WherePattern>): this
+  where(paramOrPatterns: string | Record<string, WherePattern>, pattern?: WherePattern): this {
+    if (typeof paramOrPatterns === 'string') {
+      if (pattern === undefined) {
+        throw new Error(`Route.where('${paramOrPatterns}') requires a pattern.`)
+      }
+      this.constraints.set(paramOrPatterns, compileConstraint(pattern))
+      return this
+    }
+    for (const [param, value] of Object.entries(paramOrPatterns)) {
+      this.constraints.set(param, compileConstraint(value))
+    }
+    return this
+  }
+
+  /** Constrain `param` to digits only. The Laravel `->whereNumber()` equivalent. Chains. */
+  whereNumber(param: string): this {
+    return this.where(param, WHERE_PATTERNS.number)
+  }
+
+  /** Constrain `param` to ASCII letters only. The Laravel `->whereAlpha()` equivalent. Chains. */
+  whereAlpha(param: string): this {
+    return this.where(param, WHERE_PATTERNS.alpha)
+  }
+
+  /** Constrain `param` to letters and digits. The Laravel `->whereAlphaNumeric()` equivalent. Chains. */
+  whereAlphaNumeric(param: string): this {
+    return this.where(param, WHERE_PATTERNS.alphanumeric)
+  }
+
+  /** Constrain `param` to a UUID shape. The Laravel `->whereUuid()` equivalent. Chains. */
+  whereUuid(param: string): this {
+    return this.where(param, WHERE_PATTERNS.uuid)
+  }
+
+  /** Constrain `param` to a ULID shape. The Laravel `->whereUlid()` equivalent. Chains. */
+  whereUlid(param: string): this {
+    return this.where(param, WHERE_PATTERNS.ulid)
+  }
+
+  /** Constrain `param` to one of `values` (matched literally). The `->whereIn()` equivalent. Chains. */
+  whereIn(param: string, values: readonly string[]): this {
+    const alternation = values.map((value) => escapeRegex(value)).join('|')
+    return this.where(param, alternation.length > 0 ? alternation : '(?!)')
+  }
+
   /**
    * Append middleware that wraps only this route. Accepts concrete entries (function/class) and
    * `string` names referencing a registered alias or middleware group (resolved at match time). The
@@ -378,7 +479,11 @@ export class Route {
     return [...this.compiled.params]
   }
 
-  /** Extract route parameters if `path` matches this route's pattern, else `undefined`. */
+  /**
+   * Extract route parameters if `path` matches this route's pattern, else `undefined`. Any
+   * {@link Route.where} constraints are enforced here: a parameter value that fails its constraint
+   * makes the whole route a non-match (so an absent optional parameter is never constrained).
+   */
   match(path: string): Record<string, string> | undefined {
     const result = this.compiled.regex.exec(path)
     if (!result) return undefined
@@ -386,6 +491,10 @@ export class Route {
     for (const [index, name] of this.compiled.params.entries()) {
       const value = result[index + 1]
       if (value !== undefined) params[name] = decodeURIComponent(value)
+    }
+    for (const [name, regex] of this.constraints) {
+      const value = params[name]
+      if (value !== undefined && !regex.test(value)) return undefined
     }
     return params
   }
@@ -415,6 +524,7 @@ interface GroupFrame {
   readonly prefix: string
   readonly middleware: readonly MiddlewareReference[]
   readonly domain: string | undefined
+  readonly where: Record<string, WherePattern>
 }
 
 /** The seven canonical resource controller methods, in registration order. */
@@ -473,6 +583,7 @@ interface ResourceContext {
   readonly prefix: string
   readonly middleware: readonly MiddlewareReference[]
   readonly domain: string | undefined
+  readonly where: Record<string, WherePattern>
 }
 
 /**
@@ -595,9 +706,102 @@ export class ResourceRegistration {
       this.context.middleware,
       this.context.domain,
     )
+    if (Object.keys(this.context.where).length > 0) route.where(this.context.where)
     route.name(this.nameOverrides[spec.method] ?? `${this.resourceName}.${spec.method}`)
     return route
   }
+}
+
+/** The singleton-resource methods. The Laravel `Route::singleton()` route map (no `index`/`store`). */
+export type SingletonMethod = 'show' | 'edit' | 'update' | 'destroy'
+
+/** The verb(s), URI suffix, and api-availability for one singleton method. */
+interface SingletonMethodSpec {
+  readonly method: SingletonMethod
+  readonly verbs: readonly HttpMethod[]
+  readonly suffix: string | undefined
+  /** Whether {@link Router.apiSingleton} registers this method by default. */
+  readonly api: boolean
+}
+
+/** The canonical singleton method table — the Laravel singleton `ResourceRegistrar` route map. */
+const SINGLETON_SPECS: readonly SingletonMethodSpec[] = [
+  { method: 'show', verbs: ['GET'], suffix: undefined, api: true },
+  { method: 'edit', verbs: ['GET'], suffix: 'edit', api: false },
+  { method: 'update', verbs: ['PUT', 'PATCH'], suffix: undefined, api: true },
+]
+
+/**
+ * A pending singleton-resource registration — the builder returned by {@link Router.singleton} /
+ * {@link Router.apiSingleton}, the Laravel `PendingSingletonResourceRegistration` equivalent. A
+ * singleton resource has exactly one instance per context (a profile, a thumbnail), so no `index`,
+ * `create`/`store`, or `{param}` segment is registered:
+ *
+ * - `GET name` → `show` (`name.show`)
+ * - `GET name/edit` → `edit` (`name.edit`, omitted by {@link Router.apiSingleton})
+ * - `PUT|PATCH name` → `update` (`name.update`)
+ * - `DELETE name` → `destroy` (`name.destroy`, only after chaining {@link SingletonRegistration.destroyable})
+ *
+ * Registration is **deferred** exactly like {@link ResourceRegistration} (built on first
+ * match/enumeration), so `.destroyable()` may be chained after the call. The enclosing group
+ * context is captured up-front. Resolving is idempotent.
+ */
+export class SingletonRegistration {
+  private isDestroyable = false
+  private builtRoutes: Route[] | undefined
+
+  constructor(
+    private readonly resourceName: string,
+    private readonly controller: Newable,
+    private readonly api: boolean,
+    private readonly context: ResourceContext,
+    private readonly register: (route: Route) => void,
+  ) {}
+
+  /** Also register `DELETE name` → `destroy`. The Laravel `->destroyable()` equivalent. Chains. */
+  destroyable(value?: boolean): this {
+    this.isDestroyable = value ?? true
+    return this
+  }
+
+  /** Build (once) and register every selected route, returning them. Idempotent. */
+  resolve(): Route[] {
+    if (this.builtRoutes !== undefined) return this.builtRoutes
+    const built: Route[] = []
+    for (const spec of SINGLETON_SPECS) {
+      if (this.api && !spec.api) continue
+      built.push(this.buildRoute(spec.method, spec.verbs, spec.suffix))
+    }
+    if (this.isDestroyable) built.push(this.buildRoute('destroy', ['DELETE']))
+    this.builtRoutes = built
+    return built
+  }
+
+  /** Construct and register a single singleton {@link Route}, named `name.method`. */
+  private buildRoute(
+    method: SingletonMethod,
+    verbs: readonly HttpMethod[],
+    suffix?: string,
+  ): Route {
+    const segments = suffix === undefined ? this.resourceName : `${this.resourceName}/${suffix}`
+    const fullPath = normalizePath(`${this.context.prefix}/${segments}`)
+    const route = new Route(
+      [...verbs],
+      fullPath,
+      [this.controller, method],
+      this.context.middleware,
+      this.context.domain,
+    )
+    if (Object.keys(this.context.where).length > 0) route.where(this.context.where)
+    route.name(`${this.resourceName}.${method}`)
+    this.register(route)
+    return route
+  }
+}
+
+/** Anything the router defers building until its routes are first observed. */
+interface PendingRegistration {
+  resolve(): Route[]
 }
 
 export class Router {
@@ -608,10 +812,12 @@ export class Router {
   private readonly middlewareGroups = new Map<string, MiddlewareReference[]>()
   private readonly middlewareAliases = new Map<string, MiddlewareEntry>()
   private signingKey: string | undefined
-  private readonly pendingResources: ResourceRegistration[] = []
+  private readonly pendingResources: PendingRegistration[] = []
+  private viewRenderer: ViewRenderer | undefined
 
   constructor(options: RouterOptions = {}) {
     this.signingKey = options.key
+    this.viewRenderer = options.viewRenderer
   }
 
   /** Register a `GET` route (also answers `HEAD`). */
@@ -652,6 +858,49 @@ export class Router {
   /** Register a route for an explicit set of verbs. The `Route::match()` equivalent. */
   on(methods: HttpMethod[], path: string, handler: RouteHandler): Route {
     return this.addRoute(methods, path, handler)
+  }
+
+  // --- Convenience routes (the `Route::view` / `Route::redirect` family) -----
+
+  /**
+   * Install the renderer {@link Router.view} routes defer to — the seam an app (or a view package)
+   * plugs its template engine into. The Laravel view-factory binding equivalent. Chains.
+   */
+  renderViewsUsing(renderer: ViewRenderer): this {
+    this.viewRenderer = renderer
+    return this
+  }
+
+  /**
+   * Register a `GET` route that renders `view` with `data` — the Laravel `Route::view()` equivalent.
+   * `@mason/http` ships no template engine, so rendering is deferred to the {@link ViewRenderer}
+   * configured via {@link Router.renderViewsUsing} (or the `viewRenderer` construction option);
+   * dispatching the route without one throws a clear error. The renderer's string becomes an HTML
+   * {@link Response}.
+   */
+  view(uri: string, view: string, data: Record<string, unknown> = {}): Route {
+    return this.get(uri, async (req) => {
+      if (this.viewRenderer === undefined) {
+        throw new Error(
+          `No view renderer is configured to render [${view}]. ` +
+            'Install one with renderViewsUsing() or the { viewRenderer } Router option.',
+        )
+      }
+      return Response.html(await this.viewRenderer(view, data, req))
+    })
+  }
+
+  /**
+   * Register a route answering every verb with a redirect to `destination` (default `302`). The
+   * Laravel `Route::redirect()` equivalent.
+   */
+  redirect(uri: string, destination: string, status = 302): Route {
+    return this.any(uri, () => Response.redirect(destination, status))
+  }
+
+  /** Register a `301` redirect route. The Laravel `Route::permanentRedirect()` equivalent. */
+  permanentRedirect(uri: string, destination: string): Route {
+    return this.redirect(uri, destination, 301)
   }
 
   // --- Resource routes (the `Route::resource` family) -----------------------
@@ -707,6 +956,43 @@ export class Router {
     return registration
   }
 
+  /**
+   * Register a singleton resource — routes for a resource with exactly one instance (a profile, a
+   * settings page), mapping `GET name` → `show`, `GET name/edit` → `edit`, and `PUT|PATCH name` →
+   * `update` (no `{param}` segment, no `index`/`create`/`store`). The Laravel `Route::singleton()`
+   * equivalent. Chain {@link SingletonRegistration.destroyable} to add `DELETE name` → `destroy`.
+   * Registration is deferred exactly like {@link Router.resource}.
+   */
+  singleton(name: string, controller: Newable): SingletonRegistration {
+    return this.registerSingleton(name, controller, false)
+  }
+
+  /**
+   * Like {@link Router.singleton} but for APIs: omits the HTML `edit` route, registering only
+   * `show` and `update` (plus `destroy` after `.destroyable()`). The Laravel
+   * `Route::apiSingleton()` equivalent.
+   */
+  apiSingleton(name: string, controller: Newable): SingletonRegistration {
+    return this.registerSingleton(name, controller, true)
+  }
+
+  /** Shared builder for {@link Router.singleton} / {@link Router.apiSingleton}. */
+  private registerSingleton(
+    name: string,
+    controller: Newable,
+    api: boolean,
+  ): SingletonRegistration {
+    const registration = new SingletonRegistration(
+      name,
+      controller,
+      api,
+      this.currentResourceContext(),
+      (route) => this.routes.push(route),
+    )
+    this.pendingResources.push(registration)
+    return registration
+  }
+
   /** Snapshot the active group stack into a {@link ResourceContext} for deferred resource building. */
   private currentResourceContext(): ResourceContext {
     const prefix = this.groupStack.map((frame) => frame.prefix).join('')
@@ -715,7 +1001,14 @@ export class Router {
     for (const frame of this.groupStack) {
       if (frame.domain !== undefined) domain = frame.domain
     }
-    return { prefix, middleware, domain }
+    return { prefix, middleware, domain, where: this.currentGroupWhere() }
+  }
+
+  /** The merged group-level parameter constraints, innermost group winning on a key clash. */
+  private currentGroupWhere(): Record<string, WherePattern> {
+    const merged: Record<string, WherePattern> = {}
+    for (const frame of this.groupStack) Object.assign(merged, frame.where)
+    return merged
   }
 
   /**
@@ -739,7 +1032,7 @@ export class Router {
         : Array.isArray(options.middleware)
           ? options.middleware
           : [options.middleware]
-    this.groupStack.push({ prefix, middleware, domain: options.domain })
+    this.groupStack.push({ prefix, middleware, domain: options.domain, where: options.where ?? {} })
     try {
       callback(this)
     } finally {
@@ -1101,6 +1394,9 @@ export class Router {
       if (frame.domain !== undefined) domain = frame.domain
     }
     const route = new Route(methods, fullPath, handler, groupMiddleware, domain)
+    // Group-level parameter constraints apply first so a route-level where() can override them.
+    const groupWhere = this.currentGroupWhere()
+    if (Object.keys(groupWhere).length > 0) route.where(groupWhere)
     this.routes.push(route)
     return route
   }

@@ -164,6 +164,7 @@ describe('ExceptionHandler — context hook', () => {
       captured = context
     })
     handler.report(new Error('with-context'))
-    expect(captured).toEqual({ service: 'billing' })
+    // The context always carries the report `level` (default 'error') alongside the hook's data.
+    expect(captured).toEqual({ level: 'error', service: 'billing' })
   })
 })

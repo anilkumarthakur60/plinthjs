@@ -20,6 +20,7 @@ export {
   EXCEPTION_HANDLER,
   ExceptionHandler,
   HttpException,
+  type LogLevel,
   MethodNotAllowedHttpException,
   NotFoundHttpException,
   type RenderableCallback,
@@ -41,7 +42,14 @@ export type { JsonValue, RequestInit } from './request'
 export { UploadedFile } from './uploaded-file'
 export type { UploadedFileInit } from './uploaded-file'
 export { Response } from './response'
-export type { CookieOptions, FlashBag, ResponseMacro } from './response'
+export type {
+  CookieOptions,
+  FlashBag,
+  JsonStreamData,
+  ResponseMacro,
+  StreamChunk,
+  StreamSource,
+} from './response'
 export {
   type BindingResolver,
   type CachedRoute,
@@ -64,5 +72,9 @@ export {
   Router,
   type RouterOptions,
   type SignatureResult,
+  SingletonRegistration,
+  type SingletonMethod,
+  type ViewRenderer,
+  type WherePattern,
 } from './router'
 export { createServer, serve } from './server'

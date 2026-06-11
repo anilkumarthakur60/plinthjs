@@ -5,7 +5,7 @@
  * `wantsJson`, …). Instances are immutable: {@link Request.withParams} returns a fresh copy with
  * route parameters attached rather than mutating in place.
  */
-import { Collection, collect, filled as isFilledValue } from '@mason/support'
+import { Collection, collect, filled as isFilledValue, Str } from '@mason/support'
 
 import { boundaryFromContentType, parseMultipart } from './multipart'
 import { UploadedFile } from './uploaded-file'
@@ -107,6 +107,10 @@ export class Request {
   private readonly _method: string
   private readonly _url: URL
   private readonly _host: string | undefined
+  /** The host as received (port included, if any) — backs {@link Request.httpHost}. */
+  private readonly _httpHost: string | undefined
+  /** The matched route's name, attached by the kernel after a successful match (for `routeIs`). */
+  private _routeName: string | undefined
   private readonly _headers: Map<string, string>
   private readonly _rawBody: string
   private readonly _rawBuffer: Buffer
@@ -125,7 +129,9 @@ export class Request {
   constructor(init: RequestInit = {}) {
     this._method = (init.method ?? 'GET').toUpperCase()
     this._headers = normalizeHeaders(init.headers)
-    this._host = stripPort(init.host ?? this._headers.get('host'))
+    const rawHost = init.host ?? this._headers.get('host')
+    this._httpHost = rawHost === undefined || rawHost.length === 0 ? undefined : rawHost
+    this._host = stripPort(rawHost)
     this._url = new URL(init.url ?? '/', DUMMY_HOST)
     this._rawBody = init.body ?? ''
     this._rawBuffer = init.bodyBuffer ?? Buffer.from(init.body ?? '', 'utf8')
@@ -236,6 +242,106 @@ export class Request {
    */
   host(): string | undefined {
     return this._host
+  }
+
+  /**
+   * The request host **including** any port (e.g. `acme.myapp.com:8080`), as received from the
+   * constructor `host` or the `Host` header. The `$request->httpHost()` equivalent; `undefined`
+   * when no host is known (a synthetic request without a `Host` header).
+   */
+  httpHost(): string | undefined {
+    return this._httpHost
+  }
+
+  /**
+   * The scheme plus host (e.g. `https://acme.myapp.com:8080`) — the `$request->schemeAndHttpHost()`
+   * equivalent. The scheme is read from the first `X-Forwarded-Proto` hop, defaulting to `http`
+   * (Mason's adapter sits on plain `node:http`; a TLS-terminating proxy sets the header).
+   * `undefined` when no host is known.
+   */
+  schemeAndHttpHost(): string | undefined {
+    if (this._httpHost === undefined) return undefined
+    return `${this.scheme()}://${this._httpHost}`
+  }
+
+  /** The request scheme: the first `X-Forwarded-Proto` hop, defaulting to `http`. */
+  private scheme(): string {
+    const forwarded = this._headers.get('x-forwarded-proto')
+    if (forwarded !== undefined) {
+      const first = forwarded.split(',')[0]?.trim().toLowerCase()
+      if (first === 'http' || first === 'https') return first
+    }
+    return 'http'
+  }
+
+  /**
+   * The full URL including the query string — `scheme://host/path?query` when the host is known,
+   * otherwise just `/path?query` (matching {@link Request.url} for host-less synthetic requests).
+   * The `$request->fullUrl()` equivalent.
+   */
+  fullUrl(): string {
+    const base = this.schemeAndHttpHost()
+    return base === undefined ? this.url() : `${base}${this._url.pathname}${this._url.search}`
+  }
+
+  /**
+   * The {@link Request.fullUrl} with `query` merged into the current query string (existing keys
+   * are overridden). The `$request->fullUrlWithQuery()` equivalent.
+   */
+  fullUrlWithQuery(query: Record<string, string | number>): string {
+    const params = new URLSearchParams(this._url.searchParams)
+    for (const [key, value] of Object.entries(query)) params.set(key, String(value))
+    return this.rebuildFullUrl(params)
+  }
+
+  /**
+   * The {@link Request.fullUrl} with the given query `keys` removed. The
+   * `$request->fullUrlWithoutQuery()` equivalent.
+   */
+  fullUrlWithoutQuery(keys: string[]): string {
+    const params = new URLSearchParams(this._url.searchParams)
+    for (const key of keys) params.delete(key)
+    return this.rebuildFullUrl(params)
+  }
+
+  /** Reassemble the full URL from the current scheme/host/path plus an edited query bag. */
+  private rebuildFullUrl(params: URLSearchParams): string {
+    const search = params.toString()
+    const base = this.schemeAndHttpHost() ?? ''
+    return `${base}${this._url.pathname}${search.length > 0 ? `?${search}` : ''}`
+  }
+
+  // --- Path / route matching (the `is()` family, `*` wildcards) --------------
+
+  /**
+   * Whether the request path matches any of the wildcard `patterns` — `*` matches any run of
+   * characters. Patterns are matched against the path **without** its leading slash (so
+   * `req.is('admin/*')` matches `/admin/users`), mirroring `$request->is()`.
+   */
+  is(...patterns: string[]): boolean {
+    const path = this.path().replace(/^\//, '')
+    return patterns.some((pattern) => Str.is(pattern, path))
+  }
+
+  /**
+   * Whether the matched route's name matches any of the wildcard `patterns` (e.g.
+   * `req.routeIs('users.*')`). The kernel attaches the name after a successful match via
+   * {@link Request.withRouteName}; `false` for an unnamed or unmatched route. The
+   * `$request->routeIs()` equivalent.
+   */
+  routeIs(...patterns: string[]): boolean {
+    if (this._routeName === undefined) return false
+    const name = this._routeName
+    return patterns.some((pattern) => Str.is(pattern, name))
+  }
+
+  /**
+   * Whether {@link Request.fullUrl} matches any of the wildcard `patterns`. The
+   * `$request->fullUrlIs()` equivalent.
+   */
+  fullUrlIs(...patterns: string[]): boolean {
+    const url = this.fullUrl()
+    return patterns.some((pattern) => Str.is(pattern, url))
   }
 
   // --- Query ---------------------------------------------------------------
@@ -412,6 +518,22 @@ export class Request {
   hasAny(keys: string[]): boolean {
     const all = this.all()
     return keys.some((key) => key in all)
+  }
+
+  /**
+   * Whether any of the given keys is present AND not blank. The `$request->anyFilled()` equivalent.
+   */
+  anyFilled(keys: string[]): boolean {
+    return keys.some((key) => this.filled(key))
+  }
+
+  /**
+   * Run `cb` when `key` is **absent** from the merged input, returning its result; otherwise return
+   * `def`. The `$request->whenMissing()` equivalent.
+   */
+  whenMissing<R>(key: string, cb: () => R, def?: R): R | undefined {
+    if (this.missing(key)) return cb()
+    return def
   }
 
   /**
@@ -600,12 +722,24 @@ export class Request {
       headers: this.headers(),
       body: this._rawBody,
       bodyBuffer: this._rawBuffer,
-      ...(this._host === undefined ? {} : { host: this._host }),
+      ...(this._httpHost === undefined ? {} : { host: this._httpHost }),
     })
     Object.assign(clone._routeParams, this._routeParams)
     Object.assign(clone._mergedInput, this._mergedInput)
+    clone._routeName = this._routeName
     for (const [key, value] of this._attributes) clone._attributes.set(key, value)
     for (const [key, value] of this._boundModels) clone._boundModels.set(key, value)
+    return clone
+  }
+
+  /**
+   * Return a copy of this request with the matched route's name attached (read by
+   * {@link Request.routeIs}). Immutable: the original is unchanged. The kernel calls this after a
+   * successful match on a named route.
+   */
+  withRouteName(name: string): Request {
+    const clone = this.cloneRequest()
+    clone._routeName = name
     return clone
   }
 

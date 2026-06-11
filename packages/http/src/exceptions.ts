@@ -39,6 +39,17 @@ export type RenderableCallback = (error: unknown, request?: Request) => Response
 /** The terminal report destination — where un-stopped errors are sent. The settable log seam. */
 export type ReportSink = (error: unknown, context: Record<string, unknown>) => void
 
+/** The log severities an exception may be reported at — the PSR-3 / Laravel `level()` levels. */
+export type LogLevel =
+  | 'debug'
+  | 'info'
+  | 'notice'
+  | 'warning'
+  | 'error'
+  | 'critical'
+  | 'alert'
+  | 'emergency'
+
 /** A base HTTP error carrying a status code. The `HttpException` equivalent. */
 export class HttpException extends Error {
   /** Extra headers to attach to the rendered response. */
@@ -114,6 +125,20 @@ export class ExceptionHandler {
   /** When `true`, an already-reported error instance is skipped on later {@link report} calls. */
   private deduplicate = false
 
+  /** Exception mappings, applied (first match wins) before reporting/rendering. See {@link map}. */
+  private readonly mappers: [Newable, (error: unknown) => unknown][] = []
+
+  /** Per-constructor log levels consulted by {@link ExceptionHandler.levelFor}. */
+  private readonly levels: [Newable, LogLevel][] = []
+
+  /**
+   * Input keys never flashed back to the session on a validation redirect — the Laravel
+   * `$dontFlash` list, seeded with its defaults. `@mason/http` itself has no redirect/flash path,
+   * so the list is stored here and exposed via {@link ExceptionHandler.getDontFlash} for the
+   * session/validation layer to consume when it re-flashes old input.
+   */
+  private dontFlashKeys: string[] = ['current_password', 'password', 'password_confirmation']
+
   /** Error instances already reported, for {@link ExceptionHandler.withoutDuplicates} de-duplication. */
   private readonly reported = new WeakSet()
 
@@ -130,6 +155,63 @@ export class ExceptionHandler {
   statusFor(error: unknown): number {
     if (error instanceof HttpException) return error.status
     return carriedStatus(error) ?? 500
+  }
+
+  // --- Exception mapping / levels / dontFlash --------------------------------
+
+  /**
+   * Map one exception type to another: whenever an instance of `from` reaches the handler, it is
+   * first converted via `to` and the *result* is reported and rendered instead. The Laravel
+   * `$exceptions->map(From::class, fn ($e) => new To(..., $e))` equivalent. Mappings are checked in
+   * registration order; the first `instanceof` match applies (once — the mapped error is not
+   * re-mapped). Chains.
+   */
+  map<T>(from: Newable<T>, to: (error: T) => unknown): this {
+    this.mappers.push([from, to as (error: unknown) => unknown])
+    return this
+  }
+
+  /** Apply the first matching {@link ExceptionHandler.map} mapping to `error`, if any. */
+  mapException(error: unknown): unknown {
+    for (const [from, to] of this.mappers) {
+      if (error instanceof from) return to(error)
+    }
+    return error
+  }
+
+  /**
+   * Set the log level instances of `ctor` are reported at — the Laravel
+   * `$exceptions->level(Type::class, LogLevel::WARNING)` equivalent. The level is surfaced as the
+   * `level` key of the context passed to the {@link ReportSink}. Chains.
+   */
+  level(ctor: Newable, logLevel: LogLevel): this {
+    this.levels.push([ctor, logLevel])
+    return this
+  }
+
+  /** The log level `error` reports at: the first registered `instanceof` match, else `'error'`. */
+  levelFor(error: unknown): LogLevel {
+    for (const [ctor, logLevel] of this.levels) {
+      if (error instanceof ctor) return logLevel
+    }
+    return 'error'
+  }
+
+  /**
+   * Replace the list of input keys that must never be flashed back on a validation redirect — the
+   * Laravel `$exceptions->dontFlash([...])` equivalent. Defaults to `current_password`, `password`,
+   * and `password_confirmation`. There is no redirect/flash path inside `@mason/http`, so the list
+   * is exposed via {@link ExceptionHandler.getDontFlash} for the session/validation layer that
+   * re-flashes old input. Chains.
+   */
+  dontFlash(keys: string[]): this {
+    this.dontFlashKeys = [...keys]
+    return this
+  }
+
+  /** The input keys never flashed back on a validation redirect (a copy). */
+  getDontFlash(): string[] {
+    return [...this.dontFlashKeys]
   }
 
   // --- Reporting (the `report()` half of Laravel's Handler) -----------------
@@ -201,15 +283,16 @@ export class ExceptionHandler {
    * terminal sink. The Laravel `Handler::report()` equivalent.
    */
   report(error: unknown): void {
-    if (!this.shouldReport(error)) return
-    if (this.deduplicate && typeof error === 'object' && error !== null) {
-      if (this.reported.has(error)) return
-      this.reported.add(error)
+    const mapped = this.mapException(error)
+    if (!this.shouldReport(mapped)) return
+    if (this.deduplicate && typeof mapped === 'object' && mapped !== null) {
+      if (this.reported.has(mapped)) return
+      this.reported.add(mapped)
     }
     for (const callback of this.reportCallbacks) {
-      if (callback(error) === false) return
+      if (callback(mapped) === false) return
     }
-    this.reportSink(error, { ...this.context() })
+    this.reportSink(mapped, { level: this.levelFor(mapped), ...this.context() })
   }
 
   /** Register a renderable callback, tried first by {@link ExceptionHandler.render}. Chains. */
@@ -218,8 +301,13 @@ export class ExceptionHandler {
     return this
   }
 
-  /** Render `error` to a {@link Response}, negotiating JSON vs. HTML from `req`. */
-  render(req: Request, error: unknown): Response {
+  /**
+   * Render `error` to a {@link Response}, negotiating JSON vs. HTML from `req`. Any
+   * {@link ExceptionHandler.map} mapping is applied first, so renderables and the default rendering
+   * see the mapped error.
+   */
+  render(req: Request, rawError: unknown): Response {
+    const error = this.mapException(rawError)
     for (const callback of this.renderCallbacks) {
       const response = callback(error, req)
       if (response !== undefined) return response

@@ -112,7 +112,11 @@ export class HttpKernel {
         }
         // Resolve any string alias/group references on the matched route to concrete entries.
         routeMiddleware = this.router.resolveMiddleware(matched.route.getMiddleware())
-        const bound = await this.bindModels(outerReq.withParams(matched.params), matched.params)
+        let prepared = outerReq.withParams(matched.params)
+        // Attach the matched route's name so handlers/middleware can use `req.routeIs(...)`.
+        const routeName = matched.route.getName()
+        if (routeName !== undefined) prepared = prepared.withRouteName(routeName)
+        const bound = await this.bindModels(prepared, matched.params)
         return await runMiddleware(bound, routeMiddleware, (finalReq) =>
           this.runAction(matched.route, finalReq),
         )

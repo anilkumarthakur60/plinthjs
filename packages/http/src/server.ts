@@ -18,14 +18,23 @@ async function dispatch(
 ): Promise<void> {
   const request = await Request.fromNode(nodeReq)
   const response = await kernel.handle(request)
-  response.writeTo(nodeRes)
+  // Streamed responses are flushed chunk by chunk as their source yields; everything else is
+  // written in one shot.
+  if (response.isStream()) {
+    await response.writeStreamTo(nodeRes)
+  } else {
+    response.writeTo(nodeRes)
+  }
 }
 
 /** Create a `node:http` server that pipes every request through `kernel`. Does not start listening. */
 export function createServer(kernel: HttpKernel): Server {
   return createNodeServer((nodeReq, nodeRes) => {
     void dispatch(kernel, nodeReq, nodeRes).catch(() => {
-      if (!nodeRes.headersSent) {
+      if (nodeRes.headersSent) {
+        // A stream failed mid-flight: the head is gone, so the only honest signal is a cut socket.
+        nodeRes.destroy()
+      } else {
         nodeRes.statusCode = 500
         nodeRes.end('Internal Server Error')
       }

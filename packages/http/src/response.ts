@@ -11,6 +11,7 @@
  * the `BinaryFileResponse`), and the macro registry ({@link Response.macro} — the
  * `Response::macro()` extension point).
  */
+import { once } from 'node:events'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 
@@ -77,6 +78,70 @@ function contentDisposition(filename: string): string {
   return header
 }
 
+/** A chunk a streaming response may yield: text or raw bytes. */
+export type StreamChunk = string | Uint8Array
+
+/**
+ * The body source accepted by {@link Response.stream}: an iterable / async iterable of chunks, or a
+ * factory (e.g. a generator function) returning one. A factory is invoked lazily, once, when the
+ * response is flushed — the Laravel `response()->stream(fn () => ...)` callback equivalent.
+ */
+export type StreamSource =
+  | Iterable<StreamChunk>
+  | AsyncIterable<StreamChunk>
+  | (() => Iterable<StreamChunk> | AsyncIterable<StreamChunk>)
+
+/** A JSON streaming source: rows to stream as one array, or an object whose values may be iterables. */
+export type JsonStreamData = Iterable<unknown> | AsyncIterable<unknown> | Record<string, unknown>
+
+/** Is `value` something we can `for await` over (excluding strings, which iterate per-char)? */
+function isIterableValue(value: unknown): value is Iterable<unknown> | AsyncIterable<unknown> {
+  if (typeof value !== 'object' || value === null) return false
+  const candidate = value as { [Symbol.iterator]?: unknown; [Symbol.asyncIterator]?: unknown }
+  return (
+    typeof candidate[Symbol.iterator] === 'function' ||
+    typeof candidate[Symbol.asyncIterator] === 'function'
+  )
+}
+
+/** `JSON.stringify` typed with its real runtime contract: `undefined` for unserialisable values. */
+function stringifyJson(value: unknown): string | undefined {
+  return JSON.stringify(value)
+}
+
+/** Stream `items` as a JSON array — `[` … comma-joined `JSON.stringify` rows … `]`. */
+async function* jsonArrayChunks(
+  items: Iterable<unknown> | AsyncIterable<unknown>,
+): AsyncGenerator<string> {
+  yield '['
+  let first = true
+  for await (const item of items) {
+    yield `${first ? '' : ','}${stringifyJson(item) ?? 'null'}`
+    first = false
+  }
+  yield ']'
+}
+
+/**
+ * Stream `data` as JSON: an iterable becomes a top-level array; an object is emitted key by key,
+ * with iterable values streamed as arrays and plain values `JSON.stringify`'d in place.
+ */
+async function* jsonChunks(data: JsonStreamData): AsyncGenerator<string> {
+  if (isIterableValue(data)) {
+    yield* jsonArrayChunks(data)
+    return
+  }
+  yield '{'
+  let first = true
+  for (const [key, value] of Object.entries(data)) {
+    yield `${first ? '' : ','}${JSON.stringify(key)}:`
+    first = false
+    if (isIterableValue(value)) yield* jsonArrayChunks(value)
+    else yield stringifyJson(value) ?? 'null'
+  }
+  yield '}'
+}
+
 /** Options for {@link Response.cookie} — the common `Set-Cookie` attributes. */
 export interface CookieOptions {
   /** `Max-Age` in seconds. */
@@ -127,6 +192,9 @@ export class Response {
 
   /** Flash intent queued by {@link Response.with}; drained by the session layer (Laravel flash). */
   private flashData: FlashBag = {}
+
+  /** The streaming body source, when this is a streamed response (see {@link Response.stream}). */
+  private streamSource: StreamSource | undefined
 
   /** The registered response macros, shared across all instances (the `Response::macro` registry). */
   private static readonly macros = new Map<string, ResponseMacro>()
@@ -215,6 +283,60 @@ export class Response {
     response.headers['Content-Disposition'] = contentDisposition(filename)
     Object.assign(response.headers, headers)
     return response
+  }
+
+  // --- Streaming responses (the `response()->stream*()` family) -------------
+
+  /**
+   * Build a streamed response: `source` (an iterable, async iterable, or a generator/factory
+   * returning one) is consumed chunk by chunk as the response is flushed, each chunk written to the
+   * client as it yields — the `response()->stream()` equivalent. No `Content-Length` is set, so
+   * Node serves it with chunked transfer encoding. The kernel/server adapter flushes streamed
+   * responses via {@link Response.writeStreamTo}.
+   */
+  static stream(
+    source: StreamSource,
+    status = 200,
+    headers: Record<string, string> = {},
+  ): Response {
+    const response = new Response(null, status)
+    response.streamSource = source
+    Object.assign(response.headers, headers)
+    return response
+  }
+
+  /**
+   * Build a streamed download: like {@link Response.stream} but with
+   * `Content-Disposition: attachment` for `filename` and a default `application/octet-stream`
+   * content type (override via `headers`). The `response()->streamDownload()` equivalent.
+   */
+  static streamDownload(
+    source: StreamSource,
+    filename: string,
+    headers: Record<string, string> = {},
+  ): Response {
+    return Response.stream(source, 200, {
+      'Content-Type': 'application/octet-stream',
+      'Content-Disposition': contentDisposition(filename),
+      ...headers,
+    })
+  }
+
+  /**
+   * Build a streamed JSON response — the `response()->streamJson()` equivalent. An iterable (or
+   * async iterable) of rows is streamed as one JSON array, each row serialized as it yields; an
+   * object is emitted key by key with iterable values streamed as arrays and plain values encoded
+   * in place. Useful for serializing large result sets without buffering them.
+   */
+  static streamJson(data: JsonStreamData, status = 200): Response {
+    return Response.stream(jsonChunks(data), status, {
+      'Content-Type': 'application/json; charset=utf-8',
+    })
+  }
+
+  /** Whether this is a streamed response (flush it with {@link Response.writeStreamTo}). */
+  isStream(): boolean {
+    return this.streamSource !== undefined
   }
 
   // --- Macros (the `Response::macro` extension point) -----------------------
@@ -380,11 +502,24 @@ export class Response {
 
   // --- Output --------------------------------------------------------------
 
-  /** Flush this response to a Node {@link ServerResponse}: status, headers, cookies, then body. */
-  writeTo(res: ServerResponse): void {
+  /** Write the status, headers, and cookies (everything before the body) to `res`. */
+  private writeHead(res: ServerResponse): void {
     for (const [name, value] of Object.entries(this.headers)) res.setHeader(name, value)
     if (this.setCookies.length > 0) res.setHeader('Set-Cookie', this.setCookies)
     res.statusCode = this.status
+  }
+
+  /**
+   * Flush this response to a Node {@link ServerResponse}: status, headers, cookies, then body.
+   * Streamed responses ({@link Response.stream}) must be flushed with the async
+   * {@link Response.writeStreamTo} instead — calling `writeTo` on one throws so a stream is never
+   * silently dropped.
+   */
+  writeTo(res: ServerResponse): void {
+    if (this.streamSource !== undefined) {
+      throw new Error('This is a streamed response; flush it with writeStreamTo() instead.')
+    }
+    this.writeHead(res)
     if (this.body === null) {
       res.end()
     } else {
@@ -392,5 +527,25 @@ export class Response {
       // preserved and the wire length matches the `Content-Length` header.
       res.end(this.body, this.bodyEncoding)
     }
+  }
+
+  /**
+   * Flush a streamed response to a Node {@link ServerResponse}: status, headers, and cookies first,
+   * then each chunk the {@link StreamSource} yields is written as it arrives (respecting
+   * backpressure via `drain`), and the response is ended when the source completes. Falls back to
+   * {@link Response.writeTo} semantics when this response has no stream.
+   */
+  async writeStreamTo(res: ServerResponse): Promise<void> {
+    const source = this.streamSource
+    if (source === undefined) {
+      this.writeTo(res)
+      return
+    }
+    this.writeHead(res)
+    const iterable = typeof source === 'function' ? source() : source
+    for await (const chunk of iterable) {
+      if (!res.write(chunk)) await once(res, 'drain')
+    }
+    res.end()
   }
 }

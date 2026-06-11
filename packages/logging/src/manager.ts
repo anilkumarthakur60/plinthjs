@@ -11,8 +11,10 @@
 
 import { Logger } from './logger'
 
+import type { Context } from './context'
+import type { MessageLoggedDispatcher } from './events'
 import type { Handler, LogContext } from './handler'
-import type { Clock } from './logger'
+import type { Clock, LoggerOptions } from './logger'
 
 /** Builds the handler list for a channel on demand — the `config/logging.php` driver closure. */
 export type ChannelFactory = () => Handler[]
@@ -25,6 +27,13 @@ export interface LogManagerOptions {
   default?: string
   /** Named channel factories — the `channels` registry. Each builds that channel's handlers. */
   channels?: Record<string, ChannelFactory>
+  /**
+   * A {@link Context} repository forwarded to every resolved/built/stacked logger, so its visible
+   * data rides on every record from every channel — the Laravel `ContextServiceProvider` wiring.
+   */
+  contextRepository?: Context
+  /** A {@link MessageLoggedDispatcher} forwarded to every logger this manager creates. */
+  dispatcher?: MessageLoggedDispatcher
 }
 
 /**
@@ -37,15 +46,20 @@ export class LogManager {
   private readonly defaultChannel: string
   private readonly factories = new Map<string, ChannelFactory>()
   private readonly resolved = new Map<string, Logger>()
+  private readonly contextRepository: Context | undefined
+  private readonly dispatcher: MessageLoggedDispatcher | undefined
   private sharedContext: LogContext = {}
 
   /**
-   * @param options Injects the clock, the default channel name (`'stack'` when omitted), and the
-   *                channel factory registry.
+   * @param options Injects the clock, the default channel name (`'stack'` when omitted), the
+   *                channel factory registry, and the optional context repository / dispatcher
+   *                forwarded to every logger.
    */
   constructor(options: LogManagerOptions = {}) {
     this.now = options.now ?? Date.now
     this.defaultChannel = options.default ?? 'stack'
+    this.contextRepository = options.contextRepository
+    this.dispatcher = options.dispatcher
     for (const [name, factory] of Object.entries(options.channels ?? {})) {
       this.factories.set(name, factory)
     }
@@ -77,7 +91,7 @@ export class LogManager {
     if (factory === undefined) {
       throw new Error(`Log channel [${resolvedName}] is not defined.`)
     }
-    const logger = this.tap(new Logger(resolvedName, factory(), { now: this.now }))
+    const logger = this.tap(new Logger(resolvedName, factory(), this.loggerOptions()))
     this.resolved.set(resolvedName, logger)
     return logger
   }
@@ -88,7 +102,7 @@ export class LogManager {
    * same name returns this logger.
    */
   build(name: string, handlers: Handler[]): Logger {
-    const logger = this.tap(new Logger(name, handlers, { now: this.now }))
+    const logger = this.tap(new Logger(name, handlers, this.loggerOptions()))
     this.resolved.set(name, logger)
     return logger
   }
@@ -103,7 +117,7 @@ export class LogManager {
     for (const name of channels) {
       handlers.push(...this.handlersFor(name))
     }
-    return this.tap(new Logger(stackName, handlers, { now: this.now }))
+    return this.tap(new Logger(stackName, handlers, this.loggerOptions()))
   }
 
   /**
@@ -134,6 +148,17 @@ export class LogManager {
       logger.flushSharedContext()
     }
     return this
+  }
+
+  /** The {@link LoggerOptions} every logger this manager creates is constructed with. */
+  private loggerOptions(): LoggerOptions {
+    return {
+      now: this.now,
+      ...(this.contextRepository === undefined
+        ? {}
+        : { contextRepository: this.contextRepository }),
+      ...(this.dispatcher === undefined ? {} : { dispatcher: this.dispatcher }),
+    }
   }
 
   /** Stamp a freshly built logger with the manager's shared context, if any. */

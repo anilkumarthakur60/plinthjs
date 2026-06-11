@@ -274,7 +274,7 @@ export class SingleFileHandler extends AbstractHandler {
   }
 }
 
-/** Options for a {@link DailyFileHandler} — formatter, file extension, and retention window. */
+/** Options for a {@link DailyFileHandler} — formatter, file extension, and retention windows. */
 export interface DailyFileHandlerOptions {
   /** How to render records. Defaults to a {@link LineFormatter}. */
   formatter?: Formatter
@@ -282,27 +282,42 @@ export interface DailyFileHandlerOptions {
   extension?: string
   /** Keep only this many most-recent dated files; older ones are pruned. `0`/omitted disables it. */
   maxFiles?: number
+  /**
+   * Prune dated files older than this many days (relative to the record being written, so the
+   * cutoff follows an injected clock) — the Laravel `daily` driver's `days` option. A file is
+   * removed when its date stamp is strictly before `record date - days`. `0`/omitted disables it.
+   */
+  days?: number
 }
+
+/** The `YYYY-MM-DD` stamp a dated file name must carry between the basename and the extension. */
+const DATE_STAMP_PATTERN = /^\d{4}-\d{2}-\d{2}$/
+
+/** Milliseconds in one UTC day, for converting a `days` retention window into a cutoff stamp. */
+const DAY_MS = 86_400_000
 
 /**
  * `DailyFileHandler` — appends each formatted record to a date-suffixed file derived from the
  * record's own timestamp (`<basename>-YYYY-MM-DD<ext>`, e.g. `app-2026-06-08.log`), the Laravel
  * `daily` log driver / `Monolog\Handler\RotatingFileHandler` equivalent. The date comes from the
- * record so rotation is deterministic under an injected clock. An optional {@link DailyFileHandlerOptions.maxFiles}
- * retention prunes all but the newest dated files after each write (best-effort: filesystem errors
- * while pruning are swallowed). Writes are synchronous, matching the {@link Handler.handle} contract.
+ * record so rotation is deterministic under an injected clock. Two optional retention windows
+ * prune after each write: {@link DailyFileHandlerOptions.maxFiles} keeps only the newest N dated
+ * files, and {@link DailyFileHandlerOptions.days} removes files older than N days relative to the
+ * record's date (Laravel's `daily.days`). Pruning is best-effort: filesystem errors are swallowed.
+ * Writes are synchronous, matching the {@link Handler.handle} contract.
  */
 export class DailyFileHandler extends AbstractHandler {
   private readonly formatter: Formatter
   private readonly extension: string
   private readonly maxFiles: number
+  private readonly days: number
   private dirReady = false
 
   /**
    * @param directory The directory dated files are written into (e.g. `storage/logs`).
    * @param basename  The file-name prefix before the date stamp (e.g. `app` → `app-2026-06-08.log`).
    * @param level     The minimum severity to write. Defaults to `debug`.
-   * @param options   Injects the formatter, the extension (default `.log`), and the retention window.
+   * @param options   Injects the formatter, the extension (default `.log`), and the retention windows.
    */
   constructor(
     public readonly directory: string,
@@ -314,6 +329,7 @@ export class DailyFileHandler extends AbstractHandler {
     this.formatter = options.formatter ?? new LineFormatter()
     this.extension = options.extension ?? '.log'
     this.maxFiles = options.maxFiles ?? 0
+    this.days = options.days ?? 0
   }
 
   /** The dated file a record of `time` is written to — the `<basename>-YYYY-MM-DD<ext>` path. */
@@ -328,11 +344,15 @@ export class DailyFileHandler extends AbstractHandler {
       this.dirReady = true
     }
     appendFileSync(this.fileFor(record.time), `${this.formatter.format(record)}\n`)
-    if (this.maxFiles > 0) this.prune()
+    if (this.maxFiles > 0 || this.days > 0) this.prune(record.time)
   }
 
-  /** Delete all but the {@link DailyFileHandler.maxFiles} newest dated files (best-effort). */
-  private prune(): void {
+  /**
+   * Apply both retention windows (best-effort): drop all but the newest
+   * {@link DailyFileHandler.maxFiles} dated files, and drop files dated more than
+   * {@link DailyFileHandlerOptions.days} days before `time` (the record just written).
+   */
+  private prune(time: number): void {
     const prefix = `${this.basename}-`
     let dated: string[]
     try {
@@ -344,7 +364,23 @@ export class DailyFileHandler extends AbstractHandler {
     } catch {
       return
     }
-    for (const name of dated.slice(0, Math.max(0, dated.length - this.maxFiles))) {
+
+    const doomed = new Set<string>()
+    if (this.maxFiles > 0) {
+      for (const name of dated.slice(0, Math.max(0, dated.length - this.maxFiles))) {
+        doomed.add(name)
+      }
+    }
+    if (this.days > 0) {
+      // Lexicographic comparison of YYYY-MM-DD stamps is chronological comparison.
+      const cutoff = dateStamp(time - this.days * DAY_MS)
+      for (const name of dated) {
+        const stamp = name.slice(prefix.length, name.length - this.extension.length)
+        if (DATE_STAMP_PATTERN.test(stamp) && stamp < cutoff) doomed.add(name)
+      }
+    }
+
+    for (const name of doomed) {
       try {
         unlinkSync(nodePath.join(this.directory, name))
       } catch {

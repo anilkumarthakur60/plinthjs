@@ -7,7 +7,10 @@
  * a date-rotated file), and {@link StackHandler} (fans a record out to several handlers), the
  * {@link LineFormatter} / {@link JsonFormatter} renderers, the per-channel {@link Logger} with all
  * eight level methods plus `withContext` / `shareContext`, and the {@link LogManager} that resolves
- * named channels, `stack`s them, and shares context across them.
+ * named channels, `stack`s them, and shares context across them. The {@link Context} repository
+ * (Laravel 11+ `Context` facade) carries visible + hidden data — attach it to a logger/manager and
+ * the visible compartment rides on every record, with `dehydrate`/`hydrate` for queue propagation —
+ * and an optional dispatcher seam fires a {@link MessageLogged} event per record.
  *
  * Everything that observes time takes an injected `now` clock, so record timestamps are
  * deterministic in tests — nothing here reads the wall clock or `console` by surprise.
@@ -50,10 +53,16 @@ export function consoleLogger(
   const loggerOptions: LoggerOptions = {
     ...(options.now === undefined ? {} : { now: options.now }),
     ...(options.context === undefined ? {} : { context: options.context }),
+    ...(options.contextRepository === undefined
+      ? {}
+      : { contextRepository: options.contextRepository }),
+    ...(options.dispatcher === undefined ? {} : { dispatcher: options.dispatcher }),
   }
   return new Logger(channel, [new ConsoleHandler('debug', handlerOptions)], loggerOptions)
 }
 
+export { Context, type DehydratedContext } from './context'
+export { MessageLogged, type MessageLoggedDispatcher } from './events'
 export {
   AbstractHandler,
   ArrayHandler,

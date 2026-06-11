@@ -8,6 +8,10 @@
  * over shared context on key collisions, matching Monolog's processor semantics.
  */
 
+import { MessageLogged } from './events'
+
+import type { Context } from './context'
+import type { MessageLoggedDispatcher } from './events'
 import type { Handler, LogContext, LogRecord } from './handler'
 import type { LogLevel } from './level'
 
@@ -20,6 +24,17 @@ export interface LoggerOptions {
   now?: Clock
   /** Base context merged into every record (the `withContext` accumulator). Defaults to empty. */
   context?: LogContext
+  /**
+   * A {@link Context} repository whose **visible** data is merged into every record's context
+   * (lowest precedence: shared and per-call context win on collision) — the Laravel
+   * `ContextLogProcessor` equivalent. Hidden values never reach a record.
+   */
+  contextRepository?: Context
+  /**
+   * Receives a {@link MessageLogged} per emitted record, fired after the handlers ran — the
+   * `MessageLogged` event seam. When unset, nothing is constructed or dispatched.
+   */
+  dispatcher?: MessageLoggedDispatcher
 }
 
 /**
@@ -32,12 +47,15 @@ export class Logger {
   private readonly handlers: Handler[]
   private readonly now: Clock
   private sharedContext: LogContext
+  private contextRepository: Context | undefined
+  private readonly dispatcher: MessageLoggedDispatcher | undefined
 
   /**
    * @param channel  The channel name stamped onto every record (e.g. `'single'`, `'stack'`).
    * @param handlers The handlers records are fanned out to. The array is shared, not copied, so a
    *                 {@link Logger.withContext} clone observes later {@link Logger.pushHandler} calls.
-   * @param options  Injects the clock (default `Date.now`) and the shared base context.
+   * @param options  Injects the clock (default `Date.now`), the shared base context, an optional
+   *                 {@link Context} repository, and an optional {@link MessageLogged} dispatcher.
    */
   constructor(
     public readonly channel: string,
@@ -47,6 +65,8 @@ export class Logger {
     this.handlers = handlers
     this.now = options.now ?? Date.now
     this.sharedContext = options.context ?? {}
+    this.contextRepository = options.contextRepository
+    this.dispatcher = options.dispatcher
   }
 
   /** Append a handler to this logger's fan-out list — the `pushHandler` equivalent. Returns `this`. */
@@ -64,14 +84,29 @@ export class Logger {
   }
 
   /**
-   * Return a new {@link Logger} that shares this logger's handlers and clock but merges `context`
-   * into the shared base context — the `Log::withContext` equivalent. The original is untouched;
-   * the clone's shared context layers on top of this one (clone keys win on collision).
+   * Attach a {@link Context} repository whose visible data rides on every later record — the
+   * "push the `ContextLogProcessor` onto the handler" moment in Laravel. Replaces any previously
+   * attached repository; the repository itself stays live (later `add`s are observed). Returns `this`.
+   */
+  attachContext(context: Context): this {
+    this.contextRepository = context
+    return this
+  }
+
+  /**
+   * Return a new {@link Logger} that shares this logger's handlers, clock, context repository, and
+   * dispatcher but merges `context` into the shared base context — the `Log::withContext`
+   * equivalent. The original is untouched; the clone's shared context layers on top of this one
+   * (clone keys win on collision).
    */
   withContext(context: LogContext): Logger {
     return new Logger(this.channel, this.handlers, {
       now: this.now,
       context: { ...this.sharedContext, ...context },
+      ...(this.contextRepository === undefined
+        ? {}
+        : { contextRepository: this.contextRepository }),
+      ...(this.dispatcher === undefined ? {} : { dispatcher: this.dispatcher }),
     })
   }
 
@@ -93,20 +128,23 @@ export class Logger {
 
   /**
    * Build a {@link LogRecord} for `level`/`message`/`context` and offer it to every handler — the
-   * PSR-3 `log()` equivalent. Per-call `context` is merged over the shared context (per-call wins),
-   * and `time` is taken from the injected clock.
+   * PSR-3 `log()` equivalent. The attached {@link Context} repository's visible data sits lowest,
+   * the shared context layers over it, and per-call `context` wins on any collision; `time` is
+   * taken from the injected clock. When a dispatcher is configured, a {@link MessageLogged} event
+   * carrying the merged context is fired after the handlers ran (Laravel's `writeLog` ordering).
    */
   log(level: LogLevel, message: string, context: LogContext = {}): void {
     const record: LogRecord = {
       level,
       message,
-      context: { ...this.sharedContext, ...context },
+      context: { ...this.contextRepository?.all(), ...this.sharedContext, ...context },
       channel: this.channel,
       time: this.now(),
     }
     for (const handler of this.handlers) {
       handler.handle(record)
     }
+    this.dispatcher?.dispatch(new MessageLogged(level, message, record.context))
   }
 
   /** Log at `debug` — the chattiest level. The `Log::debug` equivalent. */

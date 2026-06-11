@@ -5,6 +5,7 @@ import nodePath from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import { DailyFileHandler, JsonFormatter, SingleFileHandler } from './handler'
+import { Logger } from './logger'
 
 import type { LogRecord } from './handler'
 
@@ -156,5 +157,63 @@ describe('DailyFileHandler', () => {
     expect(files).toContain('queue-2026-06-01.log')
     expect(files).toContain('app-2026-06-08.log')
     expect(files).not.toContain('app-2026-06-07.log')
+  })
+})
+
+describe('DailyFileHandler — days retention', () => {
+  it('prunes files dated more than `days` days before the record being written', () => {
+    const handler = new DailyFileHandler(root, 'app', 'debug', { days: 2 })
+    handler.handle(makeRecord({ time: day('2026-06-04') }))
+    handler.handle(makeRecord({ time: day('2026-06-05') }))
+    handler.handle(makeRecord({ time: day('2026-06-06') }))
+    // Writing on the 8th with days=2 keeps the 06th onward; the 4th and 5th are pruned.
+    handler.handle(makeRecord({ time: day('2026-06-08') }))
+    // eslint-disable-next-line unicorn/no-array-sort -- toSorted unavailable at ES2022 lib target; readdirSync returns a fresh array
+    expect(readdirSync(root).sort()).toEqual(['app-2026-06-06.log', 'app-2026-06-08.log'])
+  })
+
+  it('keeps files exactly at the cutoff boundary (strictly-older pruning)', () => {
+    const handler = new DailyFileHandler(root, 'app', 'debug', { days: 1 })
+    handler.handle(makeRecord({ time: day('2026-06-07') }))
+    handler.handle(makeRecord({ time: day('2026-06-08') }))
+    // eslint-disable-next-line unicorn/no-array-sort -- toSorted unavailable at ES2022 lib target; readdirSync returns a fresh array
+    expect(readdirSync(root).sort()).toEqual(['app-2026-06-07.log', 'app-2026-06-08.log'])
+  })
+
+  it('prunes under a Logger with an injected fake clock advancing across days', () => {
+    let now = day('2026-06-01')
+    const handler = new DailyFileHandler(root, 'app', 'debug', { days: 3 })
+    const logger = new Logger('daily', [handler], { now: () => now })
+    logger.info('day one')
+    now = day('2026-06-03')
+    logger.info('day three')
+    now = day('2026-06-10')
+    logger.info('day ten')
+    // From the 10th, days=3 keeps the 7th onward: only the latest file survives.
+    expect(readdirSync(root)).toEqual(['app-2026-06-10.log'])
+    expect(readFileSync(nodePath.join(root, 'app-2026-06-10.log'), 'utf8')).toContain('day ten')
+  })
+
+  it('ignores prefixed files without a date stamp when pruning by days', () => {
+    const handler = new DailyFileHandler(root, 'app', 'debug', { days: 1 })
+    const single = new SingleFileHandler(nodePath.join(root, 'app-extra.log'))
+    single.handle(makeRecord({ message: 'unrelated' }))
+    handler.handle(makeRecord({ time: day('2026-06-08') }))
+    // eslint-disable-next-line unicorn/no-array-sort -- toSorted unavailable at ES2022 lib target; readdirSync returns a fresh array
+    expect(readdirSync(root).sort()).toEqual(['app-2026-06-08.log', 'app-extra.log'])
+  })
+
+  it('combines with maxFiles, applying whichever window prunes more', () => {
+    const handler = new DailyFileHandler(root, 'app', 'debug', { days: 30, maxFiles: 1 })
+    handler.handle(makeRecord({ time: day('2026-06-07') }))
+    handler.handle(makeRecord({ time: day('2026-06-08') }))
+    expect(readdirSync(root)).toEqual(['app-2026-06-08.log'])
+  })
+
+  it('does not prune when days is unset', () => {
+    const handler = new DailyFileHandler(root, 'app')
+    handler.handle(makeRecord({ time: day('2020-01-01') }))
+    handler.handle(makeRecord({ time: day('2026-06-08') }))
+    expect(readdirSync(root)).toHaveLength(2)
   })
 })

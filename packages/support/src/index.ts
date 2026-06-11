@@ -10,7 +10,9 @@
 export const VERSION = '0.1.0'
 
 export { Arr } from './arr'
+export { Benchmark, type Benchmarkable } from './benchmark'
 export { Collection, collect, LazyCollection, type LazySource } from './collection'
+export { Fluent } from './fluent'
 export {
   blank,
   dataGet,
@@ -23,8 +25,16 @@ export {
   value,
   whenBlank,
 } from './helpers'
+export { Js } from './js'
+export { Lottery, type LotteryCallback, type LotteryResultFactory } from './lottery'
+export { MessageBag, type MessageBagInput } from './message-bag'
 export { Conditionable, type Constructor, type Macro, Macroable, Tappable } from './mixins'
 export { Num } from './number'
 export { type Pipe, Pipeline, pipeline } from './pipeline'
+export { Sleep, type SleepTimer } from './sleep'
 export { Str, Stringable } from './str'
+export { Timebox } from './timebox'
 export { isUlid, isUuid, orderedUuid, ulid, uuid } from './unique-id'
+export { Uri, UriQueryString, type UriQueryValue } from './uri'
+export { ValidatedInput } from './validated-input'
+export { ViewErrorBag } from './view-error-bag'

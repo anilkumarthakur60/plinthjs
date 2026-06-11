@@ -14,7 +14,11 @@
  * commands with {@link Bus.chain}.
  */
 
+import { Batch } from '@mason/queue'
+
 import { PendingChain } from './chain'
+
+import type { Job as QueueableJob } from '@mason/queue'
 
 /**
  * A command class — anything `new`-able. The class object is the key handlers are registered under,
@@ -206,6 +210,18 @@ export class Bus {
    */
   chain(commands: readonly object[]): PendingChain {
     return new PendingChain(this, commands)
+  }
+
+  /**
+   * Begin a job batch — the `Bus::batch([...])` equivalent. Batches live in `@mason/queue` (its
+   * {@link Batch} tracks counters, cancellation, progress and `onSuccess`/`onFailure`/`onFinally`
+   * callbacks); this method only delegates so the two packages share one implementation. The jobs
+   * must therefore be `@mason/queue` {@link QueueableJob | Job}s — plain bus commands are not
+   * batchable, mirroring how Laravel batches require queueable jobs. Configure the returned batch
+   * fluently, then run it with `batch.dispatch()`.
+   */
+  batch(jobs: readonly QueueableJob[]): Batch {
+    return new Batch(jobs)
   }
 
   /** The middleware to wrap `command` with: the bus-wide pipes followed by the command's own. */

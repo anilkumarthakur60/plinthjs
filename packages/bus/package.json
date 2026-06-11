@@ -30,6 +30,7 @@
     "clean": "rm -rf dist .turbo *.tsbuildinfo"
   },
   "dependencies": {
+    "@mason/queue": "workspace:*",
     "@mason/support": "workspace:*"
   },
   "devDependencies": {

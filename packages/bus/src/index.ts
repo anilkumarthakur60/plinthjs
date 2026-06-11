@@ -31,3 +31,13 @@ export {
 } from './bus'
 export { type ChainCatchCallback, type ChainDispatcher, PendingChain } from './chain'
 export { type CommandPredicate, fake, FakeBus } from './fake'
+// Batches live in @mason/queue (one implementation, shared); re-exported here so `Bus::batch`
+// callers can import everything batch-shaped from the bus package, like Laravel's Bus facade.
+export {
+  ArrayBatchRepository,
+  Batch,
+  type BatchCatchCallback,
+  type BatchFinallyCallback,
+  type BatchRepository,
+  type BatchThenCallback,
+} from '@mason/queue'

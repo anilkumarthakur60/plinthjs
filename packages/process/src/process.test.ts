@@ -202,3 +202,83 @@ describe('PendingProcess.resolve', () => {
     expect(() => new PendingProcess().resolve()).toThrow('No command')
   })
 })
+
+describe('PendingProcess.idleTimeout', () => {
+  it('kills a process that goes silent for longer than the idle window', async () => {
+    // Emits one chunk immediately, then stays alive (and silent) for 5s.
+    const result = await Process.command([
+      node,
+      '-e',
+      'process.stdout.write("tick");setTimeout(()=>{},5000)',
+    ])
+      .idleTimeout(0.3)
+      .run()
+
+    expect(result.failed()).toBe(true)
+    expect(result.exitCode()).toBeNull()
+    expect(result.output()).toBe('tick')
+    expect(result.errorOutput()).toContain('exceeded the idle timeout of 0.3 seconds')
+  }, 10_000)
+
+  it('restarts the window on every chunk, so a chatty process outlives the idle timeout', async () => {
+    // Emits a chunk every 100ms for 500ms total — each gap is well inside the 300ms idle window,
+    // but the overall runtime exceeds it, proving the timer resets per chunk.
+    const script =
+      'let n=0;const t=setInterval(()=>{process.stdout.write("x");if(++n===5){clearInterval(t)}},100)'
+    const result = await Process.command([node, '-e', script]).idleTimeout(0.3).run()
+
+    expect(result.successful()).toBe(true)
+    expect(result.output()).toBe('xxxxx')
+  }, 10_000)
+})
+
+describe('Process.pipe', () => {
+  const upper =
+    'let d="";process.stdin.on("data",c=>d+=c);process.stdin.on("end",()=>process.stdout.write(d.toUpperCase()))'
+
+  it("pipes each step's stdout into the next step's stdin and returns the final result", async () => {
+    const result = await Process.pipe([
+      [node, '-e', 'process.stdout.write("abc")'],
+      [node, '-e', upper],
+    ])
+
+    expect(result.successful()).toBe(true)
+    expect(result.output()).toBe('ABC')
+  })
+
+  it('short-circuits on the first failing step and returns its result', async () => {
+    const result = await Process.pipe([
+      [node, '-e', 'process.stdout.write("ok")'],
+      [node, '-e', 'process.stderr.write("bad");process.exit(2)'],
+      [node, '-e', 'process.stdout.write("never")'],
+    ])
+
+    expect(result.failed()).toBe(true)
+    expect(result.exitCode()).toBe(2)
+    expect(result.errorOutput()).toContain('bad')
+    expect(result.output()).not.toContain('never')
+  })
+
+  it('runs a single command as a one-step pipe', async () => {
+    const result = await Process.pipe([[node, '-e', 'process.stdout.write("solo")']])
+    expect(result.output()).toBe('solo')
+  })
+
+  it('rejects an empty command list', async () => {
+    await expect(Process.pipe([])).rejects.toThrow(/at least one command/)
+  })
+})
+
+describe('Process.concurrently', () => {
+  it('is an alias of pool, running every process and indexing the results', async () => {
+    const results = await Process.concurrently((pool) => {
+      pool.command([node, '-e', 'process.stdout.write("one")'])
+      pool.command([node, '-e', 'process.stdout.write("two")'])
+    })
+
+    expect(results.length).toBe(2)
+    expect(results.get(0)?.output()).toBe('one')
+    expect(results.get(1)?.output()).toBe('two')
+    expect(results.successful()).toBe(true)
+  })
+})

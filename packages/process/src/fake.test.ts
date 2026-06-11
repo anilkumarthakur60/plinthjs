@@ -181,3 +181,35 @@ describe('Process.fakeResult', () => {
     expect(fake).toBeInstanceOf(ProcessFake)
   })
 })
+
+describe('Process.fake preventStrayProcesses', () => {
+  it('throws for a command matching no stub instead of returning an empty success', () => {
+    const fake = Process.fake({ 'git *': { output: 'ok' } }).preventStrayProcesses()
+
+    expect(() => Process.start('rm -rf /tmp/anything')).toThrow(/without a matching fake/)
+    fake.assertNotRan('rm *')
+  })
+
+  it('still serves stubbed commands normally', async () => {
+    const fake = Process.fake({ 'git status': { output: 'clean' } }).preventStrayProcesses()
+
+    const result = await Process.run('git status')
+    expect(result.output()).toBe('clean')
+    fake.assertRan('git status')
+  })
+
+  it('does not record the stray attempt', () => {
+    const fake = Process.fake().preventStrayProcesses()
+
+    expect(() => Process.start('ls -la')).toThrow(/without a matching fake/)
+    fake.assertNothingRan()
+  })
+
+  it('without prevention, an unmatched command still gets the empty-success fallback', async () => {
+    Process.fake({ 'npm *': { output: 'n' } })
+
+    const result = await Process.run('ls -la')
+    expect(result.successful()).toBe(true)
+    expect(result.output()).toBe('')
+  })
+})

@@ -37,6 +37,14 @@ export const Process: {
   start(command: ProcessCommand, onOutput?: OutputHandler): InvokedProcess
   /** Build several processes via `callback` and run them concurrently — the Laravel `Process::pool()`. */
   pool(callback: PoolCallback): Promise<ProcessPoolResults>
+  /** Alias of {@link Process.pool} for readability — the Laravel `Process::concurrently()`. */
+  concurrently(callback: PoolCallback): Promise<ProcessPoolResults>
+  /**
+   * Run `commands` sequentially, piping each step's stdout into the next step's stdin, resolving the
+   * final {@link ProcessResult} — the Laravel `Process::pipe()`. A failing step short-circuits the
+   * chain and its result is returned, mirroring Laravel's pipe bailing on the first failure.
+   */
+  pipe(commands: ProcessCommand[]): Promise<ProcessResult>
   /** Swap in a recording fake runner and return it for assertions — the Laravel `Process::fake()`. */
   fake(stubs?: FakeStubs): ProcessFake
   /** Build a {@link FakeProcessResult} from partial fields — the Laravel `Process::result()` helper. */
@@ -71,6 +79,26 @@ export const Process: {
     callback(pool)
     const results = await Promise.all(pool.processes.map((pending) => pending.run()))
     return new ProcessPoolResults(results)
+  },
+  concurrently(callback: PoolCallback): Promise<ProcessPoolResults> {
+    return Process.pool(callback)
+  },
+  async pipe(commands: ProcessCommand[]): Promise<ProcessResult> {
+    if (commands.length === 0) {
+      throw new Error('Process.pipe() requires at least one command.')
+    }
+    let result: ProcessResult | undefined
+    for (const command of commands) {
+      const pending = new PendingProcess().command(command)
+      if (result !== undefined) {
+        pending.input(result.output())
+      }
+      result = await pending.run()
+      if (result.failed()) {
+        return result
+      }
+    }
+    return result!
   },
   fake(stubs?: FakeStubs): ProcessFake {
     return installFake(stubs)

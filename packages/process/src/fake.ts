@@ -103,6 +103,9 @@ export class ProcessFake {
   readonly recorded: RecordedProcess[] = []
   private readonly stubs: FakeStubs
 
+  /** Whether a command matching no stub throws instead of getting an empty success. */
+  private strayPrevention = false
+
   /**
    * @param stubs Map of command pattern → {@link FakeStub}; unmatched commands get an empty success.
    */
@@ -111,24 +114,42 @@ export class ProcessFake {
   }
 
   /**
+   * Forbid stray processes: while this fake is installed, running a command that matches none of the
+   * configured stub patterns throws instead of silently returning an empty success — the Laravel
+   * `Process::preventStrayProcesses()`. Returns `this` so it chains off `Process.fake(...)`.
+   */
+  preventStrayProcesses(): this {
+    this.strayPrevention = true
+    return this
+  }
+
+  /**
    * The {@link ProcessRunner} this fake installs — records the command, resolves the matching stub
    * (or empty success), and returns an already-finished {@link InvokedProcess}. No OS process spawns.
+   * When {@link ProcessFake.preventStrayProcesses} is active, an un-stubbed command throws (and is
+   * not recorded) instead of receiving the empty-success fallback.
    */
   run(pending: PendingProcess, onOutput?: OutputHandler): InvokedProcess {
     const config = pending.resolve()
-    this.recorded.push({ command: config.commandLine, raw: config.command })
 
-    let stub: FakeProcessResult = fakeResult()
+    let stub: FakeProcessResult | undefined
     for (const [pattern, value] of Object.entries(this.stubs)) {
       if (matchesPattern(pattern, config.commandLine)) {
         stub = resolveStub(value, config.commandLine)
         break
       }
     }
+    if (stub === undefined && this.strayPrevention) {
+      throw new Error(
+        `Attempted process [${config.commandLine}] without a matching fake (preventStrayProcesses is active).`,
+      )
+    }
+
+    this.recorded.push({ command: config.commandLine, raw: config.command })
 
     return makeFakeInvoked(
       config.commandLine,
-      stub,
+      stub ?? fakeResult(),
       config.input,
       config.quiet ? undefined : onOutput,
     )

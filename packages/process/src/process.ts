@@ -210,6 +210,9 @@ export class InvokedProcess {
    * @param input Optional stdin to write, then close.
    * @param onOutput Optional streaming callback for live output.
    * @param timeoutMs Optional timeout in milliseconds; the process is killed when it elapses.
+   * @param idleTimeoutMs Optional idle timeout in milliseconds; the process is killed when no
+   *                      stdout/stderr chunk arrives within the window (the timer restarts on every
+   *                      chunk) — the Laravel `idleTimeout()` semantics.
    */
   constructor(
     child: ChildLike,
@@ -217,16 +220,39 @@ export class InvokedProcess {
     input?: string,
     onOutput?: OutputHandler,
     timeoutMs?: number,
+    idleTimeoutMs?: number,
   ) {
     this.child = child
     this.commandLine = command
 
+    // The idle watchdog: armed at start and re-armed on every output chunk, so only a silent
+    // process trips it. Cleared (and never re-armed) once the process settles.
+    let idleTimer: NodeJS.Timeout | undefined
+    const restartIdleTimer =
+      idleTimeoutMs === undefined
+        ? undefined
+        : (): void => {
+            if (this.settledResult !== undefined) {
+              return
+            }
+            if (idleTimer) {
+              clearTimeout(idleTimer)
+            }
+            idleTimer = setTimeout(() => {
+              this.err += `\nThe process "${command}" exceeded the idle timeout of ${String(idleTimeoutMs / 1000)} seconds.`
+              child.kill('SIGKILL')
+            }, idleTimeoutMs)
+            idleTimer.unref()
+          }
+
     child.stdout?.on('data', (chunk: Buffer | string) => {
+      restartIdleTimer?.()
       const text = chunk.toString()
       this.out += text
       onOutput?.('stdout', text)
     })
     child.stderr?.on('data', (chunk: Buffer | string) => {
+      restartIdleTimer?.()
       const text = chunk.toString()
       this.err += text
       onOutput?.('stderr', text)
@@ -245,10 +271,14 @@ export class InvokedProcess {
         }, timeoutMs)
         timer.unref()
       }
+      restartIdleTimer?.()
 
       const finish = (code: number | null): void => {
         if (timer) {
           clearTimeout(timer)
+        }
+        if (idleTimer) {
+          clearTimeout(idleTimer)
         }
         const result = new ProcessResult(command, code, this.out, this.err)
         this.settledResult = result
@@ -321,6 +351,8 @@ export interface ResolvedProcess {
   input: string | undefined
   /** Timeout in milliseconds, or `undefined` for no timeout. */
   timeoutMs: number | undefined
+  /** Idle timeout in milliseconds (no-output window), or `undefined` for no idle timeout. */
+  idleTimeoutMs: number | undefined
   /** Whether live output is suppressed (`quietly`). */
   quiet: boolean
   /** Extra raw `SpawnOptions` merged last. */
@@ -359,6 +391,7 @@ export function spawnProcess(pending: PendingProcess, onOutput?: OutputHandler):
     config.input,
     config.quiet ? undefined : onOutput,
     config.timeoutMs,
+    config.idleTimeoutMs,
   )
 }
 
@@ -391,6 +424,7 @@ export class PendingProcess {
   private cwd: string | undefined
   private envVars: Record<string, string> | undefined
   private timeoutSeconds: number | undefined = DEFAULT_TIMEOUT_SECONDS
+  private idleTimeoutSeconds: number | undefined
   private stdin: string | undefined
   private quiet = false
   private extra: SpawnOptions = {}
@@ -425,6 +459,16 @@ export class PendingProcess {
     return this
   }
 
+  /**
+   * Set the idle timeout in seconds: the process is killed if no stdout/stderr chunk arrives within
+   * the window (the timer restarts on every chunk, so a steadily chatty process never trips it) —
+   * the Laravel `idleTimeout()`.
+   */
+  idleTimeout(seconds: number): this {
+    this.idleTimeoutSeconds = seconds
+    return this
+  }
+
   /** Provide standard input written to the process then closed — the Laravel `input()`. */
   input(stdin: string): this {
     this.stdin = stdin
@@ -455,6 +499,8 @@ export class PendingProcess {
       env: this.envVars,
       input: this.stdin,
       timeoutMs: this.timeoutSeconds === undefined ? undefined : this.timeoutSeconds * 1000,
+      idleTimeoutMs:
+        this.idleTimeoutSeconds === undefined ? undefined : this.idleTimeoutSeconds * 1000,
       quiet: this.quiet,
       extraOptions: this.extra,
     }

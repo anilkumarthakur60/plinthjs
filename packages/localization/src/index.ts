@@ -16,7 +16,14 @@
 /** The Mason version this build of `localization` ships with. */
 export const VERSION = '0.1.0'
 
+export {
+  createTranslationHelpers,
+  type TransChoiceFunction,
+  type TransFunction,
+  type TranslationHelpers,
+} from './helpers'
 export { FileLoader, type FileLoaderOptions, JSON_GROUP, type Loader } from './loader'
+export { getPluralIndex, type PluralRule } from './message-selector'
 export {
   type MessageBag,
   type Replacements,

@@ -11,6 +11,7 @@
 import { dataGet, isPlainObject } from '@mason/support'
 
 import { FileLoader, JSON_GROUP } from './loader'
+import { getPluralIndex } from './message-selector'
 
 import type { Loader } from './loader'
 
@@ -52,8 +53,12 @@ interface PluralSegment {
   text: string
 }
 
-/** Matches a leading `{n}` exact form or `[lo,hi]`/`[lo,*]` range, capturing the inner spec. */
-const INTERVAL_PATTERN = /^[{[]([^[\]{}]*)[}\]]/
+/**
+ * Matches a leading `{n}` exact form or `[lo,hi]`/`[lo,*]` range, capturing the inner spec. The
+ * inner character class mirrors Laravel's condition pattern (`[-?\d|*,.]`), so a brace
+ * placeholder such as `{count}` is NOT mistaken for an interval and survives into the segment.
+ */
+const INTERVAL_PATTERN = /^[{[]([-?\d|*,.]*)[}\]]/
 
 /**
  * Parse the interval prefix of a plural segment. `{n}` matches `count === n`; `[lo,hi]` matches
@@ -254,15 +259,17 @@ export class Translator {
   }
 
   /**
-   * Pick the plural form of `key` for `count`, then interpolate `replacements`. Supports the pipe
-   * form `'singular|plural'` (`count === 1` picks the first) and explicit interval forms such as
-   * `'{0} none|[1,19] some|[20,*] many'`. The `count` is injected automatically as both `:count`
-   * and the brace form `{count}` — the Laravel `trans_choice()` equivalent.
+   * Pick the plural form of `key` for `count`, then interpolate `replacements`. Explicit interval
+   * forms such as `'{0} none|[1,19] some|[20,*] many'` win first; otherwise the pipe segment is
+   * picked by the locale's plural rule (`'singular|plural'` for English, three Slavic forms for
+   * `ru`, six for `ar`, …). The `count` is injected automatically as both `:count` and the brace
+   * form `{count}` — the Laravel `trans_choice()` equivalent.
    */
   choice(key: string, count: number, replacements: Replacements = {}, locale?: string): string {
-    const line = this.get(key, {}, locale)
+    const effectiveLocale = locale ?? this.locale
+    const line = this.get(key, {}, effectiveLocale)
     const withCount: Replacements = { count, ...replacements }
-    const form = selectPluralForm(line, count)
+    const form = selectPluralForm(line, count, effectiveLocale)
     return makeReplacements(form, withCount)
   }
 
@@ -411,16 +418,14 @@ function assignPath(bag: MessageBag, segments: string[], value: string): void {
 }
 
 /**
- * Split a translation line on `|` and pick the segment matching `count`. Explicit interval
- * segments (`{n}`, `[lo,hi]`) win when one matches; otherwise the bare pipe form is used
- * (`count === 1` picks the first segment, anything else picks the last). Falls back to the whole
- * line when there are no segments.
+ * Split a translation line on `|` and pick the segment matching `count` — the Laravel
+ * `MessageSelector::choose` equivalent. Explicit interval segments (`{n}`, `[lo,hi]`) win when
+ * one matches; otherwise the interval prefixes are stripped and the segment is picked by the
+ * locale's plural index (see {@link getPluralIndex}), falling back to the first segment when the
+ * line declares fewer forms than the rule asks for.
  */
-function selectPluralForm(line: string, count: number): string {
+function selectPluralForm(line: string, count: number, locale: string): string {
   const segments = line.split('|')
-  if (segments.length === 0) return line
-
-  const everyIntervalled = segments.every((raw) => INTERVAL_PATTERN.test(raw))
 
   // Prefer an explicit interval match when a segment declares one.
   for (const raw of segments) {
@@ -430,13 +435,10 @@ function selectPluralForm(line: string, count: number): string {
     }
   }
 
-  // Every segment was an interval but none matched: there is no applicable form.
-  if (everyIntervalled) return ''
-
-  // Bare pipe form: first segment for the singular, last for the plural.
-  const first = segments[0]!
-  const last = segments.at(-1)!
-  return (count === 1 ? first : last).trim()
+  // No interval applied: strip prefixes and pick by the locale's plural rule.
+  const stripped = segments.map((raw) => parseSegment(raw).text)
+  if (stripped.length === 1) return stripped[0]!
+  return stripped[getPluralIndex(locale, count)] ?? stripped[0]!
 }
 
 /**

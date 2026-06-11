@@ -224,3 +224,40 @@ describe('Command — handle()', () => {
     expect(GreetCommand.description).toBe('Greet someone')
   })
 })
+
+describe('Command — hasArgument()', () => {
+  it('is true for a bound argument and false for an unbound one', () => {
+    const cmd = new GreetCommand().bind(
+      { arguments: { name: 'taylor' }, options: {} },
+      new BufferedOutput(),
+    )
+    expect(cmd.hasArgument('name')).toBe(true)
+    expect(cmd.hasArgument('missing')).toBe(false)
+  })
+
+  it('is true even when the bound value is an empty string', () => {
+    const cmd = new GreetCommand().bind(
+      { arguments: { name: '' }, options: {} },
+      new BufferedOutput(),
+    )
+    expect(cmd.hasArgument('name')).toBe(true)
+  })
+})
+
+describe('Command — question()', () => {
+  it('writes the message through the output as a styled line', () => {
+    const out = new BufferedOutput()
+    const cmd = new VoidCommand().bind({ arguments: {}, options: {} }, out)
+    cmd.question('Continue?')
+    expect(out.lines).toEqual(['Continue?'])
+  })
+})
+
+describe('Command — alert()', () => {
+  it('renders the prompt-suite alert banner through the command output', () => {
+    const out = new BufferedOutput()
+    const cmd = new VoidCommand().bind({ arguments: {}, options: {} }, out)
+    cmd.alert('Heads up')
+    expect(out.lines).toEqual(['*** Heads up ***'])
+  })
+})

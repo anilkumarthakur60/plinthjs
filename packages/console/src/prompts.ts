@@ -40,6 +40,31 @@ export interface TextPromptOptions {
   output?: Output
 }
 
+/**
+ * Options for {@link textarea} — the Laravel Prompts `textarea()` bag, minus the label (which Mason
+ * passes positionally). `default`, `required`, and `validate` apply to the *joined* multi-line value.
+ */
+export interface TextareaPromptOptions {
+  /** Value applied when the typed block is blank — the Laravel Prompts `default`. */
+  default?: string
+  /** When true, a blank block is rejected and re-prompted (Laravel Prompts `required`). */
+  required?: boolean
+  /** Returns an error message to reject + re-prompt the joined value, or `undefined` to accept it. */
+  validate?: PromptValidator
+  /** The input seam answer lines are read through; defaults to an always-exhausted {@link Input}. */
+  input?: Input
+  /** The output seam prompt lines are written through; defaults to a stdout-backed {@link Output}. */
+  output?: Output
+}
+
+/** Options for {@link pause} — just the injectable input/output seams. */
+export interface PausePromptOptions {
+  /** The input seam the continue keypress (line) is read through. */
+  input?: Input
+  /** The output seam the message is written through. */
+  output?: Output
+}
+
 /** Options for {@link confirm} — the Laravel Prompts `confirm()` bag. */
 export interface ConfirmPromptOptions {
   /** The yes/no question shown to the user. */
@@ -273,6 +298,85 @@ export function password(options: Omit<TextPromptOptions, 'default' | 'placehold
     options.required ?? false,
     options.validate,
   )
+}
+
+/**
+ * Prompt for multi-line input — the Laravel Prompts `textarea()` equivalent. Laravel Prompts ends a
+ * textarea with a raw-mode key chord; this line-based port instead reads answer lines until a line
+ * containing only `.` (the sentinel, which is discarded) or until the input is exhausted — the
+ * Ctrl-D / EOF convention, consistent with how {@link text} reads through the {@link Input} seam.
+ * The collected lines are joined with `\n`; a blank block takes `default`, `required` re-prompts a
+ * blank block, and `validate` runs against the joined value (a rejected block re-prompts while input
+ * remains, then throws — matching {@link text}'s exhausted-input behaviour).
+ *
+ * @throws Error when the input is exhausted before a valid (required/validated) block is read.
+ */
+export function textarea(label: string, options: TextareaPromptOptions = {}): string {
+  const input = inputOf(options.input)
+  const output = outputOf(options.output)
+  const required = options.required ?? false
+  const promptLine = formatLabel(label, undefined, options.default)
+
+  for (;;) {
+    output.line(promptLine)
+    output.line('  (finish with a line containing only "." or end of input)')
+
+    const lines: string[] = []
+    let exhausted = false
+    for (;;) {
+      const line = input.readLine()
+      if (line === undefined) {
+        exhausted = true
+        break
+      }
+      if (line === '.') {
+        break
+      }
+      lines.push(line)
+    }
+
+    const joined = lines.join('\n')
+    const resolved = joined.trim() === '' ? (options.default ?? '') : joined
+
+    if (resolved === '') {
+      if (!required) {
+        return ''
+      }
+      output.error('A value is required.')
+      if (exhausted) {
+        throw new Error(`Required textarea "${label}" received no value (input exhausted).`)
+      }
+      continue
+    }
+
+    const validate = options.validate
+    if (validate !== undefined) {
+      const message = validate(resolved)
+      if (message !== undefined) {
+        output.error(message)
+        if (exhausted) {
+          throw new Error(`Textarea "${label}" failed validation: ${message} (input exhausted).`)
+        }
+        continue
+      }
+    }
+
+    return resolved
+  }
+}
+
+/**
+ * Display `message` and wait for the user to press enter — the Laravel Prompts `pause()` equivalent.
+ * Reads (and discards) one line through the {@link Input} seam. Returns `true` once a line was read
+ * (the user continued), or `false` when the input was already exhausted — so a scripted run that
+ * never answers is observable rather than silently "continuing".
+ */
+export function pause(
+  message = 'Press enter to continue...',
+  options: PausePromptOptions = {},
+): boolean {
+  outputOf(options.output).line(message)
+  return inputOf(options.input).readLine() !== undefined
 }
 
 /**

@@ -7,6 +7,7 @@
 
 import { Input } from './input'
 import { BufferedOutput, Output } from './output'
+import { alert as promptAlert } from './prompts'
 
 import type { ProgressBar } from './output'
 import type { BoundInput } from './signature'
@@ -125,6 +126,15 @@ export abstract class Command {
   }
 
   /**
+   * Whether `name` is present among the bound arguments. The Laravel `$this->hasArgument($name)`
+   * equivalent — true for any argument resolved onto the command (including signature defaults),
+   * false for an optional argument that was omitted with no default.
+   */
+  hasArgument(name: string): boolean {
+    return name in this.boundInput.arguments
+  }
+
+  /**
    * Get a single bound option by name. The Laravel `$this->option($name)` equivalent. Flags read
    * back as `boolean`, value options as `string`; `undefined` when absent with no default.
    */
@@ -174,6 +184,24 @@ export abstract class Command {
   /** Write an error line. The `$this->error()` equivalent. */
   error(message: string): void {
     this.output.error(message)
+  }
+
+  /**
+   * Write a question-styled line. The Laravel `$this->question()` equivalent — an emphasised line
+   * alias routed through the output's info channel (Mason's line-based {@link Output} carries no
+   * dedicated question style, just as {@link Command.info} and friends share its plain rendering).
+   */
+  question(message: string): void {
+    this.output.info(message)
+  }
+
+  /**
+   * Write a prominent alert banner. The Laravel `$this->alert()` equivalent — reuses the prompt
+   * suite's `alert()` (`*** message ***` through the warn channel) so both surfaces render alerts
+   * identically.
+   */
+  alert(message: string): void {
+    promptAlert(message, this.output)
   }
 
   /** Render an ASCII table of `headers` over `rows`. The `$this->table()` equivalent. */

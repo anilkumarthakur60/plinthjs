@@ -13,6 +13,7 @@ import {
   noteWith,
   outro,
   password,
+  pause,
   progress,
   search,
   select,
@@ -20,6 +21,7 @@ import {
   spinWith,
   suggest,
   text,
+  textarea,
   warning,
 } from './prompts'
 
@@ -339,5 +341,86 @@ describe('prompts — note family', () => {
     expect(() => {
       note('quiet')
     }).not.toThrow()
+  })
+})
+
+describe('prompts — textarea()', () => {
+  it('collects lines until a lone "." sentinel and joins them with newlines', () => {
+    const output = new BufferedOutput()
+    const value = textarea('Bio?', { input: scripted('line one', 'line two', '.'), output })
+    expect(value).toBe('line one\nline two')
+    expect(output.lines).toEqual([
+      'Bio?',
+      '  (finish with a line containing only "." or end of input)',
+    ])
+  })
+
+  it('also finishes at end of input (the Ctrl-D convention) without a sentinel', () => {
+    const value = textarea('Notes?', { input: scripted('a', 'b'), output: new BufferedOutput() })
+    expect(value).toBe('a\nb')
+  })
+
+  it('applies the default on a blank block and shows the default hint', () => {
+    const output = new BufferedOutput()
+    const value = textarea('Bio?', { default: 'N/A', input: scripted('.'), output })
+    expect(value).toBe('N/A')
+    expect(output.lines[0]).toBe('Bio? [N/A]')
+  })
+
+  it('returns an empty string for a blank optional block', () => {
+    const value = textarea('Bio?', { input: scripted('.'), output: new BufferedOutput() })
+    expect(value).toBe('')
+  })
+
+  it('re-prompts a required blank block then accepts the next one', () => {
+    const output = new BufferedOutput()
+    const value = textarea('Bio?', { required: true, input: scripted('.', 'text', '.'), output })
+    expect(value).toBe('text')
+    expect(output.lines).toContain('A value is required.')
+  })
+
+  it('throws when a required block never arrives and input is exhausted', () => {
+    expect(() =>
+      textarea('Bio?', { required: true, input: scripted(), output: new BufferedOutput() }),
+    ).toThrow(/received no value/)
+  })
+
+  it('re-prompts on validation failure against the joined value, then accepts', () => {
+    const output = new BufferedOutput()
+    const value = textarea('Code?', {
+      validate: minLength3,
+      input: scripted('x', '.', 'long enough', '.'),
+      output,
+    })
+    expect(value).toBe('long enough')
+    expect(output.lines).toContain('Too short.')
+  })
+
+  it('throws when validation keeps failing and input is exhausted', () => {
+    expect(() =>
+      textarea('Code?', {
+        validate: minLength4,
+        input: scripted('x'),
+        output: new BufferedOutput(),
+      }),
+    ).toThrow(/failed validation/)
+  })
+})
+
+describe('prompts — pause()', () => {
+  it('writes the default message and returns true once enter is pressed', () => {
+    const output = new BufferedOutput()
+    expect(pause(undefined, { input: scripted(''), output })).toBe(true)
+    expect(output.lines).toEqual(['Press enter to continue...'])
+  })
+
+  it('writes a custom message', () => {
+    const output = new BufferedOutput()
+    expect(pause('Hit enter when ready', { input: scripted(''), output })).toBe(true)
+    expect(output.lines).toEqual(['Hit enter when ready'])
+  })
+
+  it('returns false when the input is already exhausted', () => {
+    expect(pause(undefined, { input: scripted(), output: new BufferedOutput() })).toBe(false)
   })
 })

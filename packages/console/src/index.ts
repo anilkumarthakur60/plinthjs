@@ -44,6 +44,8 @@ export {
   type NoteType,
   outro,
   password,
+  pause,
+  type PausePromptOptions,
   progress,
   type ProgressPromptOptions,
   type PromptOptions,
@@ -56,6 +58,8 @@ export {
   spinWith,
   suggest,
   text,
+  textarea,
+  type TextareaPromptOptions,
   type TextPromptOptions,
   warning,
 } from './prompts'

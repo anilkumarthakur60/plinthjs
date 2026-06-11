@@ -1,8 +1,9 @@
 /**
  * @mason/session — the Laravel `Illuminate\Session` equivalent.
  *
- * A swappable {@link SessionStore} contract (with the in-memory {@link ArraySessionStore} and the
- * JSON-file {@link FileSessionStore}), the
+ * A swappable {@link SessionStore} contract (with the in-memory {@link ArraySessionStore}, the
+ * JSON-file {@link FileSessionStore}, the seam-backed {@link CacheSessionStore} and
+ * {@link DatabaseSessionStore}, and the {@link EncryptedSessionStore} decorator), the
  * {@link Session} value object carrying the attribute bag, flash data, and CSRF token, and the
  * {@link SessionManager} that loads/ages/saves sessions over a store. CSRF helpers
  * ({@link generateToken} / {@link verifyToken}) and cookie utilities ({@link parseCookies} /
@@ -11,11 +12,17 @@
  * so flash lifetimes, garbage collection, and id rotation are deterministic in tests.
  */
 
+import { CacheSessionStore } from './cache-store'
+import { DatabaseSessionStore } from './database-store'
+import { EncryptedSessionStore } from './encrypted-store'
 import { SessionManager } from './manager'
 import { ArraySessionStore } from './store'
 
+import type { CacheSessionStoreOptions, SessionCache } from './cache-store'
+import type { DatabaseSessionStoreOptions, SessionDatabase } from './database-store'
+import type { SessionEncrypter } from './encrypted-store'
 import type { SessionManagerOptions } from './manager'
-import type { ArraySessionStoreOptions } from './store'
+import type { ArraySessionStoreOptions, SessionStore } from './store'
 
 /** The Mason version this build of `session` ships with. */
 export const VERSION = '0.1.0'
@@ -32,6 +39,55 @@ export function arraySession(options: ArraySessionStoreOptions & SessionManagerO
   return { manager: new SessionManager(store, options), store }
 }
 
+/**
+ * Convenience: a {@link SessionManager} backed by a {@link CacheSessionStore} over the given
+ * {@link SessionCache} seam (e.g. a `@mason/cache` repository) — the `'redis'`/`'memcached'`
+ * config-driver equivalent.
+ */
+export function cacheSession(
+  cache: SessionCache,
+  options: CacheSessionStoreOptions & SessionManagerOptions = {},
+): { manager: SessionManager; store: CacheSessionStore } {
+  const store = new CacheSessionStore(cache, options)
+  return { manager: new SessionManager(store, options), store }
+}
+
+/**
+ * Convenience: a {@link SessionManager} backed by a {@link DatabaseSessionStore} over the given
+ * {@link SessionDatabase} seam (e.g. a `@mason/database` connection), sharing one injected clock
+ * across both — the `'database'` config-driver equivalent.
+ */
+export function databaseSession(
+  database: SessionDatabase,
+  options: DatabaseSessionStoreOptions & SessionManagerOptions = {},
+): { manager: SessionManager; store: DatabaseSessionStore } {
+  const store = new DatabaseSessionStore(database, options)
+  return { manager: new SessionManager(store, options), store }
+}
+
+/**
+ * Convenience: a {@link SessionManager} over an {@link EncryptedSessionStore} wrapping `inner`
+ * with the given {@link SessionEncrypter} (e.g. a `@mason/encryption` `Encrypter`) — the
+ * `session.encrypt = true` config equivalent.
+ */
+export function encryptedSession(
+  inner: SessionStore,
+  encrypter: SessionEncrypter,
+  options: SessionManagerOptions = {},
+): { manager: SessionManager; store: EncryptedSessionStore } {
+  const store = new EncryptedSessionStore(inner, encrypter)
+  return { manager: new SessionManager(store, options), store }
+}
+
+export { CacheSessionStore, type CacheSessionStoreOptions, type SessionCache } from './cache-store'
+export {
+  DatabaseSessionStore,
+  type DatabaseSessionStoreOptions,
+  type SessionDatabase,
+  type SessionDatabaseBinding,
+  type SessionRowContext,
+} from './database-store'
+export { EncryptedSessionStore, type SessionEncrypter } from './encrypted-store'
 export {
   parseCookies,
   serializeCookie,

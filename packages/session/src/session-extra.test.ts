@@ -124,6 +124,22 @@ describe('Session attribute helpers', () => {
     expect(session.except(['a', 'b', 'c'])).toEqual({})
   })
 
+  it('hasAny reports whether at least one key is present with a value', () => {
+    const session = new Session('id', { a: 1, nulled: null })
+    expect(session.hasAny(['a'])).toBe(true)
+    expect(session.hasAny(['missing', 'a'])).toBe(true)
+    expect(session.hasAny(['missing', 'other'])).toBe(false)
+    expect(session.hasAny(['nulled'])).toBe(false) // null does not count, matching has()
+    expect(session.hasAny([])).toBe(false)
+  })
+
+  it('remove pulls the value: returns it and deletes the key', () => {
+    const session = new Session('id', { a: 1 })
+    expect(session.remove('a')).toBe(1)
+    expect(session.exists('a')).toBe(false)
+    expect(session.remove('a')).toBeNull() // already gone -> null, like pull without a fallback
+  })
+
   it('missing is the inverse of has (absent or null is missing)', () => {
     const session = new Session('id', { present: 1, nulled: null })
     expect(session.missing('present')).toBe(false)

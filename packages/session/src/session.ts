@@ -82,6 +82,14 @@ export class Session {
     return Object.hasOwn(this.attributes, key)
   }
 
+  /**
+   * Whether at least one of the given keys is present with a non-`null`/non-`undefined` value —
+   * the `hasAny` equivalent, i.e. `keys.some(has)`.
+   */
+  hasAny(keys: string[]): boolean {
+    return keys.some((key) => this.has(key))
+  }
+
   /** Remove an attribute. The `forget` equivalent. */
   forget(key: string): void {
     // eslint-disable-next-line @typescript-eslint/no-dynamic-delete -- session attributes are a string-keyed record; key-based removal is the intended API
@@ -98,6 +106,12 @@ export class Session {
     const value = this.get<T>(key, fallback)
     this.forget(key)
     return value
+  }
+
+  /** Fetch then remove an attribute — the `remove` equivalent, an alias of {@link Session.pull}. */
+  // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters -- T is the caller-supplied cast type for the removed value, matching pull's call-site inference
+  remove<T = unknown>(key: string): T | null {
+    return this.pull<T>(key)
   }
 
   /** Add `amount` (default 1) to a numeric attribute, seeding `0` when absent. The `increment` equivalent. */

@@ -72,13 +72,45 @@ function normalizeKey(key: Buffer | string): Buffer {
 export class Encrypter {
   private readonly key: Buffer
 
+  private readonly previousKeys: readonly Buffer[]
+
   /**
    * @param key A 32-byte key, either a raw `Buffer`, a 32-byte UTF-8 string, or a
    * `base64:<...>` string (the Laravel `APP_KEY` convention). Throws {@link InvalidKeyError}
    * if it does not decode to exactly 32 bytes.
+   * @param previousKeys Rotated-out keys (same accepted formats) that {@link decrypt} /
+   * {@link decryptString} fall back to, in order, when the current key fails. The Laravel
+   * `APP_PREVIOUS_KEYS` equivalent. Each must also decode to exactly 32 bytes.
    */
-  constructor(key: Buffer | string) {
+  constructor(key: Buffer | string, previousKeys: readonly (Buffer | string)[] = []) {
     this.key = normalizeKey(key)
+    this.previousKeys = previousKeys.map((previous) => normalizeKey(previous))
+  }
+
+  /**
+   * Return a new `Encrypter` with the same current key and the given previous keys. The Laravel
+   * `Encrypter::previousKeys()` equivalent, expressed immutably in Mason's `with*` style.
+   */
+  withPreviousKeys(keys: readonly (Buffer | string)[]): Encrypter {
+    return new Encrypter(this.key, keys)
+  }
+
+  /** The current encryption key. The Laravel `Encrypter::getKey()` equivalent. */
+  getKey(): Buffer {
+    return Buffer.from(this.key)
+  }
+
+  /**
+   * The current key followed by every previous key, in fallback order. The Laravel
+   * `Encrypter::getAllKeys()` equivalent.
+   */
+  getAllKeys(): Buffer[] {
+    return [this.key, ...this.previousKeys].map((key) => Buffer.from(key))
+  }
+
+  /** The previous (rotated-out) keys. The Laravel `Encrypter::getPreviousKeys()` equivalent. */
+  getPreviousKeys(): Buffer[] {
+    return this.previousKeys.map((key) => Buffer.from(key))
   }
 
   /** Generate a fresh 32-byte key. The Laravel `Encrypter::generateKey()` equivalent. */
@@ -137,8 +169,9 @@ export class Encrypter {
   }
 
   /**
-   * Decrypt a raw-string payload produced by {@link encryptString}. Throws {@link DecryptionError}
-   * on tamper or wrong key. The Laravel `Encrypter::decryptString()` equivalent.
+   * Decrypt a raw-string payload produced by {@link encryptString}. Tries the current key first,
+   * then each previous key in order, and throws {@link DecryptionError} only once every key has
+   * failed (tamper, or no matching key). The Laravel `Encrypter::decryptString()` equivalent.
    */
   decryptString(payload: string): string {
     const envelope = this.parse(payload)
@@ -150,15 +183,18 @@ export class Encrypter {
       throw new DecryptionError()
     }
 
-    try {
-      const decipher = createDecipheriv(CIPHER, this.key, iv, { authTagLength: TAG_BYTES })
-      decipher.setAuthTag(tag)
-      const plaintext = Buffer.concat([decipher.update(ciphertext), decipher.final()])
-      return plaintext.toString('utf8')
-    } catch {
-      // A bad key or tampered ciphertext/tag fails the GCM tag check in `final()`.
-      throw new DecryptionError()
+    for (const key of [this.key, ...this.previousKeys]) {
+      try {
+        const decipher = createDecipheriv(CIPHER, key, iv, { authTagLength: TAG_BYTES })
+        decipher.setAuthTag(tag)
+        const plaintext = Buffer.concat([decipher.update(ciphertext), decipher.final()])
+        return plaintext.toString('utf8')
+      } catch {
+        // A bad key or tampered ciphertext/tag fails the GCM tag check in `final()`;
+        // fall through to the next rotated-out key.
+      }
     }
+    throw new DecryptionError()
   }
 
   /** Decode and validate the base64 envelope, raising {@link DecryptionError} if it is malformed. */

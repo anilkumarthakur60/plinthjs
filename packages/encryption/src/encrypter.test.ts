@@ -148,6 +148,101 @@ describe('Encrypter — failure modes', () => {
   })
 })
 
+describe('Encrypter — key rotation', () => {
+  const oldKey = Buffer.alloc(32, 1)
+  const olderKey = Buffer.alloc(32, 2)
+
+  it('decrypts a payload produced under a previous key', () => {
+    const payload = new Encrypter(oldKey).encrypt({ id: 7 })
+    const rotated = new Encrypter(KEY, [oldKey])
+    expect(rotated.decrypt(payload)).toEqual({ id: 7 })
+  })
+
+  it('decryptString falls back through previous keys in order', () => {
+    const payload = new Encrypter(olderKey).encryptString('legacy-token')
+    const rotated = new Encrypter(KEY, [oldKey, olderKey])
+    expect(rotated.decryptString(payload)).toBe('legacy-token')
+  })
+
+  it('still decrypts current-key payloads when previous keys are configured', () => {
+    const rotated = new Encrypter(KEY, [oldKey])
+    expect(rotated.decrypt<string>(rotated.encrypt('fresh'))).toBe('fresh')
+  })
+
+  it('accepts base64:-prefixed previous keys', () => {
+    const payload = new Encrypter(oldKey).encryptString('b64-legacy')
+    const rotated = new Encrypter(KEY, [`base64:${oldKey.toString('base64')}`])
+    expect(rotated.decryptString(payload)).toBe('b64-legacy')
+  })
+
+  it('withPreviousKeys returns a new Encrypter that keeps the current key', () => {
+    const base = new Encrypter(KEY)
+    const payload = new Encrypter(oldKey).encryptString('rotated-in')
+    expect(() => base.decryptString(payload)).toThrow(DecryptionError)
+
+    const rotated = base.withPreviousKeys([oldKey])
+    expect(rotated.decryptString(payload)).toBe('rotated-in')
+    expect(rotated.decryptString(base.encryptString('current'))).toBe('current')
+    // The original instance is untouched.
+    expect(base.getPreviousKeys()).toEqual([])
+  })
+
+  it('throws DecryptionError only after every key fails', () => {
+    const stranger = new Encrypter(Buffer.alloc(32, 9))
+    const rotated = new Encrypter(KEY, [oldKey, olderKey])
+    expect(() => rotated.decrypt(stranger.encrypt('not yours'))).toThrow(DecryptionError)
+  })
+
+  it('a tampered payload still throws even with previous keys configured', () => {
+    const rotated = new Encrypter(KEY, [oldKey])
+    const payload = new Encrypter(oldKey).encrypt('tamper me')
+    const decoded = JSON.parse(Buffer.from(payload, 'base64').toString('utf8'))
+    const bytes = Buffer.from(decoded.ciphertext, 'base64')
+    bytes[0] = bytes[0]! ^ 0xff
+    decoded.ciphertext = bytes.toString('base64')
+    const tampered = Buffer.from(JSON.stringify(decoded), 'utf8').toString('base64')
+
+    expect(() => rotated.decrypt(tampered)).toThrow(DecryptionError)
+  })
+
+  it('rejects an invalid previous key with InvalidKeyError', () => {
+    expect(() => new Encrypter(KEY, [Buffer.alloc(8)])).toThrow(InvalidKeyError)
+    expect(() => new Encrypter(KEY).withPreviousKeys(['too-short'])).toThrow(InvalidKeyError)
+  })
+
+  it('getKey returns the current 32-byte key', () => {
+    const cipher = new Encrypter(KEY, [oldKey])
+    expect(cipher.getKey().equals(KEY)).toBe(true)
+  })
+
+  it('getAllKeys returns the current key first, then previous keys in order', () => {
+    const cipher = new Encrypter(KEY, [oldKey, olderKey])
+    const keys = cipher.getAllKeys()
+    expect(keys).toHaveLength(3)
+    expect(keys[0]!.equals(KEY)).toBe(true)
+    expect(keys[1]!.equals(oldKey)).toBe(true)
+    expect(keys[2]!.equals(olderKey)).toBe(true)
+  })
+
+  it('getPreviousKeys returns only the rotated-out keys', () => {
+    const cipher = new Encrypter(KEY, [oldKey, olderKey])
+    const previous = cipher.getPreviousKeys()
+    expect(previous).toHaveLength(2)
+    expect(previous[0]!.equals(oldKey)).toBe(true)
+    expect(previous[1]!.equals(olderKey)).toBe(true)
+    expect(new Encrypter(KEY).getPreviousKeys()).toEqual([])
+  })
+
+  it('returned key buffers are defensive copies', () => {
+    const cipher = new Encrypter(KEY, [oldKey])
+    cipher.getKey().fill(0)
+    cipher.getAllKeys()[1]!.fill(0)
+    // Internal keys are unaffected: round-trips still work for both keys.
+    expect(cipher.decrypt<string>(cipher.encrypt('intact'))).toBe('intact')
+    expect(cipher.decryptString(new Encrypter(oldKey).encryptString('intact'))).toBe('intact')
+  })
+})
+
 describe('Encrypter.hashEquals', () => {
   it('is true for equal strings and false otherwise', () => {
     expect(Encrypter.hashEquals('abc', 'abc')).toBe(true)

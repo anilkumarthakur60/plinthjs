@@ -186,4 +186,38 @@ export class Hasher {
     if (parsed === null) return null
     return { algorithm: parsed.algorithm, options: { ...parsed.options } }
   }
+
+  /**
+   * Determine whether a value is already a Mason scrypt hash — i.e. it parses as the
+   * self-describing `scrypt$N$r$p$salt$hash` format with a non-empty salt and digest. The Laravel
+   * `Hash::isHashed()` equivalent.
+   */
+  isHashed(value: string): boolean {
+    const parsed = parse(value)
+    return parsed !== null && parsed.salt.length > 0 && parsed.hash.length > 0
+  }
+
+  /**
+   * Verify that the given (or default) cost parameters are sane — `cost` a power of two greater
+   * than one, `blockSize`/`parallelism` positive integers — and that a test hash actually
+   * round-trips under them. The Laravel `Hash::verifyConfiguration()` equivalent.
+   */
+  verifyConfiguration(options?: HashOptions): boolean {
+    const opts = options ? resolve(options) : this.options
+    if (!isPowerOfTwo(opts.cost) || opts.cost < 2) return false
+    if (!Number.isInteger(opts.blockSize) || opts.blockSize < 1) return false
+    if (!Number.isInteger(opts.parallelism) || opts.parallelism < 1) return false
+
+    try {
+      const probe = 'mason-verify-configuration'
+      return this.check(probe, this.make(probe, opts))
+    } catch {
+      return false
+    }
+  }
+}
+
+/** True when `value` is a positive-integer power of two (1, 2, 4, …). */
+function isPowerOfTwo(value: number): boolean {
+  return Number.isInteger(value) && value >= 1 && Number.isInteger(Math.log2(value))
 }

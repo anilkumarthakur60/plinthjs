@@ -142,6 +142,88 @@ describe('Hasher — info', () => {
   })
 })
 
+describe('Hasher — isHashed', () => {
+  const hasher = new Hasher(FAST)
+
+  it('is true for a hash produced by make', () => {
+    expect(hasher.isHashed(hasher.make('pw'))).toBe(true)
+  })
+
+  it('is true for a well-formed hash from another instance', () => {
+    const other = new Hasher({ cost: 2048, blockSize: 4, parallelism: 2 })
+    expect(hasher.isHashed(other.make('pw'))).toBe(true)
+  })
+
+  it('is false for a plain password and arbitrary strings', () => {
+    expect(hasher.isHashed('plain-password')).toBe(false)
+    expect(hasher.isHashed('')).toBe(false)
+    expect(hasher.isHashed('a$b$c')).toBe(false)
+  })
+
+  it('is false for an unknown algorithm tag', () => {
+    const salt = Buffer.alloc(16, 1).toString('base64')
+    const digest = Buffer.alloc(64, 1).toString('base64')
+    expect(hasher.isHashed(`bcrypt$1024$8$1$${salt}$${digest}`)).toBe(false)
+  })
+
+  it('is false for non-numeric or non-positive cost parameters', () => {
+    const salt = Buffer.alloc(16, 1).toString('base64')
+    const digest = Buffer.alloc(64, 1).toString('base64')
+    expect(hasher.isHashed(`scrypt$abc$8$1$${salt}$${digest}`)).toBe(false)
+    expect(hasher.isHashed(`scrypt$0$8$1$${salt}$${digest}`)).toBe(false)
+  })
+
+  it('is false when the salt or digest is empty', () => {
+    const salt = Buffer.alloc(16, 1).toString('base64')
+    const digest = Buffer.alloc(64, 1).toString('base64')
+    expect(hasher.isHashed(`scrypt$1024$8$1$$${digest}`)).toBe(false)
+    expect(hasher.isHashed(`scrypt$1024$8$1$${salt}$`)).toBe(false)
+  })
+})
+
+describe('Hasher — verifyConfiguration', () => {
+  const hasher = new Hasher(FAST)
+
+  it('accepts the instance defaults', () => {
+    expect(hasher.verifyConfiguration()).toBe(true)
+  })
+
+  it('accepts explicit sane overrides', () => {
+    expect(hasher.verifyConfiguration({ cost: 2048, blockSize: 4, parallelism: 2 })).toBe(true)
+  })
+
+  it('rejects a cost that is not a power of two', () => {
+    expect(hasher.verifyConfiguration({ ...FAST, cost: 1000 })).toBe(false)
+    expect(hasher.verifyConfiguration({ ...FAST, cost: 1023 })).toBe(false)
+  })
+
+  it('rejects a cost below two and non-integer costs', () => {
+    expect(hasher.verifyConfiguration({ ...FAST, cost: 1 })).toBe(false)
+    expect(hasher.verifyConfiguration({ ...FAST, cost: 0 })).toBe(false)
+    expect(hasher.verifyConfiguration({ ...FAST, cost: -1024 })).toBe(false)
+    expect(hasher.verifyConfiguration({ ...FAST, cost: 1024.5 })).toBe(false)
+  })
+
+  it('rejects a non-positive or non-integer block size', () => {
+    expect(hasher.verifyConfiguration({ ...FAST, blockSize: 0 })).toBe(false)
+    expect(hasher.verifyConfiguration({ ...FAST, blockSize: -8 })).toBe(false)
+    expect(hasher.verifyConfiguration({ ...FAST, blockSize: 1.5 })).toBe(false)
+  })
+
+  it('rejects a non-positive or non-integer parallelism', () => {
+    expect(hasher.verifyConfiguration({ ...FAST, parallelism: 0 })).toBe(false)
+    expect(hasher.verifyConfiguration({ ...FAST, parallelism: -1 })).toBe(false)
+    expect(hasher.verifyConfiguration({ ...FAST, parallelism: 0.5 })).toBe(false)
+  })
+
+  it('rejects parameters scrypt itself cannot satisfy', () => {
+    // r * p >= 2^30 is invalid for scrypt; the probe round-trip catches it.
+    expect(hasher.verifyConfiguration({ cost: 2, blockSize: 2 ** 20, parallelism: 2 ** 10 })).toBe(
+      false,
+    )
+  })
+})
+
 describe('exports', () => {
   it('exposes InvalidHashError', () => {
     expect(new InvalidHashError()).toBeInstanceOf(Error)

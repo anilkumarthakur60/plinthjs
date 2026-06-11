@@ -11,6 +11,7 @@
 export const VERSION = '0.1.0'
 
 export {
+  type AttachmentContents,
   type Backoff,
   type BodyFormat,
   type HeaderBag,

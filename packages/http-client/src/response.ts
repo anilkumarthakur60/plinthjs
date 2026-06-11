@@ -4,6 +4,7 @@
  * (`ok`/`successful`/`failed`/`clientError`/`serverError`), body decoders (`json`/`text`),
  * header access, and `throw()` to convert a non-2xx response into an exception.
  */
+import { Collection, collect } from '@mason/support'
 
 /**
  * Error thrown by {@link HttpResponse.throw} when a response is not successful.
@@ -119,11 +120,93 @@ export class HttpResponse {
   }
 
   /**
+   * Decode the body as a plain JSON object — the Laravel `Response::object()` equivalent (returning
+   * a plain record rather than a `stdClass`). Returns an empty object when the body is empty,
+   * invalid JSON, or decodes to a non-object (array/scalar).
+   */
+  object(): Record<string, unknown> {
+    if (this.rawBody.length === 0) {
+      return {}
+    }
+    let parsed: unknown
+    try {
+      parsed = JSON.parse(this.rawBody)
+    } catch {
+      return {}
+    }
+    if (parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed)) {
+      return parsed as Record<string, unknown>
+    }
+    return {}
+  }
+
+  /**
+   * Wrap the decoded JSON body in a `@mason/support` {@link Collection} — the Laravel
+   * `Response::collect()` equivalent. A JSON array collects its items; an object collects its
+   * values; a scalar collects as a one-element collection; an empty or invalid body collects empty.
+   */
+  collect(): Collection<unknown> {
+    let data: unknown
+    try {
+      data = this.json()
+    } catch {
+      return collect<unknown>([])
+    }
+    if (Array.isArray(data)) {
+      return collect<unknown>(data)
+    }
+    if (data !== null && typeof data === 'object') {
+      return collect<unknown>(Object.values(data))
+    }
+    return data === undefined ? collect<unknown>([]) : collect<unknown>([data])
+  }
+
+  /**
    * Return this response when successful, otherwise throw a {@link HttpRequestError}.
    * The Laravel `Response::throw()` equivalent — chainable on the happy path.
    */
   throw(): this {
     if (this.failed()) {
+      throw new HttpRequestError(this)
+    }
+    return this
+  }
+
+  /**
+   * {@link HttpResponse.throw} only when `condition` is `true` (or its callback, given this
+   * response, returns `true`) — so a failed response still passes through when the condition is
+   * `false`. The Laravel `Response::throwIf()` equivalent. Chains.
+   */
+  throwIf(condition: boolean | ((response: HttpResponse) => boolean)): this {
+    const met = typeof condition === 'function' ? condition(this) : condition
+    return met ? this.throw() : this
+  }
+
+  /** The inverse of {@link HttpResponse.throwIf}. The Laravel `Response::throwUnless()` equivalent. */
+  throwUnless(condition: boolean | ((response: HttpResponse) => boolean)): this {
+    const met = typeof condition === 'function' ? condition(this) : condition
+    return met ? this : this.throw()
+  }
+
+  /**
+   * Throw a {@link HttpRequestError} when the response status matches `status` (a code or a
+   * predicate over the code). The Laravel `Response::throwIfStatus()` equivalent. Chains.
+   */
+  throwIfStatus(status: number | ((status: number) => boolean)): this {
+    const matched = typeof status === 'function' ? status(this.status()) : this.status() === status
+    if (matched) {
+      throw new HttpRequestError(this)
+    }
+    return this
+  }
+
+  /**
+   * Throw a {@link HttpRequestError} unless the response status matches `status`. The Laravel
+   * `Response::throwUnlessStatus()` equivalent. Chains.
+   */
+  throwUnlessStatus(status: number | ((status: number) => boolean)): this {
+    const matched = typeof status === 'function' ? status(this.status()) : this.status() === status
+    if (!matched) {
       throw new HttpRequestError(this)
     }
     return this

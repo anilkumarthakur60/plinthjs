@@ -69,6 +69,13 @@ async function record(input: FetchInput, init?: RequestInit): Promise<RecordedRe
     body = init.body
   } else if (init?.body instanceof URLSearchParams) {
     body = init.body.toString()
+  } else if (init?.body instanceof Uint8Array) {
+    // Byte bodies (e.g. multipart) decode latin1 so every byte round-trips into the recorded
+    // string — boundary/shape assertions can parse it without corruption. Decoded by hand:
+    // TextDecoder('latin1') is actually windows-1252 per the WHATWG spec and corrupts 0x80–0x9F.
+    let decoded = ''
+    for (const byte of init.body) decoded += String.fromCodePoint(byte)
+    body = decoded
   } else if (init?.body !== undefined && init.body !== null) {
     body = '[non-string body]'
   }
@@ -160,6 +167,47 @@ export class FakeHttp {
   /** The last recorded request, or `undefined` if none. */
   lastRequest(): RecordedRequest | undefined {
     return this.requests.at(-1)
+  }
+
+  // --- Assertions (the `Http::assertSent` family) ----------------------------
+
+  /**
+   * Assert at least one recorded request satisfies `cb`, throwing otherwise. Framework-agnostic
+   * (a plain `Error`), so it works under any test runner. The Laravel `Http::assertSent()`
+   * equivalent.
+   */
+  assertSent(cb: (request: RecordedRequest) => boolean): void {
+    if (!this.requests.some((request) => cb(request))) {
+      throw new Error(
+        'Expected at least one recorded request to match the given callback, but none did ' +
+          `(${this.requests.length} recorded).`,
+      )
+    }
+  }
+
+  /** Assert no recorded request satisfies `cb`. The Laravel `Http::assertNotSent()` equivalent. */
+  assertNotSent(cb: (request: RecordedRequest) => boolean): void {
+    if (this.requests.some((request) => cb(request))) {
+      throw new Error('Expected no recorded request to match the given callback, but one did.')
+    }
+  }
+
+  /** Assert exactly `count` requests were recorded. The Laravel `Http::assertSentCount()` equivalent. */
+  assertSentCount(count: number): void {
+    if (this.requests.length !== count) {
+      throw new Error(
+        `Expected ${count} request(s) to have been sent, but ${this.requests.length} were recorded.`,
+      )
+    }
+  }
+
+  /** Assert no requests were recorded at all. The Laravel `Http::assertNothingSent()` equivalent. */
+  assertNothingSent(): void {
+    if (this.requests.length > 0) {
+      throw new Error(
+        `Expected no requests to have been sent, but ${this.requests.length} were recorded.`,
+      )
+    }
   }
 }
 

@@ -15,11 +15,14 @@ export type QueryParams = Record<
   string | number | boolean | null | undefined | readonly (string | number | boolean)[]
 >
 
-/** How the request body should be encoded. Mirrors Laravel's `asJson()` / `asForm()` toggles. */
-export type BodyFormat = 'json' | 'form'
+/** How the request body should be encoded. Mirrors Laravel's `asJson()`/`asForm()`/`asMultipart()`. */
+export type BodyFormat = 'json' | 'form' | 'multipart'
 
 /** A request body — an object (encoded per {@link BodyFormat}) or a raw string. */
 export type RequestBody = Record<string, unknown> | readonly unknown[] | string
+
+/** The contents accepted by {@link HttpClient.attach}: text or raw bytes (`Buffer` included). */
+export type AttachmentContents = string | Uint8Array
 
 /**
  * The mutable, normalised view of an outgoing request handed to a {@link RequestMiddleware}.
@@ -33,8 +36,8 @@ export interface OutgoingRequest {
   url: string
   /** The request headers (mutate in place to add/remove headers for this request). */
   readonly headers: HeaderBag
-  /** The encoded request body, or `undefined` for bodyless requests. */
-  body: string | undefined
+  /** The encoded request body (`Uint8Array` for multipart/raw-bytes), or `undefined` when none. */
+  body: string | Uint8Array | undefined
 }
 
 /**
@@ -101,6 +104,52 @@ function base64Encode(value: string): string {
   return btoa(value)
 }
 
+/** One file part queued by {@link HttpClient.attach} for the multipart body. */
+interface MultipartPart {
+  readonly name: string
+  readonly contents: AttachmentContents
+  readonly filename: string | undefined
+  readonly headers: HeaderBag | undefined
+}
+
+/** A raw body installed by {@link HttpClient.withBody}, sent when no per-call body is given. */
+interface RawBody {
+  readonly body: string | Uint8Array
+  readonly contentType: string
+}
+
+/**
+ * Generate a multipart boundary: a fixed marker plus random alphanumerics, long enough that a
+ * collision with body content is practically impossible (the Guzzle/`FormData` approach).
+ */
+function generateBoundary(): string {
+  let random = ''
+  while (random.length < 24) random += Math.random().toString(36).slice(2)
+  return `----MasonFormBoundary${random.slice(0, 24)}`
+}
+
+/** Concatenate byte chunks into a single `Uint8Array`. */
+function concatBytes(chunks: readonly Uint8Array[]): Uint8Array {
+  let total = 0
+  for (const chunk of chunks) total += chunk.byteLength
+  const out = new Uint8Array(total)
+  let offset = 0
+  for (const chunk of chunks) {
+    out.set(chunk, offset)
+    offset += chunk.byteLength
+  }
+  return out
+}
+
+/** Coerce a text-field value to its multipart string form (scalars verbatim, objects as JSON). */
+function fieldValue(value: unknown): string {
+  if (typeof value === 'string') return value
+  if (typeof value === 'number' || typeof value === 'boolean' || typeof value === 'bigint') {
+    return String(value)
+  }
+  return JSON.stringify(value)
+}
+
 /**
  * Internal, fully-resolved client state. Kept separate from {@link HttpClientOptions} so the
  * fluent mutators always operate on concrete values.
@@ -111,11 +160,16 @@ interface ClientState {
   headers: HeaderBag
   query: QueryParams
   timeout: number
+  connectTimeout: number
   retries: number
   retryDelay: Backoff
   sleep: (ms: number) => Promise<void>
   bodyFormat: BodyFormat
   beforeSending: RequestMiddleware[]
+  parts: MultipartPart[]
+  rawBody: RawBody | undefined
+  cookies: Record<string, string>
+  redirect: 'follow' | 'manual' | undefined
 }
 
 /**
@@ -132,11 +186,16 @@ export class HttpClient {
       headers: { ...options.headers },
       query: { ...options.query },
       timeout: options.timeout ?? 0,
+      connectTimeout: 0,
       retries: options.retries ?? 0,
       retryDelay: options.retryDelay ?? 0,
       sleep: options.sleep ?? realSleep,
       bodyFormat: options.bodyFormat ?? 'json',
       beforeSending: [...(options.beforeSending ?? [])],
+      parts: [],
+      rawBody: undefined,
+      cookies: {},
+      redirect: undefined,
     }
   }
 
@@ -227,6 +286,87 @@ export class HttpClient {
   /** Set the `Accept` header to `application/json`. The Laravel `acceptJson()` equivalent. */
   acceptJson(): this {
     this.state.headers['Accept'] = 'application/json'
+    return this
+  }
+
+  /** Send the body as `multipart/form-data`. Implied by {@link HttpClient.attach}. */
+  asMultipart(): this {
+    this.state.bodyFormat = 'multipart'
+    return this
+  }
+
+  /**
+   * Attach a file part to the request, switching the body to `multipart/form-data` — the Laravel
+   * `attach($name, $contents, $filename, $headers)` equivalent. `contents` may be a string or raw
+   * bytes (`Buffer`/`Uint8Array`). Any object body passed to `post()`/`put()`/… is encoded as the
+   * form's text fields alongside the attached parts; the boundary is generated per request.
+   */
+  attach(name: string, contents: AttachmentContents, filename?: string, headers?: HeaderBag): this {
+    this.state.parts.push({
+      name,
+      contents,
+      filename,
+      headers: headers === undefined ? undefined : { ...headers },
+    })
+    this.state.bodyFormat = 'multipart'
+    return this
+  }
+
+  /**
+   * Install a raw request body with an explicit `Content-Type`, sent whenever a request method
+   * carries a body and no per-call body is supplied — the Laravel `withBody($content, $contentType)`
+   * equivalent. Accepts text or raw bytes.
+   */
+  withBody(raw: string | Uint8Array, contentType: string): this {
+    this.state.rawBody = { body: raw, contentType }
+    return this
+  }
+
+  /**
+   * Set a connection timeout in **seconds** — the Laravel `connectTimeout($seconds)` equivalent.
+   * Best-effort: `fetch` exposes no connect-phase hook, so the timeout is enforced via an
+   * `AbortSignal` that fires when no response (headers) has arrived within the window — it bounds
+   * time-to-first-response rather than the TCP connect alone. The overall
+   * {@link HttpClient.timeout} still applies independently.
+   */
+  connectTimeout(seconds: number): this {
+    this.state.connectTimeout = seconds * 1000
+    return this
+  }
+
+  /** Set the `User-Agent` header. The Laravel `withUserAgent($userAgent)` equivalent. */
+  withUserAgent(ua: string): this {
+    this.state.headers['User-Agent'] = ua
+    return this
+  }
+
+  /**
+   * Merge cookies sent with every request via the `Cookie` header (values URI-encoded) — the
+   * Laravel `withCookies($cookies, $domain)` equivalent, minus the domain (a single header has no
+   * domain scoping). An explicit `Cookie` header set by the caller wins.
+   */
+  withCookies(cookies: Record<string, string>): this {
+    Object.assign(this.state.cookies, cookies)
+    return this
+  }
+
+  /**
+   * Cap redirect-following at `max` — the Laravel/Guzzle `maxRedirects($max)` equivalent,
+   * best-effort: `fetch` only distinguishes "follow" from "don't follow", so `0` disables
+   * redirects entirely (`redirect: 'manual'`) while any positive value keeps `fetch`'s default
+   * following (whose internal cap, typically 20, cannot be tuned).
+   */
+  maxRedirects(max: number): this {
+    this.state.redirect = max <= 0 ? 'manual' : 'follow'
+    return this
+  }
+
+  /**
+   * Do not follow redirects: 3xx responses are returned as-is (`redirect: 'manual'`). The Laravel
+   * `withoutRedirecting()` equivalent.
+   */
+  withoutRedirecting(): this {
+    this.state.redirect = 'manual'
     return this
   }
 
@@ -328,21 +468,43 @@ export class HttpClient {
 
   // --- Internals -----------------------------------------------------------
 
-  /** Run a single fetch, wiring up the optional timeout `AbortController`. */
+  /**
+   * Run a single fetch, wiring up the optional timeout/connect-timeout `AbortController`. Both
+   * timers abort the same request; they are cleared once the response (headers) has arrived, which
+   * is also why the connect timeout is best-effort (see {@link HttpClient.connectTimeout}).
+   */
   private async dispatch(url: string, init: RequestInit): Promise<Response> {
-    if (this.state.timeout <= 0) {
+    if (this.state.timeout <= 0 && this.state.connectTimeout <= 0) {
       return this.state.fetch(url, init)
     }
 
     const controller = new AbortController()
-    const timer = setTimeout(() => {
-      controller.abort(new Error(`HTTP request to ${url} timed out after ${this.state.timeout}ms.`))
-    }, this.state.timeout)
+    const timers: ReturnType<typeof setTimeout>[] = []
+    if (this.state.timeout > 0) {
+      timers.push(
+        setTimeout(() => {
+          controller.abort(
+            new Error(`HTTP request to ${url} timed out after ${this.state.timeout}ms.`),
+          )
+        }, this.state.timeout),
+      )
+    }
+    if (this.state.connectTimeout > 0) {
+      timers.push(
+        setTimeout(() => {
+          controller.abort(
+            new Error(
+              `HTTP request to ${url} exceeded the ${this.state.connectTimeout}ms connect timeout.`,
+            ),
+          )
+        }, this.state.connectTimeout),
+      )
+    }
 
     try {
       return await this.state.fetch(url, { ...init, signal: controller.signal })
     } finally {
-      clearTimeout(timer)
+      for (const timer of timers) clearTimeout(timer)
     }
   }
 
@@ -399,23 +561,103 @@ export class HttpClient {
   private buildRequest(
     method: string,
     options: SendOptions,
-  ): { headers: HeaderBag; body: string | undefined } {
+  ): { headers: HeaderBag; body: string | Uint8Array | undefined } {
     const headers: HeaderBag = { ...this.state.headers, ...options.headers }
-    let body: string | undefined
+    this.applyCookies(headers)
+    let body: string | Uint8Array | undefined
 
-    if (options.body !== undefined && !this.isBodylessMethod(method)) {
-      const encoded = this.encodeBody(options.body)
-      body = encoded.body
-      // Respect an explicit Content-Type the caller already set.
-      if (
-        encoded.contentType !== undefined &&
-        this.findHeader(headers, 'content-type') === undefined
-      ) {
+    if (!this.isBodylessMethod(method)) {
+      if (this.state.bodyFormat === 'multipart' || this.state.parts.length > 0) {
+        const encoded = this.encodeMultipart(options.body)
+        body = encoded.body
+        // The boundary is generated here, so the multipart Content-Type always wins.
         headers['Content-Type'] = encoded.contentType
+      } else if (options.body !== undefined) {
+        const encoded = this.encodeBody(options.body)
+        body = encoded.body
+        // Respect an explicit Content-Type the caller already set.
+        if (
+          encoded.contentType !== undefined &&
+          this.findHeader(headers, 'content-type') === undefined
+        ) {
+          headers['Content-Type'] = encoded.contentType
+        }
+      } else if (this.state.rawBody !== undefined) {
+        body = this.state.rawBody.body
+        if (this.findHeader(headers, 'content-type') === undefined) {
+          headers['Content-Type'] = this.state.rawBody.contentType
+        }
       }
     }
 
     return { headers, body }
+  }
+
+  /** Serialize the configured cookies into a `Cookie` header (an explicit caller header wins). */
+  private applyCookies(headers: HeaderBag): void {
+    const entries = Object.entries(this.state.cookies)
+    if (entries.length === 0 || this.findHeader(headers, 'cookie') !== undefined) {
+      return
+    }
+    headers['Cookie'] = entries
+      .map(([name, value]) => `${name}=${encodeURIComponent(value)}`)
+      .join('; ')
+  }
+
+  /**
+   * Encode the attached parts (plus any object body's entries as text fields) into a
+   * `multipart/form-data` body with a freshly generated boundary.
+   */
+  private encodeMultipart(body: RequestBody | undefined): {
+    body: Uint8Array
+    contentType: string
+  } {
+    const boundary = generateBoundary()
+    const encoder = new TextEncoder()
+    const chunks: Uint8Array[] = []
+    const push = (text: string): void => {
+      chunks.push(encoder.encode(text))
+    }
+
+    if (body !== undefined && typeof body !== 'string' && !Array.isArray(body)) {
+      for (const [name, value] of Object.entries(body)) {
+        if (value === null || value === undefined) {
+          continue
+        }
+        push(
+          `--${boundary}\r\nContent-Disposition: form-data; name="${name}"\r\n\r\n` +
+            `${fieldValue(value)}\r\n`,
+        )
+      }
+    }
+
+    for (const part of this.state.parts) {
+      let head = `--${boundary}\r\nContent-Disposition: form-data; name="${part.name}"`
+      if (part.filename !== undefined) {
+        head += `; filename="${part.filename}"`
+      }
+      head += '\r\n'
+      let hasContentType = false
+      for (const [name, value] of Object.entries(part.headers ?? {})) {
+        head += `${name}: ${value}\r\n`
+        if (name.toLowerCase() === 'content-type') {
+          hasContentType = true
+        }
+      }
+      if (!hasContentType && part.filename !== undefined) {
+        head += 'Content-Type: application/octet-stream\r\n'
+      }
+      head += '\r\n'
+      push(head)
+      chunks.push(typeof part.contents === 'string' ? encoder.encode(part.contents) : part.contents)
+      push('\r\n')
+    }
+
+    push(`--${boundary}--\r\n`)
+    return {
+      body: concatBytes(chunks),
+      contentType: `multipart/form-data; boundary=${boundary}`,
+    }
   }
 
   /** Build a fresh {@link OutgoingRequest} and run every registered hook against it. */
@@ -423,7 +665,7 @@ export class HttpClient {
     method: string,
     url: string,
     headers: HeaderBag,
-    body: string | undefined,
+    body: string | Uint8Array | undefined,
   ): OutgoingRequest {
     const request: OutgoingRequest = { method, url, headers: { ...headers }, body }
     for (const middleware of this.state.beforeSending) {
@@ -437,6 +679,9 @@ export class HttpClient {
     const init: RequestInit = { method, headers: request.headers }
     if (request.body !== undefined) {
       init.body = request.body
+    }
+    if (this.state.redirect !== undefined) {
+      init.redirect = this.state.redirect
     }
     return init
   }

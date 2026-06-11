@@ -2,10 +2,14 @@
  * @mason/auth — authentication, the Laravel `Illuminate\Auth` equivalent.
  *
  * The {@link Authenticatable} / {@link UserProvider} / {@link Guard} contracts, an in-memory
- * {@link ArrayUserProvider} over {@link GenericUser}s (passwords verified through `@mason/encryption`),
- * the {@link SessionGuard} (stateful, web) and {@link TokenGuard} (stateless, API), an
- * {@link AuthManager} that resolves named guards, and the {@link authenticateSession} /
- * {@link authenticateToken} HTTP middleware (with {@link getUser} to read the user off the request).
+ * {@link ArrayUserProvider} over {@link GenericUser}s (passwords verified through `@mason/encryption`,
+ * re-hashed on login via {@link UserProvider.rehashPasswordIfRequired}), the {@link SessionGuard}
+ * (stateful, web — with `attemptWhen`, HTTP Basic, remember-me, and the logout variants), the
+ * {@link TokenGuard} (stateless, API), the {@link RequestGuard} behind
+ * {@link AuthManager.viaRequest}, an {@link AuthManager} that resolves named guards, the Laravel
+ * auth event classes dispatched through the structural {@link AuthEvents} seam, and the
+ * {@link authenticateSession} / {@link authenticateToken} / {@link redirectIfAuthenticated} /
+ * {@link requirePassword} HTTP middleware (with {@link getUser} to read the user off the request).
  */
 
 /** The Mason version this build of `auth` ships with. */
@@ -13,8 +17,10 @@ export const VERSION = '0.1.0'
 
 export type {
   Authenticatable,
+  AuthEvents,
   Credentials,
   Guard,
+  PasswordUpdatable,
   Rememberable,
   StatefulGuard,
   UserProvider,
@@ -26,9 +32,41 @@ export {
   type VerifiableUser,
   type VerificationSignature,
 } from './email-verification'
-export { SessionGuard, TokenGuard } from './guards'
+export {
+  Attempting,
+  Authenticated,
+  CurrentDeviceLogout,
+  Failed,
+  Lockout,
+  Login,
+  Logout,
+  OtherDeviceLogout,
+  PasswordReset,
+  Registered,
+  Validated,
+  Verified,
+} from './events'
+export {
+  type AttemptCallback,
+  PASSWORD_HASH_SESSION_KEY,
+  RequestGuard,
+  type RequestUserResolver,
+  SessionGuard,
+  type SessionGuardOptions,
+  TokenGuard,
+  type TokenGuardOptions,
+} from './guards'
 export { AuthManager, type GuardFactory } from './manager'
-export { AuthenticationError, authenticateSession, authenticateToken, getUser } from './middleware'
+export {
+  AuthenticationError,
+  authenticateSession,
+  authenticateToken,
+  confirmPassword,
+  getUser,
+  PASSWORD_CONFIRMED_AT_SESSION_KEY,
+  redirectIfAuthenticated,
+  requirePassword,
+} from './middleware'
 export {
   ArrayTokenRepository,
   type ArrayTokenRepositoryOptions,

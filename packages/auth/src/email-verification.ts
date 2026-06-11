@@ -7,7 +7,9 @@
  */
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto'
 
-import type { Authenticatable } from './contracts'
+import { Verified } from './events'
+
+import type { AuthEvents, Authenticatable } from './contracts'
 
 /** A user whose email address can be verified. The Laravel `MustVerifyEmail` contract. */
 export interface MustVerifyEmail {
@@ -38,6 +40,8 @@ export interface EmailVerifierOptions {
   expireMinutes?: number
   /** Injected clock for deterministic expiry. Default `() => new Date()`. */
   now?: () => Date
+  /** Optional event dispatcher; `Verified` is dispatched when a user is first verified. */
+  events?: AuthEvents
 }
 
 /** Mints and checks signed, expiring email-verification payloads. */
@@ -45,11 +49,13 @@ export class EmailVerifier {
   private readonly secret: string
   private readonly expireMinutes: number
   private readonly now: () => Date
+  private readonly events: AuthEvents | undefined
 
   constructor(options: EmailVerifierOptions) {
     this.secret = options.secret
     this.expireMinutes = options.expireMinutes ?? 60
     this.now = options.now ?? ((): Date => new Date())
+    this.events = options.events
   }
 
   /** A stable hash of the user's email — proves the link was issued for this exact address. */
@@ -75,7 +81,10 @@ export class EmailVerifier {
    */
   async verify(user: VerifiableUser, payload: VerificationSignature): Promise<boolean> {
     if (!this.isValid(user, payload)) return false
-    if (!user.hasVerifiedEmail()) await user.markEmailAsVerified()
+    if (!user.hasVerifiedEmail()) {
+      await user.markEmailAsVerified()
+      this.events?.dispatch(new Verified(user))
+    }
     return true
   }
 

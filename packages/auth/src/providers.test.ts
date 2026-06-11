@@ -50,3 +50,42 @@ describe('ArrayUserProvider', () => {
     expect(await provider.validateCredentials(user!, { password: 'nope' })).toBe(false)
   })
 })
+
+describe('ArrayUserProvider rehashPasswordIfRequired', () => {
+  it('re-hashes and persists when the cost parameters are stale', async () => {
+    const legacy = new Hasher({ cost: 16 })
+    const current = new Hasher({ cost: 32 })
+    const user = new GenericUser({ id: 1, email: 'a@b.c', password: legacy.make('secret') })
+    const provider = new ArrayUserProvider([user], current)
+
+    await provider.rehashPasswordIfRequired(user, { password: 'secret' })
+
+    expect(user.getAuthPassword().startsWith('scrypt$32$')).toBe(true)
+    expect(current.check('secret', user.getAuthPassword())).toBe(true)
+  })
+
+  it('leaves an up-to-date hash untouched', async () => {
+    const provider = userProvider()
+    const user = (await provider.retrieveById(1)) as GenericUser
+    const before = user.getAuthPassword()
+    await provider.rehashPasswordIfRequired(user, { password: 'secret' })
+    expect(user.getAuthPassword()).toBe(before)
+  })
+
+  it('force re-hashes even when the parameters match', async () => {
+    const provider = userProvider()
+    const user = (await provider.retrieveById(1)) as GenericUser
+    const before = user.getAuthPassword()
+    await provider.rehashPasswordIfRequired(user, { password: 'secret' }, true)
+    expect(user.getAuthPassword()).not.toBe(before)
+    expect(hasher.check('secret', user.getAuthPassword())).toBe(true)
+  })
+
+  it('ignores credentials without a string password', async () => {
+    const provider = userProvider()
+    const user = (await provider.retrieveById(1)) as GenericUser
+    const before = user.getAuthPassword()
+    await provider.rehashPasswordIfRequired(user, {}, true)
+    expect(user.getAuthPassword()).toBe(before)
+  })
+})

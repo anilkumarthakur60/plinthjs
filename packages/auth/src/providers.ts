@@ -6,14 +6,20 @@
  */
 import { timingSafeEqual } from 'node:crypto'
 
-import type { Authenticatable, Credentials, Rememberable, UserProvider } from './contracts'
+import type {
+  Authenticatable,
+  Credentials,
+  PasswordUpdatable,
+  Rememberable,
+  UserProvider,
+} from './contracts'
 import type { Hasher } from '@mason/encryption'
 
 /** Default column holding a user's remember-me token. */
 const REMEMBER_TOKEN = 'remember_token'
 
 /** A simple record-backed {@link Authenticatable}. The Laravel `GenericUser` equivalent. */
-export class GenericUser implements Authenticatable, Rememberable {
+export class GenericUser implements Authenticatable, Rememberable, PasswordUpdatable {
   constructor(
     readonly attributes: Record<string, unknown>,
     private readonly identifierName = 'id',
@@ -33,6 +39,10 @@ export class GenericUser implements Authenticatable, Rememberable {
   getAuthPassword(): string {
     const password = this.attributes[this.passwordName]
     return typeof password === 'string' ? password : ''
+  }
+
+  setAuthPassword(hashed: string): void {
+    this.attributes[this.passwordName] = hashed
   }
 
   getRememberToken(): string | null {
@@ -93,11 +103,33 @@ export class ArrayUserProvider implements UserProvider {
     if (typeof password !== 'string') return Promise.resolve(false)
     return Promise.resolve(this.hasher.check(password, user.getAuthPassword()))
   }
+
+  /**
+   * Re-hash and persist the user's password when its cost parameters no longer match the hasher's
+   * (or always, when `force` is set) — the Laravel `rehashPasswordIfRequired`. Persists through the
+   * {@link PasswordUpdatable} seam, mirroring how remember tokens are persisted.
+   */
+  rehashPasswordIfRequired(
+    user: Authenticatable,
+    credentials: Credentials,
+    force = false,
+  ): Promise<void> {
+    const password = credentials['password']
+    if (typeof password !== 'string') return Promise.resolve()
+    if (!force && !this.hasher.needsRehash(user.getAuthPassword())) return Promise.resolve()
+    if (isPasswordUpdatable(user)) user.setAuthPassword(this.hasher.make(password))
+    return Promise.resolve()
+  }
 }
 
 /** Whether `user` supports remember-me persistence. */
 function isRememberable(user: Authenticatable): user is Authenticatable & Rememberable {
   return 'setRememberToken' in user && typeof user.setRememberToken === 'function'
+}
+
+/** Whether `user` supports password-hash persistence. */
+function isPasswordUpdatable(user: Authenticatable): user is Authenticatable & PasswordUpdatable {
+  return 'setAuthPassword' in user && typeof user.setAuthPassword === 'function'
 }
 
 /** Constant-time comparison of two remember-me tokens. */

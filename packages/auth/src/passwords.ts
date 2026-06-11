@@ -9,7 +9,9 @@
  */
 import { randomBytes } from 'node:crypto'
 
-import type { Authenticatable, Credentials, UserProvider } from './contracts'
+import { PasswordReset } from './events'
+
+import type { AuthEvents, Authenticatable, Credentials, UserProvider } from './contracts'
 import type { Hasher } from '@mason/encryption'
 
 /** The outcome of a broker operation — the Laravel `Password::*` status constants. */
@@ -125,10 +127,15 @@ export type PasswordResetCallback = (
 
 /** Drives the password-reset flow over a {@link UserProvider} and {@link TokenRepository}. */
 export class PasswordBroker {
+  private readonly events: AuthEvents | undefined
+
   constructor(
     private readonly users: UserProvider,
     private readonly tokens: TokenRepository,
-  ) {}
+    events?: AuthEvents,
+  ) {
+    this.events = events
+  }
 
   /**
    * Send a reset link: resolve the user from `credentials`, throttle repeat requests, mint a token,
@@ -159,6 +166,7 @@ export class PasswordBroker {
     if (!(await this.tokens.exists(user, credentials.token))) return PasswordStatus.InvalidToken
     await reset(user, credentials.password)
     await this.tokens.delete(user)
+    this.events?.dispatch(new PasswordReset(user))
     return PasswordStatus.PasswordReset
   }
 

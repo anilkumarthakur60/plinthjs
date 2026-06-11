@@ -25,6 +25,26 @@ export interface Rememberable {
   setRememberToken(token: string): void
 }
 
+/**
+ * A user whose password hash can be replaced — the persist seam used by
+ * {@link UserProvider.rehashPasswordIfRequired} (mirrors how remember tokens are persisted).
+ */
+export interface PasswordUpdatable {
+  /** Persist (in memory) a new password hash. */
+  setAuthPassword(hashed: string): void
+}
+
+/**
+ * A structural event-dispatcher seam — the `Illuminate\Contracts\Events\Dispatcher` shape the auth
+ * layer needs. Any object with a `dispatch(event)` method satisfies it (e.g. `@mason/events`),
+ * without this package importing an event implementation. When no dispatcher is provided the guards
+ * and brokers dispatch nothing, at zero overhead.
+ */
+export interface AuthEvents {
+  /** Dispatch an auth event object to its listeners. */
+  dispatch(event: object): void
+}
+
 /** Retrieves and validates users from storage. The Laravel `UserProvider` contract. */
 export interface UserProvider {
   /** Find a user by primary key, or `null`. */
@@ -37,6 +57,16 @@ export interface UserProvider {
   retrieveByCredentials(credentials: Credentials): Promise<Authenticatable | null>
   /** Whether `credentials` validate against `user` (constant-time password check). */
   validateCredentials(user: Authenticatable, credentials: Credentials): Promise<boolean>
+  /**
+   * Re-hash and persist the user's password when the hash's cost parameters are stale (or always,
+   * when `force` is set) — the Laravel 11+ `rehashPasswordIfRequired` provider method. Optional so
+   * existing providers keep compiling; guards call it through optional chaining.
+   */
+  rehashPasswordIfRequired?(
+    user: Authenticatable,
+    credentials: Credentials,
+    force?: boolean,
+  ): Promise<void>
 }
 
 /** A read-only authentication guard. The Laravel `Guard` contract. */
@@ -65,6 +95,9 @@ export interface StatefulGuard extends Guard {
   login(user: Authenticatable): void
   /** Log in by identifier, returning the user (or `null` if unknown). */
   loginUsingId(id: string | number): Promise<Authenticatable | null>
-  /** Log the current user out. */
-  logout(): void
+  /**
+   * Log the current user out. Session storage is cleared synchronously; implementations may return
+   * a promise for asynchronous teardown (e.g. cycling the remember token through the provider).
+   */
+  logout(): void | Promise<void>
 }

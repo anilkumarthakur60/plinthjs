@@ -10,6 +10,11 @@ import type { Middleware, TerminableMiddleware } from './middleware'
 
 const get = (url: string): Request => new Request({ method: 'GET', url })
 const block: Middleware = () => Promise.resolve(Response.make('blocked', 403))
+// A middleware that invokes its inner chain twice; a cached pipeline must behave identically.
+const retry: Middleware = async (req, next) => {
+  await next(req)
+  return next(req)
+}
 
 describe('HttpKernel — dispatch', () => {
   it('runs a closure route and returns its response', async () => {
@@ -173,5 +178,82 @@ describe('HttpKernel — result coercion', () => {
     const res = await new HttpKernel(router).handle(new Request({ method: 'HEAD', url: '/x' }))
     expect(res.status).toBe(200)
     expect(res.body).toBeNull()
+  })
+})
+
+describe('HttpKernel — route pipeline caching', () => {
+  it('reuses the composed pipeline across dispatches without leaking state', async () => {
+    const log: string[] = []
+    const mw: Middleware = (req, next) => {
+      log.push('mw')
+      return next(req)
+    }
+    const router = new Router()
+    router.get('/x', () => Response.make('ok')).middleware(mw, mw)
+    const kernel = new HttpKernel(router)
+    await kernel.handle(get('/x'))
+    await kernel.handle(get('/x'))
+    expect(log).toEqual(['mw', 'mw', 'mw', 'mw'])
+  })
+
+  it('picks up middleware appended to a route after a prior dispatch', async () => {
+    const log: string[] = []
+    const tag =
+      (name: string): Middleware =>
+      (req, next) => {
+        log.push(name)
+        return next(req)
+      }
+    const router = new Router()
+    const route = router.get('/x', () => Response.make('ok')).middleware(tag('first'))
+    const kernel = new HttpKernel(router)
+    await kernel.handle(get('/x'))
+    route.middleware(tag('second'))
+    await kernel.handle(get('/x'))
+    expect(log).toEqual(['first', 'first', 'second'])
+  })
+
+  it('re-resolves a string alias re-registered between dispatches', async () => {
+    const log: string[] = []
+    const tag =
+      (name: string): Middleware =>
+      (req, next) => {
+        log.push(name)
+        return next(req)
+      }
+    const router = new Router()
+    router.aliasMiddleware('auth', tag('v1'))
+    router.get('/x', () => Response.make('ok')).middleware('auth')
+    const kernel = new HttpKernel(router)
+    await kernel.handle(get('/x'))
+    router.aliasMiddleware('auth', tag('v2'))
+    await kernel.handle(get('/x'))
+    expect(log).toEqual(['v1', 'v2'])
+  })
+
+  it('runs a cached route pipeline inner chain twice when middleware calls next twice', async () => {
+    let handlerRuns = 0
+    const router = new Router()
+    router
+      .get('/x', () => {
+        handlerRuns += 1
+        return Response.make('ok')
+      })
+      .middleware(retry)
+    const kernel = new HttpKernel(router)
+    await kernel.handle(get('/x'))
+    await kernel.handle(get('/x'))
+    expect(handlerRuns).toBe(4)
+  })
+
+  it('still runs route terminable middleware on every dispatch when cached', async () => {
+    const terminate = vi.fn()
+    const mw: TerminableMiddleware = { handle: (req, next) => next(req), terminate }
+    const router = new Router()
+    router.get('/x', () => Response.make('ok')).middleware(mw)
+    const kernel = new HttpKernel(router)
+    await kernel.handle(get('/x'))
+    await kernel.handle(get('/x'))
+    expect(terminate).toHaveBeenCalledTimes(2)
   })
 })

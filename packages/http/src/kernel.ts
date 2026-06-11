@@ -19,10 +19,10 @@ import {
   MethodNotAllowedHttpException,
   NotFoundHttpException,
 } from './exceptions'
-import { runMiddleware, terminateMiddleware } from './middleware'
+import { composeMiddleware, isTerminable, runMiddleware, terminateMiddleware } from './middleware'
 import { Response } from './response'
 
-import type { MiddlewareEntry, Next } from './middleware'
+import type { MiddlewareEntry, MiddlewareReference, Next, TerminableMiddleware } from './middleware'
 import type { Request } from './request'
 import type { Route, RouteHandler, RouteHandlerClosure, RouteResult, Router } from './router'
 import type { Container, Newable } from '@mason/core'
@@ -34,6 +34,28 @@ import type { Container, Newable } from '@mason/core'
  */
 function isClassConstructor(fn: RouteHandlerClosure | Newable): fn is Newable {
   return Function.prototype.toString.call(fn).startsWith('class')
+}
+
+/**
+ * Per-route dispatch state, computed once and reused across requests: the resolved middleware
+ * stack's composed pipeline (ending in the route action), its terminable subset, and the reference
+ * list it was built from (so appending via `route.middleware(...)` invalidates the entry).
+ */
+interface RoutePipeline {
+  source: readonly MiddlewareReference[]
+  terminables: readonly TerminableMiddleware[]
+  pipeline: Next
+}
+
+/**
+ * Identity-compare two reference lists. Concrete entries always resolve to themselves, so a stack
+ * whose references are unchanged composes to an identical pipeline and the cached one is reusable.
+ */
+function sameReferences(
+  a: readonly MiddlewareReference[],
+  b: readonly MiddlewareReference[],
+): boolean {
+  return a.length === b.length && a.every((reference, index) => reference === b[index])
 }
 
 /** Construction options for {@link HttpKernel}. */
@@ -51,6 +73,10 @@ export class HttpKernel {
   private readonly middleware: MiddlewareEntry[]
   private readonly container: Container | undefined
   private readonly exceptionHandler: ExceptionHandler
+  /** Composed per-route pipelines; see {@link HttpKernel.routePipeline} for the reuse rules. */
+  private readonly pipelines = new WeakMap<Route, RoutePipeline>()
+  /** Resolved route actions (`null` = plain closure). `route.handler` is immutable, so no staleness. */
+  private readonly actions = new WeakMap<Route, readonly [Newable, string] | null>()
 
   constructor(router: Router, options: HttpKernelOptions = {}) {
     this.router = router
@@ -99,7 +125,7 @@ export class HttpKernel {
 
   /** Run `req` through the full pipeline and return the resulting {@link Response}. */
   async handle(req: Request): Promise<Response> {
-    let routeMiddleware: MiddlewareEntry[] = []
+    let routeTerminables: readonly TerminableMiddleware[] = []
 
     // Route matching + dispatch. Any error here is rendered in place so that global middleware
     // always receive a Response from `next()`.
@@ -110,16 +136,16 @@ export class HttpKernel {
         if (matched.type === 'method-not-allowed') {
           throw new MethodNotAllowedHttpException(matched.allowed)
         }
-        // Resolve any string alias/group references on the matched route to concrete entries.
-        routeMiddleware = this.router.resolveMiddleware(matched.route.getMiddleware())
+        // Resolve + compose the route's middleware before touching the request, so an unknown
+        // alias/group name still fails ahead of model binding (the pre-cache ordering).
+        const entry = this.routePipeline(matched.route)
+        routeTerminables = entry.terminables
         let prepared = outerReq.withParams(matched.params)
         // Attach the matched route's name so handlers/middleware can use `req.routeIs(...)`.
         const routeName = matched.route.getName()
         if (routeName !== undefined) prepared = prepared.withRouteName(routeName)
         const bound = await this.bindModels(prepared, matched.params)
-        return await runMiddleware(bound, routeMiddleware, (finalReq) =>
-          this.runAction(matched.route, finalReq),
-        )
+        return await entry.pipeline(bound)
       } catch (error) {
         return this.reportThenRender(outerReq, error)
       }
@@ -127,15 +153,47 @@ export class HttpKernel {
 
     let response: Response
     try {
-      response = await runMiddleware(req, this.middleware, dispatch)
+      response =
+        this.middleware.length === 0
+          ? await dispatch(req)
+          : await runMiddleware(req, this.middleware, dispatch)
     } catch (error) {
       // A global middleware threw before a response was produced.
       response = this.reportThenRender(req, error)
     }
 
     if (req.method() === 'HEAD') response.body = null
-    await terminateMiddleware(req, response, [...this.middleware, ...routeMiddleware])
+    // Terminators run global-stack first, then the matched route's — the combined-stack order.
+    if (this.middleware.length > 0) {
+      await terminateMiddleware(req, response, [...this.middleware, ...routeTerminables])
+    } else if (routeTerminables.length > 0) {
+      await terminateMiddleware(req, response, routeTerminables)
+    }
     return response
+  }
+
+  /**
+   * The composed pipeline for `route` (its resolved middleware stack ending in the route action).
+   * Cached per route so alias/group resolution and closure composition happen once, not per
+   * request. A cached entry is reused only while the route's reference list is unchanged
+   * ({@link sameReferences} — `route.middleware(...)` can append after registration), and stacks
+   * containing `string` references are never cached: their alias/group registrations live in
+   * mutable router registries and must be re-resolved each dispatch.
+   */
+  private routePipeline(route: Route): RoutePipeline {
+    const source = route.getMiddleware()
+    const cached = this.pipelines.get(route)
+    if (cached !== undefined && sameReferences(cached.source, source)) return cached
+    const entries = this.router.resolveMiddleware(source)
+    const built: RoutePipeline = {
+      source,
+      terminables: entries.filter((entry) => isTerminable(entry)),
+      pipeline: composeMiddleware(entries, (request) => this.runAction(route, request)),
+    }
+    if (!source.some((reference) => typeof reference === 'string')) {
+      this.pipelines.set(route, built)
+    }
+    return built
   }
 
   /**
@@ -143,15 +201,21 @@ export class HttpKernel {
    * to the request. A binding that resolves to nullish is a 404 (implicit-binding "not found").
    */
   private async bindModels(req: Request, params: Record<string, string>): Promise<Request> {
-    const resolved: Record<string, unknown> = {}
-    for (const [key, value] of Object.entries(params)) {
+    const keys = Object.keys(params)
+    if (keys.length === 0) return req
+    // Allocated lazily: most requests have params but no registered bindings.
+    let resolved: Record<string, unknown> | undefined
+    for (const key of keys) {
       const resolver = this.router.binding(key)
       if (resolver === undefined) continue
+      const value = params[key]
+      if (value === undefined) continue
       const model = await resolver(value, req)
       if (model === null || model === undefined) throw new NotFoundHttpException()
+      resolved ??= {}
       resolved[key] = model
     }
-    return Object.keys(resolved).length > 0 ? req.withBoundModels(resolved) : req
+    return resolved === undefined ? req : req.withBoundModels(resolved)
   }
 
   /**
@@ -161,8 +225,14 @@ export class HttpKernel {
    * from closures by {@link HttpKernel.resolveAction}.
    */
   private async runAction(route: Route, req: Request): Promise<Response> {
-    const target = HttpKernel.resolveAction(route.handler)
+    // `route.handler` never changes, so the class-vs-closure sniff (a `Function.prototype.toString`
+    // call) runs once per route. Controller instances are still resolved per request.
+    let target = this.actions.get(route)
     if (target === undefined) {
+      target = HttpKernel.resolveAction(route.handler) ?? null
+      this.actions.set(route, target)
+    }
+    if (target === null) {
       return HttpKernel.toResponse(await (route.handler as RouteHandlerClosure)(req))
     }
     const [controller, method] = target

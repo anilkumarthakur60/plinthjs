@@ -504,7 +504,8 @@ export class Response {
 
   /** Write the status, headers, and cookies (everything before the body) to `res`. */
   private writeHead(res: ServerResponse): void {
-    for (const [name, value] of Object.entries(this.headers)) res.setHeader(name, value)
+    const headers = this.headers
+    for (const name of Object.keys(headers)) res.setHeader(name, headers[name]!)
     if (this.setCookies.length > 0) res.setHeader('Set-Cookie', this.setCookies)
     res.statusCode = this.status
   }

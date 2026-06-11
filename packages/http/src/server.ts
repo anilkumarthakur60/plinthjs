@@ -5,18 +5,44 @@
  */
 import { createServer as createNodeServer } from 'node:http'
 
-import { Request } from './request'
+import { PayloadTooLargeHttpException, Request } from './request'
 
 import type { HttpKernel } from './kernel'
 import type { IncomingMessage, Server, ServerResponse } from 'node:http'
+
+/** Options for {@link createServer}/{@link serve}. */
+export interface ServerOptions {
+  /**
+   * The largest request body, in bytes, the adapter will buffer before answering
+   * `413 Payload Too Large`. Defaults to 1 MiB (see {@link Request.fromNode}); raise it for routes
+   * that legitimately accept big uploads.
+   */
+  maxBodyBytes?: number
+}
 
 /** Translate one Node request through the kernel and flush the response. */
 async function dispatch(
   kernel: HttpKernel,
   nodeReq: IncomingMessage,
   nodeRes: ServerResponse,
+  options: ServerOptions,
 ): Promise<void> {
-  const request = await Request.fromNode(nodeReq)
+  let request: Request
+  try {
+    request = await Request.fromNode(nodeReq, options)
+  } catch (error) {
+    if (error instanceof PayloadTooLargeHttpException) {
+      // The unread remainder of the oversized body would be misread as the next request, so the
+      // refusal also closes the connection rather than keeping it alive.
+      nodeRes.writeHead(413, {
+        'Content-Type': 'text/plain; charset=utf-8',
+        Connection: 'close',
+      })
+      nodeRes.end('Payload Too Large')
+      return
+    }
+    throw error
+  }
   const response = await kernel.handle(request)
   // Streamed responses are flushed chunk by chunk as their source yields; everything else is
   // written in one shot.
@@ -28,9 +54,9 @@ async function dispatch(
 }
 
 /** Create a `node:http` server that pipes every request through `kernel`. Does not start listening. */
-export function createServer(kernel: HttpKernel): Server {
+export function createServer(kernel: HttpKernel, options: ServerOptions = {}): Server {
   return createNodeServer((nodeReq, nodeRes) => {
-    void dispatch(kernel, nodeReq, nodeRes).catch(() => {
+    void dispatch(kernel, nodeReq, nodeRes, options).catch(() => {
       if (nodeRes.headersSent) {
         // A stream failed mid-flight: the head is gone, so the only honest signal is a cut socket.
         nodeRes.destroy()
@@ -43,8 +69,13 @@ export function createServer(kernel: HttpKernel): Server {
 }
 
 /** Create the server and start listening; resolves with the listening {@link Server}. */
-export function serve(kernel: HttpKernel, port: number, host?: string): Promise<Server> {
-  const server = createServer(kernel)
+export function serve(
+  kernel: HttpKernel,
+  port: number,
+  host?: string,
+  options?: ServerOptions,
+): Promise<Server> {
+  const server = createServer(kernel, options)
   return new Promise((resolve) => {
     const onListening = (): void => {
       resolve(server)

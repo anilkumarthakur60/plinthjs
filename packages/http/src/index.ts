@@ -37,8 +37,8 @@ export type {
   TerminableMiddleware,
 } from './middleware'
 export type { MultipartField, MultipartFilePart, MultipartParseResult } from './multipart'
-export { Request } from './request'
-export type { JsonValue, RequestInit } from './request'
+export { PayloadTooLargeHttpException, Request } from './request'
+export type { FromNodeOptions, JsonValue, RequestInit } from './request'
 export { UploadedFile } from './uploaded-file'
 export type { UploadedFileInit } from './uploaded-file'
 export { Response } from './response'
@@ -78,3 +78,4 @@ export {
   type WherePattern,
 } from './router'
 export { createServer, serve } from './server'
+export type { ServerOptions } from './server'

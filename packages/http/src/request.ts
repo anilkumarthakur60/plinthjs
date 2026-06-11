@@ -7,6 +7,7 @@
  */
 import { Collection, collect, filled as isFilledValue, Str } from '@mason/support'
 
+import { HttpException } from './exceptions'
 import { boundaryFromContentType, parseMultipart } from './multipart'
 import { UploadedFile } from './uploaded-file'
 
@@ -45,13 +46,41 @@ export interface RequestInit {
   host?: string
 }
 
+/** Options for {@link Request.fromNode}. */
+export interface FromNodeOptions {
+  /**
+   * The largest request body, in bytes, {@link Request.fromNode} will buffer before rejecting with
+   * a {@link PayloadTooLargeHttpException}. Defaults to 1 MiB. An oversized `Content-Length` is
+   * refused before a single byte is read; a chunked body is aborted as soon as the accumulated
+   * size crosses the cap, so an attacker can never make the process hold more than the limit.
+   */
+  maxBodyBytes?: number
+}
+
+/** The default {@link FromNodeOptions.maxBodyBytes}: 1 MiB. */
+const DEFAULT_MAX_BODY_BYTES = 1024 * 1024
+
+/**
+ * A `413 Payload Too Large`, thrown by {@link Request.fromNode} when an inbound body exceeds the
+ * configured cap — either declared up front by `Content-Length` or discovered while accumulating
+ * chunks. The server adapter answers it with a `413` and closes the connection (the unread
+ * remainder of the body would poison keep-alive reuse).
+ */
+export class PayloadTooLargeHttpException extends HttpException {
+  constructor(message = 'Payload Too Large') {
+    super(413, message)
+    this.name = 'PayloadTooLargeHttpException'
+  }
+}
+
 /** Lower-case a header map and drop undefined values. */
 function normalizeHeaders(
   headers: Record<string, string | string[] | undefined> | undefined,
 ): Map<string, string> {
   const map = new Map<string, string>()
   if (!headers) return map
-  for (const [key, raw] of Object.entries(headers)) {
+  for (const key of Object.keys(headers)) {
+    const raw = headers[key]
     if (raw === undefined) continue
     map.set(key.toLowerCase(), Array.isArray(raw) ? raw.join(', ') : raw)
   }
@@ -74,6 +103,44 @@ function stripPort(host: string | undefined): string | undefined {
   if (host === undefined || host.length === 0) return undefined
   const colon = host.lastIndexOf(':')
   return colon === -1 ? host : host.slice(0, colon)
+}
+
+/** A shared empty body buffer, so body-less requests skip a per-request allocation. */
+const EMPTY_BUFFER = Buffer.alloc(0)
+
+/**
+ * Whether `target` is a request path the WHATWG `URL` parser would return byte-for-byte unchanged:
+ * it must start with `/`, carry no query/fragment, contain only printable ASCII outside the path
+ * percent-encode set (`"` `<` `>` `\` `^` `` ` `` `{` `|` `}` are rewritten or encoded), and have
+ * no `/.` sequence (dot segments collapse). Such targets — the overwhelming hot path — skip
+ * `new URL()` entirely; anything unusual falls back to the real parser for identical output.
+ */
+function isPlainPath(target: string): boolean {
+  if (target.length === 0 || target.codePointAt(0) !== 0x2f) return false
+  let prev = 0x2f
+  for (let i = 1; i < target.length; i++) {
+    // A surrogate half reads as >= 0xd800, so multi-unit code points fail the printable-ASCII test.
+    const code = target.codePointAt(i) ?? 0
+    if (code <= 0x20 || code >= 0x7f) return false
+    if (
+      code === 0x22 || // "
+      code === 0x23 || // #
+      code === 0x3c || // <
+      code === 0x3e || // >
+      code === 0x3f || // ?
+      code === 0x5c || // \
+      code === 0x5e || // ^
+      code === 0x60 || // `
+      code === 0x7b || // {
+      code === 0x7c || // |
+      code === 0x7d // }
+    ) {
+      return false
+    }
+    if (code === 0x2e && prev === 0x2f) return false
+    prev = code
+  }
+  return true
 }
 
 /** The string spellings (case-insensitive, trimmed) {@link Request.boolean} reads as `true`. */
@@ -104,38 +171,53 @@ function coerceNumber(val: unknown): number | undefined {
 }
 
 export class Request {
-  private readonly _method: string
-  private readonly _url: URL
-  private readonly _host: string | undefined
+  private _method: string
+  /** The raw request target as received (`/users?page=2`); URL work happens lazily off it. */
+  private _target: string
+  /** Memoized WHATWG parse of {@link Request._target}; built only when normalization is needed. */
+  private _url: URL | undefined
+  /** Memoized pathname; a {@link isPlainPath plain} target resolves by slicing, sparing `new URL`. */
+  private _pathname: string | undefined
+  private _host: string | undefined
   /** The host as received (port included, if any) — backs {@link Request.httpHost}. */
-  private readonly _httpHost: string | undefined
+  private _httpHost: string | undefined
   /** The matched route's name, attached by the kernel after a successful match (for `routeIs`). */
   private _routeName: string | undefined
-  private readonly _headers: Map<string, string>
-  private readonly _rawBody: string
-  private readonly _rawBuffer: Buffer
-  private readonly _parsedBody: Record<string, unknown>
+  private _headers: Map<string, string>
+  /** Lazily-decoded utf8 view of {@link Request._rawBuffer} (eager when constructed from a string). */
+  private _rawBody: string | undefined
+  private _rawBuffer: Buffer
+  /** Memoized parsed body; `undefined` until the first input access forces the parse. */
+  private _parsedBody: Record<string, unknown> | undefined
   /** Memoized result of parsing a `multipart/form-data` body; `undefined` until first accessed. */
   private _multipart: MultipartParseResult | undefined
-  private readonly _routeParams: Record<string, string>
-  private readonly _attributes: Map<string, unknown>
-  private readonly _boundModels: Map<string, unknown>
-  private readonly _mergedInput: Record<string, unknown>
+  private _routeParams: Record<string, string>
+  private _attributes: Map<string, unknown>
+  private _boundModels: Map<string, unknown>
+  private _mergedInput: Record<string, unknown>
 
   /**
    * Construct from already-resolved primitives. Prefer {@link Request.fromNode} for a live
    * {@link IncomingMessage}; this constructor is what synthetic tests use directly.
    */
   constructor(init: RequestInit = {}) {
-    this._method = (init.method ?? 'GET').toUpperCase()
+    this._method = init.method === undefined ? 'GET' : init.method.toUpperCase()
+    this._target = init.url ?? '/'
+    this._url = undefined
+    this._pathname = undefined
     this._headers = normalizeHeaders(init.headers)
     const rawHost = init.host ?? this._headers.get('host')
     this._httpHost = rawHost === undefined || rawHost.length === 0 ? undefined : rawHost
     this._host = stripPort(rawHost)
-    this._url = new URL(init.url ?? '/', DUMMY_HOST)
-    this._rawBody = init.body ?? ''
-    this._rawBuffer = init.bodyBuffer ?? Buffer.from(init.body ?? '', 'utf8')
-    this._parsedBody = this.parseBody()
+    this._routeName = undefined
+    this._rawBody = init.body
+    this._rawBuffer =
+      init.bodyBuffer ??
+      (init.body === undefined || init.body.length === 0
+        ? EMPTY_BUFFER
+        : Buffer.from(init.body, 'utf8'))
+    this._parsedBody = undefined
+    this._multipart = undefined
     this._routeParams = {}
     this._attributes = new Map()
     this._boundModels = new Map()
@@ -144,30 +226,121 @@ export class Request {
 
   /**
    * Build a {@link Request} from a live Node {@link IncomingMessage}, draining and parsing the body.
-   * The Laravel `Request::capture()` equivalent for the `node:http` runtime.
+   * The Laravel `Request::capture()` equivalent for the `node:http` runtime. The body is buffered
+   * up to {@link FromNodeOptions.maxBodyBytes} (default 1 MiB); anything larger rejects with a
+   * {@link PayloadTooLargeHttpException} without buffering past the cap.
    */
-  static async fromNode(req: IncomingMessage): Promise<Request> {
-    const chunks: Buffer[] = []
-    for await (const chunk of req) {
-      chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk as Uint8Array))
+  static fromNode(req: IncomingMessage, options: FromNodeOptions = {}): Promise<Request> {
+    const maxBodyBytes = options.maxBodyBytes ?? DEFAULT_MAX_BODY_BYTES
+    const headers = req.headers
+    const method = req.method ?? 'GET'
+    const url = req.url ?? '/'
+
+    const declared = headers['content-length']
+    if (declared !== undefined && Number(declared) > maxBodyBytes) {
+      // The declared size alone is disqualifying: refuse before reading a single body byte.
+      return Promise.reject(new PayloadTooLargeHttpException())
     }
-    const buffer = Buffer.concat(chunks)
-    return new Request({
-      method: req.method ?? 'GET',
-      url: req.url ?? '/',
-      headers: req.headers,
-      body: buffer.toString('utf8'),
-      bodyBuffer: buffer,
+    if (
+      (declared === undefined || declared === '0') &&
+      headers['transfer-encoding'] === undefined
+    ) {
+      // No declared length and no chunked framing means no body (every GET/HEAD in practice):
+      // skip stream consumption entirely. Node completes the message itself, keep-alive intact.
+      return Promise.resolve(new Request({ method, url, headers }))
+    }
+
+    return new Promise((resolve, reject) => {
+      let single: Buffer | undefined
+      let chunks: Buffer[] | undefined
+      let total = 0
+      let settled = false
+      const onData = (chunk: Buffer | string): void => {
+        const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk)
+        total += buf.length
+        if (total > maxBodyBytes) {
+          // Stop accumulating the moment the cap is crossed; the adapter answers 413 and closes.
+          settled = true
+          req.removeListener('data', onData)
+          req.pause()
+          reject(new PayloadTooLargeHttpException())
+          return
+        }
+        if (chunks === undefined) {
+          if (single === undefined) single = buf
+          else {
+            chunks = [single, buf]
+            single = undefined
+          }
+        } else {
+          chunks.push(buf)
+        }
+      }
+      req.on('data', onData)
+      req.once('end', () => {
+        if (settled) return
+        settled = true
+        // A one-chunk body (the common case for small POSTs) is used as-is — no concat copy.
+        const bodyBuffer =
+          chunks === undefined ? (single ?? EMPTY_BUFFER) : Buffer.concat(chunks, total)
+        resolve(new Request({ method, url, headers, bodyBuffer }))
+      })
+      req.once('error', (error) => {
+        if (settled) return
+        settled = true
+        reject(error)
+      })
     })
+  }
+
+  /** The memoized WHATWG parse of the request target, for the paths that need normalization. */
+  private urlObject(): URL {
+    this._url ??= new URL(this._target, DUMMY_HOST)
+    return this._url
+  }
+
+  /** The URL-normalized pathname (untrimmed), via the plain-target fast path when possible. */
+  private pathname(): string {
+    let pathname = this._pathname
+    if (pathname === undefined) {
+      pathname = isPlainPath(this._target) ? this._target : this.urlObject().pathname
+      this._pathname = pathname
+    }
+    return pathname
+  }
+
+  /** The URL-normalized search component (`?…` or the empty string). */
+  private searchString(): string {
+    // Resolving the pathname may satisfy the fast path, which only matches query-less targets.
+    if (this._pathname === undefined) this.pathname()
+    const url = this._url
+    return url === undefined ? '' : url.search
+  }
+
+  /** The raw body as utf8 text, decoded from the byte buffer on first use and memoized. */
+  private rawBody(): string {
+    let raw = this._rawBody
+    if (raw === undefined) {
+      raw = this._rawBuffer.length === 0 ? '' : this._rawBuffer.toString('utf8')
+      this._rawBody = raw
+    }
+    return raw
+  }
+
+  /** Parse the body on first access and memoize; clones share the memo (the body is immutable). */
+  private parsedBody(): Record<string, unknown> {
+    this._parsedBody ??= this.parseBody()
+    return this._parsedBody
   }
 
   /** Parse the raw body according to the `Content-Type`, falling back to an empty object. */
   private parseBody(): Record<string, unknown> {
-    if (this._rawBody.length === 0) return {}
     const type = (this._headers.get('content-type') ?? '').toLowerCase()
     if (type.includes('application/json')) {
+      const raw = this.rawBody()
+      if (raw.length === 0) return {}
       try {
-        const parsed: unknown = JSON.parse(this._rawBody)
+        const parsed: unknown = JSON.parse(raw)
         if (parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed)) {
           return parsed as Record<string, unknown>
         }
@@ -178,7 +351,9 @@ export class Request {
       }
     }
     if (type.includes('application/x-www-form-urlencoded')) {
-      return parseUrlEncoded(this._rawBody)
+      const raw = this.rawBody()
+      if (raw.length === 0) return {}
+      return parseUrlEncoded(raw)
     }
     return {}
   }
@@ -204,13 +379,6 @@ export class Request {
     return result
   }
 
-  /** The multipart TEXT fields as a plain object, last value winning for a repeated name. */
-  private multipartFields(): Record<string, string> {
-    const out: Record<string, string> = {}
-    for (const field of this.multipart().fields) out[field.name] = field.value
-    return out
-  }
-
   // --- Method / URL --------------------------------------------------------
 
   /** The HTTP verb (upper-case). The `$request->method()` equivalent. */
@@ -225,14 +393,14 @@ export class Request {
 
   /** The path with no query string, e.g. `/users`. The `$request->path()` equivalent. */
   path(): string {
-    const pathname = this._url.pathname
+    const pathname = this.pathname()
     if (pathname.length > 1 && pathname.endsWith('/')) return pathname.replace(/\/+$/, '')
     return pathname
   }
 
   /** The full request target including any query string. The `$request->fullUrl()` equivalent. */
   url(): string {
-    return `${this._url.pathname}${this._url.search}`
+    return `${this.pathname()}${this.searchString()}`
   }
 
   /**
@@ -281,7 +449,7 @@ export class Request {
    */
   fullUrl(): string {
     const base = this.schemeAndHttpHost()
-    return base === undefined ? this.url() : `${base}${this._url.pathname}${this._url.search}`
+    return base === undefined ? this.url() : `${base}${this.pathname()}${this.searchString()}`
   }
 
   /**
@@ -289,7 +457,7 @@ export class Request {
    * are overridden). The `$request->fullUrlWithQuery()` equivalent.
    */
   fullUrlWithQuery(query: Record<string, string | number>): string {
-    const params = new URLSearchParams(this._url.searchParams)
+    const params = new URLSearchParams(this.urlObject().searchParams)
     for (const [key, value] of Object.entries(query)) params.set(key, String(value))
     return this.rebuildFullUrl(params)
   }
@@ -299,7 +467,7 @@ export class Request {
    * `$request->fullUrlWithoutQuery()` equivalent.
    */
   fullUrlWithoutQuery(keys: string[]): string {
-    const params = new URLSearchParams(this._url.searchParams)
+    const params = new URLSearchParams(this.urlObject().searchParams)
     for (const key of keys) params.delete(key)
     return this.rebuildFullUrl(params)
   }
@@ -308,7 +476,7 @@ export class Request {
   private rebuildFullUrl(params: URLSearchParams): string {
     const search = params.toString()
     const base = this.schemeAndHttpHost() ?? ''
-    return `${base}${this._url.pathname}${search.length > 0 ? `?${search}` : ''}`
+    return `${base}${this.pathname()}${search.length > 0 ? `?${search}` : ''}`
   }
 
   // --- Path / route matching (the `is()` family, `*` wildcards) --------------
@@ -354,14 +522,16 @@ export class Request {
   query(key: string, def?: string): string | undefined
   query(key?: string, def?: string): Record<string, string> | string | undefined {
     if (key === undefined) return this.queryAll()
-    const val = this._url.searchParams.get(key)
+    if (this.searchString().length === 0) return def
+    const val = this.urlObject().searchParams.get(key)
     return val ?? def
   }
 
   /** Every query parameter as a plain object. The `$request->query()` (no-arg) equivalent. */
   queryAll(): Record<string, string> {
     const out: Record<string, string> = {}
-    for (const [key, val] of this._url.searchParams.entries()) out[key] = val
+    if (this.searchString().length === 0) return out
+    for (const [key, val] of this.urlObject().searchParams.entries()) out[key] = val
     return out
   }
 
@@ -384,12 +554,11 @@ export class Request {
    * values supplied via {@link Request.merge}/{@link Request.mergeIfMissing} (merged values win).
    */
   all(): Record<string, unknown> {
-    return {
-      ...this.queryAll(),
-      ...this.multipartFields(),
-      ...this._parsedBody,
-      ...this._mergedInput,
+    const out: Record<string, unknown> = this.queryAll()
+    if (this.isMultipart()) {
+      for (const field of this.multipart().fields) out[field.name] = field.value
     }
+    return Object.assign(out, this.parsedBody(), this._mergedInput)
   }
 
   /** Read a merged input value by key, or `def` when absent. The `$request->input()` equivalent. */
@@ -586,7 +755,7 @@ export class Request {
 
   /** The raw, unparsed request body. */
   body(): string {
-    return this._rawBody
+    return this.rawBody()
   }
 
   /**
@@ -595,9 +764,10 @@ export class Request {
    * equivalent.
    */
   json<T = JsonValue>(def?: T): T | undefined {
-    if (this._rawBody.length === 0) return def
+    const raw = this.rawBody()
+    if (raw.length === 0) return def
     try {
-      return JSON.parse(this._rawBody) as T
+      return JSON.parse(raw) as T
     } catch {
       return def
     }
@@ -714,19 +884,28 @@ export class Request {
 
   // --- Route parameters ----------------------------------------------------
 
-  /** A structural copy carrying route parameters and attributes forward (kept immutable). */
+  /**
+   * A structural copy carrying route parameters and attributes forward (kept immutable). Every
+   * parsed artifact — headers, URL memos, body buffer, parsed/multipart memos — is immutable once
+   * built, so clones share it by reference; only the per-clone bags (route params, attributes,
+   * bound models, merged input) are copied.
+   */
   private cloneRequest(): Request {
-    const clone = new Request({
-      method: this._method,
-      url: this.url(),
-      headers: this.headers(),
-      body: this._rawBody,
-      bodyBuffer: this._rawBuffer,
-      ...(this._httpHost === undefined ? {} : { host: this._httpHost }),
-    })
+    const clone = new Request()
+    clone._method = this._method
+    clone._target = this._target
+    clone._url = this._url
+    clone._pathname = this._pathname
+    clone._host = this._host
+    clone._httpHost = this._httpHost
+    clone._routeName = this._routeName
+    clone._headers = this._headers
+    clone._rawBody = this._rawBody
+    clone._rawBuffer = this._rawBuffer
+    clone._parsedBody = this._parsedBody
+    clone._multipart = this._multipart
     Object.assign(clone._routeParams, this._routeParams)
     Object.assign(clone._mergedInput, this._mergedInput)
-    clone._routeName = this._routeName
     for (const [key, value] of this._attributes) clone._attributes.set(key, value)
     for (const [key, value] of this._boundModels) clone._boundModels.set(key, value)
     return clone

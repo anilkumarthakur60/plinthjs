@@ -37,6 +37,9 @@ export interface MultipartParseResult {
 /** CRLF, the line terminator multipart framing is built on. */
 const CRLF = '\r\n'
 
+/** The blank line (CRLF CRLF) separating a part's header block from its body, as bytes. */
+const HEADER_SEPARATOR = Buffer.from(CRLF + CRLF, 'utf8')
+
 /**
  * Extract the `boundary` token from a `multipart/form-data` `Content-Type` header, or `undefined`
  * when the header is absent or carries no boundary. Handles a quoted or unquoted boundary value and
@@ -82,11 +85,10 @@ function dispositionParam(disposition: string, key: string): string | undefined 
 /** Build one field/file record from a single part buffer (header block + body), or `undefined`. */
 function parsePart(part: Buffer, fields: MultipartField[], files: MultipartFilePart[]): void {
   // The header block is terminated by a blank line (CRLF CRLF); everything after is the body.
-  const separator = Buffer.from(CRLF + CRLF, 'utf8')
-  const headerEnd = part.indexOf(separator)
+  const headerEnd = part.indexOf(HEADER_SEPARATOR)
   if (headerEnd === -1) return
   const headerBlock = part.subarray(0, headerEnd).toString('utf8')
-  const body = part.subarray(headerEnd + separator.length)
+  const body = part.subarray(headerEnd + HEADER_SEPARATOR.length)
   const headers = parseHeaders(headerBlock)
   const disposition = headers.get('content-disposition')
   if (disposition === undefined) return

@@ -161,3 +161,91 @@ describe('Router — route caching', () => {
     expect(() => router.toCache()).toThrow(/closure/)
   })
 })
+
+describe('Router — dispatch behavior under interleaved registration and matching', () => {
+  it('matches routes registered after a previous match resolved', () => {
+    const router = new Router()
+    router.get('/first', ok)
+    expect(router.match('GET', '/first').type).toBe('matched')
+
+    router.get('/second/{id}', ok)
+    const match = router.match('GET', '/second/9')
+    expect(match.type).toBe('matched')
+    if (match.type === 'matched') expect(match.params).toEqual({ id: '9' })
+    expect(router.match('GET', '/first').type).toBe('matched')
+  })
+
+  it('keeps registration-order precedence between parametric and static routes', () => {
+    const router = new Router()
+    const dynamic = router.get('/users/{slug}', ok)
+    router.get('/users/list', ok)
+    const match = router.match('GET', '/users/list')
+    expect(match.type).toBe('matched')
+    if (match.type === 'matched') {
+      expect(match.route).toBe(dynamic)
+      expect(match.params).toEqual({ slug: 'list' })
+    }
+  })
+
+  it('falls through a failing where() constraint to a later static route', () => {
+    const router = new Router()
+    router.get('/posts/{id}', ok).whereNumber('id')
+    const fallback = router.get('/posts/new', ok)
+    const match = router.match('GET', '/posts/new')
+    expect(match.type).toBe('matched')
+    if (match.type === 'matched') expect(match.route).toBe(fallback)
+  })
+
+  it('enforces a domain attached after the route was already matched once', () => {
+    const router = new Router()
+    const route = router.get('/tenant', ok)
+    expect(router.match('GET', '/tenant', 'anything.test').type).toBe('matched')
+
+    route.domain('{account}.myapp.com')
+    expect(router.match('GET', '/tenant', 'elsewhere.test').type).toBe('not-found')
+    const match = router.match('GET', '/tenant', 'acme.myapp.com')
+    expect(match.type).toBe('matched')
+    if (match.type === 'matched') expect(match.params).toEqual({ account: 'acme' })
+  })
+
+  it('reports 405 allowed methods across static and parametric routes on the same path', () => {
+    const router = new Router()
+    router.get('/users/{slug}', ok)
+    router.put('/users/list', ok)
+    const match = router.match('POST', '/users/list')
+    expect(match.type).toBe('method-not-allowed')
+    if (match.type === 'method-not-allowed') {
+      expect(match.allowed).toEqual(['GET', 'PUT'])
+    }
+  })
+
+  it('keeps precedence between parameter-first and literal-first routes of the same shape', () => {
+    const router = new Router()
+    const parameterFirst = router.get('/{section}/latest', ok)
+    const literalFirst = router.get('/news/{slug}', ok)
+
+    // Registration order wins when both can match.
+    const both = router.match('GET', '/news/latest')
+    expect(both.type).toBe('matched')
+    if (both.type === 'matched') expect(both.route).toBe(parameterFirst)
+
+    // A path only the literal-first route accepts falls through to it.
+    const only = router.match('GET', '/news/today')
+    expect(only.type).toBe('matched')
+    if (only.type === 'matched') {
+      expect(only.route).toBe(literalFirst)
+      expect(only.params).toEqual({ slug: 'today' })
+    }
+  })
+
+  it('matches an optional-parameter route at both segment counts after a first match', () => {
+    const router = new Router()
+    router.get('/archive/{year?}', ok)
+    const without = router.match('GET', '/archive')
+    expect(without.type).toBe('matched')
+    if (without.type === 'matched') expect(without.params).toEqual({})
+    const withYear = router.match('GET', '/archive/2026')
+    expect(withYear.type).toBe('matched')
+    if (withYear.type === 'matched') expect(withYear.params).toEqual({ year: '2026' })
+  })
+})

@@ -48,6 +48,24 @@ function toHandle(entry: MiddlewareEntry): Middleware {
 }
 
 /**
+ * Compose `stack` around `destination` into a single {@link Next}, outermost first. Each layer's
+ * `next` is a fixed function (not per-request state), so the composed pipeline is re-entrant: it
+ * can be built once, cached, and invoked for many concurrent requests — including a middleware
+ * that calls `next` twice, which re-runs the inner chain exactly as an uncached stack would.
+ */
+export function composeMiddleware(stack: readonly MiddlewareEntry[], destination: Next): Next {
+  let next = destination
+  for (let index = stack.length - 1; index >= 0; index -= 1) {
+    const entry = stack[index]
+    if (entry === undefined) continue
+    const handle = toHandle(entry)
+    const inner = next
+    next = (request: Request) => handle(request, inner)
+  }
+  return next
+}
+
+/**
  * Compose `stack` around `destination`, running the middleware left-to-right (outermost first) and
  * returning the resulting {@link Response}. Equivalent to passing the request through Laravel's
  * `Pipeline`. A middleware that returns without calling `next` short-circuits everything inward.
@@ -57,11 +75,7 @@ export function runMiddleware(
   stack: MiddlewareEntry[],
   destination: Next,
 ): Promise<Response> {
-  const run = stack.reduceRight<Next>((next, entry) => {
-    const handle = toHandle(entry)
-    return (request: Request) => handle(request, next)
-  }, destination)
-  return run(req)
+  return composeMiddleware(stack, destination)(req)
 }
 
 /**
@@ -71,7 +85,7 @@ export function runMiddleware(
 export async function terminateMiddleware(
   req: Request,
   res: Response,
-  stack: MiddlewareEntry[],
+  stack: readonly MiddlewareEntry[],
 ): Promise<void> {
   for (const entry of stack) {
     if (isTerminable(entry)) {

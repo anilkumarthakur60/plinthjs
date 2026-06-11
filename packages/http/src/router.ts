@@ -172,6 +172,10 @@ function escapeRegex(input: string): string {
 
 /** Normalize a path: leading slash, collapsed duplicate slashes, no trailing slash (except root). */
 function normalizePath(path: string): string {
+  // Inbound request paths are almost always canonical already; skip the regex pass for those.
+  if (path === '/' || (path.startsWith('/') && !path.endsWith('/') && !path.includes('//'))) {
+    return path
+  }
   let result = path.startsWith('/') ? path : `/${path}`
   result = result.replaceAll(/\/{2,}/g, '/')
   if (result.length > 1 && result.endsWith('/')) result = result.slice(0, -1)
@@ -203,27 +207,73 @@ function compileDomain(domain: string): CompiledPath {
   return { regex: new RegExp(`^${pattern}$`, 'i'), params }
 }
 
-/** Compile a path pattern into an anchored regex plus the ordered list of parameter names. */
-function compilePath(path: string): CompiledPath {
-  const params: string[] = []
-  const segments = path.split('/').filter((segment) => segment.length > 0)
-  let pattern = ''
-  for (const segment of segments) {
+/** One segment of a route path: a literal, a required `{param}`, or an optional `{param?}`. */
+type PathSegment =
+  | { readonly kind: 'literal'; readonly value: string }
+  | { readonly kind: 'required'; readonly name: string }
+  | { readonly kind: 'optional'; readonly name: string }
+
+/**
+ * Split a path into its non-empty segments, classifying full-segment `{param}` / `{param?}`
+ * placeholders. Shared by {@link compilePath} and the dispatch-index builder so both agree on
+ * which paths are static and how many segments a parametric route can span.
+ */
+function parseSegments(path: string): PathSegment[] {
+  const result: PathSegment[] = []
+  for (const segment of path.split('/')) {
+    if (segment.length === 0) continue
     const optional = /^\{(\w+)\?\}$/.exec(segment)
     if (optional) {
-      params.push(optional[1]!)
-      pattern += '(?:/([^/]+))?'
+      result.push({ kind: 'optional', name: optional[1]! })
       continue
     }
     const required = /^\{(\w+)\}$/.exec(segment)
     if (required) {
-      params.push(required[1]!)
-      pattern += '/([^/]+)'
+      result.push({ kind: 'required', name: required[1]! })
       continue
     }
-    pattern += `/${escapeRegex(segment)}`
+    result.push({ kind: 'literal', value: segment })
+  }
+  return result
+}
+
+/** Compile a path pattern into an anchored regex plus the ordered list of parameter names. */
+function compilePath(path: string): CompiledPath {
+  const params: string[] = []
+  let pattern = ''
+  for (const segment of parseSegments(path)) {
+    if (segment.kind === 'optional') {
+      params.push(segment.name)
+      pattern += '(?:/([^/]+))?'
+    } else if (segment.kind === 'required') {
+      params.push(segment.name)
+      pattern += '/([^/]+)'
+    } else {
+      pattern += `/${escapeRegex(segment.value)}`
+    }
   }
   return { regex: new RegExp(`^${pattern === '' ? '/' : pattern}$`), params }
+}
+
+/**
+ * Count the segments of an already-normalized path (`/` → 0, `/a/b` → 2). Parameter captures are
+ * `[^/]+`, so a route can only match paths whose segment count falls in its required..total range —
+ * the invariant the dispatch index's length buckets rely on.
+ */
+function countSegments(path: string): number {
+  if (path.length <= 1) return 0
+  let count = 1
+  for (let index = 1; index < path.length; index += 1) {
+    if (path.codePointAt(index) === 47) count += 1
+  }
+  return count
+}
+
+/** The first segment of an already-normalized path (`/a/b` → `a`, `/` → empty). */
+function firstSegment(path: string): string {
+  if (path.length <= 1) return ''
+  const end = path.indexOf('/', 1)
+  return end === -1 ? path.slice(1) : path.slice(1, end)
 }
 
 /**
@@ -490,11 +540,16 @@ export class Route {
     const params: Record<string, string> = {}
     for (const [index, name] of this.compiled.params.entries()) {
       const value = result[index + 1]
-      if (value !== undefined) params[name] = decodeURIComponent(value)
+      if (value !== undefined) {
+        // decodeURIComponent only rewrites %-escapes, so unescaped values pass through untouched.
+        params[name] = value.includes('%') ? decodeURIComponent(value) : value
+      }
     }
-    for (const [name, regex] of this.constraints) {
-      const value = params[name]
-      if (value !== undefined && !regex.test(value)) return undefined
+    if (this.constraints.size > 0) {
+      for (const [name, regex] of this.constraints) {
+        const value = params[name]
+        if (value !== undefined && !regex.test(value)) return undefined
+      }
     }
     return params
   }
@@ -804,6 +859,39 @@ interface PendingRegistration {
   resolve(): Route[]
 }
 
+/** A route plus its registration position — the merge key that preserves precedence. */
+interface DispatchEntry {
+  readonly route: Route
+  readonly order: number
+}
+
+/**
+ * Parametric routes that can match a given segment count, split by their first segment: routes
+ * opening with a literal are findable by that literal (`byFirst`), while routes opening with a
+ * parameter — or an optional, which may vanish and shift a later segment into first position —
+ * must be tried against every path of this length (`wildcard`).
+ */
+interface DynamicBucket {
+  readonly byFirst: Map<string, DispatchEntry[]>
+  readonly wildcard: DispatchEntry[]
+}
+
+/**
+ * The lazily built dispatch index behind {@link Router.match}. `staticPaths` maps each fully
+ * literal route's exact path to its routes (O(1) lookup, no regex). `dynamicByLength` buckets
+ * parametric routes under every segment count they can span (required..total, optionals widening
+ * the range), discriminated further by first literal segment — so only same-shape candidates are
+ * regex-tested. All entry lists keep registration order; match merges the streams by `order` so
+ * precedence, where()-fallthrough, and 405 allowed-method collection behave exactly like the
+ * original full scan. Any route registration drops the index ({@link Router.registerRoute});
+ * per-route mutations that stay correct without a rebuild (domain(), where()) are read live at
+ * match time.
+ */
+interface DispatchIndex {
+  readonly staticPaths: Map<string, DispatchEntry[]>
+  readonly dynamicByLength: Map<number, DynamicBucket>
+}
+
 export class Router {
   private readonly routes: Route[] = []
   private readonly groupStack: GroupFrame[] = []
@@ -814,6 +902,7 @@ export class Router {
   private signingKey: string | undefined
   private readonly pendingResources: PendingRegistration[] = []
   private viewRenderer: ViewRenderer | undefined
+  private dispatchIndex: DispatchIndex | undefined
 
   constructor(options: RouterOptions = {}) {
     this.signingKey = options.key
@@ -949,7 +1038,9 @@ export class Router {
       controller,
       api,
       this.currentResourceContext(),
-      (route) => this.routes.push(route),
+      (route) => {
+        this.registerRoute(route)
+      },
       options ?? {},
     )
     this.pendingResources.push(registration)
@@ -987,7 +1078,9 @@ export class Router {
       controller,
       api,
       this.currentResourceContext(),
-      (route) => this.routes.push(route),
+      (route) => {
+        this.registerRoute(route)
+      },
     )
     this.pendingResources.push(registration)
     return registration
@@ -1215,7 +1308,7 @@ export class Router {
         cached.domain,
       )
       if (cached.name !== undefined) route.name(cached.name)
-      this.routes.push(route)
+      this.registerRoute(route)
     }
     return this
   }
@@ -1244,31 +1337,123 @@ export class Router {
    */
   match(method: string, path: string, host?: string): RouteMatch {
     this.flushResources()
+    const index = this.dispatchIndex ?? this.buildDispatchIndex()
     const normalized = normalizePath(path)
-    const allowed = new Set<HttpMethod>()
-    for (const route of this.routes) {
-      const domainParams = route.matchDomain(host)
-      if (domainParams === undefined) continue
-      const params = route.match(normalized)
+    const verb = method.toUpperCase() as HttpMethod
+    const staticEntries = index.staticPaths.get(normalized)
+    const bucket = index.dynamicByLength.get(countSegments(normalized))
+    let firstEntries: DispatchEntry[] | undefined
+    let wildcardEntries: DispatchEntry[] | undefined
+    if (bucket !== undefined) {
+      firstEntries = bucket.byFirst.get(firstSegment(normalized))
+      if (bucket.wildcard.length > 0) wildcardEntries = bucket.wildcard
+    }
+    let allowed: Set<HttpMethod> | undefined
+    let staticAt = 0
+    let firstAt = 0
+    let wildcardAt = 0
+    for (;;) {
+      // Merge the three candidate streams by registration order so precedence is identical to
+      // scanning the full route list (the index only prunes routes whose regexes could never
+      // match: wrong exact path, out-of-range segment count, or a different first literal).
+      const nextStatic = staticEntries === undefined ? undefined : staticEntries[staticAt]
+      const nextFirst = firstEntries === undefined ? undefined : firstEntries[firstAt]
+      const nextWildcard = wildcardEntries === undefined ? undefined : wildcardEntries[wildcardAt]
+      let entry = nextStatic
+      let source = 0
+      if (nextFirst !== undefined && (entry === undefined || nextFirst.order < entry.order)) {
+        entry = nextFirst
+        source = 1
+      }
+      if (nextWildcard !== undefined && (entry === undefined || nextWildcard.order < entry.order)) {
+        entry = nextWildcard
+        source = 2
+      }
+      if (entry === undefined) break
+      const fromStatic = source === 0
+      if (fromStatic) staticAt += 1
+      else if (source === 1) firstAt += 1
+      else wildcardAt += 1
+      const { route } = entry
+      // Domains can be attached after registration (chained .domain()), so read them live rather
+      // than baking a flag into the index.
+      let domainParams: Record<string, string> | undefined
+      if (route.getDomain() !== undefined) {
+        domainParams = route.matchDomain(host)
+        if (domainParams === undefined) continue
+      }
+      // A static entry was selected by exact-path key equality, which is exactly what its regex
+      // would prove — and a parameter-less route has no values for where() to constrain.
+      const params = fromStatic ? {} : route.match(normalized)
       if (params === undefined) continue
-      const merged = { ...domainParams, ...params }
-      if (route.handlesMethod(method)) {
+      if (route.methods.includes(verb) || (verb === 'HEAD' && route.methods.includes('GET'))) {
+        const merged = domainParams === undefined ? params : { ...domainParams, ...params }
         return { type: 'matched', route, params: merged }
       }
-      for (const verb of route.methods) allowed.add(verb)
+      allowed ??= new Set<HttpMethod>()
+      for (const routeVerb of route.methods) allowed.add(routeVerb)
     }
-    if (allowed.size > 0) {
+    if (allowed !== undefined && allowed.size > 0) {
       return { type: 'method-not-allowed', allowed: [...allowed] }
     }
     if (this.fallbackHandler !== undefined) {
-      const route = new Route(
-        [method.toUpperCase() as HttpMethod],
-        normalized,
-        this.fallbackHandler,
-      )
+      const route = new Route([verb], normalized, this.fallbackHandler)
       return { type: 'matched', route, params: {} }
     }
     return { type: 'not-found' }
+  }
+
+  /** Build (and memoize) the {@link DispatchIndex} over the current route list. */
+  private buildDispatchIndex(): DispatchIndex {
+    const staticPaths = new Map<string, DispatchEntry[]>()
+    const dynamicByLength = new Map<number, DynamicBucket>()
+    for (const [order, route] of this.routes.entries()) {
+      const segments = parseSegments(route.path)
+      let optionalCount = 0
+      let staticPath = ''
+      let isStatic = true
+      for (const segment of segments) {
+        if (segment.kind === 'literal') {
+          staticPath += `/${segment.value}`
+        } else {
+          isStatic = false
+          if (segment.kind === 'optional') optionalCount += 1
+        }
+      }
+      const entry: DispatchEntry = { route, order }
+      if (isStatic) {
+        const key = staticPath === '' ? '/' : staticPath
+        const list = staticPaths.get(key)
+        if (list === undefined) staticPaths.set(key, [entry])
+        else list.push(entry)
+        continue
+      }
+      const head = segments[0]
+      const firstLiteral = head?.kind === 'literal' ? head.value : undefined
+      for (let count = segments.length - optionalCount; count <= segments.length; count += 1) {
+        let bucket = dynamicByLength.get(count)
+        if (bucket === undefined) {
+          bucket = { byFirst: new Map<string, DispatchEntry[]>(), wildcard: [] }
+          dynamicByLength.set(count, bucket)
+        }
+        if (firstLiteral === undefined) {
+          bucket.wildcard.push(entry)
+        } else {
+          const list = bucket.byFirst.get(firstLiteral)
+          if (list === undefined) bucket.byFirst.set(firstLiteral, [entry])
+          else list.push(entry)
+        }
+      }
+    }
+    const index: DispatchIndex = { staticPaths, dynamicByLength }
+    this.dispatchIndex = index
+    return index
+  }
+
+  /** Append a registered route and drop the dispatch index so the next match rebuilds it. */
+  private registerRoute(route: Route): void {
+    this.routes.push(route)
+    this.dispatchIndex = undefined
   }
 
   /** Build a URL for a named route, optionally appending a query string. The `route()` helper. */
@@ -1397,7 +1582,7 @@ export class Router {
     // Group-level parameter constraints apply first so a route-level where() can override them.
     const groupWhere = this.currentGroupWhere()
     if (Object.keys(groupWhere).length > 0) route.where(groupWhere)
-    this.routes.push(route)
+    this.registerRoute(route)
     return route
   }
 }

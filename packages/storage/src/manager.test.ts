@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { MemoryDisk } from './disk'
+import { FakeDisk } from './fake'
 import { createFilesystemManager, FilesystemManager } from './manager'
 
 describe('FilesystemManager', () => {
@@ -65,6 +66,24 @@ describe('FilesystemManager', () => {
   it('reports (none) when no disks are registered', () => {
     const manager = new FilesystemManager()
     expect(() => manager.disk('missing')).toThrow(/Known disks: \(none\)/)
+  })
+
+  it('fake() replaces the default disk with a FakeDisk and returns it', async () => {
+    const manager = new FilesystemManager({ disks: { local: new MemoryDisk() } })
+    const faked = manager.fake()
+    expect(faked).toBeInstanceOf(FakeDisk)
+    expect(manager.disk()).toBe(faked)
+    await manager.disk().put('a.txt', 'x')
+    await expect(faked.assertExists('a.txt')).resolves.toBeUndefined()
+  })
+
+  it('fake(name) replaces only the named disk', async () => {
+    const real = new MemoryDisk()
+    const manager = new FilesystemManager({ default: 'local', disks: { local: real, s3: real } })
+    const faked = manager.fake('s3')
+    expect(manager.disk('s3')).toBe(faked)
+    expect(manager.disk('local')).toBe(real)
+    await expect(faked.assertMissing('anything.txt')).resolves.toBeUndefined()
   })
 })
 

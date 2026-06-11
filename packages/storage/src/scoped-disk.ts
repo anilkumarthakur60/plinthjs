@@ -6,9 +6,18 @@
  * above the scope is rejected with {@link PathTraversalError}, so a scoped disk can never reach a
  * sibling subtree of its parent.
  */
+import { matchGlob } from './glob'
 import { normalizeSegments, PathTraversalError } from './paths'
 
-import type { Disk } from './contract'
+import type {
+  ChecksumOptions,
+  Disk,
+  PutableFile,
+  PutOptions,
+  TemporaryUrlOptions,
+  Visibility,
+} from './contract'
+import type { Readable } from 'node:stream'
 
 /**
  * A {@link Disk} rooted at a sub-path of another disk. Obtain one via {@link Disk.scope}; the
@@ -47,9 +56,66 @@ export class ScopedDisk implements Disk {
     return this.parent.get(this.resolve(path))
   }
 
+  /** {@inheritDoc Disk.json} */
+  async json<T = unknown>(path: string): Promise<T> {
+    return this.parent.json<T>(this.resolve(path))
+  }
+
   /** {@inheritDoc Disk.put} */
-  async put(path: string, contents: string): Promise<boolean> {
-    return this.parent.put(this.resolve(path), contents)
+  async put(path: string, contents: string | Buffer, options?: PutOptions): Promise<boolean> {
+    return this.parent.put(this.resolve(path), contents, options)
+  }
+
+  /** {@inheritDoc Disk.putFile} */
+  async putFile(dir: string, file: PutableFile, name?: string): Promise<string> {
+    const stored = await this.parent.putFile(this.resolve(dir), file, name)
+    return this.strip(stored)
+  }
+
+  /** {@inheritDoc Disk.putFileAs} */
+  async putFileAs(dir: string, file: PutableFile, name: string): Promise<string> {
+    const stored = await this.parent.putFileAs(this.resolve(dir), file, name)
+    return this.strip(stored)
+  }
+
+  /** {@inheritDoc Disk.readStream} */
+  async readStream(path: string): Promise<Readable> {
+    return this.parent.readStream(this.resolve(path))
+  }
+
+  /** {@inheritDoc Disk.writeStream} */
+  async writeStream(path: string, stream: Readable): Promise<boolean> {
+    return this.parent.writeStream(this.resolve(path), stream)
+  }
+
+  /** {@inheritDoc Disk.getVisibility} */
+  async getVisibility(path: string): Promise<Visibility> {
+    return this.parent.getVisibility(this.resolve(path))
+  }
+
+  /** {@inheritDoc Disk.setVisibility} */
+  async setVisibility(path: string, visibility: Visibility): Promise<boolean> {
+    return this.parent.setVisibility(this.resolve(path), visibility)
+  }
+
+  /** {@inheritDoc Disk.checksum} */
+  async checksum(path: string, options?: ChecksumOptions): Promise<string> {
+    return this.parent.checksum(this.resolve(path), options)
+  }
+
+  /** {@inheritDoc Disk.mimeType} */
+  async mimeType(path: string): Promise<string> {
+    return this.parent.mimeType(this.resolve(path))
+  }
+
+  /** {@inheritDoc Disk.url} */
+  url(path: string): string {
+    return this.parent.url(this.resolve(path))
+  }
+
+  /** {@inheritDoc Disk.temporaryUrl} */
+  temporaryUrl(path: string, expiresAt: Date | number, options: TemporaryUrlOptions): string {
+    return this.parent.temporaryUrl(this.resolve(path), expiresAt, options)
   }
 
   /** {@inheritDoc Disk.exists} */
@@ -60,6 +126,16 @@ export class ScopedDisk implements Disk {
   /** {@inheritDoc Disk.missing} */
   async missing(path: string): Promise<boolean> {
     return this.parent.missing(this.resolve(path))
+  }
+
+  /** {@inheritDoc Disk.isFile} */
+  async isFile(path: string): Promise<boolean> {
+    return this.parent.isFile(this.resolve(path))
+  }
+
+  /** {@inheritDoc Disk.isDirectory} */
+  async isDirectory(path: string): Promise<boolean> {
+    return this.parent.isDirectory(this.resolve(path))
   }
 
   /** {@inheritDoc Disk.delete} */
@@ -95,6 +171,16 @@ export class ScopedDisk implements Disk {
   /** {@inheritDoc Disk.prepend} */
   async prepend(path: string, data: string): Promise<boolean> {
     return this.parent.prepend(this.resolve(path), data)
+  }
+
+  /** {@inheritDoc Disk.replace} */
+  async replace(path: string, contents: string | Buffer): Promise<boolean> {
+    return this.parent.replace(this.resolve(path), contents)
+  }
+
+  /** {@inheritDoc Disk.glob} — patterns match against keys relative to the scope root. */
+  async glob(pattern: string): Promise<string[]> {
+    return matchGlob(await this.allFiles(), pattern)
   }
 
   /** {@inheritDoc Disk.files} */

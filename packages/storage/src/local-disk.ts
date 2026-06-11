@@ -5,8 +5,11 @@
  * the root is rejected with {@link PathTraversalError}, so a `Disk` consumer can never read or
  * write outside the configured directory.
  */
+import { createHash, randomBytes } from 'node:crypto'
+import { createReadStream, createWriteStream } from 'node:fs'
 import {
   appendFile,
+  chmod,
   copyFile,
   mkdir,
   readdir,
@@ -17,16 +20,38 @@ import {
   writeFile,
 } from 'node:fs/promises'
 import nodePath from 'node:path'
+import { pipeline } from 'node:stream/promises'
 
-import { FileNotFoundError, normalizeSegments, PathTraversalError } from './paths'
+import { matchGlob } from './glob'
+import { DEFAULT_MIME_TYPE, lookupMimeType } from './mime'
+import { FileNotFoundError, normalizeKey, normalizeSegments, PathTraversalError } from './paths'
 import { ScopedDisk } from './scoped-disk'
+import { createTemporaryUrl } from './signed-url'
+import { fileContents, storedFileName } from './uploads'
 
-import type { Disk } from './contract'
+import type {
+  ChecksumOptions,
+  Disk,
+  PutableFile,
+  PutOptions,
+  TemporaryUrlOptions,
+  Visibility,
+} from './contract'
+import type { Stats } from 'node:fs'
+import type { Readable } from 'node:stream'
+
+/** Permission bits a {@link Visibility} maps to for files — the Laravel `local` driver's `0644`/`0600`. */
+const FILE_MODES: Record<Visibility, number> = { public: 0o644, private: 0o600 }
+
+/** Permission bits a {@link Visibility} maps to for directories — `0755`/`0700`. */
+const DIRECTORY_MODES: Record<Visibility, number> = { public: 0o755, private: 0o700 }
 
 /** Options for constructing a {@link LocalDisk} — the `config('filesystems.disks.local')` equivalent. */
 export interface LocalDiskOptions {
   /** Absolute base directory every path is resolved under (the disk root). */
   root: string
+  /** Base URL {@link LocalDisk.url} joins paths under (e.g. `/storage`). Unset disables `url()`. */
+  urlBase?: string
 }
 
 /**
@@ -36,9 +61,12 @@ export interface LocalDiskOptions {
  */
 export class LocalDisk implements Disk {
   private readonly root: string
+  /** Base URL for {@link LocalDisk.url}, or `undefined` when URL generation is unconfigured. */
+  private readonly urlBase: string | undefined
 
   constructor(options: LocalDiskOptions) {
     this.root = nodePath.resolve(options.root)
+    this.urlBase = options.urlBase
   }
 
   /** Resolve+guard a relative path to an absolute path confined under the root. */
@@ -54,6 +82,16 @@ export class LocalDisk implements Disk {
     return absolute
   }
 
+  /** `stat` a path, mapping `ENOENT` to {@link FileNotFoundError} for the caller's `path`. */
+  private async statOrThrow(path: string): Promise<Stats> {
+    try {
+      return await stat(this.resolvePath(path))
+    } catch (error) {
+      if (isNotFound(error)) throw new FileNotFoundError(path)
+      throw error
+    }
+  }
+
   /** {@inheritDoc Disk.get} */
   async get(path: string): Promise<string> {
     const absolute = this.resolvePath(path)
@@ -65,12 +103,101 @@ export class LocalDisk implements Disk {
     }
   }
 
+  /** {@inheritDoc Disk.json} */
+  async json<T = unknown>(path: string): Promise<T> {
+    return JSON.parse(await this.get(path)) as T
+  }
+
   /** {@inheritDoc Disk.put} */
-  async put(path: string, contents: string): Promise<boolean> {
+  async put(path: string, contents: string | Buffer, options?: PutOptions): Promise<boolean> {
     const absolute = this.resolvePath(path)
     await mkdir(nodePath.dirname(absolute), { recursive: true })
-    await writeFile(absolute, contents, 'utf8')
+    await writeFile(absolute, contents)
+    if (options?.visibility) await chmod(absolute, FILE_MODES[options.visibility])
     return true
+  }
+
+  /** {@inheritDoc Disk.putFile} */
+  async putFile(dir: string, file: PutableFile, name?: string): Promise<string> {
+    return this.putFileAs(dir, file, name ?? storedFileName(file))
+  }
+
+  /** {@inheritDoc Disk.putFileAs} */
+  async putFileAs(dir: string, file: PutableFile, name: string): Promise<string> {
+    const target = normalizeKey(`${dir}/${name}`)
+    if (target === null) throw new PathTraversalError(`${dir}/${name}`)
+    await this.put(target, fileContents(file))
+    return target
+  }
+
+  /** {@inheritDoc Disk.readStream} */
+  async readStream(path: string): Promise<Readable> {
+    const stats = await this.statOrThrow(path)
+    if (!stats.isFile()) throw new FileNotFoundError(path)
+    return createReadStream(this.resolvePath(path))
+  }
+
+  /** {@inheritDoc Disk.writeStream} */
+  async writeStream(path: string, stream: Readable): Promise<boolean> {
+    const absolute = this.resolvePath(path)
+    await mkdir(nodePath.dirname(absolute), { recursive: true })
+    await pipeline(stream, createWriteStream(absolute))
+    return true
+  }
+
+  /** {@inheritDoc Disk.getVisibility} */
+  async getVisibility(path: string): Promise<Visibility> {
+    const stats = await this.statOrThrow(path)
+    // Public when "others" can read the entry — the bit both 0644 and 0755 set and 0600/0700 clear.
+    return (stats.mode & 0o004) === 0 ? 'private' : 'public'
+  }
+
+  /** {@inheritDoc Disk.setVisibility} */
+  async setVisibility(path: string, visibility: Visibility): Promise<boolean> {
+    const stats = await this.statOrThrow(path)
+    const mode = stats.isDirectory() ? DIRECTORY_MODES[visibility] : FILE_MODES[visibility]
+    await chmod(this.resolvePath(path), mode)
+    return true
+  }
+
+  /** {@inheritDoc Disk.checksum} */
+  async checksum(path: string, options?: ChecksumOptions): Promise<string> {
+    const absolute = this.resolvePath(path)
+    let contents: Buffer
+    try {
+      contents = await readFile(absolute)
+    } catch (error) {
+      if (isNotFound(error)) throw new FileNotFoundError(path)
+      throw error
+    }
+    return createHash(options?.algo ?? 'md5')
+      .update(contents)
+      .digest('hex')
+  }
+
+  /** {@inheritDoc Disk.mimeType} */
+  async mimeType(path: string): Promise<string> {
+    const stats = await this.statOrThrow(path)
+    if (!stats.isFile()) throw new FileNotFoundError(path)
+    return lookupMimeType(path) ?? DEFAULT_MIME_TYPE
+  }
+
+  /** {@inheritDoc Disk.url} */
+  url(path: string): string {
+    if (this.urlBase === undefined) {
+      throw new Error(
+        'This disk has no `urlBase` configured; pass one (e.g. "/storage") to generate URLs.',
+      )
+    }
+    const key = normalizeKey(path)
+    if (key === null) throw new PathTraversalError(path)
+    const base = this.urlBase.endsWith('/') ? this.urlBase.slice(0, -1) : this.urlBase
+    return key === '' ? base : `${base}/${key}`
+  }
+
+  /** {@inheritDoc Disk.temporaryUrl} */
+  temporaryUrl(path: string, expiresAt: Date | number, options: TemporaryUrlOptions): string {
+    return createTemporaryUrl(this.url(path), expiresAt, options.key)
   }
 
   /** {@inheritDoc Disk.exists} */
@@ -88,6 +215,28 @@ export class LocalDisk implements Disk {
   /** {@inheritDoc Disk.missing} */
   async missing(path: string): Promise<boolean> {
     return !(await this.exists(path))
+  }
+
+  /** {@inheritDoc Disk.isFile} */
+  async isFile(path: string): Promise<boolean> {
+    try {
+      const stats = await stat(this.resolvePath(path))
+      return stats.isFile()
+    } catch (error) {
+      if (isNotFound(error)) return false
+      throw error
+    }
+  }
+
+  /** {@inheritDoc Disk.isDirectory} */
+  async isDirectory(path: string): Promise<boolean> {
+    try {
+      const stats = await stat(this.resolvePath(path))
+      return stats.isDirectory()
+    } catch (error) {
+      if (isNotFound(error)) return false
+      throw error
+    }
   }
 
   /** {@inheritDoc Disk.delete} */
@@ -132,26 +281,14 @@ export class LocalDisk implements Disk {
 
   /** {@inheritDoc Disk.size} */
   async size(path: string): Promise<number> {
-    const absolute = this.resolvePath(path)
-    try {
-      const stats = await stat(absolute)
-      return stats.size
-    } catch (error) {
-      if (isNotFound(error)) throw new FileNotFoundError(path)
-      throw error
-    }
+    const stats = await this.statOrThrow(path)
+    return stats.size
   }
 
   /** {@inheritDoc Disk.lastModified} */
   async lastModified(path: string): Promise<number> {
-    const absolute = this.resolvePath(path)
-    try {
-      const stats = await stat(absolute)
-      return stats.mtimeMs
-    } catch (error) {
-      if (isNotFound(error)) throw new FileNotFoundError(path)
-      throw error
-    }
+    const stats = await this.statOrThrow(path)
+    return stats.mtimeMs
   }
 
   /** {@inheritDoc Disk.append} */
@@ -173,6 +310,22 @@ export class LocalDisk implements Disk {
     return this.put(path, data + existing)
   }
 
+  /** {@inheritDoc Disk.replace} */
+  async replace(path: string, contents: string | Buffer): Promise<boolean> {
+    const absolute = this.resolvePath(path)
+    await mkdir(nodePath.dirname(absolute), { recursive: true })
+    // Write to a sibling temp file then rename over the target — atomic on POSIX filesystems.
+    const temp = `${absolute}.${randomBytes(8).toString('hex')}.tmp`
+    try {
+      await writeFile(temp, contents)
+      await rename(temp, absolute)
+    } catch (error) {
+      await rm(temp, { force: true })
+      throw error
+    }
+    return true
+  }
+
   /** {@inheritDoc Disk.files} */
   async files(dir = ''): Promise<string[]> {
     return this.listFiles(dir, false)
@@ -181,6 +334,11 @@ export class LocalDisk implements Disk {
   /** {@inheritDoc Disk.allFiles} */
   async allFiles(dir = ''): Promise<string[]> {
     return this.listFiles(dir, true)
+  }
+
+  /** {@inheritDoc Disk.glob} */
+  async glob(pattern: string): Promise<string[]> {
+    return matchGlob(await this.allFiles(), pattern)
   }
 
   /** {@inheritDoc Disk.directories} */

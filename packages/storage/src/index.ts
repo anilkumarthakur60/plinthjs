@@ -21,13 +21,28 @@ export function memoryFilesystem(): FilesystemManager {
 }
 
 export {
+  type ChecksumOptions,
   type Disk,
   FileNotFoundError,
   MemoryDisk,
+  type MemoryDiskOptions,
   normalizeKey,
   normalizeSegments,
   PathTraversalError,
+  type PutableFile,
+  type PutOptions,
+  type TemporaryUrlOptions,
+  type UploadedFileLike,
+  type Visibility,
 } from './disk'
+export { fake, FakeDisk } from './fake'
+export { globToRegExp } from './glob'
 export { LocalDisk, type LocalDiskOptions } from './local-disk'
 export { createFilesystemManager, FilesystemManager, type FilesystemManagerConfig } from './manager'
 export { ScopedDisk } from './scoped-disk'
+export {
+  createTemporaryUrl,
+  type TemporaryUrlParts,
+  verifyTemporaryUrl,
+  type VerifyTemporaryUrlOptions,
+} from './signed-url'

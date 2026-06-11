@@ -1,11 +1,22 @@
-import { mkdtemp, rm } from 'node:fs/promises'
+import { mkdtemp, readdir, rm, stat } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import nodePath from 'node:path'
+import { Readable } from 'node:stream'
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import { FileNotFoundError, PathTraversalError } from './disk'
 import { LocalDisk } from './local-disk'
+import { verifyTemporaryUrl } from './signed-url'
+
+/** Drain a Readable into a single Buffer. */
+async function collect(stream: Readable): Promise<Buffer> {
+  const chunks: Buffer[] = []
+  for await (const chunk of stream as AsyncIterable<string | Uint8Array>) {
+    chunks.push(typeof chunk === 'string' ? Buffer.from(chunk) : Buffer.from(chunk))
+  }
+  return Buffer.concat(chunks)
+}
 
 let root: string
 let disk: LocalDisk
@@ -196,5 +207,248 @@ describe('LocalDisk', () => {
   it('allows interior .. that stays within the root', async () => {
     await disk.put('a/b/c.txt', 'x')
     expect(await disk.get('a/b/../b/c.txt')).toBe('x')
+  })
+
+  it('json parses a JSON file', async () => {
+    await disk.put('config.json', '{"name":"mason","count":2}')
+    expect(await disk.json('config.json')).toEqual({ name: 'mason', count: 2 })
+  })
+
+  it('json rejects a missing file with FileNotFoundError', async () => {
+    await expect(disk.json('missing.json')).rejects.toBeInstanceOf(FileNotFoundError)
+  })
+
+  it('json rejects invalid JSON', async () => {
+    await disk.put('broken.json', '{nope')
+    await expect(disk.json('broken.json')).rejects.toBeInstanceOf(SyntaxError)
+  })
+
+  it('put accepts a Buffer and preserves the bytes', async () => {
+    const bytes = Buffer.from([0, 1, 2, 255])
+    await disk.put('bin/raw.bin', bytes)
+    expect(await collect(await disk.readStream('bin/raw.bin'))).toEqual(bytes)
+  })
+
+  it('replace atomically swaps contents and leaves no temp files', async () => {
+    await disk.put('a.txt', 'old')
+    expect(await disk.replace('a.txt', 'new')).toBe(true)
+    expect(await disk.get('a.txt')).toBe('new')
+    const entries = await readdir(root)
+    expect(entries.filter((name) => name.endsWith('.tmp'))).toEqual([])
+  })
+
+  it('replace creates the file (and parents) when absent', async () => {
+    await disk.replace('deep/fresh.txt', 'hi')
+    expect(await disk.get('deep/fresh.txt')).toBe('hi')
+  })
+
+  it('isFile and isDirectory distinguish entry kinds', async () => {
+    await disk.put('dir/a.txt', 'x')
+    expect(await disk.isFile('dir/a.txt')).toBe(true)
+    expect(await disk.isFile('dir')).toBe(false)
+    expect(await disk.isDirectory('dir')).toBe(true)
+    expect(await disk.isDirectory('dir/a.txt')).toBe(false)
+    expect(await disk.isFile('nope')).toBe(false)
+    expect(await disk.isDirectory('nope')).toBe(false)
+  })
+})
+
+describe('LocalDisk putFile/putFileAs', () => {
+  it('putFileAs stores string and Buffer contents under the given name', async () => {
+    expect(await disk.putFileAs('uploads', 'hello', 'a.txt')).toBe('uploads/a.txt')
+    expect(await disk.get('uploads/a.txt')).toBe('hello')
+    expect(await disk.putFileAs('uploads', Buffer.from('bytes'), 'b.bin')).toBe('uploads/b.bin')
+    expect(await disk.get('uploads/b.bin')).toBe('bytes')
+  })
+
+  it('putFile uses the uploaded file hashName when no name is given', async () => {
+    const upload = {
+      hashName: () => 'abc123.png',
+      buffer: () => Buffer.from('png-bytes'),
+    }
+    expect(await disk.putFile('avatars', upload)).toBe('avatars/abc123.png')
+    expect(await disk.get('avatars/abc123.png')).toBe('png-bytes')
+  })
+
+  it('putFile generates a random 40-hex name preserving the original extension', async () => {
+    const upload = {
+      getClientOriginalName: () => 'photo.PNG',
+      get: () => Buffer.from('img'),
+    }
+    const stored = await disk.putFile('avatars', upload)
+    expect(stored).toMatch(/^avatars\/[0-9a-f]{40}\.png$/)
+    expect(await disk.get(stored)).toBe('img')
+  })
+
+  it('putFile names raw Buffer content with a bare random 40-hex name', async () => {
+    const stored = await disk.putFile('blobs', Buffer.from('raw'))
+    expect(stored).toMatch(/^blobs\/[0-9a-f]{40}$/)
+    expect(await disk.get(stored)).toBe('raw')
+  })
+
+  it('putFile honours an explicit name over hashName', async () => {
+    const upload = { hashName: () => 'ignored.png', buffer: () => Buffer.from('x') }
+    expect(await disk.putFile('up', upload, 'chosen.png')).toBe('up/chosen.png')
+  })
+
+  it('putFile rejects an upload without a contents accessor', async () => {
+    await expect(disk.putFile('up', {}, 'a.txt')).rejects.toBeInstanceOf(TypeError)
+  })
+})
+
+describe('LocalDisk streams', () => {
+  it('round-trips bytes through writeStream and readStream', async () => {
+    const bytes = Buffer.from([0, 1, 2, 3, 254, 255])
+    await disk.writeStream('stream/data.bin', Readable.from([bytes]))
+    expect(await collect(await disk.readStream('stream/data.bin'))).toEqual(bytes)
+  })
+
+  it('writeStream concatenates multiple chunks and creates parents', async () => {
+    await disk.writeStream('deep/log.txt', Readable.from(['hello ', 'world']))
+    expect(await disk.get('deep/log.txt')).toBe('hello world')
+  })
+
+  it('readStream rejects a missing file with FileNotFoundError', async () => {
+    await expect(disk.readStream('missing.bin')).rejects.toBeInstanceOf(FileNotFoundError)
+  })
+
+  it('readStream rejects a directory path', async () => {
+    await disk.makeDirectory('dir')
+    await expect(disk.readStream('dir')).rejects.toBeInstanceOf(FileNotFoundError)
+  })
+})
+
+describe('LocalDisk visibility', () => {
+  it('setVisibility private/public maps to permission bits on files', async () => {
+    await disk.put('secret.txt', 'x')
+    await disk.setVisibility('secret.txt', 'private')
+    // chmod ignores the umask; still, assert only the bits visibility owns.
+    let stats = await stat(disk.path('secret.txt'))
+    expect(stats.mode & 0o077).toBe(0)
+    expect(await disk.getVisibility('secret.txt')).toBe('private')
+
+    await disk.setVisibility('secret.txt', 'public')
+    stats = await stat(disk.path('secret.txt'))
+    expect(stats.mode & 0o044).toBe(0o044)
+    expect(await disk.getVisibility('secret.txt')).toBe('public')
+  })
+
+  it('setVisibility uses directory modes for directories', async () => {
+    await disk.makeDirectory('vault')
+    await disk.setVisibility('vault', 'private')
+    let stats = await stat(disk.path('vault'))
+    expect(stats.mode & 0o077).toBe(0)
+    expect(await disk.getVisibility('vault')).toBe('private')
+
+    await disk.setVisibility('vault', 'public')
+    stats = await stat(disk.path('vault'))
+    expect(stats.mode & 0o055).toBe(0o055)
+    expect(await disk.getVisibility('vault')).toBe('public')
+  })
+
+  it('put applies a visibility option to the written file', async () => {
+    await disk.put('locked.txt', 'x', { visibility: 'private' })
+    expect(await disk.getVisibility('locked.txt')).toBe('private')
+    await disk.put('open.txt', 'x', { visibility: 'public' })
+    expect(await disk.getVisibility('open.txt')).toBe('public')
+  })
+
+  it('visibility calls on a missing path reject with FileNotFoundError', async () => {
+    await expect(disk.getVisibility('nope.txt')).rejects.toBeInstanceOf(FileNotFoundError)
+    await expect(disk.setVisibility('nope.txt', 'public')).rejects.toBeInstanceOf(FileNotFoundError)
+  })
+})
+
+describe('LocalDisk checksum and mimeType', () => {
+  it('checksum defaults to md5 and supports other node:crypto algorithms', async () => {
+    await disk.put('a.txt', 'hello')
+    expect(await disk.checksum('a.txt')).toBe('5d41402abc4b2a76b9719d911017c592')
+    expect(await disk.checksum('a.txt', { algo: 'sha256' })).toBe(
+      '2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824',
+    )
+  })
+
+  it('checksum rejects a missing file', async () => {
+    await expect(disk.checksum('missing.txt')).rejects.toBeInstanceOf(FileNotFoundError)
+  })
+
+  it('mimeType maps known extensions and falls back to octet-stream', async () => {
+    await disk.put('img/a.PNG', 'x')
+    await disk.put('notes.md', 'x')
+    await disk.put('blob.weird', 'x')
+    expect(await disk.mimeType('img/a.PNG')).toBe('image/png')
+    expect(await disk.mimeType('notes.md')).toBe('text/markdown')
+    expect(await disk.mimeType('blob.weird')).toBe('application/octet-stream')
+  })
+
+  it('mimeType rejects a missing file', async () => {
+    await expect(disk.mimeType('missing.png')).rejects.toBeInstanceOf(FileNotFoundError)
+  })
+})
+
+describe('LocalDisk urls', () => {
+  it('url joins the configured urlBase with the normalized path', () => {
+    const publicDisk = new LocalDisk({ root, urlBase: '/storage/' })
+    expect(publicDisk.url('avatars/a.png')).toBe('/storage/avatars/a.png')
+    expect(publicDisk.url('/avatars//b.png')).toBe('/storage/avatars/b.png')
+  })
+
+  it('url throws a clear error when urlBase is unconfigured', () => {
+    expect(() => disk.url('a.png')).toThrow(/urlBase/)
+  })
+
+  it('temporaryUrl round-trips through verifyTemporaryUrl', () => {
+    const publicDisk = new LocalDisk({ root, urlBase: '/storage' })
+    const url = publicDisk.temporaryUrl('a.png', Date.now() + 60_000, { key: 'secret' })
+    expect(url).toMatch(/^\/storage\/a\.png\?expires=\d+&signature=[0-9a-f]{64}$/)
+    expect(verifyTemporaryUrl(url, { key: 'secret' })).toBe(true)
+  })
+
+  it('temporaryUrl signed under an absolute base verifies by pathname', () => {
+    const cdnDisk = new LocalDisk({ root, urlBase: 'https://cdn.test/storage' })
+    const url = cdnDisk.temporaryUrl('a.png', Date.now() + 60_000, { key: 'secret' })
+    expect(url.startsWith('https://cdn.test/storage/a.png?')).toBe(true)
+    expect(verifyTemporaryUrl(url, { key: 'secret' })).toBe(true)
+  })
+
+  it('expired and tampered temporary urls fail verification', () => {
+    const publicDisk = new LocalDisk({ root, urlBase: '/storage' })
+    const expired = publicDisk.temporaryUrl('a.png', Date.now() - 1000, { key: 'secret' })
+    expect(verifyTemporaryUrl(expired, { key: 'secret' })).toBe(false)
+
+    const url = publicDisk.temporaryUrl('a.png', Date.now() + 60_000, { key: 'secret' })
+    expect(verifyTemporaryUrl(url.replace('a.png', 'b.png'), { key: 'secret' })).toBe(false)
+    expect(verifyTemporaryUrl(url, { key: 'other-key' })).toBe(false)
+  })
+})
+
+describe('LocalDisk glob', () => {
+  beforeEach(async () => {
+    await disk.put('a.txt', '1')
+    await disk.put('b.md', '2')
+    await disk.put('docs/c.txt', '3')
+    await disk.put('docs/deep/d.txt', '4')
+    await disk.put('docs/deep/e.log', '5')
+  })
+
+  it('* matches within a single segment only', async () => {
+    expect(await disk.glob('*.txt')).toEqual(['a.txt'])
+    expect(await disk.glob('docs/*.txt')).toEqual(['docs/c.txt'])
+  })
+
+  it('** spans directories, including zero', async () => {
+    expect(await disk.glob('**/*.txt')).toEqual(['a.txt', 'docs/c.txt', 'docs/deep/d.txt'])
+    expect(await disk.glob('docs/**')).toEqual(['docs/c.txt', 'docs/deep/d.txt', 'docs/deep/e.log'])
+  })
+
+  it('? matches exactly one character', async () => {
+    expect(await disk.glob('?.txt')).toEqual(['a.txt'])
+    expect(await disk.glob('??.txt')).toEqual([])
+  })
+
+  it('literal patterns escape regex specials', async () => {
+    await disk.put('weird(1).txt', 'x')
+    expect(await disk.glob('weird(1).txt')).toEqual(['weird(1).txt'])
+    expect(await disk.glob('weird(?).txt')).toEqual(['weird(1).txt'])
   })
 })

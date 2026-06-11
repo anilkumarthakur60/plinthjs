@@ -1,3 +1,5 @@
+import { Readable } from 'node:stream'
+
 import { describe, expect, it } from 'vitest'
 
 import { MemoryDisk } from './disk'
@@ -162,5 +164,68 @@ describe('ScopedDisk', () => {
     const { disk } = scoped('tenant')
     const inner = disk.scope('uploads')
     await expect(inner.get('../../escape.txt')).rejects.toBeInstanceOf(PathTraversalError)
+  })
+
+  it('json, replace, isFile, and isDirectory delegate beneath the prefix', async () => {
+    const { parent, disk } = scoped('tenant')
+    await disk.put('config.json', '{"on":true}')
+    expect(await disk.json('config.json')).toEqual({ on: true })
+    await disk.replace('config.json', '{"on":false}')
+    expect(await parent.get('tenant/config.json')).toBe('{"on":false}')
+    expect(await disk.isFile('config.json')).toBe(true)
+    expect(await disk.isDirectory('')).toBe(true)
+    expect(await parent.isDirectory('tenant')).toBe(true)
+  })
+
+  it('put options and visibility flow through to the parent', async () => {
+    const { parent, disk } = scoped('tenant')
+    await disk.put('secret.txt', 'x', { visibility: 'private' })
+    expect(await disk.getVisibility('secret.txt')).toBe('private')
+    expect(await parent.getVisibility('tenant/secret.txt')).toBe('private')
+    await disk.setVisibility('secret.txt', 'public')
+    expect(await parent.getVisibility('tenant/secret.txt')).toBe('public')
+  })
+
+  it('putFile and putFileAs return paths relative to the scope', async () => {
+    const { parent, disk } = scoped('tenant')
+    expect(await disk.putFileAs('uploads', 'data', 'a.txt')).toBe('uploads/a.txt')
+    expect(await parent.get('tenant/uploads/a.txt')).toBe('data')
+    const upload = { hashName: () => 'h.png', buffer: () => Buffer.from('img') }
+    expect(await disk.putFile('uploads', upload)).toBe('uploads/h.png')
+  })
+
+  it('glob matches keys relative to the scope root', async () => {
+    const { parent, disk } = scoped('tenant')
+    await disk.put('a.txt', '1')
+    await disk.put('docs/b.txt', '2')
+    await parent.put('other/c.txt', '3')
+    expect(await disk.glob('**/*.txt')).toEqual(['a.txt', 'docs/b.txt'])
+    expect(await disk.glob('*.txt')).toEqual(['a.txt'])
+  })
+
+  it('checksum and mimeType delegate to the parent', async () => {
+    const { disk } = scoped('tenant')
+    await disk.put('a.txt', 'hello')
+    expect(await disk.checksum('a.txt')).toBe('5d41402abc4b2a76b9719d911017c592')
+    expect(await disk.mimeType('a.txt')).toBe('text/plain')
+  })
+
+  it('url and temporaryUrl include the scope prefix', () => {
+    const parent = new MemoryDisk({ urlBase: '/storage' })
+    const disk = new ScopedDisk(parent, 'tenant')
+    expect(disk.url('a.png')).toBe('/storage/tenant/a.png')
+    const url = disk.temporaryUrl('a.png', Date.now() + 60_000, { key: 'k' })
+    expect(url.startsWith('/storage/tenant/a.png?expires=')).toBe(true)
+  })
+
+  it('streams delegate beneath the prefix', async () => {
+    const { parent, disk } = scoped('tenant')
+    await disk.writeStream('s.txt', Readable.from(['hi']))
+    expect(await parent.get('tenant/s.txt')).toBe('hi')
+    const chunks: Buffer[] = []
+    for await (const chunk of (await disk.readStream('s.txt')) as AsyncIterable<Uint8Array>) {
+      chunks.push(Buffer.from(chunk))
+    }
+    expect(Buffer.concat(chunks).toString('utf8')).toBe('hi')
   })
 })

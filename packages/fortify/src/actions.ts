@@ -103,8 +103,8 @@ export class AttemptToAuthenticate {
  * `StatefulGuard` (the auth package owns session/token teardown).
  */
 export class LogoutUser {
-  handle(guard: StatefulGuard): void {
-    guard.logout()
+  async handle(guard: StatefulGuard): Promise<void> {
+    await guard.logout()
   }
 }
 

@@ -82,13 +82,13 @@ describe('AttemptToAuthenticate', () => {
 })
 
 describe('LogoutUser', () => {
-  it('calls logout on the guard', () => {
+  it('calls logout on the guard', async () => {
     let loggedOut = false
     const guard = { logout: () => (loggedOut = true) } as unknown as StatefulGuard
-    new LogoutUser().handle(guard)
+    await new LogoutUser().handle(guard)
     expect(loggedOut).toBe(true)
     // Idempotent — a second call still delegates.
-    new LogoutUser().handle(guard)
+    await new LogoutUser().handle(guard)
     expect(loggedOut).toBe(true)
   })
 })

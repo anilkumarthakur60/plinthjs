@@ -2,9 +2,12 @@
  * The authorization gate — the Laravel `Illuminate\Auth\Access\Gate` equivalent. A {@link Gate}
  * holds the registry of named abilities (defined via callbacks) and resource policies, then answers
  * authorization questions about them: `allows`/`denies`/`check` return booleans, `inspect` returns
- * the raw {@link Response}, and `authorize` throws an {@link AuthorizationError} on denial. `before`
- * hooks can short-circuit a decision (e.g. super-admins) and `after` hooks fill in a verdict when
- * nothing else decided. Guests (a `null`/`undefined` user) are denied unless a `before` allows them.
+ * the raw {@link Response} (including any HTTP status a denial set via `denyWithStatus`),
+ * `authorize` throws an {@link AuthorizationError} on denial, and `allowIf`/`denyIf` authorize
+ * ad-hoc conditions. `has` reports whether abilities are defined and `abilities` lists them.
+ * `before` hooks can short-circuit a decision (e.g. super-admins) and `after` hooks fill in a
+ * verdict when nothing else decided. Guests (a `null`/`undefined` user) are denied unless a
+ * `before` allows them.
  */
 
 import { Response } from './response'
@@ -47,6 +50,13 @@ export type AfterCallback<User> = (
   args: unknown[],
 ) => AbilityResult | undefined
 
+/**
+ * The condition accepted by {@link Gate.allowIf}/{@link Gate.denyIf} — a boolean, a prebuilt
+ * {@link Response}, or a callback receiving the gate's default user (set via {@link Gate.forUser};
+ * `null`/`undefined` for guests) and returning either.
+ */
+export type GateCondition<User> = AbilityResult | ((user: User | null | undefined) => AbilityResult)
+
 /** A resource policy — a plain object (or class instance) whose methods are ability callbacks. */
 export type Policy<User> = Record<string, AbilityCallback<User>>
 
@@ -72,7 +82,7 @@ const RESOURCE_ABILITIES: readonly string[] = ['viewAny', 'view', 'create', 'upd
  * @typeParam User The authenticated user shape; checks may also receive `null`/`undefined` guests.
  */
 export class Gate<User = unknown> {
-  private readonly abilities = new Map<string, AbilityCallback<User>>()
+  private readonly abilityCallbacks = new Map<string, AbilityCallback<User>>()
   private readonly policies = new Map<PolicyKey, Policy<User>>()
   private readonly beforeCallbacks: BeforeCallback<User | null | undefined>[] = []
   private readonly afterCallbacks: AfterCallback<User | null | undefined>[] = []
@@ -87,8 +97,23 @@ export class Gate<User = unknown> {
    * check's extra arguments and returns a boolean or {@link Response}. Redefining replaces it.
    */
   define(ability: string, callback: AbilityCallback<User>): this {
-    this.abilities.set(ability, callback)
+    this.abilityCallbacks.set(ability, callback)
     return this
+  }
+
+  /**
+   * Whether every given ability has been defined (directly via {@link Gate.define} or
+   * {@link Gate.resource}) — the `Gate::has` equivalent. Policy methods are not consulted, matching
+   * Laravel.
+   */
+  has(ability: string | readonly string[]): boolean {
+    const list = typeof ability === 'string' ? [ability] : ability
+    return list.every((name) => this.abilityCallbacks.has(name))
+  }
+
+  /** The names of every defined ability — the `Gate::abilities` listing. */
+  abilities(): string[] {
+    return [...this.abilityCallbacks.keys()]
   }
 
   /**
@@ -147,7 +172,7 @@ export class Gate<User = unknown> {
   forUser(user: User | null | undefined): Gate<User> {
     const gate = new Gate<User>(user)
     // Share the underlying registries so the bound gate mirrors this one.
-    Reflect.set(gate, 'abilities', this.abilities)
+    Reflect.set(gate, 'abilityCallbacks', this.abilityCallbacks)
     Reflect.set(gate, 'policies', this.policies)
     Reflect.set(gate, 'beforeCallbacks', this.beforeCallbacks)
     Reflect.set(gate, 'afterCallbacks', this.afterCallbacks)
@@ -222,11 +247,46 @@ export class Gate<User = unknown> {
   }
 
   /**
+   * Authorize when an ad-hoc condition holds — the `Gate::allowIf` equivalent. `condition` is a
+   * boolean, a {@link Response}, or a callback receiving the gate's default user. Returns the
+   * allowing {@link Response}; a falsy/denying condition throws an {@link AuthorizationError}
+   * carrying `message`/`code`.
+   */
+  allowIf(condition: GateCondition<User>, message?: string, code?: string | number): Response {
+    return this.authorizeOnDemand(condition, message, code, true)
+  }
+
+  /**
+   * Deny when an ad-hoc condition holds — the `Gate::denyIf` equivalent. The inverse of
+   * {@link Gate.allowIf}: a truthy condition throws, a falsy one authorizes.
+   */
+  denyIf(condition: GateCondition<User>, message?: string, code?: string | number): Response {
+    return this.authorizeOnDemand(condition, message, code, false)
+  }
+
+  /** Evaluate an ad-hoc condition and authorize it — Laravel's `authorizeOnDemand`. */
+  private authorizeOnDemand(
+    condition: GateCondition<User>,
+    message: string | undefined,
+    code: string | number | undefined,
+    allowWhenResponseIs: boolean,
+  ): Response {
+    const result = typeof condition === 'function' ? condition(this.defaultUser) : condition
+    const response =
+      result instanceof Response
+        ? result
+        : result === allowWhenResponseIs
+          ? Response.allow(message, code)
+          : Response.deny(message, code)
+    return response.authorize()
+  }
+
+  /**
    * Resolve the callback for an ability: a directly defined one wins, otherwise look for a policy
    * keyed by the first argument (a string tag or the resource's constructor) exposing the ability.
    */
   private resolve(ability: string, args: unknown[]): AbilityCallback<User> | undefined {
-    const direct = this.abilities.get(ability)
+    const direct = this.abilityCallbacks.get(ability)
     if (direct !== undefined) return direct
 
     const resource = args[0]

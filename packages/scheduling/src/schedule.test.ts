@@ -1,3 +1,5 @@
+import nodeProcess from 'node:process'
+
 import { Collection } from '@mason/support'
 import { describe, expect, it } from 'vitest'
 
@@ -322,5 +324,50 @@ describe('Schedule.runDueEvents', () => {
     expect(invocations).toBe(1)
     gate.resolve()
     await first
+  })
+})
+
+describe('Schedule.exec', () => {
+  const node = `"${nodeProcess.execPath}"`
+
+  it('registers an every-minute event named after the full command line', () => {
+    const schedule = new Schedule()
+    const event = schedule.exec('echo hello', ['--flag'])
+    expect(schedule.events()).toContain(event)
+    expect(event.expression).toBe('* * * * *')
+    expect(event.description).toBe('echo hello --flag')
+  })
+
+  it('spawns the shell command at run time and routes stdout to output sinks', async () => {
+    const schedule = new Schedule()
+    const seen: string[] = []
+    const event = schedule
+      .exec(`${node} -e "process.stdout.write('scheduled-out')"`)
+      .sendOutputTo((output) => seen.push(output))
+
+    const result = await event.run(at(2026, 6, 4, 9, 0))
+    expect(result).toBe('scheduled-out')
+    expect(seen).toEqual(['scheduled-out'])
+  })
+
+  it('appends args to the command line, space-separated', async () => {
+    const schedule = new Schedule()
+    const event = schedule.exec(node, ['-e', `"process.stdout.write('argy')"`])
+
+    const result = await event.run(at(2026, 6, 4, 9, 0))
+    expect(result).toBe('argy')
+  })
+
+  it('rejects with the exit code and stderr on failure, firing onFailure hooks', async () => {
+    const schedule = new Schedule()
+    let failure: unknown
+    const event = schedule
+      .exec(`${node} -e "process.stderr.write('boom');process.exit(3)"`)
+      .onFailure((error) => {
+        failure = error
+      })
+
+    await expect(event.run(at(2026, 6, 4, 9, 0))).rejects.toThrow(/exit code 3/)
+    expect(String(failure)).toContain('boom')
   })
 })

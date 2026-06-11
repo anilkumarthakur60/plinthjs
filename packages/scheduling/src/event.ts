@@ -567,6 +567,42 @@ export class Event {
   }
 
   /**
+   * Register `ping` to fire before the callback runs, but only when `condition` is true at
+   * registration time. The `->pingBeforeIf($value, $url)` equivalent — a false condition registers
+   * nothing. Returns `this`.
+   */
+  pingBeforeIf(condition: boolean, ping: EventPing): this {
+    return condition ? this.pingBefore(ping) : this
+  }
+
+  /**
+   * Register `ping` to fire after the callback completes, but only when `condition` is true at
+   * registration time. The `->thenPingIf($value, $url)` equivalent — a false condition registers
+   * nothing. Returns `this`.
+   */
+  thenPingIf(condition: boolean, ping: EventPing): this {
+    return condition ? this.thenPing(ping) : this
+  }
+
+  /**
+   * Register `ping` to fire only when the callback completes without throwing — the
+   * `->pingOnSuccess($url)` equivalent, built on {@link Event.onSuccess} exactly as Laravel builds
+   * its success ping on the success hooks. Returns `this`.
+   */
+  pingOnSuccess(ping: EventPing): this {
+    return this.onSuccess(ping)
+  }
+
+  /**
+   * Register `ping` to fire only when the callback throws — the `->pingOnFailure($url)` equivalent,
+   * built on {@link Event.onFailure} (the thrown error is not passed to the ping, matching Laravel's
+   * URL ping taking no error). Returns `this`.
+   */
+  pingOnFailure(ping: EventPing): this {
+    return this.onFailure(() => ping())
+  }
+
+  /**
    * Whether the run-time gates allow this event to run: every {@link Event.when} predicate passes and
    * no {@link Event.skip} predicate does. Cron due-ness is *not* re-checked here. The
    * `Event::filtersPass()` equivalent.

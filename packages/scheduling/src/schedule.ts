@@ -5,6 +5,8 @@
  * its cadence here, exactly as a Laravel app does inside `App\Console\Kernel::schedule()`.
  */
 
+import { spawn } from 'node:child_process'
+
 import { Collection } from '@mason/support'
 
 import { Event } from './event'
@@ -74,6 +76,23 @@ export class Schedule {
   }
 
   /**
+   * Register a shell command as a scheduled {@link Event} and return it for fluent cadence chaining.
+   * The `Schedule::exec` equivalent. The command line (with `args` appended, space-separated) is
+   * spawned through a shell via `node:child_process` *at run time* — registration spawns nothing.
+   * The captured stdout is the callback's string result, so it flows to any
+   * {@link Event.sendOutputTo} / {@link Event.appendOutputTo} sinks; a non-zero exit (or spawn
+   * failure) rejects with a descriptive error, firing the event's {@link Event.onFailure} hooks.
+   *
+   * @param commandLine The shell command to run.
+   * @param args        Extra arguments appended to the command line, already shell-quoted by the
+   *                    caller where needed (mirroring Laravel's `exec($command, $parameters)`).
+   */
+  exec(commandLine: string, args: string[] = []): Event {
+    const full = args.length > 0 ? `${commandLine} ${args.join(' ')}` : commandLine
+    return this.add(new Event(() => execShell(full), '* * * * *', this.lockStore).named(full))
+  }
+
+  /**
    * Record an event in registration order, seeding it with the schedule's current environment (so
    * its {@link Event.environments} gate sees the same value), and return it. The shared tail of
    * {@link Schedule.call} and {@link Schedule.command}.
@@ -135,4 +154,38 @@ export class Schedule {
       }
     }
   }
+}
+
+/**
+ * Spawn `commandLine` through a shell, resolving its captured stdout once it exits cleanly. The
+ * run-time half of {@link Schedule.exec}: stdout/stderr are accumulated as they stream, a spawn
+ * failure rejects with the underlying error, and a non-zero (or signal-killed `null`) exit rejects
+ * with a message carrying the exit code and any stderr.
+ */
+function execShell(commandLine: string): Promise<string> {
+  return new Promise<string>((resolve, reject) => {
+    const child = spawn(commandLine, { shell: true, stdio: ['ignore', 'pipe', 'pipe'] })
+    let out = ''
+    let err = ''
+    child.stdout.on('data', (chunk: Buffer | string) => {
+      out += chunk.toString()
+    })
+    child.stderr.on('data', (chunk: Buffer | string) => {
+      err += chunk.toString()
+    })
+    child.on('error', (error: Error) => {
+      reject(error)
+    })
+    child.on('close', (code: number | null) => {
+      if (code === 0) {
+        resolve(out)
+        return
+      }
+      const exit = code === null ? 'null' : String(code)
+      const detail = err === '' ? '' : `\n${err}`
+      reject(
+        new Error(`The scheduled command "${commandLine}" failed with exit code ${exit}.${detail}`),
+      )
+    })
+  })
 }

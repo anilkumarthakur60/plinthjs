@@ -278,3 +278,53 @@ describe('Event ping seams (pingBefore / thenPing)', () => {
     expect(order).toEqual(['p1', 'p2', 'callback', 't1'])
   })
 })
+
+describe('Event conditional pings (pingBeforeIf / thenPingIf)', () => {
+  it('registers the pings only when the condition is true', async () => {
+    const order: string[] = []
+    const event = new Event(() => order.push('callback'))
+      .pingBeforeIf(true, () => order.push('before-yes'))
+      .pingBeforeIf(false, () => order.push('before-no'))
+      .thenPingIf(true, () => order.push('then-yes'))
+      .thenPingIf(false, () => order.push('then-no'))
+
+    await event.run()
+    expect(order).toEqual(['before-yes', 'callback', 'then-yes'])
+  })
+})
+
+describe('Event outcome pings (pingOnSuccess / pingOnFailure)', () => {
+  it('fires pingOnSuccess only when the callback completes cleanly', async () => {
+    const order: string[] = []
+    const event = new Event(() => order.push('callback'))
+      .pingOnSuccess(() => order.push('success-ping'))
+      .pingOnFailure(() => order.push('failure-ping'))
+
+    await event.run()
+    expect(order).toEqual(['callback', 'success-ping'])
+  })
+
+  it('fires pingOnFailure only when the callback throws', async () => {
+    const order: string[] = []
+    const event = new Event(() => {
+      order.push('callback')
+      throw new Error('boom')
+    })
+      .pingOnSuccess(() => order.push('success-ping'))
+      .pingOnFailure(() => order.push('failure-ping'))
+
+    await expect(event.run()).rejects.toThrow('boom')
+    expect(order).toEqual(['callback', 'failure-ping'])
+  })
+
+  it('awaits an async outcome ping', async () => {
+    const order: string[] = []
+    const event = new Event(() => order.push('callback')).pingOnSuccess(async () => {
+      await Promise.resolve()
+      order.push('async-ping')
+    })
+
+    await event.run()
+    expect(order).toEqual(['callback', 'async-ping'])
+  })
+})

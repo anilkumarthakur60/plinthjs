@@ -15,6 +15,7 @@
 /** The Mason version this build of `notifications` ships with. */
 export const VERSION = '0.1.0'
 
+export { type Broadcaster, BroadcastChannel, BroadcastMessage } from './broadcast'
 export {
   ArrayChannel,
   DatabaseChannel,
@@ -26,13 +27,27 @@ export {
   type RecordedNotification,
 } from './channels'
 export {
+  DatabaseNotificationCollection,
+  type DatabaseNotificationCollectionOptions,
+  type DatabaseNotificationRow,
+  InMemoryNotificationStore,
+  type InMemoryNotificationStoreOptions,
+  type ReadableNotificationStore,
+} from './database'
+export {
+  type NotificationEventDispatcher,
+  NotificationFailed,
+  NotificationSending,
+  NotificationSent,
+} from './events'
+export {
   fake,
   FakeNotificationSender,
   type NotificationClass,
   type SentNotification,
   type SentPredicate,
 } from './fake'
-export { MailMessage, type RenderedMailMessage } from './mail-message'
+export { MailMessage, type MailMessageLevel, type RenderedMailMessage } from './mail-message'
 export { AnonymousNotifiable, type Notifiable, onDemand } from './notifiable'
 export { Notification } from './notification'
 export {

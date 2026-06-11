@@ -41,10 +41,29 @@ export class AnonymousNotifiable implements Notifiable {
   /** The synthetic key used for on-demand recipients; they have no real primary key. */
   static readonly KEY = 'anonymous'
 
+  /** The `{ channel: target }` delivery map; private copy so later input mutation never leaks. */
+  private readonly routes: Record<string, unknown>
+
   /**
    * @param routes A `{ channel: target }` map of delivery targets, e.g. `{ mail: 'a@b.c' }`.
+   *               Optional, so routes can be added fluently via {@link AnonymousNotifiable.route}.
    */
-  constructor(private readonly routes: Readonly<Record<string, unknown>>) {}
+  constructor(routes: Readonly<Record<string, unknown>> = {}) {
+    this.routes = { ...routes }
+  }
+
+  /**
+   * Add (or replace) the delivery target for one channel — the
+   * `AnonymousNotifiable::route($channel, $route)` equivalent. Returns `this` so routes chain:
+   * `new AnonymousNotifiable().route('mail', 'a@b.c').route('sms', '+1555…')`.
+   *
+   * @param channel The channel name to route.
+   * @param target  The delivery target for that channel.
+   */
+  route(channel: string, target: unknown): this {
+    this.routes[channel] = target
+    return this
+  }
 
   /**
    * The on-demand target for `channel`, read straight from the route map, or `undefined` when the

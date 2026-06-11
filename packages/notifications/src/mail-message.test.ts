@@ -2,6 +2,10 @@ import { describe, expect, it } from 'vitest'
 
 import { MailMessage } from './mail-message'
 
+/** Render an action mail at the given level — hoisted for the level-tinting assertions. */
+const renderAtLevel = (level: 'info' | 'success' | 'error'): string =>
+  new MailMessage().level(level).action('Go', 'https://x.test').render().html
+
 describe('MailMessage', () => {
   it('renders an empty message with undefined fields and empty body', () => {
     const rendered = new MailMessage().render()
@@ -11,7 +15,10 @@ describe('MailMessage', () => {
       lines: [],
       actionText: undefined,
       actionUrl: undefined,
+      salutation: undefined,
+      level: 'info',
       text: '',
+      html: expect.stringContaining('<div'),
     })
   })
 
@@ -71,5 +78,89 @@ describe('MailMessage', () => {
     const first = message.render()
     message.line('two')
     expect(first.lines).toStrictEqual(['one'])
+  })
+
+  describe('lines / salutation / level', () => {
+    it('lines() appends several paragraphs in order, mixing with line()', () => {
+      const rendered = new MailMessage()
+        .line('first')
+        .lines(['second', 'third'])
+        .line('fourth')
+        .render()
+      expect(rendered.lines).toStrictEqual(['first', 'second', 'third', 'fourth'])
+    })
+
+    it('captures the salutation and appends it to the plain text', () => {
+      const rendered = new MailMessage()
+        .greeting('Hello!')
+        .line('Body.')
+        .salutation('Regards, Mason')
+        .render()
+      expect(rendered.salutation).toBe('Regards, Mason')
+      expect(rendered.text).toBe('Hello!\n\nBody.\n\nRegards, Mason')
+    })
+
+    it('defaults to the info level and honours level()/success()/error()', () => {
+      expect(new MailMessage().render().level).toBe('info')
+      expect(new MailMessage().level('success').render().level).toBe('success')
+      expect(new MailMessage().success().render().level).toBe('success')
+      expect(new MailMessage().error().render().level).toBe('error')
+    })
+
+    it('fluent builders return the same instance for chaining', () => {
+      const message = new MailMessage()
+      expect(message.lines(['a'])).toBe(message)
+      expect(message.salutation('Bye')).toBe(message)
+      expect(message.level('error')).toBe(message)
+      expect(message.success()).toBe(message)
+      expect(message.error()).toBe(message)
+    })
+  })
+
+  describe('html rendering', () => {
+    it('renders the greeting, lines, action button, and salutation in order', () => {
+      const html = new MailMessage()
+        .greeting('Hello!')
+        .line('Thanks for joining.')
+        .action('Verify Email', 'https://x.test/verify')
+        .salutation('Regards, Mason')
+        .render().html
+
+      expect(html).toContain('<h1')
+      expect(html).toContain('Hello!')
+      expect(html).toContain('<p')
+      expect(html).toContain('Thanks for joining.')
+      expect(html).toContain('href="https://x.test/verify"')
+      expect(html).toContain('>Verify Email</a>')
+      expect(html).toContain('Regards, Mason')
+      expect(html.indexOf('Hello!')).toBeLessThan(html.indexOf('Thanks for joining.'))
+      expect(html.indexOf('Thanks for joining.')).toBeLessThan(html.indexOf('Verify Email'))
+      expect(html.indexOf('Verify Email')).toBeLessThan(html.indexOf('Regards, Mason'))
+    })
+
+    it('tints the action button by level', () => {
+      expect(renderAtLevel('info')).toContain('background-color: #2d3748')
+      expect(renderAtLevel('success')).toContain('background-color: #48bb78')
+      expect(renderAtLevel('error')).toContain('background-color: #e3342f')
+    })
+
+    it('escapes HTML in every literal so content cannot inject markup', () => {
+      const html = new MailMessage()
+        .greeting('<b>Hi</b>')
+        .line('a & b <script>')
+        .action('"Click"', 'https://x.test/?a=1&b=2')
+        .salutation("O'Brien")
+        .render().html
+      expect(html).not.toContain('<b>Hi</b>')
+      expect(html).not.toContain('<script>')
+      expect(html).toContain('&lt;b&gt;Hi&lt;/b&gt;')
+      expect(html).toContain('a &amp; b &lt;script&gt;')
+      expect(html).toContain('href="https://x.test/?a=1&amp;b=2"')
+      expect(html).toContain('O&#39;Brien')
+    })
+
+    it('omits the action anchor when no action was set', () => {
+      expect(new MailMessage().line('text only').render().html).not.toContain('<a ')
+    })
   })
 })

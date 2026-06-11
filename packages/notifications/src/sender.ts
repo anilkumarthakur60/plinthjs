@@ -10,10 +10,12 @@
  * rather than dropping the delivery. Pair with {@link onDemand} to notify a raw address with no model.
  */
 
+import { NotificationFailed, NotificationSending, NotificationSent } from './events'
 import { FakeNotificationSender } from './fake'
 import { delayOf, runInlineQueue, shouldQueue } from './queue'
 
 import type { NotificationChannel } from './channels'
+import type { NotificationEventDispatcher } from './events'
 import type { Notifiable } from './notifiable'
 import type { Notification } from './notification'
 import type { NotificationQueue, QueuedNotificationJob } from './queue'
@@ -50,6 +52,8 @@ function recipientsOf(notifiables: Notifiable | readonly Notifiable[]): readonly
 export class NotificationSender {
   /** The seam queued notifications are deferred onto — see {@link NotificationSender.send}. */
   private queue: NotificationQueue
+  /** The event seam, or `null` when no lifecycle events should fire. */
+  private readonly events: NotificationEventDispatcher | null
 
   /**
    * @param channels A `{ channelName: NotificationChannel }` registry — the channels `via()` may
@@ -58,12 +62,16 @@ export class NotificationSender {
    *                 Defaults to {@link runInlineQueue}, which runs them immediately — so an
    *                 unconfigured sender treats queued notifications as ordinary synchronous sends
    *                 (Laravel's `sync` connection behaviour).
+   * @param events   Where {@link NotificationSending}/{@link NotificationSent}/
+   *                 {@link NotificationFailed} are dispatched. When omitted, no events fire.
    */
   constructor(
     private readonly channels: Readonly<Record<string, NotificationChannel>>,
     queue: NotificationQueue = runInlineQueue,
+    events?: NotificationEventDispatcher,
   ) {
     this.queue = queue
+    this.events = events ?? null
   }
 
   /**
@@ -128,7 +136,17 @@ export class NotificationSender {
     for (const notifiable of recipientsOf(notifiables)) {
       for (const channelName of notification.via(notifiable)) {
         if (!notification.shouldSend(notifiable, channelName)) continue
-        await this.channelFor(channelName).send(notifiable, notification)
+        const channel = this.channelFor(channelName)
+        this.events?.dispatch(new NotificationSending(notifiable, notification, channelName))
+        try {
+          await channel.send(notifiable, notification)
+        } catch (error) {
+          this.events?.dispatch(
+            new NotificationFailed(notifiable, notification, channelName, error),
+          )
+          throw error
+        }
+        this.events?.dispatch(new NotificationSent(notifiable, notification, channelName))
       }
     }
   }

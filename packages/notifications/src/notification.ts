@@ -11,6 +11,8 @@
  * never written fails loudly rather than silently delivering nothing.
  */
 
+import { BroadcastMessage } from './broadcast'
+
 import type { MailMessage } from './mail-message'
 import type { Notifiable } from './notifiable'
 
@@ -74,6 +76,18 @@ export abstract class Notification {
    */
   toDatabase(notifiable: Notifiable): Record<string, unknown> {
     return this.toArray(notifiable)
+  }
+
+  /**
+   * The notification's broadcast representation — the `Notification::toBroadcast` equivalent.
+   * Defaults to wrapping {@link Notification.toArray} in a {@link BroadcastMessage}, exactly as
+   * Laravel's `BroadcastChannel` falls back when no `toBroadcast` is written; override when the
+   * broadcast payload should differ from the array shape.
+   *
+   * @param notifiable The recipient, forwarded to {@link Notification.toArray} by the default.
+   */
+  toBroadcast(notifiable: Notifiable): BroadcastMessage {
+    return new BroadcastMessage(this.toArray(notifiable))
   }
 
   /**

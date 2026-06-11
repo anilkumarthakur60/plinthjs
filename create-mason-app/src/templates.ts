@@ -2352,8 +2352,12 @@ import type { Validator } from '@mason/validation'
 const NEVER_FLASH = ['password', 'password_confirmation', '_token']
 
 /** Flash a validator's first error per field, plus the (sanitised) old input, onto the session. */
-export function flashErrors(session: Session, validator: Validator, request: Request): void {
-  const bag = validator.errors()
+export async function flashErrors(
+  session: Session,
+  validator: Validator,
+  request: Request,
+): Promise<void> {
+  const bag = await validator.errors()
   const flat: Record<string, string> = {}
   for (const field of bag.keys()) flat[field] = bag.first(field)
   session.flash('errors', flat)
@@ -2506,8 +2510,8 @@ export class RegisteredUserController extends Controller {
       email: 'required|email|max:255',
       password: 'required|string|min:8|confirmed',
     })
-    if (validator.fails()) {
-      flashErrors(session, validator, request)
+    if (await validator.fails()) {
+      await flashErrors(session, validator, request)
       return Response.redirectTo('/register')
     }
 
@@ -2584,8 +2588,8 @@ export class AuthenticatedSessionController extends Controller {
       email: 'required|email',
       password: 'required|string',
     })
-    if (validator.fails()) {
-      flashErrors(session, validator, request)
+    if (await validator.fails()) {
+      await flashErrors(session, validator, request)
       return Response.redirectTo('/login')
     }
 
@@ -2994,12 +2998,13 @@ export class HealthController extends Controller {
   }
 
   /** POST /api/greet — validates a JSON body, then echoes a greeting. */
-  greet(request: Request): Response {
+  async greet(request: Request): Promise<Response> {
     const validator = Validator.make(request.all(), { name: 'required|string|min:1' })
-    if (validator.fails()) {
-      return Response.json({ errors: validator.errors().all() }, 422)
+    if (await validator.fails()) {
+      const errors = await validator.errors()
+      return Response.json({ errors: errors.all() }, 422)
     }
-    const { name } = validator.validate() as { name: string }
+    const { name } = (await validator.validate()) as { name: string }
     return Response.json({ message: \`Hello, \${name}!\` })
   }
 }

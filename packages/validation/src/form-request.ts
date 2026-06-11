@@ -7,10 +7,12 @@
  *
  * Failure modes mirror Laravel: a false {@link FormRequest.authorize} throws {@link AuthorizationError}
  * (a 403 for the HTTP layer to render); failed validation throws {@link ValidationError} (a 422).
+ * The API is async end-to-end, matching the async {@link Validator}.
  */
 import { Validator } from './validator'
 
 import type { ErrorBag } from './error-bag'
+import type { ValidatedInput } from './validated-input'
 import type { MessagesMap, RulesMap } from './validator'
 import type { Request } from '@mason/http'
 
@@ -50,13 +52,18 @@ export abstract class FormRequest {
     return data
   }
 
+  /** Hook to customise the validator (inject seams, add `sometimes()`/`after()` hooks, …). */
+  protected withValidator(validator: Validator): void {
+    void validator
+  }
+
   /** The data to validate — the merged request input by default (the Laravel `validationData`). */
   protected validationData(): Record<string, unknown> {
     return this.request.all()
   }
 
   /** Authorize, then validate, returning the validated fields. Throws on either failure. */
-  validate(): Record<string, unknown> {
+  async validate(): Promise<Record<string, unknown>> {
     if (!this.authorize()) {
       throw new AuthorizationError()
     }
@@ -64,17 +71,26 @@ export abstract class FormRequest {
   }
 
   /** The validated subset of the input (the Laravel `$request->validated()`). */
-  validated(): Record<string, unknown> {
+  async validated(): Promise<Record<string, unknown>> {
     return this.validate()
   }
 
+  /** Authorize + validate and wrap the result in a {@link ValidatedInput} (`$request->safe()`). */
+  async safe(): Promise<ValidatedInput> {
+    if (!this.authorize()) {
+      throw new AuthorizationError()
+    }
+    return this.validator().safe()
+  }
+
   /** Whether the request both authorizes and passes validation, without throwing. */
-  passes(): boolean {
-    return this.authorize() && this.validator().passes()
+  async passes(): Promise<boolean> {
+    if (!this.authorize()) return false
+    return this.validator().passes()
   }
 
   /** The validation error bag (runs validation if needed; does not throw). */
-  errors(): ErrorBag {
+  async errors(): Promise<ErrorBag> {
     return this.validator().errors()
   }
 
@@ -93,15 +109,16 @@ export abstract class FormRequest {
     if (this.cachedValidator === undefined) {
       const data = this.prepareForValidation(this.validationData())
       this.cachedValidator = Validator.make(data, this.rules(), this.messages())
+      this.withValidator(this.cachedValidator)
     }
     return this.cachedValidator
   }
 
   /** Build the form request from a {@link Request}, authorize + validate, and return the data. */
-  static validate(
+  static async validate(
     this: new (request: Request) => FormRequest,
     request: Request,
-  ): Record<string, unknown> {
+  ): Promise<Record<string, unknown>> {
     return new this(request).validate()
   }
 }

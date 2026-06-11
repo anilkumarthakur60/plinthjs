@@ -32,11 +32,11 @@ class GuardedRequest extends FormRequest {
 describe('FormRequest errors render through the HTTP ExceptionHandler', () => {
   const handler = new ExceptionHandler()
 
-  it('a failed FormRequest renders as 422 with its error bag', () => {
+  it('a failed FormRequest renders as 422 with its error bag', async () => {
     const req = jsonRequest({})
     let res: Response | undefined
     try {
-      new StoreRequest(req).validate()
+      await new StoreRequest(req).validate()
     } catch (error) {
       res = handler.render(req, error)
     }
@@ -45,11 +45,11 @@ describe('FormRequest errors render through the HTTP ExceptionHandler', () => {
     expect(body).toMatchObject({ status: 422, errors: { name: expect.any(Array) as unknown } })
   })
 
-  it('an unauthorized FormRequest renders as 403', () => {
+  it('an unauthorized FormRequest renders as 403', async () => {
     const req = jsonRequest({})
     let res: Response | undefined
     try {
-      new GuardedRequest(req).validate()
+      await new GuardedRequest(req).validate()
     } catch (error) {
       res = handler.render(req, error)
     }

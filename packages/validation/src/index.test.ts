@@ -19,8 +19,18 @@ describe('@mason/validation barrel', () => {
     expect(typeof api.defaultMessages).toBe('object')
   })
 
-  it('end-to-end smoke test through the barrel', () => {
+  it('re-exports the fluent builders and seam types', () => {
+    expect(typeof api.Rule.in).toBe('function')
+    expect(typeof api.Rule.unique).toBe('function')
+    expect(typeof api.Password.min).toBe('function')
+    expect(typeof api.ValidatedInput).toBe('function')
+    expect(typeof api.parseDate).toBe('function')
+    expect(typeof api.detectImageType).toBe('function')
+    expect(typeof api.expandWildcards).toBe('function')
+  })
+
+  it('end-to-end smoke test through the barrel', async () => {
     const v = api.Validator.make({ name: 'Ada' }, { name: 'required|string|min:2' })
-    expect(v.passes()).toBe(true)
+    expect(await v.passes()).toBe(true)
   })
 })

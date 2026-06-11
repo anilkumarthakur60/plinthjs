@@ -29,45 +29,53 @@ class GuardedRequest extends FormRequest {
 }
 
 describe('FormRequest', () => {
-  it('validates and returns only the validated subset', () => {
-    const data = new StorePostRequest(
+  it('validates and returns only the validated subset', async () => {
+    const data = await new StorePostRequest(
       jsonRequest({ title: 'Hello', body: 'World', extra: 'x' }),
     ).validate()
     expect(data).toEqual({ title: 'Hello', body: 'World' })
   })
 
-  it('throws ValidationError on failure', () => {
-    expect(() => new StorePostRequest(jsonRequest({ title: 'no' })).validate()).toThrow(
+  it('throws ValidationError on failure', async () => {
+    await expect(new StorePostRequest(jsonRequest({ title: 'no' })).validate()).rejects.toThrow(
       ValidationError,
     )
   })
 
-  it('exposes the error bag without throwing', () => {
-    const errors = new StorePostRequest(jsonRequest({ title: 'no' })).errors()
+  it('exposes the error bag without throwing', async () => {
+    const errors = await new StorePostRequest(jsonRequest({ title: 'no' })).errors()
     expect(errors.has('title')).toBe(true)
     expect(errors.has('body')).toBe(true)
   })
 
-  it('passes() reflects validity', () => {
-    expect(new StorePostRequest(jsonRequest({ title: 'Hello', body: 'x' })).passes()).toBe(true)
-    expect(new StorePostRequest(jsonRequest({ title: 'no' })).passes()).toBe(false)
+  it('passes() reflects validity', async () => {
+    expect(await new StorePostRequest(jsonRequest({ title: 'Hello', body: 'x' })).passes()).toBe(
+      true,
+    )
+    expect(await new StorePostRequest(jsonRequest({ title: 'no' })).passes()).toBe(false)
   })
 
-  it('throws AuthorizationError when authorize() is false', () => {
-    expect(() => new GuardedRequest(jsonRequest({})).validate()).toThrow(AuthorizationError)
+  it('safe() wraps the validated data in a ValidatedInput', async () => {
+    const safe = await new StorePostRequest(jsonRequest({ title: 'Hello', body: 'World' })).safe()
+    expect(safe.only('title')).toEqual({ title: 'Hello' })
+    expect(safe.except('title')).toEqual({ body: 'World' })
   })
 
-  it('checks authorize() before validating', () => {
+  it('throws AuthorizationError when authorize() is false', async () => {
+    await expect(new GuardedRequest(jsonRequest({})).validate()).rejects.toThrow(AuthorizationError)
+  })
+
+  it('checks authorize() before validating', async () => {
     // GuardedRequest has no rules (would pass), but authorize blocks first.
-    expect(new GuardedRequest(jsonRequest({})).passes()).toBe(false)
+    expect(await new GuardedRequest(jsonRequest({})).passes()).toBe(false)
   })
 
-  it('the static validate() factory builds, authorizes, and validates', () => {
-    const data = StorePostRequest.validate(jsonRequest({ title: 'Hello', body: 'World' }))
+  it('the static validate() factory builds, authorizes, and validates', async () => {
+    const data = await StorePostRequest.validate(jsonRequest({ title: 'Hello', body: 'World' }))
     expect(data).toEqual({ title: 'Hello', body: 'World' })
   })
 
-  it('prepareForValidation normalizes input before rules run', () => {
+  it('prepareForValidation normalizes input before rules run', async () => {
     class TrimRequest extends FormRequest {
       protected override prepareForValidation(
         data: Record<string, unknown>,
@@ -79,7 +87,7 @@ describe('FormRequest', () => {
         return { title: 'required|min:3' }
       }
     }
-    const data = new TrimRequest(jsonRequest({ title: '  Hi there  ' })).validate()
+    const data = await new TrimRequest(jsonRequest({ title: '  Hi there  ' })).validate()
     expect(data['title']).toBe('Hi there')
   })
 

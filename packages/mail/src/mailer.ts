@@ -8,9 +8,11 @@
  * a test injects {@link ArrayTransport} and asserts on what was captured.
  */
 
+import { MessageSending, MessageSent } from './events'
 import { Mailable } from './mailable'
 
-import type { Recipients } from './mailable'
+import type { MailEventDispatcher } from './events'
+import type { Address, Attachment, EmailMessage, Recipients } from './mailable'
 import type { SentMessage, Transport } from './transport'
 
 /** A subclassable mailable, or an already-constructed instance — what {@link Mailer.send} accepts. */
@@ -35,10 +37,12 @@ export interface QueuedMail {
  */
 export type MailQueueSeam = (job: QueuedMail) => void | Promise<void>
 
-/** Construction options for {@link Mailer} — injects the optional {@link MailQueueSeam}. */
+/** Construction options for {@link Mailer} — injects the optional queue and event seams. */
 export interface MailerOptions {
   /** Where {@link Mailer.queue}/{@link Mailer.later} hand off. When omitted, they send immediately. */
   queue?: MailQueueSeam
+  /** Where {@link MessageSending}/{@link MessageSent} are dispatched. When omitted, no events fire. */
+  events?: MailEventDispatcher
 }
 
 /**
@@ -129,26 +133,112 @@ export class PendingMail {
 export class Mailer {
   /** The queue hand-off, or `null` when {@link Mailer.queue}/{@link Mailer.later} send immediately. */
   private readonly queueSeam: MailQueueSeam | null
+  /** The event seam, or `null` when no {@link MessageSending}/{@link MessageSent} should fire. */
+  private readonly events: MailEventDispatcher | null
+  /** The global "from" applied to messages that set none — see {@link Mailer.alwaysFrom}. */
+  private globalFrom: Address | null = null
+  /** The global reply-to added to every message — see {@link Mailer.alwaysReplyTo}. */
+  private globalReplyTo: Address | null = null
+  /** The test-mode recipient trap — see {@link Mailer.alwaysTo}. */
+  private globalTo: Address | null = null
+  /** The global return-path address — see {@link Mailer.alwaysReturnPath}. */
+  private globalReturnPath: string | null = null
 
   /**
    * @param transport The transport every message is dispatched through.
-   * @param options   Optional configuration; {@link MailerOptions.queue} injects the queue seam.
+   * @param options   Optional configuration; {@link MailerOptions.queue} injects the queue seam and
+   *                  {@link MailerOptions.events} the event dispatcher.
    */
   constructor(
     private readonly transport: Transport,
     options?: MailerOptions,
   ) {
     this.queueSeam = options?.queue ?? null
+    this.events = options?.events ?? null
   }
 
   /**
-   * Run a mailable's lifecycle and dispatch it: invoke `build()`, flatten to an
-   * {@link EmailMessage}, then hand it to the transport. Resolves to the transport's receipt.
-   * The Laravel `Mailer::send()` equivalent.
+   * Set the global "from" address applied to every message that does not set its own — the Laravel
+   * `Mailer::alwaysFrom()` equivalent. A mailable's explicit `from(...)` always wins.
+   */
+  alwaysFrom(address: string | Address, name?: string): this {
+    this.globalFrom = normalizeGlobalAddress(address, name)
+    return this
+  }
+
+  /**
+   * Set a global reply-to added to every message — the Laravel `Mailer::alwaysReplyTo()`
+   * equivalent. Appended alongside any reply-to addresses the mailable sets (deduplicated by
+   * email, so a mailable that already replies to the same address is left untouched).
+   */
+  alwaysReplyTo(address: string | Address, name?: string): this {
+    this.globalReplyTo = normalizeGlobalAddress(address, name)
+    return this
+  }
+
+  /**
+   * Set the global return-path address — the Laravel `Mailer::alwaysReturnPath()` equivalent.
+   * Recorded as a `Return-Path` header on every message; the in-memory transports do nothing more
+   * with it (faithful to Laravel, where the Symfony SMTP transport is what honours it).
+   */
+  alwaysReturnPath(address: string): this {
+    this.globalReturnPath = address
+    return this
+  }
+
+  /**
+   * Trap every message to a single recipient — the Laravel `Mailer::alwaysTo()` development/test
+   * equivalent. When set, each sent message has its `to` replaced by this address and its `cc`/
+   * `bcc` cleared, with the original recipients recorded in `X-To`/`X-Cc`/`X-Bcc` headers
+   * (mirroring Laravel's address debug headers) so nothing real is ever mailed but the intended
+   * audience remains inspectable.
+   */
+  alwaysTo(address: string | Address, name?: string): this {
+    this.globalTo = normalizeGlobalAddress(address, name)
+    return this
+  }
+
+  /**
+   * Run a mailable's lifecycle and dispatch it: run {@link Mailable.prepareForDelivery} (the
+   * `build()` hook plus the declarative `envelope()`/`content()`/`attachments()` hooks), flatten
+   * to an {@link EmailMessage}, resolve any URL-backed attachments via the global `fetch`, apply
+   * the mailer-level `always*` defaults, then hand it to the transport — firing
+   * {@link MessageSending}/{@link MessageSent} around the hand-off when an event seam was
+   * injected. Resolves to the transport's receipt. The Laravel `Mailer::send()` equivalent.
    */
   async send(mailable: Sendable): Promise<SentMessage> {
-    mailable.build()
-    return this.transport.send(mailable.toMessage())
+    mailable.prepareForDelivery()
+    const message = mailable.toMessage()
+    await resolveUrlAttachments(message)
+    this.applyGlobals(message)
+    this.events?.dispatch(new MessageSending(message))
+    const receipt = await this.transport.send(message)
+    this.events?.dispatch(new MessageSent(receipt))
+    return receipt
+  }
+
+  /** Apply the `always*` defaults to a resolved message, in from/reply-to/headers/trap order. */
+  private applyGlobals(message: EmailMessage): void {
+    if (message.from === null && this.globalFrom !== null) {
+      message.from = { ...this.globalFrom }
+    }
+    const replyTo = this.globalReplyTo
+    if (replyTo !== null && !message.replyTo.some((addr) => addr.email === replyTo.email)) {
+      message.replyTo.push({ ...replyTo })
+    }
+    const headers: Record<string, string> = { ...message.headers }
+    if (this.globalReturnPath !== null) {
+      headers['Return-Path'] = `<${this.globalReturnPath}>`
+    }
+    if (this.globalTo !== null) {
+      if (message.to.length > 0) headers['X-To'] = formatAddressList(message.to)
+      if (message.cc.length > 0) headers['X-Cc'] = formatAddressList(message.cc)
+      if (message.bcc.length > 0) headers['X-Bcc'] = formatAddressList(message.bcc)
+      message.to = [{ ...this.globalTo }]
+      message.cc = []
+      message.bcc = []
+    }
+    if (Object.keys(headers).length > 0) message.headers = headers
   }
 
   /**
@@ -194,5 +284,50 @@ export class Mailer {
     const mailable = new Mailable().text(text)
     configure(mailable)
     return this.send(mailable)
+  }
+}
+
+/** Normalize an `always*` argument pair into an {@link Address}; `name` applies to the string form. */
+function normalizeGlobalAddress(address: string | Address, name?: string): Address {
+  if (typeof address === 'string') {
+    const normalized: Address = { email: address }
+    if (name !== undefined) normalized.name = name
+    return normalized
+  }
+  return { ...address }
+}
+
+/** Format an address list as `Name <email>, email, …` for the `X-To`-style debug headers. */
+function formatAddressList(addresses: readonly Address[]): string {
+  return addresses
+    .map((addr) => (addr.name === undefined ? addr.email : `${addr.name} <${addr.email}>`))
+    .join(', ')
+}
+
+/**
+ * Resolve every URL-backed attachment (built by `Attachment.fromUrl`) in place: fetch each URL via
+ * the global `fetch` (a Node builtin — no dependency), replace the attachment's content with the
+ * downloaded bytes, and fill in the content type from the response when none was set. Throws a
+ * descriptive {@link Error} on a non-2xx response so a broken URL fails the send loudly.
+ */
+async function resolveUrlAttachments(message: EmailMessage): Promise<void> {
+  for (const [index, attachment] of message.attachments.entries()) {
+    if (attachment.url !== true || typeof attachment.content !== 'string') continue
+    const response = await fetch(attachment.content)
+    if (!response.ok) {
+      throw new Error(
+        `Failed to fetch attachment [${attachment.content}]: HTTP ${response.status}.`,
+      )
+    }
+    const resolved: Attachment = {
+      filename: attachment.filename,
+      content: new Uint8Array(await response.arrayBuffer()),
+    }
+    const contentType =
+      attachment.contentType ?? response.headers.get('content-type')?.split(';')[0]?.trim()
+    if (contentType !== undefined && contentType !== '') {
+      resolved.contentType = contentType
+    }
+    message.attachments[index] = resolved
   }
 }

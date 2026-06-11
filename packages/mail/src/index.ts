@@ -14,10 +14,12 @@
 /** The Mason version this build of `mail` ships with. */
 export const VERSION = '0.1.0'
 
+export { type MailEventDispatcher, MessageSending, MessageSent } from './events'
 export { type MailableClass, type MailablePredicate, FakeMailer, fake } from './fake'
 export {
   type Address,
-  type Attachment,
+  Attachment,
+  type AttachmentFactories,
   type AttachmentOptions,
   type EmailMessage,
   Mailable,
@@ -26,6 +28,7 @@ export {
   type Recipients,
   type ViewData,
 } from './mailable'
+export { Content, type ContentOptions, Envelope, type EnvelopeOptions } from './mailables'
 export {
   type MailDispatcher,
   type MailerOptions,
@@ -35,6 +38,7 @@ export {
   type QueuedMail,
   type Sendable,
 } from './mailer'
+export { type MailerFactory, MailManager, type MailManagerOptions } from './manager'
 export { renderMarkdown, type RenderedMarkdown } from './markdown'
 export {
   ArrayTransport,

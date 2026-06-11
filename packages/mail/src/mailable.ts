@@ -12,6 +12,8 @@
 
 import { renderMarkdown } from './markdown'
 
+import type { Content, Envelope } from './mailables'
+
 /**
  * A single recipient/sender — the Laravel `Address` value object equivalent. `name` is the
  * optional display name shown alongside the address.
@@ -36,6 +38,67 @@ export interface Attachment {
   contentType?: string
   /** `true` when {@link Attachment.content} is a filesystem path a transport should read later. */
   path?: boolean
+  /** `true` when {@link Attachment.content} is a URL the {@link Mailer} fetches at send time. */
+  url?: boolean
+}
+
+/** The static factory surface merged onto the `Attachment` name — see the {@link Attachment} const. */
+export interface AttachmentFactories {
+  /** Build a path-based attachment — the Laravel `Attachment::fromPath($path)` equivalent. */
+  fromPath(path: string, options?: AttachmentOptions): Attachment
+  /** Build an in-memory attachment — the Laravel `Attachment::fromData($data, $name)` equivalent. */
+  fromData(content: string | Uint8Array, name: string, options?: AttachmentOptions): Attachment
+  /** Build a URL-backed attachment fetched at send time — the `Attachment::fromUrl` equivalent. */
+  fromUrl(url: string, options?: AttachmentOptions): Attachment
+}
+
+/**
+ * The `Attachment` factories — the Laravel `Attachment::fromPath`/`fromData`/`fromUrl` static
+ * constructors, merged onto the {@link Attachment} interface name so `Attachment.fromUrl(...)`
+ * reads exactly like Laravel. `fromUrl` performs **no I/O here**: it records the URL with a
+ * `url: true` marker, and the {@link Mailer} resolves it with the global `fetch` when the message
+ * is actually sent — so building a mailable stays pure and deterministic.
+ */
+export const Attachment: AttachmentFactories = {
+  fromPath(path: string, options: AttachmentOptions = {}): Attachment {
+    const attachment: Attachment = {
+      filename: options.as ?? basename(path),
+      content: path,
+      path: true,
+    }
+    if (options.mime !== undefined) attachment.contentType = options.mime
+    return attachment
+  },
+
+  fromData(
+    content: string | Uint8Array,
+    name: string,
+    options: AttachmentOptions = {},
+  ): Attachment {
+    const attachment: Attachment = { filename: options.as ?? name, content }
+    if (options.mime !== undefined) attachment.contentType = options.mime
+    return attachment
+  },
+
+  fromUrl(url: string, options: AttachmentOptions = {}): Attachment {
+    const attachment: Attachment = {
+      filename: options.as ?? basename(urlFilename(url)),
+      content: url,
+      url: true,
+    }
+    if (options.mime !== undefined) attachment.contentType = options.mime
+    return attachment
+  },
+}
+
+/** Derive the path portion of a URL for filename purposes, tolerating non-URL strings. */
+function urlFilename(url: string): string {
+  try {
+    const path = new URL(url).pathname
+    return path === '' || path === '/' ? 'attachment' : path
+  } catch {
+    return url
+  }
 }
 
 /**
@@ -104,6 +167,12 @@ export interface EmailMessage {
   metadata?: Metadata
   /** The importance level set by {@link Mailable.priority}, when one was given. */
   priority?: Priority
+  /**
+   * Extra message headers, when any were applied — notably the `X-To`/`X-Cc`/`X-Bcc` debug
+   * headers the {@link Mailer} records when a global "to" override is trapped onto the message,
+   * mirroring Laravel's `Message::addAddressDebugHeader`.
+   */
+  headers?: Record<string, string>
 }
 
 /** Anything acceptable where a recipient is expected: a string email, an {@link Address}, or a list. */
@@ -160,6 +229,8 @@ export class Mailable {
   protected _metadata: Metadata = {}
   /** The importance level set by {@link Mailable.priority}, or `null`. */
   protected _priority: Priority | null = null
+  /** Whether {@link Mailable.prepareForDelivery} already ran, so hydration happens exactly once. */
+  private prepared = false
 
   /**
    * Configure the message — the Laravel `Mailable::build()` equivalent. Subclasses override this
@@ -168,6 +239,86 @@ export class Mailable {
    */
   build(): void {
     /* no-op: overridden by subclasses */
+  }
+
+  /**
+   * The message's envelope, in the modern declarative style — the Laravel `Mailable::envelope()`
+   * equivalent. Override to return an {@link Envelope}; it is read once at send time (see
+   * {@link Mailable.prepareForDelivery}) and fed into the fluent internals. Explicit fluent calls
+   * win over envelope values: recipients/tags accumulate, while scalar fields (`from`, `subject`,
+   * metadata keys) apply only where nothing was set fluently. The base returns `null` (no envelope).
+   */
+  envelope(): Envelope | null {
+    return null
+  }
+
+  /**
+   * The message's content, in the modern declarative style — the Laravel `Mailable::content()`
+   * equivalent. Override to return a {@link Content}; it is read once at send time and fed into
+   * the fluent internals, with explicit fluent calls taking precedence (each body field applies
+   * only when unset, and `with` props merge under existing ones). The base returns `null`.
+   */
+  content(): Content | null {
+    return null
+  }
+
+  /**
+   * The message's attachments, in the modern declarative style — the Laravel
+   * `Mailable::attachments()` equivalent. Override to return a list of {@link Attachment}s (built
+   * by hand or via the `Attachment.fromPath`/`fromData`/`fromUrl` factories); they are appended to
+   * any fluently attached files at send time. The base returns an empty list.
+   */
+  attachments(): Attachment[] {
+    return []
+  }
+
+  /**
+   * Run the full authoring lifecycle exactly once: invoke {@link Mailable.build}, then hydrate the
+   * declarative {@link Mailable.envelope}/{@link Mailable.content}/{@link Mailable.attachments}
+   * hooks into the fluent internals — the Laravel `prepareMailableForDelivery()` equivalent.
+   * Idempotent: a second call is a no-op, so sending or asserting on the same instance twice never
+   * duplicates recipients or attachments. Called by the {@link Mailer} (and the instance
+   * assertions) before {@link Mailable.toMessage}.
+   */
+  prepareForDelivery(): void {
+    if (this.prepared) return
+    this.prepared = true
+    this.build()
+    this.applyEnvelope(this.envelope())
+    this.applyContent(this.content())
+    this.attachMany(this.attachments())
+  }
+
+  /** Hydrate `envelope` into the fluent state — lists append; scalars fill only unset fields. */
+  private applyEnvelope(envelope: Envelope | null): void {
+    if (envelope === null) return
+    if (this._from === null && envelope.from !== null) this._from = { ...envelope.from }
+    this._to.push(...envelope.to.map((a) => ({ ...a })))
+    this._cc.push(...envelope.cc.map((a) => ({ ...a })))
+    this._bcc.push(...envelope.bcc.map((a) => ({ ...a })))
+    this._replyTo.push(...envelope.replyTo.map((a) => ({ ...a })))
+    if (this._subject === null && envelope.subject !== null) this._subject = envelope.subject
+    this._tags.push(...envelope.tags)
+    for (const [key, value] of Object.entries(envelope.metadata)) {
+      if (!Object.hasOwn(this._metadata, key)) this._metadata[key] = value
+    }
+  }
+
+  /** Hydrate `content` into the fluent state — each body field applies only where unset. */
+  private applyContent(content: Content | null): void {
+    if (content === null) return
+    if (content.markdown !== null && this._html === null && this._text === null) {
+      this.markdown(content.markdown)
+    }
+    if (content.html !== null && this._html === null) this._html = content.html
+    if (content.text !== null && this._text === null) this._text = content.text
+    if (content.view !== null && this._view === null) {
+      this._view = content.view
+      this._html ??= content.view
+    }
+    for (const [key, value] of Object.entries(content.with)) {
+      if (!Object.hasOwn(this._viewData, key)) this._viewData[key] = value
+    }
   }
 
   /** Set the sender. The `from` equivalent. */
@@ -255,6 +406,16 @@ export class Mailable {
   }
 
   /**
+   * Append a list of {@link Attachment}s in one call — handy with the `Attachment.fromPath`/
+   * `fromData`/`fromUrl` factories. Each attachment is copied, so later mutation of the inputs
+   * never leaks into the mailable.
+   */
+  attachMany(attachments: readonly Attachment[]): this {
+    for (const attachment of attachments) this._attachments.push({ ...attachment })
+    return this
+  }
+
+  /**
    * Render a list of Markdown lines into this mailable's HTML and plain-text bodies — the Laravel
    * `Mailable::markdown()` equivalent (with the template rendered in-house). Sets both {@link
    * Mailable.html} and {@link Mailable.text} so transports preferring either part are covered. See
@@ -337,13 +498,102 @@ export class Mailable {
   }
 
   /**
-   * Run {@link Mailable.build} and return the composed {@link EmailMessage} — the Laravel
+   * Run the authoring lifecycle and return the composed {@link EmailMessage} — the Laravel
    * `Mailable::render()` preview equivalent. Unlike {@link Mailable.toMessage} (a raw snapshot of
-   * current state), `render()` first invokes the `build()` hook, so a subclass's configuration is
-   * applied. Handy for previewing a mailable in tests without dispatching it through a transport.
+   * current state), `render()` first runs {@link Mailable.prepareForDelivery} (the `build()` hook
+   * plus the declarative `envelope()`/`content()`/`attachments()` hooks, once), so a subclass's
+   * configuration is applied. Handy for previewing a mailable in tests without a transport.
    */
   render(): EmailMessage {
-    this.build()
+    this.prepareForDelivery()
     return this.toMessage()
+  }
+
+  /**
+   * Assert the built message has `expected` among its primary recipients — the Laravel
+   * `Mailable::assertHasTo()` equivalent. A string matches by email; an {@link Address} with a
+   * `name` must match both. Runs the authoring lifecycle first, then throws a descriptive
+   * {@link Error} when the recipient is missing. Returns `this` so assertions chain.
+   */
+  assertHasTo(expected: string | Address): this {
+    return this.assertHasRecipient('to', this._to, expected)
+  }
+
+  /** Assert `expected` is among the carbon-copy recipients — `assertHasCc()`. See {@link Mailable.assertHasTo}. */
+  assertHasCc(expected: string | Address): this {
+    return this.assertHasRecipient('cc', this._cc, expected)
+  }
+
+  /** Assert `expected` is among the blind-carbon-copy recipients — `assertHasBcc()`. See {@link Mailable.assertHasTo}. */
+  assertHasBcc(expected: string | Address): this {
+    return this.assertHasRecipient('bcc', this._bcc, expected)
+  }
+
+  /**
+   * Assert the built message's subject is exactly `subject` — the Laravel
+   * `Mailable::assertHasSubject()` equivalent. Throws a descriptive {@link Error} on mismatch.
+   */
+  assertHasSubject(subject: string): this {
+    this.prepareForDelivery()
+    if (this._subject !== subject) {
+      const actual = this._subject === null ? 'no subject' : `subject [${this._subject}]`
+      throw new Error(
+        `Expected mailable [${this.constructor.name}] to have subject [${subject}], but it has ${actual}.`,
+      )
+    }
+    return this
+  }
+
+  /**
+   * Assert the built message's HTML body contains `needle` — the Laravel
+   * `Mailable::assertSeeInHtml()` equivalent. Throws when the HTML body is absent or lacks it.
+   */
+  assertSeeInHtml(needle: string): this {
+    this.prepareForDelivery()
+    if (!this._html?.includes(needle)) {
+      throw new Error(
+        `Expected mailable [${this.constructor.name}] HTML body to contain [${needle}], but it does not.`,
+      )
+    }
+    return this
+  }
+
+  /**
+   * Assert the built message's plain-text body contains `needle` — the Laravel
+   * `Mailable::assertSeeInText()` equivalent. Throws when the text body is absent or lacks it.
+   */
+  assertSeeInText(needle: string): this {
+    this.prepareForDelivery()
+    if (!this._text?.includes(needle)) {
+      throw new Error(
+        `Expected mailable [${this.constructor.name}] text body to contain [${needle}], but it does not.`,
+      )
+    }
+    return this
+  }
+
+  /** Shared engine of the `assertHas{To,Cc,Bcc}` assertions: prepare, scan `list`, throw richly. */
+  private assertHasRecipient(
+    field: string,
+    list: readonly Address[],
+    expected: string | Address,
+  ): this {
+    this.prepareForDelivery()
+    const wanted = typeof expected === 'string' ? { email: expected } : expected
+    const found = list.some(
+      (addr) =>
+        addr.email === wanted.email && (wanted.name === undefined || addr.name === wanted.name),
+    )
+    if (!found) {
+      const label = wanted.name === undefined ? wanted.email : `${wanted.name} <${wanted.email}>`
+      const actual =
+        list.length === 0
+          ? '(none)'
+          : list.map((a) => (a.name === undefined ? a.email : `${a.name} <${a.email}>`)).join(', ')
+      throw new Error(
+        `Expected mailable [${this.constructor.name}] to have [${label}] in "${field}", but its "${field}" recipients are: ${actual}.`,
+      )
+    }
+    return this
   }
 }

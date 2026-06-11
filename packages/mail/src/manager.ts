@@ -1,0 +1,100 @@
+/**
+ * The `MailManager` — the `Illuminate\Mail\MailManager` equivalent. It resolves named mailers to
+ * {@link Mailer} instances (building each on first use and caching it) and tracks a default,
+ * mirroring Laravel's `Mail::mailer('postmark')` / `Mail::driver()` surface and the shape of
+ * Mason's `CacheManager`.
+ *
+ * Mailers are defined by a registry of factories (`name -> () => Mailer`), the `config/mail.php`
+ * `mailers` array equivalent. The built-in `array` and `log` drivers are registered up front (the
+ * two dependency-free transports this package ships); an application adds its own with
+ * {@link MailManager.extend}. The shared queue/event seams are forwarded to the built-in drivers
+ * so every resolved mailer participates in the same lifecycle.
+ */
+
+import { Mailer } from './mailer'
+import { ArrayTransport, LogTransport } from './transport'
+
+import type { MailEventDispatcher } from './events'
+import type { MailerOptions, MailQueueSeam } from './mailer'
+
+/** Builds a {@link Mailer} for a named mailer on demand — the `config/mail.php` driver closure. */
+export type MailerFactory = () => Mailer
+
+/** Options for a {@link MailManager}. Injects the default name, seams, and extra factories. */
+export interface MailManagerOptions {
+  /** The mailer name {@link MailManager.mailer} resolves when called with no argument. */
+  default?: string
+  /** Named mailer factories registered up front, alongside the built-in `array`/`log` drivers. */
+  mailers?: Record<string, MailerFactory>
+  /** The queue seam forwarded to the built-in drivers' mailers. */
+  queue?: MailQueueSeam
+  /** The event dispatcher forwarded to the built-in drivers' mailers. */
+  events?: MailEventDispatcher
+}
+
+/**
+ * `MailManager` — resolves and caches named mailers, the `Illuminate\Mail\MailManager` equivalent.
+ * Application code asks for `mailer(name)`; the manager builds the {@link Mailer} from the
+ * registered factory once and reuses it thereafter.
+ */
+export class MailManager {
+  private readonly defaultMailer: string
+  private readonly factories = new Map<string, MailerFactory>()
+  private readonly resolved = new Map<string, Mailer>()
+
+  /**
+   * @param options Injects the default mailer name (`'array'` when omitted), extra mailer
+   *                factories, and the queue/event seams the built-in drivers are built with.
+   */
+  constructor(options: MailManagerOptions = {}) {
+    this.defaultMailer = options.default ?? 'array'
+    const mailerOptions: MailerOptions = {
+      ...(options.queue === undefined ? {} : { queue: options.queue }),
+      ...(options.events === undefined ? {} : { events: options.events }),
+    }
+    this.factories.set('array', () => new Mailer(new ArrayTransport(), mailerOptions))
+    this.factories.set('log', () => new Mailer(new LogTransport(), mailerOptions))
+    for (const [name, factory] of Object.entries(options.mailers ?? {})) {
+      this.factories.set(name, factory)
+    }
+  }
+
+  /** The name of the mailer {@link MailManager.mailer} returns when called with no argument. */
+  getDefaultMailer(): string {
+    return this.defaultMailer
+  }
+
+  /**
+   * Register (or replace) a mailer factory under `name` — the `Mail::extend` equivalent. Drops any
+   * previously resolved mailer for that name so the next resolution rebuilds it. Returns `this`.
+   */
+  extend(name: string, factory: MailerFactory): this {
+    this.factories.set(name, factory)
+    this.resolved.delete(name)
+    return this
+  }
+
+  /**
+   * Resolve the mailer `name` (or the default) to a {@link Mailer}, building it from the
+   * registered factory on first use and caching it — the `Mail::mailer` equivalent. Throws when
+   * no factory is registered for the name.
+   */
+  mailer(name?: string): Mailer {
+    const resolvedName = name ?? this.defaultMailer
+    const cached = this.resolved.get(resolvedName)
+    if (cached !== undefined) return cached
+
+    const factory = this.factories.get(resolvedName)
+    if (factory === undefined) {
+      throw new Error(`Mailer [${resolvedName}] is not defined.`)
+    }
+    const mailer = factory()
+    this.resolved.set(resolvedName, mailer)
+    return mailer
+  }
+
+  /** Alias of {@link MailManager.mailer} — the `Mail::driver` equivalent. */
+  driver(name?: string): Mailer {
+    return this.mailer(name)
+  }
+}

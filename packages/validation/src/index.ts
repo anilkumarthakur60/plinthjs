@@ -38,7 +38,7 @@ export {
   isUploadedFile,
   MIME_BY_IMAGE_TYPE,
 } from './files'
-export { AuthorizationError, FormRequest } from './form-request'
+export { AuthorizationError, FormRequest, validate } from './form-request'
 export {
   ConditionalRules,
   DimensionsRule,

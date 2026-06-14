@@ -100,6 +100,7 @@ export { generateToken, verifyToken } from './csrf'
 export {
   type CsrfOptions,
   getSession,
+  session,
   startSession,
   type StartSessionOptions,
   verifyCsrfToken,

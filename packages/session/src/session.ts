@@ -41,6 +41,9 @@ export class Session {
    * @param id         The session id (an opaque token; the manager mints it from `node:crypto`).
    * @param attributes The initial attribute bag, defaulting to empty for a brand-new session.
    */
+  /** Mints fresh ids for {@link Session.regenerate}/{@link Session.invalidate} with no explicit id. */
+  private idGenerator: (() => string) | undefined
+
   constructor(
     private id: string,
     private attributes: Record<string, unknown> = {},
@@ -54,6 +57,25 @@ export class Session {
   /** Replace the session id without touching the bag. The `setId` equivalent. */
   setId(id: string): void {
     this.id = id
+  }
+
+  /**
+   * Teach the session how to mint its own ids, so {@link Session.regenerate}/{@link Session.invalidate}
+   * can be called with no argument. The {@link SessionManager} installs this on start; explicit-id
+   * callers never need it.
+   */
+  useIdGenerator(generator: () => string): void {
+    this.idGenerator = generator
+  }
+
+  /** A fresh id from the installed generator, or a clear error when none was installed. */
+  private freshId(): string {
+    if (this.idGenerator === undefined) {
+      throw new Error(
+        'Session.regenerate()/invalidate() need an id. Pass one explicitly, or let the SessionManager install an id generator (it does so on start()).',
+      )
+    }
+    return this.idGenerator()
   }
 
   /** Every attribute in the bag (including the internal `_flash`/`_token` keys). The `all` equivalent. */
@@ -299,19 +321,21 @@ export class Session {
   // --- Id rotation ----------------------------------------------------------
 
   /**
-   * Assign a fresh id (provided so the manager controls entropy) while keeping the bag intact, then
-   * mint a new CSRF token — the `regenerate` equivalent used to thwart session fixation on login.
+   * Assign a fresh id while keeping the bag intact, then mint a new CSRF token — the `regenerate`
+   * equivalent used to thwart session fixation on login. `newId` is optional: when omitted, the id
+   * is minted from the generator the {@link SessionManager} installed on start.
    */
-  regenerate(newId: string): void {
+  regenerate(newId: string = this.freshId()): void {
     this.setId(newId)
     this.regenerateToken()
   }
 
   /**
    * Assign a fresh id and discard every attribute — the `invalidate` equivalent used on logout. A
-   * fresh CSRF token is minted lazily on the next {@link Session.token} call.
+   * fresh CSRF token is minted lazily on the next {@link Session.token} call. `newId` is optional
+   * (see {@link Session.regenerate}).
    */
-  invalidate(newId: string): void {
+  invalidate(newId: string = this.freshId()): void {
     this.flush()
     this.setId(newId)
   }

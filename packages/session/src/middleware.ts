@@ -25,6 +25,22 @@ export function getSession(req: Request): Session | undefined {
   return req.attribute<Session>(SESSION_ATTRIBUTE)
 }
 
+/**
+ * The active session, or a thrown error when {@link startSession} did not run — the guaranteed-present
+ * accessor for controllers behind the session middleware (the Laravel `$request->session()`). Use
+ * {@link getSession} when absence is a normal case.
+ */
+export function session(req: Request): Session {
+  const active = getSession(req)
+  if (active === undefined) {
+    throw new HttpException(
+      500,
+      'No active session: add the startSession() middleware before using session(request).',
+    )
+  }
+  return active
+}
+
 /** Options for {@link startSession}. */
 export interface StartSessionOptions {
   /** Session cookie name. Defaults to `mason_session`. */
@@ -54,6 +70,12 @@ export function startSession(
     const session = await manager.start(req.cookie(cookieName))
     try {
       const res = await next(req.withAttribute(SESSION_ATTRIBUTE, session))
+      // Drain any flash intent a RedirectResponse queued (with()/withInput()/withErrors()) into the
+      // session, so controllers can `return back().withErrors(...)` instead of poking the session.
+      for (const [key, value] of Object.entries(res.flashes())) {
+        if (key === 'input') session.flashInput(value as Record<string, unknown>)
+        else session.flash(key, value)
+      }
       res.cookie(cookieName, session.getId(), {
         maxAge: lifetime,
         path: '/',

@@ -55,6 +55,8 @@ export class SessionManager {
     const sessionId = id ?? this.generateId()
     const data = id === undefined ? null : await this.store.read(id)
     const session = new Session(sessionId, data ?? {})
+    // Teach the session to mint its own ids so app code can call regenerate()/invalidate() bare.
+    session.useIdGenerator(() => this.generateId())
     session.ageFlashData()
     return session
   }

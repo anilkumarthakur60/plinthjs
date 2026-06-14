@@ -51,6 +51,10 @@ export interface StartSessionOptions {
   secure?: boolean
   /** Cookie `SameSite` policy. Defaults to `Lax`. */
   sameSite?: 'Strict' | 'Lax' | 'None'
+  /** Cookie `Path`. Defaults to `/`. */
+  path?: string
+  /** Cookie `Domain`. Omitted by default (host-only cookie). */
+  domain?: string
 }
 
 /**
@@ -66,6 +70,8 @@ export function startSession(
   const lifetime = options.lifetime ?? 7200
   const sameSite = options.sameSite ?? 'Lax'
   const secure = options.secure ?? false
+  const path = options.path ?? '/'
+  const domain = options.domain
   return async (req, next) => {
     const session = await manager.start(req.cookie(cookieName))
     try {
@@ -78,10 +84,11 @@ export function startSession(
       }
       res.cookie(cookieName, session.getId(), {
         maxAge: lifetime,
-        path: '/',
+        path,
         httpOnly: true,
         sameSite,
         secure,
+        ...(domain === undefined ? {} : { domain }),
       })
       return res
     } finally {

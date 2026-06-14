@@ -950,6 +950,18 @@ export class Request {
   }
 
   /**
+   * Return a copy of this request with `name` set to `value` (case-insensitive) — e.g. a `forceJson`
+   * middleware setting `Accept: application/json`. The header map is copied (clones normally share it
+   * by reference), so the original request is untouched.
+   */
+  withHeader(name: string, value: string): Request {
+    const clone = this.cloneRequest()
+    clone._headers = new Map(this._headers)
+    clone._headers.set(name.toLowerCase(), value)
+    return clone
+  }
+
+  /**
    * Return a copy with resolved route-model bindings attached. The {@link HttpKernel} calls this
    * after resolving the {@link import('./router').Router}'s bindings for a matched route; handlers
    * read the resolved model with {@link route}.

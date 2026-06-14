@@ -81,3 +81,47 @@ describe('ExceptionHandler.dontFlash', () => {
     expect(handler.getDontFlash()).toEqual(['secret', 'token'])
   })
 })
+
+describe('ExceptionHandler — validation failures', () => {
+  /** A structural validation error: a 422 carrying a field→messages bag (no @mason/http import). */
+  class FakeValidationError extends Error {
+    readonly status = 422
+    readonly errors = { email: ['The email field is required.'] }
+  }
+
+  it('redirects a browser back to the referer with errors and old input flashed', () => {
+    const handler = new ExceptionHandler()
+    const req = new Request({
+      method: 'POST',
+      url: '/login',
+      headers: { referer: '/login', 'content-type': 'application/x-www-form-urlencoded' },
+      body: 'email=&password=secret&remember=on',
+    })
+    const res = handler.render(req, new FakeValidationError())
+    expect(res.status).toBe(302)
+    expect(res.headers['Location']).toBe('/login')
+    const flashes = res.flashes()
+    expect(flashes['errors']).toEqual({ email: ['The email field is required.'] })
+    // Old input is flashed for repopulation, minus the never-flash keys.
+    expect(flashes['input']).toEqual({ email: '', remember: 'on' })
+  })
+
+  it('falls back to / when there is no referer', () => {
+    const handler = new ExceptionHandler()
+    const res = handler.render(
+      new Request({ method: 'POST', url: '/login' }),
+      new FakeValidationError(),
+    )
+    expect(res.headers['Location']).toBe('/')
+  })
+
+  it('still returns 422 JSON with the errors bag for API clients', () => {
+    const handler = new ExceptionHandler()
+    const req = new Request({ url: '/api/x', headers: { accept: 'application/json' } })
+    const res = handler.render(req, new FakeValidationError())
+    expect(res.status).toBe(422)
+    expect(JSON.parse(res.body ?? '')).toMatchObject({
+      errors: { email: ['The email field is required.'] },
+    })
+  })
+})

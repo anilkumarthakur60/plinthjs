@@ -317,13 +317,22 @@ export class ExceptionHandler {
     const message = this.messageFor(error, status, isHttp)
     const extraHeaders = isHttp ? error.headers : {}
 
+    const errors = carriedErrors(error)
+
     if (req.wantsJson()) {
       const payload: Record<string, unknown> = { message, status }
       // A structural `errors` bag (e.g. from a validation 422) is surfaced for the client.
-      const errors = carriedErrors(error)
       if (errors !== undefined) payload['errors'] = errors
       if (this.debug && error instanceof Error && error.stack) payload['exception'] = error.stack
       return Response.json(payload, status).withHeaders(extraHeaders)
+    }
+
+    // A browser hitting a validation failure: redirect back to the form with the errors and the old
+    // input flashed (the Laravel `back()->withErrors()->withInput()`), so `validate(req, rules)`
+    // needs no try/catch in controllers. The session middleware drains the flash intent.
+    if (errors !== undefined) {
+      const back = req.header('referer') ?? '/'
+      return Response.redirectTo(back).withErrors(errors).withInput(req.except(this.dontFlashKeys))
     }
 
     const html =

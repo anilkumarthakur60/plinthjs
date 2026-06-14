@@ -76,11 +76,83 @@ export function serve(
   options?: ServerOptions,
 ): Promise<Server> {
   const server = createServer(kernel, options)
-  return new Promise((resolve) => {
+  return new Promise((resolve, reject) => {
+    const onError = (error: Error): void => {
+      // A failed listen (e.g. EADDRINUSE) otherwise crashes the process via an unhandled 'error'.
+      server.off('listening', onListening)
+      reject(error)
+    }
     const onListening = (): void => {
+      server.off('error', onError)
       resolve(server)
     }
+    server.once('error', onError)
     if (host === undefined) server.listen(port, onListening)
     else server.listen(port, host, onListening)
   })
+}
+
+/** Options for {@link gracefulShutdown}. */
+export interface GracefulShutdownOptions {
+  /** Signals that trigger shutdown. Default `['SIGTERM', 'SIGINT']`. */
+  signals?: readonly NodeJS.Signals[]
+  /** Milliseconds to wait for in-flight requests before forcing exit. Default `10000`. */
+  timeout?: number
+  /** Run after the server stops accepting and before exit — close DB pools, flush logs, etc. */
+  onShutdown?: () => void | Promise<void>
+  /** Exit hook (override in tests). Default `process.exit`. */
+  exit?: (code: number) => void
+}
+
+/**
+ * Drain and stop a server on a termination signal — the production lifecycle Node needs (k8s/systemd
+ * send `SIGTERM` on a rolling deploy). Stops accepting new connections, lets in-flight requests
+ * finish (up to `timeout`), runs `onShutdown` (close the DB, etc.), then exits 0 — or exits 1 if the
+ * drain times out. Returns an unsubscribe function that removes the signal handlers.
+ */
+export function gracefulShutdown(
+  server: Server,
+  options: GracefulShutdownOptions = {},
+): () => void {
+  const signals = options.signals ?? (['SIGTERM', 'SIGINT'] as const)
+  const timeout = options.timeout ?? 10_000
+  const exit =
+    options.exit ??
+    ((code: number): void => {
+      // eslint-disable-next-line unicorn/no-process-exit -- intentional: this IS the server's exit path
+      process.exit(code)
+    })
+  let shuttingDown = false
+
+  const handler = (): void => {
+    if (shuttingDown) return
+    shuttingDown = true
+
+    let timedOut = false
+    const timer = setTimeout(() => {
+      timedOut = true
+      void Promise.resolve(options.onShutdown?.()).finally(() => {
+        exit(1)
+      })
+    }, timeout)
+    timer.unref()
+
+    server.close(() => {
+      if (timedOut) return
+      clearTimeout(timer)
+      void Promise.resolve(options.onShutdown?.()).then(
+        () => {
+          exit(0)
+        },
+        () => {
+          exit(1)
+        },
+      )
+    })
+  }
+
+  for (const signal of signals) process.on(signal, handler)
+  return (): void => {
+    for (const signal of signals) process.off(signal, handler)
+  }
 }

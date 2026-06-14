@@ -443,6 +443,15 @@ export class Request {
   }
 
   /**
+   * Whether the request arrived over HTTPS — the `$request->isSecure()` equivalent. Reads the first
+   * `X-Forwarded-Proto` hop (Mason sits on plain `node:http` behind a TLS-terminating proxy), so it
+   * is the trust-proxy signal a `secure` cookie or HSTS header should gate on.
+   */
+  isSecure(): boolean {
+    return this.scheme() === 'https'
+  }
+
+  /**
    * The full URL including the query string — `scheme://host/path?query` when the host is known,
    * otherwise just `/path?query` (matching {@link Request.url} for host-less synthetic requests).
    * The `$request->fullUrl()` equivalent.

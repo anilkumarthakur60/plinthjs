@@ -77,5 +77,12 @@ export {
   type ViewRenderer,
   type WherePattern,
 } from './router'
-export { createServer, serve } from './server'
-export type { ServerOptions } from './server'
+export { createServer, gracefulShutdown, serve } from './server'
+export type { GracefulShutdownOptions, ServerOptions } from './server'
+export { cors, securityHeaders, throttle } from './presets'
+export type {
+  CorsOptions,
+  RateLimiterSeam,
+  SecurityHeadersOptions,
+  ThrottleOptions,
+} from './presets'

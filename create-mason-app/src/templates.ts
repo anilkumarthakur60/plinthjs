@@ -226,6 +226,22 @@ export async function createApplication(): Promise<Application> {
 
   return app
 }
+
+/**
+ * Fail closed when serving in production without an APP_KEY — the Laravel "No application encryption
+ * key has been specified" guard. The HTTP entries call this (the console does not, so
+ * \`artisan key:generate\` can still run on a keyless app).
+ */
+export function ensureAppKey(app: Application): void {
+  if (
+    app.config.string('app.env', 'production') === 'production' &&
+    app.config.string('app.key', '') === ''
+  ) {
+    throw new Error(
+      'APP_KEY is not set. Run \`node artisan key:generate\` (or set APP_KEY in .env) before serving in production.',
+    )
+  }
+}
 `
 
 const bootstrapEnv = `/**
@@ -722,14 +738,21 @@ const appServiceProvider = `/**
  */
 import { ServiceProvider } from '@mason/core'
 import { Connection, sqliteConnection } from '@mason/database'
+import { ExceptionHandler, EXCEPTION_HANDLER } from '@mason/http'
+import { ConsoleHandler, Logger, SingleFileHandler } from '@mason/logging'
 
 import { mkdirSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 
 import { MySqlDriver } from '../Database/MySqlDriver.js'
 
+import type { Handler, LogLevel } from '@mason/logging'
+
 /** The container token the database {@link Connection} is bound under. */
 export const DB = Symbol.for('app.db')
+
+/** The container token the application {@link Logger} is bound under. */
+export const LOGGER = Symbol.for('app.logger')
 
 /** The connection built by the provider, captured so console commands can close it and exit cleanly. */
 let activeConnection: Connection | null = null
@@ -750,6 +773,41 @@ export async function closeDatabase(): Promise<void> {
 export class AppServiceProvider extends ServiceProvider {
   override register(): void {
     this.app.singleton(DB, (): Connection => this.makeConnection())
+    this.app.singleton(LOGGER, (): Logger => this.makeLogger())
+    this.app.singleton(EXCEPTION_HANDLER, (): ExceptionHandler => this.makeExceptionHandler())
+  }
+
+  /**
+   * Build the application {@link Logger} from config/logging — the \`single\` file channel (plus stderr
+   * in local) so unhandled errors and \`Log\` calls land in storage/logs. The HTTP kernel resolves
+   * {@link EXCEPTION_HANDLER}, which reports through this logger.
+   */
+  private makeLogger(): Logger {
+    const config = this.app.config
+    const channels = config.get<Record<string, Record<string, unknown>>>('logging.channels', {})
+    const single = channels['single'] ?? {}
+    const path = resolve(String(single['path'] ?? 'storage/logs/mason.log'))
+    const level = String(single['level'] ?? 'debug') as LogLevel
+    const handlers: Handler[] = [new SingleFileHandler(path, level)]
+    if (config.string('app.env', 'production') !== 'production') {
+      handlers.push(new ConsoleHandler(level))
+    }
+    return new Logger('app', handlers)
+  }
+
+  /**
+   * Build the {@link ExceptionHandler}: \`debug\` from config/app so local renders detailed messages
+   * and production a generic 500, and a report sink that writes every unhandled error to the logger
+   * (the Laravel default — 500s are never silently swallowed).
+   */
+  private makeExceptionHandler(): ExceptionHandler {
+    const handler = new ExceptionHandler(this.app.config.boolean('app.debug', false))
+    const logger = this.app.make<Logger>(LOGGER)
+    handler.reportUsing((error: unknown) => {
+      const message = error instanceof Error ? (error.stack ?? error.message) : String(error)
+      logger.error(message)
+    })
+    return handler
   }
 
   /** Build the {@link Connection} for the default-configured driver (sqlite or mysql/mariadb). */
@@ -1693,20 +1751,29 @@ const publicIndexWeb = `/**
  * router from the web routes, and serves it over node:http.
  */
 import { env } from '@mason/core'
-import { HttpKernel, Router, serve } from '@mason/http'
+import { gracefulShutdown, HttpKernel, Router, securityHeaders, serve } from '@mason/http'
 
-import { createApplication } from '../src/bootstrap/app.js'
+import { createApplication, ensureAppKey } from '../src/bootstrap/app.js'
+import { closeDatabase } from '../src/app/Providers/AppServiceProvider.js'
+import { setApplication } from '../src/app/Support/container.js'
 import { registerWebRoutes } from '../src/routes/web.js'
 
 async function bootstrap(): Promise<void> {
   const app = await createApplication()
+  setApplication(app)
+  ensureAppKey(app)
 
   const router = new Router()
   registerWebRoutes(router)
 
-  const kernel = new HttpKernel(router, { container: app })
+  const production = app.config.string('app.env', 'production') === 'production'
+  const kernel = new HttpKernel(router, {
+    container: app,
+    middleware: [securityHeaders({ hsts: production })],
+  })
   const port = Number(env('PORT', '3000'))
-  await serve(kernel, port)
+  const server = await serve(kernel, port)
+  gracefulShutdown(server, { onShutdown: closeDatabase })
   console.log(\`{{name}} is running at http://localhost:\${String(port)}\`)
 }
 
@@ -1721,9 +1788,10 @@ const publicIndexApi = `/**
  * router from the API routes, and serves JSON over node:http.
  */
 import { env } from '@mason/core'
-import { HttpKernel, Router, serve } from '@mason/http'
+import { cors, gracefulShutdown, HttpKernel, Router, serve } from '@mason/http'
 
-import { createApplication } from '../src/bootstrap/app.js'
+import { createApplication, ensureAppKey } from '../src/bootstrap/app.js'
+import { closeDatabase } from '../src/app/Providers/AppServiceProvider.js'
 import { setApplication } from '../src/app/Support/container.js'
 import { forceJson } from '../src/app/Support/http.js'
 import { registerApiRoutes } from '../src/routes/api.js'
@@ -1731,14 +1799,23 @@ import { registerApiRoutes } from '../src/routes/api.js'
 async function bootstrap(): Promise<void> {
   const app = await createApplication()
   setApplication(app)
+  ensureAppKey(app)
 
   const router = new Router()
   registerApiRoutes(router)
 
-  // forceJson makes every error (validation 422, 500, …) render as JSON, not an HTML redirect.
-  const kernel = new HttpKernel(router, { container: app, middleware: [forceJson()] })
+  // cors handles preflight + cross-origin; forceJson makes every error render as JSON, not a redirect.
+  const origins = String(env('CORS_ALLOWED_ORIGINS', '*'))
+  const kernel = new HttpKernel(router, {
+    container: app,
+    middleware: [
+      cors({ origin: origins === '*' ? '*' : origins.split(',').map((o) => o.trim()) }),
+      forceJson(),
+    ],
+  })
   const port = Number(env('PORT', '3000'))
-  await serve(kernel, port)
+  const server = await serve(kernel, port)
+  gracefulShutdown(server, { onShutdown: closeDatabase })
   console.log(\`{{name}} API is running at http://localhost:\${String(port)}/api/health\`)
 }
 
@@ -1763,6 +1840,7 @@ import { DashboardController } from '../app/Http/Controllers/DashboardController
 import { HomeController } from '../app/Http/Controllers/HomeController.js'
 import { authenticate } from '../app/Http/Middleware/Authenticate.js'
 import { guest } from '../app/Http/Middleware/RedirectIfAuthenticated.js'
+import { throttleAuth } from '../app/Support/http.js'
 
 import type { Router } from '@mason/http'
 
@@ -1777,11 +1855,11 @@ export function registerWebRoutes(router: Router): void {
     .middleware(authenticate())
     .name('dashboard')
 
-  // Guest-only authentication pages (the Laravel Breeze routes).
+  // Guest-only authentication pages (the Laravel Breeze routes); POSTs are rate-limited.
   router.get('/register', [RegisteredUserController, 'create']).middleware(guest()).name('register')
-  router.post('/register', [RegisteredUserController, 'store']).middleware(guest())
+  router.post('/register', [RegisteredUserController, 'store']).middleware(guest(), throttleAuth())
   router.get('/login', [AuthenticatedSessionController, 'create']).middleware(guest()).name('login')
-  router.post('/login', [AuthenticatedSessionController, 'store']).middleware(guest())
+  router.post('/login', [AuthenticatedSessionController, 'store']).middleware(guest(), throttleAuth())
 
   router
     .post('/logout', [AuthenticatedSessionController, 'destroy'])
@@ -2110,7 +2188,7 @@ const authServiceProvider = `/**
  */
 import { ServiceProvider } from '@mason/core'
 import { Hasher } from '@mason/encryption'
-import { FileSessionStore, SessionManager } from '@mason/session'
+import { DatabaseSessionStore, FileSessionStore, SessionManager } from '@mason/session'
 
 import { resolve } from 'node:path'
 
@@ -2118,6 +2196,7 @@ import { DatabaseUserProvider } from '../Auth/DatabaseUserProvider.js'
 import { DB } from './AppServiceProvider.js'
 
 import type { Connection } from '@mason/database'
+import type { SessionStore } from '@mason/session'
 
 /** Container token for the password {@link Hasher}. */
 export const HASHER = Symbol.for('app.hasher')
@@ -2130,15 +2209,25 @@ export class AuthServiceProvider extends ServiceProvider {
   override register(): void {
     this.app.singleton(HASHER, () => new Hasher())
 
-    this.app.singleton(
-      SESSION_MANAGER,
-      () => new SessionManager(new FileSessionStore(resolve('storage/framework/sessions'))),
-    )
+    this.app.singleton(SESSION_MANAGER, () => new SessionManager(this.makeSessionStore()))
 
     this.app.singleton(
       USER_PROVIDER,
       () => new DatabaseUserProvider(this.app.make<Connection>(DB), this.app.make<Hasher>(HASHER)),
     )
+  }
+
+  /** Build the session store for the configured SESSION_DRIVER (\`file\` default, or \`database\`). */
+  private makeSessionStore(): SessionStore {
+    const config = this.app.config
+    const lifetimeSeconds = config.integer('session.lifetime', 120) * 60
+    if (config.string('session.driver', 'file') === 'database') {
+      return new DatabaseSessionStore(this.app.make<Connection>(DB), {
+        table: config.string('session.table', 'sessions'),
+        lifetimeSeconds,
+      })
+    }
+    return new FileSessionStore(resolve(config.string('session.files', 'storage/framework/sessions')))
   }
 }
 `
@@ -2375,9 +2464,21 @@ const supportHttp = `/**
  * \`.withErrors()\`/\`.withInput()\`/\`.with()\` on the result; the session middleware flashes them for
  * the next request, so a failed form just \`return redirect('/login').withErrors({ ... })\`.
  */
-import { Response } from '@mason/http'
+import { Response, throttle } from '@mason/http'
+import { RateLimiter } from '@mason/rate-limiter'
 
 import type { Middleware, Request } from '@mason/http'
+
+/** One process-wide limiter shared by every throttle in the app (the \`RateLimiter\` facade analogue). */
+const limiter = new RateLimiter()
+
+/**
+ * Throttle the auth endpoints by client IP — the Laravel Breeze \`throttle:…\` on login/register
+ * (5 attempts/minute by default). Returns 429 with \`Retry-After\` once the window is full.
+ */
+export function throttleAuth(max = 5, decaySeconds = 60): Middleware {
+  return throttle({ limiter, max, decaySeconds, key: (req) => \`auth|\${req.ip() ?? 'unknown'}\` })
+}
 
 /** Redirect to \`url\` (302 by default) — the Laravel \`redirect(url)\`. */
 export function redirect(url: string, status = 302): Response {
@@ -2610,11 +2711,12 @@ const publicIndexMason = `/**
  * and serves it over node:http.
  */
 import { env } from '@mason/core'
-import { HttpKernel, Router, serve } from '@mason/http'
+import { gracefulShutdown, HttpKernel, Router, securityHeaders, serve } from '@mason/http'
 import { startSession, verifyCsrfToken } from '@mason/session'
 
-import { createApplication } from '../src/bootstrap/app.js'
+import { createApplication, ensureAppKey } from '../src/bootstrap/app.js'
 import { shareCurrentUser } from '../src/app/Http/Middleware/ShareCurrentUser.js'
+import { closeDatabase } from '../src/app/Providers/AppServiceProvider.js'
 import { SESSION_MANAGER } from '../src/app/Providers/AuthServiceProvider.js'
 import { setApplication } from '../src/app/Support/container.js'
 import { registerWebRoutes } from '../src/routes/web.js'
@@ -2624,7 +2726,11 @@ import type { SessionManager } from '@mason/session'
 async function bootstrap(): Promise<void> {
   const app = await createApplication()
   setApplication(app)
+  ensureAppKey(app)
 
+  const config = app.config
+  const production = config.string('app.env', 'production') === 'production'
+  const domain = config.get<string | null>('session.domain', null)
   const manager = app.make<SessionManager>(SESSION_MANAGER)
 
   const router = new Router()
@@ -2632,11 +2738,25 @@ async function bootstrap(): Promise<void> {
 
   const kernel = new HttpKernel(router, {
     container: app,
-    middleware: [startSession(manager), verifyCsrfToken({ cookie: false }), shareCurrentUser(app)],
+    // Order: security headers → session → CSRF → current-user. All driven by config/*.
+    middleware: [
+      securityHeaders({ hsts: production }),
+      startSession(manager, {
+        cookie: config.string('session.cookie', 'mason_session'),
+        lifetime: config.integer('session.lifetime', 120) * 60,
+        secure: config.boolean('session.secure', false),
+        sameSite: 'Lax',
+        ...(domain === null ? {} : { domain }),
+      }),
+      verifyCsrfToken({ cookie: false }),
+      shareCurrentUser(app),
+    ],
   })
 
   const port = Number(env('PORT', '3000'))
-  await serve(kernel, port)
+  const server = await serve(kernel, port)
+  // Drain in-flight requests and close the DB on SIGTERM/SIGINT (k8s/systemd rolling deploys).
+  gracefulShutdown(server, { onShutdown: closeDatabase })
   console.log(\`{{name}} is running at http://localhost:\${String(port)}\`)
 }
 
@@ -3017,6 +3137,8 @@ const masonPackageJson = `{
     "@mason/support": "{{masonVersion}}",
     "@mason/encryption": "{{masonVersion}}",
     "@mason/http": "{{masonVersion}}",
+    "@mason/logging": "{{masonVersion}}",
+    "@mason/rate-limiter": "{{masonVersion}}",
     "@mason/session": "{{masonVersion}}",
     "@mason/validation": "{{masonVersion}}",
     "@mason/view": "{{masonVersion}}",
@@ -3051,6 +3173,8 @@ const apiPackageJson = `{
     "@mason/database": "{{masonVersion}}",
     "@mason/support": "{{masonVersion}}",
     "@mason/http": "{{masonVersion}}",
+    "@mason/logging": "{{masonVersion}}",
+    "@mason/rate-limiter": "{{masonVersion}}",
     "@mason/validation": "{{masonVersion}}",
     "mysql2": "^3.11.0"
   },
@@ -3085,6 +3209,8 @@ const reactPackageJson = `{
     "@mason/database": "{{masonVersion}}",
     "@mason/support": "{{masonVersion}}",
     "@mason/http": "{{masonVersion}}",
+    "@mason/logging": "{{masonVersion}}",
+    "@mason/rate-limiter": "{{masonVersion}}",
     "@mason/vite": "{{masonVersion}}",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
@@ -3126,6 +3252,8 @@ const vuePackageJson = `{
     "@mason/database": "{{masonVersion}}",
     "@mason/support": "{{masonVersion}}",
     "@mason/http": "{{masonVersion}}",
+    "@mason/logging": "{{masonVersion}}",
+    "@mason/rate-limiter": "{{masonVersion}}",
     "@mason/vite": "{{masonVersion}}",
     "vue": "^3.5.13",
     "mysql2": "^3.11.0"

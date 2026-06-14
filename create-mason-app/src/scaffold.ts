@@ -8,6 +8,7 @@
  * `{{masonVersion}}` replaced), creating directories as needed, and returns the relative paths it
  * wrote.
  */
+import { randomBytes } from 'node:crypto'
 import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 
@@ -140,6 +141,19 @@ export function scaffold(options: ScaffoldOptions): string[] {
     fs.mkdir(path.dirname(fullPath))
     fs.writeFile(fullPath, applyPlaceholders(file.contents, name, masonRange))
     written.push(file.path)
+  }
+
+  // Generate a ready-to-run .env from .env.example with a fresh APP_KEY — the `laravel new`
+  // behaviour, so the app boots and migrates immediately with no manual key:generate step.
+  const envExample = files.find((file) => file.path === '.env.example')
+  if (envExample !== undefined) {
+    const key = `base64:${randomBytes(32).toString('base64')}`
+    const env = applyPlaceholders(envExample.contents, name, masonRange).replace(
+      /^APP_KEY=.*$/m,
+      `APP_KEY=${key}`,
+    )
+    fs.writeFile(path.join(targetDir, '.env'), env)
+    written.push('.env')
   }
 
   return written

@@ -371,8 +371,7 @@ function nextSteps(answers: Answers, pm: PackageManager): string[] {
   return [
     `cd ${answers.name}`,
     ...(answers.install ? [] : [`${pm.name} ${pm.install}`]),
-    'cp .env.example .env',
-    'npx tsx artisan key:generate',
+    // .env (with a fresh APP_KEY) is generated at scaffold time — no cp/key:generate needed.
     'npx tsx artisan migrate',
     ...(isMason ? ['npx tsx artisan db:seed'] : []),
     ...(isSpa ? [`${pm.name} run frontend:dev   # in a second terminal`] : []),

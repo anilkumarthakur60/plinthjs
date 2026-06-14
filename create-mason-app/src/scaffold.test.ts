@@ -47,6 +47,12 @@ describe('scaffold', () => {
     expect(written).toContain('public/robots.txt')
     expect(written).toContain('tests/Feature/ExampleTest.ts')
 
+    // A ready-to-run .env is generated with a fresh base64 APP_KEY (no manual key:generate).
+    expect(written).toContain('.env')
+    const env = fs.files.get('/out/.env') ?? ''
+    expect(env).toMatch(/^APP_KEY=base64:[A-Za-z0-9+/]+=*$/m)
+    expect(env).not.toContain('change-me-to-a-random-secret')
+
     // package.json carries the name and the published @mason range (not workspace).
     const pkg = JSON.parse(fs.files.get('/out/package.json') ?? '{}') as {
       name: string

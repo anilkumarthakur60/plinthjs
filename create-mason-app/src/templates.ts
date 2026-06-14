@@ -1724,15 +1724,19 @@ import { env } from '@mason/core'
 import { HttpKernel, Router, serve } from '@mason/http'
 
 import { createApplication } from '../src/bootstrap/app.js'
+import { setApplication } from '../src/app/Support/container.js'
+import { forceJson } from '../src/app/Support/http.js'
 import { registerApiRoutes } from '../src/routes/api.js'
 
 async function bootstrap(): Promise<void> {
   const app = await createApplication()
+  setApplication(app)
 
   const router = new Router()
   registerApiRoutes(router)
 
-  const kernel = new HttpKernel(router, { container: app })
+  // forceJson makes every error (validation 422, 500, …) render as JSON, not an HTML redirect.
+  const kernel = new HttpKernel(router, { container: app, middleware: [forceJson()] })
   const port = Number(env('PORT', '3000'))
   await serve(kernel, port)
   console.log(\`{{name}} API is running at http://localhost:\${String(port)}/api/health\`)
@@ -1791,17 +1795,15 @@ const homeControllerMason = `/**
  * resources/views/welcome.mason template (which extends layouts/app) through the shared view helper,
  * so the navigation reflects whether the visitor is signed in.
  */
-import { Response } from '@mason/http'
-
 import { Controller } from './Controller.js'
 import { view } from '../../Support/view.js'
 
-import type { Request } from '@mason/http'
+import type { Request, Response } from '@mason/http'
 
 export class HomeController extends Controller {
   /** GET / — render the marketing landing page. */
   index(request: Request): Response {
-    return Response.html(view(request, 'welcome'))
+    return view(request, 'welcome')
   }
 }
 `
@@ -2208,10 +2210,23 @@ function safeEqual(a: string, b: string): boolean {
 `
 
 const supportAuth = `/**
- * Authentication helpers shared across the app. The current user is resolved once per request by the
- * ShareCurrentUser middleware and attached to the request; {@link currentUser} reads it back.
+ * Authentication helpers shared across the app. {@link auth} resolves the session guard for a
+ * request (login/logout/attempt); {@link currentUser} reads the user the ShareCurrentUser middleware
+ * resolved once per request.
  */
+import { SessionGuard } from '@mason/auth'
+import { session } from '@mason/session'
+
+import { USER_PROVIDER } from '../Providers/AuthServiceProvider.js'
+import { app } from './container.js'
+
+import type { UserProvider } from '@mason/auth'
 import type { Request } from '@mason/http'
+
+/** The session guard for this request — the Laravel \`auth()\` helper (\`auth()->attempt()\`, etc.). */
+export function auth(request: Request): SessionGuard {
+  return new SessionGuard(app().make<UserProvider>(USER_PROVIDER), session(request))
+}
 
 /** Request-attribute key holding the signed-in user (or absent for a guest). */
 export const AUTH_USER = 'mason.auth.user'
@@ -2236,7 +2251,10 @@ const supportContainer = `/**
  * A tiny application accessor — the Laravel \`app()\` helper equivalent. The HTTP entry point sets the
  * booted application once; controllers and other request-time code resolve services from it.
  */
+import { DB } from '../Providers/AppServiceProvider.js'
+
 import type { Application } from '@mason/core'
+import type { Connection } from '@mason/database'
 
 let instance: Application | null = null
 
@@ -2252,6 +2270,11 @@ export function app(): Application {
   }
   return instance
 }
+
+/** The database connection — the typed \`DB::connection()\` accessor (no \`app().make<Connection>(DB)\`). */
+export function db(): Connection {
+  return app().make<Connection>(DB)
+}
 `
 
 const supportView = `/**
@@ -2261,6 +2284,7 @@ const supportView = `/**
  * user, the flashed status message, validation errors, and an \`old()\` accessor for form repopulation.
  */
 import { getSession } from '@mason/session'
+import { Response } from '@mason/http'
 import { ViewEngine } from '@mason/view'
 
 import { readdirSync, readFileSync } from 'node:fs'
@@ -2321,57 +2345,58 @@ function viewEngine(): ViewEngine {
   return built
 }
 
-/** Render a view by dotted name, injecting the per-request data (csrf, user, errors, old, status). */
-export function view(request: Request, name: string, data: Record<string, unknown> = {}): string {
+/**
+ * Render a view by dotted name into an HTML {@link Response}, injecting the per-request data every
+ * page needs (csrf, user, errors, old, status). Returns a Response so controllers just
+ * \`return view(request, 'welcome')\` — the Laravel \`view()\` helper.
+ */
+export function view(request: Request, name: string, data: Record<string, unknown> = {}): Response {
   const session = getSession(request)
   const errors = session?.get<Record<string, string>>('errors') ?? {}
   const old = (key: string, fallback = ''): unknown => {
     const value = session?.getOldInput(key)
     return value === null || value === undefined ? fallback : value
   }
-  return viewEngine().render(name, {
-    csrf: session?.token() ?? '',
-    user: currentUser(request),
-    status: session?.get<string>('status') ?? null,
-    errors,
-    old,
-    ...data,
-  })
+  return Response.html(
+    viewEngine().render(name, {
+      csrf: session?.token() ?? '',
+      user: currentUser(request),
+      status: session?.get<string>('status') ?? null,
+      errors,
+      old,
+      ...data,
+    }),
+  )
 }
 `
 
-const supportForms = `/**
- * Form helpers — flash validation errors and old input back to the session so a redirect can
- * repopulate the form (the Laravel \`back()->withErrors()->withInput()\` convention).
+const supportHttp = `/**
+ * HTTP response helpers — the Laravel \`redirect()\` / \`back()\` globals. Chain
+ * \`.withErrors()\`/\`.withInput()\`/\`.with()\` on the result; the session middleware flashes them for
+ * the next request, so a failed form just \`return redirect('/login').withErrors({ ... })\`.
  */
-import type { Request } from '@mason/http'
-import type { Session } from '@mason/session'
-import type { Validator } from '@mason/validation'
+import { Response } from '@mason/http'
 
-/** Fields never flashed back to the browser. */
-const NEVER_FLASH = ['password', 'password_confirmation', '_token']
+import type { Middleware, Request } from '@mason/http'
 
-/** Flash a validator's first error per field, plus the (sanitised) old input, onto the session. */
-export async function flashErrors(
-  session: Session,
-  validator: Validator,
-  request: Request,
-): Promise<void> {
-  const bag = await validator.errors()
-  const flat: Record<string, string> = {}
-  for (const field of bag.keys()) flat[field] = bag.first(field)
-  session.flash('errors', flat)
-  session.flashInput(request.except(NEVER_FLASH))
+/** Redirect to \`url\` (302 by default) — the Laravel \`redirect(url)\`. */
+export function redirect(url: string, status = 302): Response {
+  return Response.redirectTo(url, status)
 }
 
-/** Flash a single field error plus the given old input — for checks the validator cannot express. */
-export function flashError(
-  session: Session,
-  errors: Record<string, string>,
-  input: Record<string, unknown>,
-): void {
-  session.flash('errors', errors)
-  session.flashInput(input)
+/** Redirect back to the previous page (the \`Referer\`, falling back to \`/\`) — the Laravel \`back()\`. */
+export function back(request: Request, status = 302): Response {
+  return Response.redirectTo(request.header('referer') ?? '/', status)
+}
+
+/**
+ * Global middleware for the API stack: make every request negotiate JSON, so validation failures and
+ * other thrown errors render as JSON (422, 500, …) instead of an HTML redirect. The Laravel \`/api\`
+ * always-JSON behaviour.
+ */
+export function forceJson(): Middleware {
+  return (request, next) =>
+    next(request.withHeader('accept', 'application/json'))
 }
 `
 
@@ -2457,17 +2482,15 @@ const dashboardController = `/**
  * The dashboard — the protected landing area after sign-in. Guarded by the \`authenticate\` middleware,
  * so \`currentUser()\` is always present here.
  */
-import { Response } from '@mason/http'
-
 import { Controller } from './Controller.js'
 import { view } from '../../Support/view.js'
 
-import type { Request } from '@mason/http'
+import type { Request, Response } from '@mason/http'
 
 export class DashboardController extends Controller {
   /** GET /dashboard — render the authenticated dashboard. */
   index(request: Request): Response {
-    return Response.html(view(request, 'dashboard'))
+    return view(request, 'dashboard')
   }
 }
 `
@@ -2476,76 +2499,61 @@ const registeredUserController = `/**
  * Registration — the Laravel Breeze \`RegisteredUserController\` equivalent. Shows the form and creates
  * the user (hashing the password with scrypt), then signs them in and sends them to the dashboard.
  */
-import { SessionGuard } from '@mason/auth'
-import { Response } from '@mason/http'
-import { getSession } from '@mason/session'
-import { Validator } from '@mason/validation'
+import { session } from '@mason/session'
+import { validate } from '@mason/validation'
 
 import { Controller } from '../Controller.js'
-import { DB } from '../../../Providers/AppServiceProvider.js'
-import { HASHER, SESSION_MANAGER, USER_PROVIDER } from '../../../Providers/AuthServiceProvider.js'
-import { app } from '../../../Support/container.js'
-import { flashError, flashErrors } from '../../../Support/forms.js'
+import { HASHER } from '../../../Providers/AuthServiceProvider.js'
+import { auth } from '../../../Support/auth.js'
+import { app, db } from '../../../Support/container.js'
+import { redirect } from '../../../Support/http.js'
 import { view } from '../../../Support/view.js'
 
-import type { UserProvider } from '@mason/auth'
-import type { Connection } from '@mason/database'
 import type { Hasher } from '@mason/encryption'
-import type { Request } from '@mason/http'
-import type { SessionManager } from '@mason/session'
+import type { Request, Response } from '@mason/http'
 
 export class RegisteredUserController extends Controller {
   /** GET /register — show the registration form. */
   create(request: Request): Response {
-    return Response.html(view(request, 'auth.register'))
+    return view(request, 'auth.register')
   }
 
   /** POST /register — validate, create the user, sign in, and redirect to the dashboard. */
   async store(request: Request): Promise<Response> {
-    const session = getSession(request)
-    if (session === undefined) return Response.redirectTo('/register')
-
-    const validator = Validator.make(request.all(), {
+    await validate(request, {
       name: 'required|string|max:255',
       email: 'required|email|max:255',
       password: 'required|string|min:8|confirmed',
     })
-    if (await validator.fails()) {
-      await flashErrors(session, validator, request)
-      return Response.redirectTo('/register')
-    }
-
     const name = request.string('name')
     const email = request.string('email')
-    const password = request.string('password')
 
-    const db = app().make<Connection>(DB)
-    const taken = await db.table('users').where('email', email).exists()
-    if (taken) {
-      flashError(session, { email: 'That email address is already registered.' }, { name, email })
-      return Response.redirectTo('/register')
+    if (await db().table('users').where('email', email).exists()) {
+      return redirect('/register')
+        .withErrors({ email: 'That email address is already registered.' })
+        .withInput({ name, email })
     }
 
-    const hasher = app().make<Hasher>(HASHER)
     const now = new Date().toISOString()
     const id = Number(
-      await db.table('users').insertGetId({
-        name,
-        email,
-        email_verified_at: null,
-        password: hasher.make(password),
-        remember_token: null,
-        created_at: now,
-        updated_at: now,
-      }),
+      await db()
+        .table('users')
+        .insertGetId({
+          name,
+          email,
+          email_verified_at: null,
+          password: app().make<Hasher>(HASHER).make(request.string('password')),
+          remember_token: null,
+          created_at: now,
+          updated_at: now,
+        }),
     )
 
-    const guard = new SessionGuard(app().make<UserProvider>(USER_PROVIDER), session)
-    await guard.loginUsingId(id)
-    session.regenerate(app().make<SessionManager>(SESSION_MANAGER).newId())
-    session.flash('status', 'Welcome aboard! Your account is ready.')
+    await auth(request).loginUsingId(id)
+    session(request).regenerate()
+    session(request).flash('status', 'Welcome aboard! Your account is ready.')
 
-    return Response.redirectTo('/dashboard')
+    return redirect('/dashboard')
   }
 }
 `
@@ -2555,65 +2563,43 @@ const authenticatedSessionController = `/**
  * @mason/auth SessionGuard to attempt credentials, regenerates the session on login (thwarting
  * fixation), and invalidates it on logout.
  */
-import { SessionGuard } from '@mason/auth'
-import { Response } from '@mason/http'
-import { getSession } from '@mason/session'
-import { Validator } from '@mason/validation'
+import { session } from '@mason/session'
+import { validate } from '@mason/validation'
 
 import { Controller } from '../Controller.js'
-import { USER_PROVIDER, SESSION_MANAGER } from '../../../Providers/AuthServiceProvider.js'
 import { DEMO_EMAIL, DEMO_PASSWORD } from '../../../../database/seeders/DatabaseSeeder.js'
-import { app } from '../../../Support/container.js'
-import { flashError, flashErrors } from '../../../Support/forms.js'
+import { auth } from '../../../Support/auth.js'
+import { redirect } from '../../../Support/http.js'
 import { view } from '../../../Support/view.js'
 
-import type { UserProvider } from '@mason/auth'
-import type { Request } from '@mason/http'
-import type { SessionManager } from '@mason/session'
+import type { Request, Response } from '@mason/http'
 
 export class AuthenticatedSessionController extends Controller {
   /** GET /login — show the login form, pre-filled with the seeded demo account. */
   create(request: Request): Response {
-    return Response.html(
-      view(request, 'auth.login', { demoEmail: DEMO_EMAIL, demoPassword: DEMO_PASSWORD }),
-    )
+    return view(request, 'auth.login', { demoEmail: DEMO_EMAIL, demoPassword: DEMO_PASSWORD })
   }
 
   /** POST /login — validate, attempt the credentials, and redirect to the dashboard on success. */
   async store(request: Request): Promise<Response> {
-    const session = getSession(request)
-    if (session === undefined) return Response.redirectTo('/login')
-
-    const validator = Validator.make(request.all(), {
-      email: 'required|email',
-      password: 'required|string',
-    })
-    if (await validator.fails()) {
-      await flashErrors(session, validator, request)
-      return Response.redirectTo('/login')
-    }
-
+    await validate(request, { email: 'required|email', password: 'required|string' })
     const email = request.string('email')
-    const password = request.string('password')
 
-    const guard = new SessionGuard(app().make<UserProvider>(USER_PROVIDER), session)
-    if (!(await guard.attempt({ email, password }))) {
-      flashError(session, { email: 'These credentials do not match our records.' }, { email })
-      return Response.redirectTo('/login')
+    if (!(await auth(request).attempt({ email, password: request.string('password') }))) {
+      return redirect('/login')
+        .withErrors({ email: 'These credentials do not match our records.' })
+        .withInput({ email })
     }
 
-    session.regenerate(app().make<SessionManager>(SESSION_MANAGER).newId())
-    return Response.redirectTo('/dashboard')
+    session(request).regenerate()
+    return redirect('/dashboard')
   }
 
   /** POST /logout — log the user out and invalidate the session. */
-  destroy(request: Request): Response {
-    const session = getSession(request)
-    if (session !== undefined) {
-      new SessionGuard(app().make<UserProvider>(USER_PROVIDER), session).logout()
-      session.invalidate(app().make<SessionManager>(SESSION_MANAGER).newId())
-    }
-    return Response.redirectTo('/')
+  async destroy(request: Request): Promise<Response> {
+    await auth(request).logout()
+    session(request).invalidate()
+    return redirect('/')
   }
 }
 `
@@ -2985,7 +2971,7 @@ const healthController = `/**
  * via Response.json and demonstrates request validation with @mason/validation.
  */
 import { Response } from '@mason/http'
-import { Validator } from '@mason/validation'
+import { validate } from '@mason/validation'
 
 import { Controller } from './Controller.js'
 
@@ -2997,15 +2983,13 @@ export class HealthController extends Controller {
     return Response.json({ status: 'ok', app: '{{name}}', time: new Date().toISOString() })
   }
 
-  /** POST /api/greet — validates a JSON body, then echoes a greeting. */
+  /**
+   * POST /api/greet — validate a JSON body, then echo a greeting. On failure \`validate\` throws and
+   * the handler renders a 422 JSON body (the api stack's \`forceJson\` middleware guarantees JSON).
+   */
   async greet(request: Request): Promise<Response> {
-    const validator = Validator.make(request.all(), { name: 'required|string|min:1' })
-    if (await validator.fails()) {
-      const errors = await validator.errors()
-      return Response.json({ errors: errors.all() }, 422)
-    }
-    const { name } = (await validator.validate()) as { name: string }
-    return Response.json({ message: \`Hello, \${name}!\` })
+    const { name } = await validate(request, { name: 'required|string|min:1' })
+    return Response.json({ message: \`Hello, \${String(name)}!\` })
   }
 }
 `
@@ -3366,6 +3350,7 @@ const sharedCore: readonly TemplateFile[] = [
   { path: 'src/routes/console.ts', contents: routesConsole },
   // The app() accessor + the artisan console commands (Laravel-style), shared by every stack.
   { path: 'src/app/Support/container.ts', contents: supportContainer },
+  { path: 'src/app/Support/http.ts', contents: supportHttp },
   { path: 'src/app/Console/migrations.ts', contents: consoleMigrationsHelper },
   { path: 'src/app/Console/Commands/MigrateCommand.ts', contents: migrateCommand },
   {
@@ -3414,7 +3399,6 @@ const masonFiles: readonly TemplateFile[] = [
   // Support helpers (view(), forms, current user). The app() accessor is in the shared core.
   { path: 'src/app/Support/auth.ts', contents: supportAuth },
   { path: 'src/app/Support/view.ts', contents: supportView },
-  { path: 'src/app/Support/forms.ts', contents: supportForms },
   { path: 'src/bootstrap/router.ts', contents: bootstrapRouterWeb },
   // Middleware.
   { path: 'src/app/Http/Middleware/Authenticate.ts', contents: middlewareAuthenticate },

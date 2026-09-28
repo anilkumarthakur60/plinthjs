@@ -1,0 +1,30 @@
+/**
+ * `MigrateCommand` — the `migrate` equivalent (`Illuminate\Database\Console\Migrations\MigrateCommand`).
+ * Runs every pending migration; not destructive (it only ever adds tables/columns a migration's
+ * `up()` declares), so unlike `fresh`/`reset`/`refresh` it needs no confirmation gate.
+ */
+import { MigrationCommand } from './migration-command'
+
+export class MigrateCommand extends MigrationCommand {
+  static override signature = 'migrate {--path=} {--pretend}'
+  static override description = 'Run the database migrations'
+
+  override async handle(): Promise<number> {
+    const migrator = this.newMigrator()
+    if (!migrator) return 1
+
+    const migrations = await this.resolveMigrations()
+    const ran = await this.reportingQueries(() =>
+      migrator.run(migrations, { pretend: this.isPretending() }),
+    )
+
+    if (!this.isPretending()) {
+      if (ran.length === 0) {
+        this.info('Nothing to migrate.')
+      } else {
+        for (const name of ran) this.info(`Migrated: ${name}`)
+      }
+    }
+    return 0
+  }
+}

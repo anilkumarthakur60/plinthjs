@@ -251,6 +251,9 @@ importers:
 
   packages/database:
     dependencies:
+      '@mason/console':
+        specifier: workspace:*
+        version: link:../console
       '@mason/support':
         specifier: workspace:*
         version: link:../support

@@ -18,6 +18,17 @@ export function sqliteConnection(options: SqliteDriverOptions = {}): Connection 
 }
 
 export {
+  guessTable,
+  MakeMigrationCommand,
+  MigrateCommand,
+  MigrateFreshCommand,
+  MigrateRefreshCommand,
+  MigrateResetCommand,
+  MigrateRollbackCommand,
+  MigrateStatusCommand,
+  MigrationCommand,
+} from './commands'
+export {
   Connection,
   type ConnectionOptions,
   type PretendedQuery,
@@ -29,13 +40,34 @@ export type { Binding, Driver, Row, StatementResult } from './driver'
 export { Expression, isExpression, raw } from './expression'
 export { type CompiledQuery, Grammar, MySqlGrammar, PostgresGrammar } from './grammar'
 export {
+  type ColumnInfo,
+  type ForeignKeyAction,
+  type ForeignKeyInfo,
+  type IndexInfo,
+  SchemaInspector,
+  type TableInfo,
+  type ViewInfo,
+} from './introspection'
+export {
   type ConnectionConfig,
   type ConnectionFactory,
   createDatabaseManager,
   DatabaseManager,
   type DatabaseManagerConfig,
 } from './manager'
-export { Migration, type MigrationEntry, Migrator } from './migrations'
+export {
+  type FreshOptions,
+  loadMigrations,
+  Migration,
+  type MigrationEntry,
+  type MigrationStatusEntry,
+  Migrator,
+  type PretendOption,
+  type RefreshOptions,
+  type ResetOptions,
+  type RollbackOptions,
+  type RunOptions,
+} from './migrations'
 export {
   Cursor,
   CursorPaginator,
@@ -75,11 +107,14 @@ export {
   type ForeignKeyDefinition,
   type IndexDefinition,
   type IndexType,
+  MariaDbSchemaGrammar,
   MySqlSchemaGrammar,
   PostgresSchemaGrammar,
   Schema,
   type SchemaCommand,
   SchemaGrammar,
+  SqliteSchemaGrammar,
+  SqlServerSchemaGrammar,
 } from './schema'
 export { SqliteDriver, type SqliteDriverOptions } from './sqlite-driver'
 export {

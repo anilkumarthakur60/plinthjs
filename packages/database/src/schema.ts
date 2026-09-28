@@ -6,7 +6,10 @@
  */
 import { Str } from '@mason/support'
 
+import { SchemaInspector } from './introspection'
+
 import type { Connection } from './connection'
+import type { ColumnInfo, ForeignKeyInfo, IndexInfo, TableInfo, ViewInfo } from './introspection'
 
 /** The logical column types a {@link Blueprint} understands (the Laravel column-type set). */
 export type ColumnType =
@@ -852,10 +855,19 @@ export class SchemaGrammar {
 
     if (!column.isNullable && !column.isPrimary) parts.push('NOT NULL')
 
-    if (column.isUseCurrent) {
-      parts.push('DEFAULT CURRENT_TIMESTAMP')
-    } else if (column.defaultValue !== undefined) {
-      parts.push(`DEFAULT ${this.formatDefault(column.defaultValue)}`)
+    // A generated column computes its own value, so a DEFAULT on one is rejected outright by
+    // SQLite, MySQL and Postgres alike. Guarding here rather than trusting the caller: the two
+    // are set through separate fluent methods, so `.default(2).virtualAs('...')` reads perfectly
+    // reasonable at the call site and produced DDL no database would accept.
+    const isGenerated =
+      column.storedAsExpression !== undefined || column.virtualAsExpression !== undefined
+
+    if (!isGenerated) {
+      if (column.isUseCurrent) {
+        parts.push('DEFAULT CURRENT_TIMESTAMP')
+      } else if (column.defaultValue !== undefined) {
+        parts.push(`DEFAULT ${this.formatDefault(column.defaultValue)}`)
+      }
     }
 
     if (column.isUnique && !column.isPrimary) parts.push('UNIQUE')
@@ -908,6 +920,30 @@ export class SchemaGrammar {
   /** Compile a `DROP TABLE IF EXISTS` statement (the `compileDropIfExists` equivalent). */
   compileDropIfExists(table: string): string {
     return `DROP TABLE IF EXISTS ${this.wrap(table)}`
+  }
+
+  /**
+   * Compile the statement(s) that drop every one of `tables` (the `compileDropAllTables`
+   * equivalent, used by `migrate:fresh`). SQLite has no multi-table `DROP TABLE`, so this is one
+   * `DROP TABLE IF EXISTS` per table; MySQL/Postgres override with a single combined statement.
+   */
+  compileDropAllTables(tables: readonly string[]): string[] {
+    return tables.map((table) => this.compileDropIfExists(table))
+  }
+
+  /**
+   * Compile the statement that disables foreign-key enforcement (the
+   * `compileDisableForeignKeyConstraints` equivalent) — SQLite's `foreign_keys` pragma is
+   * connection-scoped and off by default, but a driver may have turned it on, so this is compiled
+   * unconditionally rather than assumed.
+   */
+  compileDisableForeignKeyConstraints(): string {
+    return 'PRAGMA foreign_keys = OFF'
+  }
+
+  /** Compile the statement that re-enables foreign-key enforcement. */
+  compileEnableForeignKeyConstraints(): string {
+    return 'PRAGMA foreign_keys = ON'
   }
 
   /**
@@ -1156,10 +1192,19 @@ export class MySqlSchemaGrammar extends SchemaGrammar {
 
     parts.push(column.isNullable ? 'NULL' : 'NOT NULL')
 
-    if (column.isUseCurrent) {
-      parts.push('DEFAULT CURRENT_TIMESTAMP')
-    } else if (column.defaultValue !== undefined) {
-      parts.push(`DEFAULT ${this.formatDefault(column.defaultValue)}`)
+    // A generated column computes its own value, so a DEFAULT on one is rejected outright by
+    // SQLite, MySQL and Postgres alike. Guarding here rather than trusting the caller: the two
+    // are set through separate fluent methods, so `.default(2).virtualAs('...')` reads perfectly
+    // reasonable at the call site and produced DDL no database would accept.
+    const isGenerated =
+      column.storedAsExpression !== undefined || column.virtualAsExpression !== undefined
+
+    if (!isGenerated) {
+      if (column.isUseCurrent) {
+        parts.push('DEFAULT CURRENT_TIMESTAMP')
+      } else if (column.defaultValue !== undefined) {
+        parts.push(`DEFAULT ${this.formatDefault(column.defaultValue)}`)
+      }
     }
     if (column.isUseCurrentOnUpdate) parts.push('ON UPDATE CURRENT_TIMESTAMP')
 
@@ -1225,6 +1270,21 @@ export class MySqlSchemaGrammar extends SchemaGrammar {
         return super.compileCommand(table, command)
       }
     }
+  }
+
+  /** MySQL drops several tables in one statement (the `compileDropAllTables` equivalent). */
+  override compileDropAllTables(tables: readonly string[]): string[] {
+    return [`DROP TABLE ${tables.map((table) => this.wrap(table)).join(', ')}`]
+  }
+
+  /** Compile `SET FOREIGN_KEY_CHECKS=0` — MySQL's session-scoped FK toggle. */
+  override compileDisableForeignKeyConstraints(): string {
+    return 'SET FOREIGN_KEY_CHECKS=0'
+  }
+
+  /** Compile `SET FOREIGN_KEY_CHECKS=1`. */
+  override compileEnableForeignKeyConstraints(): string {
+    return 'SET FOREIGN_KEY_CHECKS=1'
   }
 }
 
@@ -1346,10 +1406,19 @@ export class PostgresSchemaGrammar extends SchemaGrammar {
       parts.push('NOT NULL')
     }
 
-    if (column.isUseCurrent) {
-      parts.push('DEFAULT CURRENT_TIMESTAMP')
-    } else if (column.defaultValue !== undefined) {
-      parts.push(`DEFAULT ${this.formatDefault(column.defaultValue)}`)
+    // A generated column computes its own value, so a DEFAULT on one is rejected outright by
+    // SQLite, MySQL and Postgres alike. Guarding here rather than trusting the caller: the two
+    // are set through separate fluent methods, so `.default(2).virtualAs('...')` reads perfectly
+    // reasonable at the call site and produced DDL no database would accept.
+    const isGenerated =
+      column.storedAsExpression !== undefined || column.virtualAsExpression !== undefined
+
+    if (!isGenerated) {
+      if (column.isUseCurrent) {
+        parts.push('DEFAULT CURRENT_TIMESTAMP')
+      } else if (column.defaultValue !== undefined) {
+        parts.push(`DEFAULT ${this.formatDefault(column.defaultValue)}`)
+      }
     }
 
     if (column.isUnique && !column.isPrimary) parts.push('UNIQUE')
@@ -1407,14 +1476,673 @@ export class PostgresSchemaGrammar extends SchemaGrammar {
       }
     }
   }
+
+  /**
+   * Postgres drops several tables in one statement, with `CASCADE` so a foreign key from one
+   * dropped table to another doesn't block the drop — the `compileDropAllTables` equivalent.
+   * Postgres has no session-wide "ignore FK errors" switch the way MySQL/SQLite do, so `CASCADE`
+   * (not the enable/disable pair below) is what actually breaks a cycle between dropped tables.
+   */
+  override compileDropAllTables(tables: readonly string[]): string[] {
+    return [`DROP TABLE ${tables.map((table) => this.wrap(table)).join(', ')} CASCADE`]
+  }
+
+  /**
+   * Compile `SET CONSTRAINTS ALL DEFERRED` — Postgres defers constraint *checking* to end-of-
+   * transaction rather than truly disabling it, kept for interface symmetry with MySQL/SQLite
+   * (`Schema::disableForeignKeyConstraints()` still has to compile to *something* here); the
+   * actual drop-order problem is solved by `CASCADE` in {@link compileDropAllTables}.
+   */
+  override compileDisableForeignKeyConstraints(): string {
+    return 'SET CONSTRAINTS ALL DEFERRED'
+  }
+
+  /** Compile `SET CONSTRAINTS ALL IMMEDIATE`. */
+  override compileEnableForeignKeyConstraints(): string {
+    return 'SET CONSTRAINTS ALL IMMEDIATE'
+  }
 }
 
-/** Schema-grammar factories keyed by driver dialect; the base SQLite grammar is the fallback. */
+/**
+ * `SqliteSchemaGrammar` — the real SQLite DDL compiler (the
+ * `Illuminate\Database\Schema\Grammars\SQLiteGrammar` equivalent), superseding the base
+ * {@link SchemaGrammar} above (which — as its class doc says — is a stand-in that throws on
+ * anything SQLite can't express through a plain `ALTER TABLE`). SQLite's `ALTER TABLE` is almost
+ * nonexistent: it can `ADD COLUMN`, and, since SQLite 3.35 (2021), `DROP COLUMN` and
+ * `RENAME COLUMN` — nothing else. Changing a column's type/nullability/default, dropping a
+ * primary key, and dropping a foreign key all have no `ALTER TABLE` form at all. Laravel's fix,
+ * ported here as {@link compileRebuild}, is to rebuild the table: create a shadow table shaped
+ * like the target state, copy every row across by column name, drop the original, and rename the
+ * shadow into place, all with foreign-key checking switched off (SQLite checks FKs eagerly, and
+ * the moment both tables hold matching rows mid-copy would otherwise trip a constraint).
+ *
+ * Unlike {@link MySqlSchemaGrammar}/{@link PostgresSchemaGrammar}, several methods here need more
+ * than "the one column/command being compiled" — a rebuild needs the table's *entire* target
+ * shape. But `Schema.table()` (below) only ever calls a grammar with one column or one command at
+ * a time, and this grammar — like its base class — holds no {@link Connection} to introspect the
+ * table's current columns itself. So `compileChange`/`dropPrimary`/`dropForeign` refuse with a
+ * clear error pointing at {@link compileRebuild} rather than guessing (or, worse, compiling a
+ * rebuild from a single column that would silently drop every other column's data); a caller that
+ * has the full target shape in hand — typically a migration that already knows the table's
+ * columns, or one that introspected them — calls {@link compileRebuild} directly.
+ */
+export class SqliteSchemaGrammar extends SchemaGrammar {
+  /**
+   * Map a logical {@link ColumnType} to the concrete SQLite type keyword Laravel emits for it.
+   * SQLite only *cares* about the five affinities {@link typeAffinity} already computes (INTEGER,
+   * TEXT, REAL, BLOB, NUMERIC — SQLite has no others), so this only special-cases the handful of
+   * types where Laravel's literal keyword differs from that affinity's plain name (a `boolean`
+   * column is declared `TINYINT(1)`, not `INTEGER`, for readability, even though both give it
+   * INTEGER affinity; `decimal` is declared `NUMERIC`, not `REAL`, so SQLite doesn't silently round
+   * it through floating point). Everything else falls through to {@link typeAffinity} unchanged —
+   * this is deliberately not a second, parallel type map.
+   */
+  columnType(column: ColumnDefinition): string {
+    switch (column.type) {
+      case 'boolean': {
+        return 'TINYINT(1)'
+      }
+      case 'string':
+      case 'char':
+      case 'uuid':
+      case 'ulid':
+      case 'ipAddress':
+      case 'macAddress':
+      case 'enum': {
+        // Laravel's SQLite grammar declares all of these `varchar` (length is not meaningful to
+        // SQLite's type system, so — matching Laravel — it is not rendered at all).
+        return 'VARCHAR'
+      }
+      case 'date': {
+        return 'DATE'
+      }
+      case 'dateTime':
+      case 'timestamp': {
+        return 'DATETIME'
+      }
+      case 'time': {
+        return 'TIME'
+      }
+      case 'float': {
+        return 'FLOAT'
+      }
+      case 'double': {
+        return 'DOUBLE'
+      }
+      case 'decimal': {
+        return 'NUMERIC'
+      }
+      default: {
+        return this.typeAffinity(column.type)
+      }
+    }
+  }
+
+  /**
+   * A table-level `PRIMARY KEY (...)` clause for whichever columns are marked primary, or
+   * `undefined` when there is nothing to add. Skipped entirely when a column is both primary and
+   * auto-incrementing: that one is declared `INTEGER PRIMARY KEY AUTOINCREMENT` inline on the
+   * column itself (see {@link compileColumn}), and a table can only claim the rowid-alias slot
+   * once — a second, table-level `PRIMARY KEY` clause alongside it is a syntax error. Shared by
+   * {@link compileCreate} and {@link compileRebuild}, which both assemble a full table body.
+   */
+  private primaryKeyClause(columns: readonly ColumnDefinition[]): string | undefined {
+    if (columns.some((c) => c.isPrimary && c.isAutoIncrement)) return undefined
+    const primary = columns.filter((c) => c.isPrimary)
+    if (primary.length === 0) return undefined
+    return `PRIMARY KEY (${primary.map((c) => this.wrap(c.name)).join(', ')})`
+  }
+
+  /**
+   * Compile a single column into its SQLite DDL fragment, using concrete {@link columnType}
+   * keywords in place of the base class's bare affinities.
+   *
+   * The auto-increment case is the classic SQLite footgun the brief calls out: *only* a column
+   * declared exactly `INTEGER PRIMARY KEY AUTOINCREMENT`, inline, aliases SQLite's rowid and hands
+   * out ever-increasing ids — not `BIGINT PRIMARY KEY AUTOINCREMENT`, not a separate `PRIMARY KEY`
+   * clause plus `AUTOINCREMENT` on the column, and not `AUTOINCREMENT` without `PRIMARY KEY`.
+   * {@link columnType} already collapses every integer flavour (`integer`, `bigInteger`,
+   * `mediumInteger`, …) down to plain `INTEGER`, so as long as this stays inline the required form
+   * falls out automatically regardless of which integer method the column was declared with.
+   *
+   * A primary key that is *not* auto-incrementing is deliberately left uninlined here — see
+   * {@link primaryKeyClause}, which {@link compileCreate}/{@link compileRebuild} append instead.
+   */
+  override compileColumn(column: ColumnDefinition): string {
+    const parts = [`${this.wrap(column.name)} ${this.columnType(column)}`]
+
+    if (column.isPrimary && column.isAutoIncrement) {
+      parts.push('PRIMARY KEY AUTOINCREMENT')
+    }
+
+    if (!column.isNullable) parts.push('NOT NULL')
+
+    // A generated column computes its own value, so a DEFAULT on one is rejected outright by
+    // SQLite, MySQL and Postgres alike. Guarding here rather than trusting the caller: the two
+    // are set through separate fluent methods, so `.default(2).virtualAs('...')` reads perfectly
+    // reasonable at the call site and produced DDL no database would accept.
+    const isGenerated =
+      column.storedAsExpression !== undefined || column.virtualAsExpression !== undefined
+
+    if (!isGenerated) {
+      if (column.isUseCurrent) {
+        parts.push('DEFAULT CURRENT_TIMESTAMP')
+      } else if (column.defaultValue !== undefined) {
+        parts.push(`DEFAULT ${this.formatDefault(column.defaultValue)}`)
+      }
+    }
+
+    if (column.isUnique && !column.isPrimary) parts.push('UNIQUE')
+
+    // An enum is a VARCHAR constrained to its members; SQLite has no native ENUM type.
+    if (column.type === 'enum' && column.parameters.allowed) {
+      const members = column.parameters.allowed.map((v) => this.quoteValue(v)).join(', ')
+      parts.push(`CHECK (${this.wrap(column.name)} in (${members}))`)
+    }
+
+    if (column.storedAsExpression !== undefined) {
+      parts.push(`GENERATED ALWAYS AS (${column.storedAsExpression}) STORED`)
+    } else if (column.virtualAsExpression !== undefined) {
+      parts.push(`GENERATED ALWAYS AS (${column.virtualAsExpression}) VIRTUAL`)
+    }
+
+    return parts.join(' ')
+  }
+
+  /**
+   * Compile a `CREATE TABLE`, adding a table-level `PRIMARY KEY (...)` clause for any
+   * non-auto-incrementing primary column (see {@link primaryKeyClause}) after the foreign keys,
+   * matching Laravel's `addForeignKeys()` then `addPrimaryKeys()` ordering.
+   */
+  override compileCreate(table: string, blueprint: Blueprint): string {
+    const definitions = blueprint.columns.map((column) => this.compileColumn(column))
+    for (const foreign of blueprint.foreignKeys) definitions.push(this.compileForeignKey(foreign))
+    const primaryKey = this.primaryKeyClause(blueprint.columns)
+    if (primaryKey) definitions.push(primaryKey)
+    const temporary = blueprint.isTemporary ? 'TEMPORARY ' : ''
+    return `CREATE ${temporary}TABLE ${this.wrap(table)} (${definitions.join(', ')})`
+  }
+
+  /**
+   * Refuse to alter a column in place. SQLite has no `ALTER TABLE ... ALTER/MODIFY COLUMN` in any
+   * version, so changing a column's type, nullability, or default always needs the full-table
+   * rebuild in {@link compileRebuild} — which needs the table's *complete* target shape, not the
+   * single changed column this method receives (the same constraint documented on the class).
+   */
+  override compileChange(table: string, column: ColumnDefinition): string[] {
+    throw new Error(
+      `SQLite cannot alter a column in place (attempted to change "${column.name}" on "${table}"); ` +
+        `there is no ALTER TABLE form for it on any SQLite version. Rebuild the table instead via ` +
+        `SqliteSchemaGrammar.compileRebuild(table, target), passing "${table}"'s complete target shape.`,
+    )
+  }
+
+  /**
+   * SQLite's structural commands. `dropColumn`/`renameColumn` take the native path — `ALTER TABLE
+   * ... DROP COLUMN`/`RENAME COLUMN` have existed since SQLite 3.35 (2021), and `node:sqlite`
+   * bundles a current SQLite, so (unlike Laravel, which still falls back to a rebuild below 3.35)
+   * this port never needs to. `dropPrimary`/`dropForeign` have no native form on any SQLite
+   * version — dropping either changes the table's declared shape, not just its rows — so, like
+   * {@link compileChange}, they refuse and point at {@link compileRebuild}.
+   */
+  override compileCommand(table: string, command: SchemaCommand): string[] {
+    if (command.type === 'dropPrimary' || command.type === 'dropForeign') {
+      const what = command.type === 'dropPrimary' ? 'primary key' : 'foreign key'
+      throw new Error(
+        `SQLite cannot drop a ${what} in place (attempted on "${table}"); there is no ALTER TABLE ` +
+          `form for it on any SQLite version. Rebuild the table instead via ` +
+          `SqliteSchemaGrammar.compileRebuild(table, target), passing "${table}"'s complete target shape.`,
+      )
+    }
+    return super.compileCommand(table, command)
+  }
+
+  /**
+   * Refuse to add a foreign key to an existing table. Foreign keys are part of a SQLite table's
+   * declared shape (`FOREIGN KEY(...) REFERENCES ...`, inline in `CREATE TABLE` — see
+   * {@link compileForeignKey}); there is no `ALTER TABLE ... ADD CONSTRAINT`/`ADD FOREIGN KEY` on
+   * any SQLite version, so retrofitting one onto a live table always needs a rebuild. Laravel's
+   * `SQLiteGrammar` has no alter-time `compileForeign()` for the same reason — it is only ever
+   * consulted at create time. This refuses loudly instead of compiling SQL that would silently do
+   * nothing, which is the failure mode the brief for this grammar specifically calls out.
+   */
+  compileAddForeignKey(table: string, foreign: ForeignKeyDefinition): never {
+    throw new Error(
+      `SQLite cannot add a foreign key to an existing table (attempted on "${table}", column ` +
+        `"${foreign.column}"); foreign keys must be declared inline when the table is created. ` +
+        `Rebuild the table instead via SqliteSchemaGrammar.compileRebuild(table, target).`,
+    )
+  }
+
+  /**
+   * Compile the full rebuild sequence SQLite requires for a structural change with no `ALTER
+   * TABLE` form (the `Illuminate\Database\Schema\Grammars\SQLiteGrammar::compileAlter()`
+   * equivalent): disable foreign-key checking, create a `__temp__`-prefixed shadow table shaped
+   * like `target`, copy every row across by column name, drop the original, rename the shadow into
+   * place, recreate `target`'s indexes, then re-enable foreign-key checking. Every statement runs
+   * in this exact order — Laravel's own comments warn this is where a port breaks, since a rebuild
+   * that reorders or drops a step can lose rows or leave the table without a name for one moment
+   * inside a transaction that then aborts.
+   *
+   * `target` must carry the table's *complete* desired shape — every column it should end up with
+   * (not only the ones changing), every foreign key that should remain, and every index that
+   * should exist afterward — because this grammar holds no {@link Connection} and so cannot read
+   * the table's current columns itself; the caller (typically a migration, which already knows
+   * the table's shape, or one that introspected it via `PRAGMA table_info`) supplies it.
+   *
+   * Generated columns (`storedAs`/`virtualAs`) are left out of the copied column list: SQLite
+   * computes their value from the row itself and rejects an explicit value for them in `INSERT`,
+   * for both the `STORED` and `VIRTUAL` forms — matching Laravel's `compileAlter()`, which excludes
+   * them from `$columnNames` the same way.
+   *
+   * The rebuild defers foreign-key enforcement with `PRAGMA defer_foreign_keys` rather than
+   * disabling it with `PRAGMA foreign_keys`, because the latter does nothing inside a
+   * transaction and this always runs inside one.
+   */
+  compileRebuild(table: string, target: Blueprint): string[] {
+    const tempTable = `__temp__${table}`
+    const definitions = target.columns.map((column) => this.compileColumn(column))
+    for (const foreign of target.foreignKeys) definitions.push(this.compileForeignKey(foreign))
+    const primaryKey = this.primaryKeyClause(target.columns)
+    if (primaryKey) definitions.push(primaryKey)
+
+    const columnNames = target.columns
+      .filter((c) => c.storedAsExpression === undefined && c.virtualAsExpression === undefined)
+      .map((c) => this.wrap(c.name))
+      .join(', ')
+
+    return [
+      // `defer_foreign_keys`, NOT `foreign_keys`.
+      //
+      // The rebuild runs inside the migration's transaction, and `PRAGMA foreign_keys` is a
+      // documented no-op while a transaction is open — SQLite silently ignores it. So the pair
+      // this originally emitted did nothing, foreign keys stayed enforced through the DROP and
+      // RENAME, and a child row pointing at the table being rebuilt could be deleted by a
+      // cascade or block the drop outright. `defer_foreign_keys` is the one that works here: it
+      // postpones enforcement to COMMIT, and SQLite clears it automatically at the end of the
+      // transaction, so there is nothing to turn back on.
+      'PRAGMA defer_foreign_keys = ON',
+      `CREATE TABLE ${this.wrap(tempTable)} (${definitions.join(', ')})`,
+      `INSERT INTO ${this.wrap(tempTable)} (${columnNames}) SELECT ${columnNames} FROM ${this.wrap(table)}`,
+      `DROP TABLE ${this.wrap(table)}`,
+      `ALTER TABLE ${this.wrap(tempTable)} RENAME TO ${this.wrap(table)}`,
+      ...this.compileIndexes(table, target),
+    ]
+  }
+
+  // compileEnableForeignKeyConstraints()/compileDisableForeignKeyConstraints() are inherited
+  // unchanged: the base SchemaGrammar's `PRAGMA foreign_keys = ON`/`OFF` (added alongside its
+  // `SchemaInspector`-backed introspection surface) already is this dialect's pragma toggle.
+
+  /**
+   * Compile a partial index: a plain or unique index restricted by a `WHERE` predicate, which
+   * SQLite (like Postgres) supports but MySQL does not. {@link IndexDefinition} carries no
+   * predicate — Laravel's fluent `Blueprint` has no cross-dialect method for one either — so it is
+   * passed explicitly here rather than through the base {@link compileIndex}. `where` is inlined
+   * as-is (raw SQL), the same trust boundary every other raw-expression column already has
+   * (`virtualAs`, `storedAs`, `default(raw(...))`-style values).
+   */
+  compilePartialIndex(table: string, index: IndexDefinition, where: string): string {
+    return `${this.compileIndex(table, index)} WHERE ${where}`
+  }
+}
+
+/**
+ * `MariaDbSchemaGrammar` — the small MariaDB divergence from MySQL DDL (the
+ * `Illuminate\Database\Schema\Grammars\MariaDbGrammar` equivalent, itself a thin `MySqlGrammar`
+ * subclass in Laravel). Laravel gates its differences behind a live `$connection->getServerVersion()`
+ * check; this grammar is a pure function of a {@link Blueprint} with no connection to probe, so it
+ * assumes a modern MariaDB (>= 10.7, which added a native `UUID` type) rather than guessing a
+ * version. Laravel's other two differences don't survive the port: the pre-10.5.2 `sp_rename`-free
+ * `RENAME COLUMN` fallback needs that same version probe (this port always emits the modern form,
+ * which is also what `MySqlSchemaGrammar` already does), and its `geometry` subtype/SRID column type
+ * has no equivalent `ColumnType` here. Reproducing either would be inventing behaviour this port has
+ * no way to select at compile time, so neither is included.
+ */
+export class MariaDbSchemaGrammar extends MySqlSchemaGrammar {
+  /** MariaDB (>= 10.7) has a native `UUID` storage type; MySQL still stores uuid as `CHAR(36)`. */
+  override columnType(column: ColumnDefinition): string {
+    if (column.type === 'uuid') return 'UUID'
+    return super.columnType(column)
+  }
+}
+
+/**
+ * `SqlServerSchemaGrammar` — compiles a {@link Blueprint} into T-SQL DDL (the
+ * `Illuminate\Database\Schema\Grammars\SqlServerGrammar` equivalent). SQL Server diverges from the
+ * other dialects more than they diverge from each other: `[bracket]`-quoted identifiers,
+ * `IDENTITY(1,1)` instead of `AUTO_INCREMENT`, `BIT` instead of a native boolean, a `CHECK`
+ * constraint instead of `ENUM`, `NVARCHAR(MAX)` for text/JSON, and — the one every careless port
+ * gets wrong — a column default is a separate, independently-named `CONSTRAINT` object, so
+ * dropping or changing a defaulted column must first drop that constraint by looking its name up
+ * from `sys.default_constraints` (there is no way to address it by the column name alone).
+ */
+export class SqlServerSchemaGrammar extends SchemaGrammar {
+  /**
+   * SQL Server has no `PRAGMA`. Inherited from the base, this emitted
+   * `PRAGMA foreign_keys = OFF` — a syntax error on SQL Server, so
+   * `Schema.disableForeignKeyConstraints()` failed outright on this dialect.
+   *
+   * `WITH CHECK CHECK` is not a typo: the first `CHECK` re-enables the constraint, the second
+   * tells SQL Server to validate the existing rows against it. Without the second, the constraint
+   * comes back untrusted and the optimiser ignores it.
+   */
+  override compileDisableForeignKeyConstraints(): string {
+    return 'EXEC sp_MSforeachtable "ALTER TABLE ? NOCHECK CONSTRAINT all"'
+  }
+
+  override compileEnableForeignKeyConstraints(): string {
+    return 'EXEC sp_MSforeachtable "ALTER TABLE ? WITH CHECK CHECK CONSTRAINT all"'
+  }
+  /** Wrap an identifier in `[brackets]`, escaping an embedded `]` by doubling it. */
+  override wrap(identifier: string): string {
+    return `[${identifier.replaceAll(']', ']]')}]`
+  }
+
+  /** Quote a string as SQL Server's Unicode `N'...'` literal — used for CHECK/enum members. */
+  protected override quoteValue(value: string): string {
+    return `N'${value.replaceAll("'", "''")}'`
+  }
+
+  /** Quote a plain string as an `N'...'` literal — for the introspection/dynamic-SQL helpers below. */
+  private quoteString(value: string): string {
+    return this.quoteValue(value)
+  }
+
+  /**
+   * Render a literal DEFAULT. Laravel's `SqlServerGrammar::getDefaultValue` quotes *every* literal
+   * — including numbers and booleans — as a string; SQL Server converts on insert. Only a raw
+   * expression (here: {@link useCurrentExpression}'s output) bypasses this and is emitted unquoted.
+   */
+  override formatDefault(value: DefaultValue): string {
+    if (value === null) return 'null'
+    if (typeof value === 'boolean') return `'${value ? 1 : 0}'`
+    return `'${String(value).replaceAll("'", "''")}'`
+  }
+
+  /** Map a logical {@link ColumnType} (with its parameters) to a concrete SQL Server column type. */
+  columnType(column: ColumnDefinition): string {
+    const { length, precision, scale, allowed } = column.parameters
+    switch (column.type) {
+      case 'increments':
+      case 'bigInteger': {
+        return 'BIGINT'
+      }
+      case 'integer':
+      case 'mediumInteger': {
+        return 'INT'
+      }
+      case 'tinyInteger': {
+        return 'TINYINT'
+      }
+      case 'smallInteger': {
+        return 'SMALLINT'
+      }
+      case 'boolean': {
+        // SQL Server has no boolean type; BIT is the documented equivalent.
+        return 'BIT'
+      }
+      case 'string': {
+        return `NVARCHAR(${String(length ?? 255)})`
+      }
+      case 'char': {
+        return `NCHAR(${String(length ?? 255)})`
+      }
+      case 'tinyText': {
+        return 'NVARCHAR(255)'
+      }
+      case 'text':
+      case 'mediumText':
+      case 'longText': {
+        return 'NVARCHAR(MAX)'
+      }
+      case 'uuid': {
+        return 'UNIQUEIDENTIFIER'
+      }
+      case 'ulid': {
+        return `NCHAR(${String(length ?? 26)})`
+      }
+      case 'json':
+      case 'jsonb': {
+        return 'NVARCHAR(MAX)'
+      }
+      case 'date': {
+        return 'DATE'
+      }
+      case 'dateTime':
+      case 'timestamp': {
+        // Never TIMESTAMP: on SQL Server that name means a row-versioning binary type, not a
+        // date/time value. DATETIME2 is Laravel's precise, modern replacement.
+        return 'DATETIME2'
+      }
+      case 'time': {
+        return 'TIME'
+      }
+      case 'year': {
+        return 'INT'
+      }
+      case 'binary': {
+        return 'VARBINARY(MAX)'
+      }
+      case 'float': {
+        return 'FLOAT'
+      }
+      case 'double': {
+        return 'DOUBLE PRECISION'
+      }
+      case 'decimal': {
+        return `DECIMAL(${String(precision ?? 8)}, ${String(scale ?? 2)})`
+      }
+      case 'ipAddress': {
+        return 'NVARCHAR(45)'
+      }
+      case 'macAddress': {
+        return 'NVARCHAR(17)'
+      }
+      case 'enum': {
+        // No native ENUM: an nvarchar constrained by a CHECK, matching Laravel's SqlServerGrammar.
+        const members = (allowed ?? []).map((v) => this.quoteValue(v)).join(', ')
+        return `NVARCHAR(255) CHECK (${this.wrap(column.name)} IN (${members}))`
+      }
+      case 'set': {
+        throw new Error('SQL Server has no SET type; use enum() or a normalized table.')
+      }
+    }
+  }
+
+  /**
+   * The type-specific `useCurrent()` default expression. Laravel's SqlServerGrammar sets these as
+   * raw `Expression`s inside `typeDate`/`typeTimestamp`/`typeYear`; a bare `CURRENT_TIMESTAMP` cast
+   * to `DATE` or `INT` would either fail or silently truncate, so each type gets its own cast.
+   */
+  private useCurrentExpression(column: ColumnDefinition): string {
+    if (column.type === 'date') return 'CAST(GETDATE() AS DATE)'
+    if (column.type === 'year') return 'CAST(YEAR(GETDATE()) AS INTEGER)'
+    return 'CURRENT_TIMESTAMP'
+  }
+
+  /** The DEFAULT expression for a column (useCurrent or a literal), or `undefined` for none. */
+  private defaultExpression(column: ColumnDefinition): string | undefined {
+    if (column.isUseCurrent) return this.useCurrentExpression(column)
+    if (column.defaultValue !== undefined) return this.formatDefault(column.defaultValue)
+    return undefined
+  }
+
+  /** Compile a single column into its SQL Server DDL fragment. */
+  override compileColumn(column: ColumnDefinition): string {
+    // A generated column declares no base type — SQL Server infers it from the expression, so a
+    // type alongside `AS (...)` is a syntax error (unlike MySQL/Postgres, which keep the type).
+    if (column.storedAsExpression !== undefined) {
+      return `${this.wrap(column.name)} AS (${column.storedAsExpression}) PERSISTED`
+    }
+    if (column.virtualAsExpression !== undefined) {
+      return `${this.wrap(column.name)} AS (${column.virtualAsExpression})`
+    }
+
+    const parts = [`${this.wrap(column.name)} ${this.columnType(column)}`]
+
+    if (column.collationValue !== undefined) parts.push(`COLLATE ${column.collationValue}`)
+
+    parts.push(column.isNullable ? 'NULL' : 'NOT NULL')
+
+    // A DEFAULT is a separate constraint object here, so `change()` never inlines one — see
+    // compileChange, which drops the old constraint and adds the new one as its own statement.
+    if (!column.isChange) {
+      const expression = this.defaultExpression(column)
+      if (expression !== undefined) parts.push(`DEFAULT ${expression}`)
+    }
+
+    if (column.isAutoIncrement) parts.push('IDENTITY(1,1)')
+    if (column.isPrimary) parts.push('PRIMARY KEY')
+    if (column.isUnique && !column.isPrimary) parts.push('UNIQUE')
+
+    return parts.join(' ')
+  }
+
+  /** Compile a `CREATE TABLE`; a temporary table is named with a `#` prefix, not a keyword. */
+  override compileCreate(table: string, blueprint: Blueprint): string {
+    const name = blueprint.isTemporary ? `#${table}` : table
+    const definitions = blueprint.columns.map((column) => this.compileColumn(column))
+    for (const foreign of blueprint.foreignKeys) {
+      definitions.push(this.compileForeignKey(foreign))
+    }
+    return `CREATE TABLE ${this.wrap(name)} (${definitions.join(', ')})`
+  }
+
+  /**
+   * Compile a guarded `CREATE TABLE`. SQL Server has no `CREATE TABLE IF NOT EXISTS`; this mirrors
+   * the same `OBJECT_ID(...)` guard Laravel/this grammar already uses for
+   * {@link compileDropIfExists}.
+   */
+  override compileCreateIfNotExists(table: string, blueprint: Blueprint): string {
+    const name = blueprint.isTemporary ? `#${table}` : table
+    const wrapped = this.wrap(name)
+    return `IF OBJECT_ID(${this.quoteString(wrapped)}, 'U') IS NULL ${this.compileCreate(table, blueprint)}`
+  }
+
+  /** Compile a guarded `DROP TABLE` via `OBJECT_ID`, matching Laravel's `compileDropIfExists`. */
+  override compileDropIfExists(table: string): string {
+    const wrapped = this.wrap(table)
+    return `IF OBJECT_ID(${this.quoteString(wrapped)}, 'U') IS NOT NULL DROP TABLE ${wrapped}`
+  }
+
+  /** Compile an `ALTER TABLE ... ADD` — singular `ADD`, not `ADD COLUMN`. */
+  override compileAdd(table: string, blueprint: Blueprint): string {
+    const column = blueprint.columns[0]
+    if (!column) throw new Error('compileAdd requires exactly one column on the blueprint.')
+    return `ALTER TABLE ${this.wrap(table)} ADD ${this.compileColumn(column)}`
+  }
+
+  /**
+   * Compile a `->change()` alteration. A defaulted column's default lives in its own constraint,
+   * so Laravel: (1) drops any existing default constraint on the column, (2) alters the column
+   * itself (with no inline DEFAULT — see {@link compileColumn}), then (3) adds the new default, if
+   * any, as its own constraint. Each is a separate statement; `Schema.table` runs them in order.
+   */
+  override compileChange(table: string, column: ColumnDefinition): string[] {
+    const statements = [
+      this.compileDropDefaultConstraint(table, [column.name]),
+      `ALTER TABLE ${this.wrap(table)} ALTER COLUMN ${this.compileColumn(column)}`,
+    ]
+    const expression = this.defaultExpression(column)
+    if (expression !== undefined) {
+      statements.push(
+        `ALTER TABLE ${this.wrap(table)} ADD DEFAULT ${expression} FOR ${this.wrap(column.name)}`,
+      )
+    }
+    return statements
+  }
+
+  /**
+   * The dynamic-SQL block that finds and drops a column's default constraint by name — SQL Server
+   * has no `DROP DEFAULT` or `DROP COLUMN ... CASCADE`; the constraint's autogenerated name must be
+   * looked up from `sys.default_constraints` first. Ported from Laravel's
+   * `compileDropDefaultConstraint` (used by both {@link compileChange} and dropping a defaulted
+   * column below).
+   */
+  private compileDropDefaultConstraint(table: string, columns: readonly string[]): string {
+    const wrappedTable = this.wrap(table)
+    const list = columns.map((c) => `'${c.replaceAll("'", "''")}'`).join(', ')
+    return (
+      `DECLARE @sql NVARCHAR(MAX) = ''; ` +
+      `SELECT @sql += 'ALTER TABLE ${wrappedTable} DROP CONSTRAINT ' + OBJECT_NAME([default_object_id]) + ';' ` +
+      `FROM sys.columns ` +
+      `WHERE [object_id] = OBJECT_ID(${this.quoteString(wrappedTable)}) AND [name] in (${list}) AND [default_object_id] <> 0; ` +
+      `EXEC(@sql)`
+    )
+  }
+
+  /** SQL Server indexes: standard, unique, and spatial are first-class; fullText needs a catalog. */
+  override compileIndex(table: string, index: IndexDefinition): string {
+    const columns = index.columns.map((c) => this.wrap(c)).join(', ')
+    switch (index.type) {
+      case 'index': {
+        return `CREATE INDEX ${this.wrap(index.name)} ON ${this.wrap(table)} (${columns})`
+      }
+      case 'unique': {
+        return `CREATE UNIQUE INDEX ${this.wrap(index.name)} ON ${this.wrap(table)} (${columns})`
+      }
+      case 'spatialIndex': {
+        return `CREATE SPATIAL INDEX ${this.wrap(index.name)} ON ${this.wrap(table)} (${columns})`
+      }
+      case 'fullText': {
+        throw new Error(
+          'SQL Server full-text search needs a full-text catalog and key index set up first; not supported here.',
+        )
+      }
+    }
+  }
+
+  /** SQL Server's structural commands — most are `ALTER TABLE ... DROP CONSTRAINT`, or `sp_rename`. */
+  override compileCommand(table: string, command: SchemaCommand): string[] {
+    switch (command.type) {
+      case 'dropColumn': {
+        return [
+          this.compileDropDefaultConstraint(table, command.columns),
+          `ALTER TABLE ${this.wrap(table)} DROP COLUMN ${command.columns.map((c) => this.wrap(c)).join(', ')}`,
+        ]
+      }
+      case 'renameColumn': {
+        const from = this.quoteString(`${this.wrap(table)}.${this.wrap(command.from)}`)
+        return [`sp_rename ${from}, ${this.wrap(command.to)}, N'COLUMN'`]
+      }
+      case 'dropIndex':
+      case 'dropUnique': {
+        // Unlike MySQL/Postgres, an index isn't scoped to a table by name alone here.
+        return [`DROP INDEX ${this.wrap(command.name)} ON ${this.wrap(table)}`]
+      }
+      case 'dropPrimary': {
+        if (command.name === null) {
+          throw new Error(
+            'SQL Server auto-names its primary key constraint; dropPrimary() needs an explicit ' +
+              'name here (unlike Postgres/MySQL, this port has no way to look the generated name up).',
+          )
+        }
+        return [`ALTER TABLE ${this.wrap(table)} DROP CONSTRAINT ${this.wrap(command.name)}`]
+      }
+      case 'dropForeign': {
+        return [`ALTER TABLE ${this.wrap(table)} DROP CONSTRAINT ${this.wrap(command.name)}`]
+      }
+      case 'renameIndex': {
+        const from = this.quoteString(`${this.wrap(table)}.${this.wrap(command.from)}`)
+        return [`sp_rename ${from}, ${this.wrap(command.to)}, N'INDEX'`]
+      }
+    }
+  }
+}
+
+/** Schema-grammar factories keyed by driver dialect. */
 const schemaGrammars: Record<string, () => SchemaGrammar> = {
-  sqlite: () => new SchemaGrammar(),
+  sqlite: () => new SqliteSchemaGrammar(),
   mysql: () => new MySqlSchemaGrammar(),
-  mariadb: () => new MySqlSchemaGrammar(),
+  mariadb: () => new MariaDbSchemaGrammar(),
   pgsql: () => new PostgresSchemaGrammar(),
+  // Both spellings: `sqlsrv` is Laravel's driver name and `mssql` is what most Node drivers
+  // report. The grammar was written, exported and tested but reachable from neither, so every
+  // SQL Server connection silently fell back to the base grammar and emitted SQLite-flavoured
+  // double-quoted DDL.
+  sqlsrv: () => new SqlServerSchemaGrammar(),
+  mssql: () => new SqlServerSchemaGrammar(),
 }
 
 /**
@@ -1456,6 +2184,46 @@ export class Schema {
   /** Drop a table only when it exists (the `Schema::dropIfExists` equivalent). */
   async dropIfExists(table: string): Promise<void> {
     await this.connection.statement(this.grammar.compileDropIfExists(table))
+  }
+
+  /** Every table name on this connection (the `Schema::getTableListing` equivalent). */
+  async getAllTables(): Promise<string[]> {
+    const tables = await new SchemaInspector(this.connection).getTables()
+    return tables.map((table) => table.name)
+  }
+
+  /** Disable foreign-key constraint checking (the `Schema::disableForeignKeyConstraints` equivalent). */
+  async disableForeignKeyConstraints(): Promise<void> {
+    await this.connection.statement(this.grammar.compileDisableForeignKeyConstraints())
+  }
+
+  /** Re-enable foreign-key constraint checking (the `Schema::enableForeignKeyConstraints` equivalent). */
+  async enableForeignKeyConstraints(): Promise<void> {
+    await this.connection.statement(this.grammar.compileEnableForeignKeyConstraints())
+  }
+
+  /**
+   * Drop every table on this connection (the `Schema::dropAllTables` equivalent) — what
+   * `migrate:fresh` uses instead of rolling back one migration at a time. Foreign-key checking is
+   * disabled for the drop and restored afterward unconditionally (even if the drop throws), since
+   * a schema with a cycle between two tables would otherwise fail partway through in whichever
+   * order the tables happen to come back from the catalog.
+   *
+   * @param tables The tables to drop; defaults to every table {@link getAllTables} finds. A caller
+   *               that already has the list (e.g. to keep a real read out of a `pretend` dry run)
+   *               passes it explicitly instead of triggering a second lookup.
+   */
+  async dropAllTables(tables?: readonly string[]): Promise<void> {
+    const list = tables ?? (await this.getAllTables())
+    if (list.length === 0) return
+    await this.disableForeignKeyConstraints()
+    try {
+      for (const sql of this.grammar.compileDropAllTables(list)) {
+        await this.connection.statement(sql)
+      }
+    } finally {
+      await this.enableForeignKeyConstraints()
+    }
   }
 
   /**
@@ -1530,5 +2298,52 @@ export class Schema {
   /** Whether the bound connection speaks the MySQL/MariaDB dialect. */
   private isMysql(): boolean {
     return this.dialect === 'mysql' || this.dialect === 'mariadb'
+  }
+
+  // --- Introspection -----------------------------------------------------------
+  // The richer `Illuminate\Database\Schema\Builder` read-back surface, ported onto
+  // `SchemaInspector` (see introspection.ts) so a single normalised shape covers all four
+  // dialects; `hasTable`/`hasColumn` above predate it and are left as they are.
+
+  /** Whether `table` has every one of `columns` (the `Schema::hasColumns` equivalent). */
+  async hasColumns(table: string, columns: readonly string[]): Promise<boolean> {
+    return new SchemaInspector(this.connection).hasColumns(table, columns)
+  }
+
+  /**
+   * Whether `table` has a matching index — by name, or by its exact column list — optionally
+   * narrowed to `'primary'`/`'unique'` (the `Schema::hasIndex` equivalent).
+   */
+  async hasIndex(
+    table: string,
+    index: string | readonly string[],
+    type?: 'primary' | 'unique',
+  ): Promise<boolean> {
+    return new SchemaInspector(this.connection).hasIndex(table, index, type)
+  }
+
+  /** The tables visible on this connection (the `Schema::getTables` equivalent). */
+  async getTables(): Promise<TableInfo[]> {
+    return new SchemaInspector(this.connection).getTables()
+  }
+
+  /** The views visible on this connection (the `Schema::getViews` equivalent). */
+  async getViews(): Promise<ViewInfo[]> {
+    return new SchemaInspector(this.connection).getViews()
+  }
+
+  /** The columns on `table`, normalised across dialects (the `Schema::getColumns` equivalent). */
+  async getColumns(table: string): Promise<ColumnInfo[]> {
+    return new SchemaInspector(this.connection).getColumns(table)
+  }
+
+  /** The indexes on `table`, including its primary key (the `Schema::getIndexes` equivalent). */
+  async getIndexes(table: string): Promise<IndexInfo[]> {
+    return new SchemaInspector(this.connection).getIndexes(table)
+  }
+
+  /** The foreign keys declared on `table` (the `Schema::getForeignKeys` equivalent). */
+  async getForeignKeys(table: string): Promise<ForeignKeyInfo[]> {
+    return new SchemaInspector(this.connection).getForeignKeys(table)
   }
 }

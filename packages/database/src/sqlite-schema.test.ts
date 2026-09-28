@@ -211,16 +211,18 @@ describe('SqliteSchemaGrammar — refusing what SQLite cannot ALTER', () => {
   it('compileAddForeignKey refuses to retrofit a foreign key onto an existing table', () => {
     expect(() =>
       grammar.compileAddForeignKey('posts', {
-        column: 'user_id',
-        referencesColumn: 'id',
+        columns: ['user_id'],
+        referencesColumns: ['id'],
         onTable: 'users',
+        name: 'posts_user_id_foreign',
       }),
     ).toThrow(/SQLite cannot add a foreign key to an existing table/)
     expect(() =>
       grammar.compileAddForeignKey('posts', {
-        column: 'user_id',
-        referencesColumn: 'id',
+        columns: ['user_id'],
+        referencesColumns: ['id'],
         onTable: 'users',
+        name: 'posts_user_id_foreign',
       }),
     ).toThrow(/"posts", column "user_id"/)
   })

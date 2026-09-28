@@ -27,6 +27,28 @@ export interface ViewInfo {
   definition: string
 }
 
+/**
+ * One or more schema/namespace names to narrow {@link SchemaInspector.getTables}/
+ * {@link SchemaInspector.getViews} to (the `Builder::getTables($schema)`/`getViews($schema)`
+ * equivalent). Omitting it keeps each method's existing "current schema/database" default
+ * unchanged from before this filter existed.
+ */
+export type SchemaFilter = string | readonly string[]
+
+/**
+ * A schema/catalog the connection can see — the `getSchemas()` row shape (`Builder::getSchemas`).
+ * Real on MySQL/MariaDB (a "schema" there is a database), Postgres and SQL Server; on SQLite it
+ * lists the attached databases (`main`, `temp`, and anything `ATTACH`ed), which is the closest
+ * analogous concept.
+ */
+export interface SchemaInfo {
+  name: string
+  /** SQLite's attached-database file path; `null` on every other dialect. */
+  path: string | null
+  /** Whether this is the connection's default/current schema. */
+  default: boolean
+}
+
 /** A column — the `getColumns()` row shape. */
 export interface ColumnInfo {
   name: string
@@ -117,14 +139,56 @@ function sameColumns(a: readonly string[], b: readonly string[]): boolean {
 // parameters, so the table name is passed as a `?` binding rather than interpolated — the query
 // text itself needs no `table` argument.
 
-const mysqlTablesQuery =
-  'select table_name as name, table_schema as `schema`, (data_length + index_length) as size, ' +
-  "table_comment as comment from information_schema.tables where table_type in ('BASE TABLE', " +
-  "'SYSTEM VERSIONED') and table_schema = database() order by table_schema, table_name"
+/**
+ * Render an optional schema filter as a SQL predicate against `column` (mirrors Laravel's
+ * `compileSchemaWhereClause`): one schema compiles to `column = '...'`, several to
+ * `column in (...)`, and no schema falls back to whichever "current schema/database" predicate
+ * `fallback` names — the dialect's original, unfiltered behaviour, kept byte-for-byte so a call
+ * with no `schema` argument compiles the exact same SQL as before {@link SchemaInspector.getTables}/
+ * {@link SchemaInspector.getViews} grew this parameter.
+ */
+function schemaWhereClause(schema: SchemaFilter | undefined, column: string, fallback: string): string {
+  if (schema === undefined) return fallback
+  const names = typeof schema === 'string' ? [schema] : schema
+  if (names.length === 0) return fallback
+  if (names.length === 1) return `${column} = ${quoteSchemaName(names[0]!)}`
+  return `${column} in (${names.map((name) => quoteSchemaName(name)).join(', ')})`
+}
 
-const mysqlViewsQuery =
-  'select table_name as name, table_schema as `schema`, view_definition as definition ' +
-  'from information_schema.views where table_schema = database() order by table_schema, table_name'
+/** Quote a schema/database name as a single-quoted SQL string literal. */
+function quoteSchemaName(value: string): string {
+  return `'${value.replaceAll("'", "''")}'`
+}
+
+function mysqlTablesQuery(schema?: SchemaFilter): string {
+  const where = schemaWhereClause(schema, 'table_schema', 'table_schema = database()')
+  return (
+    'select table_name as name, table_schema as `schema`, (data_length + index_length) as size, ' +
+    "table_comment as comment from information_schema.tables where table_type in ('BASE TABLE', " +
+    `'SYSTEM VERSIONED') and ${where} order by table_schema, table_name`
+  )
+}
+
+function mysqlViewsQuery(schema?: SchemaFilter): string {
+  const where = schemaWhereClause(schema, 'table_schema', 'table_schema = database()')
+  return (
+    'select table_name as name, table_schema as `schema`, view_definition as definition ' +
+    `from information_schema.views where ${where} order by table_schema, table_name`
+  )
+}
+
+/**
+ * Every schema on the MySQL/MariaDB server (`Builder::getSchemas`'s `compileSchemas` equivalent).
+ * MySQL/MariaDB conflate "schema" and "database" into one thing, so this is what other dialects'
+ * connection-config-driven `getCurrentSchemaListing()`/`getCurrentSchemaName()` would need — but
+ * MySQL/MariaDB have only ever had a single active database per connection, never a search order
+ * across several, so — matching Laravel's own un-overridden base `Builder` — those two stay `null`
+ * here (see {@link SchemaInspector.getCurrentSchemaName}); this query is only for listing.
+ */
+const mysqlSchemasQuery =
+  'select schema_name as name, schema_name = database() as `default` from information_schema.schemata ' +
+  "where schema_name not in ('information_schema', 'mysql', 'ndbinfo', 'performance_schema', 'sys') " +
+  'order by schema_name'
 
 const mysqlColumnsQuery =
   'select column_name as name, column_type as type, is_nullable as nullable, ' +
@@ -187,15 +251,28 @@ function processMySqlForeignKeys(rows: Row[]): ForeignKeyInfo[] {
 // --- Postgres ----------------------------------------------------------------------
 // `Illuminate\Database\Schema\Grammars\PostgresGrammar::compileTables/compileColumns/…`.
 
-const postgresTablesQuery =
-  'select c.relname as name, n.nspname as schema, pg_total_relation_size(c.oid) as size, ' +
-  "obj_description(c.oid, 'pg_class') as comment from pg_class c, pg_namespace n " +
-  "where c.relkind in ('r', 'p') and n.oid = c.relnamespace and n.nspname = current_schema() " +
-  'order by n.nspname, c.relname'
+function postgresTablesQuery(schema?: SchemaFilter): string {
+  const where = schemaWhereClause(schema, 'n.nspname', 'n.nspname = current_schema()')
+  return (
+    'select c.relname as name, n.nspname as schema, pg_total_relation_size(c.oid) as size, ' +
+    "obj_description(c.oid, 'pg_class') as comment from pg_class c, pg_namespace n " +
+    `where c.relkind in ('r', 'p') and n.oid = c.relnamespace and ${where} ` +
+    'order by n.nspname, c.relname'
+  )
+}
 
-const postgresViewsQuery =
-  'select viewname as name, schemaname as schema, definition from pg_views ' +
-  'where schemaname = current_schema() order by schemaname, viewname'
+function postgresViewsQuery(schema?: SchemaFilter): string {
+  const where = schemaWhereClause(schema, 'schemaname', 'schemaname = current_schema()')
+  return (
+    'select viewname as name, schemaname as schema, definition from pg_views ' +
+    `where ${where} order by schemaname, viewname`
+  )
+}
+
+/** Every non-system schema on this Postgres connection (`Builder::getSchemas`). */
+const postgresSchemasQuery =
+  'select nspname as name, nspname = current_schema() as "default" from pg_namespace where ' +
+  "nspname <> 'information_schema' and nspname not like 'pg\\_%' order by nspname"
 
 const postgresColumnsQuery =
   'select a.attname as name, format_type(a.atttypid, a.atttypmod) as type, ' +
@@ -272,18 +349,33 @@ function processPostgresForeignKeys(rows: Row[]): ForeignKeyInfo[] {
 // --- SQL Server --------------------------------------------------------------------
 // `Illuminate\Database\Schema\Grammars\SqlServerGrammar::compileTables/compileColumns/…`.
 
-const sqlServerTablesQuery =
-  'select t.name as name, schema_name(t.schema_id) as [schema], ' +
-  'sum(u.total_pages) * 8 * 1024 as size from sys.tables as t ' +
-  'join sys.partitions as p on p.object_id = t.object_id ' +
-  'join sys.allocation_units as u on u.container_id = p.hobt_id ' +
-  "where t.is_ms_shipped = 0 and t.name <> 'sysdiagrams' " +
-  'group by t.name, t.schema_id order by [schema], t.name'
+function sqlServerTablesQuery(schema?: SchemaFilter): string {
+  const filter = schemaWhereClause(schema, 'schema_name(t.schema_id)', '')
+  const clause = filter ? ` and ${filter}` : ''
+  return (
+    'select t.name as name, schema_name(t.schema_id) as [schema], ' +
+    'sum(u.total_pages) * 8 * 1024 as size from sys.tables as t ' +
+    'join sys.partitions as p on p.object_id = t.object_id ' +
+    'join sys.allocation_units as u on u.container_id = p.hobt_id ' +
+    `where t.is_ms_shipped = 0 and t.name <> 'sysdiagrams'${clause} ` +
+    'group by t.name, t.schema_id order by [schema], t.name'
+  )
+}
 
-const sqlServerViewsQuery =
-  'select v.name as name, schema_name(v.schema_id) as [schema], m.definition as definition ' +
-  'from sys.views as v inner join sys.sql_modules as m on v.object_id = m.object_id ' +
-  'where v.is_ms_shipped = 0 order by [schema], v.name'
+function sqlServerViewsQuery(schema?: SchemaFilter): string {
+  const filter = schemaWhereClause(schema, 'schema_name(v.schema_id)', '')
+  const clause = filter ? ` and ${filter}` : ''
+  return (
+    'select v.name as name, schema_name(v.schema_id) as [schema], m.definition as definition ' +
+    'from sys.views as v inner join sys.sql_modules as m on v.object_id = m.object_id ' +
+    `where v.is_ms_shipped = 0${clause} order by [schema], v.name`
+  )
+}
+
+/** Every schema on this SQL Server connection (`Builder::getSchemas`). */
+const sqlServerSchemasQuery =
+  'select name, iif(schema_id = schema_id(), 1, 0) as [default] from sys.schemas ' +
+  "where name not in ('information_schema', 'sys') and name not like 'db[_]%' order by name"
 
 const sqlServerColumnsQuery =
   'select col.name as name, type.name as type_name, col.max_length as length, ' +
@@ -386,13 +478,27 @@ function processViews(rows: Row[]): ViewInfo[] {
   }))
 }
 
-/** The catalog queries and row processors for one non-SQLite dialect. */
+/**
+ * `name`/`default` are aliased identically by every non-SQLite `getSchemas()` query above; `path`
+ * is SQLite-only (see {@link sqliteSchemas}), so it is always `null` here.
+ */
+function processSchemas(rows: Row[]): SchemaInfo[] {
+  return rows.map((row) => ({ name: String(row['name']), path: null, default: Boolean(row['default']) }))
+}
+
+/**
+ * The catalog queries and row processors for one non-SQLite dialect. `tablesQuery`/`viewsQuery`
+ * are functions (rather than the fixed strings the columns/indexes/foreign-keys queries still
+ * are) because {@link SchemaInspector.getTables}/{@link SchemaInspector.getViews} can narrow them
+ * to an explicit `schema` — see {@link schemaWhereClause}.
+ */
 interface DialectIntrospection {
-  tablesQuery: string
-  viewsQuery: string
+  tablesQuery: (schema?: SchemaFilter) => string
+  viewsQuery: (schema?: SchemaFilter) => string
   columnsQuery: string
   indexesQuery: string
   foreignKeysQuery: string
+  schemasQuery: string
   processColumns: (rows: Row[]) => ColumnInfo[]
   processIndexes: (rows: Row[]) => IndexInfo[]
   processForeignKeys: (rows: Row[]) => ForeignKeyInfo[]
@@ -404,6 +510,7 @@ const mysqlIntrospection: DialectIntrospection = {
   columnsQuery: mysqlColumnsQuery,
   indexesQuery: mysqlIndexesQuery,
   foreignKeysQuery: mysqlForeignKeysQuery,
+  schemasQuery: mysqlSchemasQuery,
   processColumns: processMySqlColumns,
   processIndexes: processMySqlIndexes,
   processForeignKeys: processMySqlForeignKeys,
@@ -415,6 +522,7 @@ const postgresIntrospection: DialectIntrospection = {
   columnsQuery: postgresColumnsQuery,
   indexesQuery: postgresIndexesQuery,
   foreignKeysQuery: postgresForeignKeysQuery,
+  schemasQuery: postgresSchemasQuery,
   processColumns: processPostgresColumns,
   processIndexes: processPostgresIndexes,
   processForeignKeys: processPostgresForeignKeys,
@@ -426,6 +534,7 @@ const sqlServerIntrospection: DialectIntrospection = {
   columnsQuery: sqlServerColumnsQuery,
   indexesQuery: sqlServerIndexesQuery,
   foreignKeysQuery: sqlServerForeignKeysQuery,
+  schemasQuery: sqlServerSchemasQuery,
   processColumns: processSqlServerColumns,
   processIndexes: processSqlServerIndexes,
   processForeignKeys: processSqlServerForeignKeys,
@@ -451,24 +560,68 @@ function quotePragmaArgument(name: string): string {
   return `'${name.replaceAll("'", "''")}'`
 }
 
-async function sqliteTables(driver: Driver): Promise<TableInfo[]> {
-  const rows = await driver.select(
-    `select "name" from "sqlite_master" where "type" = 'table' and "name" not like 'sqlite\\_%' escape '\\' order by "name"`,
-    [],
-  )
-  return rows.map((row) => ({ name: String(row['name']), schema: null, size: null, comment: null }))
+/**
+ * SQLite has no server-wide catalog the way MySQL/Postgres/SQL Server do — a second "schema" here
+ * means another database file the caller has already `ATTACH`ed under an alias (real SQLite; this
+ * port does not manage attachments itself, only reads them back). A given alias qualifies the
+ * `sqlite_master` lookup as `"alias".sqlite_master`; omitting `schema` stays on `main` exactly as
+ * before this qualifier existed (`qualifier` is `''`, so the compiled query is byte-for-byte
+ * unchanged). An array is rejected — unlike the `in (...)` form MySQL/Postgres/SQL Server support,
+ * SQLite has no single query that unions several attached databases' catalogs together.
+ */
+function sqliteSchemaQualifier(schema: SchemaFilter | undefined): string {
+  if (schema === undefined) return ''
+  if (typeof schema !== 'string') {
+    throw new Error(
+      'SQLite can only be queried one attached schema at a time (via ATTACH DATABASE); pass a single alias string, not an array.',
+    )
+  }
+  return `"${schema.replaceAll('"', '""')}".`
 }
 
-async function sqliteViews(driver: Driver): Promise<ViewInfo[]> {
+async function sqliteTables(driver: Driver, schema?: SchemaFilter): Promise<TableInfo[]> {
+  const qualifier = sqliteSchemaQualifier(schema)
   const rows = await driver.select(
-    `select "name", "sql" from "sqlite_master" where "type" = 'view' order by "name"`,
+    `select "name" from ${qualifier}"sqlite_master" where "type" = 'table' and "name" not like 'sqlite\\_%' escape '\\' order by "name"`,
     [],
   )
   return rows.map((row) => ({
     name: String(row['name']),
-    schema: null,
+    schema: typeof schema === 'string' ? schema : null,
+    size: null,
+    comment: null,
+  }))
+}
+
+async function sqliteViews(driver: Driver, schema?: SchemaFilter): Promise<ViewInfo[]> {
+  const qualifier = sqliteSchemaQualifier(schema)
+  const rows = await driver.select(
+    `select "name", "sql" from ${qualifier}"sqlite_master" where "type" = 'view' order by "name"`,
+    [],
+  )
+  return rows.map((row) => ({
+    name: String(row['name']),
+    schema: typeof schema === 'string' ? schema : null,
     definition: toNullableString(row['sql']) ?? '',
   }))
+}
+
+/**
+ * The attached databases on this SQLite connection — `main`, `temp`, and anything the caller has
+ * `ATTACH`ed (the `getSchemas()` equivalent; SQLite has no `compileSchemas()` override to port
+ * from here since Laravel's own targets the newer `pragma_database_list` table-valued form — see
+ * the file-level comment on why this port uses the classic scalar `PRAGMA` instead).
+ */
+async function sqliteSchemas(driver: Driver): Promise<SchemaInfo[]> {
+  const rows = await driver.select('PRAGMA database_list', [])
+  return rows.map((row) => {
+    const file = row['file']
+    return {
+      name: String(row['name']),
+      path: typeof file === 'string' && file.length > 0 ? file : null,
+      default: String(row['name']) === 'main',
+    }
+  })
 }
 
 async function sqliteColumns(driver: Driver, table: string): Promise<ColumnInfo[]> {
@@ -560,18 +713,70 @@ async function sqliteForeignKeys(driver: Driver, table: string): Promise<Foreign
 export class SchemaInspector {
   constructor(private readonly driver: Driver) {}
 
-  /** The tables visible on this connection (the `Builder::getTables` equivalent). */
-  async getTables(): Promise<TableInfo[]> {
+  /**
+   * The tables visible on this connection, optionally narrowed to one or more schemas (the
+   * `Builder::getTables($schema)` equivalent). Omitting `schema` keeps each dialect's original
+   * "current schema/database" default, unchanged from before this parameter existed.
+   */
+  async getTables(schema?: SchemaFilter): Promise<TableInfo[]> {
     const dialect = this.dialectIntrospection()
-    if (dialect === null) return sqliteTables(this.driver)
-    return processTables(await this.driver.select(dialect.tablesQuery, []))
+    if (dialect === null) return sqliteTables(this.driver, schema)
+    return processTables(await this.driver.select(dialect.tablesQuery(schema), []))
   }
 
-  /** The views visible on this connection (the `Builder::getViews` equivalent). */
-  async getViews(): Promise<ViewInfo[]> {
+  /** The views visible on this connection, optionally narrowed to one or more schemas (the `Builder::getViews($schema)` equivalent). */
+  async getViews(schema?: SchemaFilter): Promise<ViewInfo[]> {
     const dialect = this.dialectIntrospection()
-    if (dialect === null) return sqliteViews(this.driver)
-    return processViews(await this.driver.select(dialect.viewsQuery, []))
+    if (dialect === null) return sqliteViews(this.driver, schema)
+    return processViews(await this.driver.select(dialect.viewsQuery(schema), []))
+  }
+
+  /**
+   * Every schema/catalog visible on this connection (the `Builder::getSchemas` equivalent) —
+   * real on MySQL/MariaDB (where it lists sibling databases), Postgres and SQL Server; on SQLite
+   * it lists the attached databases (see {@link sqliteSchemas}).
+   */
+  async getSchemas(): Promise<SchemaInfo[]> {
+    const dialect = this.dialectIntrospection()
+    if (dialect === null) return sqliteSchemas(this.driver)
+    return processSchemas(await this.driver.select(dialect.schemasQuery, []))
+  }
+
+  /**
+   * The connection's default schema (the `Builder::getCurrentSchemaName` equivalent) — real on
+   * Postgres (`current_schema()`, the first entry of {@link getCurrentSchemaListing}'s search
+   * path) and SQL Server (whichever {@link getSchemas} row reports `default: true`); `null` on
+   * MySQL/MariaDB/SQLite, matching Laravel's own un-overridden base `Builder` (MySQL/MariaDB
+   * conflate "schema" and "database" into the single active one already named by the connection,
+   * with no separate concept to report here; SQLite has no server-wide catalog at all).
+   */
+  async getCurrentSchemaName(): Promise<string | null> {
+    if (this.driver.dialect === 'pgsql') return (await this.getCurrentSchemaListing())?.[0] ?? null
+    if (this.driver.dialect === 'sqlsrv') {
+      return (await this.getSchemas()).find((schema) => schema.default)?.name ?? null
+    }
+    return null
+  }
+
+  /**
+   * The connection's schema search order (the `Builder::getCurrentSchemaListing` equivalent) —
+   * only Postgres has one (`search_path`); every other dialect resolves to at most a single
+   * current schema/database (see {@link getCurrentSchemaName}), so this is `null` there, matching
+   * Laravel's own base `Builder` (only `PostgresBuilder` overrides it). `$user` in `search_path`
+   * is resolved with a second `current_user` query rather than left as the literal string, since
+   * this port has no connection config to read a configured username from the way Laravel's
+   * `PostgresBuilder` does.
+   */
+  async getCurrentSchemaListing(): Promise<string[] | null> {
+    if (this.driver.dialect !== 'pgsql') return null
+    const rows = await this.driver.select('show search_path', [])
+    const names = String(rows[0]?.['search_path'] ?? '')
+      .split(',')
+      .map((part) => part.trim().replace(/^"(.*)"$/, '$1'))
+    if (!names.includes('$user')) return names
+    const userRows = await this.driver.select('select current_user as name', [])
+    const username = String(userRows[0]?.['name'] ?? '')
+    return names.map((name) => (name === '$user' ? username : name))
   }
 
   /** The columns on `table` (the `Builder::getColumns` equivalent). */
@@ -643,5 +848,41 @@ export class SchemaInspector {
   private dialectIntrospection(): DialectIntrospection | null {
     if (this.driver.dialect === 'sqlite') return null
     return introspections[this.driver.dialect] ?? null
+  }
+
+  // --- The remaining `Builder` read-back helpers ---------------------------------
+  // These all reuse getViews()/getColumns()/getIndexes() above rather than issuing their own
+  // catalog queries — the point of normalising those three in the first place.
+
+  /** Whether `view` exists, case-insensitively (the `Builder::hasView` equivalent). */
+  async hasView(view: string): Promise<boolean> {
+    const needle = view.toLowerCase()
+    return (await this.getViews()).some((value) => value.name.toLowerCase() === needle)
+  }
+
+  /** The column names on `table`, in declaration order (the `Builder::getColumnListing` equivalent). */
+  async getColumnListing(table: string): Promise<string[]> {
+    return (await this.getColumns(table)).map((column) => column.name)
+  }
+
+  /**
+   * The dialect's native type text for `column` on `table` (the `Builder::getColumnType`
+   * equivalent, `$fullDefinition = true` form — this port's {@link ColumnInfo.type} only ever
+   * carries the full native type text, so there is no separate short "type name" to return).
+   *
+   * @throws if `table` has no column named `column` (case-insensitive), matching Laravel.
+   */
+  async getColumnType(table: string, column: string): Promise<string> {
+    const needle = column.toLowerCase()
+    const found = (await this.getColumns(table)).find((c) => c.name.toLowerCase() === needle)
+    if (!found) {
+      throw new Error(`There is no column with name '${column}' on table '${table}'.`)
+    }
+    return found.type
+  }
+
+  /** The index names on `table`, including its primary key (the `Builder::getIndexListing` equivalent). */
+  async getIndexListing(table: string): Promise<string[]> {
+    return (await this.getIndexes(table)).map((index) => index.name)
   }
 }

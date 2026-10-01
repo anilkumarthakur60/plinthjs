@@ -119,9 +119,7 @@ describe('Blueprint.rawIndex()', () => {
     blueprint.string('email')
     blueprint.rawIndex('lower(email)', 'users_lower_email_index')
     const statements = grammar.compileIndexes('users', blueprint)
-    expect(statements).toEqual([
-      'CREATE INDEX "users_lower_email_index" ON "users" (lower(email))',
-    ])
+    expect(statements).toEqual(['CREATE INDEX "users_lower_email_index" ON "users" (lower(email))'])
   })
 
   it('still wraps the table/index name normally on MySQL — only the expression itself is raw', () => {
@@ -130,9 +128,7 @@ describe('Blueprint.rawIndex()', () => {
     blueprint.string('email')
     blueprint.rawIndex('LOWER(email)', 'users_lower_email_index')
     const statements = grammar.compileIndexes('users', blueprint)
-    expect(statements).toEqual([
-      'CREATE INDEX `users_lower_email_index` ON `users` (LOWER(email))',
-    ])
+    expect(statements).toEqual(['CREATE INDEX `users_lower_email_index` ON `users` (LOWER(email))'])
   })
 })
 

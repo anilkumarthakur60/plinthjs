@@ -149,11 +149,7 @@ export class Migrator {
       }
     }
 
-    if (options.pretend) {
-      await this.connection.pretend(execute)
-    } else {
-      await execute()
-    }
+    await (options.pretend ? this.connection.pretend(execute) : execute())
     return ran
   }
 
@@ -224,11 +220,7 @@ export class Migrator {
       }
     }
 
-    if (options.pretend) {
-      await this.connection.pretend(execute)
-    } else {
-      await execute()
-    }
+    await (options.pretend ? this.connection.pretend(execute) : execute())
     return rolledBack
   }
 
@@ -260,11 +252,7 @@ export class Migrator {
       }
     }
 
-    if (options.pretend) {
-      await this.connection.pretend(execute)
-    } else {
-      await execute()
-    }
+    await (options.pretend ? this.connection.pretend(execute) : execute())
     return rolledBack
   }
 
@@ -274,11 +262,9 @@ export class Migrator {
    */
   async refresh(migrations: MigrationEntry[], options: RefreshOptions = {}): Promise<string[]> {
     const { step = 0, pretend = false } = options
-    if (step > 0) {
-      await this.rollback(migrations, { step, pretend })
-    } else {
-      await this.reset(migrations, { pretend })
-    }
+    await (step > 0
+      ? this.rollback(migrations, { step, pretend })
+      : this.reset(migrations, { pretend }))
     return this.run(migrations, { pretend })
   }
 
@@ -304,11 +290,7 @@ export class Migrator {
 
     if (tables.length > 0) {
       const drop = (): Promise<void> => schema.dropAllTables(tables)
-      if (pretend) {
-        await this.connection.pretend(drop)
-      } else {
-        await drop()
-      }
+      await (pretend ? this.connection.pretend(drop) : drop())
     }
 
     return this.run(migrations, { pretend })
@@ -337,7 +319,8 @@ export async function loadMigrations(directory: string): Promise<MigrationEntry[
     throw error
   }
 
-  const files = filenames.filter((file) => file.endsWith('.ts') || file.endsWith('.js')).sort()
+  const files = filenames.filter((file) => file.endsWith('.ts') || file.endsWith('.js'))
+  files.sort()
   const entries: MigrationEntry[] = []
   for (const file of files) {
     const name = file.replace(/\.(?:ts|js)$/, '')
@@ -345,11 +328,11 @@ export async function loadMigrations(directory: string): Promise<MigrationEntry[
     const imported = (await import(moduleUrl)) as { default?: unknown }
     const MigrationClass = imported.default
     if (typeof MigrationClass !== 'function') {
-      throw new Error(`Migration file "${file}" must have a default export.`)
+      throw new TypeError(`Migration file "${file}" must have a default export.`)
     }
     const migration = new (MigrationClass as new () => Migration)()
     if (!(migration instanceof Migration)) {
-      throw new Error(`Migration file "${file}"'s default export must extend Migration.`)
+      throw new TypeError(`Migration file "${file}"'s default export must extend Migration.`)
     }
     entries.push({ name, migration })
   }

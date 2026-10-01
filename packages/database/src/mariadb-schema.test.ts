@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { Connection } from './connection'
 import { Blueprint, MariaDbSchemaGrammar, MySqlSchemaGrammar, Schema } from './schema'
 
-import type { Binding, Driver, Row, StatementResult } from './driver'
+import type { Driver, Row, StatementResult } from './driver'
 
 /** A {@link Driver} that records the last compiled SQL instead of touching a database. */
 class RecordingDriver implements Driver {

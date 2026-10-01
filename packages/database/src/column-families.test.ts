@@ -291,7 +291,7 @@ describe('The Tz forms on the other three dialects — real distinct types, matc
     expect(sql).toContain('[aware] DATETIMEOFFSET NOT NULL')
   })
 
-  it('SQLite ignores tz-awareness entirely, matching Laravel\'s SQLiteGrammar', () => {
+  it("SQLite ignores tz-awareness entirely, matching Laravel's SQLiteGrammar", () => {
     const sqlite = new SqliteSchemaGrammar()
     const b = new Blueprint('t')
     b.timestamp('plain')
@@ -310,9 +310,7 @@ describe('Morphs variants', () => {
     numeric.numericMorphs('taggable')
     const plain = new Blueprint('taggables')
     plain.morphs('taggable')
-    expect(mysql.compileCreate('taggables', numeric)).toBe(
-      mysql.compileCreate('taggables', plain),
-    )
+    expect(mysql.compileCreate('taggables', numeric)).toBe(mysql.compileCreate('taggables', plain))
 
     const nullableNumeric = new Blueprint('taggables')
     nullableNumeric.nullableNumericMorphs('taggable')
@@ -340,7 +338,7 @@ describe('Morphs variants', () => {
   })
 
   it('the third `after` param positions {name}_type after the given column and {name}_id right after {name}_type — on all eight morphs methods', () => {
-    const variants: Array<(b: Blueprint) => void> = [
+    const variants: ((b: Blueprint) => void)[] = [
       (b) => b.morphs('taggable', undefined, 'title'),
       (b) => b.nullableMorphs('taggable', undefined, 'title'),
       (b) => b.numericMorphs('taggable', undefined, 'title'),

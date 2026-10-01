@@ -133,9 +133,9 @@ describe('compileCommands — exact SQL per dialect for the new composite drops'
 
   it('SQLite: dropFullText/dropSpatialIndex both throw — neither index kind can exist there', () => {
     const grammar = new SqliteSchemaGrammar()
-    expect(() =>
-      grammar.compileCommand('articles', { type: 'dropFullText', name: 'x' }),
-    ).toThrow(/FULLTEXT/)
+    expect(() => grammar.compileCommand('articles', { type: 'dropFullText', name: 'x' })).toThrow(
+      /FULLTEXT/,
+    )
     expect(() =>
       grammar.compileCommand('articles', { type: 'dropSpatialIndex', name: 'x' }),
     ).toThrow(/SPATIAL/)
@@ -143,9 +143,9 @@ describe('compileCommands — exact SQL per dialect for the new composite drops'
 
   it('the base SchemaGrammar throws the same way (the SqliteSchemaGrammar delegates to it)', () => {
     const grammar = new SchemaGrammar()
-    expect(() =>
-      grammar.compileCommand('articles', { type: 'dropFullText', name: 'x' }),
-    ).toThrow(/FULLTEXT/)
+    expect(() => grammar.compileCommand('articles', { type: 'dropFullText', name: 'x' })).toThrow(
+      /FULLTEXT/,
+    )
     expect(() =>
       grammar.compileCommand('articles', { type: 'dropSpatialIndex', name: 'x' }),
     ).toThrow(/SPATIAL/)
@@ -174,9 +174,9 @@ describe('compileCommands — exact SQL per dialect for the new composite drops'
 
   it('MySQL: dropFullText/dropSpatialIndex both compile to ALTER TABLE ... DROP INDEX', () => {
     const grammar = new MySqlSchemaGrammar()
-    expect(grammar.compileCommand('articles', { type: 'dropFullText', name: 'articles_x' })).toEqual([
-      'ALTER TABLE `articles` DROP INDEX `articles_x`',
-    ])
+    expect(
+      grammar.compileCommand('articles', { type: 'dropFullText', name: 'articles_x' }),
+    ).toEqual(['ALTER TABLE `articles` DROP INDEX `articles_x`'])
     expect(
       grammar.compileCommand('articles', { type: 'dropSpatialIndex', name: 'articles_y' }),
     ).toEqual(['ALTER TABLE `articles` DROP INDEX `articles_y`'])
@@ -194,9 +194,9 @@ describe('compileCommands — exact SQL per dialect for the new composite drops'
 
   it('Postgres: dropFullText/dropSpatialIndex both compile to a plain DROP INDEX', () => {
     const grammar = new PostgresSchemaGrammar()
-    expect(grammar.compileCommand('articles', { type: 'dropFullText', name: 'articles_x' })).toEqual(
-      ['DROP INDEX "articles_x"'],
-    )
+    expect(
+      grammar.compileCommand('articles', { type: 'dropFullText', name: 'articles_x' }),
+    ).toEqual(['DROP INDEX "articles_x"'])
     expect(
       grammar.compileCommand('articles', { type: 'dropSpatialIndex', name: 'articles_y' }),
     ).toEqual(['DROP INDEX "articles_y"'])
@@ -323,9 +323,7 @@ describe('Schema builder-level helpers — round trip against node:sqlite', () =
       'taggable_type',
       'taggable_id',
     ])
-    expect(await schema.getIndexListing('posts')).toContain(
-      'posts_taggable_type_taggable_id_index',
-    )
+    expect(await schema.getIndexListing('posts')).toContain('posts_taggable_type_taggable_id_index')
 
     await schema.table('posts', (t) => {
       t.dropTimestamps()
@@ -417,7 +415,9 @@ describe('Schema conditional guards — round trip against node:sqlite', () => {
 
     // 'name' exists: whenTableHasColumn runs, whenTableDoesntHaveColumn does not.
     await schema.whenTableHasColumn('users', 'name', (t) => t.string('nickname').nullable())
-    await schema.whenTableDoesntHaveColumn('users', 'name', (t) => t.string('should_not_add').nullable())
+    await schema.whenTableDoesntHaveColumn('users', 'name', (t) =>
+      t.string('should_not_add').nullable(),
+    )
     expect(await schema.getColumnListing('users')).toEqual(['id', 'name', 'nickname'])
 
     // Re-running the same migration step is safe: 'nickname' now exists, so a second

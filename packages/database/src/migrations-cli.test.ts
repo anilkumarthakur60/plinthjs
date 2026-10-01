@@ -28,9 +28,9 @@ import { Schema } from './schema'
 
 import { sqliteConnection } from '.'
 
-import type { CommandClass } from '@mason/console'
 import type { Connection } from './connection'
 import type { MigrationEntry } from './migrations'
+import type { CommandClass } from '@mason/console'
 
 class CreateUsers extends Migration {
   async up(schema: Schema): Promise<void> {
@@ -345,20 +345,20 @@ describe('make:migration — table guessing', () => {
   })
 })
 
-describe('make:migration — file generation', () => {
-  /** Bind a fresh command over `argv`, wired to an in-memory filesystem and a fixed clock. */
-  function makeCommand(
-    argv: string[],
-    clock: Date,
-  ): { command: MakeMigrationCommand; files: InMemoryFilesystem } {
-    const parsed = parseInput(argv, parseSignature(MakeMigrationCommand.signature))
-    const files = new InMemoryFilesystem()
-    const command = new MakeMigrationCommand()
-    command.bind(parsed, new BufferedOutput())
-    command.usingFilesystem(files).usingClock(() => clock)
-    return { command, files }
-  }
+/** Bind a fresh command over `argv`, wired to an in-memory filesystem and a fixed clock. */
+function makeCommand(
+  argv: string[],
+  clock: Date,
+): { command: MakeMigrationCommand; files: InMemoryFilesystem } {
+  const parsed = parseInput(argv, parseSignature(MakeMigrationCommand.signature))
+  const files = new InMemoryFilesystem()
+  const command = new MakeMigrationCommand()
+  command.bind(parsed, new BufferedOutput())
+  command.usingFilesystem(files).usingClock(() => clock)
+  return { command, files }
+}
 
+describe('make:migration — file generation', () => {
   it('create_<table>_table writes a timestamped file from the create stub', () => {
     const { command, files } = makeCommand(['create_widgets_table'], new Date(2024, 0, 5, 9, 3, 7))
     expect(command.handle()).toBe(0)
@@ -445,6 +445,18 @@ describe('command signatures', () => {
   })
 })
 
+function bind<T extends Command>(
+  commandClass: (new () => T) & CommandClass,
+  argv: string[],
+  input = new Input(),
+): { command: T; output: BufferedOutput } {
+  const parsed = parseInput(argv, parseSignature(commandClass.signature))
+  const output = new BufferedOutput()
+  const command = new commandClass()
+  command.bind(parsed, output, input)
+  return { command, output }
+}
+
 describe('destructive commands refuse without confirmation', () => {
   const originalNodeEnv = process.env['NODE_ENV']
 
@@ -452,18 +464,6 @@ describe('destructive commands refuse without confirmation', () => {
     if (originalNodeEnv === undefined) delete process.env['NODE_ENV']
     else process.env['NODE_ENV'] = originalNodeEnv
   })
-
-  function bind<T extends Command>(
-    commandClass: (new () => T) & CommandClass,
-    argv: string[],
-    input = new Input(),
-  ): { command: T; output: BufferedOutput } {
-    const parsed = parseInput(argv, parseSignature(commandClass.signature))
-    const output = new BufferedOutput()
-    const command = new commandClass()
-    command.bind(parsed, output, input)
-    return { command, output }
-  }
 
   it('migrate:fresh cancels on a declined confirmation and never touches the migrator', async () => {
     const { command, output } = bind(MigrateFreshCommand, [])

@@ -59,11 +59,13 @@ describe('geometry() / geography() — spatial column types', () => {
     expect(mysql.compileCreate('t', geography)).toContain('`shape` polygon srid 4326 NOT NULL')
   })
 
-  it('MariaDB spells the SRID option ref_system_id=, not MySQL\'s srid', () => {
+  it("MariaDB spells the SRID option ref_system_id=, not MySQL's srid", () => {
     const mariadb = new MariaDbSchemaGrammar()
     const blueprint = new Blueprint('t')
     blueprint.geometry('shape', 'point', 4326)
-    expect(mariadb.compileCreate('t', blueprint)).toContain('`shape` point ref_system_id=4326 NOT NULL')
+    expect(mariadb.compileCreate('t', blueprint)).toContain(
+      '`shape` point ref_system_id=4326 NOT NULL',
+    )
   })
 
   it('Postgres/PostGIS: bare geometry, geometry(subtype), geometry(subtype,srid), and geography', () => {
@@ -88,7 +90,9 @@ describe('geometry() / geography() — spatial column types', () => {
     // geography()'s default SRID is 4326 (WGS 84), unlike geometry()'s 0 ("unspecified").
     const geographyWithSubtype = new Blueprint('t')
     geographyWithSubtype.geography('shape', 'point')
-    expect(pg.compileCreate('t', geographyWithSubtype)).toContain('"shape" geography(point,4326) NOT NULL')
+    expect(pg.compileCreate('t', geographyWithSubtype)).toContain(
+      '"shape" geography(point,4326) NOT NULL',
+    )
   })
 
   it('SQLite: a bare "geometry" keyword regardless of subtype/SRID (no spatial type system)', () => {
@@ -111,6 +115,18 @@ describe('geometry() / geography() — spatial column types', () => {
   })
 })
 
+function vectorBlueprint(): Blueprint {
+  const blueprint = new Blueprint('t')
+  blueprint.vector('embedding')
+  return blueprint
+}
+
+function tsvectorBlueprint(): Blueprint {
+  const blueprint = new Blueprint('t')
+  blueprint.tsvector('body')
+  return blueprint
+}
+
 describe('vector() / tsvector() — pgvector embeddings and Postgres full-text', () => {
   it('Postgres: a bare vector, a fixed dimension, and tsvector', () => {
     const pg = new PostgresSchemaGrammar()
@@ -129,21 +145,12 @@ describe('vector() / tsvector() — pgvector embeddings and Postgres full-text',
   })
 
   it('MySQL/MariaDB, SQL Server, and SQLite have no vector or tsvector type and throw a clear error', () => {
-    const vectorBlueprint = (): Blueprint => {
-      const blueprint = new Blueprint('t')
-      blueprint.vector('embedding')
-      return blueprint
-    }
-    const tsvectorBlueprint = (): Blueprint => {
-      const blueprint = new Blueprint('t')
-      blueprint.tsvector('body')
-      return blueprint
-    }
-
     expect(() => new MySqlSchemaGrammar().compileCreate('t', vectorBlueprint())).toThrow(
       /no native vector type/,
     )
-    expect(() => new MySqlSchemaGrammar().compileCreate('t', tsvectorBlueprint())).toThrow(/tsvector type/)
+    expect(() => new MySqlSchemaGrammar().compileCreate('t', tsvectorBlueprint())).toThrow(
+      /tsvector type/,
+    )
     expect(() => new MariaDbSchemaGrammar().compileCreate('t', vectorBlueprint())).toThrow(
       /no native vector type/,
     )
@@ -155,6 +162,13 @@ describe('vector() / tsvector() — pgvector embeddings and Postgres full-text',
     )
   })
 })
+
+function vectorIndexBlueprint(): Blueprint {
+  const blueprint = new Blueprint('t')
+  blueprint.string('embedding')
+  blueprint.vectorIndex('embedding')
+  return blueprint
+}
 
 describe('vectorIndex() — HNSW approximate-nearest-neighbour index', () => {
   it('Postgres compiles CREATE INDEX ... USING hnsw (col vector_cosine_ops)', () => {
@@ -178,15 +192,15 @@ describe('vectorIndex() — HNSW approximate-nearest-neighbour index', () => {
   })
 
   it('MySQL/MariaDB, SQL Server, and SQLite have no pgvector-style vector index and throw', () => {
-    const build = (): Blueprint => {
-      const blueprint = new Blueprint('t')
-      blueprint.string('embedding')
-      blueprint.vectorIndex('embedding')
-      return blueprint
-    }
-    expect(() => new MySqlSchemaGrammar().compileIndexes('t', build())).toThrow(/pgvector/)
-    expect(() => new SqlServerSchemaGrammar().compileIndexes('t', build())).toThrow(/pgvector/)
-    expect(() => new SqliteSchemaGrammar().compileIndexes('t', build())).toThrow(/pgvector/)
+    expect(() => new MySqlSchemaGrammar().compileIndexes('t', vectorIndexBlueprint())).toThrow(
+      /pgvector/,
+    )
+    expect(() => new SqlServerSchemaGrammar().compileIndexes('t', vectorIndexBlueprint())).toThrow(
+      /pgvector/,
+    )
+    expect(() => new SqliteSchemaGrammar().compileIndexes('t', vectorIndexBlueprint())).toThrow(
+      /pgvector/,
+    )
   })
 })
 
@@ -206,7 +220,9 @@ describe('index modifiers — algorithm, online, language, nullsNotDistinct, def
     const blueprint = new Blueprint('t')
     blueprint.string('email')
     blueprint.index('email')
-    expect(mysql.compileIndexes('t', blueprint)).toEqual(['CREATE INDEX `t_email_index` ON `t` (`email`)'])
+    expect(mysql.compileIndexes('t', blueprint)).toEqual([
+      'CREATE INDEX `t_email_index` ON `t` (`email`)',
+    ])
   })
 
   it('Postgres: online() compiles CONCURRENTLY, algorithm compiles a USING clause', () => {
@@ -254,7 +270,9 @@ describe('index modifiers — algorithm, online, language, nullsNotDistinct, def
     const blueprint = new Blueprint('t')
     blueprint.string('slug')
     blueprint.unique('slug')
-    expect(pg.compileIndexes('t', blueprint)).toEqual(['CREATE UNIQUE INDEX "t_slug_unique" ON "t" ("slug")'])
+    expect(pg.compileIndexes('t', blueprint)).toEqual([
+      'CREATE UNIQUE INDEX "t_slug_unique" ON "t" ("slug")',
+    ])
   })
 })
 
@@ -263,7 +281,9 @@ describe('column DDL modifiers — invisible, lock, instant, persisted', () => {
     const mysql = new MySqlSchemaGrammar()
     const blueprint = new Blueprint('t')
     blueprint.string('secret').invisible()
-    expect(mysql.compileCreate('t', blueprint)).toContain('`secret` VARCHAR(255) NOT NULL INVISIBLE')
+    expect(mysql.compileCreate('t', blueprint)).toContain(
+      '`secret` VARCHAR(255) NOT NULL INVISIBLE',
+    )
   })
 
   it('MySQL: instant()/lock() append ALGORITHM=INSTANT/LOCK=<mode> to an ADD COLUMN', () => {
@@ -281,7 +301,9 @@ describe('column DDL modifiers — invisible, lock, instant, persisted', () => {
     const mysql = new MySqlSchemaGrammar()
     const blueprint = new Blueprint('t')
     blueprint.string('note')
-    expect(mysql.compileAdd('t', blueprint)).toBe('ALTER TABLE `t` ADD COLUMN `note` VARCHAR(255) NOT NULL')
+    expect(mysql.compileAdd('t', blueprint)).toBe(
+      'ALTER TABLE `t` ADD COLUMN `note` VARCHAR(255) NOT NULL',
+    )
   })
 
   it('MySQL: change() also honours instant()/lock()', () => {
@@ -356,7 +378,9 @@ describe('Postgres identity columns — generatedAs(), always(), startingValue()
     const pg = new PostgresSchemaGrammar()
     const blueprint = new Blueprint('t')
     blueprint.bigInteger('id').generatedAs().always()
-    expect(pg.compileCreate('t', blueprint)).toContain('"id" BIGINT NOT NULL GENERATED ALWAYS AS IDENTITY')
+    expect(pg.compileCreate('t', blueprint)).toContain(
+      '"id" BIGINT NOT NULL GENERATED ALWAYS AS IDENTITY',
+    )
   })
 
   it('a sequence-option string compiles inside the IDENTITY clause', () => {
@@ -405,10 +429,12 @@ describe('Postgres identity columns — generatedAs(), always(), startingValue()
   it('SQLite/SQL Server have no compileAutoIncrementStartingValues override — always []', () => {
     const blueprint = new Blueprint('accounts')
     blueprint.id().startingValue(1000)
-    expect(new SqliteSchemaGrammar().compileAutoIncrementStartingValues('accounts', blueprint)).toEqual([])
-    expect(new SqlServerSchemaGrammar().compileAutoIncrementStartingValues('accounts', blueprint)).toEqual(
-      [],
-    )
+    expect(
+      new SqliteSchemaGrammar().compileAutoIncrementStartingValues('accounts', blueprint),
+    ).toEqual([])
+    expect(
+      new SqlServerSchemaGrammar().compileAutoIncrementStartingValues('accounts', blueprint),
+    ).toEqual([])
   })
 
   it('Schema.create() runs the seed statement right after the table and its indexes', async () => {

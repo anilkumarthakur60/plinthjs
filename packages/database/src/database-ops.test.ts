@@ -135,7 +135,11 @@ describe('Schema.getCurrentSchemaName / getCurrentSchemaListing', () => {
     expect(await listingSchema.getCurrentSchemaListing()).toEqual(['ada', 'public', 'reporting'])
     expect(listingDriver.selects[1]?.sql).toBe('select current_user as name')
 
-    const nameDriver = new FakeDriver('pgsql', [{ search_path: '"$user", public' }], [{ name: 'ada' }])
+    const nameDriver = new FakeDriver(
+      'pgsql',
+      [{ search_path: '"$user", public' }],
+      [{ name: 'ada' }],
+    )
     const nameSchema = new Schema(new Connection(nameDriver))
     expect(await nameSchema.getCurrentSchemaName()).toBe('ada')
   })
@@ -176,7 +180,10 @@ describe('Schema.parseSchemaAndTable', () => {
 
   it('an explicit schema in the reference wins over withDefaultSchema', async () => {
     const schema = new Schema(new Connection(new FakeDriver('pgsql')))
-    expect(await schema.parseSchemaAndTable('reporting.events', 'other')).toEqual(['reporting', 'events'])
+    expect(await schema.parseSchemaAndTable('reporting.events', 'other')).toEqual([
+      'reporting',
+      'events',
+    ])
   })
 
   it('withDefaultSchema: true resolves the live current schema', async () => {

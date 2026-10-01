@@ -683,7 +683,6 @@ function compileCreateStatements(
  * that is its new one.
  */
 function compileTableStatements(
-  // eslint-disable-next-line prefer-const -- reassigned when the blueprint renames the table
   table: string,
   blueprint: Blueprint,
   grammar: SchemaGrammar,
@@ -713,9 +712,11 @@ function compileTableStatements(
   for (const primary of blueprint.primaryKeys()) {
     statements.push(grammar.compileAddPrimaryKey(table, primary))
   }
-  statements.push(...grammar.compileIndexes(table, blueprint))
-  statements.push(...grammar.compileCommands(table, blueprint))
-  statements.push(...grammar.compileAutoIncrementStartingValues(table, blueprint))
+  statements.push(
+    ...grammar.compileIndexes(table, blueprint),
+    ...grammar.compileCommands(table, blueprint),
+    ...grammar.compileAutoIncrementStartingValues(table, blueprint),
+  )
   return statements
 }
 
@@ -1694,7 +1695,9 @@ export class SchemaGrammar {
         `SQLite requires a real column type for a generated column (attempted "computed" on "${column.name}"); use storedAs()/virtualAs() on a normal column type instead — computed() with no declared type is SQL Server only.`,
       )
     }
-    const parts = [`${this.wrap(column.name)} ${column.rawDefinition ?? this.typeAffinity(column.type)}`]
+    const parts = [
+      `${this.wrap(column.name)} ${column.rawDefinition ?? this.typeAffinity(column.type)}`,
+    ]
 
     if (column.isPrimary) {
       parts.push('PRIMARY KEY')
@@ -1809,7 +1812,7 @@ export class SchemaGrammar {
    * (`DBCC CHECKIDENT`) is deliberately not ported (see the package notes) — so the base default
    * is "nothing to run".
    */
-  compileAutoIncrementStartingValues(table: string, blueprint: Blueprint): string[] {
+  compileAutoIncrementStartingValues(_table: string, _blueprint: Blueprint): string[] {
     return []
   }
 
@@ -1939,7 +1942,9 @@ export class SchemaGrammar {
         throw new Error('SQLite does not support SPATIAL indexes; use MySQL for spatialIndex().')
       }
       case 'vectorIndex': {
-        throw new Error('SQLite does not support vector indexes; use Postgres with pgvector for vectorIndex().')
+        throw new Error(
+          'SQLite does not support vector indexes; use Postgres with pgvector for vectorIndex().',
+        )
       }
       case 'primary': {
         // Never reached: `Blueprint.collectIndexes()` excludes `'primary'` entries — a table-level
@@ -2024,11 +2029,11 @@ export class MySqlSchemaGrammar extends SchemaGrammar {
         type = 'BIGINT'
         break
       }
-      case 'integer':
       // `increments()` is Laravel's 4-byte auto-increment — INT, not BIGINT (that's
       // `bigIncrements()`/`id()` above). The two used to share one internal type, mapped to
       // BIGINT, so `increments('code')` silently gave an 8-byte column where a 4-byte one was
       // asked for.
+      case 'integer':
       case 'increments': {
         type = 'INT'
         break
@@ -2098,17 +2103,17 @@ export class MySqlSchemaGrammar extends SchemaGrammar {
       // (see dateTimeTz()), which broke Postgres for the exact same pair.
       case 'dateTime':
       case 'dateTimeTz': {
-        type = precision !== undefined ? `DATETIME(${String(precision)})` : 'DATETIME'
+        type = precision === undefined ? 'DATETIME' : `DATETIME(${String(precision)})`
         break
       }
       case 'timestamp':
       case 'timestampTz': {
-        type = precision !== undefined ? `TIMESTAMP(${String(precision)})` : 'TIMESTAMP'
+        type = precision === undefined ? 'TIMESTAMP' : `TIMESTAMP(${String(precision)})`
         break
       }
       case 'time':
       case 'timeTz': {
-        type = precision !== undefined ? `TIME(${String(precision)})` : 'TIME'
+        type = precision === undefined ? 'TIME' : `TIME(${String(precision)})`
         break
       }
       case 'year': {
@@ -2129,7 +2134,7 @@ export class MySqlSchemaGrammar extends SchemaGrammar {
       case 'float': {
         // MySQL's FLOAT(p) takes a bit-precision (unlike DECIMAL's total/places), and only applies
         // when one is explicitly requested; otherwise this port's existing DOUBLE mapping stands.
-        type = precision !== undefined ? `FLOAT(${String(precision)})` : 'DOUBLE'
+        type = precision === undefined ? 'DOUBLE' : `FLOAT(${String(precision)})`
         break
       }
       case 'double': {
@@ -2164,7 +2169,9 @@ export class MySqlSchemaGrammar extends SchemaGrammar {
         // no separate geography type here (`geography()` compiles identically to `geometry()`).
         const subtypeRaw = column.parameters.subtype?.toLowerCase()
         const subtype =
-          subtypeRaw !== undefined && MYSQL_GEOMETRY_SUBTYPES.has(subtypeRaw) ? subtypeRaw : undefined
+          subtypeRaw !== undefined && MYSQL_GEOMETRY_SUBTYPES.has(subtypeRaw)
+            ? subtypeRaw
+            : undefined
         type = (subtype ?? 'geometry') + this.geometrySridSuffix(column.parameters.srid)
         break
       }
@@ -2174,7 +2181,9 @@ export class MySqlSchemaGrammar extends SchemaGrammar {
         )
       }
       case 'tsvector': {
-        throw new Error('MySQL/MariaDB have no tsvector type; that is Postgres full-text search only.')
+        throw new Error(
+          'MySQL/MariaDB have no tsvector type; that is Postgres full-text search only.',
+        )
       }
     }
     if (column.isUnsigned && this.isNumericType(column.type)) type += ' UNSIGNED'
@@ -2286,7 +2295,9 @@ export class MySqlSchemaGrammar extends SchemaGrammar {
    */
   override compileIndex(table: string, index: IndexDefinition): string {
     if (index.type === 'vectorIndex') {
-      throw new Error('MySQL/MariaDB have no pgvector-style vector index; use Postgres for vectorIndex().')
+      throw new Error(
+        'MySQL/MariaDB have no pgvector-style vector index; use Postgres for vectorIndex().',
+      )
     }
     if (index.type === 'primary') {
       throw new Error('Internal error: a primary-key IndexDefinition reached compileIndex().')
@@ -2307,10 +2318,10 @@ export class MySqlSchemaGrammar extends SchemaGrammar {
   /** MySQL's structural commands — indexes/keys are dropped through `ALTER TABLE`. */
   override compileCommand(table: string, command: SchemaCommand): string[] {
     switch (command.type) {
-      case 'dropIndex':
-      case 'dropUnique':
       // MySQL drops FULLTEXT/SPATIAL indexes the same way as any other index — `ALTER TABLE …
       // DROP INDEX`; there is no separate `DROP FULLTEXT`/`DROP SPATIAL` form.
+      case 'dropIndex':
+      case 'dropUnique':
       case 'dropFullText':
       case 'dropSpatialIndex': {
         return [`ALTER TABLE ${this.wrap(table)} DROP INDEX ${this.wrap(command.name)}`]
@@ -2394,7 +2405,9 @@ export class MySqlSchemaGrammar extends SchemaGrammar {
   override compileAutoIncrementStartingValues(table: string, blueprint: Blueprint): string[] {
     return blueprint.columns.flatMap((column) => {
       if (!column.isAutoIncrement || column.startingValueNumber === undefined) return []
-      return [`ALTER TABLE ${this.wrap(table)} AUTO_INCREMENT = ${String(column.startingValueNumber)}`]
+      return [
+        `ALTER TABLE ${this.wrap(table)} AUTO_INCREMENT = ${String(column.startingValueNumber)}`,
+      ]
     })
   }
 }
@@ -2481,7 +2494,7 @@ export class PostgresSchemaGrammar extends SchemaGrammar {
       }
       case 'dateTime':
       case 'timestamp': {
-        return precision !== undefined ? `TIMESTAMP(${String(precision)})` : 'TIMESTAMP'
+        return precision === undefined ? 'TIMESTAMP' : `TIMESTAMP(${String(precision)})`
       }
       // The bug this port shipped with: `dateTimeTz()`/`timestampTz()` used to call straight into
       // `dateTime()`/`timestamp()` at the Blueprint level, so this grammar never saw a type that
@@ -2492,17 +2505,17 @@ export class PostgresSchemaGrammar extends SchemaGrammar {
       // `WITH TIME ZONE` form.
       case 'dateTimeTz':
       case 'timestampTz': {
-        return precision !== undefined
-          ? `TIMESTAMP(${String(precision)}) WITH TIME ZONE`
-          : 'TIMESTAMP WITH TIME ZONE'
+        return precision === undefined
+          ? 'TIMESTAMP WITH TIME ZONE'
+          : `TIMESTAMP(${String(precision)}) WITH TIME ZONE`
       }
       case 'time': {
-        return precision !== undefined ? `TIME(${String(precision)})` : 'TIME'
+        return precision === undefined ? 'TIME' : `TIME(${String(precision)})`
       }
       case 'timeTz': {
-        return precision !== undefined
-          ? `TIME(${String(precision)}) WITH TIME ZONE`
-          : 'TIME WITH TIME ZONE'
+        return precision === undefined
+          ? 'TIME WITH TIME ZONE'
+          : `TIME(${String(precision)}) WITH TIME ZONE`
       }
       case 'year': {
         return 'INTEGER'
@@ -2513,7 +2526,7 @@ export class PostgresSchemaGrammar extends SchemaGrammar {
         return 'BYTEA'
       }
       case 'float': {
-        return precision !== undefined ? `FLOAT(${String(precision)})` : 'DOUBLE PRECISION'
+        return precision === undefined ? 'DOUBLE PRECISION' : `FLOAT(${String(precision)})`
       }
       case 'double': {
         return 'DOUBLE PRECISION'
@@ -2552,7 +2565,7 @@ export class PostgresSchemaGrammar extends SchemaGrammar {
       case 'vector': {
         // pgvector, not core Postgres — same caveat as `geometry`/`geography` above.
         const dimensions = column.parameters.dimensions
-        return dimensions !== undefined ? `vector(${String(dimensions)})` : 'vector'
+        return dimensions === undefined ? 'vector' : `vector(${String(dimensions)})`
       }
       case 'tsvector': {
         return 'tsvector'
@@ -2607,9 +2620,9 @@ export class PostgresSchemaGrammar extends SchemaGrammar {
     // A generated column computes its own value, so a DEFAULT on one is rejected outright by
     // SQLite, MySQL and Postgres alike. Guarding here rather than trusting the caller: the two
     // are set through separate fluent methods, so `.default(2).virtualAs('...')` reads perfectly
-    // reasonable at the call site and produced DDL no database would accept.
-    const isGenerated =
-      column.storedAsExpression !== undefined || column.virtualAsExpression !== undefined
+    // reasonable at the call site and produced DDL no database would accept. (A virtual column
+    // was already rejected above, so only a stored expression can make this one generated.)
+    const isGenerated = column.storedAsExpression !== undefined
 
     if (!isGenerated) {
       if (column.isUseCurrent) {
@@ -3231,11 +3244,11 @@ export class SqlServerSchemaGrammar extends SchemaGrammar {
       case 'bigIncrements': {
         return 'BIGINT'
       }
-      case 'integer':
-      case 'mediumInteger':
       // SQL Server has no serial/identity-specific type name — IDENTITY(1,1) is a column
       // modifier applied by `isAutoIncrement`, independent of the type keyword — so every
       // increments size just reuses its plain integer type.
+      case 'integer':
+      case 'mediumInteger':
       case 'increments':
       case 'mediumIncrements': {
         return 'INT'
@@ -3283,19 +3296,19 @@ export class SqlServerSchemaGrammar extends SchemaGrammar {
       case 'timestamp': {
         // Never TIMESTAMP: on SQL Server that name means a row-versioning binary type, not a
         // date/time value. DATETIME2 is Laravel's precise, modern replacement.
-        return precision !== undefined ? `DATETIME2(${String(precision)})` : 'DATETIME2'
+        return precision === undefined ? 'DATETIME2' : `DATETIME2(${String(precision)})`
       }
       case 'dateTimeTz':
       case 'timestampTz': {
         // SQL Server's actual timezone-aware type — distinct from DATETIME2, which (like MySQL's
         // DATETIME) has no offset at all.
-        return precision !== undefined ? `DATETIMEOFFSET(${String(precision)})` : 'DATETIMEOFFSET'
+        return precision === undefined ? 'DATETIMEOFFSET' : `DATETIMEOFFSET(${String(precision)})`
       }
       case 'time':
       case 'timeTz': {
         // No distinct tz-aware TIME on SQL Server; matches Laravel's SqlServerGrammar, which
         // aliases typeTimeTz to typeTime.
-        return precision !== undefined ? `TIME(${String(precision)})` : 'TIME'
+        return precision === undefined ? 'TIME' : `TIME(${String(precision)})`
       }
       case 'year': {
         return 'INT'
@@ -3310,7 +3323,7 @@ export class SqlServerSchemaGrammar extends SchemaGrammar {
             : `VARBINARY(${String(length)})`
       }
       case 'float': {
-        return precision !== undefined ? `FLOAT(${String(precision)})` : 'FLOAT'
+        return precision === undefined ? 'FLOAT' : `FLOAT(${String(precision)})`
       }
       case 'double': {
         return 'DOUBLE PRECISION'
@@ -3343,7 +3356,9 @@ export class SqlServerSchemaGrammar extends SchemaGrammar {
       }
       case 'vector':
       case 'tsvector': {
-        throw new Error(`SQL Server has no native ${column.type} type; use Postgres for vector()/tsvector().`)
+        throw new Error(
+          `SQL Server has no native ${column.type} type; use Postgres for vector()/tsvector().`,
+        )
       }
     }
   }
@@ -3839,7 +3854,9 @@ export class Schema {
 
   /** Drop one or more columns from `table` (the `Schema::dropColumns` equivalent). */
   async dropColumns(table: string, columns: string | string[]): Promise<void> {
-    await this.table(table, (blueprint) => blueprint.dropColumn(columns))
+    await this.table(table, (blueprint) => {
+      blueprint.dropColumn(columns)
+    })
   }
 
   /**
@@ -3867,19 +3884,15 @@ export class Schema {
    */
   async withoutForeignKeyConstraints<T>(callback: () => Promise<T> | T): Promise<T> {
     const deferring = this.dialect === 'sqlite' && this.connection.transactionCount() > 0
-    if (deferring) {
-      await this.connection.statement('PRAGMA defer_foreign_keys = ON')
-    } else {
-      await this.disableForeignKeyConstraints()
-    }
+    await (deferring
+      ? this.connection.statement('PRAGMA defer_foreign_keys = ON')
+      : this.disableForeignKeyConstraints())
     try {
       return await callback()
     } finally {
-      if (deferring) {
-        await this.connection.statement('PRAGMA defer_foreign_keys = OFF')
-      } else {
-        await this.enableForeignKeyConstraints()
-      }
+      await (deferring
+        ? this.connection.statement('PRAGMA defer_foreign_keys = OFF')
+        : this.enableForeignKeyConstraints())
     }
   }
 

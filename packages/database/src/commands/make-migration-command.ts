@@ -5,9 +5,8 @@
  * explicit `--table`/`--create` option, or else from the migration name itself
  * (`create_users_table` → create `users`; `add_email_to_users_table` → alter `users`).
  */
-import { Str } from '@mason/support'
-
 import { GeneratorCommand } from '@mason/console'
+import { Str } from '@mason/support'
 
 const MIGRATION_STUB = `import { Migration } from '@mason/database'
 

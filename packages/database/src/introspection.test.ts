@@ -377,14 +377,14 @@ describe('SchemaInspector — MySQL/MariaDB catalog queries (information_schema,
 
   it('getTables/getViews compile information_schema.tables/.views scoped to database()', async () => {
     const driver = new FakeDriver('mysql', [
-      { name: 'users', schema: 'app', size: 16384, comment: '' },
+      { name: 'users', schema: 'app', size: 16_384, comment: '' },
     ])
     const inspector = new SchemaInspector(driver)
     const tables = await inspector.getTables()
     expect(driver.calls[0]?.sql).toContain("table_type in ('BASE TABLE', 'SYSTEM VERSIONED')")
     // Unlike a column comment, a table's `table_comment` is MySQL's empty string by default, not
     // SQL NULL — `processTables` only maps an actual null/undefined through, so it stays `''`.
-    expect(tables).toEqual([{ name: 'users', schema: 'app', size: 16384, comment: '' }])
+    expect(tables).toEqual([{ name: 'users', schema: 'app', size: 16_384, comment: '' }])
 
     const viewsDriver = new FakeDriver('mysql', [
       { name: 'active_users', schema: 'app', definition: 'select 1' },

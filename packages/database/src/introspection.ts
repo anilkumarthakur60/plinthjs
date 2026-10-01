@@ -87,8 +87,16 @@ export interface ForeignKeyInfo {
 
 // --- Shared helpers --------------------------------------------------------------
 
+/**
+ * Stringify a raw driver value. Catalog rows are untyped (`unknown`), so this is the one place
+ * that turns one into text: strings pass through untouched, anything else goes through `String()`.
+ */
+function toText(value: unknown): string {
+  return typeof value === 'string' ? value : String(value)
+}
+
 function toNullableString(value: unknown): string | null {
-  return value === null || value === undefined ? null : String(value)
+  return value === null || value === undefined ? null : toText(value)
 }
 
 function toNullableNumber(value: unknown): number | null {
@@ -110,7 +118,7 @@ const FOREIGN_KEY_ACTIONS: ReadonlySet<string> = new Set([
  */
 function normalizeForeignActionText(raw: unknown): ForeignKeyAction | null {
   if (raw === null || raw === undefined) return null
-  const normalized = String(raw).toLowerCase().replaceAll('_', ' ').trim()
+  const normalized = toText(raw).toLowerCase().replaceAll('_', ' ').trim()
   return FOREIGN_KEY_ACTIONS.has(normalized) ? (normalized as ForeignKeyAction) : null
 }
 
@@ -125,7 +133,7 @@ const POSTGRES_ACTION_CODES: Record<string, ForeignKeyAction> = {
 
 function foreignActionFromPostgresCode(raw: unknown): ForeignKeyAction | null {
   if (raw === null || raw === undefined) return null
-  return POSTGRES_ACTION_CODES[String(raw).toLowerCase()] ?? null
+  return POSTGRES_ACTION_CODES[toText(raw).toLowerCase()] ?? null
 }
 
 /** Whether two column lists name the same columns in the same order (`hasIndex`'s array form). */
@@ -147,7 +155,11 @@ function sameColumns(a: readonly string[], b: readonly string[]): boolean {
  * with no `schema` argument compiles the exact same SQL as before {@link SchemaInspector.getTables}/
  * {@link SchemaInspector.getViews} grew this parameter.
  */
-function schemaWhereClause(schema: SchemaFilter | undefined, column: string, fallback: string): string {
+function schemaWhereClause(
+  schema: SchemaFilter | undefined,
+  column: string,
+  fallback: string,
+): string {
   if (schema === undefined) return fallback
   const names = typeof schema === 'string' ? [schema] : schema
   if (names.length === 0) return fallback
@@ -221,7 +233,7 @@ function processMySqlColumns(rows: Row[]): ColumnInfo[] {
     default: toNullableString(row['default']),
     autoIncrement: String(row['extra']).includes('auto_increment'),
     // MySQL reports "no comment" as an empty string, not NULL; treat both as absent.
-    comment: row['comment'] ? String(row['comment']) : null,
+    comment: row['comment'] ? toText(row['comment']) : null,
   }))
 }
 
@@ -230,7 +242,7 @@ function processMySqlIndexes(rows: Row[]): IndexInfo[] {
     const name = String(row['name']).toLowerCase()
     return {
       name,
-      columns: row['columns'] ? String(row['columns']).split(',') : [],
+      columns: row['columns'] ? toText(row['columns']).split(',') : [],
       unique: Number(row['unique']) === 1,
       primary: name === 'primary',
     }
@@ -272,7 +284,7 @@ function postgresViewsQuery(schema?: SchemaFilter): string {
 /** Every non-system schema on this Postgres connection (`Builder::getSchemas`). */
 const postgresSchemasQuery =
   'select nspname as name, nspname = current_schema() as "default" from pg_namespace where ' +
-  "nspname <> 'information_schema' and nspname not like 'pg\\_%' order by nspname"
+  String.raw`nspname <> 'information_schema' and nspname not like 'pg\_%' order by nspname`
 
 const postgresColumnsQuery =
   'select a.attname as name, format_type(a.atttypid, a.atttypmod) as type, ' +
@@ -329,7 +341,7 @@ function processPostgresColumns(rows: Row[]): ColumnInfo[] {
 function processPostgresIndexes(rows: Row[]): IndexInfo[] {
   return rows.map((row) => ({
     name: String(row['name']).toLowerCase(),
-    columns: row['columns'] ? String(row['columns']).split(',') : [],
+    columns: row['columns'] ? toText(row['columns']).split(',') : [],
     unique: Boolean(row['unique']),
     primary: Boolean(row['primary']),
   }))
@@ -442,7 +454,7 @@ function processSqlServerColumns(rows: Row[]): ColumnInfo[] {
 function processSqlServerIndexes(rows: Row[]): IndexInfo[] {
   return rows.map((row) => ({
     name: String(row['name']).toLowerCase(),
-    columns: row['columns'] ? String(row['columns']).split(',') : [],
+    columns: row['columns'] ? toText(row['columns']).split(',') : [],
     unique: Boolean(row['unique']),
     primary: Boolean(row['primary']),
   }))
@@ -483,7 +495,11 @@ function processViews(rows: Row[]): ViewInfo[] {
  * is SQLite-only (see {@link sqliteSchemas}), so it is always `null` here.
  */
 function processSchemas(rows: Row[]): SchemaInfo[] {
-  return rows.map((row) => ({ name: String(row['name']), path: null, default: Boolean(row['default']) }))
+  return rows.map((row) => ({
+    name: String(row['name']),
+    path: null,
+    default: Boolean(row['default']),
+  }))
 }
 
 /**
@@ -572,7 +588,7 @@ function quotePragmaArgument(name: string): string {
 function sqliteSchemaQualifier(schema: SchemaFilter | undefined): string {
   if (schema === undefined) return ''
   if (typeof schema !== 'string') {
-    throw new Error(
+    throw new TypeError(
       'SQLite can only be queried one attached schema at a time (via ATTACH DATABASE); pass a single alias string, not an array.',
     )
   }
@@ -582,7 +598,7 @@ function sqliteSchemaQualifier(schema: SchemaFilter | undefined): string {
 async function sqliteTables(driver: Driver, schema?: SchemaFilter): Promise<TableInfo[]> {
   const qualifier = sqliteSchemaQualifier(schema)
   const rows = await driver.select(
-    `select "name" from ${qualifier}"sqlite_master" where "type" = 'table' and "name" not like 'sqlite\\_%' escape '\\' order by "name"`,
+    String.raw`select "name" from ${qualifier}"sqlite_master" where "type" = 'table' and "name" not like 'sqlite\_%' escape '\' order by "name"`,
     [],
   )
   return rows.map((row) => ({
@@ -645,10 +661,9 @@ async function sqliteColumns(driver: Driver, table: string): Promise<ColumnInfo[
 
 async function sqliteIndexes(driver: Driver, table: string): Promise<IndexInfo[]> {
   const columns = await driver.select(`PRAGMA table_info(${quotePragmaArgument(table)})`, [])
-  const primaryKeyColumns = columns
-    .filter((row) => Number(row['pk']) > 0)
-    .sort((a, b) => Number(a['pk']) - Number(b['pk']))
-    .map((row) => String(row['name']))
+  const primaryKeyRows = columns.filter((row) => Number(row['pk']) > 0)
+  primaryKeyRows.sort((a, b) => Number(a['pk']) - Number(b['pk']))
+  const primaryKeyColumns = primaryKeyRows.map((row) => String(row['name']))
 
   const indexes: IndexInfo[] = []
   if (primaryKeyColumns.length > 0) {
@@ -659,9 +674,9 @@ async function sqliteIndexes(driver: Driver, table: string): Promise<IndexInfo[]
   for (const entry of indexList) {
     const name = String(entry['name'])
     const info = await driver.select(`PRAGMA index_info(${quotePragmaArgument(name)})`, [])
-    const indexColumns = [...info]
-      .sort((a, b) => Number(a['seqno']) - Number(b['seqno']))
-      .map((row) => String(row['name']))
+    const orderedInfo = [...info]
+    orderedInfo.sort((a, b) => Number(a['seqno']) - Number(b['seqno']))
+    const indexColumns = orderedInfo.map((row) => String(row['name']))
     indexes.push({
       name: name.toLowerCase(),
       columns: indexColumns,
@@ -690,7 +705,8 @@ async function sqliteForeignKeys(driver: Driver, table: string): Promise<Foreign
     else byId.set(id, [row])
   }
   return [...byId.values()].map((group) => {
-    const ordered = [...group].sort((a, b) => Number(a['seq']) - Number(b['seq']))
+    const ordered = [...group]
+    ordered.sort((a, b) => Number(a['seq']) - Number(b['seq']))
     // Every group came from a real `foreign_key_list` row, so it is never empty.
     const first = ordered[0]!
     return {
@@ -751,9 +767,13 @@ export class SchemaInspector {
    * with no separate concept to report here; SQLite has no server-wide catalog at all).
    */
   async getCurrentSchemaName(): Promise<string | null> {
-    if (this.driver.dialect === 'pgsql') return (await this.getCurrentSchemaListing())?.[0] ?? null
+    if (this.driver.dialect === 'pgsql') {
+      const listing = await this.getCurrentSchemaListing()
+      return listing?.[0] ?? null
+    }
     if (this.driver.dialect === 'sqlsrv') {
-      return (await this.getSchemas()).find((schema) => schema.default)?.name ?? null
+      const schemas = await this.getSchemas()
+      return schemas.find((schema) => schema.default)?.name ?? null
     }
     return null
   }
@@ -770,12 +790,12 @@ export class SchemaInspector {
   async getCurrentSchemaListing(): Promise<string[] | null> {
     if (this.driver.dialect !== 'pgsql') return null
     const rows = await this.driver.select('show search_path', [])
-    const names = String(rows[0]?.['search_path'] ?? '')
+    const names = toText(rows[0]?.['search_path'] ?? '')
       .split(',')
       .map((part) => part.trim().replace(/^"(.*)"$/, '$1'))
     if (!names.includes('$user')) return names
     const userRows = await this.driver.select('select current_user as name', [])
-    const username = String(userRows[0]?.['name'] ?? '')
+    const username = toText(userRows[0]?.['name'] ?? '')
     return names.map((name) => (name === '$user' ? username : name))
   }
 
@@ -803,7 +823,8 @@ export class SchemaInspector {
   /** Whether `table` exists, case-insensitively (the `Builder::hasTable` equivalent). */
   async hasTable(table: string): Promise<boolean> {
     const needle = table.toLowerCase()
-    return (await this.getTables()).some((value) => value.name.toLowerCase() === needle)
+    const tables = await this.getTables()
+    return tables.some((value) => value.name.toLowerCase() === needle)
   }
 
   /** Whether `table` has a `column`, case-insensitively (the `Builder::hasColumn` equivalent). */
@@ -813,7 +834,8 @@ export class SchemaInspector {
 
   /** Whether `table` has every one of `columns` (the `Builder::hasColumns` equivalent). */
   async hasColumns(table: string, columns: readonly string[]): Promise<boolean> {
-    const existing = new Set((await this.getColumns(table)).map((c) => c.name.toLowerCase()))
+    const tableColumns = await this.getColumns(table)
+    const existing = new Set(tableColumns.map((c) => c.name.toLowerCase()))
     return columns.every((column) => existing.has(column.toLowerCase()))
   }
 
@@ -857,12 +879,14 @@ export class SchemaInspector {
   /** Whether `view` exists, case-insensitively (the `Builder::hasView` equivalent). */
   async hasView(view: string): Promise<boolean> {
     const needle = view.toLowerCase()
-    return (await this.getViews()).some((value) => value.name.toLowerCase() === needle)
+    const views = await this.getViews()
+    return views.some((value) => value.name.toLowerCase() === needle)
   }
 
   /** The column names on `table`, in declaration order (the `Builder::getColumnListing` equivalent). */
   async getColumnListing(table: string): Promise<string[]> {
-    return (await this.getColumns(table)).map((column) => column.name)
+    const columns = await this.getColumns(table)
+    return columns.map((column) => column.name)
   }
 
   /**
@@ -874,7 +898,8 @@ export class SchemaInspector {
    */
   async getColumnType(table: string, column: string): Promise<string> {
     const needle = column.toLowerCase()
-    const found = (await this.getColumns(table)).find((c) => c.name.toLowerCase() === needle)
+    const columns = await this.getColumns(table)
+    const found = columns.find((c) => c.name.toLowerCase() === needle)
     if (!found) {
       throw new Error(`There is no column with name '${column}' on table '${table}'.`)
     }
@@ -883,6 +908,7 @@ export class SchemaInspector {
 
   /** The index names on `table`, including its primary key (the `Builder::getIndexListing` equivalent). */
   async getIndexListing(table: string): Promise<string[]> {
-    return (await this.getIndexes(table)).map((index) => index.name)
+    const indexes = await this.getIndexes(table)
+    return indexes.map((index) => index.name)
   }
 }

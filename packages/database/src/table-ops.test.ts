@@ -58,7 +58,10 @@ describe('Blueprint — collected data for the new table-level operations', () =
     })
 
     const composite = new Blueprint('role_user')
-    composite.foreign(['role_id', 'user_id'], 'role_user_composite_fk').references(['a', 'b']).on('x')
+    composite
+      .foreign(['role_id', 'user_id'], 'role_user_composite_fk')
+      .references(['a', 'b'])
+      .on('x')
     expect(composite.foreignKeys[0]).toMatchObject({
       columns: ['role_id', 'user_id'],
       referencesColumns: ['a', 'b'],
@@ -92,7 +95,11 @@ describe('Blueprint — collected data for the new table-level operations', () =
     const blueprint = new Blueprint('role_user')
     blueprint.primary(['role_id', 'user_id'])
     expect(blueprint.primaryKeys()).toEqual([
-      { type: 'primary', columns: ['role_id', 'user_id'], name: 'role_user_role_id_user_id_primary' },
+      {
+        type: 'primary',
+        columns: ['role_id', 'user_id'],
+        name: 'role_user_role_id_user_id_primary',
+      },
     ])
     expect(blueprint.collectIndexes()).toEqual([])
   })
@@ -153,12 +160,18 @@ describe('compileAddForeignKey — the ALTER TABLE ... ADD CONSTRAINT this port 
     expect(() => grammar.compileAddForeignKey('posts', foreign)).toThrow(
       /SQLite cannot add a foreign key to an existing table/,
     )
-    expect(() => grammar.compileAddForeignKey('posts', foreign)).toThrow(/"posts", column "user_id"/)
+    expect(() => grammar.compileAddForeignKey('posts', foreign)).toThrow(
+      /"posts", column "user_id"/,
+    )
   })
 })
 
 describe('compileAddPrimaryKey — the ALTER TABLE ... ADD PRIMARY KEY counterpart', () => {
-  const index = { type: 'primary' as const, columns: ['role_id', 'user_id'], name: 'role_user_role_id_user_id_primary' }
+  const index = {
+    type: 'primary' as const,
+    columns: ['role_id', 'user_id'],
+    name: 'role_user_role_id_user_id_primary',
+  }
 
   it('MySQL/Postgres add an unnamed primary key', () => {
     expect(new MySqlSchemaGrammar().compileAddPrimaryKey('role_user', index)).toBe(
@@ -207,15 +220,15 @@ describe('compileRename — table rename, bread-and-butter DDL with no workaroun
   })
 })
 
-describe('Blueprint.primary() — one table-level PRIMARY KEY clause per dialect, the pivot-table fix', () => {
-  function pivotBlueprint(): Blueprint {
-    const blueprint = new Blueprint('role_user')
-    blueprint.unsignedBigInteger('role_id')
-    blueprint.unsignedBigInteger('user_id')
-    blueprint.primary(['role_id', 'user_id'])
-    return blueprint
-  }
+function pivotBlueprint(): Blueprint {
+  const blueprint = new Blueprint('role_user')
+  blueprint.unsignedBigInteger('role_id')
+  blueprint.unsignedBigInteger('user_id')
+  blueprint.primary(['role_id', 'user_id'])
+  return blueprint
+}
 
+describe('Blueprint.primary() — one table-level PRIMARY KEY clause per dialect, the pivot-table fix', () => {
   it('SQLite inlines it into CREATE TABLE — there is no ALTER form to add one later', () => {
     const sql = new SqliteSchemaGrammar().compileCreate('role_user', pivotBlueprint())
     expect(sql).toBe(
@@ -332,7 +345,9 @@ describe('Schema.table() wiring — foreignKeys and primaryKeys are no longer dr
     await new Schema(new Connection(driver)).table('role_user', (t) => {
       t.primary(['role_id', 'user_id'])
     })
-    expect(driver.statements).toEqual(['ALTER TABLE `role_user` ADD PRIMARY KEY (`role_id`, `user_id`)'])
+    expect(driver.statements).toEqual([
+      'ALTER TABLE `role_user` ADD PRIMARY KEY (`role_id`, `user_id`)',
+    ])
   })
 
   it('Schema.table() compiles Blueprint.rename() through the same grammar.compileRename() Schema.rename() uses', async () => {
@@ -399,7 +414,7 @@ describe('composite primary key — round trip against node:sqlite', () => {
     expect(await db.table('role_user').count()).toBe(2)
   })
 
-  it("Schema.table() refuses to retrofit one onto a live table — there is no ALTER form", async () => {
+  it('Schema.table() refuses to retrofit one onto a live table — there is no ALTER form', async () => {
     await schema.create('role_user', (t) => {
       t.unsignedBigInteger('role_id')
       t.unsignedBigInteger('user_id')

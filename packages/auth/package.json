@@ -2,7 +2,24 @@
   "name": "@mason/auth",
   "version": "0.1.0",
   "description": "Mason authentication: guards, user providers, and middleware (the Illuminate\\Auth equivalent).",
+  "keywords": [
+    "mason",
+    "laravel",
+    "framework",
+    "typescript",
+    "auth"
+  ],
+  "homepage": "https://github.com/anilkumarthakur60/js-framework/tree/main/packages/auth#readme",
+  "bugs": {
+    "url": "https://github.com/anilkumarthakur60/js-framework/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/anilkumarthakur60/js-framework.git",
+    "directory": "packages/auth"
+  },
   "license": "MIT",
+  "author": "Er. Anil Kumar Thakur",
   "type": "module",
   "sideEffects": false,
   "files": [
@@ -19,6 +36,9 @@
   "main": "./dist/index.cjs",
   "module": "./dist/index.js",
   "types": "./dist/index.d.ts",
+  "engines": {
+    "node": ">=20"
+  },
   "publishConfig": {
     "access": "public"
   },
@@ -30,9 +50,9 @@
     "clean": "rm -rf dist .turbo *.tsbuildinfo"
   },
   "dependencies": {
-    "@mason/encryption": "workspace:*",
-    "@mason/http": "workspace:*",
-    "@mason/session": "workspace:*"
+    "@mason/encryption": "workspace:^",
+    "@mason/http": "workspace:^",
+    "@mason/session": "workspace:^"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",

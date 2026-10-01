@@ -2,7 +2,24 @@
   "name": "@mason/validation",
   "version": "0.1.0",
   "description": "Mason validation: rule-based validator with error bags (the Illuminate\\Validation equivalent).",
+  "keywords": [
+    "mason",
+    "laravel",
+    "framework",
+    "typescript",
+    "validation"
+  ],
+  "homepage": "https://github.com/anilkumarthakur60/js-framework/tree/main/packages/validation#readme",
+  "bugs": {
+    "url": "https://github.com/anilkumarthakur60/js-framework/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/anilkumarthakur60/js-framework.git",
+    "directory": "packages/validation"
+  },
   "license": "MIT",
+  "author": "Er. Anil Kumar Thakur",
   "type": "module",
   "sideEffects": false,
   "files": [
@@ -19,6 +36,9 @@
   "main": "./dist/index.cjs",
   "module": "./dist/index.js",
   "types": "./dist/index.d.ts",
+  "engines": {
+    "node": ">=20"
+  },
   "publishConfig": {
     "access": "public"
   },
@@ -30,8 +50,8 @@
     "clean": "rm -rf dist .turbo *.tsbuildinfo"
   },
   "dependencies": {
-    "@mason/http": "workspace:*",
-    "@mason/support": "workspace:*"
+    "@mason/http": "workspace:^",
+    "@mason/support": "workspace:^"
   },
   "devDependencies": {
     "tsup": "^8.3.5",

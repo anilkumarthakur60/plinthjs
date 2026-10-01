@@ -2,7 +2,24 @@
   "name": "@mason/http-client",
   "version": "0.1.0",
   "description": "Mason HTTP client over global fetch with retries and a fake (the Illuminate Http client equivalent).",
+  "keywords": [
+    "mason",
+    "laravel",
+    "framework",
+    "typescript",
+    "http-client"
+  ],
+  "homepage": "https://github.com/anilkumarthakur60/js-framework/tree/main/packages/http-client#readme",
+  "bugs": {
+    "url": "https://github.com/anilkumarthakur60/js-framework/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/anilkumarthakur60/js-framework.git",
+    "directory": "packages/http-client"
+  },
   "license": "MIT",
+  "author": "Er. Anil Kumar Thakur",
   "type": "module",
   "sideEffects": false,
   "files": [
@@ -19,6 +36,9 @@
   "main": "./dist/index.cjs",
   "module": "./dist/index.js",
   "types": "./dist/index.d.ts",
+  "engines": {
+    "node": ">=20"
+  },
   "publishConfig": {
     "access": "public"
   },
@@ -30,7 +50,7 @@
     "clean": "rm -rf dist .turbo *.tsbuildinfo"
   },
   "dependencies": {
-    "@mason/support": "workspace:*"
+    "@mason/support": "workspace:^"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",

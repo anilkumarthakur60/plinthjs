@@ -2,7 +2,25 @@
   "name": "create-mason-app",
   "version": "0.1.0",
   "description": "Scaffold a new Mason application (the `laravel new` equivalent).",
+  "keywords": [
+    "mason",
+    "laravel",
+    "framework",
+    "typescript",
+    "scaffold",
+    "create"
+  ],
+  "homepage": "https://github.com/anilkumarthakur60/js-framework/tree/main/create-mason-app#readme",
+  "bugs": {
+    "url": "https://github.com/anilkumarthakur60/js-framework/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/anilkumarthakur60/js-framework.git",
+    "directory": "create-mason-app"
+  },
   "license": "MIT",
+  "author": "Er. Anil Kumar Thakur",
   "type": "module",
   "bin": {
     "create-mason-app": "./dist/index.js"
@@ -10,6 +28,9 @@
   "files": [
     "dist"
   ],
+  "engines": {
+    "node": ">=20"
+  },
   "publishConfig": {
     "access": "public"
   },
@@ -21,8 +42,8 @@
     "clean": "rm -rf dist .turbo *.tsbuildinfo"
   },
   "dependencies": {
-    "@mason/console": "workspace:*",
-    "@mason/support": "workspace:*"
+    "@mason/console": "workspace:^",
+    "@mason/support": "workspace:^"
   },
   "devDependencies": {
     "tsup": "^8.3.5",

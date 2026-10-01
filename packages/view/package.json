@@ -2,7 +2,24 @@
   "name": "@mason/view",
   "version": "0.1.0",
   "description": "Mason view layer: a Blade-equivalent template compiler and engine (the Illuminate\\View equivalent).",
+  "keywords": [
+    "mason",
+    "laravel",
+    "framework",
+    "typescript",
+    "view"
+  ],
+  "homepage": "https://github.com/anilkumarthakur60/js-framework/tree/main/packages/view#readme",
+  "bugs": {
+    "url": "https://github.com/anilkumarthakur60/js-framework/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/anilkumarthakur60/js-framework.git",
+    "directory": "packages/view"
+  },
   "license": "MIT",
+  "author": "Er. Anil Kumar Thakur",
   "type": "module",
   "sideEffects": false,
   "files": [
@@ -19,6 +36,9 @@
   "main": "./dist/index.cjs",
   "module": "./dist/index.js",
   "types": "./dist/index.d.ts",
+  "engines": {
+    "node": ">=20"
+  },
   "publishConfig": {
     "access": "public"
   },

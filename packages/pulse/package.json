@@ -2,7 +2,24 @@
   "name": "@mason/pulse",
   "version": "0.1.0",
   "description": "Mason application performance recorder (the Laravel Pulse equivalent, headless).",
+  "keywords": [
+    "mason",
+    "laravel",
+    "framework",
+    "typescript",
+    "pulse"
+  ],
+  "homepage": "https://github.com/anilkumarthakur60/js-framework/tree/main/packages/pulse#readme",
+  "bugs": {
+    "url": "https://github.com/anilkumarthakur60/js-framework/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/anilkumarthakur60/js-framework.git",
+    "directory": "packages/pulse"
+  },
   "license": "MIT",
+  "author": "Er. Anil Kumar Thakur",
   "type": "module",
   "sideEffects": false,
   "files": [
@@ -19,6 +36,9 @@
   "main": "./dist/index.cjs",
   "module": "./dist/index.js",
   "types": "./dist/index.d.ts",
+  "engines": {
+    "node": ">=20"
+  },
   "publishConfig": {
     "access": "public"
   },
@@ -30,7 +50,7 @@
     "clean": "rm -rf dist .turbo *.tsbuildinfo"
   },
   "dependencies": {
-    "@mason/support": "workspace:*"
+    "@mason/support": "workspace:^"
   },
   "devDependencies": {
     "tsup": "^8.3.5",

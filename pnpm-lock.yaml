@@ -57,7 +57,7 @@ importers:
   benchmarks:
     dependencies:
       '@mason/http':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../packages/http
     devDependencies:
       autocannon:
@@ -76,10 +76,10 @@ importers:
   create-mason-app:
     dependencies:
       '@mason/console':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../packages/console
       '@mason/support':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../packages/support
     devDependencies:
       tsup:
@@ -95,13 +95,13 @@ importers:
   packages/auth:
     dependencies:
       '@mason/encryption':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../encryption
       '@mason/http':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../http
       '@mason/session':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../session
     devDependencies:
       '@types/node':
@@ -120,7 +120,7 @@ importers:
   packages/authorization:
     dependencies:
       '@mason/support':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../support
     devDependencies:
       tsup:
@@ -136,7 +136,7 @@ importers:
   packages/broadcasting:
     dependencies:
       '@mason/support':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../support
     devDependencies:
       tsup:
@@ -152,10 +152,10 @@ importers:
   packages/bus:
     dependencies:
       '@mason/queue':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../queue
       '@mason/support':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../support
     devDependencies:
       tsup:
@@ -171,7 +171,7 @@ importers:
   packages/cache:
     dependencies:
       '@mason/support':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../support
     devDependencies:
       '@types/node':
@@ -202,7 +202,7 @@ importers:
   packages/console:
     dependencies:
       '@mason/support':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../support
     devDependencies:
       '@types/node':
@@ -236,7 +236,7 @@ importers:
   packages/core:
     dependencies:
       '@mason/support':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../support
     devDependencies:
       tsup:
@@ -252,10 +252,10 @@ importers:
   packages/database:
     dependencies:
       '@mason/console':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../console
       '@mason/support':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../support
     devDependencies:
       '@types/node':
@@ -274,7 +274,7 @@ importers:
   packages/encryption:
     dependencies:
       '@mason/support':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../support
     devDependencies:
       '@types/node':
@@ -293,7 +293,7 @@ importers:
   packages/events:
     dependencies:
       '@mason/support':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../support
     devDependencies:
       tsup:
@@ -309,10 +309,10 @@ importers:
   packages/fortify:
     dependencies:
       '@mason/auth':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../auth
       '@mason/support':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../support
     devDependencies:
       tsup:
@@ -328,10 +328,10 @@ importers:
   packages/horizon:
     dependencies:
       '@mason/queue':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../queue
       '@mason/support':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../support
     devDependencies:
       tsup:
@@ -347,10 +347,10 @@ importers:
   packages/http:
     dependencies:
       '@mason/core':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../core
       '@mason/support':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../support
     devDependencies:
       '@types/node':
@@ -369,7 +369,7 @@ importers:
   packages/http-client:
     dependencies:
       '@mason/support':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../support
     devDependencies:
       '@types/node':
@@ -388,7 +388,7 @@ importers:
   packages/localization:
     dependencies:
       '@mason/support':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../support
     devDependencies:
       tsup:
@@ -404,7 +404,7 @@ importers:
   packages/logging:
     dependencies:
       '@mason/support':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../support
     devDependencies:
       '@types/node':
@@ -423,7 +423,7 @@ importers:
   packages/mail:
     dependencies:
       '@mason/support':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../support
     devDependencies:
       '@types/node':
@@ -457,13 +457,13 @@ importers:
   packages/octane:
     dependencies:
       '@mason/core':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../core
       '@mason/http':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../http
       '@mason/support':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../support
     devDependencies:
       tsup:
@@ -479,10 +479,10 @@ importers:
   packages/orm:
     dependencies:
       '@mason/database':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../database
       '@mason/support':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../support
     devDependencies:
       tsup:
@@ -498,7 +498,7 @@ importers:
   packages/passport:
     dependencies:
       '@mason/support':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../support
     devDependencies:
       tsup:
@@ -514,7 +514,7 @@ importers:
   packages/pennant:
     dependencies:
       '@mason/support':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../support
     devDependencies:
       tsup:
@@ -542,7 +542,7 @@ importers:
   packages/pulse:
     dependencies:
       '@mason/support':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../support
     devDependencies:
       tsup:
@@ -558,7 +558,7 @@ importers:
   packages/queue:
     dependencies:
       '@mason/support':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../support
     devDependencies:
       tsup:
@@ -574,7 +574,7 @@ importers:
   packages/rate-limiter:
     dependencies:
       '@mason/support':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../support
     devDependencies:
       tsup:
@@ -590,7 +590,7 @@ importers:
   packages/redis:
     dependencies:
       '@mason/support':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../support
     devDependencies:
       tsup:
@@ -606,7 +606,7 @@ importers:
   packages/reverb:
     dependencies:
       '@mason/support':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../support
     devDependencies:
       tsup:
@@ -622,10 +622,10 @@ importers:
   packages/sanctum:
     dependencies:
       '@mason/contracts':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../contracts
       '@mason/support':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../support
     devDependencies:
       tsup:
@@ -641,7 +641,7 @@ importers:
   packages/scheduling:
     dependencies:
       '@mason/support':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../support
     devDependencies:
       tsup:
@@ -657,7 +657,7 @@ importers:
   packages/scout:
     dependencies:
       '@mason/support':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../support
     devDependencies:
       tsup:
@@ -673,10 +673,10 @@ importers:
   packages/session:
     dependencies:
       '@mason/http':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../http
       '@mason/support':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../support
     devDependencies:
       '@types/node':
@@ -695,10 +695,10 @@ importers:
   packages/socialite:
     dependencies:
       '@mason/http-client':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../http-client
       '@mason/support':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../support
     devDependencies:
       tsup:
@@ -714,7 +714,7 @@ importers:
   packages/storage:
     dependencies:
       '@mason/support':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../support
     devDependencies:
       '@types/node':
@@ -745,7 +745,7 @@ importers:
   packages/telescope:
     dependencies:
       '@mason/support':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../support
     devDependencies:
       tsup:
@@ -761,10 +761,10 @@ importers:
   packages/tinker:
     dependencies:
       '@mason/core':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../core
       '@mason/support':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../support
     devDependencies:
       tsup:
@@ -780,10 +780,10 @@ importers:
   packages/validation:
     dependencies:
       '@mason/http':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../http
       '@mason/support':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../support
     devDependencies:
       tsup:

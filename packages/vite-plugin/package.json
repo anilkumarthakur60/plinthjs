@@ -1,8 +1,25 @@
 {
   "name": "@mason/vite-plugin",
   "version": "0.1.0",
-  "description": "Mason Vite plugin: the laravel-vite-plugin equivalent — input entries, build manifest, dev hot file, and full-reload refresh. Pairs with @mason/vite.",
+  "description": "Mason Vite plugin: the laravel-vite-plugin equivalent: input entries, build manifest, dev hot file, and full-reload refresh. Pairs with @mason/vite.",
+  "keywords": [
+    "mason",
+    "laravel",
+    "framework",
+    "typescript",
+    "vite-plugin"
+  ],
+  "homepage": "https://github.com/anilkumarthakur60/js-framework/tree/main/packages/vite-plugin#readme",
+  "bugs": {
+    "url": "https://github.com/anilkumarthakur60/js-framework/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/anilkumarthakur60/js-framework.git",
+    "directory": "packages/vite-plugin"
+  },
   "license": "MIT",
+  "author": "Er. Anil Kumar Thakur",
   "type": "module",
   "sideEffects": false,
   "files": [
@@ -19,6 +36,9 @@
   "main": "./dist/index.cjs",
   "module": "./dist/index.js",
   "types": "./dist/index.d.ts",
+  "engines": {
+    "node": ">=20"
+  },
   "publishConfig": {
     "access": "public"
   },

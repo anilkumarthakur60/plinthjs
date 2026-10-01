@@ -2,7 +2,24 @@
   "name": "@mason/database",
   "version": "0.1.0",
   "description": "Mason database layer: connections, a fluent query builder, SQL grammar, and a driver seam (node:sqlite first).",
+  "keywords": [
+    "mason",
+    "laravel",
+    "framework",
+    "typescript",
+    "database"
+  ],
+  "homepage": "https://github.com/anilkumarthakur60/js-framework/tree/main/packages/database#readme",
+  "bugs": {
+    "url": "https://github.com/anilkumarthakur60/js-framework/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/anilkumarthakur60/js-framework.git",
+    "directory": "packages/database"
+  },
   "license": "MIT",
+  "author": "Er. Anil Kumar Thakur",
   "type": "module",
   "sideEffects": false,
   "files": [
@@ -19,6 +36,9 @@
   "main": "./dist/index.cjs",
   "module": "./dist/index.js",
   "types": "./dist/index.d.ts",
+  "engines": {
+    "node": ">=20"
+  },
   "publishConfig": {
     "access": "public"
   },
@@ -30,8 +50,8 @@
     "clean": "rm -rf dist .turbo *.tsbuildinfo"
   },
   "dependencies": {
-    "@mason/console": "workspace:*",
-    "@mason/support": "workspace:*"
+    "@mason/console": "workspace:^",
+    "@mason/support": "workspace:^"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",

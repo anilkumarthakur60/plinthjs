@@ -2,7 +2,24 @@
   "name": "@mason/support",
   "version": "0.1.0",
   "description": "Mason foundation: collections, fluent string/array/number helpers, pipeline, and shared utilities.",
+  "keywords": [
+    "mason",
+    "laravel",
+    "framework",
+    "typescript",
+    "support"
+  ],
+  "homepage": "https://github.com/anilkumarthakur60/js-framework/tree/main/packages/support#readme",
+  "bugs": {
+    "url": "https://github.com/anilkumarthakur60/js-framework/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/anilkumarthakur60/js-framework.git",
+    "directory": "packages/support"
+  },
   "license": "MIT",
+  "author": "Er. Anil Kumar Thakur",
   "type": "module",
   "sideEffects": false,
   "files": [
@@ -19,6 +36,9 @@
   "main": "./dist/index.cjs",
   "module": "./dist/index.js",
   "types": "./dist/index.d.ts",
+  "engines": {
+    "node": ">=20"
+  },
   "publishConfig": {
     "access": "public"
   },

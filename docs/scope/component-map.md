@@ -195,7 +195,7 @@
 > [ADR-0007](../adr/0007-relationship-api-shape.md). **Now runs against real SQL**: the
 > `ConnectionDataSource` adapter implements the seam over `@mason/database`, so the same
 > `with`/`load`/`related` API executes through the query builder (4 integration tests).
-> **Active-record layer shipped (`@mason/orm` 0.3.0, 89 tests):** mass-assignment (fillable/
+> **Active-record layer shipped (`@mason/orm` 0.1.0, 89 tests):** mass-assignment (fillable/
 > guarded), attribute casts (int/float/bool/string/json/array/object/date/datetime + custom),
 > timestamps (injected clock), soft deletes (trashed/restore/withTrashed/onlyTrashed), CRUD over
 > `@mason/database` (`save`/`create`/`find`/`findOrFail`/`all`/`update`/`delete`/`fresh`) with

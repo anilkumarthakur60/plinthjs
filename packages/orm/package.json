@@ -1,8 +1,25 @@
 {
   "name": "@mason/orm",
-  "version": "0.3.0",
-  "description": "Mason ORM (Eloquent equivalent). Tier-2 flagship — async relationship layer (ADR-0003) running over @mason/database.",
+  "version": "0.1.0",
+  "description": "Mason ORM (Eloquent equivalent). Tier-2 flagship: async relationship layer (ADR-0003) running over @mason/database.",
+  "keywords": [
+    "mason",
+    "laravel",
+    "framework",
+    "typescript",
+    "orm"
+  ],
+  "homepage": "https://github.com/anilkumarthakur60/js-framework/tree/main/packages/orm#readme",
+  "bugs": {
+    "url": "https://github.com/anilkumarthakur60/js-framework/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/anilkumarthakur60/js-framework.git",
+    "directory": "packages/orm"
+  },
   "license": "MIT",
+  "author": "Er. Anil Kumar Thakur",
   "type": "module",
   "sideEffects": false,
   "files": [
@@ -19,6 +36,9 @@
   "main": "./dist/index.cjs",
   "module": "./dist/index.js",
   "types": "./dist/index.d.ts",
+  "engines": {
+    "node": ">=20"
+  },
   "publishConfig": {
     "access": "public"
   },
@@ -30,8 +50,8 @@
     "clean": "rm -rf dist .turbo *.tsbuildinfo"
   },
   "dependencies": {
-    "@mason/database": "workspace:*",
-    "@mason/support": "workspace:*"
+    "@mason/database": "workspace:^",
+    "@mason/support": "workspace:^"
   },
   "devDependencies": {
     "tsup": "^8.3.5",

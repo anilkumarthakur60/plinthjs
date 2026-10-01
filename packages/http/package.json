@@ -2,7 +2,24 @@
   "name": "@mason/http",
   "version": "0.1.0",
   "description": "Mason HTTP layer: router, request/response, middleware, kernel over node:http (the Illuminate\\Routing/Http equivalent).",
+  "keywords": [
+    "mason",
+    "laravel",
+    "framework",
+    "typescript",
+    "http"
+  ],
+  "homepage": "https://github.com/anilkumarthakur60/js-framework/tree/main/packages/http#readme",
+  "bugs": {
+    "url": "https://github.com/anilkumarthakur60/js-framework/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/anilkumarthakur60/js-framework.git",
+    "directory": "packages/http"
+  },
   "license": "MIT",
+  "author": "Er. Anil Kumar Thakur",
   "type": "module",
   "sideEffects": false,
   "files": [
@@ -19,6 +36,9 @@
   "main": "./dist/index.cjs",
   "module": "./dist/index.js",
   "types": "./dist/index.d.ts",
+  "engines": {
+    "node": ">=20"
+  },
   "publishConfig": {
     "access": "public"
   },
@@ -30,8 +50,8 @@
     "clean": "rm -rf dist .turbo *.tsbuildinfo"
   },
   "dependencies": {
-    "@mason/support": "workspace:*",
-    "@mason/core": "workspace:*"
+    "@mason/support": "workspace:^",
+    "@mason/core": "workspace:^"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",

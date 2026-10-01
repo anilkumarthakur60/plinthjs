@@ -2,7 +2,24 @@
   "name": "@mason/vite",
   "version": "0.1.0",
   "description": "Mason Vite integration: manifest reader, asset URLs, and @vite-equivalent tag generation with dev-server HMR.",
+  "keywords": [
+    "mason",
+    "laravel",
+    "framework",
+    "typescript",
+    "vite"
+  ],
+  "homepage": "https://github.com/anilkumarthakur60/js-framework/tree/main/packages/vite#readme",
+  "bugs": {
+    "url": "https://github.com/anilkumarthakur60/js-framework/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/anilkumarthakur60/js-framework.git",
+    "directory": "packages/vite"
+  },
   "license": "MIT",
+  "author": "Er. Anil Kumar Thakur",
   "type": "module",
   "sideEffects": false,
   "files": [
@@ -19,6 +36,9 @@
   "main": "./dist/index.cjs",
   "module": "./dist/index.js",
   "types": "./dist/index.d.ts",
+  "engines": {
+    "node": ">=20"
+  },
   "publishConfig": {
     "access": "public"
   },

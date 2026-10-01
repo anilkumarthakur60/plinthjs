@@ -8,7 +8,7 @@
  * `belongsToMany`, morphs) builds out from here in Tier 2.
  */
 
-export const VERSION = '0.3.0'
+export const VERSION = '0.1.0'
 
 export type { Cast, CastEncrypter, CastType } from './casts'
 export { castGet, castSet, encryptedCast, enumCast } from './casts'

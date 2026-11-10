@@ -221,11 +221,11 @@ describe('PendingProcess.idleTimeout', () => {
   }, 10_000)
 
   it('restarts the window on every chunk, so a chatty process outlives the idle timeout', async () => {
-    // Emits a chunk every 100ms for 500ms total — each gap is well inside the 300ms idle window,
+    // Emits a chunk every 250ms for 1.25s total, each gap well inside the 1s idle window,
     // but the overall runtime exceeds it, proving the timer resets per chunk.
     const script =
-      'let n=0;const t=setInterval(()=>{process.stdout.write("x");if(++n===5){clearInterval(t)}},100)'
-    const result = await Process.command([node, '-e', script]).idleTimeout(0.3).run()
+      'let n=0;const t=setInterval(()=>{process.stdout.write("x");if(++n===5){clearInterval(t)}},250)'
+    const result = await Process.command([node, '-e', script]).idleTimeout(1).run()
 
     expect(result.successful()).toBe(true)
     expect(result.output()).toBe('xxxxx')

@@ -1,7 +1,7 @@
 {
   "name": "@plinthjs/orm",
   "version": "0.1.0",
-  "description": "Plinth ORM (Eloquent equivalent). Tier-2 flagship: async relationship layer (ADR-0003) running over @plinthjs/database.",
+  "description": "Plinth ORM: active-record models with an async relationship layer (ADR-0003) running over @plinthjs/database.",
   "keywords": [
     "plinth",
     "framework",

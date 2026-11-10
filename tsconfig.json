@@ -22,7 +22,7 @@
     { "path": "./packages/console" },
     { "path": "./packages/scheduling" },
     { "path": "./packages/authorization" },
-    { "path": "./packages/pennant" },
+    { "path": "./packages/feature-flags" },
     { "path": "./packages/bus" },
     { "path": "./packages/rate-limiter" }
   ]

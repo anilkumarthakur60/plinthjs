@@ -1,5 +1,5 @@
 /**
- * @plinthjs/view — a Blade-equivalent view layer.
+ * @plinthjs/view — a template view layer.
  *
  * {@link compile} turns a template string into a render function — `{{ }}` HTML-escaped interpolation,
  * `{!! !!}` raw, `{{-- --}}` comments, and `@if`/`@elseif`/`@else`/`@unless`/`@isset`/`@empty`/

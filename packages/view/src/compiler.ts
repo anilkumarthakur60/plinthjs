@@ -1,5 +1,5 @@
 /**
- * The Blade-equivalent template compiler — the heart of the view layer. {@link compile} turns a
+ * The template compiler — the heart of the view layer. {@link compile} turns a
  * template string into a render function: directives (`@if`/`@foreach`/…) become control flow,
  * `{{ }}` becomes HTML-escaped interpolation, `{!! !!}` raw interpolation, `{{-- --}}` comments are
  * stripped, `@section`/`@yield`/`@extends` drive layout inheritance, `@push`/`@prepend`/`@stack`

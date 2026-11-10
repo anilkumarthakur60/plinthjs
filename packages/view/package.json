@@ -1,7 +1,7 @@
 {
   "name": "@plinthjs/view",
   "version": "0.1.0",
-  "description": "Plinth view layer: a Blade-equivalent template compiler and engine.",
+  "description": "Plinth view layer: a template compiler and engine.",
   "keywords": [
     "plinth",
     "framework",

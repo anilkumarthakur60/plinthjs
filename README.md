@@ -69,7 +69,7 @@ SMTP transport) are left as seams to implement, not bundled.
 | **Services**          | `cache`, `mail`, `logging`, `localization`, `scheduling`, `storage`, `rate-limiter`, `pennant` (feature flags), `redis` (RESP client over node:net)         |
 | **System**            | `process` (OS processes), `concurrency` (async + worker drivers), `console`                                                                                 |
 | **Security**          | `auth` (guards, providers, password reset, email verification), `authorization` (gates/policies), `encryption` (AES-GCM, scrypt hashing)                    |
-| **Rendering**         | `view` (Blade-equivalent compiler), `vite` (manifest + `@vite` tags), `vite-plugin`                                                                         |
+| **Rendering**         | `view` (template compiler), `vite` (manifest + `@vite` tags), `vite-plugin`                                                                                 |
 | **Auth ecosystem**    | `sanctum` (API tokens), `passport` (OAuth2 server), `fortify` (headless auth + TOTP 2FA), `socialite` (OAuth2 client)                                       |
 | **Ops ecosystem**     | `octane` (warm-boot server), `horizon` (queue supervisor + metrics), `pulse` (perf recorder), `telescope` (debug recorder)                                  |
 | **Realtime / search** | `broadcasting` (channels + drivers), `reverb` (WebSocket server), `scout` (search), `tinker` (REPL)                                                         |

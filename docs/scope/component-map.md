@@ -276,7 +276,7 @@
 > drivers + chains/batches/retries, 43), `@plinthjs/mail` (Mailable + transports + array/log, 46),
 > `@plinthjs/console` (command base + signature parser + Kernel, 81), `@plinthjs/scheduling`
 > (`CronExpression` + fluent `Schedule`, 75), `@plinthjs/authorization` (Gate + policies, 62),
-> `@plinthjs/pennant` (feature flags: per-scope, rich values, variants/Lottery, 103), `@plinthjs/bus` (command bus + middleware, 40),
+> `@plinthjs/feature-flags` (feature flags: per-scope, rich values, variants/Lottery, 103), `@plinthjs/bus` (command bus + middleware, 40),
 > `@plinthjs/rate-limiter` (`RateLimiter` + `Limit`, 52). Each depends only on `@plinthjs/support`.
 > **Workspace total: 23 packages, 1,286 tests, all green.**
 >
@@ -321,7 +321,7 @@
 | Blade (directives, components, slots, layouts, stacks, dynamic, attribute bags) | Own compiler: interpolation, full control flow (incl. isset/empty/switch/once/error), class/style + boolean attrs, verbatim, includes, layouts, stacks, components/slots with AttributeBag (dynamic `<x-*>` later) | Build      | view | ✅     |
 | Vite integration (HMR, manifest, `@vite`-equiv)                                 | `Vite`: manifest reader + `@vite` tag rendering (build + hot/dev), modulepreload, react-refresh, `asset`/`content`, CSP nonce, SRI integrity, tag-attribute seams                                                  | Build      | vite | ✅     |
 
-> **`view` Tier-7 down-payment shipped (`@plinthjs/view` 0.1.0):** a Blade-equivalent compiler —
+> **`view` Tier-7 down-payment shipped (`@plinthjs/view` 0.1.0):** a template compiler —
 > `{{ }}` (HTML-escaped) / `{!! !!}` (raw) / `{{-- --}}` interpolation and `@if`/`@elseif`/`@else`/
 > `@unless`/`@foreach` (incl. `key => value`) / `@for` / `@while` control flow, compiled to a render
 > function (templates are trusted code; only data is escaped — via a `with`-scope Proxy so undefined
@@ -348,7 +348,7 @@
 | Socialite         | OAuth2 authorization-code client over `@plinthjs/http-client`: `redirect`/`user`, PKCE, GitHub/Google presets, driver manager                                                                                           | Build      | socialite    | ✅     |
 | Scout             | Search: `Searchable` + `Builder` (where/orderBy/take/paginate) + in-memory `CollectionEngine` (Algolia/Meili/DB drivers need deps, out of scope)                                                                        | Build      | scout        | ✅     |
 | Reverb            | WebSocket server (RFC 6455) over node:http: handshake + frame codec + Pusher-style channel protocol (subscribe/broadcast/client-events), deps-free                                                                      | Hard       | reverb       | ✅     |
-| Echo              | Server-side broadcasting ships as `@plinthjs/broadcasting` (public/private/presence channels, drivers, channel auth, fake); pairs with `@plinthjs/reverb`. Browser Echo client is a frontend concern (out of scope)     | Build      | broadcasting | ✅     |
+| Echo              | Server-side broadcasting ships as `@plinthjs/broadcasting` (public/private/presence channels, drivers, channel auth, fake); pairs with `@plinthjs/websockets`. Browser Echo client is a frontend concern (out of scope) | Build      | broadcasting | ✅     |
 | Horizon           | Headless queue supervisor + metrics over `@plinthjs/queue`: `Supervisor`/`MasterSupervisor` (scale, simple/auto balancing, pause/continue/terminate) + `MetricsRecorder` (throughput/runtime/wait); web UI out of scope | Build      | horizon      | ✅     |
 | Telescope         | Headless recorder: `Telescope` + watchers + `EntryStore` (record/batch/tag/filter/prune; query by type/tag/batch); web UI out of scope                                                                                  | Build      | telescope    | ✅     |
 | Pulse             | Headless performance recorder: `Pulse` + recorders (slow query/request/exception/cache/usage) + `PulseStore` aggregates (count/min/max/sum/avg/p95, period buckets, top-N); web UI out of scope                         | Build      | pulse        | ✅     |

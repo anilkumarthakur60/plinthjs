@@ -20,7 +20,7 @@ experience is incomplete: the reactive full-stack promise is a core part of the 
 
 Build the full-stack rendering layer **completely**, in scope:
 
-- **`@plinthjs/view`** — a Blade-equivalent compiler (template → compiled JS render function),
+- **`@plinthjs/view`** — a template compiler (template → compiled JS render function),
   with the engine-vs-build decision deferred to [its own ADR](0000-template.md) at Tier 7.
 - **`@plinthjs/inertia`** — the Inertia server adapter (clients exist for Vue/React).
 - **`@plinthjs/reactive` + `@plinthjs/reactive-client`** — the Livewire-equivalent: server component

@@ -62,7 +62,7 @@ typecheck CI step is still recommended so template/API drift cannot ship again (
 - The generated bootstrap gets dotenv-before-config right for the HTTP path: `import './env.js'` is the first statement of bootstrap/app.ts (templates.ts:189) so config modules' module-scope env() reads see .env values, and real environment variables correctly take precedence over the file (templates.ts:244).
 - HttpKernel renders errors inside the pipeline so global middleware always receive a real Response from next() and can still save sessions/set cookies on failure, and report() is isolated from render() so a throwing reporter cannot break rendering (packages/http/src/kernel.ts:91-98, 104-126) — robust design for an always-on process.
 - The deferred-provider sync-resolution deviation is explicitly documented at the API surface rather than hidden (packages/core/src/application.ts:192-197).
-- Octane's worker flushes per-request container state in a finally block so flushing survives a throwing kernel/hook (packages/octane/src/worker.ts:189-192) — the right instinct about long-lived Node processes, even though the scope granularity is wrong (see findings).
+- Octane's worker flushes per-request container state in a finally block so flushing survives a throwing kernel/hook (packages/cluster/src/worker.ts:189-192) — the right instinct about long-lived Node processes, even though the scope granularity is wrong (see findings).
 - Config cache snapshots are structuredClone'd both on hydrate and produce (packages/core/src/config.ts:36, 197) so the live repository never shares mutable structure with the cache artifact.
 - Lifecycle callback firing iterates by fixed length, deliberately preventing reentrant callback registration from extending the current pass (packages/core/src/application.ts:441-448, 309-315).
 - The node:http adapter's dispatch catch distinguishes headersSent stream failures (destroy the socket) from pre-header failures (clean 500) (packages/http/src/server.ts:33-41).
@@ -71,7 +71,7 @@ typecheck CI step is still recommended so template/API drift cannot ship again (
 
 ### [CRITICAL] Request 'scope' is container-global, not async-context-scoped: scoped() bindings leak across concurrent requests in a long-lived Node process
 
-- **Where:** `/Users/anilkumarthakur/Documents/js-framework/packages/octane/src/worker.ts:202-204`
+- **Where:** `/Users/anilkumarthakur/Documents/js-framework/packages/cluster/src/worker.ts:202-204`
 - **Problem:** a request-per-process runtime gets per-request isolation for free because the process dies per request; Node does not, and Plinth keys 'scope' to the shared container instead of the async execution context. (1) In the default scaffolded server (public/index.ts -> serve(kernel)), forgetScopedInstances is never called, so the documented per-request `scoped()` API silently behaves as a process-wide `singleton()` — a scoped 'current user'/'request context' service is shared across all users' requests. (2) Even under Octane, node:http interleaves concurrent requests on one Application: two in-flight requests share the same scoped instance, and request A's finally-flush drops cached scoped instances out from under still-running request B, which then lazily rebuilds a fresh instance mid-request (torn state). Both modes can cross-contaminate per-user state — corruption, potentially a security issue.
 - **Fix:** Make scope async-context-based, the Node idiom (Adonis/Nest request scope): back scoped instance storage with AsyncLocalStorage (core already ships Context over ALS in context.ts) — Container.make stores/reads scoped instances from an ALS store, and HttpKernel.handle (and queue job execution) opens a fresh store per request via storage.run(). Remove the global flush-after-response model, or at minimum document loudly that scoped() is unsafe under the default server and only valid with serialized request handling.
 - **Verifier:** Confirmed on every cited point, plus empirically reproduced.
@@ -235,8 +235,8 @@ typecheck CI step is still recommended so template/API drift cannot ship again (
 
 **Done right:**
 
-- OctaneWorker's per-request isolation is genuinely correct for a warm-boot Node server: the scoped-instance flush runs in a `finally` so it happens even when the kernel throws (packages/octane/src/worker.ts:189-193), and tick timers are `unref()`d so they never hold the process open (worker.ts:239).
-- Octane's cluster path is carefully guarded: `node:cluster` is lazily imported only when workers > 1 and never forks under a test runner (packages/octane/src/server.ts:56-62, 82-85), and the worker is booted before the socket opens so the first request is served warm (server.ts:89-95).
+- OctaneWorker's per-request isolation is genuinely correct for a warm-boot Node server: the scoped-instance flush runs in a `finally` so it happens even when the kernel throws (packages/cluster/src/worker.ts:189-193), and tick timers are `unref()`d so they never hold the process open (worker.ts:239).
+- Octane's cluster path is carefully guarded: `node:cluster` is lazily imported only when workers > 1 and never forks under a test runner (packages/cluster/src/server.ts:56-62, 82-85), and the worker is booted before the socket opens so the first request is served warm (server.ts:89-95).
 - Queue retry semantics (tries, maxExceptions, backoff arrays, release-does-not-consume-an-attempt) are factored into shared helpers (`runWithRetries`/`runOnce`, packages/queue/src/queue.ts:126-194) used by both drivers so semantics cannot drift, and time is injected everywhere via a Clock seam — deterministic and testable, very Node-idiomatic.
 - ArrayQueue.work() measures due-ness against the instant the drain started (queue.ts:413-427), so a job that perpetually releases itself cannot spin a drain forever — a real footgun pre-empted.
 - The cron engine implements the obscure dom/dow 'either field matches when both are restricted' convention correctly and bounds nextRunDate scanning so an impossible expression throws instead of spinning (packages/scheduling/src/cron.ts:157-162, 174-183).
@@ -247,8 +247,8 @@ typecheck CI step is still recommended so template/API drift cannot ship again (
 
 ### [CRITICAL] No real queue:work daemon; the only loop (Supervisor.run) busy-spins on microtasks and starves the event loop at 100% CPU
 
-- **Where:** `/Users/anilkumarthakur/Documents/js-framework/packages/horizon/src/supervisor.ts:312`
-- **Problem:** There is no long-lived worker anywhere — ArrayQueue.work() is a one-shot drain, and the only continuous driver, Supervisor.run(), has no sleep/poll interval. On an empty queue every await resolves as a microtask, so the loop never yields to the macrotask queue: timers, I/O, and even signal-handler JS callbacks are starved while a core is pegged at 100%. The process effectively hangs. The reference Worker::daemon() sleeps (--sleep=3) when no job is available and re-polls; nothing equivalent exists. There are also no --max-jobs / --max-time / memory-limit recycling knobs (grep maxJobs/maxTime/memory across packages/queue and packages/horizon: zero hits), so a worker can never self-recycle for a process manager to restart.
+- **Where:** `/Users/anilkumarthakur/Documents/js-framework/packages/queue-supervisor/src/supervisor.ts:312`
+- **Problem:** There is no long-lived worker anywhere — ArrayQueue.work() is a one-shot drain, and the only continuous driver, Supervisor.run(), has no sleep/poll interval. On an empty queue every await resolves as a microtask, so the loop never yields to the macrotask queue: timers, I/O, and even signal-handler JS callbacks are starved while a core is pegged at 100%. The process effectively hangs. The reference Worker::daemon() sleeps (--sleep=3) when no job is available and re-polls; nothing equivalent exists. There are also no --max-jobs / --max-time / memory-limit recycling knobs (grep maxJobs/maxTime/memory across packages/queue and packages/queue-supervisor: zero hits), so a worker can never self-recycle for a process manager to restart.
 - **Fix:** Build a real worker loop: `await setTimeout(pollMs)` from node:timers/promises whenever a tick processes zero jobs; add maxJobs/maxTimeSeconds options and an RSS check (process.memoryUsage().rss) that exits cleanly with a distinct code so pm2/systemd/k8s restart the process — the reference framework's stopIfNecessary() translated to Node.
 - **Verifier:** Claim fully verified, every sub-claim reproduced from source.
 
@@ -261,14 +261,14 @@ typecheck CI step is still recommended so template/API drift cannot ship again (
 
 ### [HIGH] No SIGTERM/SIGINT handling or graceful drain in any long-running surface — workers, octane, scheduler all die mid-flight
 
-- **Where:** `/Users/anilkumarthakur/Documents/js-framework/packages/octane/src/server.ts:146`
+- **Where:** `/Users/anilkumarthakur/Documents/js-framework/packages/cluster/src/server.ts:146`
 - **Problem:** Under pm2/systemd/k8s, shutdown is a SIGTERM followed by SIGKILL after a grace period. Node's default SIGTERM behavior terminates the process immediately: in-flight HTTP responses are cut, a job in the middle of handle() is killed without firing failed()/JobFailed, and Application.terminate()/worker terminate hooks never run. The reference Worker traps SIGTERM and finishes the current job ($shouldQuit); Octane drains workers. Additionally, even when stop() is called manually, `server.close()` without `closeIdleConnections()` waits forever on keep-alive sockets (Node ≥18.2 provides it), so a clean drain can stall past the kill deadline.
 - **Fix:** Add a shutdown coordinator: process.once('SIGTERM'|'SIGINT') → stop accepting (server.close() + server.closeIdleConnections()), let the in-flight job/request finish, run terminate hooks, exit 0 — with a hard deadline (e.g. 30s) that force-exits non-zero. Expose the same hook for the worker loop ('finish current job, then stop').
 - **Verifier:** CONFIRMED.
 
 ### [HIGH] No job timeout enforcement; one hung job permanently wedges every worker slot because Supervisor.tick awaits Promise.all of all slots
 
-- **Where:** `/Users/anilkumarthakur/Documents/js-framework/packages/horizon/src/supervisor.ts:300`
+- **Where:** `/Users/anilkumarthakur/Documents/js-framework/packages/queue-supervisor/src/supervisor.ts:300`
 - **Problem:** The reference Worker enforces $timeout per job (pcntl_alarm kills the child and records the job as failed). Plinth has nothing: a handle() that never resolves (stuck await on a dead socket — routine in Node) blocks ArrayQueue.work() forever, and because Supervisor.tick() folds every slot through one Promise.all, a single hung job halts processing on ALL queues the supervisor watches, silently and permanently. Scheduled events have the same gap — Event.run awaits the callback with no deadline.
 - **Fix:** Add Job.timeout (seconds), enforced Node-idiomatically: pass an AbortSignal into handle(signal) and race it with timers/promises setTimeout; on expiry count a failed attempt (failOnTimeout semantics), fire JobFailed/release, and recycle the worker if the underlying promise can't be cancelled. Same deadline option for scheduled events.
 - **Verifier:** CONFIRMED, including empirically.

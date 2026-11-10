@@ -1,6 +1,6 @@
 {
   "name": "@plinthjs/console",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Plinth console: command base, signature parsing, kernel.",
   "keywords": [
     "plinth",

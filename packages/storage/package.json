@@ -1,6 +1,6 @@
 {
   "name": "@plinthjs/storage",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Plinth filesystem abstraction: disks over node:fs + in-memory.",
   "keywords": [
     "plinth",

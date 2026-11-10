@@ -1,12 +1,12 @@
 /**
- * Authentication middleware bridging `@plinthjs/auth` to `@plinthjs/http` — the Laravel `Authenticate`
+ * Authentication middleware bridging `@plinthjs/auth` to `@plinthjs/http` — the `Authenticate`
  * (`auth`) middleware family. {@link authenticateSession} resolves the user from the session
  * (requires the session middleware) and {@link authenticateToken} from a request token; both attach
  * the user to the request (readable via {@link getUser}) or render a `401` via
  * {@link AuthenticationError}. {@link authenticateSession} also keeps a hash of the user's password
- * in the session (the Laravel `AuthenticateSession` middleware) so sessions die when the password
+ * in the session so sessions die when the password
  * changes — e.g. after `SessionGuard.logoutOtherDevices`. {@link redirectIfAuthenticated} is the
- * `guest` middleware, and {@link requirePassword} / {@link confirmPassword} implement the Laravel
+ * `guest` middleware, and {@link requirePassword} / {@link confirmPassword} implement the conventional
  * `password.confirm` flow over an `auth.password_confirmed_at` session timestamp.
  */
 import { HttpException, Response } from '@plinthjs/http'
@@ -24,7 +24,7 @@ const USER_ATTRIBUTE = 'plinth.user'
 /** Session key holding the epoch-seconds timestamp of the last password confirmation. */
 export const PASSWORD_CONFIRMED_AT_SESSION_KEY = 'auth.password_confirmed_at'
 
-/** Default password-confirmation window in seconds — Laravel's `auth.password_timeout`. */
+/** Default password-confirmation window in seconds — the conventional `auth.password_timeout`. */
 const DEFAULT_PASSWORD_TIMEOUT_SECONDS = 10_800
 
 /** Raised when authentication is required but the request is unauthenticated (renders `401`). */
@@ -43,7 +43,7 @@ export function getUser(req: Request): Authenticatable | undefined {
 /**
  * Authenticate via the session — the web `auth` middleware. Requires the session middleware to have
  * run; resolves the user from the session id and attaches it, or throws {@link AuthenticationError}.
- * Also enforces the Laravel `AuthenticateSession` password-hash check: the user's password hash is
+ * Also enforces the `AuthenticateSession` password-hash check: the user's password hash is
  * stored in the session on first sight and compared on every request, so a password change (e.g.
  * `SessionGuard.logoutOtherDevices`) logs every stale session out.
  */
@@ -82,7 +82,7 @@ export function authenticateToken(provider: UserProvider, inputKey?: string): Mi
 }
 
 /**
- * Redirect authenticated users away (e.g. from login/register pages) — the Laravel
+ * Redirect authenticated users away (e.g. from login/register pages) — the conventional
  * `RedirectIfAuthenticated` (`guest`) middleware. Guests (and requests without a session) pass
  * through; an authenticated session is redirected to `redirectTo`.
  */
@@ -96,7 +96,7 @@ export function redirectIfAuthenticated(provider: UserProvider, redirectTo = '/h
 }
 
 /**
- * Require a recent password confirmation — the Laravel `RequirePassword` (`password.confirm`)
+ * Require a recent password confirmation — the `RequirePassword` (`password.confirm`)
  * middleware. Passes when the session's `auth.password_confirmed_at` timestamp is within
  * `passwordTimeoutSeconds`; otherwise redirects to `redirectTo` (or renders `423 Locked` for JSON
  * clients). Stamp the timestamp via {@link confirmPassword} after re-validating the password.
@@ -121,7 +121,7 @@ export function requirePassword(
 }
 
 /**
- * Re-validate the user's password and stamp the session's confirmation timestamp — what Laravel's
+ * Re-validate the user's password and stamp the session's confirmation timestamp — what the conventional
  * `ConfirmablePasswordController` does for the `password.confirm` flow. Returns `false` (leaving
  * the session untouched) when the password does not match.
  */

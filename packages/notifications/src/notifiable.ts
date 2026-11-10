@@ -1,5 +1,5 @@
 /**
- * The notifiable contract — the Laravel `Illuminate\Notifications\Notifiable` trait equivalent. A
+ * The notifiable contract. A
  * {@link Notifiable} is anything that can receive a notification: typically a User model, but also
  * an {@link AnonymousNotifiable} for "on-demand" routing to a raw address with no model behind it.
  *
@@ -10,7 +10,7 @@
  */
 
 /**
- * `Notifiable` — a notification recipient, the `Illuminate\Notifications\Notifiable` equivalent.
+ * `Notifiable` — a notification recipient.
  * Implemented by application models (a User) and by {@link AnonymousNotifiable} for on-demand sends.
  */
 export interface Notifiable {
@@ -31,10 +31,10 @@ export interface Notifiable {
 }
 
 /**
- * `AnonymousNotifiable` — the `Illuminate\Notifications\AnonymousNotifiable` equivalent. A
+ * `AnonymousNotifiable` —. A
  * route-only recipient with no backing model: it carries a `{ channel: target }` map and resolves
  * {@link Notifiable.routeNotificationFor} straight out of it, so you can notify a raw address (e.g.
- * `{ mail: 'a@b.c' }`). Construct via {@link onDemand} for the Laravel `Notification::route(...)`
+ * `{ mail: 'a@b.c' }`). Construct via {@link onDemand} for the `Notification::route(...)`
  * fluent feel.
  */
 export class AnonymousNotifiable implements Notifiable {

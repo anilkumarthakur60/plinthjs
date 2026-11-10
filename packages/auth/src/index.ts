@@ -1,12 +1,12 @@
 /**
- * @plinthjs/auth — authentication, the Laravel `Illuminate\Auth` equivalent.
+ * @plinthjs/auth — authentication.
  *
  * The {@link Authenticatable} / {@link UserProvider} / {@link Guard} contracts, an in-memory
  * {@link ArrayUserProvider} over {@link GenericUser}s (passwords verified through `@plinthjs/encryption`,
  * re-hashed on login via {@link UserProvider.rehashPasswordIfRequired}), the {@link SessionGuard}
  * (stateful, web — with `attemptWhen`, HTTP Basic, remember-me, and the logout variants), the
  * {@link TokenGuard} (stateless, API), the {@link RequestGuard} behind
- * {@link AuthManager.viaRequest}, an {@link AuthManager} that resolves named guards, the Laravel
+ * {@link AuthManager.viaRequest}, an {@link AuthManager} that resolves named guards, the conventional
  * auth event classes dispatched through the structural {@link AuthEvents} seam, and the
  * {@link authenticateSession} / {@link authenticateToken} / {@link redirectIfAuthenticated} /
  * {@link requirePassword} HTTP middleware (with {@link getUser} to read the user off the request).

@@ -1,6 +1,6 @@
 # @plinthjs/mail
 
-The Plinth mail layer — the `Illuminate\Mail` equivalent. Mailables (fluent or subclassed),
+The Plinth mail layer —. Mailables (fluent or subclassed),
 a swappable transport contract, and the mailer that drives the send lifecycle.
 
 No transport here touches the network: `ArrayTransport` captures messages in memory for
@@ -19,13 +19,13 @@ const mailer = new Mailer(transport)
 await mailer.send(
   new Mailable()
     .from({ email: 'no-reply@app.com', name: 'App' })
-    .to('taylor@laravel.com')
+    .to('taylor@example.com')
     .subject('Welcome')
     .html('<h1>Hello</h1>'),
 )
 
 // Fluent recipient entry point.
-await mailer.to('taylor@laravel.com').cc('manager@app.com').send(new Mailable().subject('Hi'))
+await mailer.to('taylor@example.com').cc('manager@app.com').send(new Mailable().subject('Hi'))
 
 // Quick one-off plain-text mail.
 await mailer.raw('Heads up', (m) => m.to('ops@app.com').subject('Notice'))

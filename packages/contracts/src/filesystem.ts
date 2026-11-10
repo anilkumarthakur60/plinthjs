@@ -1,5 +1,5 @@
 /**
- * Filesystem contract — the Laravel `Illuminate\Contracts\Filesystem\Filesystem` equivalent. A
+ * Filesystem contract. A
  * {@link Disk} is a single named storage location (local directory, in-memory tree, cloud bucket)
  * exposed as a uniform async API, so the layer above never cares which driver backs it. This is the
  * common read/write/exists/delete/list subset; concrete disks may offer more. Paths are POSIX-style
@@ -7,7 +7,7 @@
  */
 
 /**
- * The core filesystem surface — the common subset of `Illuminate\Contracts\Filesystem\Filesystem`.
+ * The core filesystem surface — the common subset of what filesystems share.
  * Every method is async so a driver may be backed by network or disk I/O.
  */
 export interface Disk {

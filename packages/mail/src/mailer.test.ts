@@ -20,7 +20,7 @@ describe('Mailer', () => {
       const mailer = new Mailer(transport)
       const mailable = new Mailable()
         .from('no-reply@app.com')
-        .to('taylor@laravel.com')
+        .to('taylor@example.com')
         .subject('Welcome')
         .text('Hello')
 
@@ -30,7 +30,7 @@ describe('Mailer', () => {
       expect(transport.sent).toHaveLength(1)
       const sent = transport.sent[0]!
       expect(sent.from).toEqual({ email: 'no-reply@app.com' })
-      expect(sent.to).toEqual([{ email: 'taylor@laravel.com' }])
+      expect(sent.to).toEqual([{ email: 'taylor@example.com' }])
       expect(sent.subject).toBe('Welcome')
       expect(sent.text).toBe('Hello')
     })
@@ -100,9 +100,9 @@ describe('Mailer', () => {
     it('layers the recipients onto the mailable before dispatch', async () => {
       const transport = new ArrayTransport()
       const mailer = new Mailer(transport)
-      await mailer.to('taylor@laravel.com').send(new Mailable().subject('Hi'))
+      await mailer.to('taylor@example.com').send(new Mailable().subject('Hi'))
       const sent = transport.sent[0]!
-      expect(sent.to).toEqual([{ email: 'taylor@laravel.com' }])
+      expect(sent.to).toEqual([{ email: 'taylor@example.com' }])
       expect(sent.subject).toBe('Hi')
     })
 

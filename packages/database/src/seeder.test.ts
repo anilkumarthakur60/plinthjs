@@ -18,7 +18,7 @@ class RoleSeeder extends Seeder {
   }
 }
 
-// A root seeder that delegates to children via `call` — the Laravel `DatabaseSeeder` pattern.
+// A root seeder that delegates to children via `call` — the `DatabaseSeeder` pattern.
 class DatabaseSeeder extends Seeder {
   async run(): Promise<void> {
     await this.call([UserSeeder, RoleSeeder])

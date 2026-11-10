@@ -30,11 +30,11 @@ function allContents(fs: MemoryFs): string {
 }
 
 describe('scaffold', () => {
-  it('writes the web stack with the Laravel layout under src/ and no leftover placeholders', () => {
+  it('writes the web stack with the layout under src/ and no leftover placeholders', () => {
     const fs = new MemoryFs()
     const written = scaffold({ name: 'my-blog', stack: 'web', targetDir: '/out', fs })
 
-    // The Laravel skeleton, rooted under src/, plus the top-level entries.
+    //
     expect(written).toContain('public/index.ts')
     expect(written).toContain('artisan')
     expect(written).toContain('src/bootstrap/app.ts')
@@ -99,7 +99,7 @@ describe('scaffold', () => {
     // The auth provider is registered in bootstrap/providers.ts.
     expect(fs.files.get('/out/src/bootstrap/providers.ts')).toContain('AuthServiceProvider')
 
-    // The migration adds Laravel's auth columns.
+    // The migration adds the usual auth columns.
     const migration =
       fs.files.get('/out/src/database/migrations/0001_01_01_000000_create_users_table.ts') ?? ''
     expect(migration).toContain('remember_token')
@@ -115,11 +115,11 @@ describe('scaffold', () => {
     expect(pkg.dependencies['@plinthjs/validation']).toBe('^0.1.0')
   })
 
-  it('scaffolds the full Laravel config tree and a MySQL driver (SQLite stays the default)', () => {
+  it('scaffolds the full conventional config tree and a MySQL driver (SQLite stays the default)', () => {
     const fs = new MemoryFs()
     const written = scaffold({ name: 'shop', stack: 'web', targetDir: '/c', fs })
 
-    // The fresh-Laravel config set, as .ts modules.
+    // The default config set, as .ts modules.
     for (const name of [
       'app',
       'auth',
@@ -161,7 +161,7 @@ describe('scaffold', () => {
     expect(bootstrap).toContain('mailConfig')
   })
 
-  it('ships the three default Laravel migrations (users, cache, jobs)', () => {
+  it('ships the three default migrations (users, cache, jobs)', () => {
     const fs = new MemoryFs()
     const written = scaffold({ name: 'migrated', stack: 'web', targetDir: '/m', fs })
 
@@ -169,7 +169,7 @@ describe('scaffold', () => {
     expect(written).toContain('src/database/migrations/0001_01_01_000001_create_cache_table.ts')
     expect(written).toContain('src/database/migrations/0001_01_01_000002_create_jobs_table.ts')
 
-    // The users migration also creates password_reset_tokens + sessions (the Laravel layout).
+    // The users migration also creates password_reset_tokens + sessions.
     const users =
       fs.files.get('/m/src/database/migrations/0001_01_01_000000_create_users_table.ts') ?? ''
     expect(users).toContain("schema.create('users'")
@@ -206,11 +206,11 @@ describe('scaffold', () => {
     expect(apiWritten).toContain('src/database/migrations/0001_01_01_000002_create_jobs_table.ts')
   })
 
-  it('fills the Laravel skeleton gaps: env keys, app config, /up route, and public/storage files', () => {
+  it('fills the skeleton gaps: env keys, app config, /up route, and public/storage files', () => {
     const fs = new MemoryFs()
     scaffold({ name: 'parity', stack: 'web', targetDir: '/p', fs })
 
-    // .env.example carries the fresh-Laravel key set.
+    // .env.example carries the default key set.
     const dotenv = fs.files.get('/p/.env.example') ?? ''
     for (const line of [
       'APP_MAINTENANCE_DRIVER=file',
@@ -240,7 +240,7 @@ describe('scaffold', () => {
     expect(appConfig).toContain("env('APP_PREVIOUS_KEYS', '')")
     expect(appConfig).toContain("driver: env('APP_MAINTENANCE_DRIVER', 'file')")
 
-    // The /up health route (Laravel 11+'s health: '/up') on the web routes.
+    // The /up health route on the web routes.
     const webRoutes = fs.files.get('/p/src/routes/web.ts') ?? ''
     expect(webRoutes).toContain("router.get('/up'")
     expect(webRoutes).toContain("Response.html('OK')")
@@ -295,7 +295,7 @@ describe('scaffold', () => {
     expect(written).toContain('src/app/Console/migrations.ts')
     expect(written).toContain('src/bootstrap/router.ts')
 
-    // The Laravel-style command set under src/app/Console/Commands.
+    //
     for (const command of [
       'MigrateCommand',
       'MigrateRollbackCommand',
@@ -372,12 +372,12 @@ describe('scaffold', () => {
     expect(pkg.dependencies['@plinthjs/vite']).toBe('^0.1.0')
     expect(pkg.devDependencies['@vitejs/plugin-react']).toBeDefined()
 
-    // The Vite build plugin is Plinth's own, not laravel-vite-plugin.
+    // The Vite build plugin is Plinth's own, not a third-party plugin.
     expect(pkg.devDependencies['@plinthjs/vite-plugin']).toBe('^0.1.0')
-    expect(pkg.devDependencies['laravel-vite-plugin']).toBeUndefined()
+    expect(pkg.devDependencies['example-vite-plugin']).toBeUndefined()
     const viteConfig = fs.files.get('/r/vite.config.ts') ?? ''
     expect(viteConfig).toContain("import plinth from '@plinthjs/vite-plugin'")
-    expect(viteConfig).not.toContain('laravel-vite-plugin')
+    expect(viteConfig).not.toContain('example-vite-plugin')
 
     // The React controller emits the Fast Refresh preamble; the Vue one does not.
     const controller = fs.files.get('/r/src/app/Http/Controllers/HomeController.ts') ?? ''

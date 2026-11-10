@@ -1,5 +1,5 @@
 /**
- * `Context` — the Laravel 11+ `Illuminate\Log\Context\Repository` equivalent. A request-scoped
+ * `Context`. A request-scoped
  * bag of structured data in two compartments: **visible** data, merged into every log record's
  * context when the repository is attached to a {@link import('./logger').Logger}, and **hidden**
  * data, carried alongside (for queue propagation, auth payloads, …) but never written to a log
@@ -12,7 +12,7 @@ import type { LogContext } from './handler'
 /**
  * The snapshot produced by {@link Context.dehydrate} and consumed by {@link Context.hydrate} —
  * both compartments, deep-copied so later mutations of the live repository don't leak in. The
- * Laravel queue-propagation payload equivalent.
+ * the usual queue-propagation payload equivalent.
  */
 export interface DehydratedContext {
   /** The visible data at dehydration time. */
@@ -22,8 +22,8 @@ export interface DehydratedContext {
 }
 
 /**
- * `Context` — visible + hidden contextual data shared across log lines, the
- * `Illuminate\Log\Context\Repository` equivalent. Attach one to a `Logger` (or a `LogManager`)
+ * `Context` — visible + hidden contextual data shared across log lines.
+ * Attach one to a `Logger` (or a `LogManager`)
  * and every record's context is enriched with the visible compartment; hidden values never
  * appear on a line but survive {@link Context.dehydrate} / {@link Context.hydrate} round-trips.
  */
@@ -187,7 +187,7 @@ export class Context {
    * Snapshot both compartments for transport across a queue boundary — the `Context::dehydrate`
    * equivalent. Values are deep-copied (`structuredClone`), so later pushes on the live
    * repository don't mutate the snapshot. Returns `null` when the repository is empty, matching
-   * Laravel (no payload to carry).
+   * the usual (no payload to carry).
    */
   dehydrate(): DehydratedContext | null {
     if (this.isEmpty()) return null

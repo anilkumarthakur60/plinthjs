@@ -1,12 +1,12 @@
 /**
- * Core support contracts — the Laravel `Illuminate\Contracts\Support` interfaces. These tiny,
+ * Core support contracts — the interfaces. These tiny,
  * structural shapes let any value advertise that it can be turned into an array
  * ({@link Arrayable}), serialized to JSON ({@link Jsonable}), or rendered to a string
  * ({@link Renderable}) without coupling the consumer to a concrete type.
  */
 
 /**
- * A value convertible to an array — the `Illuminate\Contracts\Support\Arrayable` equivalent.
+ * A value convertible to an array.
  * Generic over the element type so `Arrayable<User>` yields `User[]`.
  */
 export interface Arrayable<T = unknown> {
@@ -15,7 +15,7 @@ export interface Arrayable<T = unknown> {
 }
 
 /**
- * A value convertible to a plain keyed object — the `Illuminate\Contracts\Support\Arrayable`
+ * A value convertible to a plain keyed object — following the conventional design
  * object-shaped variant, for things that flatten to a record rather than a list.
  */
 export interface Objectable<T = unknown> {
@@ -24,7 +24,7 @@ export interface Objectable<T = unknown> {
 }
 
 /**
- * A value convertible to a JSON-safe representation — the `Illuminate\Contracts\Support\Jsonable`
+ * A value convertible to a JSON-safe representation — following the conventional design
  * equivalent. Returns the value to be serialized (not the JSON string) so callers control encoding.
  */
 export interface Jsonable {
@@ -33,7 +33,7 @@ export interface Jsonable {
 }
 
 /**
- * A value that can render itself to a string — the `Illuminate\Contracts\Support\Renderable`
+ * A value that can render itself to a string — following the conventional design
  * equivalent (e.g. a view or a mailable preview).
  */
 export interface Renderable {

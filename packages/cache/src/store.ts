@@ -1,9 +1,9 @@
 /**
- * The cache store seam — the Laravel `Illuminate\Contracts\Cache\Store` equivalent. A `Store` is
+ * The cache store seam. A `Store` is
  * the lowest layer: it persists keyed values with optional time-to-live, exposed as an async API
  * so disk/network-backed stores (Redis, file, database) can slot in without changing the
  * {@link Repository} above. The first implementation is {@link ArrayStore}, the in-memory
- * `Illuminate\Cache\ArrayStore` equivalent.
+ * store.
  *
  * Time is injected: every store takes `{ now?: () => number }` returning epoch milliseconds, so
  * expiry is deterministic in tests. The default reads the system clock.
@@ -23,8 +23,8 @@ export interface StoreOptions {
 }
 
 /**
- * The cache store contract — the `Illuminate\Contracts\Cache\Store` equivalent. Every method is
- * async so a store may be backed by I/O. TTLs are expressed in **seconds** (Laravel's unit); a
+ * The cache store contract. Every method is
+ * async so a store may be backed by I/O. TTLs are expressed in **seconds**; a
  * `null`/omitted TTL on {@link Store.put}/{@link Store.add} means "store, but with no expiry yet"
  * is not implied — callers wanting permanence use {@link Store.forever}.
  */
@@ -70,7 +70,7 @@ interface Entry {
 }
 
 /**
- * `ArrayStore` — the in-memory `Illuminate\Cache\ArrayStore` equivalent. Holds entries in a `Map`
+ * `ArrayStore` — the in-memory. Holds entries in a `Map`
  * with per-key absolute expiry computed from the injected clock; an entry whose `expiresAt` has
  * passed is treated as a miss (and pruned on access). Purely in-process and non-persistent, it is
  * the workhorse for tests and the array cache driver.
@@ -190,7 +190,7 @@ export interface FileStoreOptions extends StoreOptions {
 
 /**
  * The on-disk envelope a {@link FileStore} serialises per key: the value, its absolute expiry, and
- * the raw key (kept for clarity/debugging since the filename is a hash). The `Illuminate` file
+ * the raw key (kept for clarity/debugging since the filename is a hash). The file
  * driver's `expiry + serialized payload` equivalent, expressed as JSON.
  */
 interface FileEnvelope {
@@ -203,7 +203,7 @@ interface FileEnvelope {
 }
 
 /**
- * `FileStore` — the `Illuminate\Cache\FileStore` equivalent. Persists each entry to its own JSON
+ * `FileStore`. Persists each entry to its own JSON
  * file under {@link FileStoreOptions.directory}, so the cache survives process restarts. The key is
  * hashed (sha1) into a filesystem-safe filename while the raw key is kept inside the envelope; the
  * absolute expiry rides alongside the value, and an entry whose `expiresAt` has passed is unlinked

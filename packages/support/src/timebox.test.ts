@@ -47,7 +47,7 @@ describe('Timebox', () => {
     Sleep.assertSleptTimes(1)
   })
 
-  it('a callback can flip returnEarly mid-flight (the Laravel auth pattern)', async () => {
+  it('a callback can flip returnEarly mid-flight', async () => {
     Sleep.fake()
 
     await new Timebox().call((timebox) => {

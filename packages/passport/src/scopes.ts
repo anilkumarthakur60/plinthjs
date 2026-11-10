@@ -1,5 +1,5 @@
 /**
- * Scopes and OAuth error shapes — the Laravel Passport `Scope` registry and OAuth error equivalents.
+ * Scopes and OAuth error shapes — the Passport `Scope` registry and OAuth error equivalents.
  *
  * A {@link ScopeRegistry} is the server-wide catalogue of scopes an application understands (the
  * Passport `Passport::tokensCan()` equivalent). Requested scopes are validated against BOTH this
@@ -40,7 +40,7 @@ export interface OAuthErrorBody {
 
 /**
  * The single error type thrown throughout the package. It is OAuth-shaped: {@link code} is the
- * RFC 6749 `error` field and the standard `Error.message` doubles as `error_description`. Call
+ * RFC 6749 `error` field and the conventional `Error.message` doubles as `error_description`. Call
  * {@link toResponseBody} to get the exact `{ error, error_description }` JSON the spec mandates.
  */
 export class OAuthError extends Error {
@@ -117,7 +117,7 @@ export interface ScopeDefinition {
 }
 
 /**
- * The catalogue of scopes the server understands — the Laravel Passport `Passport::tokensCan()`
+ * The catalogue of scopes the server understands — the Passport `Passport::tokensCan()`
  * store. Scopes are registered with {@link define}, listed with {@link all}, and checked with
  * {@link has}. The wildcard `'*'` is implicitly known and need not be defined.
  */

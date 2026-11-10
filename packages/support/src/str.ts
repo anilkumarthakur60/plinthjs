@@ -1,5 +1,5 @@
 /**
- * `Str` — string helpers, the Laravel `Illuminate\Support\Str` equivalent, plus the fluent
+ * `Str` — string helpers, plus the fluent
  * {@link Stringable} returned by `Str.of()`.
  */
 
@@ -772,7 +772,7 @@ export class Stringable {
     return this.wrap(Str.reverse(this.val))
   }
   substr(start: number, length?: number): Stringable {
-    // eslint-disable-next-line unicorn/prefer-string-slice -- Str.substr is our Laravel-parity method, not String#substr.
+    // eslint-disable-next-line unicorn/prefer-string-slice -- Str.substr is our conventional method, not String#substr.
     return this.wrap(Str.substr(this.val, start, length))
   }
   take(limit: number): Stringable {

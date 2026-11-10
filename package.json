@@ -2,7 +2,7 @@
   "name": "plinth-monorepo",
   "version": "0.0.0",
   "private": true,
-  "description": "Plinth — a faithful recreation of the Laravel framework and ecosystem in TypeScript.",
+  "description": "Plinth — a faithful recreation of a batteries-included full-stack web framework and ecosystem in TypeScript.",
   "type": "module",
   "packageManager": "pnpm@10.33.0",
   "engines": {

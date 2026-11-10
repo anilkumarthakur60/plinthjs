@@ -1,6 +1,6 @@
 # @plinthjs/events
 
-The Plinth event dispatcher — the `Illuminate\Events` equivalent. Register listeners, fire events,
+The Plinth event dispatcher. Register listeners, fire events,
 match wildcards, halt propagation, and group registrations behind subscribers.
 
 ```ts

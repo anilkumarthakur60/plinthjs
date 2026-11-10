@@ -1,19 +1,17 @@
 /**
- * Queue contracts — the Laravel `Illuminate\Contracts\Queue` + `Illuminate\Bus\Queueable`
- * interfaces. {@link ShouldQueue} is the marker that opts work into the queue; {@link QueueJob} is
+ * Queue contracts — the queueing and job interfaces. {@link ShouldQueue} is the marker that opts work into the queue; {@link QueueJob} is
  * the unit of deferred work whose `handle()` a driver runs; {@link JobMiddleware} wraps that call
  * with cross-cutting concerns. {@link Queueable} is the alias used where a queueable job is expected.
  */
 
 /**
- * Marker that a class should be dispatched onto a queue rather than run inline — the
- * `Illuminate\Contracts\Queue\ShouldQueue` equivalent. Intentionally empty: it tags intent only.
+ * Marker that a class should be dispatched onto a queue rather than run inline. Intentionally empty: it tags intent only.
  */
-// eslint-disable-next-line @typescript-eslint/no-empty-object-type -- ShouldQueue is a pure marker interface, like Laravel's
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type -- ShouldQueue is a pure marker interface, like other marker interfaces
 export interface ShouldQueue {}
 
 /**
- * The unit of deferred work — the `ShouldQueue` + `Illuminate\Bus\Queueable` equivalent. A driver
+ * The unit of deferred work — the `ShouldQueue` +. A driver
  * `await`s {@link QueueJob.handle}; an optional {@link QueueJob.tries} bounds attempts before the
  * job is treated as failed, and {@link QueueJob.middleware} wraps the call to `handle`.
  */
@@ -30,7 +28,7 @@ export interface QueueJob {
 export type Queueable = QueueJob
 
 /**
- * One link in a job's middleware pipeline — the Laravel job-middleware (`handle($job, $next)`)
+ * One link in a job's middleware pipeline — the job-middleware (`handle($job, $next)`)
  * equivalent, expressed as a function. Awaiting `next()` runs the rest of the pipeline (and
  * ultimately `handle`); skipping it short-circuits the job.
  */

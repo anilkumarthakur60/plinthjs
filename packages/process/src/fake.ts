@@ -1,7 +1,6 @@
 /**
  * Testing helpers — a fake process runner that records spawned commands and returns stubbed results
- * instead of touching the OS, plus the assertions to verify what ran. The Laravel `Process::fake()` /
- * `Illuminate\Process\FakeProcessResult` + `FakeProcessSequence` equivalent.
+ * instead of touching the OS, plus the assertions to verify what ran.
  *
  * {@link installFake} swaps the active {@link ProcessRunner} for one that, on every `run`/`start`,
  * matches the command against the configured stubs, records the invocation, and returns an
@@ -23,7 +22,7 @@ import type {
 
 /**
  * A stubbed process outcome — the captured output and exit code a fake returns for a matched command.
- * All fields are optional and default to empty output / exit code `0` (success). The Laravel
+ * All fields are optional and default to empty output / exit code `0` (success). The conventional
  * `Process::result(...)` / `FakeProcessResult` equivalent.
  */
 export interface FakeProcessResult {
@@ -46,7 +45,7 @@ export function fakeResult(result?: FakeProcessResult): FakeProcessResult {
 
 /**
  * A stub value mapped from a command pattern — either a {@link FakeProcessResult} or a factory that
- * receives the resolved command line and returns one (the Laravel result closure).
+ * receives the resolved command line and returns one.
  */
 export type FakeStub = FakeProcessResult | ((command: string) => FakeProcessResult)
 
@@ -94,7 +93,7 @@ function resolveStub(stub: FakeStub, command: string): FakeProcessResult {
 
 /**
  * `ProcessFake` — the recording, stubbing process runner installed by {@link Process.fake}, the
- * Laravel `Illuminate\Process\Factory` in fake mode. It records every command run through it and
+ * a fake mode. It records every command run through it and
  * returns the stubbed {@link ProcessResult} for the first matching pattern (or an empty success when
  * nothing matches), spawning nothing. Use the `assert*` methods to express test expectations.
  */
@@ -115,8 +114,7 @@ export class ProcessFake {
 
   /**
    * Forbid stray processes: while this fake is installed, running a command that matches none of the
-   * configured stub patterns throws instead of silently returning an empty success — the Laravel
-   * `Process::preventStrayProcesses()`. Returns `this` so it chains off `Process.fake(...)`.
+   * configured stub patterns throws instead of silently returning an empty success — the `Process::preventStrayProcesses()`. Returns `this` so it chains off `Process.fake(...)`.
    */
   preventStrayProcesses(): this {
     this.strayPrevention = true
@@ -168,7 +166,7 @@ export class ProcessFake {
   }
 
   /**
-   * Assert at least one command matching `matcher` was run — the Laravel `Process::assertRan`. Throws
+   * Assert at least one command matching `matcher` was run — the `Process::assertRan`. Throws
    * when none matched. `matcher` is a `*`-wildcard pattern (or exact string), or a predicate.
    */
   assertRan(matcher: string | CommandPredicate): void {
@@ -180,7 +178,7 @@ export class ProcessFake {
   }
 
   /**
-   * Assert exactly `times` commands matching `matcher` were run — the Laravel `Process::assertRanTimes`.
+   * Assert exactly `times` commands matching `matcher` were run — the `Process::assertRanTimes`.
    * Throws when the count differs.
    */
   assertRanTimes(matcher: string | CommandPredicate, times: number): void {
@@ -193,7 +191,7 @@ export class ProcessFake {
   }
 
   /**
-   * Assert no command matching `matcher` was run — the Laravel `Process::assertNotRan`. Throws when
+   * Assert no command matching `matcher` was run — the `Process::assertNotRan`. Throws when
    * one or more matched.
    */
   assertNotRan(matcher: string | CommandPredicate): void {
@@ -205,7 +203,7 @@ export class ProcessFake {
     }
   }
 
-  /** Assert no process at all was run — the Laravel `Process::assertNothingRan`. Throws otherwise. */
+  /** Assert no process at all was run — the `Process::assertNothingRan`. Throws otherwise. */
   assertNothingRan(): void {
     if (this.recorded.length > 0) {
       const names = this.recorded.map((record) => record.command).join(', ')
@@ -294,7 +292,7 @@ let currentFake: ProcessFake | undefined
 
 /**
  * Install a {@link ProcessFake} as the active runner so `run`/`start` return stubbed results instead
- * of spawning — the Laravel `Process::fake()`. Returns the fake for assertions. Call {@link clearFake}
+ * of spawning — the `Process::fake()`. Returns the fake for assertions. Call {@link clearFake}
  * (or `Process.fake` again) to reinstall/replace.
  */
 export function installFake(stubs?: FakeStubs): ProcessFake {
@@ -309,7 +307,7 @@ export function activeFake(): ProcessFake | undefined {
   return currentFake
 }
 
-/** Uninstall any active fake and restore the real spawning runner — the Laravel test teardown. */
+/** Uninstall any active fake and restore the real spawning runner — the test teardown. */
 export function clearFake(): void {
   currentFake = undefined
   resetProcessRunner()

@@ -1,10 +1,9 @@
 {
   "name": "@plinthjs/passport",
   "version": "0.1.0",
-  "description": "Plinth OAuth2 server (the Laravel Passport equivalent).",
+  "description": "Plinth OAuth2 server.",
   "keywords": [
     "plinth",
-    "laravel",
     "framework",
     "typescript",
     "passport"

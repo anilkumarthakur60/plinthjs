@@ -1,5 +1,5 @@
 /**
- * Cookie parsing, serialization, and optional signing — the Laravel `Illuminate\Cookie` /
+ * Cookie parsing, serialization, and optional signing — the conventional API /
  * `Symfony\HttpFoundation\Cookie` plus `CookieValuePrefix` HMAC layer. {@link parseCookies} turns a
  * request `Cookie:` header into a record; {@link serializeCookie} builds a `Set-Cookie:` value with
  * the usual attributes. Signed cookies ({@link sign} / {@link unsign}) prepend an HMAC-SHA256 tag so
@@ -8,7 +8,7 @@
 
 import { createHmac, timingSafeEqual } from 'node:crypto'
 
-/** `SameSite` cookie policy values — the Laravel `same_site` session config equivalent. */
+/** `SameSite` cookie policy values. */
 export type SameSite = 'Strict' | 'Lax' | 'None'
 
 /** Attributes for {@link serializeCookie} — mirrors the `Symfony\HttpFoundation\Cookie` options. */

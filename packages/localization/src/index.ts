@@ -1,5 +1,5 @@
 /**
- * @plinthjs/localization — the Laravel `Illuminate\Translation` equivalent.
+ * @plinthjs/localization.
  *
  * A {@link Translator} that holds per-locale message bags plus literal JSON-string maps
  * (`__('Some sentence')`), resolves keys against a fallback locale chain, interpolates `:name` and

@@ -1,5 +1,5 @@
 /**
- * `HasApiTokens` — the Laravel Sanctum `HasApiTokens` trait equivalent, as a helper bound to a
+ * `HasApiTokens`, as a helper bound to a
  * {@link TokenStore} and a tokenable owner.
  *
  * Plinth has no PHP traits, so instead of mixing methods into a model class this returns a small
@@ -50,8 +50,7 @@ function ownedBy(token: PersonalAccessToken, owner: Tokenable): boolean {
 }
 
 /**
- * Bind the token API to a `store` and a tokenable `owner`. The Laravel Sanctum `HasApiTokens` trait
- * equivalent. Tokens issued via the returned object are stamped with the owner's id/type, and
+ * Bind the token API to a `store` and a tokenable `owner`. Tokens issued via the returned object are stamped with the owner's id/type, and
  * {@link HasApiTokens.tokens} / {@link HasApiTokens.tokenCan} are scoped to that owner.
  */
 export function hasApiTokens(store: TokenStore, owner: Tokenable): HasApiTokens {

@@ -1,6 +1,6 @@
 /**
- * `Benchmark` — measure callback execution time in milliseconds, mirroring Laravel's
- * `Illuminate\Support\Benchmark`. Built on `performance.now()`; async callbacks are awaited so the
+ * `Benchmark` — measure callback execution time in milliseconds, modelled on the
+ * Follows the usual conventions. Built on `performance.now()`; async callbacks are awaited so the
  * measured window covers their full settlement.
  */
 
@@ -53,5 +53,5 @@ export async function value<T>(callback: () => T | Promise<T>): Promise<[Awaited
   return [result, performance.now() - start]
 }
 
-/** The Laravel-style namespace: `Benchmark.measure(...)` / `Benchmark.value(...)`. */
+/** */
 export const Benchmark: { measure: typeof measure; value: typeof value } = { measure, value }

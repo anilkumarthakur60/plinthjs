@@ -3,10 +3,10 @@
  * files shipped alongside `dist/`). Each stack maps to an ordered list of `{ path, contents }` files
  * whose `contents` carry `{{name}}` / `{{plinthVersion}}` placeholders that {@link scaffold} replaces.
  *
- * The generated tree mirrors a fresh Laravel application's directory structure — `app/Http/Controllers`,
+ * The generated tree mirrors a default application's directory structure — `app/Http/Controllers`,
  * `app/Models`, `app/Providers`, `bootstrap/`, `config/`, `database/{migrations,seeders,factories}`,
  * `routes/`, plus top-level `public/`, `resources/`, `storage/`, `tests/`, and an `artisan` console —
- * with the source rooted under `src/` (the TypeScript compilation root) the Laravel way. It targets the
+ * with the source rooted under `src/` (the TypeScript compilation root) the way. It targets the
  * real public APIs of `@plinthjs/core`, `@plinthjs/http`, `@plinthjs/console`, `@plinthjs/database`, `@plinthjs/view`,
  * `@plinthjs/vite`, and `@plinthjs/validation`, so a freshly scaffolded app boots, migrates, and runs `artisan`.
  */
@@ -169,7 +169,7 @@ dist
 /public/hot
 `
 
-/** Keeps a storage directory in git while ignoring its runtime contents (the Laravel convention). */
+/** Keeps a storage directory in git while ignoring its runtime contents. */
 const storageGitignore = `*
 !.gitignore
 `
@@ -228,7 +228,7 @@ export async function createApplication(): Promise<Application> {
 }
 
 /**
- * Fail closed when serving in production without an APP_KEY — the Laravel "No application encryption
+ * Fail closed when serving in production without an APP_KEY — the conventional "No application encryption
  * key has been specified" guard. The HTTP entries call this (the console does not, so
  * \`artisan key:generate\` can still run on a keyless app).
  */
@@ -245,7 +245,7 @@ export function ensureAppKey(app: Application): void {
 `
 
 const bootstrapEnv = `/**
- * Loads the .env file into process.env — the Laravel \`Dotenv\` step. Imported first by
+ * Loads the .env file into process.env — the usual dotenv step. Imported first by
  * bootstrap/app.ts (before any config module is evaluated) so \`env()\` reads the .env values. Real
  * environment variables take precedence over the file, and a missing .env is fine (defaults apply).
  */
@@ -798,7 +798,7 @@ export class AppServiceProvider extends ServiceProvider {
   /**
    * Build the {@link ExceptionHandler}: \`debug\` from config/app so local renders detailed messages
    * and production a generic 500, and a report sink that writes every unhandled error to the logger
-   * (the Laravel default — 500s are never silently swallowed).
+   *.
    */
   private makeExceptionHandler(): ExceptionHandler {
     const handler = new ExceptionHandler(this.app.config.boolean('app.debug', false))
@@ -854,8 +854,7 @@ export class AppServiceProvider extends ServiceProvider {
 // ── src/database (shared: migration, seeder, factory) ───────────────────────────
 
 const migrationCreateUsers = `/**
- * Create the users, password_reset_tokens, and sessions tables — the Laravel
- * 0001_01_01_000000_create_users_table migration equivalent.
+ * Create the users, password_reset_tokens, and sessions tables.
  */
 import { Migration } from '@plinthjs/database'
 
@@ -898,8 +897,7 @@ export default class extends Migration {
 `
 
 const migrationCreateCache = `/**
- * Create the cache and cache_locks tables — the Laravel
- * 0001_01_01_000001_create_cache_table migration equivalent. Backs the database cache store
+ * Create the cache and cache_locks tables. Backs the database cache store
  * (config/cache.ts) and its atomic locks.
  */
 import { Migration } from '@plinthjs/database'
@@ -929,8 +927,7 @@ export default class extends Migration {
 `
 
 const migrationCreateJobs = `/**
- * Create the jobs, job_batches, and failed_jobs tables — the Laravel
- * 0001_01_01_000002_create_jobs_table migration equivalent. Backs the database queue connection
+ * Create the jobs, job_batches, and failed_jobs tables. Backs the database queue connection
  * (config/queue.ts), job batching, and the failed-job log.
  */
 import { Migration } from '@plinthjs/database'
@@ -969,7 +966,7 @@ export default class extends Migration {
       table.text('queue')
       table.text('payload')
       table.text('exception')
-      // Laravel defaults this to CURRENT_TIMESTAMP; Plinth's Blueprint has no useCurrent(), so the
+      // Most frameworks default this to CURRENT_TIMESTAMP; Plinth's Blueprint has no useCurrent(), so the
       // queue writes the timestamp explicitly when recording a failure.
       table.timestamp('failed_at').nullable()
     })
@@ -1342,7 +1339,7 @@ export class InspireCommand extends Command {
 }
 `
 
-// ── make:* generators (the Laravel generator commands) ──────────────────────────
+// ── make:* generators ──────────────────────────
 
 const makeControllerCommand = `import { GeneratorCommand } from '@plinthjs/console'
 import { Str } from '@plinthjs/support'
@@ -1529,7 +1526,7 @@ export class MakeMigrationCommand extends GeneratorCommand {
   }
 }
 
-/** A migration timestamp prefix (YYYY_MM_DD_HHMMSS), matching Laravel's ordering. */
+/** A migration timestamp prefix (YYYY_MM_DD_HHMMSS), giving a stable ordering. */
 function timestamp(): string {
   const now = new Date()
   const pad = (value: number): string => String(value).padStart(2, '0')
@@ -1624,7 +1621,7 @@ export class MakeMiddlewareCommand extends GeneratorCommand {
 `
 
 const routesConsole = `/**
- * Console routes — the routes/console.ts equivalent (Laravel's routes/console.php). Registers the
+ * Console routes — the routes/console.ts equivalent. Registers the
  * application's console commands on the kernel. Database-aware commands resolve services through the
  * \`app()\` helper, which the console entry binds before dispatch.
  */
@@ -1665,7 +1662,7 @@ export function registerConsole(kernel: Kernel): void {
 
 const artisanBin = `#!/usr/bin/env node
 /**
- * The Plinth console entry point — the Laravel \`artisan\` equivalent. A tiny plain-JavaScript launcher
+ * The Plinth console entry point. A tiny plain-JavaScript launcher
  * that registers tsx (so the TypeScript console + application transpile on the fly), then runs the
  * real entry at src/console.ts. Keeping this file free of TypeScript syntax lets Node execute it
  * directly. Run a command with:
@@ -1828,7 +1825,7 @@ bootstrap().catch((error: unknown) => {
 // ── PLINTH frontend (server-rendered .plinth views) ───────────────────────────────
 
 const routesWebPlinth = `/**
- * Web routes — the routes/web.ts equivalent (Laravel's routes/web.php). The landing page is public;
+ * Web routes — the routes/web.ts equivalent. The landing page is public;
  * the dashboard requires authentication; the login/register pages are for guests only. Auth state is
  * shared with every request by the ShareCurrentUser global middleware (see public/index.ts).
  */
@@ -1847,7 +1844,7 @@ import type { Router } from '@plinthjs/http'
 export function registerWebRoutes(router: Router): void {
   router.get('/', [HomeController, 'index']).name('home')
 
-  // Health check — the Laravel 11+ health: '/up' equivalent.
+  // Health check.
   router.get('/up', (): Response => Response.html('OK')).name('up')
 
   router
@@ -1855,7 +1852,7 @@ export function registerWebRoutes(router: Router): void {
     .middleware(authenticate())
     .name('dashboard')
 
-  // Guest-only authentication pages (the Laravel Breeze routes); POSTs are rate-limited.
+  // Guest-only authentication pages; POSTs are rate-limited.
   router.get('/register', [RegisteredUserController, 'create']).middleware(guest()).name('register')
   router.post('/register', [RegisteredUserController, 'store']).middleware(guest(), throttleAuth())
   router.get('/login', [AuthenticatedSessionController, 'create']).middleware(guest()).name('login')
@@ -1890,7 +1887,7 @@ const welcomePlinth = `@extends('layouts.app')
 
 @section('content')
   <section class="hero">
-    <span class="eyebrow">Built on Plinth — Laravel, for TypeScript</span>
+    <span class="eyebrow">Built on Plinth, for TypeScript</span>
     <h1>Ship your idea on <span class="grad">{{ appName }}</span>.</h1>
     <p class="lead">
       A dependency-free TypeScript framework with batteries included: routing, an expressive query
@@ -2233,7 +2230,7 @@ export class AuthServiceProvider extends ServiceProvider {
 `
 
 const databaseUserProvider = `/**
- * A database-backed {@link UserProvider} — the Laravel EloquentUserProvider equivalent for Plinth's
+ * A database-backed {@link UserProvider}
  * query builder. Resolves users from the \`users\` table and verifies passwords through the scrypt
  * {@link Hasher}, returning the framework's {@link GenericUser} so the auth guards can consume them.
  */
@@ -2312,7 +2309,7 @@ import { app } from './container.js'
 import type { UserProvider } from '@plinthjs/auth'
 import type { Request } from '@plinthjs/http'
 
-/** The session guard for this request — the Laravel \`auth()\` helper (\`auth()->attempt()\`, etc.). */
+/** The session guard for this request — the familiar \`auth()\` helper (\`auth()->attempt()\`, etc.). */
 export function auth(request: Request): SessionGuard {
   return new SessionGuard(app().make<UserProvider>(USER_PROVIDER), session(request))
 }
@@ -2337,7 +2334,7 @@ export function currentUser(request: Request): AuthUser | null {
 `
 
 const supportContainer = `/**
- * A tiny application accessor — the Laravel \`app()\` helper equivalent. The HTTP entry point sets the
+ * A tiny application accessor. The HTTP entry point sets the
  * booted application once; controllers and other request-time code resolve services from it.
  */
 import { DB } from '../Providers/AppServiceProvider.js'
@@ -2367,7 +2364,7 @@ export function db(): Connection {
 `
 
 const supportView = `/**
- * The view helper — the Laravel \`view()\` helper equivalent. Builds a {@link ViewEngine} from every
+ * The view helper. Builds a {@link ViewEngine} from every
  * \`.plinth\` template under resources/views (dotted view names, e.g. \`auth/login.plinth\` -> \`auth.login\`),
  * shares the app name, and injects the per-request data every page needs: the CSRF token, the signed-in
  * user, the flashed status message, validation errors, and an \`old()\` accessor for form repopulation.
@@ -2414,8 +2411,7 @@ function plinthFilesIn(dir: string): string[] {
 
 /**
  * Whether compiled views may be cached for the process lifetime. On in production; off everywhere
- * else so editing a \`.plinth\` file reflects on the next request without restarting the server (the
- * Laravel \`view.cache\` / dev recompile behaviour).
+ * else so editing a \`.plinth\` file reflects on the next request without restarting the server.
  */
 function cacheViews(): boolean {
   return process.env['APP_ENV'] === 'production'
@@ -2437,7 +2433,7 @@ function viewEngine(): ViewEngine {
 /**
  * Render a view by dotted name into an HTML {@link Response}, injecting the per-request data every
  * page needs (csrf, user, errors, old, status). Returns a Response so controllers just
- * \`return view(request, 'welcome')\` — the Laravel \`view()\` helper.
+ * \`return view(request, 'welcome')\` — the familiar \`view()\` helper.
  */
 export function view(request: Request, name: string, data: Record<string, unknown> = {}): Response {
   const session = getSession(request)
@@ -2460,7 +2456,7 @@ export function view(request: Request, name: string, data: Record<string, unknow
 `
 
 const supportHttp = `/**
- * HTTP response helpers — the Laravel \`redirect()\` / \`back()\` globals. Chain
+ * HTTP response helpers — the familiar \`redirect()\` / \`back()\` globals. Chain
  * \`.withErrors()\`/\`.withInput()\`/\`.with()\` on the result; the session middleware flashes them for
  * the next request, so a failed form just \`return redirect('/login').withErrors({ ... })\`.
  */
@@ -2473,26 +2469,26 @@ import type { Middleware, Request } from '@plinthjs/http'
 const limiter = new RateLimiter()
 
 /**
- * Throttle the auth endpoints by client IP — the Laravel Breeze \`throttle:…\` on login/register
+ * Throttle the auth endpoints by client IP — the Breeze \`throttle:…\` on login/register
  * (5 attempts/minute by default). Returns 429 with \`Retry-After\` once the window is full.
  */
 export function throttleAuth(max = 5, decaySeconds = 60): Middleware {
   return throttle({ limiter, max, decaySeconds, key: (req) => \`auth|\${req.ip() ?? 'unknown'}\` })
 }
 
-/** Redirect to \`url\` (302 by default) — the Laravel \`redirect(url)\`. */
+/** Redirect to \`url\` (302 by default) — like a conventional \`redirect(url)\`. */
 export function redirect(url: string, status = 302): Response {
   return Response.redirectTo(url, status)
 }
 
-/** Redirect back to the previous page (the \`Referer\`, falling back to \`/\`) — the Laravel \`back()\`. */
+/** Redirect back to the previous page (the \`Referer\`, falling back to \`/\`) — like a conventional \`back()\`. */
 export function back(request: Request, status = 302): Response {
   return Response.redirectTo(request.header('referer') ?? '/', status)
 }
 
 /**
  * Global middleware for the API stack: make every request negotiate JSON, so validation failures and
- * other thrown errors render as JSON (422, 500, …) instead of an HTML redirect. The Laravel \`/api\`
+ * other thrown errors render as JSON (422, 500, …) instead of an HTML redirect. This gives \`/api\` its
  * always-JSON behaviour.
  */
 export function forceJson(): Middleware {
@@ -2502,7 +2498,7 @@ export function forceJson(): Middleware {
 `
 
 const middlewareAuthenticate = `/**
- * The \`authenticate\` route middleware — the Laravel \`auth\` middleware for web routes. Guests are
+ * The \`authenticate\` route middleware — the usual \`auth\` middleware for web routes. Guests are
  * redirected to the login page instead of receiving a 401. The current user is resolved upstream by
  * the ShareCurrentUser global middleware.
  */
@@ -2522,7 +2518,7 @@ export function authenticate(): Middleware {
 `
 
 const middlewareGuest = `/**
- * The \`guest\` route middleware — the Laravel \`RedirectIfAuthenticated\` middleware. Already
+ * The \`guest\` route middleware — the usual redirect-if-authenticated middleware. Already
  * authenticated users are bounced from the login/register pages to their dashboard.
  */
 import { Response } from '@plinthjs/http'
@@ -2597,7 +2593,7 @@ export class DashboardController extends Controller {
 `
 
 const registeredUserController = `/**
- * Registration — the Laravel Breeze \`RegisteredUserController\` equivalent. Shows the form and creates
+ * Registration. Shows the form and creates
  * the user (hashing the password with scrypt), then signs them in and sends them to the dashboard.
  */
 import { session } from '@plinthjs/session'
@@ -2660,7 +2656,7 @@ export class RegisteredUserController extends Controller {
 `
 
 const authenticatedSessionController = `/**
- * Login + logout — the Laravel Breeze \`AuthenticatedSessionController\` equivalent. Uses the
+ * Login + logout. Uses the
  * @plinthjs/auth SessionGuard to attempt credentials, regenerates the session on login (thwarting
  * fixation), and invalidates it on logout.
  */
@@ -2788,7 +2784,7 @@ export function registerWebRoutes(router: Router): void {
   router.get('/', [HomeController, 'index']).name('home')
   router.get('/api/message', [HomeController, 'message']).name('api.message')
 
-  // Health check — the Laravel 11+ health: '/up' equivalent.
+  // Health check.
   router.get('/up', (): Response => Response.html('OK')).name('up')
 
   // Plinth's kernel only routes — it does not serve static files — so in production the hashed JS/CSS
@@ -3076,7 +3072,7 @@ import { HealthController } from '../app/Http/Controllers/HealthController.js'
 import type { Router } from '@plinthjs/http'
 
 export function registerApiRoutes(router: Router): void {
-  // Health check — the Laravel 11+ health: '/up' equivalent (JSON for the API stack).
+  // Health check.
   router.get('/up', (): Response => Response.json({ status: 'ok' })).name('up')
 
   router.group({ prefix: '/api' }, (routes) => {
@@ -3271,7 +3267,7 @@ const vuePackageJson = `{
 }
 `
 
-const structureBlurb = `## Structure (Laravel layout, under \`src/\`)
+const structureBlurb = `## Structure
 
 \`\`\`
 {{name}}/
@@ -3294,7 +3290,7 @@ const structureBlurb = `## Structure (Laravel layout, under \`src/\`)
 const plinthReadme = `# {{name}}
 
 A [Plinth](https://github.com/) web application (server-rendered \`.plinth\` views), scaffolded with
-\`create-plinthjs-app\`. Its directory layout mirrors a fresh Laravel app, rooted under \`src/\`.
+\`create-plinthjs-app\`. Its directory layout mirrors a default app, rooted under \`src/\`.
 
 ## Getting started
 
@@ -3330,7 +3326,7 @@ use \`workspace:*\` ranges instead.
 const apiReadme = `# {{name}}
 
 A [Plinth](https://github.com/) JSON API, scaffolded with \`create-plinthjs-app\`. Its directory layout
-mirrors a fresh Laravel app, rooted under \`src/\`.
+mirrors a default app, rooted under \`src/\`.
 
 ## Getting started
 
@@ -3366,7 +3362,7 @@ use \`workspace:*\` ranges instead.
 const reactReadme = `# {{name}}
 
 A [Plinth](https://github.com/) web app with a **Vite + React** frontend, scaffolded with
-\`create-plinthjs-app\`. Its directory layout mirrors a fresh Laravel app, rooted under \`src/\`.
+\`create-plinthjs-app\`. Its directory layout mirrors a default app, rooted under \`src/\`.
 
 ## Getting started
 
@@ -3402,7 +3398,7 @@ use \`workspace:*\` ranges instead.
 const vueReadme = `# {{name}}
 
 A [Plinth](https://github.com/) web app with a **Vite + Vue** frontend, scaffolded with
-\`create-plinthjs-app\`. Its directory layout mirrors a fresh Laravel app, rooted under \`src/\`.
+\`create-plinthjs-app\`. Its directory layout mirrors a default app, rooted under \`src/\`.
 
 ## Getting started
 
@@ -3437,7 +3433,7 @@ use \`workspace:*\` ranges instead.
 
 // ── File lists ──────────────────────────────────────────────────────────────────
 
-/** Files identical across every stack (the shared Laravel skeleton rooted under `src/`). */
+/** Files identical across every stack. */
 const sharedCore: readonly TemplateFile[] = [
   { path: '.editorconfig', contents: editorconfig },
   { path: '.gitattributes', contents: gitattributes },
@@ -3476,7 +3472,7 @@ const sharedCore: readonly TemplateFile[] = [
   },
   { path: 'src/database/factories/UserFactory.ts', contents: userFactory },
   { path: 'src/routes/console.ts', contents: routesConsole },
-  // The app() accessor + the artisan console commands (Laravel-style), shared by every stack.
+  // The app() accessor + the artisan console commands, shared by every stack.
   { path: 'src/app/Support/container.ts', contents: supportContainer },
   { path: 'src/app/Support/http.ts', contents: supportHttp },
   { path: 'src/app/Console/migrations.ts', contents: consoleMigrationsHelper },
@@ -3497,7 +3493,7 @@ const sharedCore: readonly TemplateFile[] = [
   { path: 'src/app/Console/Commands/MakeSeederCommand.ts', contents: makeSeederCommand },
   { path: 'src/app/Console/Commands/MakeMiddlewareCommand.ts', contents: makeMiddlewareCommand },
   { path: 'public/robots.txt', contents: robotsTxt },
-  // Keep the storage tree in git but ignore its runtime contents (the Laravel .gitignore layout).
+  // Keep the storage tree in git but ignore its runtime contents.
   { path: 'storage/app/.gitignore', contents: storageGitignore },
   { path: 'storage/framework/cache/.gitignore', contents: storageGitignore },
   { path: 'storage/framework/sessions/.gitignore', contents: storageGitignore },
@@ -3510,7 +3506,7 @@ const sharedCore: readonly TemplateFile[] = [
 /**
  * The `plinth` web stack: server-rendered `.plinth` templates via the {@link ViewEngine}, plus a
  * beautiful landing page, full session authentication (register / login / logout), and a protected
- * dashboard — the Laravel Breeze starter, baked in.
+ * dashboard — the Breeze starter, baked in.
  */
 const plinthFiles: readonly TemplateFile[] = [
   ...sharedCore,

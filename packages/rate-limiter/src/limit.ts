@@ -1,11 +1,11 @@
 /**
- * Named rate-limit configuration — the Laravel `Illuminate\Cache\RateLimiting\Limit` equivalent. A
+ * Named rate-limit configuration. A
  * {@link Limit} is the immutable value a named limiter resolver returns: how many attempts are
  * allowed (`maxAttempts`) before lockout, and how long the decay window lasts (`decaySeconds`).
  * The static factories ({@link Limit.perMinute}, {@link Limit.perHour}, {@link Limit.perDay},
- * {@link Limit.none}) mirror Laravel's fluent constructors. Past the count/window, a {@link Limit}
+ * {@link Limit.none}) mirror the usual fluent constructors. Past the count/window, a {@link Limit}
  * also carries the throttle {@link Limit.key} ({@link Limit.by}) it applies to and an optional
- * rejection {@link Limit.responseCallback} ({@link Limit.response}), matching Laravel's fluent reads.
+ * rejection {@link Limit.responseCallback} ({@link Limit.response}), matching the usual fluent reads.
  */
 
 /** Seconds in one minute — the base decay window for {@link Limit.perMinute}. */
@@ -16,12 +16,12 @@ const SECONDS_PER_HOUR = 3600
 const SECONDS_PER_DAY = 86_400
 
 /**
- * A rejection-response builder — the callback passed to {@link Limit.response}. Laravel hands it the
+ * A rejection-response builder — the callback passed to {@link Limit.response}. most frameworks hand it the
  * request plus the `Retry-After` header bag and returns the HTTP response to send when the limit is
  * hit; here it is generic so the HTTP layer decides the shapes. The return is whatever response
  * value the caller's framework uses.
  *
- * @param payload    The request-like payload that tripped the limit (Laravel passes the request).
+ * @param payload    The request-like payload that tripped the limit.
  * @param retryAfter The number of seconds until the window resets, for a `Retry-After` header.
  */
 export type ResponseCallback<TPayload = unknown, TResponse = unknown> = (
@@ -30,15 +30,15 @@ export type ResponseCallback<TPayload = unknown, TResponse = unknown> = (
 ) => TResponse
 
 /**
- * `Limit` — a single rate-limit rule, the `Illuminate\Cache\RateLimiting\Limit` equivalent. Pairs a
+ * `Limit` — a single rate-limit rule. Pairs a
  * maximum attempt count with the decay window (in seconds) it applies over. Construct via the
- * static factories rather than `new` for the Laravel-style fluent reads (`Limit.perMinute(60)`).
+ * static factories rather than `new` for fluent reads (`Limit.perMinute(60)`).
  */
 export class Limit {
   /**
    * The throttle key this limit applies to (e.g. a user id or IP), or `''` for an unkeyed limit —
    * the `Limit::$key` equivalent. Set fluently via {@link Limit.by}; the {@link RateLimiter} folds
-   * it into the per-request cache key. Defaults to `''` (unkeyed, like a fresh Laravel `Limit`).
+   * it into the per-request cache key. Defaults to `''`.
    */
   key = ''
 
@@ -108,7 +108,7 @@ export class Limit {
 
   /**
    * Set the throttle {@link Limit.key} this limit applies to and return `this` for chaining — the
-   * `Limit::by` equivalent. Laravel uses the key to scope a named limiter per user/IP
+   * `Limit::by` equivalent. most frameworks use the key to scope a named limiter per user/IP
    * (`Limit::perMinute(5)->by($request->ip())`).
    *
    * @param key The throttle key (e.g. the request IP or authenticated user id).
@@ -132,8 +132,7 @@ export class Limit {
 }
 
 /**
- * `GlobalLimit` — a {@link Limit} with no throttle key, the `Illuminate\Cache\RateLimiting\GlobalLimit`
- * equivalent. Laravel returns one from `Limit::none()` and uses it for limiters that apply globally
+ * `GlobalLimit` — a {@link Limit} with no throttle key.  most frameworks return one from `Limit::none()` and uses it for limiters that apply globally
  * rather than per user/IP; its {@link Limit.key} stays `''` so every request shares one window.
  */
 export class GlobalLimit extends Limit {

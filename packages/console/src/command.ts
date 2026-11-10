@@ -1,5 +1,5 @@
 /**
- * The command base — the Laravel `Illuminate\Console\Command` equivalent. A concrete command
+ * The command base. A concrete command
  * declares a static {@link Command.signature} and {@link Command.description}, implements
  * {@link Command.handle}, and reads its bound input via {@link Command.argument}/{@link Command.option}
  * while writing through the injected {@link Output}.
@@ -89,7 +89,7 @@ export abstract class Command {
 
   /**
    * Run another registered command by `name` with the argv tokens `args`, returning its exit code.
-   * The Laravel `$this->call($command, $arguments)` equivalent — the called command shares this
+   * The `$this->call($command, $arguments)` equivalent — the called command shares this
    * command's output and interactive input, so its lines appear inline.
    *
    * @throws if this command was not dispatched through a {@link Kernel} (no runner attached), or the
@@ -100,7 +100,7 @@ export abstract class Command {
   }
 
   /**
-   * Run another registered command by `name` while discarding its output. The Laravel
+   * Run another registered command by `name` while discarding its output. The conventional
    * `$this->callSilently($command, $arguments)` equivalent — the called command writes into a
    * throwaway {@link BufferedOutput}, so nothing reaches this command's output. Its interactive input
    * is still shared, and its exit code is returned.
@@ -113,7 +113,7 @@ export abstract class Command {
   }
 
   /**
-   * Get a single bound argument by name. The Laravel `$this->argument($name)` equivalent. Returns
+   * Get a single bound argument by name. Returns
    * `undefined` when the argument was omitted and has no default.
    */
   argument(name: string): string | string[] | undefined {
@@ -126,7 +126,7 @@ export abstract class Command {
   }
 
   /**
-   * Whether `name` is present among the bound arguments. The Laravel `$this->hasArgument($name)`
+   * Whether `name` is present among the bound arguments. The `$this->hasArgument($name)`
    * equivalent — true for any argument resolved onto the command (including signature defaults),
    * false for an optional argument that was omitted with no default.
    */
@@ -135,7 +135,7 @@ export abstract class Command {
   }
 
   /**
-   * Get a single bound option by name. The Laravel `$this->option($name)` equivalent. Flags read
+   * Get a single bound option by name. Flags read
    * back as `boolean`, value options as `string`; `undefined` when absent with no default.
    */
   option(name: string): string | boolean | undefined {
@@ -148,7 +148,7 @@ export abstract class Command {
   }
 
   /**
-   * Whether `name` is present among the bound options. The Laravel `$this->hasOption($name)`
+   * Whether `name` is present among the bound options. The `$this->hasOption($name)`
    * equivalent — true for any option resolved onto the command (including flags defaulted to
    * `false`), false for a value option that was omitted with no default.
    */
@@ -187,7 +187,7 @@ export abstract class Command {
   }
 
   /**
-   * Write a question-styled line. The Laravel `$this->question()` equivalent — an emphasised line
+   * Write a question-styled line. The `$this->question()` equivalent — an emphasised line
    * alias routed through the output's info channel (Plinth's line-based {@link Output} carries no
    * dedicated question style, just as {@link Command.info} and friends share its plain rendering).
    */
@@ -196,7 +196,7 @@ export abstract class Command {
   }
 
   /**
-   * Write a prominent alert banner. The Laravel `$this->alert()` equivalent — reuses the prompt
+   * Write a prominent alert banner. The `$this->alert()` equivalent — reuses the prompt
    * suite's `alert()` (`*** message ***` through the warn channel) so both surfaces render alerts
    * identically.
    */
@@ -211,7 +211,7 @@ export abstract class Command {
 
   /**
    * Create a {@link ProgressBar} over the command's output with `total` steps, driven manually. The
-   * Laravel `$this->getOutput()->createProgressBar($total)` equivalent.
+   * `$this->getOutput()->createProgressBar($total)` equivalent.
    */
   createProgressBar(total: number): ProgressBar {
     return this.output.createProgressBar(total)
@@ -219,7 +219,7 @@ export abstract class Command {
 
   /**
    * Iterate `items`, running `callback` for each while a progress bar advances, returning the
-   * produced values. The Laravel `$this->withProgressBar($items, $callback)` equivalent.
+   * produced values.
    */
   withProgressBar<TItem, TResult>(
     items: readonly TItem[],
@@ -229,8 +229,7 @@ export abstract class Command {
   }
 
   /**
-   * Ask the user a free-text `question`, returning their answer. The Laravel `$this->ask()`
-   * equivalent. Writes the prompt to the output, then reads one line from the injected input;
+   * Ask the user a free-text `question`, returning their answer. Writes the prompt to the output, then reads one line from the injected input;
    * an empty answer (or exhausted input) falls back to `defaultAnswer` when one is given.
    */
   ask(question: string, defaultAnswer?: string): string | undefined {
@@ -243,7 +242,7 @@ export abstract class Command {
   }
 
   /**
-   * Ask the user for a hidden value (e.g. a password). The Laravel `$this->secret()` equivalent.
+   * Ask the user for a hidden value (e.g. a password).
    * Without a real TTY the value cannot actually be masked on screen, so this shares {@link ask}'s
    * read path while keeping the distinct method name and semantics; an empty/exhausted answer reads
    * back as `undefined`.
@@ -255,8 +254,7 @@ export abstract class Command {
   }
 
   /**
-   * Ask the user a yes/no `question`, returning a boolean. The Laravel `$this->confirm()`
-   * equivalent. Accepts `y`/`yes`/`1`/`true` (case-insensitively) as true and `n`/`no`/`0`/`false`
+   * Ask the user a yes/no `question`, returning a boolean. Accepts `y`/`yes`/`1`/`true` (case-insensitively) as true and `n`/`no`/`0`/`false`
    * as false; a blank or unrecognised answer (or exhausted input) yields `defaultAnswer`.
    */
   confirm(question: string, defaultAnswer = false): boolean {
@@ -279,8 +277,7 @@ export abstract class Command {
   }
 
   /**
-   * Ask the user to pick from `choices`, returning the chosen value. The Laravel `$this->choice()`
-   * equivalent. The answer may be the option's text or its zero-based index; an unrecognised, blank,
+   * Ask the user to pick from `choices`, returning the chosen value. The answer may be the option's text or its zero-based index; an unrecognised, blank,
    * or exhausted answer falls back to `defaultChoice` when given, otherwise the first option.
    */
   choice(question: string, choices: string[], defaultChoice?: string): string | undefined {
@@ -313,7 +310,7 @@ export abstract class Command {
   }
 
   /**
-   * Ask a free-text `question` while offering `choices` as non-binding suggestions. The Laravel
+   * Ask a free-text `question` while offering `choices` as non-binding suggestions. The conventional
    * `$this->anticipate()` equivalent — unlike {@link choice}, any answer is accepted (the suggestions
    * are a hint only). The suggestion list is shown after the prompt; a blank or exhausted answer
    * falls back to `defaultAnswer` when given, otherwise `undefined`.
@@ -336,7 +333,7 @@ export abstract class Command {
   }
 
   /**
-   * Run the command. The Laravel `handle()` equivalent. The return value is the process exit code;
+   * Run the command. The return value is the process exit code;
    * `void`/`undefined` is treated as `0` (success) by the {@link Kernel}.
    */
   // eslint-disable-next-line @typescript-eslint/no-invalid-void-type -- void in union is required so subclasses may implement handle() without returning a value

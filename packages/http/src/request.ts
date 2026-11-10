@@ -1,6 +1,6 @@
 /**
- * `Request` — an immutable wrapper around an inbound HTTP request, the Laravel
- * `Illuminate\Http\Request` equivalent. It normalizes the method, URL, headers, cookies, and a
+ * `Request` — an immutable wrapper around an inbound HTTP request, the conventional
+ *. It normalizes the method, URL, headers, cookies, and a
  * parsed body, and exposes the familiar accessor surface (`input`, `only`, `query`, `bearerToken`,
  * `wantsJson`, …). Instances are immutable: {@link Request.withParams} returns a fresh copy with
  * route parameters attached rather than mutating in place.
@@ -147,7 +147,7 @@ function isPlainPath(target: string): boolean {
 const TRUTHY_STRINGS: ReadonlySet<string> = new Set(['1', 'true', 'on', 'yes'])
 
 /**
- * Coerce an arbitrary input value to a boolean the Laravel `boolean()` way: `true`/`1`/`'1'`/
+ * Coerce an arbitrary input value to a boolean the `boolean()` way: `true`/`1`/`'1'`/
  * `'true'`/`'on'`/`'yes'` (strings case-insensitive) are `true`; everything else is `false`.
  */
 function coerceBoolean(val: unknown): boolean {
@@ -226,7 +226,7 @@ export class Request {
 
   /**
    * Build a {@link Request} from a live Node {@link IncomingMessage}, draining and parsing the body.
-   * The Laravel `Request::capture()` equivalent for the `node:http` runtime. The body is buffered
+   * The body is buffered
    * up to {@link FromNodeOptions.maxBodyBytes} (default 1 MiB); anything larger rejects with a
    * {@link PayloadTooLargeHttpException} without buffering past the cap.
    */
@@ -641,7 +641,7 @@ export class Request {
 
   /**
    * Read an input value coerced to a primitive string. When the key is absent, `def` (default `''`)
-   * is returned. The Laravel `$request->string()` equivalent — note this returns a primitive
+   * is returned. The `$request->string()` equivalent — note this returns a primitive
    * `string` rather than a `Stringable`; wrap it with `@plinthjs/support`'s `Str.of()` for fluent
    * helpers if needed.
    */
@@ -653,7 +653,7 @@ export class Request {
 
   /**
    * Read an input value if (and only if) it is one of `values`, else `undefined`. Generic over the
-   * union of allowed values. The Laravel `$request->enum()` equivalent (returning the value, not a
+   * union of allowed values. The `$request->enum()` equivalent (returning the value, not a
    * native enum case). Comparison is by strict equality against the supplied members.
    */
   enum<T>(key: string, values: readonly T[]): T | undefined {
@@ -983,7 +983,7 @@ export class Request {
 
   /**
    * The route value for `key`: the resolved bound model when route-model binding applied, otherwise
-   * the raw route parameter (the Laravel `$request->route('user')`). `undefined` when neither exists.
+   * the raw route parameter. `undefined` when neither exists.
    */
   // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters -- caller-supplied cast for the resolved bound model
   route<T = unknown>(key: string): T | undefined {

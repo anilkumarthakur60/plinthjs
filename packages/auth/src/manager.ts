@@ -1,5 +1,5 @@
 /**
- * `AuthManager` — resolves named authentication guards, the Laravel `Illuminate\Auth\AuthManager` /
+ * `AuthManager` — resolves named authentication guards, the conventional API /
  * `Auth` facade equivalent. Guards are registered as factories (so request-scoped guards are built
  * fresh each time) and resolved by name, falling back to the configured default. Factories may
  * accept the current request, which {@link AuthManager.guard} forwards — the seam

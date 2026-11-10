@@ -1,6 +1,6 @@
 # @plinthjs/contracts
 
-Plinth's interface-only foundation, the `Illuminate\Contracts` equivalent. It exports the structural
+Plinth's interface-only foundation. It exports the structural
 interfaces and type aliases that the other Plinth packages depend on, so they can stay decoupled from
 one another. The package is zero-runtime and dependency-free: the only value it exports is `VERSION`.
 

@@ -1,5 +1,5 @@
 /**
- * Queue metrics — the Laravel Horizon `MetricsRepository` + `WaitTimeCalculator` equivalent,
+ * Queue metrics,
  * headless. A {@link MetricsRecorder} ingests per-job outcomes via {@link MetricsRecorder.recordJob}
  * (queue, runtime, wait, status) and a {@link Metrics} reader computes the figures Horizon's
  * dashboard surfaces: throughput (jobs per minute), average runtime, average wait time, and

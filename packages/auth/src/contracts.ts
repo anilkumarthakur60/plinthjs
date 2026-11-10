@@ -1,10 +1,10 @@
 /**
- * Authentication contracts — the Laravel `Illuminate\Contracts\Auth` interfaces. {@link Authenticatable}
+ * Authentication contracts — the conventional API interfaces. {@link Authenticatable}
  * is a user that can be authenticated; {@link UserProvider} retrieves and validates users from
  * storage; {@link Guard} reads who the current user is; {@link StatefulGuard} also logs them in/out.
  */
 
-/** A user that can be authenticated. The Laravel `Authenticatable` contract. */
+/** A user that can be authenticated. */
 export interface Authenticatable {
   /** The unique identifier (primary key) for the user. */
   getAuthIdentifier(): string | number
@@ -17,7 +17,7 @@ export interface Authenticatable {
 /** Login credentials — typically `{ email, password }`. */
 export type Credentials = Record<string, unknown>
 
-/** A user that supports "remember me" persistence (the Laravel remember-token methods). */
+/** A user that supports "remember me" persistence. */
 export interface Rememberable {
   /** The persisted remember-me token, or `null` if none. */
   getRememberToken(): string | null
@@ -35,7 +35,7 @@ export interface PasswordUpdatable {
 }
 
 /**
- * A structural event-dispatcher seam — the `Illuminate\Contracts\Events\Dispatcher` shape the auth
+ * A structural event-dispatcher seam — the conventional API shape the auth
  * layer needs. Any object with a `dispatch(event)` method satisfies it (e.g. `@plinthjs/events`),
  * without this package importing an event implementation. When no dispatcher is provided the guards
  * and brokers dispatch nothing, at zero overhead.
@@ -45,7 +45,7 @@ export interface AuthEvents {
   dispatch(event: object): void
 }
 
-/** Retrieves and validates users from storage. The Laravel `UserProvider` contract. */
+/** Retrieves and validates users from storage. */
 export interface UserProvider {
   /** Find a user by primary key, or `null`. */
   retrieveById(identifier: string | number): Promise<Authenticatable | null>
@@ -59,7 +59,7 @@ export interface UserProvider {
   validateCredentials(user: Authenticatable, credentials: Credentials): Promise<boolean>
   /**
    * Re-hash and persist the user's password when the hash's cost parameters are stale (or always,
-   * when `force` is set) — the Laravel 11+ `rehashPasswordIfRequired` provider method. Optional so
+   * when `force` is set) — the conventional `rehashPasswordIfRequired` provider method. Optional so
    * existing providers keep compiling; guards call it through optional chaining.
    */
   rehashPasswordIfRequired?(
@@ -69,7 +69,7 @@ export interface UserProvider {
   ): Promise<void>
 }
 
-/** A read-only authentication guard. The Laravel `Guard` contract. */
+/** A read-only authentication guard. */
 export interface Guard {
   /** Whether a user is authenticated. */
   check(): Promise<boolean>
@@ -85,7 +85,7 @@ export interface Guard {
   setUser(user: Authenticatable): void
 }
 
-/** A guard that can also log users in and out across requests. The Laravel `StatefulGuard`. */
+/** A guard that can also log users in and out across requests. */
 export interface StatefulGuard extends Guard {
   /** Validate credentials and, on success, log the user in. */
   attempt(credentials: Credentials): Promise<boolean>

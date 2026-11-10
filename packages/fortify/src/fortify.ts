@@ -1,7 +1,7 @@
 /**
  * `Fortify` — the registry that wires the headless auth actions and the two-factor manager to a single
  * set of injected seams (a {@link UserRepository}, a {@link Hasher}, an optional `@plinthjs/auth`
- * `PasswordBroker`, and a clock). The Laravel Fortify service-provider equivalent: build it once, then
+ * `PasswordBroker`, and a clock). The Fortify service-provider equivalent: build it once, then
  * resolve ready-to-run actions ({@link Fortify.createNewUser | createNewUser},
  * {@link Fortify.attemptToAuthenticate | attemptToAuthenticate}, …) and the shared
  * {@link Fortify.twoFactor | twoFactor} manager from it. Every action is constructed fresh per call so

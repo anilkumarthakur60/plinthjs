@@ -1,10 +1,9 @@
 {
   "name": "@plinthjs/concurrency",
   "version": "0.1.0",
-  "description": "Plinth concurrency helpers (the Laravel Illuminate\\Concurrency equivalent).",
+  "description": "Plinth concurrency helpers.",
   "keywords": [
     "plinth",
-    "laravel",
     "framework",
     "typescript",
     "concurrency"

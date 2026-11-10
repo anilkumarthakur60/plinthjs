@@ -1,6 +1,6 @@
 # @plinthjs/process
 
-Plinth's OS process runner, the `Illuminate\Process` equivalent. A fluent `PendingProcess` builder
+Plinth's OS process runner. A fluent `PendingProcess` builder
 over `node:child_process`, a `ProcessResult` with output and exit-code helpers, long-running
 `InvokedProcess` handles, concurrent pools, pipes, and a recording `Process.fake()` for tests that
 never spawns a real process.

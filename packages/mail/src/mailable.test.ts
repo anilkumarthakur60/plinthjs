@@ -12,9 +12,9 @@ describe('Mailable', () => {
     })
 
     it('accepts an Address object with a display name', () => {
-      const addr: Address = { email: 'taylor@laravel.com', name: 'Taylor' }
+      const addr: Address = { email: 'taylor@example.com', name: 'Taylor' }
       const msg = new Mailable().to(addr).toMessage()
-      expect(msg.to).toEqual([{ email: 'taylor@laravel.com', name: 'Taylor' }])
+      expect(msg.to).toEqual([{ email: 'taylor@example.com', name: 'Taylor' }])
     })
 
     it('accepts a mixed list of strings and Address objects', () => {

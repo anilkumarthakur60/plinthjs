@@ -1,5 +1,5 @@
 /**
- * @plinthjs/http — the Laravel `Illuminate\Http` + `Illuminate\Routing` layer (Tier 3).
+ * @plinthjs/http — the conventional API and its supporting layer (Tier 3).
  *
  * The {@link Request} / {@link Response} value objects — including response macros
  * ({@link Response.macro}), redirect helpers with flash intent ({@link Response.redirectTo} /

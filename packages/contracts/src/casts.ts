@@ -1,5 +1,5 @@
 /**
- * Cast contracts — the Laravel `Illuminate\Contracts\Database\Eloquent\CastsAttributes` equivalent.
+ * Cast contracts.
  * A {@link Cast} transforms an attribute between its database-shaped value and its in-memory
  * representation on read/write; {@link CastEncrypter} is the minimal encrypt/decrypt surface an
  * encrypting cast needs. The owning model is passed as `unknown` to keep this package decoupled.

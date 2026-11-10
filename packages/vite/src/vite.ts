@@ -1,5 +1,5 @@
 /**
- * `Vite` — the Laravel `Illuminate\Foundation\Vite` equivalent. It turns entrypoints into the HTML
+ * `Vite`. It turns entrypoints into the HTML
  * tags a page needs, in either of Vite's two modes:
  *
  * - **Hot (dev):** when the dev server's "hot" file exists, tags point at the running dev server and
@@ -36,7 +36,7 @@ const nodeFileSystem: ViteFileSystem = {
 
 /** Options controlling where Vite looks for its manifest and hot file, and how it builds URLs. */
 export interface ViteOptions {
-  /** Filesystem directory served as the web root (Laravel's `public/`). Default `'public'`. */
+  /** Filesystem directory served as the web root. Default `'public'`. */
   publicDirectory?: string
   /** Sub-directory (under the public root and the URL) Vite builds into. Default `'build'`. */
   buildDirectory?: string
@@ -111,20 +111,20 @@ export class Vite {
     return this.fs.exists(this.hotFilePath)
   }
 
-  /** Set the build sub-directory (Laravel's `Vite::useBuildDirectory()`). Returns `this`. */
+  /** Set the build sub-directory. Returns `this`. */
   useBuildDirectory(directory: string): this {
     this.buildDirectory = directory
     this.manifestCache = undefined
     return this
   }
 
-  /** Set the path to the dev-server hot file (Laravel's `Vite::useHotFile()`). Returns `this`. */
+  /** Set the path to the dev-server hot file. Returns `this`. */
   useHotFile(path: string): this {
     this.hotFilePath = path
     return this
   }
 
-  /** Set the manifest filename (Laravel's `Vite::useManifestFilename()`). Returns `this`. */
+  /** Set the manifest filename. Returns `this`. */
   useManifestFilename(name: string): this {
     this.manifestFilename = name
     this.manifestCache = undefined
@@ -132,7 +132,7 @@ export class Vite {
   }
 
   /**
-   * Set (or generate) the Content Security Policy nonce attached to every emitted tag — the Laravel
+   * Set (or generate) the Content Security Policy nonce attached to every emitted tag — the conventional
    * `Vite::useCspNonce()`. When `nonce` is given it is used verbatim (deterministic for tests);
    * otherwise a fresh random nonce is generated. Returns the nonce in use.
    */
@@ -141,13 +141,13 @@ export class Vite {
     return this.nonceValue
   }
 
-  /** The CSP nonce currently attached to emitted tags, if any (Laravel's `Vite::cspNonce()`). */
+  /** The CSP nonce currently attached to emitted tags, if any. */
   cspNonce(): string | undefined {
     return this.nonceValue
   }
 
   /**
-   * Set the manifest key under which a chunk's Subresource Integrity hash is read — the Laravel
+   * Set the manifest key under which a chunk's Subresource Integrity hash is read — the conventional
    * `Vite::useIntegrityKey()`. Pass `false` to disable emitting `integrity` attributes. Returns
    * `this`.
    */
@@ -156,7 +156,7 @@ export class Vite {
     return this
   }
 
-  /** Merge custom attributes onto every emitted `<script>` tag (Laravel's `useScriptTagAttributes`). */
+  /** Merge custom attributes onto every emitted `<script>` tag. */
   useScriptTagAttributes(attributes: TagAttributesInput): this {
     this.scriptAttributes = attributes
     return this
@@ -193,7 +193,7 @@ export class Vite {
   }
 
   /**
-   * Read a built asset's raw contents through the filesystem seam — the Laravel `Vite::content()`.
+   * Read a built asset's raw contents through the filesystem seam — the `Vite::content()`.
    * Resolves `entry` to its hashed file via the manifest, then reads it from the build directory.
    * Hot mode has no built files, so this always reads from the manifest.
    */

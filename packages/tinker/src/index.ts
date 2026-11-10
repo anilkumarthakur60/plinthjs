@@ -1,5 +1,5 @@
 /**
- * @plinthjs/tinker — the Plinth REPL, the Laravel `Laravel\Tinker` equivalent.
+ * @plinthjs/tinker — the Plinth REPL.
  *
  * A dependency-free (Node built-ins + `@plinthjs/core`/`@plinthjs/support` only) REPL split into a
  * testable engine and a thin interactive wrapper:

@@ -1,9 +1,9 @@
 /**
- * @plinthjs/view — a Blade-equivalent view layer (the Laravel `Illuminate\View` equivalent).
+ * @plinthjs/view — a Blade-equivalent view layer.
  *
  * {@link compile} turns a template string into a render function — `{{ }}` HTML-escaped interpolation,
  * `{!! !!}` raw, `{{-- --}}` comments, and `@if`/`@elseif`/`@else`/`@unless`/`@isset`/`@empty`/
- * `@switch`/`@once`/`@error`/`@session`/`@foreach` (with the Laravel `$loop` variable as `loop`)/
+ * `@switch`/`@once`/`@error`/`@session`/`@foreach`/
  * `@forelse`/`@for`/`@while`/`@continue`/`@break` control flow, `@auth`/`@guest` (keyed on the
  * `user` view variable), `@can`/`@cannot`/`@canany` (calling a `can(ability, ...args)` view
  * function), `@env`/`@production`, form helpers (`@csrf`/`@method`), data helpers (`@json`/`@js`),

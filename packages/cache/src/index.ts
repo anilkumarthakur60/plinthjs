@@ -1,5 +1,5 @@
 /**
- * @plinthjs/cache — the Laravel `Illuminate\Cache` equivalent.
+ * @plinthjs/cache.
  *
  * A swappable {@link Store} contract (with the in-memory {@link ArrayStore}), the user-facing
  * {@link Repository} that adds `remember`/`pull`/locks, and atomic {@link Lock}s ({@link ArrayLock})
@@ -18,7 +18,7 @@ export const VERSION = '0.1.0'
 
 /**
  * Convenience: a {@link Repository} backed by a fresh {@link ArrayStore}, sharing one injected
- * clock/options across both. The Laravel `Cache::store('array')` quick-start equivalent.
+ * clock/options across both.
  */
 export function arrayCache(options: StoreOptions & RepositoryOptions = {}): Repository {
   const store = new ArrayStore(options.now === undefined ? {} : { now: options.now })
@@ -27,7 +27,7 @@ export function arrayCache(options: StoreOptions & RepositoryOptions = {}): Repo
 
 /**
  * Convenience: a {@link Repository} backed by a fresh {@link FileStore} under `directory`, sharing
- * one injected clock/options across both. The Laravel `Cache::store('file')` quick-start equivalent.
+ * one injected clock/options across both.
  */
 export function fileCache(options: FileStoreOptions & RepositoryOptions): Repository {
   const store = new FileStore(

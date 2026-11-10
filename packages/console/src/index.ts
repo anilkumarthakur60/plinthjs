@@ -1,5 +1,5 @@
 /**
- * @plinthjs/console — the Laravel `Illuminate\Console` / Artisan equivalent.
+ * @plinthjs/console.
  *
  * A command base ({@link Command}) whose static `signature` is parsed into typed arguments and
  * options ({@link parseSignature}/{@link parseInput}), injectable {@link Input}/{@link Output} seams
@@ -74,7 +74,7 @@ export {
 
 /**
  * Convenience: a fresh {@link Kernel} (with the built-in `list` command pre-registered). The
- * Laravel container-bound Artisan application quick-start equivalent.
+ * the conventional container-bound console application quick-start equivalent.
  */
 export function consoleKernel(): Kernel {
   return new Kernel()

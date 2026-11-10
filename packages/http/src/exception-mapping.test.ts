@@ -1,4 +1,4 @@
-/* eslint-disable unicorn/no-array-callback-reference, unicorn/no-array-method-this-argument -- ExceptionHandler.map(ErrorClass, fn) is the Laravel map(), not Array#map */
+/* eslint-disable unicorn/no-array-callback-reference, unicorn/no-array-method-this-argument -- ExceptionHandler.map(ErrorClass, fn) is the map(), not Array#map */
 import { describe, expect, it } from 'vitest'
 
 import { ExceptionHandler, HttpException } from './exceptions'
@@ -65,7 +65,7 @@ describe('ExceptionHandler.level', () => {
 })
 
 describe('ExceptionHandler.dontFlash', () => {
-  it('ships the Laravel defaults', () => {
+  it('ships the defaults', () => {
     expect(new ExceptionHandler().getDontFlash()).toEqual([
       'current_password',
       'password',

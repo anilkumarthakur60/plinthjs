@@ -1,10 +1,9 @@
 {
   "name": "@plinthjs/contracts",
   "version": "0.1.0",
-  "description": "Plinth contracts: the interface-only foundation (the Illuminate\\Contracts equivalent).",
+  "description": "Plinth contracts: the interface-only foundation.",
   "keywords": [
     "plinth",
-    "laravel",
     "framework",
     "typescript",
     "contracts"

@@ -1,6 +1,6 @@
 # @plinthjs/telescope
 
-Plinth's debug recorder, the headless Laravel Telescope equivalent: the recorder, entry builders,
+Plinth's debug recorder, the headless Telescope equivalent: the recorder, entry builders,
 watcher hook and entry store, with no UI. Watchers and application code call a `Telescope` recorder
 to capture requests, queries, exceptions, events, jobs, cache operations, mail and logs. Each
 observation becomes a typed `Entry` persisted to an injectable `EntryStore`.

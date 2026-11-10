@@ -1,5 +1,5 @@
 /**
- * @plinthjs/authorization — the Laravel `Illuminate\Auth\Access` equivalent.
+ * @plinthjs/authorization.
  *
  * A {@link Gate} that registers named abilities and resource {@link Policy} objects, then answers
  * authorization questions: `allows`/`denies`/`check` booleans, `inspect` for the raw {@link Response},

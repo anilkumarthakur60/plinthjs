@@ -12,7 +12,7 @@ deleted.
 | [0003](0003-explicit-async-relationships.md)      | Relationships are explicit and async                                                 | Accepted               |
 | [0004](0004-build-full-stack-rendering.md)        | Build the full-stack rendering layer                                                 | Accepted               |
 | [0005](0005-ship-both-facades-and-di.md)          | Ship both facades and DI                                                             | Accepted               |
-| [0006](0006-codename-plinth.md)                    | Working codename `Plinth` / scope `@plinthjs/*`                                       | Accepted (provisional) |
+| [0006](0006-codename-plinth.md)                   | Working codename `Plinth` / scope `@plinthjs/*`                                      | Accepted (provisional) |
 | [0007](0007-relationship-api-shape.md)            | Relationship API shape (`static relations` registry + reserved loaded-data property) | Accepted               |
 | [0008](0008-eslint-prettier-strict-typescript.md) | ESLint + Prettier with maximal-strict TypeScript                                     | Accepted               |
 

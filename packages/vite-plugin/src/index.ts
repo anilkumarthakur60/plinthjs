@@ -1,8 +1,8 @@
 /**
- * @plinthjs/vite-plugin — the Laravel `laravel-vite-plugin` equivalent for Plinth apps.
+ * @plinthjs/vite-plugin.
  *
  * This is the build-time half of Plinth's Vite integration; {@link import('@plinthjs/vite').Vite} is the
- * runtime half (the `@vite` directive / `Illuminate\Foundation\Vite`). Given the entrypoints, the
+ * runtime half (the `@vite` directive / the conventional API). Given the entrypoints, the
  * plugin:
  *
  * - **Build:** points Vite at `public/build` (`build.outDir`), turns on the manifest, sets the
@@ -20,11 +20,11 @@ import path from 'node:path'
 
 import type { ConfigEnv, Plugin, ResolvedConfig, UserConfig, ViteDevServer } from 'vite'
 
-/** Configuration for the Plinth Vite plugin — the `laravel-vite-plugin` options equivalent. */
+/** Configuration for the Plinth Vite plugin — the conventional first-party Vite plugin options equivalent. */
 export interface PlinthViteOptions {
   /** The entrypoint(s) Vite bundles, e.g. `'resources/js/app.tsx'` or a list. */
   input: string | string[]
-  /** The web root served by the app (Laravel's `public/`). Default `'public'`. */
+  /** The web root served by the app. Default `'public'`. */
   publicDirectory?: string
   /** The sub-directory (under the public root) Vite builds into. Default `'build'`. */
   buildDirectory?: string

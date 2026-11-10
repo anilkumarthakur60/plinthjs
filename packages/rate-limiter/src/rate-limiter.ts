@@ -1,5 +1,5 @@
 /**
- * In-memory rate limiter — the Laravel `Illuminate\Cache\RateLimiter` equivalent. Tracks attempt
+ * In-memory rate limiter. Tracks attempt
  * counts per string key inside a decay window: {@link RateLimiter.hit} increments the count and
  * (re)opens the window, {@link RateLimiter.tooManyAttempts} reports lockout, and the window expires
  * against the injected clock so attempts reset once it passes.
@@ -25,13 +25,13 @@ export interface RateLimiterOptions {
 
 /**
  * A named-limiter resolver — the callback registered with {@link RateLimiter.for}. Given the request
- * payload (Laravel passes the HTTP request; here it is generic), it returns the {@link Limit} that
+ * payload, it returns the {@link Limit} that
  * applies, mirroring `RateLimiter::for('login', fn ($request) => Limit::perMinute(5))`.
  */
 export type LimiterResolver<TPayload = unknown> = (payload?: TPayload) => Limit
 
 /**
- * A named-limiter resolver that may return several {@link Limit}s — the full Laravel `RateLimiter::for`
+ * A named-limiter resolver that may return several {@link Limit}s — the full `RateLimiter::for`
  * shape, where a limiter can layer rules (e.g. per-minute *and* per-day) by returning an array. A
  * plain {@link LimiterResolver} (single {@link Limit}) is assignable here.
  */
@@ -46,7 +46,7 @@ interface Bucket {
 }
 
 /**
- * `RateLimiter` — an in-memory `Illuminate\Cache\RateLimiter`. Each key owns a {@link Bucket}
+ * `RateLimiter` — an in-memory rate limiter. Each key owns a {@link Bucket}
  * holding its attempt count and the absolute instant its decay window resets. Reads prune an
  * elapsed window first, so a stale key reports zero attempts and is available immediately.
  */
@@ -69,7 +69,7 @@ export class RateLimiter {
    * window keeps its expiry; a missing or elapsed window starts fresh at `decaySeconds` from now.
    *
    * @param key          The throttle key (e.g. `login|127.0.0.1`).
-   * @param decaySeconds How long the window lasts when (re)opened. Defaults to 60 (Laravel's).
+   * @param decaySeconds How long the window lasts when (re)opened. Defaults to 60.
    */
   hit(key: string, decaySeconds = 60): number {
     const live = this.liveBucket(key)
@@ -119,7 +119,7 @@ export class RateLimiter {
 
   /**
    * How many attempts remain for `key` — an alias of {@link RateLimiter.remaining}, mirroring
-   * Laravel's `RateLimiter::retriesLeft`.
+   * the usual `RateLimiter::retriesLeft`.
    *
    * @param key         The throttle key.
    * @param maxAttempts The attempt ceiling.
@@ -169,8 +169,7 @@ export class RateLimiter {
   availableAt(key: string): number
   /**
    * The absolute epoch-ms instant reached `delaySeconds` from now — the `InteractsWithTime::availableAt`
-   * equivalent (Laravel returns a UNIX timestamp in seconds; Plinth keeps everything in the injected
-   * clock's epoch-ms). With no argument (or `0`) this is simply "now", the instant a freshly opened
+   * equivalent. With no argument (or `0`) this is simply "now", the instant a freshly opened
    * window would reset against. Selected over the key form by passing a `number`.
    *
    * @param delaySeconds Seconds to add to the current time. Defaults to `0`.
@@ -220,8 +219,7 @@ export class RateLimiter {
 
   /**
    * Resolve a registered named limiter to its {@link Limit}, or `undefined` when none is registered
-   * under `name` — the `RateLimiter::limiter` equivalent (Laravel returns the resolver; here we
-   * invoke it for the resulting config). When the resolver yields several limits, the first is
+   * under `name` — the `RateLimiter::limiter` equivalent. When the resolver yields several limits, the first is
    * returned; use {@link RateLimiter.limiters} for the full set.
    *
    * @param name    The limiter name passed to {@link RateLimiter.for}.
@@ -233,7 +231,7 @@ export class RateLimiter {
 
   /**
    * Resolve a registered named limiter to the full list of {@link Limit}s it applies — the array
-   * form of {@link RateLimiter.limiter} that mirrors Laravel folding a `Limit`-or-`Limit[]` resolver
+   * form of {@link RateLimiter.limiter} that mirrors the usual folding a `Limit`-or-`Limit[]` resolver
    * into an array. An unregistered `name` yields an empty array; a single-{@link Limit} resolver
    * yields a one-element array.
    *

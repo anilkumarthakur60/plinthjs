@@ -1,5 +1,5 @@
 /**
- * @plinthjs/vite — the Laravel Vite integration (the `Illuminate\Foundation\Vite` equivalent).
+ * @plinthjs/vite.
  *
  * {@link Vite} resolves entrypoints to the HTML tags a page needs: in development it points at the
  * running dev server (with the HMR client and optional React refresh preamble); in production it

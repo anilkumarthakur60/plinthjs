@@ -1,5 +1,5 @@
 /**
- * The authorization and resource servers — the Laravel Passport `AuthorizationServer` and
+ * The authorization and resource servers — the Passport `AuthorizationServer` and
  * token-guard equivalents, tying the clients, scopes, grants, and stores together.
  *
  * {@link AuthorizationServer} drives the OAuth2 endpoints: it validates an authorize request, turns

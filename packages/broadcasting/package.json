@@ -1,10 +1,9 @@
 {
   "name": "@plinthjs/broadcasting",
   "version": "0.1.0",
-  "description": "Plinth event broadcasting (the Laravel Illuminate Broadcasting equivalent).",
+  "description": "Plinth event broadcasting.",
   "keywords": [
     "plinth",
-    "laravel",
     "framework",
     "typescript",
     "broadcasting"

@@ -1,7 +1,6 @@
 /**
  * Testing helpers — a fake bus that records dispatched commands instead of running them, plus the
- * assertions to verify what was dispatched. The Laravel `Bus::fake()` /
- * `Illuminate\Support\Testing\Fakes\BusFake` equivalent.
+ * assertions to verify what was dispatched.
  *
  * Substitute a {@link FakeBus} (via {@link fake}) for a real {@link Bus} in tests: every dispatch
  * variant records the command and resolves without invoking a handler, so the unit under test can
@@ -17,7 +16,7 @@ import type { CommandClass, CommandQueue } from './bus'
 export type CommandPredicate<T> = (command: T) => boolean
 
 /**
- * `FakeBus` — records dispatched commands without running their handlers, the Laravel `BusFake`
+ * `FakeBus` — records dispatched commands without running their handlers, the `BusFake`
  * equivalent. Every `dispatch*` method appends to {@link FakeBus.dispatched} and returns a neutral
  * value (`undefined`), so no handler, middleware, or queue runs. Use the `assert*` methods to make
  * test expectations about what was dispatched.

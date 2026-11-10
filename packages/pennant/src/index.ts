@@ -1,5 +1,5 @@
 /**
- * @plinthjs/pennant — the Laravel Pennant equivalent.
+ * @plinthjs/pennant.
  *
  * Feature flags whose value is computed by a scope-aware resolver and cached per (feature, scope),
  * so a resolver runs once per scope. The {@link FeatureManager} answers `active`/`inactive`/`value`

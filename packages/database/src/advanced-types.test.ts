@@ -43,7 +43,7 @@ describe('geometry() / geography() — spatial column types', () => {
     subtype.geometry('shape', 'point')
     expect(mysql.compileCreate('t', subtype)).toContain('`shape` point NOT NULL')
 
-    // An unrecognised subtype falls back to the bare `geometry` keyword, matching Laravel.
+    // An unrecognised subtype falls back to the bare `geometry` keyword.
     const unknownSubtype = new Blueprint('t')
     unknownSubtype.geometry('shape', 'not-a-real-subtype')
     expect(mysql.compileCreate('t', unknownSubtype)).toContain('`shape` geometry NOT NULL')

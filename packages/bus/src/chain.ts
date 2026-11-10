@@ -1,11 +1,11 @@
 /**
- * Command chaining — the Laravel `Bus::chain([...])` / `Illuminate\Bus\PendingChain` equivalent.
+ * Command chaining.
  *
  * A {@link PendingChain} holds an ordered list of commands and a dispatcher. Calling
  * {@link PendingChain.dispatch} runs each command through the dispatcher in order, awaiting one
  * before the next starts, and stops at the first throw — later commands do not run. The failing
  * command's error propagates (after any {@link PendingChain.catch} callback runs), matching how a
- * failed job halts a Laravel chain.
+ * failed job halts a conventional chain.
  */
 
 /**
@@ -22,7 +22,7 @@ export interface ChainDispatcher {
 export type ChainCatchCallback = (error: unknown) => void | Promise<void>
 
 /**
- * `PendingChain` — an ordered set of commands awaiting dispatch, the `Illuminate\Bus\PendingChain`
+ * `PendingChain` — an ordered set of commands awaiting dispatch, following the conventional design
  * equivalent. Build it with {@link Bus.chain}; register an optional failure callback with
  * {@link PendingChain.catch}; then run it with {@link PendingChain.dispatch}.
  */
@@ -42,7 +42,7 @@ export class PendingChain {
     this.commands = commands
   }
 
-  /** The queue name set via {@link PendingChain.onQueue}, or `undefined` — Laravel's `$queue`. */
+  /** The queue name set via {@link PendingChain.onQueue}, or `undefined` — the conventional `$queue`. */
   get queue(): string | undefined {
     return this.queueName
   }

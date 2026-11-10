@@ -1,10 +1,9 @@
 {
   "name": "@plinthjs/localization",
   "version": "0.1.0",
-  "description": "Plinth i18n: translator, replacements, pluralization (the Illuminate\\Translation equivalent).",
+  "description": "Plinth i18n: translator, replacements, pluralization.",
   "keywords": [
     "plinth",
-    "laravel",
     "framework",
     "typescript",
     "localization"

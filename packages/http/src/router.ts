@@ -1,13 +1,12 @@
 /**
- * `Router` — registration and matching of HTTP routes, the Laravel `Illuminate\Routing\Router`
+ * `Router` — registration and matching of HTTP routes, the conventional API
  * equivalent. Routes carry a method set, a path pattern (`/users/{id}`, optional `{id?}`), an
  * optional name, and per-route middleware. {@link Router.group} applies a shared prefix and
  * middleware to everything registered inside it; {@link Router.match} resolves an inbound
  * method+path to a {@link Route} (with extracted parameters), a 405 (method not allowed), or a 404.
  *
  * It also generates signed URLs ({@link Router.signedUrl}) and validates them
- * ({@link Router.hasValidSignature}, {@link Router.signedMiddleware}) — the Laravel
- * `URL::signedRoute()` / `$request->hasValidSignature()` equivalent, built on an HMAC over a
+ * ({@link Router.hasValidSignature}, {@link Router.signedMiddleware}), built on an HMAC over a
  * {@link Router.setSigningKey configured} secret.
  */
 
@@ -33,7 +32,7 @@ export interface RouterOptions {
   viewRenderer?: ViewRenderer
 }
 
-/** The query parameter carrying a URL's HMAC signature (the Laravel `signature` parameter). */
+/** The query parameter carrying a URL's HMAC signature. */
 const SIGNATURE_PARAM = 'signature'
 
 /** The query parameter carrying a signed URL's expiry (unix seconds), if any (the `expires` param). */
@@ -51,8 +50,7 @@ export type ControllerAction = readonly [controller: Newable, method: string]
 /**
  * A single-action ("invokable") controller reference — a controller class on its own, or a
  * one-element `[Controller]` tuple. The kernel resolves the instance via the container and calls its
- * `__invoke` method. The Laravel single-action controller / `Route::get($uri, Controller::class)`
- * equivalent.
+ * `__invoke` method.
  */
 export type InvokableAction = Newable | readonly [controller: Newable]
 
@@ -63,7 +61,7 @@ export type InvokableAction = Newable | readonly [controller: Newable]
 export type RouteHandler = RouteHandlerClosure | ControllerAction | InvokableAction
 
 /**
- * Resolves a route-bound parameter to a value (typically a model) — the Laravel `Route::bind`
+ * Resolves a route-bound parameter to a value (typically a model) — the `Route::bind`
  * resolver. May return synchronously or as a `Promise` (both covered by `unknown`); returning
  * `null`/`undefined` makes the route a 404 (implicit-binding "not found").
  */
@@ -74,13 +72,13 @@ export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | 'OPTIONS'
 
 /**
  * A route-parameter constraint: a regex pattern (string or `RegExp`) the parameter's value must
- * fully match for the route to match. The Laravel `->where()` pattern value equivalent.
+ * fully match for the route to match.
  */
 export type WherePattern = string | RegExp
 
 /**
  * A renderer the {@link Router} defers {@link Router.view} routes to — given the view name, the
- * data bag, and the request, it produces the HTML string. The Laravel view-factory seam: `@plinthjs/http`
+ * data bag, and the request, it produces the HTML string. The usual view-factory seam: `@plinthjs/http`
  * has no templating, so the app (or `@plinthjs/view`-style package) installs one via
  * {@link Router.renderViewsUsing} or the `viewRenderer` {@link RouterOptions construction option}.
  */
@@ -94,7 +92,7 @@ export type ViewRenderer = (
 export interface RouteGroupOptions {
   prefix?: string
   /**
-   * Parameter constraints applied to every route registered inside the group — the Laravel
+   * Parameter constraints applied to every route registered inside the group — the conventional
    * `Route::group(['where' => [...]])` / group-level `pattern` equivalent. A route's own
    * {@link Route.where} for the same parameter overrides the group's.
    */
@@ -102,12 +100,12 @@ export interface RouteGroupOptions {
   /**
    * Shared middleware for every route in the group. Accepts concrete entries (function/class) and
    * `string` names referencing a registered alias or middleware group; names are resolved when a
-   * matched route's stack is assembled. The Laravel `Route::group(['middleware' => …])` equivalent.
+   * matched route's stack is assembled.
    */
   middleware?: MiddlewareReference | MiddlewareReference[]
   /**
    * A host pattern (e.g. `{account}.myapp.com`) constraining every route in the group. When groups
-   * nest, the innermost `domain` wins. The Laravel `Route::group(['domain' => …])` equivalent.
+   * nest, the innermost `domain` wins.
    */
   domain?: string
 }
@@ -432,9 +430,7 @@ export class Route {
   }
 
   /**
-   * Match a request `host` against this route's domain. Returns the extracted domain params (an
-   * empty object when the route has no domain — a domain-less route matches any host, mirroring
-   * Laravel), or `undefined` when the route has a domain that the host does not satisfy (including
+   * Match a request `host` against this route's domain. Returns the extracted domain params, or `undefined` when the route has a domain that the host does not satisfy (including
    * when the route requires a domain but no host was supplied).
    */
   matchDomain(host: string | undefined): Record<string, string> | undefined {
@@ -453,7 +449,7 @@ export class Route {
   // --- Parameter constraints (the `->where()` family) ------------------------
 
   /**
-   * Constrain route parameter(s) to a regex pattern — the Laravel `->where()` equivalent. Accepts a
+   * Constrain route parameter(s) to a regex pattern. Accepts a
    * single `param`/`pattern` pair or a `{ param: pattern }` record; patterns are strings or
    * `RegExp`s, anchored so the **whole** parameter value must match. A non-matching value makes this
    * route not match at all, so the request falls through to later routes (or a 404). Chains.
@@ -474,27 +470,27 @@ export class Route {
     return this
   }
 
-  /** Constrain `param` to digits only. The Laravel `->whereNumber()` equivalent. Chains. */
+  /** Constrain `param` to digits only. Chains. */
   whereNumber(param: string): this {
     return this.where(param, WHERE_PATTERNS.number)
   }
 
-  /** Constrain `param` to ASCII letters only. The Laravel `->whereAlpha()` equivalent. Chains. */
+  /** Constrain `param` to ASCII letters only. Chains. */
   whereAlpha(param: string): this {
     return this.where(param, WHERE_PATTERNS.alpha)
   }
 
-  /** Constrain `param` to letters and digits. The Laravel `->whereAlphaNumeric()` equivalent. Chains. */
+  /** Constrain `param` to letters and digits. Chains. */
   whereAlphaNumeric(param: string): this {
     return this.where(param, WHERE_PATTERNS.alphanumeric)
   }
 
-  /** Constrain `param` to a UUID shape. The Laravel `->whereUuid()` equivalent. Chains. */
+  /** Constrain `param` to a UUID shape. Chains. */
   whereUuid(param: string): this {
     return this.where(param, WHERE_PATTERNS.uuid)
   }
 
-  /** Constrain `param` to a ULID shape. The Laravel `->whereUlid()` equivalent. Chains. */
+  /** Constrain `param` to a ULID shape. Chains. */
   whereUlid(param: string): this {
     return this.where(param, WHERE_PATTERNS.ulid)
   }
@@ -591,20 +587,20 @@ export type ResourceMethod = 'index' | 'create' | 'store' | 'show' | 'edit' | 'u
  * may be further narrowed/renamed by chaining.
  */
 export interface ResourceOptions {
-  /** Register only these resource methods (others are skipped). The Laravel `->only([...])`. */
+  /** Register only these resource methods (others are skipped). */
   only?: readonly ResourceMethod[]
-  /** Register every resource method except these. The Laravel `->except([...])`. */
+  /** Register every resource method except these. */
   except?: readonly ResourceMethod[]
-  /** Override the generated route name for specific methods. The Laravel `->names([...])`. */
+  /** Override the generated route name for specific methods. */
   names?: Partial<Record<ResourceMethod, string>>
   /**
    * Override the URI parameter name(s). A single string renames the resource's one parameter; a map
-   * renames per resource-name key (for nested resources). The Laravel `->parameters([...])`.
+   * renames per resource-name key (for nested resources).
    */
   parameters?: string | Record<string, string>
   /**
    * Scope nested-resource child URIs to only the trailing parameter (and prefix it with the resource
-   * name) for `show`/`edit`/`update`/`destroy`. The Laravel `->shallow()` equivalent.
+   * name) for `show`/`edit`/`update`/`destroy`.
    */
   shallow?: boolean
 }
@@ -619,7 +615,7 @@ interface ResourceMethodSpec {
   readonly member: boolean
 }
 
-/** The canonical resource method table — the Laravel `ResourceRegistrar` route map. */
+/** The canonical resource method table — the `ResourceRegistrar` route map. */
 const RESOURCE_SPECS: readonly ResourceMethodSpec[] = [
   { method: 'index', verbs: ['GET'], suffix: undefined, member: false },
   { method: 'create', verbs: ['GET'], suffix: 'create', member: false },
@@ -643,7 +639,7 @@ interface ResourceContext {
 
 /**
  * A pending resource-route registration — the builder returned by {@link Router.resource} /
- * {@link Router.apiResource}, the Laravel `PendingResourceRegistration` equivalent. Routes are not
+ * {@link Router.apiResource}, the `PendingResourceRegistration` equivalent. Routes are not
  * created when this is returned; instead the registration is **deferred** and finalized (built into
  * real {@link Route}s) the first time the owning {@link Router} is matched, enumerated, has a named
  * URL generated, or is cached. This lets `.only()` / `.except()` / `.names()` / `.parameters()` /
@@ -767,7 +763,7 @@ export class ResourceRegistration {
   }
 }
 
-/** The singleton-resource methods. The Laravel `Route::singleton()` route map (no `index`/`store`). */
+/** The singleton-resource methods. */
 export type SingletonMethod = 'show' | 'edit' | 'update' | 'destroy'
 
 /** The verb(s), URI suffix, and api-availability for one singleton method. */
@@ -779,7 +775,7 @@ interface SingletonMethodSpec {
   readonly api: boolean
 }
 
-/** The canonical singleton method table — the Laravel singleton `ResourceRegistrar` route map. */
+/** The canonical singleton method table — the singleton `ResourceRegistrar` route map. */
 const SINGLETON_SPECS: readonly SingletonMethodSpec[] = [
   { method: 'show', verbs: ['GET'], suffix: undefined, api: true },
   { method: 'edit', verbs: ['GET'], suffix: 'edit', api: false },
@@ -788,7 +784,7 @@ const SINGLETON_SPECS: readonly SingletonMethodSpec[] = [
 
 /**
  * A pending singleton-resource registration — the builder returned by {@link Router.singleton} /
- * {@link Router.apiSingleton}, the Laravel `PendingSingletonResourceRegistration` equivalent. A
+ * {@link Router.apiSingleton}, the `PendingSingletonResourceRegistration` equivalent. A
  * singleton resource has exactly one instance per context (a profile, a thumbnail), so no `index`,
  * `create`/`store`, or `{param}` segment is registered:
  *
@@ -813,7 +809,7 @@ export class SingletonRegistration {
     private readonly register: (route: Route) => void,
   ) {}
 
-  /** Also register `DELETE name` → `destroy`. The Laravel `->destroyable()` equivalent. Chains. */
+  /** Also register `DELETE name` → `destroy`. Chains. */
   destroyable(value?: boolean): this {
     this.isDestroyable = value ?? true
     return this
@@ -953,7 +949,7 @@ export class Router {
 
   /**
    * Install the renderer {@link Router.view} routes defer to — the seam an app (or a view package)
-   * plugs its template engine into. The Laravel view-factory binding equivalent. Chains.
+   * plugs its template engine into. Chains.
    */
   renderViewsUsing(renderer: ViewRenderer): this {
     this.viewRenderer = renderer
@@ -961,7 +957,7 @@ export class Router {
   }
 
   /**
-   * Register a `GET` route that renders `view` with `data` — the Laravel `Route::view()` equivalent.
+   * Register a `GET` route that renders `view` with `data`.
    * `@plinthjs/http` ships no template engine, so rendering is deferred to the {@link ViewRenderer}
    * configured via {@link Router.renderViewsUsing} (or the `viewRenderer` construction option);
    * dispatching the route without one throws a clear error. The renderer's string becomes an HTML
@@ -981,13 +977,13 @@ export class Router {
 
   /**
    * Register a route answering every verb with a redirect to `destination` (default `302`). The
-   * Laravel `Route::redirect()` equivalent.
+   * `Route::redirect()` equivalent.
    */
   redirect(uri: string, destination: string, status = 302): Route {
     return this.any(uri, () => Response.redirect(destination, status))
   }
 
-  /** Register a `301` redirect route. The Laravel `Route::permanentRedirect()` equivalent. */
+  /** Register a `301` redirect route. */
   permanentRedirect(uri: string, destination: string): Route {
     return this.redirect(uri, destination, 301)
   }
@@ -996,7 +992,7 @@ export class Router {
 
   /**
    * Register the seven canonical RESTful routes for `controller` under `name`, mapping each verb+URI
-   * to a controller method — the Laravel `Route::resource()` equivalent:
+   * to a controller method:
    *
    * - `GET name` → `index` (`name.index`)
    * - `GET name/create` → `create` (`name.create`)
@@ -1020,7 +1016,7 @@ export class Router {
 
   /**
    * Like {@link Router.resource} but for APIs: registers the same routes minus `create` and `edit`
-   * (the HTML form-presenting endpoints). The Laravel `Route::apiResource()` equivalent.
+   * (the HTML form-presenting endpoints).
    */
   apiResource(name: string, controller: Newable, options?: ResourceOptions): ResourceRegistration {
     return this.registerResource(name, controller, true, options)
@@ -1050,8 +1046,7 @@ export class Router {
   /**
    * Register a singleton resource — routes for a resource with exactly one instance (a profile, a
    * settings page), mapping `GET name` → `show`, `GET name/edit` → `edit`, and `PUT|PATCH name` →
-   * `update` (no `{param}` segment, no `index`/`create`/`store`). The Laravel `Route::singleton()`
-   * equivalent. Chain {@link SingletonRegistration.destroyable} to add `DELETE name` → `destroy`.
+   * `update` (no `{param}` segment, no `index`/`create`/`store`). Chain {@link SingletonRegistration.destroyable} to add `DELETE name` → `destroy`.
    * Registration is deferred exactly like {@link Router.resource}.
    */
   singleton(name: string, controller: Newable): SingletonRegistration {
@@ -1060,8 +1055,7 @@ export class Router {
 
   /**
    * Like {@link Router.singleton} but for APIs: omits the HTML `edit` route, registering only
-   * `show` and `update` (plus `destroy` after `.destroyable()`). The Laravel
-   * `Route::apiSingleton()` equivalent.
+   * `show` and `update` (plus `destroy` after `.destroyable()`).
    */
   apiSingleton(name: string, controller: Newable): SingletonRegistration {
     return this.registerSingleton(name, controller, true)
@@ -1156,7 +1150,7 @@ export class Router {
   /**
    * Register a named middleware *group* — a list of references (concrete entries and/or other
    * alias/group names) that expand in place wherever the group name is used on a route or group. The
-   * Laravel `Route::middlewareGroup('web', [...])` equivalent. Re-registering a name replaces it.
+   * `Route::middlewareGroup('web', [...])` equivalent. Re-registering a name replaces it.
    * Names are resolved (recursively) at match time by {@link Router.resolveMiddleware}.
    */
   middlewareGroup(name: string, entries: MiddlewareReference[]): this {
@@ -1166,7 +1160,7 @@ export class Router {
 
   /**
    * Register a middleware *alias* — a short `string` name for a single concrete {@link MiddlewareEntry}.
-   * The Laravel `$middlewareAliases` / `Route::aliasMiddleware('auth', Authenticate)` equivalent.
+   *
    * Re-registering a name replaces it.
    */
   aliasMiddleware(name: string, entry: MiddlewareEntry): this {
@@ -1191,7 +1185,7 @@ export class Router {
   /**
    * Resolve a middleware reference list to concrete {@link MiddlewareEntry entries}, expanding
    * `string` names: a name resolves first as an **alias** (→ its single entry), else as a **group**
-   * (→ its references, expanded recursively). An unknown name **throws** — mirroring Laravel, which
+   * (→ its references, expanded recursively). An unknown name **throws** —, which
    * raises when a route references a middleware that is neither an alias nor a group. Cyclic group
    * references (a group that, directly or transitively, contains itself) also throw rather than
    * recursing without bound. Function/class entries pass through unchanged and in order.
@@ -1255,7 +1249,7 @@ export class Router {
    * Serialize the registered routes to a plain, JSON-serializable {@link RouteCache} snapshot
    * (methods, path, name, domain, middleware names, and the `[controller, method]` action).
    *
-   * Closures cannot be serialized. Mirroring Laravel's `route:cache` — which aborts with
+   * Closures cannot be serialized. Mirroring the conventional `route:cache` — which aborts with
    * "Unable to prepare route … for serialization. Uses Closure." — this **throws** when any route
    * uses a closure handler, rather than silently dropping it, so a cache is always complete or
    * absent. Rehydrate with {@link Router.loadCache} or {@link Router.fromCache}.
@@ -1494,7 +1488,7 @@ export class Router {
   }
 
   /**
-   * Build a signed URL for the named route. The Laravel `URL::signedRoute()` equivalent: the route
+   * Build a signed URL for the named route. The `URL::signedRoute()` equivalent: the route
    * URL is generated as usual, an optional `expires` (a {@link Date} or unix-seconds number) is
    * appended, and an HMAC `signature` over the canonical URL is added last. Verify it later with
    * {@link Router.hasValidSignature}.
@@ -1516,7 +1510,7 @@ export class Router {
   }
 
   /**
-   * Build a signed URL that expires after `expiresIn` seconds from now. The Laravel
+   * Build a signed URL that expires after `expiresIn` seconds from now. The conventional
    * `URL::temporarySignedRoute()` equivalent (with the expiry expressed in seconds rather than a
    * `DateTime`/minutes).
    */
@@ -1557,8 +1551,7 @@ export class Router {
   }
 
   /**
-   * A middleware that aborts unsigned/invalid/expired requests with a `403` (the Laravel
-   * `signed` / `ValidateSignature` middleware). On a valid signature it passes control inward.
+   * A middleware that aborts unsigned/invalid/expired requests with a `403`. On a valid signature it passes control inward.
    */
   signedMiddleware(): Middleware {
     return (req, next) => {

@@ -10,7 +10,7 @@
 (`with` / `load` / `related`, and `user.posts` populated only after loading). Prototyping it
 surfaced a concrete problem PHP doesn't have:
 
-**The name collision.** In Laravel, `$user->posts()` (method) is the query and `$user->posts`
+**The name collision.** In the reference framework, `$user->posts()` (method) is the query and `$user->posts`
 (property) is the loaded collection — PHP distinguishes the two. In JavaScript a single key
 `posts` can be _either_ a method or a data property, not both. So we must choose what the bare
 name `posts` means and where the relation _definition_ lives.
@@ -37,7 +37,7 @@ name `posts` means and where the relation _definition_ lives.
 
 ## Consequences
 
-- `user.posts` reads exactly like Laravel's loaded-property access, and unloaded access fails
+- `user.posts` reads exactly like the reference loaded-property access, and unloaded access fails
   loudly instead of silently firing a query (honouring ADR-0003).
 - Relation names are declared data, not methods — easy to enumerate for eager loading,
   serialization, and (later) tooling/codegen.
@@ -48,7 +48,7 @@ name `posts` means and where the relation _definition_ lives.
 
 ## Alternatives considered
 
-- **`posts()` method returns a query; loaded data elsewhere.** Faithful to Laravel's method form
+- **`posts()` method returns a query; loaded data elsewhere.** Faithful to the reference method form
   but then `user.posts` can't be the loaded data (ADR-0003's headline ergonomic). Rejected.
 - **Proxy per model intercepting `get`.** Could make `user.posts` lazily return a thenable, but
   that reintroduces hidden per-access queries and ambiguous "is it loaded?" semantics — exactly

@@ -1,6 +1,5 @@
 /**
- * `MigrateRefreshCommand` — the `migrate:refresh` equivalent
- * (`Illuminate\Database\Console\Migrations\RefreshCommand`). Rolls back (every migration, or just
+ * `MigrateRefreshCommand` — the `migrate:refresh` equivalent. Rolls back (every migration, or just
  * `--step` of them) and re-runs. Destructive: gated by {@link MigrationCommand.confirmToProceed}.
  */
 import { MigrationCommand } from './migration-command'

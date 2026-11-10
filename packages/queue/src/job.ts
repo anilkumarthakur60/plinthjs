@@ -1,18 +1,17 @@
 /**
- * The job seam — the Laravel `Illuminate\Contracts\Queue\ShouldQueue` + `Illuminate\Bus\Queueable`
- * equivalent. A {@link Job} is the unit of deferred work: subclasses implement {@link Job.handle}
+ * The job seam. A {@link Job} is the unit of deferred work: subclasses implement {@link Job.handle}
  * (sync or async) and may set {@link Job.tries} to control how many attempts a queue driver makes
  * before treating the job as failed. They may also declare a {@link Job.uniqueId} (the
  * `ShouldBeUnique` equivalent) with an optional {@link Job.uniqueFor} lifetime, request a
  * {@link Job.delay} or a {@link Job.backoff} between attempts, cap retries on distinct exceptions via
  * {@link Job.maxExceptions}, supply {@link Job.middleware} that wraps `handle()` (the
- * `Illuminate\Bus\Queueable::middleware` concept), and override {@link Job.failed} to react once
+ * concept), and override {@link Job.failed} to react once
  * attempts are exhausted. Everything in this package — sync/array drivers, chains and batches — runs
  * plain {@link Job} instances, so the contract is intentionally tiny.
  */
 
 /**
- * One link in a job's middleware pipeline — the Laravel job-middleware equivalent (an object with a
+ * One link in a job's middleware pipeline
  * `handle($job, $next)` method, expressed here as a function). Each middleware receives the
  * {@link Job} and a `next` continuation; it composes cross-cutting concerns (rate limiting, logging,
  * "without overlapping") around {@link Job.handle} by deciding whether and when to invoke `next`.
@@ -21,8 +20,7 @@
 export type JobMiddleware = (job: Job, next: () => Promise<void>) => Promise<void> | void
 
 /**
- * Compose a job's {@link Job.middleware} pipeline around a terminal action — the Laravel
- * `Pipeline::send($job)->through($middleware)->then(...)` equivalent. Middleware run outermost-first
+ * Compose a job's {@link Job.middleware} pipeline around a terminal action — the `Pipeline::send($job)->through($middleware)->then(...)` equivalent. Middleware run outermost-first
  * (array order); each decides whether to `await next()`. Skipping `next` short-circuits the rest of
  * the pipeline and the terminal action. Shared by the queue drivers and {@link Batch} dispatch so
  * pipeline semantics never drift.
@@ -40,8 +38,7 @@ export function runThroughMiddleware(
 }
 
 /**
- * The slice of a batch a job can observe and steer — the `Illuminate\Bus\Batchable` concept's view of
- * `Illuminate\Bus\Batch`. Kept structural (and defined here rather than importing the `Batch` class)
+ * The slice of a batch a job can observe and steer. Kept structural (and defined here rather than importing the `Batch` class)
  * so `job.ts` stays dependency-free; the real `Batch` satisfies it. Jobs typically consult
  * {@link JobBatch.cancelled} (the `skipIfBatchCancelled` middleware does), {@link JobBatch.cancel} a
  * failing workflow, report {@link JobBatch.progress}, or {@link JobBatch.add} follow-up jobs.
@@ -58,7 +55,7 @@ export interface JobBatch {
 }
 
 /**
- * The failed-jobs store — the `Illuminate\Queue\Failed\FailedJobProviderInterface` equivalent. A
+ * The failed-jobs store —. A
  * driver calls {@link FailedJobStore.log} once a job exhausts its {@link Job.tries}, handing over the
  * job and the error that finally killed it so they can be persisted (a `failed_jobs` row) and later
  * inspected or retried. Kept to a single method so an in-memory array, a database, or a log file can
@@ -71,7 +68,7 @@ export interface FailedJobStore {
 
 /**
  * `Job` — the abstract base every queued unit of work extends, the `ShouldQueue` + `Queueable`
- * equivalent. Subclasses implement {@link Job.handle}; the {@link Job.tries} field mirrors Laravel's
+ * equivalent. Subclasses implement {@link Job.handle}; the {@link Job.tries} field mirrors the usual
  * public `$tries` and bounds the number of attempts a driver makes before recording a failure. The
  * optional {@link Job.uniqueId}, {@link Job.middleware} and {@link Job.failed} members mirror
  * `ShouldBeUnique`, the `middleware()` method, and the `failed()` hook respectively.
@@ -94,8 +91,7 @@ export abstract class Job {
   uniqueFor?: number
 
   /**
-   * Seconds to defer this job when it is pushed without an explicit `later()` delay — the Laravel
-   * `$delay`/`Bus::dispatch()->delay()` convention. A driver that defers (the {@link QueuedJob}
+   * Seconds to defer this job when it is pushed without an explicit `later()` delay — the `$delay`/`Bus::dispatch()->delay()` convention. A driver that defers (the {@link QueuedJob}
    * envelope) treats `push(job)` like `later(job.delay, job)`. `undefined` (the default) means run as
    * soon as the job is due. Ignored by the always-inline sync driver.
    */
@@ -165,7 +161,7 @@ export abstract class Job {
    * etc. May be synchronous or async; drivers always `await` it.
    */
   failed(_error: unknown): Promise<void> | void {
-    // No-op by default — the Laravel base job has no `failed` handler either.
+    // No-op by default — the base job has no `failed` handler either.
   }
 
   /**
@@ -174,7 +170,7 @@ export abstract class Job {
    * (middleware such as `withoutOverlapping`/`rateLimited`/`throttlesExceptions` call it instead of
    * running `handle()`): the {@link ArrayQueue} re-queues the envelope with the delay (the release
    * does **not** consume an attempt), while the {@link SyncQueue} — which cannot defer — ignores it,
-   * matching Laravel's sync connection. Drivers consume the request via {@link Job.pullReleaseDelay}.
+   * matching the usual sync connection. Drivers consume the request via {@link Job.pullReleaseDelay}.
    */
   release(delaySeconds = 0): void {
     this.releaseDelaySeconds = Math.max(delaySeconds, 0)
@@ -209,7 +205,7 @@ export abstract class Job {
 
 /**
  * A job paired with the metadata a driver tracks while it sits in (or moves through) a queue — the
- * `Illuminate\Queue\Jobs\Job` envelope equivalent. {@link QueuedJob.delaySeconds} records the delay
+ * an envelope equivalent. {@link QueuedJob.delaySeconds} records the delay
  * requested via `later()`, and {@link QueuedJob.availableAt} is the absolute epoch-millisecond instant
  * the job becomes workable (computed from the driver's injected clock); a job pushed without delay is
  * available immediately. {@link QueuedJob.attempts} carries how many times the job has already been

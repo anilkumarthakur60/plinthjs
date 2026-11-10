@@ -70,7 +70,7 @@ describe('LogTransport', () => {
     const transport = new LogTransport((line) => lines.push(line), { sequence: fixedSequence() })
     const message = new Mailable()
       .from({ email: 'no-reply@app.com', name: 'App' })
-      .to({ email: 'taylor@laravel.com', name: 'Taylor' })
+      .to({ email: 'taylor@example.com', name: 'Taylor' })
       .subject('Welcome')
       .text('Hello there')
       .toMessage()
@@ -81,7 +81,7 @@ describe('LogTransport', () => {
     const output = lines[0]!
     expect(output).toContain('Message-Id: log-1')
     expect(output).toContain('From: App <no-reply@app.com>')
-    expect(output).toContain('To: Taylor <taylor@laravel.com>')
+    expect(output).toContain('To: Taylor <taylor@example.com>')
     expect(output).toContain('Subject: Welcome')
     expect(output).toContain('Hello there')
   })

@@ -1,7 +1,6 @@
 /**
  * Testing helpers — a {@link FakeDispatcher} that records dispatched events instead of invoking
- * listeners, plus assertion helpers. The Laravel `Event::fake()` / `Illuminate\Support\Testing\Fakes\
- * EventFake` equivalent. Swap it in wherever a {@link Dispatcher} is used so a test can assert which
+ * listeners, plus assertion helpers. Swap it in wherever a {@link Dispatcher} is used so a test can assert which
  * events fired without any listener actually running.
  */
 
@@ -20,7 +19,7 @@ export interface RecordedEvent {
 
 /**
  * A drop-in {@link Dispatcher} replacement that records events rather than dispatching them — the
- * Laravel `EventFake` equivalent. Registration methods (`listen`/`once`/`subscribe`) are accepted but
+ * `EventFake` equivalent. Registration methods (`listen`/`once`/`subscribe`) are accepted but
  * inert, and `dispatch`/`until`/`flush` capture the event for later assertions instead of running any
  * listener. Use the `assert*` helpers (or {@link dispatched}) to verify what a unit of code fired.
  */
@@ -36,12 +35,12 @@ export class FakeDispatcher {
     return this
   }
 
-  /** Accepted for drop-in compatibility but inert. The Laravel `EventFake::listen` no-op equivalent. */
+  /** Accepted for drop-in compatibility but inert. */
   once(_event: string | string[], _listener: EventListener): this {
     return this
   }
 
-  /** Accepted for drop-in compatibility but inert. The Laravel `EventFake::subscribe` no-op. */
+  /** Accepted for drop-in compatibility but inert. */
   subscribe(_subscriber: Subscriber): this {
     return this
   }
@@ -52,7 +51,7 @@ export class FakeDispatcher {
   }
 
   /**
-   * Record `event` instead of dispatching it — the Laravel `EventFake::dispatch` equivalent. No
+   * Record `event` instead of dispatching it. No
    * listener runs. Always resolves to `[]` since a fake collects no listener return values.
    */
   async dispatch(event: string, payload?: unknown): Promise<unknown[]> {
@@ -62,14 +61,14 @@ export class FakeDispatcher {
 
   /**
    * Record `event` instead of dispatching it, mirroring {@link dispatch} for the `until` call site —
-   * the Laravel `EventFake::until` equivalent. No listener runs; always resolves to `undefined`.
+   * the `EventFake::until` equivalent. No listener runs; always resolves to `undefined`.
    */
   async until(event: string, payload?: unknown): Promise<unknown> {
     this.events.push({ event, payload })
     return undefined
   }
 
-  /** Queue `event` to be recorded on {@link flush} — the Laravel `EventFake::push` equivalent. */
+  /** Queue `event` to be recorded on {@link flush}. */
   push(event: string, payload?: unknown): this {
     const queued = this.pushed.get(event)
     const record: RecordedEvent = { event, payload }
@@ -105,8 +104,7 @@ export class FakeDispatcher {
   }
 
   /**
-   * The payloads recorded for `event`, optionally narrowed by `predicate` — the Laravel
-   * `EventFake::dispatched($event, $callback)` equivalent. Returns an empty array when `event` never
+   * The payloads recorded for `event`, optionally narrowed by `predicate`. Returns an empty array when `event` never
    * fired. Use it to make custom assertions beyond the `assert*` helpers.
    */
   dispatched(event: string, predicate?: DispatchedPredicate): unknown[] {
@@ -125,8 +123,7 @@ export class FakeDispatcher {
   }
 
   /**
-   * Assert `event` was dispatched at least once — optionally matching `predicate` — the Laravel
-   * `Event::assertDispatched($event, $callback)` equivalent. Throws when it never fired.
+   * Assert `event` was dispatched at least once — optionally matching `predicate`. Throws when it never fired.
    */
   assertDispatched(event: string, predicate?: DispatchedPredicate): this {
     const count = this.dispatched(event, predicate).length
@@ -141,8 +138,7 @@ export class FakeDispatcher {
   }
 
   /**
-   * Assert `event` was never dispatched — optionally only those matching `predicate` — the Laravel
-   * `Event::assertNotDispatched($event, $callback)` equivalent. Throws when it was.
+   * Assert `event` was never dispatched — optionally only those matching `predicate`. Throws when it was.
    */
   assertNotDispatched(event: string, predicate?: DispatchedPredicate): this {
     const count = this.dispatched(event, predicate).length
@@ -157,8 +153,7 @@ export class FakeDispatcher {
   }
 
   /**
-   * Assert `event` was dispatched exactly `times` times — the Laravel
-   * `Event::assertDispatchedTimes($event, $times)` equivalent. Throws on any other count.
+   * Assert `event` was dispatched exactly `times` times. Throws on any other count.
    */
   assertDispatchedTimes(event: string, times: number): this {
     const count = this.dispatched(event).length
@@ -170,7 +165,7 @@ export class FakeDispatcher {
     return this
   }
 
-  /** Assert no events at all were dispatched — the Laravel `Event::assertNothingDispatched`. */
+  /** Assert no events at all were dispatched — the `Event::assertNothingDispatched`. */
   assertNothingDispatched(): this {
     if (this.events.length > 0) {
       const names = [...new Set(this.events.map((recorded) => recorded.event))].join(', ')

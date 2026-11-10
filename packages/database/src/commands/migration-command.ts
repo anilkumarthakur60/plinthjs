@@ -35,7 +35,7 @@ export abstract class MigrationCommand extends Command {
     return this
   }
 
-  /** The migrations directory: `--path` when given, else the Laravel-conventional default. */
+  /** The migrations directory: `--path` when given, else the conventional default. */
   protected migrationsPath(): string {
     const custom = this.option('path')
     return typeof custom === 'string' && custom !== '' ? custom : 'database/migrations'
@@ -79,7 +79,7 @@ export abstract class MigrationCommand extends Command {
    * equivalent, tightened for this port: it always asks (not only "in production", since a stray
    * `migrate:fresh` is destructive against any database), `--force` skips the prompt entirely, and
    * `NODE_ENV=production` refuses outright — no prompt at all — unless forced. That refusal is the
-   * one Laravel's own `--force` flag exists for: someone, eventually, runs `migrate:fresh` against
+   * one the reference implementation's own `--force` flag exists for: someone, eventually, runs `migrate:fresh` against
    * production.
    */
   protected confirmToProceed(warning: string): boolean {

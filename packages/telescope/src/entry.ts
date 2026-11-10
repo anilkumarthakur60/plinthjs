@@ -1,15 +1,15 @@
 /**
- * The recorded-entry vocabulary — the Laravel Telescope `IncomingEntry` / entry-type equivalent.
+ * The recorded-entry vocabulary.
  *
  * Every observation Telescope makes (a request, a query, a thrown exception, …) is normalised into a
  * single {@link Entry} shape: a typed envelope carrying a free-form `content` bag plus searchable
- * `tags`. The {@link EntryType} union enumerates the kinds Plinth records, mirroring Laravel
+ * `tags`. The {@link EntryType} union enumerates the kinds Plinth records, mirroring the conventional
  * Telescope's `EntryType` constants. The recorder ({@link Telescope}) produces entries; an
  * {@link EntryStore} persists and queries them.
  */
 
 /**
- * The kind of observation an {@link Entry} captures — the Laravel Telescope `EntryType` equivalent.
+ * The kind of observation an {@link Entry} captures.
  * Each value names a watcher's domain: `'request'` for HTTP requests, `'query'` for database
  * queries, `'exception'` for thrown errors, and so on.
  */
@@ -28,7 +28,7 @@ export type EntryType =
   | 'redis'
 
 /**
- * A single recorded observation — the Laravel Telescope `IncomingEntry` (once persisted) equivalent.
+ * A single recorded observation.
  *
  * Entries are immutable value objects. The recorder stamps each with a unique {@link id}, the
  * {@link batchId} of the unit of work it belongs to (requests, jobs, and commands group their
@@ -52,7 +52,7 @@ export interface Entry {
 }
 
 /**
- * A query narrowing which entries an {@link EntryStore} returns — the Laravel Telescope
+ * A query narrowing which entries an {@link EntryStore} returns — the Telescope
  * `EntryQueryOptions` equivalent. Every field is optional and combined with logical AND: an entry is
  * returned only when it matches every supplied criterion. An omitted field imposes no constraint.
  */

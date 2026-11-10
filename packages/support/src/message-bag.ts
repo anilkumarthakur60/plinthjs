@@ -1,6 +1,6 @@
 /**
- * `MessageBag` — the keyed error-message container, mirroring Laravel's
- * `Illuminate\Support\MessageBag`. Messages are deduplicated per key, retrievable with wildcard
+ * `MessageBag` — the keyed error-message container, modelled on the
+ * Follows the usual conventions. Messages are deduplicated per key, retrievable with wildcard
  * keys (`field.*`), and formattable via `:message` / `:key` placeholders.
  */
 import { Str } from './str'
@@ -157,7 +157,7 @@ export class MessageBag {
     return out
   }
 
-  /** Alias of {@link messages} (Laravel keeps both). */
+  /** Alias of {@link messages}. */
   getMessages(): Record<string, string[]> {
     return this.messages()
   }

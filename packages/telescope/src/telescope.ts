@@ -1,17 +1,17 @@
 /**
- * `Telescope` — the Plinth debug recorder, the headless Laravel `Laravel\Telescope\Telescope`
+ * `Telescope` — the Plinth debug recorder, the headless, conventional
  * equivalent. It is the front door watchers and application code call to record observations: each
  * call builds an {@link Entry} (stamping a unique id, the current batch id, and the clock's instant)
  * and hands it to the injected {@link EntryStore}.
  *
- * Three behaviours mirror Laravel Telescope:
+ * Three behaviours mirror Telescope:
  *
  * - **Recording toggle** — {@link Telescope.stopRecording} suspends capture (so framework internals
  *   that run "around" Telescope are not themselves recorded) and {@link Telescope.startRecording}
  *   resumes it; {@link Telescope.record} is a no-op while paused.
  * - **Batches** — every entry belongs to a batch (a unit of work). {@link Telescope.withBatch} runs
  *   a callback with a given batch id active so all entries recorded inside it share that id, exactly
- *   as a request or job groups its downstream entries in Laravel Telescope.
+ *   as a request or job groups its downstream entries in Telescope.
  * - **Taggers and filters** — {@link Telescope.tag} registers a global tagger whose tags are merged
  *   onto every entry, and {@link Telescope.filter} registers a gate that can reject an entry before
  *   it is stored. Both mirror `Telescope::tag()` / `Telescope::filter()`.
@@ -81,7 +81,7 @@ function counterIds(prefix: string): IdGenerator {
 const DEFAULT_BATCH_ID = 'default'
 
 /**
- * The Plinth debug recorder — the headless Laravel `Telescope` facade equivalent. Construct one per
+ * The Plinth debug recorder. Construct one per
  * application (sharing it via the container) with the store and seams it should use, then have
  * watchers and application code call {@link record} (or the typed `record*` helpers) to capture
  * observations.
@@ -118,14 +118,14 @@ export class Telescope {
 
   // --- recording toggle ---------------------------------------------------------------------------
 
-  /** Resume capturing entries — the Laravel `Telescope::startRecording()` equivalent. Returns `this`. */
+  /** Resume capturing entries. Returns `this`. */
   startRecording(): this {
     this.isRecording = true
     return this
   }
 
   /**
-   * Suspend capturing entries — the Laravel `Telescope::stopRecording()` equivalent. While stopped,
+   * Suspend capturing entries. While stopped,
    * {@link record} is a no-op. Returns `this`.
    */
   stopRecording(): this {
@@ -133,14 +133,14 @@ export class Telescope {
     return this
   }
 
-  /** Whether capture is currently active. The Laravel `Telescope::isRecording()` equivalent. */
+  /** Whether capture is currently active. */
   recording(): boolean {
     return this.isRecording
   }
 
   /**
    * Run `callback` with recording suspended, restoring the previous state afterwards (even if it
-   * throws) — the Laravel `Telescope::withoutRecording()` equivalent. Use it around framework
+   * throws). Use it around framework
    * internals that should not record themselves. Returns whatever `callback` returns.
    */
   withoutRecording<T>(callback: () => T): T {
@@ -157,7 +157,7 @@ export class Telescope {
 
   /**
    * Run `callback` with `batchId` active so every entry recorded inside it shares that batch id — the
-   * Laravel Telescope per-request/per-job batching equivalent. The previous batch is restored
+   * Telescope per-request/per-job batching equivalent. The previous batch is restored
    * afterwards (even if `callback` throws), and nested calls are honoured. Returns the callback's
    * result.
    */
@@ -173,8 +173,7 @@ export class Telescope {
 
   /**
    * The batch id entries are currently recorded under — the active {@link withBatch} id, or
-   * {@link DEFAULT_BATCH_ID} (`'default'`) when none is active. The Laravel Telescope
-   * `$currentBatchId` equivalent.
+   * {@link DEFAULT_BATCH_ID} (`'default'`) when none is active.
    */
   currentBatch(): string {
     return this.currentBatchId ?? DEFAULT_BATCH_ID
@@ -195,7 +194,7 @@ export class Telescope {
 
   /**
    * Register a global `tagger` whose returned tags are merged (de-duplicated) onto every entry — the
-   * Laravel `Telescope::tag(callback)` equivalent. Multiple taggers stack in registration order.
+   * `Telescope::tag(callback)` equivalent. Multiple taggers stack in registration order.
    * Returns `this`.
    */
   tag(tagger: Tagger): this {
@@ -205,7 +204,7 @@ export class Telescope {
 
   /**
    * Register a global `filter` gate — an entry is stored only when this (and every other registered)
-   * filter returns `true`. The Laravel `Telescope::filter(callback)` equivalent. Returns `this`.
+   * filter returns `true`. Returns `this`.
    */
   filter(filter: EntryFilterCallback): this {
     this.filters.push(filter)
@@ -219,7 +218,7 @@ export class Telescope {
    * the current batch id, and the clock's instant), merge the supplied `tags` with every global
    * tagger's tags, and — unless a registered filter rejects it — store it. A no-op when recording is
    * stopped. Returns the stored {@link Entry}, or `undefined` when nothing was recorded (paused or
-   * filtered out). The Laravel `Telescope::recordEntry` equivalent.
+   * filtered out).
    */
   record(type: EntryType, content: Record<string, unknown>, tags?: string[]): Entry | undefined {
     if (!this.isRecording) return undefined
@@ -297,7 +296,7 @@ export class Telescope {
 
   /**
    * Return recorded entries from the store, most recent first, optionally narrowed by `filter` —
-   * delegates to {@link EntryStore.get}. The Laravel Telescope entry-listing equivalent.
+   * delegates to {@link EntryStore.get}.
    */
   entries(filter?: EntryFilter): Entry[] {
     return this.store.get(filter)
@@ -313,7 +312,7 @@ export class Telescope {
 
   /**
    * Remove every entry recorded strictly before `before` (epoch ms), returning how many were
-   * removed — delegates to {@link EntryStore.prune}. The Laravel `telescope:prune` equivalent.
+   * removed — delegates to {@link EntryStore.prune}.
    */
   prune(before: number): number {
     return this.store.prune(before)

@@ -14,7 +14,7 @@ describe('Envelope', () => {
   it('normalizes every addressing field and snapshots tags/metadata', () => {
     const envelope = new Envelope({
       from: 'no-reply@app.com',
-      to: ['taylor@laravel.com', { email: 'jess@laravel.com', name: 'Jess' }],
+      to: ['taylor@example.com', { email: 'jess@example.com', name: 'Jess' }],
       cc: 'cc@app.com',
       bcc: { email: 'bcc@app.com' },
       replyTo: 'support@app.com',
@@ -25,8 +25,8 @@ describe('Envelope', () => {
 
     expect(envelope.from).toEqual({ email: 'no-reply@app.com' })
     expect(envelope.to).toEqual([
-      { email: 'taylor@laravel.com' },
-      { email: 'jess@laravel.com', name: 'Jess' },
+      { email: 'taylor@example.com' },
+      { email: 'jess@example.com', name: 'Jess' },
     ])
     expect(envelope.cc).toEqual([{ email: 'cc@app.com' }])
     expect(envelope.bcc).toEqual([{ email: 'bcc@app.com' }])
@@ -77,7 +77,7 @@ describe('envelope()/content()/attachments() authoring', () => {
     override envelope(): Envelope {
       return new Envelope({
         from: 'shipping@app.com',
-        to: 'taylor@laravel.com',
+        to: 'taylor@example.com',
         cc: 'ops@app.com',
         bcc: 'audit@app.com',
         replyTo: 'support@app.com',
@@ -101,7 +101,7 @@ describe('envelope()/content()/attachments() authoring', () => {
     await new Mailer(transport).send(new OrderShipped())
     const sent = transport.last()!
     expect(sent.from).toEqual({ email: 'shipping@app.com' })
-    expect(sent.to).toEqual([{ email: 'taylor@laravel.com' }])
+    expect(sent.to).toEqual([{ email: 'taylor@example.com' }])
     expect(sent.cc).toEqual([{ email: 'ops@app.com' }])
     expect(sent.bcc).toEqual([{ email: 'audit@app.com' }])
     expect(sent.replyTo).toEqual([{ email: 'support@app.com' }])
@@ -196,7 +196,7 @@ describe('envelope()/content()/attachments() authoring', () => {
     await mailer.send(mailable)
     await mailer.send(mailable)
     const second = transport.sent[1]!
-    expect(second.to).toEqual([{ email: 'taylor@laravel.com' }])
+    expect(second.to).toEqual([{ email: 'taylor@example.com' }])
     expect(second.tags).toEqual(['shipment', 'order'])
     expect(second.attachments).toHaveLength(1)
   })

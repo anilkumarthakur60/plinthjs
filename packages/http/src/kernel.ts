@@ -1,5 +1,5 @@
 /**
- * `HttpKernel` — the request lifecycle, the Laravel `Illuminate\Foundation\Http\Kernel` equivalent.
+ * `HttpKernel` — the request lifecycle.
  * {@link HttpKernel.handle} runs a request through the global middleware stack, matches it against
  * the {@link Router}, runs any route middleware, invokes the handler (resolving controller classes
  * through the `@plinthjs/core` container), and coerces the result to a {@link Response}.
@@ -110,8 +110,7 @@ export class HttpKernel {
   }
 
   /**
-   * Report `error` (guarded so a throwing report can never break rendering — the Laravel handler
-   * also isolates reporting from rendering), then render it to a {@link Response}. Used at both
+   * Report `error`, then render it to a {@link Response}. Used at both
    * pipeline catch sites so every thrown error is both reported and rendered.
    */
   private reportThenRender(req: Request, error: unknown): Response {

@@ -1,6 +1,6 @@
 # @plinthjs/view
 
-The Plinth view layer, the Laravel `Illuminate\View` equivalent: a Blade-style template compiler and
+The Plinth view layer, the conventional API equivalent: a Blade-style template compiler and
 a `ViewEngine` (the `View` factory) for named templates, shared data, partials, layouts, stacks and
 components. Template expressions are plain JavaScript evaluated against the view data.
 
@@ -58,7 +58,7 @@ value in `HtmlString` to mark it as already safe. Unknown `@word` text passes th
 ```
 
 Also supported: `@unless`, `@isset`, `@empty`, `@switch`, `@once`, `@session`, `@for`, `@while`,
-`@continue`, `@break`, `@env`, `@production` and `@verbatim`. The `loop` variable mirrors Laravel's
+`@continue`, `@break`, `@env`, `@production` and `@verbatim`. The `loop` variable mirrors the conventional
 `$loop` (`index`, `iteration`, `first`, `last`, `odd`, `even`, `count`, `remaining`, `depth`,
 `parent`). `@auth` checks the `user` view variable, `@can` calls a `can(ability, ...args)` function
 from the view data, and `@error` reads an `errors` bag.

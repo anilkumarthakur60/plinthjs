@@ -1,5 +1,5 @@
 /**
- * Seeding — the `Illuminate\Database\Seeder` equivalent. A {@link Seeder} populates the database
+ * Seeding. A {@link Seeder} populates the database
  * with records inside its {@link Seeder.run} method, and may delegate to child seeders via
  * {@link Seeder.call}. The {@link runSeeder} helper is the lightweight `db:seed` runner for a single
  * seeder; {@link runSeeders} (and the static {@link Seeder.call}) orchestrate a list of seeders,
@@ -18,7 +18,7 @@ export interface RunSeederOptions {
   /**
    * When `true`, each distinct seeder *class* runs at most once across the whole pass (including
    * nested {@link Seeder.call}s). Re-encountering an already-run seeder is skipped. Defaults to
-   * `false`, matching Laravel where calling the same seeder twice runs it twice.
+   * `false`, matching the conventional where calling the same seeder twice runs it twice.
    */
   once?: boolean
 }
@@ -36,7 +36,7 @@ interface RunContext {
 /**
  * `Seeder` — implement {@link run} to insert records. The bound {@link Connection} is available as
  * {@link connection} while running, and {@link call} delegates to child seeders against that same
- * connection (the Laravel `Seeder::call()` equivalent).
+ * connection.
  */
 export abstract class Seeder {
   /** The connection bound for the duration of a run; set by {@link runSeeder}/{@link call}. */

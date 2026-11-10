@@ -1,9 +1,9 @@
 # @plinthjs/reverb
 
-A dependency-free WebSocket server for Plinth, the Laravel Reverb equivalent. It performs the RFC
+A dependency-free WebSocket server for Plinth, the Reverb equivalent. It performs the RFC
 6455 handshake and framing itself on top of `node:http`, and speaks the Pusher channel protocol
 (`pusher:subscribe`, `pusher:ping`, `client-*` whispers), so Pusher-compatible clients such as
-Laravel Echo can connect to it. A `ChannelManager` tracks which connections are subscribed to which
+the conventional Echo can connect to it. A `ChannelManager` tracks which connections are subscribed to which
 channels, and `broadcast()` pushes server events to every subscriber.
 
 ## Install

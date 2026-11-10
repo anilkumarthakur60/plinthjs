@@ -1,5 +1,5 @@
 /**
- * `ScopedDisk` — the Laravel scoped-disk (`scoped` driver / `Storage::build(['prefix' => ...])`)
+ * `ScopedDisk` — the scoped-disk (`scoped` driver / `Storage::build(['prefix' => ...])`)
  * equivalent. It wraps any {@link Disk} and transparently re-roots it beneath a fixed prefix: every
  * path a caller supplies is resolved under the prefix before delegating, and every key a listing
  * returns is reported relative to the prefix. Traversal is double-guarded — a `..` that would climb
@@ -211,7 +211,7 @@ export class ScopedDisk implements Disk {
     return this.parent.deleteDirectory(this.resolve(dir))
   }
 
-  /** {@inheritDoc Disk.path} — resolves to the underlying parent disk's location, like Laravel. */
+  /** {@inheritDoc Disk.path} — resolves to the underlying parent disk's location. */
   path(p: string): string {
     return this.parent.path(this.resolve(p))
   }

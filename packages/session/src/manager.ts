@@ -1,5 +1,5 @@
 /**
- * The session manager — the Laravel `Illuminate\Session\SessionManager` plus the lifecycle the
+ * The session manager — the conventional API plus the lifecycle the
  * `StartSession` middleware drives. {@link SessionManager.start} loads a {@link Session} from the
  * backing {@link SessionStore} (or mints a fresh empty one) and ages its flash data exactly once;
  * {@link SessionManager.save} writes the attribute bag back. Session ids come from `node:crypto`,
@@ -13,7 +13,7 @@ import { Session } from './session'
 
 import type { Clock, SessionStore } from './store'
 
-/** Byte length of a generated session id — 20 bytes -> 40 hex characters, Laravel's id width. */
+/** Byte length of a generated session id — 20 bytes -> 40 hex characters, the conventional id width. */
 const ID_BYTES = 20
 
 /** Options for a {@link SessionManager} — injects the clock so any timing is deterministic. */

@@ -1,10 +1,9 @@
 {
   "name": "@plinthjs/reverb",
   "version": "0.1.0",
-  "description": "Plinth WebSocket server (the Laravel Reverb equivalent).",
+  "description": "Plinth WebSocket server.",
   "keywords": [
     "plinth",
-    "laravel",
     "framework",
     "typescript",
     "reverb"

@@ -1,5 +1,5 @@
 /**
- * The recorded-metric vocabulary — the Laravel Pulse `Entry` / aggregate equivalent.
+ * The recorded-metric vocabulary.
  *
  * Where Telescope records rich, individually-inspected events, Pulse records a high volume of small,
  * numeric **measurements** that are interesting only in aggregate: how many requests hit a route, the
@@ -12,7 +12,7 @@
  */
 
 /**
- * A single recorded measurement — the Laravel Pulse `Entry` equivalent.
+ * A single recorded measurement.
  *
  * Entries are immutable value objects. Each carries the {@link type} of metric (`'slow_query'`,
  * `'slow_request'`, `'cache_hit'`, …), a {@link key} that names the thing measured (a SQL string, a
@@ -34,7 +34,7 @@ export interface PulseEntry {
 }
 
 /**
- * A query narrowing which entries a {@link PulseStore} returns — the Laravel Pulse entry-query
+ * A query narrowing which entries a {@link PulseStore} returns — the Pulse entry-query
  * equivalent. Every field is optional and combined with logical AND: an entry is returned only when
  * it matches every supplied criterion. An omitted field imposes no constraint.
  */
@@ -54,7 +54,7 @@ export interface EntryFilter {
 }
 
 /**
- * The supported aggregation functions — the Laravel Pulse aggregate types. `count` ignores
+ * The supported aggregation functions — the Pulse aggregate types. `count` ignores
  * {@link PulseEntry.value} (it tallies occurrences); the rest operate on the numeric values of the
  * grouped entries (entries without a value are skipped by the value-based functions). `p95` is the
  * 95th-percentile value (the smallest value at least 95% of the group is at or below).
@@ -62,7 +62,7 @@ export interface EntryFilter {
 export type Aggregate = 'count' | 'min' | 'max' | 'sum' | 'avg' | 'p95'
 
 /**
- * A single aggregated group — the Laravel Pulse `aggregate` row equivalent. Produced by
+ * A single aggregated group. Produced by
  * {@link PulseStore.aggregate}: the {@link key} the group is for, the computed {@link value}, how many
  * entries {@link count} fell into the group, and — when the query bucketed by a `period` — the
  * {@link bucket} (the window's start instant in epoch milliseconds) the group belongs to.

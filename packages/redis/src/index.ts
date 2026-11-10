@@ -1,6 +1,6 @@
 /**
  * @plinthjs/redis — a dependency-free Redis client speaking RESP over `node:net`, the Plinth equivalent
- * of Laravel's `Illuminate\Redis`.
+ * of a conventional Redis integration.
  *
  * The package implements the Redis wire protocol itself: {@link encodeCommand}/{@link RespParser}
  * are the socket-free RESP codec; {@link RedisConnection} drives a single connection (over a

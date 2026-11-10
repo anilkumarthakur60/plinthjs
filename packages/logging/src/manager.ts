@@ -1,11 +1,10 @@
 /**
- * The `LogManager` — the `Illuminate\Log\LogManager` equivalent. It resolves named channels to
+ * The `LogManager` —. It resolves named channels to
  * {@link Logger}s (creating each on first use and caching it), tracks a default channel, can
  * {@link LogManager.stack} several channels' handlers into one combined logger, and can
  * {@link LogManager.shareContext} a context across every channel.
  *
- * Channels are defined by a registry of factories (`name -> () => Handler[]`), mirroring Laravel's
- * `config/logging.php` `channels` array. The injected clock is forwarded to every logger so all
+ * Channels are defined by a registry of factories (`name -> () => Handler[]`), mirroring the `config/logging.php` `channels` array. The injected clock is forwarded to every logger so all
  * timestamps stay deterministic.
  */
 
@@ -29,7 +28,7 @@ export interface LogManagerOptions {
   channels?: Record<string, ChannelFactory>
   /**
    * A {@link Context} repository forwarded to every resolved/built/stacked logger, so its visible
-   * data rides on every record from every channel — the Laravel `ContextServiceProvider` wiring.
+   * data rides on every record from every channel — the `ContextServiceProvider` wiring.
    */
   contextRepository?: Context
   /** A {@link MessageLoggedDispatcher} forwarded to every logger this manager creates. */
@@ -37,7 +36,7 @@ export interface LogManagerOptions {
 }
 
 /**
- * `LogManager` — resolves and caches named logging channels, the `Illuminate\Log\LogManager`
+ * `LogManager` — resolves and caches named logging channels,
  * equivalent. Application code asks for `channel(name)`; the manager builds it from the registered
  * factory once and reuses the {@link Logger} thereafter.
  */
@@ -121,8 +120,8 @@ export class LogManager {
   }
 
   /**
-   * Merge `context` into the context shared across **every** channel — the
-   * `Illuminate\Log\LogManager::shareContext` equivalent. Applies to already-resolved loggers and to
+   * Merge `context` into the context shared across **every** channel.
+   * Applies to already-resolved loggers and to
    * any channel resolved later, so a request id set once rides on every line. Returns `this`.
    */
   shareContext(context: LogContext): this {

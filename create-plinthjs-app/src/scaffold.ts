@@ -143,7 +143,7 @@ export function scaffold(options: ScaffoldOptions): string[] {
     written.push(file.path)
   }
 
-  // Generate a ready-to-run .env from .env.example with a fresh APP_KEY — the `laravel new`
+  // Generate a ready-to-run .env from .env.example with a fresh APP_KEY — the `the framework new`
   // behaviour, so the app boots and migrates immediately with no manual key:generate step.
   const envExample = files.find((file) => file.path === '.env.example')
   if (envExample !== undefined) {

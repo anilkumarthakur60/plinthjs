@@ -1,5 +1,5 @@
 /**
- * Handlers and the {@link LogRecord} they consume — the `Monolog\Handler` layer Laravel's logging
+ * Handlers and the {@link LogRecord} they consume — the `Monolog\Handler` layer the usual logging
  * sits on. A {@link Logger} builds a record per call and fans it out to its handlers; each handler
  * has a `level` threshold and only acts on records at/above it (the Monolog `bubble`/level model).
  *
@@ -185,8 +185,7 @@ export class ConsoleHandler extends AbstractHandler {
 }
 
 /**
- * `StackHandler` — fans every record out to a list of underlying {@link Handler}s, the Laravel
- * `stack` log driver (and Monolog's "group handler") equivalent. Each child applies its own
+ * `StackHandler` — fans every record out to a list of underlying {@link Handler}s, the `stack` log driver (and Monolog's "group handler") equivalent. Each child applies its own
  * threshold, so a stack of a debug {@link ConsoleHandler} and an error-only one writes everything to
  * the console but only errors to the second sink. The stack itself handles at `debug` (it never
  * filters) and simply forwards in registration order.
@@ -240,8 +239,7 @@ export interface SingleFileHandlerOptions {
 }
 
 /**
- * `SingleFileHandler` — appends each formatted record (plus a newline) to one file, the Laravel
- * `single` log driver / `Monolog\Handler\StreamHandler`-to-a-path equivalent. The parent directory
+ * `SingleFileHandler` — appends each formatted record (plus a newline) to one file, the `single` log driver / `Monolog\Handler\StreamHandler`-to-a-path equivalent. The parent directory
  * is created lazily on first write (`mkdir -p`). Writes are synchronous (`appendFileSync`) so lines
  * land in emission order without await sequencing, matching the synchronous {@link Handler.handle}
  * contract. Records below {@link SingleFileHandler.level} are skipped like any handler.
@@ -284,7 +282,7 @@ export interface DailyFileHandlerOptions {
   maxFiles?: number
   /**
    * Prune dated files older than this many days (relative to the record being written, so the
-   * cutoff follows an injected clock) — the Laravel `daily` driver's `days` option. A file is
+   * cutoff follows an injected clock) — the `daily` driver's `days` option. A file is
    * removed when its date stamp is strictly before `record date - days`. `0`/omitted disables it.
    */
   days?: number
@@ -298,12 +296,11 @@ const DAY_MS = 86_400_000
 
 /**
  * `DailyFileHandler` — appends each formatted record to a date-suffixed file derived from the
- * record's own timestamp (`<basename>-YYYY-MM-DD<ext>`, e.g. `app-2026-06-08.log`), the Laravel
- * `daily` log driver / `Monolog\Handler\RotatingFileHandler` equivalent. The date comes from the
+ * record's own timestamp (`<basename>-YYYY-MM-DD<ext>`, e.g. `app-2026-06-08.log`), the `daily` log driver / `Monolog\Handler\RotatingFileHandler` equivalent. The date comes from the
  * record so rotation is deterministic under an injected clock. Two optional retention windows
  * prune after each write: {@link DailyFileHandlerOptions.maxFiles} keeps only the newest N dated
  * files, and {@link DailyFileHandlerOptions.days} removes files older than N days relative to the
- * record's date (Laravel's `daily.days`). Pruning is best-effort: filesystem errors are swallowed.
+ * record's date. Pruning is best-effort: filesystem errors are swallowed.
  * Writes are synchronous, matching the {@link Handler.handle} contract.
  */
 export class DailyFileHandler extends AbstractHandler {

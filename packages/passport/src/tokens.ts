@@ -1,5 +1,5 @@
 /**
- * Tokens and authorization codes — the Laravel Passport `Token`, `RefreshToken`, and `AuthCode`
+ * Tokens and authorization codes — the Passport `Token`, `RefreshToken`, and `AuthCode`
  * model and repository equivalents.
  *
  * TOKEN SCHEME (deliberately OPAQUE, not JWT — to stay dependency-free): every issued credential is

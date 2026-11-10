@@ -1,5 +1,5 @@
 /**
- * `GeneratorCommand` — the Laravel `Illuminate\Console\GeneratorCommand` equivalent. A `make:*`
+ * `GeneratorCommand`. A `make:*`
  * command renders a stub string by substituting `{{ placeholder }}` tokens, then writes the result
  * through the injectable {@link Filesystem} seam (default {@link NodeFilesystem}). Subclasses supply
  * the {@link GeneratorCommand.stub}, the target {@link GeneratorCommand.getPath}, and the
@@ -13,7 +13,7 @@ import { NodeFilesystem } from './filesystem'
 import type { Filesystem } from './filesystem'
 
 /**
- * Replace every `{{ key }}` token in `stub` with its value from `replacements`. The Laravel
+ * Replace every `{{ key }}` token in `stub` with its value from `replacements`. The conventional
  * `GeneratorCommand` stub-replacement step equivalent — whitespace inside the braces is ignored, so
  * `{{ name }}` and `{{name}}` both match the `name` key. Unknown tokens are left untouched.
  */
@@ -47,20 +47,18 @@ export abstract class GeneratorCommand extends Command {
   protected abstract stub(): string
 
   /**
-   * The destination path for the generated file, derived from the resolved `name`. The Laravel
-   * `getPath()` equivalent.
+   * The destination path for the generated file, derived from the resolved `name`.
    */
   protected abstract getPath(name: string): string
 
   /**
-   * The `{{ placeholder }}` → value map applied to the stub for the resolved `name`. The Laravel
-   * stub-replacement map equivalent (e.g. `{ class: 'Foo', namespace: 'App' }`).
+   * The `{{ placeholder }}` → value map applied to the stub for the resolved `name`.g. `{ class: 'Foo', namespace: 'App' }`).
    */
   protected abstract replacements(name: string): Record<string, string>
 
   /**
    * Render the stub for the `name` argument and write it to {@link GeneratorCommand.getPath}. The
-   * Laravel `GeneratorCommand::handle()` equivalent. Refuses to overwrite an existing file unless a
+   * `GeneratorCommand::handle()` equivalent. Refuses to overwrite an existing file unless a
    * `--force` option is present and set, reporting the outcome through the command output. Returns
    * `0` on success and `1` when the file already exists and was not forced.
    */
@@ -81,7 +79,7 @@ export abstract class GeneratorCommand extends Command {
   /**
    * A human label for the thing being generated, used in output (e.g. `Class`). Defaults to the
    * command's constructor name with a trailing `Command` stripped; override for a nicer label. The
-   * Laravel `$this->type` property equivalent.
+   * `$this->type` property equivalent.
    */
   protected type(): string {
     return this.constructor.name.replace(/Command$/, '')

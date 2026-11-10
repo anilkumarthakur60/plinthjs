@@ -1,6 +1,6 @@
 /**
  * @plinthjs/reverb — a dependency-free WebSocket server (RFC 6455) speaking the Pusher-style channel
- * protocol. The Laravel Reverb equivalent for Plinth.
+ * protocol.
  *
  * Layered: {@link computeAcceptKey}/{@link upgrade} perform the opening handshake;
  * {@link encodeFrame}/{@link decodeFrames} are the frame codec; {@link Connection} wraps a socket and

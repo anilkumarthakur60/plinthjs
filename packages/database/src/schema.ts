@@ -1,5 +1,5 @@
 /**
- * `Schema` / `Blueprint` / `SchemaGrammar` — the `Illuminate\Database\Schema` equivalent for the
+ * `Schema` / `Blueprint` / `SchemaGrammar` — for the
  * SQLite dialect. A `Blueprint` collects the columns, indexes, and foreign keys for a table; the
  * `SchemaGrammar` compiles a blueprint into CREATE/ALTER/DROP DDL; the `Schema` facade runs that
  * DDL through a {@link Connection}.
@@ -21,7 +21,7 @@ import type {
   ViewInfo,
 } from './introspection'
 
-/** The logical column types a {@link Blueprint} understands (the Laravel column-type set). */
+/** The logical column types a {@link Blueprint} understands. */
 export type ColumnType =
   | 'integer'
   | 'bigInteger'
@@ -54,8 +54,7 @@ export type ColumnType =
   | 'enum'
   | 'set'
   // The increments family (Blueprint.php 764-819): `increments()`/`integerIncrements()` share the
-  // existing `increments` type (a 4-byte auto-increment, matching Laravel's `unsignedInteger(...,
-  // true)`); these four cover the sizes `increments` alone couldn't express — `tinyIncrements` for
+  // existing `increments` type; these four cover the sizes `increments` alone couldn't express — `tinyIncrements` for
   // TINYINT, up through `bigIncrements` for the 8-byte key `id()` now delegates to.
   | 'tinyIncrements'
   | 'smallIncrements'
@@ -77,7 +76,7 @@ export type ColumnType =
   | 'vector'
   | 'tsvector'
 
-/** A referential action for `ON DELETE` / `ON UPDATE` clauses (the Laravel foreign-key action). */
+/** A referential action for `ON DELETE` / `ON UPDATE` clauses. */
 export type ForeignAction = 'cascade' | 'restrict' | 'set null' | 'no action'
 
 /** A literal SQL-safe value usable as a column `DEFAULT`. */
@@ -100,7 +99,7 @@ export interface ColumnParameters {
 }
 
 /**
- * `ColumnDefinition` — the fluent, chainable column (the `Illuminate\Database\Schema\ColumnDefinition`
+ * `ColumnDefinition` — the fluent, chainable column (the conventional
  * equivalent). Each modifier mutates the definition and returns `this` so calls chain.
  */
 export class ColumnDefinition {
@@ -157,7 +156,7 @@ export class ColumnDefinition {
   /**
    * A generated column with no declared base type (`->computed()`) — SQL Server's `AS (expr)`
    * form. Every other dialect requires a real column type for a generated column instead (see
-   * `storedAs()`/`virtualAs()`), matching Laravel, where only `SqlServerGrammar::typeComputed()`
+   * `storedAs()`/`virtualAs()`), where only `SqlServerGrammar::typeComputed()`
    * is implemented and every other grammar's throws.
    */
   computedExpression: string | undefined
@@ -206,7 +205,7 @@ export class ColumnDefinition {
    * name, it instead becomes a genuinely named table-level unique index (see
    * `Blueprint.collectIndexes`): the gap this closes is that `t.string('email').unique()` used to
    * create an inline constraint under a dialect-assigned name, while `dropUnique('email')` compiled
-   * a `DROP INDEX` for Laravel's generated `{table}_{column}_unique` name — which never existed, so
+   * a `DROP INDEX` for the conventional generated `{table}_{column}_unique` name — which never existed, so
    * the drop failed. Naming it here makes the create and the drop agree.
    */
   unique(name?: string): this {
@@ -390,7 +389,7 @@ export class ColumnDefinition {
     return this
   }
 
-  /** Alias for {@link startingValue} (Laravel's `->from()` name for the same modifier). */
+  /** Alias for {@link startingValue}. */
   from(value: number): this {
     return this.startingValue(value)
   }
@@ -398,8 +397,7 @@ export class ColumnDefinition {
 
 /**
  * A pending foreign-key definition collected by a {@link Blueprint}. `columns`/`referencesColumns`
- * are arrays even for the ordinary single-column case (Laravel's `foreign($columns, $name)` and
- * `references($columns)` always accept an array too, for a composite key) so there is only one
+ * are arrays even for the ordinary single-column case so there is only one
  * shape to compile. `name` is always populated — defaulted the same way {@link IndexDefinition.name}
  * is — since dropping or renaming a constraint later needs a real name to address it by, and SQL
  * Server needs one just to add it in the first place.
@@ -421,8 +419,8 @@ export interface ForeignKeyDefinition {
 
 /**
  * The fluent builder returned by {@link Blueprint.foreign}: `.references(col).on(table)
- * .onDelete(action).onUpdate(action)` (the `Illuminate\Database\Schema\ForeignKeyDefinition`
- * equivalent), plus Laravel's `cascadeOnDelete()`-style shorthands — all eight of them (four
+ * .onDelete(action).onUpdate(action)`
+ * (the conventional equivalent), plus the usual `cascadeOnDelete()`-style shorthands — all eight of them (four
  * `onDelete` shorthands, four `onUpdate`; the port used to have only four between the two).
  */
 export class ForeignKeyBuilder {
@@ -522,7 +520,7 @@ export class ForeignKeyBuilder {
 /**
  * The column returned by {@link Blueprint.foreignId} / `foreignUuid` / `foreignUlid` — a
  * {@link ColumnDefinition} that can also declare its foreign key inline via
- * `constrained(table?, column?)` (the `Illuminate\Database\Schema\ForeignIdColumnDefinition`
+ * `constrained(table?, column?)` (the conventional
  * equivalent).
  */
 export class ForeignIdColumnDefinition extends ColumnDefinition {
@@ -538,7 +536,7 @@ export class ForeignIdColumnDefinition extends ColumnDefinition {
   /**
    * Add a foreign key for this column — `foreignId('user_id').constrained()` references
    * `users.id`. When `table` is omitted it is guessed by pluralising the column name minus its
-   * `_id` suffix, matching Laravel. Returns the {@link ForeignKeyBuilder} so
+   * `_id` suffix. Returns the {@link ForeignKeyBuilder} so
    * `cascadeOnDelete()`-style shorthands chain.
    */
   constrained(table?: string, column = 'id'): ForeignKeyBuilder {
@@ -586,7 +584,7 @@ export interface IndexDefinition {
 /**
  * The fluent builder returned by {@link Blueprint.index}/{@link Blueprint.unique}/
  * {@link Blueprint.fullText}/{@link Blueprint.spatialIndex}/{@link Blueprint.vectorIndex} —
- * post-creation index modifiers Laravel attaches to the returned command object rather than
+ * post-creation index modifiers the reference framework attaches to the returned command object rather than
  * passing as constructor arguments (`->online()`, `->language()`, `->nullsNotDistinct()`,
  * `->deferrable()`, `->initiallyImmediate()`).
  */
@@ -639,7 +637,7 @@ export type SchemaCommand =
   | { type: 'dropFullText'; name: string }
   | { type: 'dropSpatialIndex'; name: string }
 
-/** Laravel's default index naming: `{table}_{col1}_{col2}_{suffix}` with `-`/`.` folded to `_`. */
+/** the conventional default index naming: `{table}_{col1}_{col2}_{suffix}` with `-`/`.` folded to `_`. */
 function defaultIndexName(table: string, columns: readonly string[], suffix: string): string {
   return `${table}_${columns.join('_')}_${suffix}`.replaceAll(/[-.]/g, '_')
 }
@@ -722,7 +720,7 @@ function compileTableStatements(
 
 /**
  * `Blueprint` — collects the columns, foreign keys, indexes, and structural commands for one
- * table (the `Illuminate\Database\Schema\Blueprint` equivalent). Each column method registers and
+ * table. Each column method registers and
  * returns a {@link ColumnDefinition} so modifiers chain.
  */
 export class Blueprint {
@@ -773,7 +771,7 @@ export class Blueprint {
 
   /**
    * A big (8-byte) auto-incrementing primary key column (the `->id()` equivalent) — an alias for
-   * {@link bigIncrements}, matching Laravel's own `id() { return $this->bigIncrements($column); }`.
+   * {@link bigIncrements}, matching the reference implementation's own `id() { return $this->bigIncrements($column); }`.
    */
   id(name = 'id'): ColumnDefinition {
     return this.bigIncrements(name)
@@ -912,7 +910,7 @@ export class Blueprint {
   /**
    * A floating-point column with REAL affinity (the `->float()` equivalent). `precision` is a bit
    * precision (MySQL/SQL Server/Postgres `FLOAT(p)`), left unset by default so the column keeps
-   * this port's existing plain-`DOUBLE`/`FLOAT` mapping; SQLite ignores it, matching Laravel.
+   * this port's existing plain-`DOUBLE`/`FLOAT` mapping; SQLite ignores it.
    */
   float(name: string, precision?: number): ColumnDefinition {
     return this.addColumn(name, 'float', precision === undefined ? {} : { precision })
@@ -938,7 +936,7 @@ export class Blueprint {
     return this.addColumn(name, 'date')
   }
 
-  /** A DATETIME column stored as TEXT (the `->dateTime()` equivalent). `precision` is fractional-second digits (`DATETIME(3)`); SQLite ignores it, matching Laravel. */
+  /** A DATETIME column stored as TEXT (the `->dateTime()` equivalent). `precision` is fractional-second digits (`DATETIME(3)`); SQLite ignores it. */
   dateTime(name: string, precision?: number): ColumnDefinition {
     return this.addColumn(name, 'dateTime', precision === undefined ? {} : { precision })
   }
@@ -959,7 +957,7 @@ export class Blueprint {
     return this.addColumn(name, 'dateTimeTz', precision === undefined ? {} : { precision })
   }
 
-  /** A TIMESTAMP column stored as TEXT (the `->timestamp()` equivalent). `precision` is fractional-second digits (`TIMESTAMP(3)`); SQLite ignores it, matching Laravel. */
+  /** A TIMESTAMP column stored as TEXT (the `->timestamp()` equivalent). `precision` is fractional-second digits (`TIMESTAMP(3)`); SQLite ignores it. */
   timestamp(name: string, precision?: number): ColumnDefinition {
     return this.addColumn(name, 'timestamp', precision === undefined ? {} : { precision })
   }
@@ -981,7 +979,7 @@ export class Blueprint {
   /**
    * A timezone-aware TIME (the `->timeTz()` equivalent) — `TIME(p) WITH TIME ZONE` on Postgres;
    * elsewhere a distinct type that still maps to the same keyword as {@link time} (no dialect here
-   * other than Postgres has a tz-aware TIME), matching Laravel.
+   * other than Postgres has a tz-aware TIME).
    */
   timeTz(name: string, precision?: number): ColumnDefinition {
     return this.addColumn(name, 'timeTz', precision === undefined ? {} : { precision })
@@ -995,7 +993,7 @@ export class Blueprint {
   /**
    * A binary/BLOB column (the `->binary()` equivalent). With `length`, MySQL/SQL Server emit a
    * sized `VARBINARY(length)` (or `BINARY(length)` when `fixed` is set); Postgres/SQLite have no
-   * sized binary type and ignore both, matching Laravel.
+   * sized binary type and ignore both.
    */
   binary(name: string, length?: number, fixed = false): ColumnDefinition {
     return this.addColumn(name, 'binary', length === undefined ? {} : { length, fixed })
@@ -1034,7 +1032,7 @@ export class Blueprint {
   /**
    * A spatial GEOMETRY column (the `->geometry()` equivalent). `subtype` restricts it to one
    * spatial subtype (`point`, `linestring`, `polygon`, …) on MySQL/MariaDB/Postgres; `srid` sets
-   * its spatial reference system (defaults to `0`, "unspecified", matching Laravel). Needs PostGIS
+   * its spatial reference system. Needs PostGIS
    * on Postgres — see {@link PostgresSchemaGrammar}'s class docs for what this port does about it.
    */
   geometry(name: string, subtype?: string, srid = 0): ColumnDefinition {
@@ -1043,7 +1041,7 @@ export class Blueprint {
 
   /**
    * A spatial GEOGRAPHY column (the `->geography()` equivalent) — see {@link geometry}. `srid`
-   * defaults to `4326` (WGS 84, plain lat/long), matching Laravel.
+   * defaults to `4326` (WGS 84, plain lat/long).
    */
   geography(name: string, subtype?: string, srid = 4326): ColumnDefinition {
     return this.addColumn(name, 'geography', subtype === undefined ? { srid } : { subtype, srid })
@@ -1097,8 +1095,8 @@ export class Blueprint {
    * A generated column with no declared base type (the `->computed()` equivalent,
    * Blueprint.php:1502) — SQL Server's `AS (expr)` form. Every other dialect requires a real
    * column type for a generated column (see {@link storedAs}/{@link virtualAs} via a normal
-   * column-type method), so this throws there at compile time rather than silently doing nothing —
-   * matching Laravel, where only `SqlServerGrammar::typeComputed()` is implemented.
+   * column-type method), so this throws there at compile time rather than silently doing nothing. Only SQL Server
+   * implements it.
    */
   computed(name: string, expression: string): ColumnDefinition {
     const column = this.addColumn(name, 'string')
@@ -1163,7 +1161,7 @@ export class Blueprint {
   /**
    * `{name}_type` + `{name}_id` columns with a composite index (the `->morphs()` equivalent).
    * `after` (MySQL only elsewhere) positions `{name}_type` after that column and `{name}_id` right
-   * after `{name}_type`, matching Laravel; omitted, both columns fall in wherever they were
+   * after `{name}_type`; omitted, both columns fall in wherever they were
    * declared, same as before this parameter existed.
    */
   morphs(name: string, indexName?: string, after?: string): void {
@@ -1176,10 +1174,7 @@ export class Blueprint {
   }
 
   /**
-   * Morphs keyed by an unsigned big integer — what {@link morphs} itself uses (the
-   * `->numericMorphs()` equivalent; Laravel picks this, {@link uuidMorphs}, or {@link ulidMorphs}
-   * for `morphs()` based on `Builder::$defaultMorphKeyType`, a global this port has no way to read,
-   * so `morphs()` always resolves here, matching the numeric default).
+   * Morphs keyed by an unsigned big integer — what {@link morphs} itself uses.
    */
   numericMorphs(name: string, indexName?: string, after?: string): void {
     const typeColumn = this.string(`${name}_type`)
@@ -1266,7 +1261,7 @@ export class Blueprint {
   /**
    * Begin a foreign-key constraint on `columns` (the `->foreign()` equivalent) — a single column
    * name for the ordinary case, or an array for a composite key, plus an optional explicit
-   * constraint `name`. Defaults `references` to `'id'`, same as Laravel's `ForeignKeyDefinition`;
+   * constraint `name`. Defaults `references` to `'id'`, same as the conventional `ForeignKeyDefinition`;
    * call {@link ForeignKeyBuilder.references} to override it.
    */
   foreign(columns: string | string[], name?: string): ForeignKeyBuilder {
@@ -1314,7 +1309,7 @@ export class Blueprint {
   /**
    * Declare an HNSW approximate-nearest-neighbour index over a {@link Blueprint.vector} column
    * (Postgres/pgvector only; the `->vectorIndex()` equivalent) — defaults to the `hnsw` algorithm
-   * and `vector_cosine_ops` operator class, matching Laravel; other dialects throw at compile
+   * and `vector_cosine_ops` operator class; other dialects throw at compile
    * time (see {@link PostgresSchemaGrammar.compileIndex}).
    */
   vectorIndex(column: string, name?: string): IndexBuilder {
@@ -1325,7 +1320,7 @@ export class Blueprint {
    * Declare a raw-expression index (the `->rawIndex()` equivalent, Blueprint.php:724) — a
    * functional index (`LOWER(email)`) or anything else a plain column list can't express.
    * `expression` is inlined as-is (raw SQL), the same trust boundary as `virtualAs()`/
-   * `default(raw(...))`. Always a plain (non-unique) index, matching Laravel's
+   * `default(raw(...))`. Always a plain (non-unique) index, matching the reference framework's
    * `$this->index([new Expression($expression)], $name)`.
    */
   rawIndex(expression: string, name: string): void {
@@ -1505,8 +1500,8 @@ export class Blueprint {
 
   // --- Composite drops ---------------------------------------------------------
   // The reversing half of the composite adders above (`timestamps()`, `softDeletes()`,
-  // `rememberToken()`, `morphs()`) and of `foreignId().constrained()` — Laravel's
-  // `Blueprint.php` lines 512 and 568-622. Without these, a `down()` that undoes one of those
+  // `rememberToken()`, `morphs()`) and of `foreignId().constrained()` (the usual convention).
+  // Without these, a `down()` that undoes one of those
   // composites had to spell out its column names by hand.
 
   /** Drop the `created_at`/`updated_at` columns (the `->dropTimestamps()` equivalent). */
@@ -1536,7 +1531,7 @@ export class Blueprint {
 
   /**
    * Drop the `{name}_type`/`{name}_id` columns and their composite index (the `->dropMorphs()`
-   * equivalent). The index is dropped first, matching Laravel: dropping the columns first would
+   * equivalent). The index is dropped first: dropping the columns first would
    * leave a dangling index on a name/column-set that no longer exists on some dialects.
    */
   dropMorphs(name: string, indexName?: string): void {
@@ -1586,7 +1581,7 @@ export class Blueprint {
    * different SQL than a real run would execute.
    *
    * @param mode Whether this blueprint is shaped like a `Schema.create()` call or a `Schema.table()`
-   *             call — this port has no single command queue that records which, unlike Laravel's
+   *             call — this port has no single command queue that records which, unlike the reference framework
    *             `creating()` check, so the caller states it explicitly.
    */
   toSql(grammar: SchemaGrammar, mode: 'create' | 'table' = 'create'): string[] {
@@ -1597,8 +1592,7 @@ export class Blueprint {
 }
 
 /**
- * `SchemaGrammar` — compiles a {@link Blueprint} into SQLite DDL (the
- * `Illuminate\Database\Schema\Grammars\SQLiteGrammar` equivalent). Pure: it holds no state.
+ * `SchemaGrammar` — compiles a {@link Blueprint} into SQLite DDL. Pure: it holds no state.
  */
 export class SchemaGrammar {
   /** Wrap an identifier in double quotes, escaping embedded quotes. */
@@ -1670,7 +1664,7 @@ export class SchemaGrammar {
   /**
    * Render a literal DEFAULT value into its SQL form (quote strings, 1/0 for booleans) — or, for a
    * raw `Expression` (`default(raw('gen_random_uuid()'))`), emit it unquoted verbatim, matching
-   * Laravel's grammars, which special-case an `Expression` default the same way.
+   * the conventional grammars, which special-case an `Expression` default the same way.
    */
   formatDefault(value: DefaultValue): string {
     if (isExpression(value)) return value.toString()
@@ -1688,7 +1682,7 @@ export class SchemaGrammar {
   /** Compile a single column definition into its DDL fragment (without a trailing comma). */
   compileColumn(column: ColumnDefinition): string {
     // A `computed()` column has no declared base type anywhere but SQL Server (see
-    // SqlServerSchemaGrammar.compileColumn's early `AS (expr)` return below) — Laravel's own
+    // SqlServerSchemaGrammar.compileColumn's early `AS (expr)` return below) — the reference implementation's own
     // `typeComputed()` throws on every other grammar too, rather than silently emitting nothing.
     if (column.computedExpression !== undefined) {
       throw new Error(
@@ -1756,7 +1750,7 @@ export class SchemaGrammar {
    * `blueprint.columns`/`compileIndexes`/`compileCommands` and never `blueprint.foreignKeys`, so
    * `schema.table('posts', t => t.foreignId('user_id').constrained())` added the column, threw
    * nothing, and created no constraint. MySQL, Postgres and SQL Server all share this exact form
-   * (SQL Server has no `compileForeign` override in Laravel either); {@link SqliteSchemaGrammar}
+   *; {@link SqliteSchemaGrammar}
    * overrides this to refuse, since SQLite has no `ALTER TABLE ... ADD CONSTRAINT` of any kind.
    */
   compileAddForeignKey(table: string, foreign: ForeignKeyDefinition): string {
@@ -1792,7 +1786,7 @@ export class SchemaGrammar {
   /**
    * Compile a table comment (`Blueprint.comment()`). Only MySQL and Postgres have DDL for a table
    * comment (see their overrides); every other dialect — this base/SQLite class included — has
-   * none, so this throws a clear error rather than silently compiling nothing, the same way Laravel
+   * none, so this throws a clear error rather than silently compiling nothing, the same way the reference framework
    * itself has no `compileTableComment()` on a grammar that doesn't support one.
    */
   compileTableComment(table: string, comment: string): string {
@@ -1872,8 +1866,7 @@ export class SchemaGrammar {
 
   /**
    * Compile a table-rename statement (the `compileRename` equivalent). Postgres and SQLite both
-   * use this exact `ALTER TABLE ... RENAME TO ...` form (Laravel's `PostgresGrammar`/`SQLiteGrammar`
-   * agree letter for letter, so neither overrides this); MySQL and SQL Server do, with their own
+   * use this exact `ALTER TABLE ... RENAME TO ...` form; MySQL and SQL Server do, with their own
    * syntax below.
    */
   compileRename(from: string, to: string): string {
@@ -1907,7 +1900,7 @@ export class SchemaGrammar {
 
   /**
    * Compile a `->change()` column alteration. SQLite cannot alter an existing column in place —
-   * Laravel recreates the table through doctrine-style shadow copies; this port throws a clear
+   * the reference framework recreates the table through doctrine-style shadow copies; this port throws a clear
    * error instead. MySQL overrides this with `ALTER TABLE … MODIFY`.
    */
   compileChange(table: string, column: ColumnDefinition): string[] {
@@ -2008,8 +2001,7 @@ const MYSQL_GEOMETRY_SUBTYPES: ReadonlySet<string> = new Set([
 ])
 
 /**
- * `MySqlSchemaGrammar` — compiles a {@link Blueprint} into MySQL/MariaDB DDL (the
- * `Illuminate\Database\Schema\Grammars\MySqlGrammar` equivalent). Unlike the SQLite base — which
+ * `MySqlSchemaGrammar` — compiles a {@link Blueprint} into MySQL/MariaDB DDL. Unlike the SQLite base — which
  * leans on type affinity — MySQL needs concrete column types (`VARCHAR(n)`, `BIGINT`, `TINYINT(1)`,
  * `DATETIME`, …), `AUTO_INCREMENT`, backtick-quoted identifiers, and an `ENGINE`/charset suffix.
  */
@@ -2029,7 +2021,7 @@ export class MySqlSchemaGrammar extends SchemaGrammar {
         type = 'BIGINT'
         break
       }
-      // `increments()` is Laravel's 4-byte auto-increment — INT, not BIGINT (that's
+      // `increments()` is the usual 4-byte auto-increment — INT, not BIGINT (that's
       // `bigIncrements()`/`id()` above). The two used to share one internal type, mapped to
       // BIGINT, so `increments('code')` silently gave an 8-byte column where a 4-byte one was
       // asked for.
@@ -2165,7 +2157,7 @@ export class MySqlSchemaGrammar extends SchemaGrammar {
       case 'geography': {
         // MySQL/MariaDB have one spatial column family: a bare `geometry` column, or one of its
         // named subtypes (`point`, `polygon`, …) when `subtype` names one MySQL/MariaDB actually
-        // has — an unrecognised subtype falls back to plain `geometry`, matching Laravel. There is
+        // has — an unrecognised subtype falls back to plain `geometry`. There is
         // no separate geography type here (`geography()` compiles identically to `geometry()`).
         const subtypeRaw = column.parameters.subtype?.toLowerCase()
         const subtype =
@@ -2269,7 +2261,7 @@ export class MySqlSchemaGrammar extends SchemaGrammar {
     return parts.join(' ')
   }
 
-  /** Compile a `CREATE TABLE`, appending the engine + charset suffix like Laravel. */
+  /** Compile a `CREATE TABLE`, appending the engine + charset suffix. */
   override compileCreate(table: string, blueprint: Blueprint): string {
     const suffix =
       `ENGINE=${blueprint.engineName ?? 'InnoDB'} ` +
@@ -2391,7 +2383,7 @@ export class MySqlSchemaGrammar extends SchemaGrammar {
     return [this.appendDdlOptions(sql, column.isInstant, column.lockMode)]
   }
 
-  /** Append `->lock()`'s DDL lock mode to an added foreign key, matching Laravel's `MySqlGrammar::compileForeign`. */
+  /** Append `->lock()`'s DDL lock mode to an added foreign key, matching the conventional `MySqlGrammar::compileForeign`. */
   override compileAddForeignKey(table: string, foreign: ForeignKeyDefinition): string {
     const sql = super.compileAddForeignKey(table, foreign)
     return foreign.lockMode ? `${sql}, LOCK=${foreign.lockMode.toUpperCase()}` : sql
@@ -2413,8 +2405,7 @@ export class MySqlSchemaGrammar extends SchemaGrammar {
 }
 
 /**
- * `PostgresSchemaGrammar` — compiles a {@link Blueprint} into PostgreSQL DDL (the
- * `Illuminate\Database\Schema\Grammars\PostgresGrammar` equivalent). Double-quoted identifiers
+ * `PostgresSchemaGrammar` — compiles a {@link Blueprint} into PostgreSQL DDL. Double-quoted identifiers
  * come from the base; columns use concrete Postgres types (`BIGSERIAL` for increments, `JSONB`,
  * `INET`, `BYTEA`, …). Postgres has no `UNSIGNED`, `AFTER`/`FIRST`, or `ON UPDATE
  * CURRENT_TIMESTAMP`; those modifiers are documented no-ops here.
@@ -2522,7 +2513,7 @@ export class PostgresSchemaGrammar extends SchemaGrammar {
       }
       case 'binary': {
         // Postgres' bytea has no length/fixed variant (unlike MySQL/SQL Server); ignored here,
-        // matching Laravel's PostgresGrammar::typeBinary.
+        // matching the conventional PostgresGrammar::typeBinary.
         return 'BYTEA'
       }
       case 'float': {
@@ -2541,7 +2532,7 @@ export class PostgresSchemaGrammar extends SchemaGrammar {
         return 'MACADDR'
       }
       case 'enum': {
-        // Laravel's Postgres enum: a varchar constrained to its members.
+        // the reference framework Postgres enum: a varchar constrained to its members.
         const members = (allowed ?? []).map((v) => this.quoteValue(v)).join(', ')
         return `VARCHAR(255) CHECK (${this.wrap(column.name)} IN (${members}))`
       }
@@ -2678,7 +2669,7 @@ export class PostgresSchemaGrammar extends SchemaGrammar {
       }
       case 'unique': {
         // Only a table CONSTRAINT — not a plain index — can be DEFERRABLE, so `->deferrable()`
-        // switches this to the `ADD CONSTRAINT ... UNIQUE` form Laravel always uses here; without
+        // switches this to the `ADD CONSTRAINT ... UNIQUE` form the reference framework always uses here; without
         // it, this stays the plain `CREATE UNIQUE INDEX` this port already compiled, now also
         // honouring `algorithm`/`online`/`nullsNotDistinct` when given.
         if (index.deferrable !== undefined) {
@@ -2764,7 +2755,7 @@ export class PostgresSchemaGrammar extends SchemaGrammar {
 
   /**
    * Append `->deferrable()`/`->initiallyImmediate()` to an added foreign key (Postgres only),
-   * matching Laravel's `PostgresGrammar::compileForeign`.
+   * matching the conventional `PostgresGrammar::compileForeign`.
    */
   override compileAddForeignKey(table: string, foreign: ForeignKeyDefinition): string {
     let sql = super.compileAddForeignKey(table, foreign)
@@ -2796,13 +2787,12 @@ export class PostgresSchemaGrammar extends SchemaGrammar {
 }
 
 /**
- * `SqliteSchemaGrammar` — the real SQLite DDL compiler (the
- * `Illuminate\Database\Schema\Grammars\SQLiteGrammar` equivalent), superseding the base
+ * `SqliteSchemaGrammar` — the real SQLite DDL compiler., superseding the base
  * {@link SchemaGrammar} above (which — as its class doc says — is a stand-in that throws on
  * anything SQLite can't express through a plain `ALTER TABLE`). SQLite's `ALTER TABLE` is almost
  * nonexistent: it can `ADD COLUMN`, and, since SQLite 3.35 (2021), `DROP COLUMN` and
  * `RENAME COLUMN` — nothing else. Changing a column's type/nullability/default, dropping a
- * primary key, and dropping a foreign key all have no `ALTER TABLE` form at all. Laravel's fix,
+ * primary key, and dropping a foreign key all have no `ALTER TABLE` form at all. The reference framework's fix,
  * ported here as {@link compileRebuild}, is to rebuild the table: create a shadow table shaped
  * like the target state, copy every row across by column name, drop the original, and rename the
  * shadow into place, all with foreign-key checking switched off (SQLite checks FKs eagerly, and
@@ -2820,10 +2810,10 @@ export class PostgresSchemaGrammar extends SchemaGrammar {
  */
 export class SqliteSchemaGrammar extends SchemaGrammar {
   /**
-   * Map a logical {@link ColumnType} to the concrete SQLite type keyword Laravel emits for it.
+   * Map a logical {@link ColumnType} to the concrete SQLite type keyword the reference framework emits for it.
    * SQLite only *cares* about the five affinities {@link typeAffinity} already computes (INTEGER,
    * TEXT, REAL, BLOB, NUMERIC — SQLite has no others), so this only special-cases the handful of
-   * types where Laravel's literal keyword differs from that affinity's plain name (a `boolean`
+   * types where the reference framework's literal keyword differs from that affinity's plain name (a `boolean`
    * column is declared `TINYINT(1)`, not `INTEGER`, for readability, even though both give it
    * INTEGER affinity; `decimal` is declared `NUMERIC`, not `REAL`, so SQLite doesn't silently round
    * it through floating point). Everything else falls through to {@link typeAffinity} unchanged —
@@ -2841,15 +2831,14 @@ export class SqliteSchemaGrammar extends SchemaGrammar {
       case 'ipAddress':
       case 'macAddress':
       case 'enum': {
-        // Laravel's SQLite grammar declares all of these `varchar` (length is not meaningful to
-        // SQLite's type system, so — matching Laravel — it is not rendered at all).
+        // the reference framework SQLite grammar declares all of these `varchar`.
         return 'VARCHAR'
       }
       case 'date': {
         return 'DATE'
       }
       // SQLite ignores both precision and timezone-awareness for date/time types (there is no
-      // SQL-level representation for either), matching Laravel's SQLiteGrammar — which aliases the
+      // SQL-level representation for either), matching the reference framework SQLiteGrammar — which aliases the
       // Tz forms to their plain twin the same way.
       case 'dateTime':
       case 'dateTimeTz':
@@ -2872,7 +2861,7 @@ export class SqliteSchemaGrammar extends SchemaGrammar {
       }
       case 'geometry':
       case 'geography': {
-        // SQLite has no spatial type system; Laravel's SQLiteGrammar declares a bare `geometry`
+        // SQLite has no spatial type system; the reference framework SQLiteGrammar declares a bare `geometry`
         // keyword regardless of subtype/SRID — enforcing either is the SpatiaLite extension's job
         // (if loaded), not this grammar's, matching how `enum`'s CHECK constraint above is the
         // only type here that actually enforces anything.
@@ -2881,7 +2870,7 @@ export class SqliteSchemaGrammar extends SchemaGrammar {
       case 'vector':
       case 'tsvector': {
         throw new Error(
-          `SQLite has no native ${column.type} type (Laravel's own SQLiteGrammar has none either); ` +
+          `SQLite has no native ${column.type} type; ` +
             'use Postgres with pgvector/full-text search for vector()/tsvector().',
         )
       }
@@ -2982,7 +2971,7 @@ export class SqliteSchemaGrammar extends SchemaGrammar {
    * Compile a `CREATE TABLE`, adding a table-level `PRIMARY KEY (...)` clause for any
    * non-auto-incrementing primary column (see {@link primaryKeyClause}) — or, failing that, an
    * explicit `.primary()` declaration (see {@link explicitPrimaryKeyClause}) — after the foreign
-   * keys, matching Laravel's `addForeignKeys()` then `addPrimaryKeys()` ordering.
+   * keys, matching the conventional `addForeignKeys()` then `addPrimaryKeys()` ordering.
    */
   override compileCreate(table: string, blueprint: Blueprint): string {
     const definitions = blueprint.columns.map((column) => this.compileColumn(column))
@@ -3011,7 +3000,7 @@ export class SqliteSchemaGrammar extends SchemaGrammar {
   /**
    * SQLite's structural commands. `dropColumn`/`renameColumn` take the native path — `ALTER TABLE
    * ... DROP COLUMN`/`RENAME COLUMN` have existed since SQLite 3.35 (2021), and `node:sqlite`
-   * bundles a current SQLite, so (unlike Laravel, which still falls back to a rebuild below 3.35)
+   * bundles a current SQLite, so
    * this port never needs to. `dropPrimary`/`dropForeign` have no native form on any SQLite
    * version — dropping either changes the table's declared shape, not just its rows — so, like
    * {@link compileChange}, they refuse and point at {@link compileRebuild}.
@@ -3032,7 +3021,7 @@ export class SqliteSchemaGrammar extends SchemaGrammar {
    * Refuse to add a foreign key to an existing table. Foreign keys are part of a SQLite table's
    * declared shape (`FOREIGN KEY(...) REFERENCES ...`, inline in `CREATE TABLE` — see
    * {@link compileForeignKey}); there is no `ALTER TABLE ... ADD CONSTRAINT`/`ADD FOREIGN KEY` on
-   * any SQLite version, so retrofitting one onto a live table always needs a rebuild. Laravel's
+   * any SQLite version, so retrofitting one onto a live table always needs a rebuild. The reference framework's
    * `SQLiteGrammar` has no alter-time `compileForeign()` for the same reason — it is only ever
    * consulted at create time. This refuses loudly instead of compiling SQL that would silently do
    * nothing, which is the failure mode the brief for this grammar specifically calls out.
@@ -3062,9 +3051,7 @@ export class SqliteSchemaGrammar extends SchemaGrammar {
 
   /**
    * SQLite has no `CREATE DATABASE` statement — a SQLite "database" is a file the driver opens,
-   * not DDL run against a live server (Laravel's own `SQLiteGrammar` has no override here either;
-   * calling this through Laravel's SQLite connection just sends `create database "x"` to the
-   * driver and fails there). This throws with a clearer message instead, pointing at the real fix.
+   * not DDL run against a live server. This throws with a clearer message instead, pointing at the real fix.
    */
   override compileCreateDatabase(name: string): never {
     throw new Error(
@@ -3083,11 +3070,11 @@ export class SqliteSchemaGrammar extends SchemaGrammar {
 
   /**
    * Compile the full rebuild sequence SQLite requires for a structural change with no `ALTER
-   * TABLE` form (the `Illuminate\Database\Schema\Grammars\SQLiteGrammar::compileAlter()`
+   * TABLE` form (the conventional
    * equivalent): disable foreign-key checking, create a `__temp__`-prefixed shadow table shaped
    * like `target`, copy every row across by column name, drop the original, rename the shadow into
    * place, recreate `target`'s indexes, then re-enable foreign-key checking. Every statement runs
-   * in this exact order — Laravel's own comments warn this is where a port breaks, since a rebuild
+   * in this exact order — the reference implementation's own comments warn this is where a port breaks, since a rebuild
    * that reorders or drops a step can lose rows or leave the table without a name for one moment
    * inside a transaction that then aborts.
    *
@@ -3099,7 +3086,7 @@ export class SqliteSchemaGrammar extends SchemaGrammar {
    *
    * Generated columns (`storedAs`/`virtualAs`) are left out of the copied column list: SQLite
    * computes their value from the row itself and rejects an explicit value for them in `INSERT`,
-   * for both the `STORED` and `VIRTUAL` forms — matching Laravel's `compileAlter()`, which excludes
+   * for both the `STORED` and `VIRTUAL` forms — matching the conventional `compileAlter()`, which excludes
    * them from `$columnNames` the same way.
    *
    * The rebuild defers foreign-key enforcement with `PRAGMA defer_foreign_keys` rather than
@@ -3145,7 +3132,7 @@ export class SqliteSchemaGrammar extends SchemaGrammar {
   /**
    * Compile a partial index: a plain or unique index restricted by a `WHERE` predicate, which
    * SQLite (like Postgres) supports but MySQL does not. {@link IndexDefinition} carries no
-   * predicate — Laravel's fluent `Blueprint` has no cross-dialect method for one either — so it is
+   * predicate — the reference framework's fluent `Blueprint` has no cross-dialect method for one either — so it is
    * passed explicitly here rather than through the base {@link compileIndex}. `where` is inlined
    * as-is (raw SQL), the same trust boundary every other raw-expression column already has
    * (`virtualAs`, `storedAs`, `default(raw(...))`-style values).
@@ -3156,12 +3143,10 @@ export class SqliteSchemaGrammar extends SchemaGrammar {
 }
 
 /**
- * `MariaDbSchemaGrammar` — the small MariaDB divergence from MySQL DDL (the
- * `Illuminate\Database\Schema\Grammars\MariaDbGrammar` equivalent, itself a thin `MySqlGrammar`
- * subclass in Laravel). Laravel gates its differences behind a live `$connection->getServerVersion()`
+ * `MariaDbSchemaGrammar` — the small MariaDB divergence from MySQL DDL. The reference framework gates its differences behind a live `$connection->getServerVersion()`
  * check; this grammar is a pure function of a {@link Blueprint} with no connection to probe, so it
  * assumes a modern MariaDB (>= 10.7, which added a native `UUID` type) rather than guessing a
- * version. Laravel's other difference doesn't survive the port: the pre-10.5.2 `sp_rename`-free
+ * version. the other difference doesn't survive the port: the pre-10.5.2 `sp_rename`-free
  * `RENAME COLUMN` fallback needs that same version probe (this port always emits the modern form,
  * which is also what `MySqlSchemaGrammar` already does) — reproducing it would be inventing
  * behaviour this port has no way to select at compile time. Its `geometry`/`geography` SRID
@@ -3182,8 +3167,7 @@ export class MariaDbSchemaGrammar extends MySqlSchemaGrammar {
 }
 
 /**
- * `SqlServerSchemaGrammar` — compiles a {@link Blueprint} into T-SQL DDL (the
- * `Illuminate\Database\Schema\Grammars\SqlServerGrammar` equivalent). SQL Server diverges from the
+ * `SqlServerSchemaGrammar` — compiles a {@link Blueprint} into T-SQL DDL. SQL Server diverges from the
  * other dialects more than they diverge from each other: `[bracket]`-quoted identifiers,
  * `IDENTITY(1,1)` instead of `AUTO_INCREMENT`, `BIT` instead of a native boolean, a `CHECK`
  * constraint instead of `ENUM`, `NVARCHAR(MAX)` for text/JSON, and — the one every careless port
@@ -3224,7 +3208,7 @@ export class SqlServerSchemaGrammar extends SchemaGrammar {
   }
 
   /**
-   * Render a literal DEFAULT. Laravel's `SqlServerGrammar::getDefaultValue` quotes *every* literal
+   * Render a literal DEFAULT. the conventional `SqlServerGrammar::getDefaultValue` quotes *every* literal
    * — including numbers and booleans — as a string; SQL Server converts on insert. A raw
    * `Expression` (`default(raw('NEWID()'))`) and {@link useCurrentExpression}'s output are the only
    * two cases that bypass this and are emitted unquoted.
@@ -3295,7 +3279,7 @@ export class SqlServerSchemaGrammar extends SchemaGrammar {
       case 'dateTime':
       case 'timestamp': {
         // Never TIMESTAMP: on SQL Server that name means a row-versioning binary type, not a
-        // date/time value. DATETIME2 is Laravel's precise, modern replacement.
+        // date/time value. DATETIME2 is the precise, modern replacement.
         return precision === undefined ? 'DATETIME2' : `DATETIME2(${String(precision)})`
       }
       case 'dateTimeTz':
@@ -3306,7 +3290,7 @@ export class SqlServerSchemaGrammar extends SchemaGrammar {
       }
       case 'time':
       case 'timeTz': {
-        // No distinct tz-aware TIME on SQL Server; matches Laravel's SqlServerGrammar, which
+        // No distinct tz-aware TIME on SQL Server; matches the reference framework SqlServerGrammar, which
         // aliases typeTimeTz to typeTime.
         return precision === undefined ? 'TIME' : `TIME(${String(precision)})`
       }
@@ -3338,7 +3322,7 @@ export class SqlServerSchemaGrammar extends SchemaGrammar {
         return 'NVARCHAR(17)'
       }
       case 'enum': {
-        // No native ENUM: an nvarchar constrained by a CHECK, matching Laravel's SqlServerGrammar.
+        // No native ENUM: an nvarchar constrained by a CHECK, matching the reference framework SqlServerGrammar.
         const members = (allowed ?? []).map((v) => this.quoteValue(v)).join(', ')
         return `NVARCHAR(255) CHECK (${this.wrap(column.name)} IN (${members}))`
       }
@@ -3348,7 +3332,7 @@ export class SqlServerSchemaGrammar extends SchemaGrammar {
       case 'geometry': {
         // A single CLR type regardless of subtype/SRID — unlike MySQL/Postgres, SQL Server's
         // `geometry` column doesn't parameterise on either, so both are accepted and ignored,
-        // matching Laravel's SqlServerGrammar.
+        // matching the reference framework SqlServerGrammar.
         return 'GEOMETRY'
       }
       case 'geography': {
@@ -3364,7 +3348,7 @@ export class SqlServerSchemaGrammar extends SchemaGrammar {
   }
 
   /**
-   * The type-specific `useCurrent()` default expression. Laravel's SqlServerGrammar sets these as
+   * The type-specific `useCurrent()` default expression. the reference framework SqlServerGrammar sets these as
    * raw `Expression`s inside `typeDate`/`typeTimestamp`/`typeYear`; a bare `CURRENT_TIMESTAMP` cast
    * to `DATE` or `INT` would either fail or silently truncate, so each type gets its own cast.
    */
@@ -3391,11 +3375,11 @@ export class SqlServerSchemaGrammar extends SchemaGrammar {
     if (column.virtualAsExpression !== undefined) {
       // `->persisted()` upgrades an otherwise-virtual computed column to `PERSISTED` — the same
       // physical storage `storedAs()` always gets above, but reachable from `virtualAs()` too
-      // (matching Laravel's `SqlServerGrammar::modifyPersisted`).
+      //.
       const persisted = column.isPersisted ? ' PERSISTED' : ''
       return `${this.wrap(column.name)} AS (${column.virtualAsExpression})${persisted}`
     }
-    // `computed()` — matching Laravel's `SqlServerGrammar::typeComputed()` exactly: no PERSISTED,
+    // `computed()` — matching the conventional `SqlServerGrammar::typeComputed()` exactly: no PERSISTED,
     // no modifiers (nullable/default/etc. never applied), same bypass as storedAs/virtualAs above.
     if (column.computedExpression !== undefined) {
       return `${this.wrap(column.name)} AS (${column.computedExpression})`
@@ -3445,7 +3429,7 @@ export class SqlServerSchemaGrammar extends SchemaGrammar {
 
   /**
    * Compile a guarded `CREATE TABLE`. SQL Server has no `CREATE TABLE IF NOT EXISTS`; this mirrors
-   * the same `OBJECT_ID(...)` guard Laravel/this grammar already uses for
+   * the same `OBJECT_ID(...)` guard the reference framework and this grammar already uses for
    * {@link compileDropIfExists}.
    */
   override compileCreateIfNotExists(table: string, blueprint: Blueprint): string {
@@ -3454,7 +3438,7 @@ export class SqlServerSchemaGrammar extends SchemaGrammar {
     return `IF OBJECT_ID(${this.quoteString(wrapped)}, 'U') IS NULL ${this.compileCreate(table, blueprint)}`
   }
 
-  /** Compile a guarded `DROP TABLE` via `OBJECT_ID`, matching Laravel's `compileDropIfExists`. */
+  /** Compile a guarded `DROP TABLE` via `OBJECT_ID`, matching the conventional `compileDropIfExists`. */
   override compileDropIfExists(table: string): string {
     const wrapped = this.wrap(table)
     return `IF OBJECT_ID(${this.quoteString(wrapped)}, 'U') IS NOT NULL DROP TABLE ${wrapped}`
@@ -3487,7 +3471,7 @@ export class SqlServerSchemaGrammar extends SchemaGrammar {
 
   /**
    * Compile a `->change()` alteration. A defaulted column's default lives in its own constraint,
-   * so Laravel: (1) drops any existing default constraint on the column, (2) alters the column
+   * so the reference framework does the following: (1) drops any existing default constraint on the column, (2) alters the column
    * itself (with no inline DEFAULT — see {@link compileColumn}), then (3) adds the new default, if
    * any, as its own constraint. Each is a separate statement; `Schema.table` runs them in order.
    */
@@ -3508,7 +3492,7 @@ export class SqlServerSchemaGrammar extends SchemaGrammar {
   /**
    * The dynamic-SQL block that finds and drops a column's default constraint by name — SQL Server
    * has no `DROP DEFAULT` or `DROP COLUMN ... CASCADE`; the constraint's autogenerated name must be
-   * looked up from `sys.default_constraints` first. Ported from Laravel's
+   * looked up from `sys.default_constraints` first. Ported from the reference framework's
    * `compileDropDefaultConstraint` (used by both {@link compileChange} and dropping a defaulted
    * column below).
    */
@@ -3607,7 +3591,7 @@ const schemaGrammars: Record<string, () => SchemaGrammar> = {
   mysql: () => new MySqlSchemaGrammar(),
   mariadb: () => new MariaDbSchemaGrammar(),
   pgsql: () => new PostgresSchemaGrammar(),
-  // Both spellings: `sqlsrv` is Laravel's driver name and `mssql` is what most Node drivers
+  // Both spellings: `sqlsrv` is the usual driver name and `mssql` is what most Node drivers
   // report. The grammar was written, exported and tested but reachable from neither, so every
   // SQL Server connection silently fell back to the base grammar and emitted SQLite-flavoured
   // double-quoted DDL.
@@ -3616,7 +3600,7 @@ const schemaGrammars: Record<string, () => SchemaGrammar> = {
 }
 
 /**
- * `Schema` — the high-level schema facade (the `Illuminate\Support\Facades\Schema` equivalent).
+ * `Schema` — the high-level schema facade.
  * Builds blueprints, compiles them via the {@link SchemaGrammar} matching the connection's dialect,
  * and runs the DDL through a {@link Connection}.
  */
@@ -3771,7 +3755,7 @@ export class Schema {
   }
 
   // --- Introspection -----------------------------------------------------------
-  // The richer `Illuminate\Database\Schema\Builder` read-back surface, ported onto
+  // The richer read-back surface, ported onto
   // `SchemaInspector` (see introspection.ts) so a single normalised shape covers all four
   // dialects; `hasTable`/`hasColumn` above predate it and are left as they are.
 
@@ -3822,7 +3806,7 @@ export class Schema {
   }
 
   // --- Builder-level helpers ----------------------------------------------------
-  // The rest of the `Illuminate\Database\Schema\Builder` surface this port was missing —
+  // The rest of the conventional framework API this port was missing —
   // `dropColumns`/`dropAllViews`/`hasView`/`getColumnListing`/`getColumnType`/`getIndexListing`,
   // `withoutForeignKeyConstraints`, and the `whenTable*` conditional guards. The read-back ones
   // delegate to {@link SchemaInspector} rather than issuing their own catalog queries.
@@ -3841,7 +3825,7 @@ export class Schema {
    * The dialect's native type text for `column` on `table` (the `Schema::getColumnType`
    * equivalent).
    *
-   * @throws if `table` has no column named `column` (case-insensitive), matching Laravel.
+   * @throws if `table` has no column named `column` (case-insensitive).
    */
   async getColumnType(table: string, column: string): Promise<string> {
     return new SchemaInspector(this.connection).getColumnType(table, column)
@@ -3898,7 +3882,7 @@ export class Schema {
 
   /**
    * Run a `table()` callback only when `table` already has `column` (the
-   * `Schema::whenTableHasColumn` equivalent) — the standard guard for a migration that must stay
+   * `Schema::whenTableHasColumn` equivalent) — the usual guard for a migration that must stay
    * safe to re-run.
    */
   async whenTableHasColumn(
@@ -3933,14 +3917,14 @@ export class Schema {
   }
 
   // --- Database & multi-schema operations ---------------------------------------
-  // The `Illuminate\Database\Schema\Builder` surface at Builder.php 131-156/712-734:
+  // The database and multi-schema surface:
   // `createDatabase`/`dropDatabaseIfExists` (ordinary test-bootstrapping tools — spin up a scratch
   // database, migrate it, tear it down) and `getSchemas`/`getCurrentSchemaName`/
   // `getCurrentSchemaListing`/`parseSchemaAndTable` (multi-schema support). Multiple schemas
   // inside one database/connection is a first-class Postgres/SQL Server concept; MySQL/MariaDB
   // conflate "schema" and "database" into the single active one already named by the connection,
   // and SQLite has no server-wide catalog at all, so the two "current schema" methods are `null`
-  // there — matching Laravel's own `Builder`, which only `PostgresBuilder`/`SqlServerBuilder`
+  // there — matching the reference implementation's own `Builder`, which only `PostgresBuilder`/`SqlServerBuilder`
   // override. See `SchemaInspector` (introspection.ts), which does the actual introspection work.
 
   /** Create a new database (the `Schema::createDatabase` equivalent). */
@@ -3985,7 +3969,7 @@ export class Schema {
    * `Schema::parseSchemaAndTable` equivalent). `withDefaultSchema` fills in a bare table's schema:
    * a literal string uses it directly, `true` resolves it via {@link getCurrentSchemaName}.
    *
-   * Unlike Laravel's synchronous version (which reads the default schema from connection config),
+   * Unlike the reference framework's synchronous version (which reads the default schema from connection config),
    * this is `async`: this port has no connection config to read a default schema from, only the
    * live connection itself, so resolving `withDefaultSchema: true` means actually asking it —
    * there is no way to do that synchronously.

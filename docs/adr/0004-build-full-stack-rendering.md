@@ -6,15 +6,15 @@
 
 ## Context
 
-Laravel's full-stack story spans Blade (templating), Inertia (SPA bridge), and Livewire (a
+The reference full-stack story spans Blade (templating), Inertia (SPA bridge), and Livewire (a
 server-driven reactive layer), with Alpine.js as the client sprinkle. The Livewire-equivalent
 is the single hardest component in the whole roadmap: it needs server-side component state
 serialized across requests, a wire protocol carrying state + actions + DOM diffs, a
 DOM-morphing client runtime, and deep integration with validation, uploads, pagination, and
 events.
 
-It is tempting to cut the reactive layer. But "Laravel for JavaScript" without the Livewire
-experience is not Laravel — the reactive full-stack promise is a core part of the value.
+It is tempting to cut the reactive layer. But a full-stack framework for JavaScript without the Livewire
+experience is incomplete: the reactive full-stack promise is a core part of the value.
 
 ## Decision
 
@@ -41,7 +41,7 @@ Build the full-stack rendering layer **completely**, in scope:
 ## Alternatives considered
 
 - **Ship Inertia only, skip the Livewire-equivalent.** Much cheaper, but abandons a defining
-  part of the Laravel experience. Rejected — it is explicitly in scope ("no scope cuts").
+  part of the experience. Rejected — it is explicitly in scope ("no scope cuts").
 - **Adopt an existing JS reactive framework wholesale.** None reproduce Livewire's
   server-state + wire-protocol model; adopting one would change the programming model rather
   than port it.

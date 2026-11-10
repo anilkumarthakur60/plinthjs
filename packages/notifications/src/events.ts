@@ -1,5 +1,5 @@
 /**
- * Notification lifecycle events — the Laravel `Illuminate\Notifications\Events\*` equivalents
+ * Notification lifecycle events
  * ({@link NotificationSending}, {@link NotificationSent}, {@link NotificationFailed}), plus the
  * structural dispatcher seam the `NotificationSender` fires them through.
  *
@@ -25,8 +25,7 @@ export interface NotificationEventDispatcher {
 }
 
 /**
- * `NotificationSending` — fired immediately before a channel delivers, the Laravel
- * `Illuminate\Notifications\Events\NotificationSending` equivalent.
+ * `NotificationSending` — fired immediately before a channel delivers.
  */
 export class NotificationSending {
   /**
@@ -42,8 +41,7 @@ export class NotificationSending {
 }
 
 /**
- * `NotificationSent` — fired after a channel delivered successfully, the Laravel
- * `Illuminate\Notifications\Events\NotificationSent` equivalent.
+ * `NotificationSent` — fired after a channel delivered successfully.
  */
 export class NotificationSent {
   /**
@@ -59,8 +57,7 @@ export class NotificationSent {
 }
 
 /**
- * `NotificationFailed` — fired when a channel throws, the Laravel
- * `Illuminate\Notifications\Events\NotificationFailed` equivalent. The sender rethrows the error
+ * `NotificationFailed` — fired when a channel throws. The sender rethrows the error
  * after dispatching, so this event observes failures without swallowing them.
  */
 export class NotificationFailed {

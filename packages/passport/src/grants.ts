@@ -1,5 +1,5 @@
 /**
- * Grants — the four OAuth2 flows, each the Laravel Passport / `league/oauth2-server` grant
+ * Grants — the four OAuth2 flows, each the Passport / `league/oauth2-server` grant
  * equivalent. A grant validates a token request and issues the resulting tokens:
  *
  * - {@link AuthorizationCodeGrant} (with mandatory-capable PKCE S256): a two-step flow. The

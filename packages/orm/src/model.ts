@@ -1,5 +1,5 @@
 /**
- * `Model` — the Eloquent-equivalent active record (`Illuminate\Database\Eloquent\Model`).
+ * `Model` — the Eloquent-equivalent active record.
  *
  * Two layers coexist on the one class:
  *
@@ -109,7 +109,7 @@ export class RelationNotLoadedError extends Error {
   }
 }
 
-/** Thrown by `findOrFail`/`firstOrFail` when no matching row exists (the Laravel exception). */
+/** Thrown by `findOrFail`/`firstOrFail` when no matching row exists. */
 export class ModelNotFoundError extends Error {
   constructor(model: string, id?: unknown) {
     super(
@@ -121,7 +121,7 @@ export class ModelNotFoundError extends Error {
   }
 }
 
-/** The lifecycle events a {@link Model} fires around persistence (the Laravel model events). */
+/** The lifecycle events a {@link Model} fires around persistence. */
 export type ModelEvent =
   | 'creating'
   | 'created'
@@ -137,7 +137,7 @@ export type ModelEvent =
 /** A lifecycle listener; returning `false` from a "…ing" event cancels the operation. */
 export type ModelEventListener<M extends Model = Model> = (model: M) => unknown
 
-/** A grouped set of listeners, keyed by event (the Laravel observer class). */
+/** A grouped set of listeners, keyed by event. */
 export type ModelObserver<M extends Model = Model> = Partial<
   Record<ModelEvent, ModelEventListener<M>>
 >
@@ -166,25 +166,25 @@ export abstract class Model {
   static primaryKey = 'id'
   // Set globally for the relationship prototype; swapped per-test in CRUD specs.
   static dataSource: DataSource
-  /** The `@plinthjs/database` connection CRUD persists through (the Laravel default connection). */
+  /** The `@plinthjs/database` connection CRUD persists through. */
   static connection: Connection | undefined
   /** Relation factories, keyed by name. The bare name (`posts`) is the loaded-data property. */
   static relations: Record<string, (model: Model) => Relation> = {}
 
-  /** Attribute casts, keyed by column (the Laravel `$casts`). Empty ⇒ raw pass-through. */
+  /** Attribute casts, keyed by column. Empty ⇒ raw pass-through. */
   static casts: Record<string, CastType> = {}
-  /** Mass-assignable columns; when non-empty it is an allow-list (the Laravel `$fillable`). */
+  /** Mass-assignable columns; when non-empty it is an allow-list. */
   static fillable: string[] = []
-  /** Mass-guarded columns used when `fillable` is empty (the Laravel `$guarded`). */
+  /** Mass-guarded columns used when `fillable` is empty. */
   static guarded: string[] = ['*']
-  /** Columns hidden from serialization (the Laravel `$hidden`). */
+  /** Columns hidden from serialization. */
   static hidden: string[] = []
-  /** Columns shown in serialization; when non-empty it wins over `hidden` (the Laravel `$visible`). */
+  /** Columns shown in serialization; when non-empty it wins over `hidden`. */
   static visible: string[] = []
-  /** Computed accessors appended to serialization (the Laravel `$appends`). */
+  /** Computed accessors appended to serialization. */
   static appends: string[] = []
 
-  /** Whether to maintain `created_at`/`updated_at` on writes (the Laravel `$timestamps`). */
+  /** Whether to maintain `created_at`/`updated_at` on writes. */
   static timestamps = true
   static createdAtColumn = 'created_at'
   static updatedAtColumn = 'updated_at'
@@ -198,7 +198,7 @@ export abstract class Model {
 
   /** Global scopes applied to every {@link EloquentBuilder} (SoftDeletes registers one). */
   static globalScopes: GlobalScope[] = []
-  /** Named local scopes callable via `builder.scope(name)` (the Laravel `scopeFoo`). */
+  /** Named local scopes callable via `builder.scope(name)`. */
   static scopes: Record<string, LocalScope> = {}
 
   readonly $attributes: Row
@@ -220,7 +220,7 @@ export abstract class Model {
 
   /**
    * Build a model from a raw database row: bypass mass-assignment, mark it as existing, and treat
-   * the row as the clean baseline (the Laravel `newFromBuilder` equivalent).
+   * the row as the clean baseline.
    */
   static hydrate<M extends Model>(this: ModelStatic<M>, attributes: Row): M {
     const model = new this()
@@ -251,7 +251,7 @@ export abstract class Model {
   // --- Attributes ----------------------------------------------------------
 
   /**
-   * Read an attribute (the Laravel `getAttribute`). Resolution order mirrors Eloquent: a
+   * Read an attribute. Resolution order mirrors Eloquent: a
    * `get<Name>Attribute()` accessor wins, then a declared cast, then the raw stored value. A model
    * with no accessor and no cast for the key returns the raw value untouched.
    */
@@ -275,7 +275,7 @@ export abstract class Model {
     return this
   }
 
-  /** The raw (uncast) stored value for a column (the Laravel `getRawOriginal`/raw access). */
+  /** The raw (uncast) stored value for a column. */
   // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters -- caller-supplied return type; public API
   getRawAttribute<T = unknown>(key: string): T {
     return this.$attributes[key] as T
@@ -286,14 +286,14 @@ export abstract class Model {
     return this.$attributes[(this.constructor as ModelStatic).primaryKey]
   }
 
-  /** Whether this instance corresponds to a persisted row (the Laravel `$exists`). */
+  /** Whether this instance corresponds to a persisted row. */
   get exists(): boolean {
     return this.$exists
   }
 
   // --- Mass assignment -----------------------------------------------------
 
-  /** Whether a column may be mass-assigned (the Laravel `isFillable`). */
+  /** Whether a column may be mass-assigned. */
   isFillable(key: string): boolean {
     const klass = this.constructor as ModelStatic
     if (klass.fillable.length > 0) return klass.fillable.includes(key)
@@ -302,7 +302,7 @@ export abstract class Model {
     return !klass.guarded.includes(key)
   }
 
-  /** Mass-assign the fillable subset of `attributes` (the Laravel `fill`). */
+  /** Mass-assign the fillable subset of `attributes`. */
   fill(attributes: Row): this {
     for (const [key, value] of Object.entries(attributes)) {
       if (this.isFillable(key)) this.setAttribute(key, value)
@@ -310,7 +310,7 @@ export abstract class Model {
     return this
   }
 
-  /** Mass-assign every attribute, bypassing the guard (the Laravel `forceFill`). */
+  /** Mass-assign every attribute, bypassing the guard. */
   forceFill(attributes: Row): this {
     for (const [key, value] of Object.entries(attributes)) {
       this.setAttribute(key, value)
@@ -320,13 +320,13 @@ export abstract class Model {
 
   // --- Dirty tracking ------------------------------------------------------
 
-  /** Whether the attribute differs from its clean baseline (the Laravel `isDirty` per-key). */
+  /** Whether the attribute differs from its clean baseline. */
   isDirty(key?: string): boolean {
     if (key !== undefined) return !sameValue(this.$attributes[key], this.$original[key])
     return Object.keys(this.getDirty()).length > 0
   }
 
-  /** The attributes changed since the last sync (the Laravel `getDirty`). */
+  /** The attributes changed since the last sync. */
   getDirty(): Row {
     const dirty: Row = {}
     for (const [key, value] of Object.entries(this.$attributes)) {
@@ -344,12 +344,12 @@ export abstract class Model {
     return new QueryBuilder<M>(this as unknown as ModelStatic<M>, this.dataSource)
   }
 
-  /** The active-record builder over the {@link Connection} — hydrates models (the Laravel `newQuery`). */
+  /** The active-record builder over the {@link Connection} — hydrates models. */
   static newQuery<M extends Model>(this: ModelStatic<M>): EloquentBuilder<M> {
     return new EloquentBuilder<M>(this, requireConnection(this).table(this.table))
   }
 
-  /** Start a constrained active-record query (the Laravel `Model::where`). */
+  /** Start a constrained active-record query. */
   static where<M extends Model>(
     this: ModelStatic<M>,
     column: string,
@@ -360,7 +360,7 @@ export abstract class Model {
     return builder.where(column, operatorOrValue, value)
   }
 
-  /** Begin a query with a named local scope applied (the Laravel `Model::scopeFoo`). */
+  /** Begin a query with a named local scope applied. */
   static scope<M extends Model>(
     this: ModelStatic<M>,
     name: string,
@@ -369,43 +369,43 @@ export abstract class Model {
     return this.newQuery().scope(name, ...args)
   }
 
-  /** Begin a query that includes soft-deleted rows (the Laravel `withTrashed`). */
+  /** Begin a query that includes soft-deleted rows. */
   static withTrashed<M extends Model>(this: ModelStatic<M>): EloquentBuilder<M> {
     return this.newQuery().withTrashed()
   }
 
-  /** Begin a query restricted to soft-deleted rows (the Laravel `onlyTrashed`). */
+  /** Begin a query restricted to soft-deleted rows. */
   static onlyTrashed<M extends Model>(this: ModelStatic<M>): EloquentBuilder<M> {
     return this.newQuery().onlyTrashed()
   }
 
   // --- Active-record finders -----------------------------------------------
 
-  /** All rows as hydrated models (the Laravel `Model::all`). */
+  /** All rows as hydrated models. */
   static async all<M extends Model>(this: ModelStatic<M>): Promise<M[]> {
     return this.newQuery().get()
   }
 
-  /** The first row as a hydrated model, or `null` (the Laravel `Model::first`). */
+  /** The first row as a hydrated model, or `null`. */
   static async first<M extends Model>(this: ModelStatic<M>): Promise<M | null> {
     return this.newQuery().first()
   }
 
-  /** Find a model by primary key, or `null` (the Laravel `Model::find`). */
+  /** Find a model by primary key, or `null`. */
   static async find<M extends Model>(this: ModelStatic<M>, id: unknown): Promise<M | null> {
     return this.newQuery()
       .where(this.primaryKey, id as never)
       .first()
   }
 
-  /** Find a model by primary key or throw {@link ModelNotFoundError} (the Laravel `findOrFail`). */
+  /** Find a model by primary key or throw {@link ModelNotFoundError}. */
   static async findOrFail<M extends Model>(this: ModelStatic<M>, id: unknown): Promise<M> {
     const model = await this.find(id)
     if (model === null) throw new ModelNotFoundError(this.name, id)
     return model
   }
 
-  /** Create, fill, and persist a new model in one call (the Laravel `Model::create`). */
+  /** Create, fill, and persist a new model in one call. */
   static async create<M extends Model>(this: ModelStatic<M>, attributes: Row): Promise<M> {
     const model = new this()
     model.fill(attributes)
@@ -413,14 +413,14 @@ export abstract class Model {
     return model
   }
 
-  /** A new (unsaved) instance, mass-assigning `attributes` (the Laravel `newInstance`). */
+  /** A new (unsaved) instance, mass-assigning `attributes`. */
   static newInstance<M extends Model>(this: ModelStatic<M>, attributes: Row = {}): M {
     return new this(attributes)
   }
 
   /**
    * The first model matching `attributes`, or a **new unsaved** instance filled with
-   * `attributes` + `values` (the Laravel `Model::firstOrNew`). The result is not persisted.
+   * `attributes` + `values`. The result is not persisted.
    */
   static async firstOrNew<M extends Model>(
     this: ModelStatic<M>,
@@ -432,7 +432,7 @@ export abstract class Model {
 
   /**
    * The first model matching `attributes`, or one **created and persisted** from
-   * `attributes` + `values` (the Laravel `Model::firstOrCreate`).
+   * `attributes` + `values`.
    */
   static async firstOrCreate<M extends Model>(
     this: ModelStatic<M>,
@@ -444,7 +444,7 @@ export abstract class Model {
 
   /**
    * Update the first model matching `attributes` with `values`, or create and persist a new one
-   * from `attributes` + `values` (the Laravel `Model::updateOrCreate`).
+   * from `attributes` + `values`.
    */
   static async updateOrCreate<M extends Model>(
     this: ModelStatic<M>,
@@ -455,8 +455,7 @@ export abstract class Model {
   }
 
   /**
-   * Bulk insert `rows`, updating existing ones on a unique-constraint conflict on `uniqueBy`
-   * (the Laravel `Model::upsert`). `update` (when omitted) defaults to every inserted column not in
+   * Bulk insert `rows`, updating existing ones on a unique-constraint conflict on `uniqueBy`. `update` (when omitted) defaults to every inserted column not in
    * `uniqueBy`. When timestamps are enabled, `created_at`/`updated_at` are stamped on every row and
    * `updated_at` is added to the updated columns. Returns the affected-row count.
    */
@@ -489,7 +488,7 @@ export abstract class Model {
 
   // --- Chunking / streaming ------------------------------------------------
 
-  /** Page through every row in blocks of `size`, invoking `fn` per chunk (the Laravel `chunk`). */
+  /** Page through every row in blocks of `size`, invoking `fn` per chunk. */
   static async chunk<M extends Model>(
     this: ModelStatic<M>,
     size: number,
@@ -498,7 +497,7 @@ export abstract class Model {
     return this.newQuery().chunk(size, fn)
   }
 
-  /** Run `fn` for every row across the whole table, paged under the hood (the Laravel `each`). */
+  /** Run `fn` for every row across the whole table, paged under the hood. */
   static async each<M extends Model>(
     this: ModelStatic<M>,
     fn: (model: M, index: number) => unknown,
@@ -507,12 +506,12 @@ export abstract class Model {
     return this.newQuery().each(fn, size)
   }
 
-  /** Stream every row one model at a time as an async iterable (the Laravel `cursor`). */
+  /** Stream every row one model at a time as an async iterable. */
   static cursor<M extends Model>(this: ModelStatic<M>, chunkSize = 1000): AsyncIterableIterator<M> {
     return this.newQuery().cursor(chunkSize)
   }
 
-  /** Alias of {@link cursor}: a chunked async stream of every row (the Laravel `lazy`). */
+  /** Alias of {@link cursor}: a chunked async stream of every row. */
   static lazy<M extends Model>(this: ModelStatic<M>, chunkSize = 1000): AsyncIterableIterator<M> {
     return this.newQuery().lazy(chunkSize)
   }
@@ -520,7 +519,7 @@ export abstract class Model {
   // --- Pruning -------------------------------------------------------------
 
   /**
-   * A query for the records eligible for pruning (the Laravel `Prunable::prunable`). The base
+   * A query for the records eligible for pruning. The base
    * implementation matches nothing; override it on a model — e.g. return
    * `this.newQuery().where('expires_at', '<', cutoff)` — to make `pruneAll` remove stale rows.
    * The return type is `EloquentBuilder<Model>` (not `<M>`) so subclasses can
@@ -531,8 +530,7 @@ export abstract class Model {
   }
 
   /**
-   * Delete the {@link prunable} records in blocks of `chunkSize`, returning the number pruned (the
-   * Laravel `php artisan model:prune` loop). Each model is deleted individually so soft-deletes and
+   * Delete the {@link prunable} records in blocks of `chunkSize`, returning the number pruned. Each model is deleted individually so soft-deletes and
    * model events still fire. Pages from the front, since deletes shrink the result set.
    */
   static async pruneAll<M extends Model>(this: ModelStatic<M>, chunkSize = 1000): Promise<number> {
@@ -551,7 +549,7 @@ export abstract class Model {
 
   // --- Events --------------------------------------------------------------
 
-  /** Register a lifecycle listener for this model class (the Laravel `Model::registerModelEvent`). */
+  /** Register a lifecycle listener for this model class. */
   static on<M extends Model>(
     this: ModelStatic<M>,
     event: ModelEvent,
@@ -567,7 +565,7 @@ export abstract class Model {
     map.set(event, list)
   }
 
-  /** Register an observer whose methods map to lifecycle events (the Laravel `Model::observe`). */
+  /** Register an observer whose methods map to lifecycle events. */
   static observe<M extends Model>(this: ModelStatic<M>, observer: ModelObserver<M>): void {
     for (const event of MODEL_EVENTS) {
       const listener = observer[event]
@@ -575,7 +573,7 @@ export abstract class Model {
     }
   }
 
-  /** Remove every registered listener for this model class (the Laravel `flushEventListeners`). */
+  /** Remove every registered listener for this model class. */
   static flushEventListeners(): void {
     modelListeners.delete(this)
   }
@@ -595,7 +593,7 @@ export abstract class Model {
 
   /**
    * Persist the model: INSERT when it does not yet exist, otherwise UPDATE only the dirty columns
-   * by primary key. Maintains timestamps and resyncs the clean baseline (the Laravel `save`).
+   * by primary key. Maintains timestamps and resyncs the clean baseline.
    */
   async save(): Promise<this> {
     const klass = this.constructor as ModelStatic
@@ -650,7 +648,7 @@ export abstract class Model {
       .update({ ...dirty })
   }
 
-  /** Fill the model from `attributes` and persist it (the Laravel `update`). */
+  /** Fill the model from `attributes` and persist it. */
   async update(attributes: Row): Promise<this> {
     this.fill(attributes)
     return this.save()
@@ -658,7 +656,7 @@ export abstract class Model {
 
   /**
    * Delete the model: a soft delete (UPDATE `deleted_at`) when `softDeletes` is on, otherwise a
-   * hard DELETE by primary key (the Laravel `delete`).
+   * hard DELETE by primary key.
    */
   async delete(): Promise<boolean> {
     const klass = this.constructor as ModelStatic
@@ -689,7 +687,7 @@ export abstract class Model {
     return result
   }
 
-  /** Force a hard DELETE even when soft deletes are enabled (the Laravel `forceDelete`). */
+  /** Force a hard DELETE even when soft deletes are enabled. */
   async forceDelete(): Promise<boolean> {
     const klass = this.constructor as ModelStatic
     const connection = requireConnection(klass)
@@ -704,7 +702,7 @@ export abstract class Model {
 
   // --- Soft deletes --------------------------------------------------------
 
-  /** Whether this model has been soft-deleted (the Laravel `trashed`). */
+  /** Whether this model has been soft-deleted. */
   trashed(): boolean {
     const klass = this.constructor as ModelStatic
     if (!klass.softDeletes) return false
@@ -712,7 +710,7 @@ export abstract class Model {
     return value !== null && value !== undefined
   }
 
-  /** Restore a soft-deleted model by clearing `deleted_at` (the Laravel `restore`). */
+  /** Restore a soft-deleted model by clearing `deleted_at`. */
   async restore(): Promise<this> {
     const klass = this.constructor as ModelStatic
     if (!klass.softDeletes) return this
@@ -730,7 +728,7 @@ export abstract class Model {
 
   // --- Reloading -----------------------------------------------------------
 
-  /** A fresh copy of this model reloaded from the database (the Laravel `fresh`). */
+  /** A fresh copy of this model reloaded from the database. */
   async fresh(): Promise<this | null> {
     const klass = this.constructor as ModelStatic
     if (!this.$exists) return null
@@ -739,7 +737,7 @@ export abstract class Model {
     return fresh as this | null
   }
 
-  /** Reload this model's attributes in place from the database (the Laravel `refresh`). */
+  /** Reload this model's attributes in place from the database. */
   async refresh(): Promise<this> {
     const fresh = await this.fresh()
     if (fresh === null) return this
@@ -750,7 +748,7 @@ export abstract class Model {
 
   /**
    * A new, unsaved copy of this model — every attribute except the primary key, the timestamps, and
-   * anything in `except` (the Laravel `replicate`). The clone does not exist yet, so a `save()`
+   * anything in `except`. The clone does not exist yet, so a `save()`
    * inserts a fresh row.
    */
   replicate(except: string[] = []): this {
@@ -771,7 +769,7 @@ export abstract class Model {
   }
 
   /**
-   * Bump only `updated_at` and persist it (the Laravel `touch`). A no-op returning `false` when
+   * Bump only `updated_at` and persist it. A no-op returning `false` when
    * timestamps are disabled or the model does not yet exist.
    */
   async touch(): Promise<boolean> {
@@ -801,7 +799,7 @@ export abstract class Model {
     return new BelongsTo(this, related, foreignKey, ownerKey)
   }
 
-  /** Many-to-many through a pivot table (the Laravel `belongsToMany`). */
+  /** Many-to-many through a pivot table. */
   belongsToMany(
     related: ModelStatic,
     pivotTable: string,
@@ -821,12 +819,12 @@ export abstract class Model {
     )
   }
 
-  /** Polymorphic one-to-many: children carry `${name}_id` + `${name}_type` (the Laravel `morphMany`). */
+  /** Polymorphic one-to-many: children carry `${name}_id` + `${name}_type`. */
   morphMany(related: ModelStatic, name: string, localKey = 'id'): MorphMany {
     return new MorphMany(this, related, `${name}_type`, `${name}_id`, this.morphClass(), localKey)
   }
 
-  /** Polymorphic one-to-one (the Laravel `morphOne`). */
+  /** Polymorphic one-to-one. */
   morphOne(related: ModelStatic, name: string, localKey = 'id'): MorphOne {
     return new MorphOne(this, related, `${name}_type`, `${name}_id`, this.morphClass(), localKey)
   }
@@ -836,7 +834,7 @@ export abstract class Model {
     return new MorphTo(this, `${name}_type`, `${name}_id`, morphMap, ownerKey)
   }
 
-  /** Many related reached through an intermediate model (the Laravel `hasManyThrough`). */
+  /** Many related reached through an intermediate model. */
   hasManyThrough(
     related: ModelStatic,
     through: ModelStatic,
@@ -848,7 +846,7 @@ export abstract class Model {
     return new HasManyThrough(this, related, through, firstKey, secondKey, localKey, secondLocalKey)
   }
 
-  /** One related reached through an intermediate model (the Laravel `hasOneThrough`). */
+  /** One related reached through an intermediate model. */
   hasOneThrough(
     related: ModelStatic,
     through: ModelStatic,
@@ -861,7 +859,7 @@ export abstract class Model {
   }
 
   /**
-   * Polymorphic many-to-many where the parent is the morphable side (the Laravel `morphToMany`).
+   * Polymorphic many-to-many where the parent is the morphable side.
    * `name` is the morph name (e.g. `taggable`): the pivot defaults to `${name}s`, with the parent on
    * `${name}_id`/`${name}_type` and the related on `relatedPivotKey` (e.g. `tag_id`).
    */
@@ -887,7 +885,7 @@ export abstract class Model {
   }
 
   /**
-   * The inverse polymorphic many-to-many (the Laravel `morphedByMany`): the parent is reached *by*
+   * The inverse polymorphic many-to-many: the parent is reached *by*
    * the morphable side. `relatedPivotKey` is the parent's pivot column (e.g. `tag_id`); the related
    * (morphable) side uses `${name}_id`/`${name}_type`, scoped to `related`'s morph class.
    */
@@ -925,7 +923,7 @@ export abstract class Model {
   }
 
   /**
-   * The relation *instance* for `name` (the Laravel `$model->relation()`), for mutation:
+   * The relation *instance* for `name`, for mutation:
    * `await user.relation('roles')` then `.attach(id)`, or `comment.relation('post').associate(post)`.
    * Cast to the concrete relation for its mutation API (e.g. `as BelongsToMany`).
    */
@@ -952,7 +950,7 @@ export abstract class Model {
     return this
   }
 
-  /** Remove a loaded relation (the Laravel `unsetRelation`). */
+  /** Remove a loaded relation. */
   unsetRelation(name: string): this {
     this.$relations.delete(name)
     return this
@@ -966,7 +964,7 @@ export abstract class Model {
 
   /**
    * Cast-applied attributes, honouring `hidden`/`visible` and `appends`, plus any *loaded*
-   * relations (the Laravel `attributesToArray` + relations). With no casts/hidden/visible/appends
+   * relations. With no casts/hidden/visible/appends
    * this returns the raw attribute bag, matching the relationship prototype.
    */
   toJSON(): Row {
@@ -990,12 +988,12 @@ export abstract class Model {
     return out
   }
 
-  /** Alias for {@link toJSON} (the Laravel `toArray`). */
+  /** Alias for {@link toJSON}. */
   toObject(): Row {
     return this.toJSON()
   }
 
-  /** Whether a key survives the `hidden`/`visible` filters (visible wins, the Laravel rule). */
+  /** Whether a key survives the `hidden`/`visible` filters. */
   private isVisible(key: string, klass: ModelStatic): boolean {
     if (klass.visible.length > 0) return klass.visible.includes(key)
     if (klass.hidden.length > 0) return !klass.hidden.includes(key)

@@ -1,5 +1,5 @@
 /**
- * `MemoryDisk` — the in-memory `Illuminate\Filesystem` driver equivalent, plus the `./disk` public
+ * `MemoryDisk` — the in-memory driver equivalent, plus the `./disk` public
  * entry point that re-exports the shared {@link Disk} contract and path primitives. Files live in a
  * `Map` keyed by normalized relative path; directories, modification times, and visibility flags
  * are tracked in sibling maps so empty directories, `lastModified`, and `getVisibility` work
@@ -43,7 +43,7 @@ export interface MemoryDiskOptions {
 }
 
 /**
- * `MemoryDisk` — the in-memory `Illuminate\Filesystem` driver equivalent. Files live in a `Map`
+ * `MemoryDisk` — the in-memory driver equivalent. Files live in a `Map`
  * keyed by normalized relative path; directories live in a separate `Set` so empty directories
  * (and the implicit parents of every file) are tracked explicitly. Purely in-process and
  * non-persistent, it is the deterministic workhorse for tests and ephemeral use.

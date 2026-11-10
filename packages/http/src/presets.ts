@@ -1,6 +1,6 @@
 /**
  * Ready-made middleware every production app reaches for — security response headers, CORS, and a
- * rate-limit throttle — the equivalents of Laravel's `\Illuminate\Http\Middleware\*` and the `throttle`
+ * rate-limit throttle — the conventional middleware and the `throttle`
  * alias. They are framework primitives so a scaffolded app does not hand-roll them; each is a plain
  * {@link Middleware} you add to a kernel or route stack.
  */
@@ -142,7 +142,7 @@ export interface ThrottleOptions {
 }
 
 /**
- * Rate-limit requests — the Laravel `throttle:max,minutes` middleware. Over the limit, responds
+ * Rate-limit requests — the `throttle:max,minutes` middleware. Over the limit, responds
  * `429 Too Many Requests` with a `Retry-After` header; otherwise records a hit and continues. Key by
  * ip+route by default; pass `key` to scope it (e.g. by login email).
  */

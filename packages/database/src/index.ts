@@ -1,7 +1,7 @@
 /**
  * @plinthjs/database — connections, a fluent query builder, the SQL grammar, and a driver seam.
  *
- * The query builder and grammar are built from scratch (Laravel's own architecture), executing
+ * The query builder and grammar are built from scratch, executing
  * through a `Driver`. The first driver is Node's built-in `node:sqlite` — zero native deps. See
  * the amendment in ADR-0002 for why this supersedes wrapping TypeORM.
  */

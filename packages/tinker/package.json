@@ -1,10 +1,9 @@
 {
   "name": "@plinthjs/tinker",
   "version": "0.1.0",
-  "description": "Plinth REPL (the Laravel Tinker equivalent).",
+  "description": "Plinth REPL.",
   "keywords": [
     "plinth",
-    "laravel",
     "framework",
     "typescript",
     "tinker"

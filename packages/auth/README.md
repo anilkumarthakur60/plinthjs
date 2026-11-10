@@ -1,10 +1,10 @@
 # @plinthjs/auth
 
-Plinth's authentication layer, the `Illuminate\Auth` equivalent. The `Authenticatable` /
+Plinth's authentication layer. The `Authenticatable` /
 `UserProvider` / `Guard` contracts, an in-memory `ArrayUserProvider` over `GenericUser`s (passwords
 verified through `@plinthjs/encryption`), a stateful `SessionGuard` (with `attemptWhen`, HTTP Basic,
 remember-me and the logout variants), a stateless `TokenGuard`, an `AuthManager` for named guards,
-password resets, signed email verification, the Laravel auth event classes, and HTTP middleware.
+password resets, signed email verification, the auth event classes, and HTTP middleware.
 
 ## Install
 
@@ -110,6 +110,6 @@ status === PasswordStatus.PasswordReset
 implementing `MustVerifyEmail`; `verify(user, payload)` checks it and marks the email verified.
 
 Guards, the broker and the verifier dispatch `Attempting`, `Login`, `Failed`, `Logout`,
-`PasswordReset`, `Verified` and the other Laravel event classes through any object with a
+`PasswordReset`, `Verified` and the other standard event classes through any object with a
 `dispatch(event)` method (the `AuthEvents` seam), passed as the `events` option, or as the third
 argument of the `PasswordBroker` constructor.

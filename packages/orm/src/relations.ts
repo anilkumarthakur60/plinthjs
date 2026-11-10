@@ -106,13 +106,13 @@ abstract class HasOneOrMany extends Relation {
     return child
   }
 
-  /** Persist many children against this parent (the Laravel `saveMany`). */
+  /** Persist many children against this parent. */
   async saveMany<C extends Model>(children: C[]): Promise<C[]> {
     for (const child of children) await this.save(child)
     return children
   }
 
-  /** Create, fill, and persist a new related model against this parent (the Laravel `create`). */
+  /** Create, fill, and persist a new related model against this parent. */
   async create(attributes: Row): Promise<Model> {
     const child = new this.related()
     child.fill(attributes)
@@ -121,7 +121,7 @@ abstract class HasOneOrMany extends Relation {
     return child
   }
 
-  /** Create and persist many related models against this parent (the Laravel `createMany`). */
+  /** Create and persist many related models against this parent. */
   async createMany(records: Row[]): Promise<Model[]> {
     const created: Model[] = []
     for (const record of records) created.push(await this.create(record))
@@ -208,14 +208,14 @@ export class BelongsTo extends Relation {
     return this.toQuery().first()
   }
 
-  /** Point the child at `owner`: copy its owner key into the foreign key (the Laravel `associate`). */
+  /** Point the child at `owner`: copy its owner key into the foreign key. */
   associate(owner: Model): Model {
     this.parent.setAttribute(this.foreignKey, owner.getAttribute(this.ownerKey))
     if (this.name !== undefined) this.parent.setRelation(this.name, owner)
     return this.parent
   }
 
-  /** Clear the association: null the foreign key on the child (the Laravel `dissociate`). */
+  /** Clear the association: null the foreign key on the child. */
   dissociate(): Model {
     this.parent.setAttribute(this.foreignKey, null)
     if (this.name !== undefined) this.parent.setRelation(this.name, null)
@@ -339,7 +339,7 @@ export class BelongsToMany extends Relation {
 
   /**
    * Make the pivot match exactly `ids` (detaching everything else unless `detaching` is `false`).
-   * Accepts an id/model array, or a `Map<id, pivotRow>` for per-id pivot data (the Laravel `sync`).
+   * Accepts an id/model array, or a `Map<id, pivotRow>` for per-id pivot data.
    */
   async sync(ids: unknown, detaching = true): Promise<SyncResult> {
     const desired = this.toSyncMap(ids)
@@ -351,7 +351,7 @@ export class BelongsToMany extends Relation {
     return { attached: toAttach, detached: toDetach, updated: [] }
   }
 
-  /** Attach the ids that are absent and detach the ids that are present (the Laravel `toggle`). */
+  /** Attach the ids that are absent and detach the ids that are present. */
   async toggle(ids: unknown): Promise<ToggleResult> {
     const list = this.toIdList(ids)
     const current = await this.currentIds()
@@ -400,7 +400,7 @@ export class BelongsToMany extends Relation {
 }
 
 /**
- * Polymorphic many-to-many (the Laravel `morphToMany` / `morphedByMany`). A `belongsToMany` whose
+ * Polymorphic many-to-many. A `belongsToMany` whose
  * pivot also carries a `*_type` discriminator, so one pivot table can relate many model types (e.g.
  * `taggables` linking posts *and* videos to tags). The morph type is added to every pivot read,
  * delete, and insert, so `attach`/`detach`/`sync`/`toggle` all stay scoped to this type.
@@ -495,7 +495,7 @@ export class MorphOne extends MorphOneOrMany {
 }
 
 /**
- * Polymorphic child → parent (the Laravel `morphTo`). The child carries `${name}_id` + `${name}_type`;
+ * Polymorphic child → parent. The child carries `${name}_id` + `${name}_type`;
  * a morph map resolves the type string to a model class (explicit — JS has no class-name reflection).
  * Eager loading issues one query per distinct type, so it stays N+1-safe.
  */
@@ -568,7 +568,7 @@ export class MorphTo extends Relation {
 }
 
 /**
- * Shared base for `hasManyThrough`/`hasOneThrough` (the Laravel "has-many-through" family). The
+ * Shared base for `hasManyThrough`/`hasOneThrough`. The
  * parent reaches the related models through an intermediate: parent `localKey` → through `firstKey`,
  * through `secondLocalKey` → related `secondKey`. Over the no-join {@link DataSource} seam this is two
  * queries (through, then related), so `related()` is unsupported — use `with`/`load` or
@@ -644,7 +644,7 @@ abstract class HasManyOrOneThrough extends Relation {
   protected abstract shape(models: Model[]): Model | Model[] | null
 }
 
-/** Parent has many related, reached through an intermediate model (the Laravel `hasManyThrough`). */
+/** Parent has many related, reached through an intermediate model. */
 export class HasManyThrough extends HasManyOrOneThrough {
   override async getResults(): Promise<Model[]> {
     return this.fetch()
@@ -655,7 +655,7 @@ export class HasManyThrough extends HasManyOrOneThrough {
   }
 }
 
-/** Parent has one related, reached through an intermediate model (the Laravel `hasOneThrough`). */
+/** Parent has one related, reached through an intermediate model. */
 export class HasOneThrough extends HasManyOrOneThrough {
   override async getResults(): Promise<Model | null> {
     const models = await this.fetch()

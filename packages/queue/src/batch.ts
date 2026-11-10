@@ -1,5 +1,5 @@
 /**
- * Batches — the `Illuminate\Bus\Batch` / `PendingBatch` / `BatchRepository` equivalents. A
+ * Batches, with `PendingBatch` / `BatchRepository` equivalents. A
  * {@link Batch} groups jobs, runs them while tracking live counters, supports
  * {@link Batch.cancel}/{@link Batch.cancelled} (a failure also cancels unless
  * {@link Batch.allowFailures} was chained), reports {@link Batch.progress}, accepts more work via
@@ -23,7 +23,7 @@ export type BatchFinallyCallback = (batch: Batch) => void | Promise<void>
 
 /**
  * Where batches are persisted so they outlive a single dispatcher — the
- * `Illuminate\Bus\BatchRepository` equivalent, kept to the surface Plinth needs. Inject one (shared)
+ *, kept to the surface Plinth needs. Inject one (shared)
  * instance into every `Dispatcher` that should see the same batches; {@link ArrayBatchRepository} is
  * the in-memory default.
  */
@@ -68,14 +68,13 @@ export class ArrayBatchRepository implements BatchRepository {
 let batchSequence = 0
 
 /**
- * `Batch` — the `Illuminate\Bus\Batch`/`PendingBatch` equivalent. Holds a group of jobs and, once
+ * `Batch`, with a `PendingBatch` equivalent. Holds a group of jobs and, once
  * {@link Batch.dispatch}ed, runs them while tracking {@link Batch.totalJobs}, {@link Batch.pendingJobs},
  * {@link Batch.processedJobs} and {@link Batch.failedJobs}. Register completion handlers fluently with
  * {@link Batch.onSuccess}, {@link Batch.onFailure} and {@link Batch.onFinally} before dispatching.
- * (Named `onSuccess`/`onFailure`/`onFinally` rather than Laravel's `then`/`catch`/`finally` so the
- * batch is not a thenable, which would otherwise hang any `await batch.dispatch()`.)
  *
- * Semantics mirror Laravel's: every job is attempted (the batch does not stop on the first failure —
+ *
+ * Semantics follow convention: every job is attempted (the batch does not stop on the first failure —
  * jobs opt out of a cancelled batch with the `skipIfBatchCancelled` middleware), a failure cancels
  * the batch unless {@link Batch.allowFailures} was chained, `onSuccess` runs only when no job failed,
  * `onFailure` runs once with the first failure's error, and `onFinally` always runs after the batch
@@ -137,8 +136,7 @@ export class Batch {
   /**
    * Mark the batch as cancelled — the `Batch::cancel()` equivalent. Cancelling does not abort jobs
    * already running and does not by itself skip the rest: jobs opt in by carrying the
-   * `skipIfBatchCancelled` middleware (or by checking `job.batch()?.cancelled()` themselves),
-   * matching Laravel.
+   * `skipIfBatchCancelled` middleware (or by checking `job.batch()?.cancelled()` themselves).
    */
   cancel(): void {
     this.cancelledFlag = true
@@ -147,7 +145,7 @@ export class Batch {
   /**
    * Whether the batch has been cancelled — the `Batch::cancelled()` equivalent. True after an
    * explicit {@link Batch.cancel}, or once any job has failed when the batch does not
-   * {@link Batch.allowFailures} (Laravel cancels such batches on first failure).
+   * {@link Batch.allowFailures}.
    */
   cancelled(): boolean {
     return this.cancelledFlag || (!this.allowsFailuresFlag && this.failedJobs > 0)
@@ -155,7 +153,7 @@ export class Batch {
 
   /**
    * Percentage of jobs that have finished (success or failure), `0`–`100` — the `progress()`
-   * equivalent. An empty batch reports `0`, matching Laravel's guard against dividing by zero.
+   * equivalent. An empty batch reports `0`, matching the usual guard against dividing by zero.
    */
   progress(): number {
     if (this.totalJobs === 0) return 0
@@ -224,7 +222,7 @@ export class Batch {
    * Run every job in the batch, updating the counters and firing the registered callbacks — the
    * `PendingBatch::dispatch()` equivalent. Resolves with this {@link Batch} so callers can read the
    * final counters. Jobs run in order, each through its own {@link Job.middleware} pipeline; a
-   * failure does not stop later jobs, matching Laravel — pair jobs with `skipIfBatchCancelled` to
+   * failure does not stop later jobs, matching the usual behaviour. Pair jobs with `skipIfBatchCancelled` to
    * skip the remainder of a cancelled batch. Jobs {@link Batch.add}ed mid-dispatch are picked up by
    * the same drain. A middleware `release()` cannot defer inside an inline batch and counts the job
    * as completed, like the sync driver.

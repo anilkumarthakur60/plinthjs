@@ -1,6 +1,6 @@
 /**
- * Prompts — the Laravel **Prompts** (`laravel/prompts`) equivalent: a suite of standalone functions
- * for beautiful, validated terminal prompts. Laravel Prompts ships full TTY cursor navigation (arrow
+ * Prompts: a suite of standalone functions
+ * for beautiful, validated terminal prompts. Familiar prompt libraries ships full TTY cursor navigation (arrow
  * keys, live filtering, spinners); a deterministic, dependency-free harness can't drive raw mode, so
  * this is a **line-based** port — the user (or a scripted {@link InputSource}) *types* the value or
  * the option number/value and presses enter. That line-based path is the tested, supported contract;
@@ -9,28 +9,28 @@
  * Every function reuses the package's {@link Input}/{@link Output} seams: production reads stdin and
  * writes stdout, while tests inject a scripted {@link Input} (a queue of answer lines) and a
  * {@link BufferedOutput}, so each prompt is asserted deterministically with no real TTY. Functions
- * are free functions (matching `laravel/prompts`), each taking an options bag that carries the
- * Laravel-style options plus the injectable `input`/`output`.
+ * are free functions, each taking an options bag that carries the
+ * framework-style options plus the injectable `input`/`output`.
  */
 
 import { Input } from './input'
 import { Output } from './output'
 
 /**
- * A validator for a text-like prompt — the Laravel Prompts `validate` callback equivalent. Returns
+ * A validator for a text-like prompt. Returns
  * an error message string when `value` is invalid, or `undefined` when it passes.
  */
 export type PromptValidator = (value: string) => string | undefined
 
 /** Options common to the text-like prompts ({@link text}, {@link password}, {@link suggest}). */
 export interface TextPromptOptions {
-  /** The question shown to the user — the Laravel Prompts `label`. */
+  /** The question shown to the user — the Prompts `label`. */
   label: string
-  /** Greyed-out example text shown in the prompt hint (Laravel Prompts `placeholder`). */
+  /** Greyed-out example text shown in the prompt hint. */
   placeholder?: string
-  /** Value applied when the answer is blank — the Laravel Prompts `default`. */
+  /** Value applied when the answer is blank — the Prompts `default`. */
   default?: string
-  /** When true, a blank answer is rejected and re-prompted (Laravel Prompts `required`). */
+  /** When true, a blank answer is rejected and re-prompted. */
   required?: boolean
   /** Returns an error message to reject + re-prompt the value, or `undefined` to accept it. */
   validate?: PromptValidator
@@ -41,13 +41,13 @@ export interface TextPromptOptions {
 }
 
 /**
- * Options for {@link textarea} — the Laravel Prompts `textarea()` bag, minus the label (which Plinth
+ * Options for {@link textarea} — the Prompts `textarea()` bag, minus the label (which Plinth
  * passes positionally). `default`, `required`, and `validate` apply to the *joined* multi-line value.
  */
 export interface TextareaPromptOptions {
-  /** Value applied when the typed block is blank — the Laravel Prompts `default`. */
+  /** Value applied when the typed block is blank — the Prompts `default`. */
   default?: string
-  /** When true, a blank block is rejected and re-prompted (Laravel Prompts `required`). */
+  /** When true, a blank block is rejected and re-prompted. */
   required?: boolean
   /** Returns an error message to reject + re-prompt the joined value, or `undefined` to accept it. */
   validate?: PromptValidator
@@ -65,15 +65,15 @@ export interface PausePromptOptions {
   output?: Output
 }
 
-/** Options for {@link confirm} — the Laravel Prompts `confirm()` bag. */
+/** Options for {@link confirm} — the Prompts `confirm()` bag. */
 export interface ConfirmPromptOptions {
   /** The yes/no question shown to the user. */
   label: string
-  /** The value returned for a blank/unrecognised answer (Laravel Prompts `default`, default false). */
+  /** The value returned for a blank/unrecognised answer. */
   default?: boolean
-  /** The label for the truthy choice in the hint (Laravel Prompts `yes`, default `'Yes'`). */
+  /** The label for the truthy choice in the hint. */
   yes?: string
-  /** The label for the falsy choice in the hint (Laravel Prompts `no`, default `'No'`). */
+  /** The label for the falsy choice in the hint. */
   no?: string
   /** The input seam answers are read through. */
   input?: Input
@@ -83,17 +83,17 @@ export interface ConfirmPromptOptions {
 
 /**
  * The option set for {@link select}/{@link multiselect}: either a list of values (each its own
- * label) or a `value → label` map. The Laravel Prompts `options` parameter equivalent.
+ * label) or a `value → label` map.
  */
 export type PromptOptions = readonly string[] | Record<string, string>
 
-/** Options for {@link select} — the Laravel Prompts `select()` bag. */
+/** Options for {@link select} — the Prompts `select()` bag. */
 export interface SelectPromptOptions {
   /** The question shown above the option list. */
   label: string
   /** The options to choose from, as a value list or a `value → label` map. */
   options: PromptOptions
-  /** The value pre-selected when the answer is blank (Laravel Prompts `default`). */
+  /** The value pre-selected when the answer is blank. */
   default?: string
   /** The input seam answers are read through. */
   input?: Input
@@ -101,15 +101,15 @@ export interface SelectPromptOptions {
   output?: Output
 }
 
-/** Options for {@link multiselect} — the Laravel Prompts `multiselect()` bag. */
+/** Options for {@link multiselect} — the Prompts `multiselect()` bag. */
 export interface MultiselectPromptOptions {
   /** The question shown above the option list. */
   label: string
   /** The options to choose from, as a value list or a `value → label` map. */
   options: PromptOptions
-  /** The values pre-selected when the answer is blank (Laravel Prompts `default`). */
+  /** The values pre-selected when the answer is blank. */
   default?: readonly string[]
-  /** When true, an empty selection is rejected and re-prompted (Laravel Prompts `required`). */
+  /** When true, an empty selection is rejected and re-prompted. */
   required?: boolean
   /** The input seam answers are read through. */
   input?: Input
@@ -117,11 +117,11 @@ export interface MultiselectPromptOptions {
   output?: Output
 }
 
-/** Options for {@link search} — the Laravel Prompts `search()` bag. */
+/** Options for {@link search} — the Prompts `search()` bag. */
 export interface SearchPromptOptions {
   /** The question shown to the user. */
   label: string
-  /** Produces the matching option labels for a typed `query` (Laravel Prompts `options` callback). */
+  /** Produces the matching option labels for a typed `query`. */
   options: (query: string) => readonly string[]
   /** The input seam answers are read through. */
   input?: Input
@@ -129,11 +129,11 @@ export interface SearchPromptOptions {
   output?: Output
 }
 
-/** Options for {@link progress} — the Laravel Prompts `progress()` bag. */
+/** Options for {@link progress} — the Prompts `progress()` bag. */
 export interface ProgressPromptOptions<TItem, TResult> {
   /** The label shown alongside the progress track. */
   label: string
-  /** The items iterated, one progress step each (Laravel Prompts `steps`). */
+  /** The items iterated, one progress step each. */
   steps: readonly TItem[]
   /** Invoked for each step; its results are collected and returned in order. */
   callback?: (item: TItem) => TResult
@@ -141,7 +141,7 @@ export interface ProgressPromptOptions<TItem, TResult> {
   output?: Output
 }
 
-/** The severity of a {@link note} block — the Laravel Prompts note `type` equivalent. */
+/** The severity of a {@link note} block. */
 export type NoteType = 'info' | 'warning' | 'error' | 'alert' | 'intro' | 'outro'
 
 /** A source of input default to use when an options bag omits `input` — always exhausted (EOF). */
@@ -187,8 +187,7 @@ const applyDefault = (
  * The shared read-validate-default loop behind the text-like prompts. Reads a line, applies the
  * `default` on blank, enforces `required`, then runs `validate`. On a rejected value it re-prompts
  * while the input still yields lines; once the source is exhausted it throws, so a misconfigured
- * scripted input fails loudly rather than looping forever (the Laravel Prompts non-interactive
- * fallback equivalent). The accepted, defaulted value is returned.
+ * scripted input fails loudly rather than looping forever. The accepted, defaulted value is returned.
  *
  * @throws Error when the input is exhausted before a valid value is read.
  */
@@ -267,7 +266,7 @@ const resolveToken = (token: string, entries: readonly [string, string][]): stri
 }
 
 /**
- * Prompt for free-text input — the Laravel Prompts `text()` equivalent. Writes the `label`
+ * Prompt for free-text input. Writes the `label`
  * (with a `placeholder`/`default` hint when given), reads one line, applies `default` on blank,
  * enforces `required`, and runs `validate`; a rejected value re-prompts while input remains and
  * otherwise throws. Returns the accepted value.
@@ -284,7 +283,7 @@ export function text(options: TextPromptOptions): string {
 }
 
 /**
- * Prompt for a hidden value — the Laravel Prompts `password()` equivalent. Shares {@link text}'s
+ * Prompt for a hidden value. Shares {@link text}'s
  * read/validate path through the same {@link Input} seam; without a real TTY the typed characters
  * cannot actually be masked on screen, so this differs only in name + the omitted placeholder/default
  * (a password has none). Returns the accepted value.
@@ -301,7 +300,7 @@ export function password(options: Omit<TextPromptOptions, 'default' | 'placehold
 }
 
 /**
- * Prompt for multi-line input — the Laravel Prompts `textarea()` equivalent. Laravel Prompts ends a
+ * Prompt for multi-line input. Familiar prompt libraries ends a
  * textarea with a raw-mode key chord; this line-based port instead reads answer lines until a line
  * containing only `.` (the sentinel, which is discarded) or until the input is exhausted — the
  * Ctrl-D / EOF convention, consistent with how {@link text} reads through the {@link Input} seam.
@@ -366,7 +365,7 @@ export function textarea(label: string, options: TextareaPromptOptions = {}): st
 }
 
 /**
- * Display `message` and wait for the user to press enter — the Laravel Prompts `pause()` equivalent.
+ * Display `message` and wait for the user to press enter.
  * Reads (and discards) one line through the {@link Input} seam. Returns `true` once a line was read
  * (the user continued), or `false` when the input was already exhausted — so a scripted run that
  * never answers is observable rather than silently "continuing".
@@ -380,7 +379,7 @@ export function pause(
 }
 
 /**
- * Ask a yes/no question — the Laravel Prompts `confirm()` equivalent. Accepts `y`/`yes`/`1`/`true`
+ * Ask a yes/no question. Accepts `y`/`yes`/`1`/`true`
  * (case-insensitively) as true and `n`/`no`/`0`/`false` as false; a blank or unrecognised answer
  * (or exhausted input) yields `default`. Returns the boolean choice.
  */
@@ -406,7 +405,7 @@ export function confirm(options: ConfirmPromptOptions): boolean {
 }
 
 /**
- * Choose one option — the Laravel Prompts `select()` equivalent. Renders the numbered option list,
+ * Choose one option. Renders the numbered option list,
  * then reads a line that may be the option's zero-based index or its value; a blank answer uses
  * `default` when given, otherwise the first option. Returns the chosen option's value.
  *
@@ -431,7 +430,7 @@ export function select(options: SelectPromptOptions): string {
 }
 
 /**
- * Choose any number of options — the Laravel Prompts `multiselect()` equivalent. Renders the
+ * Choose any number of options. Renders the
  * numbered option list, then reads one line of comma/space-separated tokens, each a zero-based index
  * or an option value; unknown tokens are ignored. A blank answer uses `default` (or `[]`). When
  * `required` is set an empty result re-prompts while input remains, else throws. Returns the chosen
@@ -479,7 +478,7 @@ export function multiselect(options: MultiselectPromptOptions): string[] {
 }
 
 /**
- * Free-text input offering non-binding suggestions — the Laravel Prompts `suggest()` equivalent.
+ * Free-text input offering non-binding suggestions.
  * The `options` are shown after the label as hints; any answer is accepted (no enforcement), while
  * `default`, `required`, and `validate` behave as in {@link text}. Returns the accepted value.
  */
@@ -500,7 +499,7 @@ export function suggest(options: TextPromptOptions & { options: PromptOptions })
 }
 
 /**
- * Search then pick from filtered results — the Laravel Prompts `search()` equivalent. Reads a query
+ * Search then pick from filtered results. Reads a query
  * line, passes it to the `options` callback, renders the numbered matches, then reads a second line
  * to pick one (by index or value). Returns the chosen value, or `''` when no matches were produced.
  *
@@ -530,12 +529,12 @@ export function search(options: SearchPromptOptions): string {
   if (pick === undefined) {
     throw new Error(`search("${options.label}") found matches but the selection was exhausted.`)
   }
-  // A non-empty but unrecognised pick falls back to the first match (Laravel highlights it).
+  // A non-empty but unrecognised pick falls back to the first match.
   return entries[0]![0]
 }
 
 /**
- * Run `callback` while showing a spinner message — the Laravel Prompts `spin()` equivalent. Without
+ * Run `callback` while showing a spinner message. Without
  * a real TTY there is no animation: this emits a start line, awaits the (sync or async) `callback`,
  * emits a completion line, and returns the callback's result. `message` defaults to a generic label.
  */
@@ -573,7 +572,7 @@ const spinThrough = async <TResult>(
 }
 
 /**
- * Iterate `steps`, emitting a progress line per step — the Laravel Prompts `progress()` equivalent.
+ * Iterate `steps`, emitting a progress line per step.
  * Reuses the package {@link ProgressBar} (via {@link Output.withProgressBar}) for a deterministic,
  * line-based track. Runs the optional `callback` for each step and returns the collected results in
  * order (an empty array when no `callback` is given).
@@ -593,7 +592,7 @@ export function progress<TItem, TResult>(
 }
 
 /**
- * Write a styled, optionally typed note block — the Laravel Prompts `note()` equivalent. Routes the
+ * Write a styled, optionally typed note block. Routes the
  * message through the matching {@link Output} channel for its `type` (info/warning/error map to the
  * info/warn/error styles; alert/intro/outro render as emphasised plain lines). With no `type` it is
  * a plain line.
@@ -643,32 +642,32 @@ const noteThrough = (output: Output, message: string, type: NoteType | undefined
   }
 }
 
-/** Write an informational note — the Laravel Prompts `info()` equivalent. */
+/** Write an informational note. */
 export function info(message: string, output?: Output): void {
   noteThrough(outputOf(output), message, 'info')
 }
 
-/** Write a warning note — the Laravel Prompts `warning()` equivalent. */
+/** Write a warning note. */
 export function warning(message: string, output?: Output): void {
   noteThrough(outputOf(output), message, 'warning')
 }
 
-/** Write an error note — the Laravel Prompts `error()` equivalent. */
+/** Write an error note. */
 export function error(message: string, output?: Output): void {
   noteThrough(outputOf(output), message, 'error')
 }
 
-/** Write a prominent alert note — the Laravel Prompts `alert()` equivalent. */
+/** Write a prominent alert note. */
 export function alert(message: string, output?: Output): void {
   noteThrough(outputOf(output), message, 'alert')
 }
 
-/** Write an intro banner — the Laravel Prompts `intro()` equivalent. */
+/** Write an intro banner. */
 export function intro(message: string, output?: Output): void {
   noteThrough(outputOf(output), message, 'intro')
 }
 
-/** Write an outro banner — the Laravel Prompts `outro()` equivalent. */
+/** Write an outro banner. */
 export function outro(message: string, output?: Output): void {
   noteThrough(outputOf(output), message, 'outro')
 }

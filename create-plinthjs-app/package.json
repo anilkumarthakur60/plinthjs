@@ -1,10 +1,9 @@
 {
   "name": "create-plinthjs-app",
   "version": "0.1.0",
-  "description": "Scaffold a new Plinth application (the `laravel new` equivalent).",
+  "description": "Scaffold a new Plinth application (an interactive scaffolder).",
   "keywords": [
     "plinth",
-    "laravel",
     "framework",
     "typescript",
     "scaffold",

@@ -1,5 +1,5 @@
 /**
- * @plinthjs/octane — a persistent, high-throughput application server: the Laravel Octane equivalent
+ * @plinthjs/octane — a persistent, high-throughput application server: the Octane equivalent
  * for Plinth, built only on Node built-ins (`node:http`, `node:cluster`) and the `@plinthjs/support` +
  * `@plinthjs/core` + `@plinthjs/http` packages.
  *
@@ -31,7 +31,7 @@ export {
 
 /**
  * Run `tasks` concurrently and resolve with their results in order — a dependency-free
- * `Promise.all` seam (the Laravel Octane `concurrently()` analog, minus the worker-pool transport).
+ * `Promise.all` seam.
  * Each task is a thunk so callers can defer side effects until this kicks them all off at once.
  */
 export function concurrently<T>(tasks: readonly (() => Promise<T>)[]): Promise<T[]> {

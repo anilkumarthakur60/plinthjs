@@ -1,5 +1,5 @@
 /**
- * `SchemaInspector` — reads a live schema back (the `Illuminate\Database\Schema\Builder`
+ * `SchemaInspector` — reads a live schema back (the usual
  * introspection surface: `hasTable`, `hasColumn`, `hasColumns`, `hasIndex`, `getTables`,
  * `getColumns`, `getIndexes`, `getForeignKeys`, `getViews`). One normalised result shape per
  * concept, across MySQL/MariaDB, Postgres, SQLite and SQL Server — a caller never branches on
@@ -142,14 +142,13 @@ function sameColumns(a: readonly string[], b: readonly string[]): boolean {
 }
 
 // --- MySQL / MariaDB ---------------------------------------------------------------
-// `Illuminate\Database\Schema\Grammars\MySqlGrammar::compileTables/compileColumns/…`. MySQL has no
-// bind-parameter support in DDL/catalog queries in Laravel, but our `Driver` always takes bound
+// MySQL has no
+// bind-parameter support in DDL/catalog queries, but our `Driver` always takes bound
 // parameters, so the table name is passed as a `?` binding rather than interpolated — the query
 // text itself needs no `table` argument.
 
 /**
- * Render an optional schema filter as a SQL predicate against `column` (mirrors Laravel's
- * `compileSchemaWhereClause`): one schema compiles to `column = '...'`, several to
+ * Render an optional schema filter as a SQL predicate against `column`: one schema compiles to `column = '...'`, several to
  * `column in (...)`, and no schema falls back to whichever "current schema/database" predicate
  * `fallback` names — the dialect's original, unfiltered behaviour, kept byte-for-byte so a call
  * with no `schema` argument compiles the exact same SQL as before {@link SchemaInspector.getTables}/
@@ -194,7 +193,7 @@ function mysqlViewsQuery(schema?: SchemaFilter): string {
  * MySQL/MariaDB conflate "schema" and "database" into one thing, so this is what other dialects'
  * connection-config-driven `getCurrentSchemaListing()`/`getCurrentSchemaName()` would need — but
  * MySQL/MariaDB have only ever had a single active database per connection, never a search order
- * across several, so — matching Laravel's own un-overridden base `Builder` — those two stay `null`
+ * across several, so — matching the reference implementation's own un-overridden base `Builder` — those two stay `null`
  * here (see {@link SchemaInspector.getCurrentSchemaName}); this query is only for listing.
  */
 const mysqlSchemasQuery =
@@ -261,7 +260,6 @@ function processMySqlForeignKeys(rows: Row[]): ForeignKeyInfo[] {
 }
 
 // --- Postgres ----------------------------------------------------------------------
-// `Illuminate\Database\Schema\Grammars\PostgresGrammar::compileTables/compileColumns/…`.
 
 function postgresTablesQuery(schema?: SchemaFilter): string {
   const where = schemaWhereClause(schema, 'n.nspname', 'n.nspname = current_schema()')
@@ -359,7 +357,6 @@ function processPostgresForeignKeys(rows: Row[]): ForeignKeyInfo[] {
 }
 
 // --- SQL Server --------------------------------------------------------------------
-// `Illuminate\Database\Schema\Grammars\SqlServerGrammar::compileTables/compileColumns/…`.
 
 function sqlServerTablesQuery(schema?: SchemaFilter): string {
   const filter = schemaWhereClause(schema, 'schema_name(t.schema_id)', '')
@@ -565,10 +562,9 @@ const introspections: Record<string, DialectIntrospection> = {
 }
 
 // --- SQLite --------------------------------------------------------------------------
-// `Illuminate\Database\Schema\Grammars\SQLiteGrammar::compileTables/compileColumns/…`, but using
+// Uses
 // the classic scalar `PRAGMA table_info` / `index_list` / `index_info` / `foreign_key_list` forms
-// (rather than Laravel's newer `pragma_table_xinfo(...)`-as-table-valued-function queries, which
-// recent SQLite builds require and `node:sqlite` may not ship) — one round trip per table, plus
+// — one round trip per table, plus
 // one per index, since these classic PRAGMAs report an index's columns and a table's separately.
 
 /** Quote a name as a PRAGMA argument (SQLite accepts a quoted string in place of a bare name). */
@@ -624,9 +620,7 @@ async function sqliteViews(driver: Driver, schema?: SchemaFilter): Promise<ViewI
 
 /**
  * The attached databases on this SQLite connection — `main`, `temp`, and anything the caller has
- * `ATTACH`ed (the `getSchemas()` equivalent; SQLite has no `compileSchemas()` override to port
- * from here since Laravel's own targets the newer `pragma_database_list` table-valued form — see
- * the file-level comment on why this port uses the classic scalar `PRAGMA` instead).
+ * `ATTACH`ed.
  */
 async function sqliteSchemas(driver: Driver): Promise<SchemaInfo[]> {
   const rows = await driver.select('PRAGMA database_list', [])
@@ -688,7 +682,7 @@ async function sqliteIndexes(driver: Driver, table: string): Promise<IndexInfo[]
   }
 
   // A table-constraint composite primary key surfaces twice: once synthesized above from
-  // `table_info`, once as its `origin = 'pk'` auto-index. Laravel's `SQLiteProcessor` resolves the
+  // `table_info`, once as its `origin = 'pk'` auto-index. the conventional `SQLiteProcessor` resolves the
   // duplicate by dropping the synthesized `primary` row whenever more than one row claims to be
   // the primary key; ported as-is here.
   const primaryCount = indexes.filter((index) => index.primary).length
@@ -723,7 +717,7 @@ async function sqliteForeignKeys(driver: Driver, table: string): Promise<Foreign
 // --- The facade ------------------------------------------------------------------------
 
 /**
- * `SchemaInspector` — the `Illuminate\Database\Schema\Builder` introspection methods, bound to a
+ * `SchemaInspector` — the introspection methods, bound to a
  * {@link Driver} and dispatching on its {@link Driver.dialect}. Read-only: it never issues DDL.
  */
 export class SchemaInspector {
@@ -762,7 +756,7 @@ export class SchemaInspector {
    * The connection's default schema (the `Builder::getCurrentSchemaName` equivalent) — real on
    * Postgres (`current_schema()`, the first entry of {@link getCurrentSchemaListing}'s search
    * path) and SQL Server (whichever {@link getSchemas} row reports `default: true`); `null` on
-   * MySQL/MariaDB/SQLite, matching Laravel's own un-overridden base `Builder` (MySQL/MariaDB
+   * MySQL/MariaDB/SQLite, matching the reference implementation's own un-overridden base `Builder` (MySQL/MariaDB
    * conflate "schema" and "database" into the single active one already named by the connection,
    * with no separate concept to report here; SQLite has no server-wide catalog at all).
    */
@@ -782,9 +776,9 @@ export class SchemaInspector {
    * The connection's schema search order (the `Builder::getCurrentSchemaListing` equivalent) —
    * only Postgres has one (`search_path`); every other dialect resolves to at most a single
    * current schema/database (see {@link getCurrentSchemaName}), so this is `null` there, matching
-   * Laravel's own base `Builder` (only `PostgresBuilder` overrides it). `$user` in `search_path`
+   * the reference implementation's own base `Builder` (only `PostgresBuilder` overrides it). `$user` in `search_path`
    * is resolved with a second `current_user` query rather than left as the literal string, since
-   * this port has no connection config to read a configured username from the way Laravel's
+   * this port has no connection config to read a configured username from the way the reference framework's
    * `PostgresBuilder` does.
    */
   async getCurrentSchemaListing(): Promise<string[] | null> {
@@ -842,7 +836,7 @@ export class SchemaInspector {
   /**
    * Whether `table` has an index matching `index` — either its name, or (given an array) exactly
    * its columns in order — the `Builder::hasIndex` equivalent. `type` narrows the match to the
-   * primary key or a unique index; Laravel also matches an index-kind string (e.g. `'btree'`),
+   * primary key or a unique index; the reference framework also matches an index-kind string (e.g. `'btree'`),
    * which the normalised {@link IndexInfo} shape here does not carry.
    */
   async hasIndex(
@@ -894,7 +888,7 @@ export class SchemaInspector {
    * equivalent, `$fullDefinition = true` form — this port's {@link ColumnInfo.type} only ever
    * carries the full native type text, so there is no separate short "type name" to return).
    *
-   * @throws if `table` has no column named `column` (case-insensitive), matching Laravel.
+   * @throws if `table` has no column named `column` (case-insensitive).
    */
   async getColumnType(table: string, column: string): Promise<string> {
     const needle = column.toLowerCase()

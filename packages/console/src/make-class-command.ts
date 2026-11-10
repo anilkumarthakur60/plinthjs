@@ -1,5 +1,5 @@
 /**
- * `MakeClassCommand` — a concrete {@link GeneratorCommand}, the Laravel `make:class` equivalent.
+ * `MakeClassCommand` — a concrete {@link GeneratorCommand}, the `make:class` equivalent.
  * It exists to prove the generator base end to end: given a name it renders a minimal class stub and
  * writes a `.ts` file under `src/`. The class name is normalised to StudlyCase via `@plinthjs/support`'s
  * {@link Str}.
@@ -17,7 +17,7 @@ const CLASS_STUB = `export class {{ class }} {
 
 /**
  * `MakeClassCommand` — generates an empty class. The signature declares the required `name` argument
- * and a `--force` flag to allow overwriting, mirroring Laravel's generator commands.
+ * and a `--force` flag to allow overwriting, following the usual generator commands.
  */
 export class MakeClassCommand extends GeneratorCommand {
   static override signature = 'make:class {name} {--force}'

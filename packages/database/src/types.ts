@@ -45,7 +45,7 @@ export type WhereClause =
       value: string
       boolean: Bool
     }
-  // `whereLike` — a LIKE with an explicit case-sensitivity flag (Laravel 11's `whereLike`).
+  // `whereLike` — a LIKE with an explicit case-sensitivity flag.
   | {
       type: 'like'
       column: Column

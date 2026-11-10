@@ -1,7 +1,7 @@
 /**
- * `AbstractProvider` — the generic OAuth2 authorization-code client, the Laravel
- * `Laravel\Socialite\Two\AbstractProvider` equivalent. Configure it with a provider's endpoints and
- * credentials, then drive the standard flow: {@link AbstractProvider.redirect} builds the authorize
+ * `AbstractProvider` — the generic OAuth2 authorization-code client, the conventional
+ *. Configure it with a provider's endpoints and
+ * credentials, then drive the conventional flow: {@link AbstractProvider.redirect} builds the authorize
  * URL (with an anti-forgery `state` and optional PKCE challenge), and {@link AbstractProvider.user}
  * exchanges the returned `code` for an access token at the token endpoint, fetches the profile from
  * the user endpoint, and maps it to a {@link SocialiteUser}.
@@ -25,14 +25,14 @@ export type TokenRequestFormat = 'form' | 'json'
 
 /**
  * Configuration for an {@link AbstractProvider} — the credentials, endpoints, and scope settings that
- * Laravel reads from `config/services.php` plus the provider's hard-coded endpoint constants.
+ * Conventional implementations read from `config/services.php` plus the provider's hard-coded endpoint constants.
  */
 export interface ProviderConfig {
-  /** The OAuth client id. The Laravel `services.*.client_id`. */
+  /** The OAuth client id. */
   clientId: string
-  /** The OAuth client secret. The Laravel `services.*.client_secret`. */
+  /** The OAuth client secret. */
   clientSecret: string
-  /** The redirect/callback URL registered with the provider. The Laravel `services.*.redirect`. */
+  /** The redirect/callback URL registered with the provider. */
   redirectUrl: string
   /** The provider's authorization endpoint (where the user is sent to approve). */
   authUrl: string
@@ -40,9 +40,9 @@ export interface ProviderConfig {
   tokenUrl: string
   /** The provider's user-info endpoint (where the profile is fetched with the access token). */
   userUrl: string
-  /** Requested OAuth scopes. The Laravel `$scopes`. Defaults to the provider's own (empty here). */
+  /** Requested OAuth scopes. Defaults to the provider's own (empty here). */
   scopes?: readonly string[]
-  /** Separator joining scopes in the authorize URL. The Laravel `$scopeSeparator`. Defaults to `' '`. */
+  /** Separator joining scopes in the authorize URL. Defaults to `' '`. */
   scopeSeparator?: string
   /** Token-exchange body encoding. Defaults to `'form'` (OAuth2 standard), matching Socialite. */
   tokenRequestFormat?: TokenRequestFormat
@@ -92,9 +92,9 @@ export class AbstractProvider {
   protected readonly tokenRequestFormat: TokenRequestFormat
   /** Extra authorize-URL parameters merged in by {@link AbstractProvider.with}. */
   protected customParameters: Record<string, string> = {}
-  /** Whether the flow skips the `state` parameter (the Laravel `$stateless`). */
+  /** Whether the flow skips the `state` parameter. */
   protected isStateless = false
-  /** Whether PKCE is enabled (the Laravel `usesPKCE`). */
+  /** Whether PKCE is enabled. */
   protected usesPkce = false
   /** The `state` generated for the in-flight authorize URL, exposed via `getState()`. */
   protected lastState?: string
@@ -117,35 +117,33 @@ export class AbstractProvider {
   // --- Authorize-URL configuration -----------------------------------------
 
   /**
-   * Merge additional scopes onto the requested set (de-duplicated) — the Laravel
-   * `Provider::scopes($scopes)` equivalent. Chainable.
+   * Merge additional scopes onto the requested set (de-duplicated). Chainable.
    */
   scopes(...names: string[]): this {
     this.scopeList = [...new Set([...this.scopeList, ...names])]
     return this
   }
 
-  /** Replace the requested scopes outright — the Laravel `Provider::setScopes($scopes)`. Chainable. */
+  /** Replace the requested scopes outright — the `Provider::setScopes($scopes)`. Chainable. */
   setScopes(names: readonly string[]): this {
     this.scopeList = [...new Set(names)]
     return this
   }
 
-  /** The currently requested scopes — the Laravel `Provider::getScopes()`. */
+  /** The currently requested scopes — the `Provider::getScopes()`. */
   getScopes(): string[] {
     return [...this.scopeList]
   }
 
   /**
-   * Merge extra parameters into the authorize URL (e.g. `prompt`, `access_type`) — the Laravel
-   * `Provider::with($parameters)` equivalent. Later calls merge over earlier ones. Chainable.
+   * Merge extra parameters into the authorize URL (e.g. `prompt`, `access_type`). Later calls merge over earlier ones. Chainable.
    */
   with(parameters: Record<string, string>): this {
     this.customParameters = { ...this.customParameters, ...parameters }
     return this
   }
 
-  /** Run the flow without a `state` parameter — the Laravel `Provider::stateless()`. Chainable. */
+  /** Run the flow without a `state` parameter — the `Provider::stateless()`. Chainable. */
   stateless(): this {
     this.isStateless = true
     return this
@@ -159,7 +157,7 @@ export class AbstractProvider {
 
   /**
    * The anti-forgery `state` generated for the most recent {@link AbstractProvider.redirect}, or
-   * `undefined` in stateless mode / before `redirect()` is called. The Laravel session `state` value —
+   * `undefined` in stateless mode / before `redirect()` is called. The usual session `state` value —
    * the caller persists it and compares it against the `state` returned to the callback.
    */
   getState(): string | undefined {
@@ -178,7 +176,7 @@ export class AbstractProvider {
   // --- Step 1: redirect ----------------------------------------------------
 
   /**
-   * Build the provider's authorize URL — the Laravel `Provider::redirect()` target. Generates (and
+   * Build the provider's authorize URL — the `Provider::redirect()` target. Generates (and
    * stores) a fresh `state` unless {@link AbstractProvider.stateless}, adds a PKCE challenge when
    * enabled, and appends `response_type=code`, the client id, redirect URI, space-joined scopes, and
    * any {@link AbstractProvider.with} parameters.
@@ -214,7 +212,7 @@ export class AbstractProvider {
   // --- Step 2: exchange code → user ----------------------------------------
 
   /**
-   * Complete the flow — the Laravel `Provider::user()`. POSTs the authorization `code` to the token
+   * Complete the flow — the `Provider::user()`. POSTs the authorization `code` to the token
    * endpoint (form-encoded with `Accept: application/json` by default), then fetches and maps the
    * profile. The optional `state` is the value returned to the callback; it is forwarded to
    * {@link AbstractProvider.validateState} (a no-op seam by default — the caller owns the comparison).
@@ -226,16 +224,14 @@ export class AbstractProvider {
   }
 
   /**
-   * Fetch and map a user from an existing access `token`, skipping the code exchange — the Laravel
-   * `Provider::userFromToken($token)` equivalent.
+   * Fetch and map a user from an existing access `token`, skipping the code exchange.
    */
   userFromToken(token: string): Promise<SocialiteUser> {
     return this.userFromTokenResponse({ accessToken: token })
   }
 
   /**
-   * Exchange an authorization `code` for a {@link TokenResponse} at the token endpoint — the Laravel
-   * `Provider::getAccessTokenResponse($code)` equivalent. Sends the standard
+   * Exchange an authorization `code` for a {@link TokenResponse} at the token endpoint. Sends the conventional
    * `authorization_code` grant body (plus the PKCE `code_verifier` when enabled), as form data with
    * `Accept: application/json` by default, and decodes the JSON response.
    */
@@ -249,8 +245,7 @@ export class AbstractProvider {
   }
 
   /**
-   * Map a raw provider profile to a {@link SocialiteUserAttributes}. The Laravel
-   * `Provider::mapUserToObject($user)` equivalent — overridden by each concrete driver for its shape.
+   * Map a raw provider profile to a {@link SocialiteUserAttributes}.
    * The generic base pulls the conventional OpenID-ish fields (`id`/`sub`, `name`, `email`,
    * `picture`/`avatar_url`/`avatar`) so the bare `oauth2` driver still yields a usable user.
    */
@@ -284,8 +279,7 @@ export class AbstractProvider {
   }
 
   /**
-   * GET the raw user profile from the user endpoint with a Bearer access token — the Laravel
-   * `Provider::getUserByToken($token)` equivalent. Returns the decoded JSON payload untouched.
+   * GET the raw user profile from the user endpoint with a Bearer access token. Returns the decoded JSON payload untouched.
    */
   protected async getUserByToken(accessToken: string): Promise<Record<string, unknown>> {
     const response = await this.http.withToken(accessToken).acceptJson().get(this.config.userUrl)
@@ -307,7 +301,7 @@ export class AbstractProvider {
     return fields
   }
 
-  /** Decode the standard OAuth2 token-response fields from the JSON body. */
+  /** Decode the conventional OAuth2 token-response fields from the JSON body. */
   protected parseTokenResponse(body: Record<string, unknown>): TokenResponse {
     const result: TokenResponse = { accessToken: stringField(body, 'access_token') ?? '' }
     const refreshToken = stringField(body, 'refresh_token')

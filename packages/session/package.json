@@ -1,10 +1,9 @@
 {
   "name": "@plinthjs/session",
   "version": "0.1.0",
-  "description": "Plinth session: store, flash, CSRF, cookies (the Illuminate\\Session equivalent).",
+  "description": "Plinth session: store, flash, CSRF, cookies.",
   "keywords": [
     "plinth",
-    "laravel",
     "framework",
     "typescript",
     "session"

@@ -64,7 +64,7 @@ export class QueryBuilder<M extends Model> {
     return this
   }
 
-  /** Load a count of each relation as `${name}_count` (the Laravel `withCount`). */
+  /** Load a count of each relation as `${name}_count`. */
   withCount(...names: (string | Record<string, EagerConstraint>)[]): this {
     for (const spec of names) {
       if (typeof spec === 'string') {
@@ -78,22 +78,22 @@ export class QueryBuilder<M extends Model> {
     return this
   }
 
-  /** Load the sum of `column` over a relation as `${name}_sum_${column}` (the Laravel `withSum`). */
+  /** Load the sum of `column` over a relation as `${name}_sum_${column}`. */
   withSum(name: string, column: string, constrain?: EagerConstraint): this {
     return this.pushAggregate(name, 'sum', column, constrain)
   }
 
-  /** Load the average of `column` over a relation as `${name}_avg_${column}` (the Laravel `withAvg`). */
+  /** Load the average of `column` over a relation as `${name}_avg_${column}`. */
   withAvg(name: string, column: string, constrain?: EagerConstraint): this {
     return this.pushAggregate(name, 'avg', column, constrain)
   }
 
-  /** Load the minimum of `column` over a relation as `${name}_min_${column}` (the Laravel `withMin`). */
+  /** Load the minimum of `column` over a relation as `${name}_min_${column}`. */
   withMin(name: string, column: string, constrain?: EagerConstraint): this {
     return this.pushAggregate(name, 'min', column, constrain)
   }
 
-  /** Load the maximum of `column` over a relation as `${name}_max_${column}` (the Laravel `withMax`). */
+  /** Load the maximum of `column` over a relation as `${name}_max_${column}`. */
   withMax(name: string, column: string, constrain?: EagerConstraint): this {
     return this.pushAggregate(name, 'max', column, constrain)
   }

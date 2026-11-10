@@ -1,14 +1,13 @@
 /**
- * Cache events — the Laravel `Illuminate\Cache\Events` equivalent. A {@link Repository} given an
+ * Cache events. A {@link Repository} given an
  * {@link CacheEventDispatcher} announces every hit, miss, write, forget, and flush with these small
- * event classes, mirroring Laravel's names and fields (`storeName`, `key`, `value`, `seconds`).
+ * event classes, mirroring the conventional names and fields (`storeName`, `key`, `value`, `seconds`).
  * When no dispatcher is configured the repository skips event construction entirely, so the seam
  * adds zero overhead unless it is used.
  */
 
 /**
- * The dispatcher seam a {@link Repository} announces cache events through — the
- * `Illuminate\Contracts\Events\Dispatcher` equivalent, reduced to the single method caching needs.
+ * The dispatcher seam a {@link Repository} announces cache events through — the, reduced to the single method caching needs.
  * `@plinthjs/events` satisfies it structurally; so does any `{ dispatch }` object.
  */
 export interface CacheEventDispatcher {
@@ -17,7 +16,7 @@ export interface CacheEventDispatcher {
 }
 
 /**
- * The base cache event — the `Illuminate\Cache\Events\CacheEvent` equivalent. Carries the name of
+ * The base cache event. Carries the name of
  * the store the operation ran against (when known) and the key it touched.
  */
 export abstract class CacheEvent {
@@ -32,7 +31,7 @@ export abstract class CacheEvent {
   ) {}
 }
 
-/** Fired when a `get` finds a live value — the `Illuminate\Cache\Events\CacheHit` equivalent. */
+/** Fired when a `get` finds a live value. */
 export class CacheHit extends CacheEvent {
   /**
    * @param storeName {@inheritDoc CacheEvent}

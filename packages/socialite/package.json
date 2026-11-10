@@ -1,10 +1,9 @@
 {
   "name": "@plinthjs/socialite",
   "version": "0.1.0",
-  "description": "Plinth OAuth client (the Laravel Socialite equivalent).",
+  "description": "Plinth OAuth client.",
   "keywords": [
     "plinth",
-    "laravel",
     "framework",
     "typescript",
     "socialite"

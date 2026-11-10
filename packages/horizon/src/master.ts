@@ -1,5 +1,5 @@
 /**
- * The master supervisor — the Laravel Horizon `MasterSupervisor` equivalent, headless. A
+ * The master supervisor, headless. A
  * {@link MasterSupervisor} coordinates a set of named {@link Supervisor}s (one per "supervisor group",
  * e.g. a long-running pool and a high-priority pool), drives their shared lifecycle, and rolls their
  * individual states up into one aggregate.

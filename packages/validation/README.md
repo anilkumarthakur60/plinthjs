@@ -1,6 +1,6 @@
 # @plinthjs/validation
 
-A rule-based validator with error bags — the Plinth port of Laravel's `Illuminate\Validation`.
+A rule-based validator with error bags — the Plinth take on the conventional validation API.
 
 ```ts
 import { Validator, ValidationError } from '@plinthjs/validation'

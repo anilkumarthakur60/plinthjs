@@ -1,11 +1,11 @@
-# Laravel 13.8 parity audit
+# Reference-framework parity audit
 
-> A file-by-file / method-by-method completeness audit of Plinth against the real Laravel 13.8
-> source (`laravel/framework` vendor tree + a fresh `laravel new` skeleton), run 2026-06-11.
-> Reference: a fresh Laravel 13.8 app with the full `Illuminate/*` vendor source.
+> A file-by-file / method-by-method completeness audit of Plinth against the reference
+> framework's source (its vendor tree and a fresh skeleton), run 2026-06-11.
+> Reference: a stock reference-framework app with its full vendor source.
 >
 > **Methodology & reliability.** Thirteen parallel auditors each compared one slice of
-> Illuminate's public API to the corresponding `@plinthjs/*` package, then the highest-impact
+> the reference framework's public API to the corresponding `@plinthjs/*` package, then the highest-impact
 > claims were hand-verified against the Plinth source. Method-level "missing" claims from the
 > sweep had a meaningful false-negative rate (e.g. `Collection.pluck`, `orm whereHas/paginate`,
 > `http bearerToken/wantsJson`, `Str.random/mask/plural` were all reported missing but exist).
@@ -26,14 +26,14 @@ Highlights per hotspot:
    builders, `sometimes/after/stopOnFirstFailure/bail/safe`), async closure rules, wildcards.
 2. **View/Blade** — the `@`-literal **throw bug is fixed** (unknown directives pass through;
    `@@` escapes), plus `$loop`, `@forelse`, `@csrf`/`@method`, `@auth`/`@guest`,
-   `@can`/`@cannot`/`@canany`, `@json`/`@js` (Laravel `JSON_HEX_*` escaping), `@session`,
+   `@can`/`@cannot`/`@canany`, `@json`/`@js`, `@session`,
    `@env`/`@production`, include variants, once-stacks, `@verbatim`, custom-directive API.
 3. **Database** — chunk/chunkById/each (drain-safe), when/unless/tap, whereDate family,
    whereExists/subqueries (selectSub/fromSub/joinSub/crossJoin), JSON wheres + `->` paths,
    empty-insert `default values` (MySQL `() values ()`), Blueprint long-tail column
    types/modifiers/indexes (`index()`, `useCurrent()`, generated columns, FK shorthands),
    **PostgresGrammar + PostgresSchemaGrammar**, `toRawSql`, Migrator additions.
-4. **Scaffolder** — all 9 Laravel default tables (users + password_reset_tokens + sessions,
+4. **Scaffolder** — all 9 reference default tables (users + password_reset_tokens + sessions,
    cache + cache_locks, jobs + job_batches + failed_jobs), full `.env.example`, `/up` health
    route, storage `.gitignore`s, `robots.txt`; verified by a real `/tmp` scaffold + migrate.
 5. **Cross-cutting** — events fire across auth/cache/queue/mail/logging (seam dispatchers),
@@ -42,7 +42,7 @@ Highlights per hotspot:
 
 The five hotspots, as originally found (historical):
 
-1. **Validation rule catalogue** (~24 rules vs Laravel's ~111) — ✅ closed
+1. **Validation rule catalogue** — ✅ closed
 2. **View/Blade directive coverage** (+ the `@`-literal compiler bug) — ✅ closed
 3. **Query-builder long tail + schema-builder column types/indexes** — ✅ closed
 4. **Scaffolder skeleton completeness** (default migrations, .env keys) — ✅ closed
@@ -55,7 +55,7 @@ console, scheduling, process, concurrency, auth flows, encryption, cache + tags 
 the scaffolder are at or near practical parity. The real distance to "complete full-stack
 framework" is concentrated in **five hotspots**, in priority order:
 
-1. **Validation rule catalogue** (~24 rules vs Laravel's ~111)
+1. **Validation rule catalogue**
 2. **View/Blade directive coverage** (+ the `@`-literal compiler bug)
 3. **Query-builder long tail + schema-builder column types/indexes**
 4. **Scaffolder skeleton completeness** (default migrations, .env keys)
@@ -70,7 +70,7 @@ array, email, url, min, max, between, in, regex, same, different, confirmed, nul
 sometimes, and the six `required_if/unless/with/with_all/without/without_all`. Wildcard
 (`items.*.name`) validation, FormRequest, ErrorBag, and custom messages are at parity.
 
-Laravel ships ~111 rules. Missing families, by impact:
+The reference framework ships ~111 rules. Missing families, by impact:
 
 | Family              | Rules                                                                                                                                                                                                                                    | Notes                                              |
 | ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
@@ -136,27 +136,26 @@ unsigned/autoIncrement + foreign().references().on().onDelete/onUpdate. **Missin
 - **Indexes:** `index()/unique()` as table-level index definitions, fullText,
   dropIndex/dropUnique/dropForeign/dropColumn/renameColumn, renameIndex
 - **Dialect:** Postgres grammar (MySQL + SQLite exist; pgsql appears in the generated
-  `config/database.ts` but the framework has no Postgres grammar — either build it or drop
+  `config/database.ts` but Plinth has no Postgres grammar — either build it or drop
   the config entry)
 - **Migrator:** `reset`, `pretend`; Connection: query log/listen, `pretend`,
   `selectOne/scalar`, table prefix
 
-## 4. Scaffolder skeleton vs `laravel new` (verified)
+## 4. Scaffolder skeleton vs the reference framework's new-app skeleton (verified)
 
-`create-plinthjs-app` parity is good (config tree, artisan suite, tests, auth starter — several
-things _beyond_ the Laravel skeleton). Real gaps:
+`create-plinthjs-app` parity is good. Real gaps:
 
-1. **Default migrations.** Laravel ships 3 migrations creating **9 tables**: users +
+1. **Default migrations.** The reference ships 3 migrations creating **9 tables**: users +
    password_reset_tokens + sessions; cache + cache_locks; jobs + job_batches + failed_jobs.
    Plinth ships only `users`. Add the other two migrations (framework already has the
    password-broker/queue/cache concepts that would use them).
-2. **`.env.example` keys** missing vs Laravel: `BCRYPT_ROUNDS`-equivalent (scrypt params),
+2. **`.env.example` keys** missing vs the reference: `BCRYPT_ROUNDS`-equivalent (scrypt params),
    `LOG_STACK`, `SESSION_ENCRYPT/PATH/DOMAIN`, `BROADCAST_CONNECTION`, `FILESYSTEM_DISK`,
    `REDIS_HOST/PORT/PASSWORD`, `MAIL_HOST/PORT/USERNAME/PASSWORD/SCHEME`. (AWS\_\*/MEMCACHED
    are N/A — no such drivers by design.)
 3. **`config/app.ts`** missing `cipher`, `previous_keys`, `maintenance` keys (pairs with the
    encryption key-rotation gap below).
-4. **Health endpoint** — Laravel 11+ wires `/up`; add a default health route.
+4. **Health endpoint** — the reference framework 11+ wires `/up`; add a default health route.
 5. **Cosmetics:** `public/favicon.ico` + `robots.txt`, per-dir `storage/**/.gitignore`,
    richer `.gitattributes`.
 

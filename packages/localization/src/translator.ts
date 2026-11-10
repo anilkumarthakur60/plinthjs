@@ -1,5 +1,5 @@
 /**
- * `Translator` — the Laravel `Illuminate\Translation\Translator` equivalent. Holds a bag of
+ * `Translator`. Holds a bag of
  * messages per locale, resolves dot-path keys (with a fallback locale), interpolates `:name`
  * placeholders (honouring casing variants), and picks the right plural form for a `count`.
  *
@@ -21,7 +21,7 @@ export interface MessageBag {
 }
 
 /**
- * A flat string-keyed map where the key IS the source sentence — Laravel's JSON translation files
+ * A flat string-keyed map where the key IS the source sentence — the usual JSON translation files
  * (`lang/fr.json`). Looked up literally (never split on dots) by {@link Translator.get}, so a key
  * like `'I agree to the :attribute'` or `'Mr. Smith'` resolves as a whole.
  */
@@ -55,7 +55,7 @@ interface PluralSegment {
 
 /**
  * Matches a leading `{n}` exact form or `[lo,hi]`/`[lo,*]` range, capturing the inner spec. The
- * inner character class mirrors Laravel's condition pattern (`[-?\d|*,.]`), so a brace
+ * inner character class mirrors the usual condition pattern (`[-?\d|*,.]`), so a brace
  * placeholder such as `{count}` is NOT mistaken for an interval and survives into the segment.
  */
 const INTERVAL_PATTERN = /^[{[]([-?\d|*,.]*)[}\]]/
@@ -90,7 +90,7 @@ function parseSegment(segment: string): PluralSegment {
 
 /**
  * `Translator` — resolves translation keys to strings with replacements and pluralization.
- * The `Illuminate\Translation\Translator` equivalent; holds an in-memory bag of locales.
+ * The; holds an in-memory bag of locales.
  */
 export class Translator {
   private readonly messages = new Map<string, MessageBag>()
@@ -114,7 +114,7 @@ export class Translator {
 
   /**
    * Merge a nested message bag into `locale`, deep-merging with anything already registered.
-   * The Laravel "load a translation file" equivalent — `addMessages('en', { auth: { failed } })`.
+   *
    */
   addMessages(locale: string, messages: MessageBag): this {
     const existing = this.messages.get(locale) ?? {}
@@ -136,7 +136,7 @@ export class Translator {
 
   /**
    * Register a flat string-keyed map for `locale`, where each key is the source sentence — the
-   * Laravel JSON translation files (`lang/fr.json`) consumed by `__('Some sentence')`. Keys are
+   * the usual JSON translation files (`lang/fr.json`) consumed by `__('Some sentence')`. Keys are
    * matched literally, so they may contain dots or punctuation. Successive calls merge, with later
    * values overriding earlier ones for the same key.
    */
@@ -148,7 +148,7 @@ export class Translator {
 
   /**
    * Install the {@link Loader} consulted on a cache-miss — the `Translator` constructor's loader
-   * argument in Laravel. Replaces any previously installed (or lazily created) loader. Pass it once
+   * argument in most frameworks. Replaces any previously installed (or lazily created) loader. Pass it once
    * up front, or rely on {@link Translator.addPath} / {@link Translator.addNamespace} /
    * {@link Translator.addJsonPath} to build a {@link FileLoader} on demand.
    */
@@ -245,7 +245,7 @@ export class Translator {
   /**
    * Resolve `key` to its translated string, then interpolate `replacements`. Tries the given (or
    * current) locale first, then each fallback locale in turn, and finally returns `key` itself when
-   * nothing matches — the Laravel `trans()` / `__()` equivalent. Within each locale the literal
+   * nothing matches. Within each locale the literal
    * JSON-string map is consulted before the nested dot-path bag.
    */
   get(key: string, replacements: Replacements = {}, locale?: string): string {
@@ -263,7 +263,7 @@ export class Translator {
    * forms such as `'{0} none|[1,19] some|[20,*] many'` win first; otherwise the pipe segment is
    * picked by the locale's plural rule (`'singular|plural'` for English, three Slavic forms for
    * `ru`, six for `ar`, …). The `count` is injected automatically as both `:count` and the brace
-   * form `{count}` — the Laravel `trans_choice()` equivalent.
+   * form `{count}`.
    */
   choice(key: string, count: number, replacements: Replacements = {}, locale?: string): string {
     const effectiveLocale = locale ?? this.locale
@@ -274,8 +274,7 @@ export class Translator {
   }
 
   /**
-   * Resolve `key` to a string within `locale`. The literal JSON-string map wins first (Laravel's
-   * JSON loader precedence), then the nested dot-path bag. Returns `undefined` when absent.
+   * Resolve `key` to a string within `locale`. The literal JSON-string map wins first, then the nested dot-path bag. Returns `undefined` when absent.
    */
   private resolve(key: string, locale: string): string | undefined {
     const { namespace, group, item } = parseKey(key)
@@ -287,7 +286,7 @@ export class Translator {
       return typeof found === 'string' ? found : undefined
     }
 
-    // Default namespace: literal JSON string map first (Laravel's JSON precedence), lazily loaded.
+    // Default namespace: literal JSON string map first, lazily loaded.
     this.ensureLoaded(locale, JSON_GROUP, JSON_GROUP)
     const string = this.strings.get(locale)?.[key]
     if (typeof string === 'string') return string
@@ -361,7 +360,7 @@ function normaliseFallback(fallback: string | readonly string[]): string[] {
   return chain.filter((locale) => locale.length > 0)
 }
 
-/** A parsed translation key — the Laravel `NamespacedItemResolver::parseKey()` equivalent. */
+/** A parsed translation key. */
 interface ParsedKey {
   /** The vendor namespace before `::`, or `'*'` (the default app namespace) when absent. */
   namespace: string
@@ -418,8 +417,7 @@ function assignPath(bag: MessageBag, segments: string[], value: string): void {
 }
 
 /**
- * Split a translation line on `|` and pick the segment matching `count` — the Laravel
- * `MessageSelector::choose` equivalent. Explicit interval segments (`{n}`, `[lo,hi]`) win when
+ * Split a translation line on `|` and pick the segment matching `count`. Explicit interval segments (`{n}`, `[lo,hi]`) win when
  * one matches; otherwise the interval prefixes are stripped and the segment is picked by the
  * locale's plural index (see {@link getPluralIndex}), falling back to the first segment when the
  * line declares fewer forms than the rule asks for.
@@ -442,7 +440,7 @@ function selectPluralForm(line: string, count: number, locale: string): string {
 }
 
 /**
- * Interpolate placeholders in `line`. The Laravel `:name` form honours the token's casing —
+ * Interpolate placeholders in `line`. The `:name` form honours the token's casing —
  * `:NAME` upper-cases the value, `:Name` capitalizes it, `:name` injects it verbatim — and the
  * brace form `{name}` injects the value verbatim (used by the message-format style `{count}`).
  * The replacement key is matched case-insensitively. Longer keys are substituted first so

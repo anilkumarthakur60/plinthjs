@@ -1,13 +1,12 @@
 /**
- * Cache contracts — the Laravel `Illuminate\Contracts\Cache` interfaces. {@link CacheStore} is the
+ * Cache contracts — the interfaces. {@link CacheStore} is the
  * lowest layer (the swappable backend: array, file, Redis); {@link CacheRepository} is the
  * user-facing superset that adds the ergonomic helpers (`remember`, `pull`, `has`) on top. Every
- * method is async so a store may be backed by I/O, and TTLs are expressed in **seconds** (Laravel's
- * unit). Values are generic over `unknown`.
+ * method is async so a store may be backed by I/O, and TTLs are expressed in **seconds**. Values are generic over `unknown`.
  */
 
 /**
- * The cache store — the `Illuminate\Contracts\Cache\Store` equivalent. The minimal persistence
+ * The cache store. The minimal persistence
  * surface every backend implements; the {@link CacheRepository} is layered over it.
  */
 export interface CacheStore {
@@ -26,8 +25,7 @@ export interface CacheStore {
 }
 
 /**
- * The cache repository — the `Illuminate\Contracts\Cache\Repository` equivalent and the `Cache`
- * facade surface. A superset of {@link CacheStore} adding the compute-on-miss `remember` family,
+ * The cache repository. A superset of {@link CacheStore} adding the compute-on-miss `remember` family,
  * the read-and-delete `pull`, and existence/atomic-counter helpers.
  */
 export interface CacheRepository extends CacheStore {

@@ -1,7 +1,7 @@
 /**
- * The `MailManager` — the `Illuminate\Mail\MailManager` equivalent. It resolves named mailers to
+ * The `MailManager` —. It resolves named mailers to
  * {@link Mailer} instances (building each on first use and caching it) and tracks a default,
- * mirroring Laravel's `Mail::mailer('postmark')` / `Mail::driver()` surface and the shape of
+ * mirroring the usual `Mail::mailer('postmark')` / `Mail::driver()` surface and the shape of
  * Plinth's `CacheManager`.
  *
  * Mailers are defined by a registry of factories (`name -> () => Mailer`), the `config/mail.php`
@@ -33,7 +33,7 @@ export interface MailManagerOptions {
 }
 
 /**
- * `MailManager` — resolves and caches named mailers, the `Illuminate\Mail\MailManager` equivalent.
+ * `MailManager` — resolves and caches named mailers.
  * Application code asks for `mailer(name)`; the manager builds the {@link Mailer} from the
  * registered factory once and reuses it thereafter.
  */

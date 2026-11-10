@@ -1,5 +1,5 @@
 /**
- * The built-in rule set — the `Illuminate\Validation\Concerns\ValidatesAttributes` equivalent.
+ * The built-in rule set —.
  *
  * Each rule is a pure predicate `(value, params, data, context?) => boolean`: it answers "does
  * this value satisfy the rule?" given any colon-parameters (`min:3` → `['3']`), the full data set
@@ -50,7 +50,7 @@ export type RulePredicate = (
   context?: RuleContext,
 ) => boolean
 
-/** True when a value is considered "empty" for validation purposes (Laravel's `Validator::isValidatable`). */
+/** True when a value is considered "empty" for validation purposes. */
 export function isEmpty(value?: unknown): boolean {
   return value === null || value === undefined || value === ''
 }
@@ -78,7 +78,7 @@ function isNumericValue(value: unknown): value is number | string {
 /**
  * The "size" of a value, used by `min`/`max`/`between`/`size`/`gt`…: numeric value for numbers,
  * length for strings, element count for arrays, and kilobytes for uploaded files. Mirrors
- * Laravel's `getSize()`.
+ * the conventional `getSize()`.
  */
 export function sizeOf(value: unknown): number {
   if (typeof value === 'number') return value
@@ -103,7 +103,7 @@ export function hasKey(data: unknown, key: string): boolean {
   return dataGet(data, key, () => sentinel) !== sentinel
 }
 
-// Pragmatic, dependency-free patterns. Not RFC-complete, but match Laravel's "good enough" intent.
+// Pragmatic, dependency-free patterns. Not RFC-complete, but match the conventional "good enough" intent.
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const URL_RE = /^https?:\/\/[^\s/$.?#].[^\s]*$/i
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-([0-9a-f])[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
@@ -112,17 +112,17 @@ const HEX_COLOR_RE = /^#(?:[0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})$/i
 const MAC_COLON_RE = /^(?:[0-9a-f]{2}([:-]))(?:[0-9a-f]{2}\1){4}[0-9a-f]{2}$/i
 const MAC_CISCO_RE = /^[0-9a-f]{4}\.[0-9a-f]{4}\.[0-9a-f]{4}$/i
 
-/** The truthy forms `accepted`/`accepted_if`/`required_if_accepted` recognise (Laravel's list). */
+/** The truthy forms `accepted`/`accepted_if`/`required_if_accepted` recognise. */
 const ACCEPTED_VALUES = new Set(['yes', 'on', '1', 'true'])
 /** The falsy forms `declined`/`declined_if`/`required_if_declined` recognise. */
 const DECLINED_VALUES = new Set(['no', 'off', '0', 'false'])
 
-/** Whether a value is "accepted" in the Laravel sense (`yes`, `on`, `1`, `true`, or boolean true). */
+/** Whether a value is "accepted" in the sense (`yes`, `on`, `1`, `true`, or boolean true). */
 function isAccepted(value: unknown): boolean {
   return ACCEPTED_VALUES.has(stringifyValue(value).toLowerCase())
 }
 
-/** Whether a value is "declined" in the Laravel sense (`no`, `off`, `0`, `false`, or boolean false). */
+/** Whether a value is "declined" in the sense (`no`, `off`, `0`, `false`, or boolean false). */
 function isDeclined(value: unknown): boolean {
   return DECLINED_VALUES.has(stringifyValue(value).toLowerCase())
 }
@@ -136,8 +136,7 @@ function digitString(value: unknown): string | null {
 
 /**
  * Resolve the two comparable magnitudes for `gt`/`gte`/`lt`/`lte`: the parameter names another
- * field when one exists at that path, otherwise a numeric literal (Laravel's field-or-value
- * behaviour). Returns `null` when the two sides are not of comparable types.
+ * field when one exists at that path, otherwise a numeric literal. Returns `null` when the two sides are not of comparable types.
  */
 function comparisonOperands(
   value: unknown,
@@ -164,7 +163,7 @@ function comparisonOperands(
 
 /**
  * Resolve the comparison date for `before`/`after`/`date_equals`: the parameter is another field
- * when one exists at that path, otherwise a literal date string (Laravel-style). Returns epoch ms
+ * when one exists at that path, otherwise a literal date string. Returns epoch ms
  * or `null`.
  */
 function comparisonDate(param: string | undefined, data: unknown): number | null {
@@ -253,7 +252,7 @@ export const rules: Record<string, RulePredicate> = {
 
   array: (value) => Array.isArray(value),
 
-  /** The `list` rule — an array with sequential integer keys (Laravel's `array_is_list`). */
+  /** The `list` rule — an array with sequential integer keys. */
   list: (value) => Array.isArray(value) && Object.keys(value).length === value.length,
 
   email: (value) => typeof value === 'string' && EMAIL_RE.test(value),
@@ -261,7 +260,7 @@ export const rules: Record<string, RulePredicate> = {
   url: (value) => typeof value === 'string' && URL_RE.test(value),
 
   /**
-   * The `active_url` rule. Laravel resolves DNS (`dns_get_record`); staying dependency- and
+   * The `active_url` rule. Conventional implementations resolve DNS (`dns_get_record`); staying dependency- and
    * network-free, this instead validates URL shape — `http(s)` scheme plus a non-empty host.
    */
   active_url: (value) => {
@@ -286,7 +285,7 @@ export const rules: Record<string, RulePredicate> = {
   /** The `size` rule — the value's {@link sizeOf} must equal the parameter exactly. */
   size: (value, params) => sizeOf(value) === Number(params[0]),
 
-  // Field-or-value comparisons (Laravel's validateGt/Gte/Lt/Lte).
+  // Field-or-value comparisons.
   gt: (value, params, data) => {
     const operands = comparisonOperands(value, params[0], data)
     return operands !== null && operands[0] > operands[1]
@@ -349,7 +348,7 @@ export const rules: Record<string, RulePredicate> = {
 
   /**
    * The `distinct` rule — within a wildcard pattern (`items.*.id`), the value must not repeat in
-   * any sibling branch. Supports the `strict` (===) and `ignore_case` modifiers like Laravel.
+   * any sibling branch. Supports the `strict` (===) and `ignore_case` modifiers.
    */
   distinct: (value, params, data, context) => {
     if (!context?.pattern.includes('*')) return true
@@ -371,7 +370,7 @@ export const rules: Record<string, RulePredicate> = {
 
   notIn: (value, params) => !params.includes(stringifyValue(value)),
 
-  /** Laravel-style alias of `notIn` (`not_in:foo,bar`). */
+  /** framework-style alias of `notIn` (`not_in:foo,bar`). */
   not_in: (value, params) => !params.includes(stringifyValue(value)),
 
   /** The `in_array:other.*` rule — the value must appear among the other field's values. */
@@ -574,7 +573,7 @@ export const rules: Record<string, RulePredicate> = {
     return params.includes('ascii') ? /^[a-z0-9]+$/i.test(text) : /^[\p{L}\p{M}\p{N}]+$/u.test(text)
   },
 
-  /** The `ascii` rule — 7-bit characters only (Laravel's `Str::isAscii`). */
+  /** The `ascii` rule — 7-bit characters only. */
   ascii: (value) =>
     typeof value === 'string' &&
     // eslint-disable-next-line @typescript-eslint/no-misused-spread -- code-point iteration is exactly the 7-bit check
@@ -592,7 +591,7 @@ export const rules: Record<string, RulePredicate> = {
   doesnt_end_with: (value, params) =>
     typeof value === 'string' && !params.some((suffix) => value.endsWith(suffix)),
 
-  /** The `contains` rule — an array containing every listed value (Laravel's loose `in_array`). */
+  /** The `contains` rule — an array containing every listed value. */
   contains: (value, params) =>
     Array.isArray(value) &&
     params.every((needle) => value.some((item) => stringifyValue(item) === needle)),
@@ -645,8 +644,7 @@ export const rules: Record<string, RulePredicate> = {
   file: (value) => isUploadedFile(value),
 
   /**
-   * The `image` rule — content sniffed as JPEG/PNG/GIF/WebP/BMP (SVG only with the `allow_svg`
-   * parameter, like Laravel), falling back to the client-declared MIME type when the content is
+   * The `image` rule — content sniffed as JPEG/PNG/GIF/WebP/BMP, falling back to the client-declared MIME type when the content is
    * inconclusive.
    */
   image: (value, params) => {
@@ -691,8 +689,7 @@ export const rules: Record<string, RulePredicate> = {
 
   /**
    * The `dimensions` rule — `min_width`/`max_width`/`min_height`/`max_height`/`width`/`height`/
-   * `ratio` constraints read from the image header (SVGs pass, like Laravel's `getimagesize`
-   * bypass).
+   * `ratio` constraints read from the image header.
    */
   dimensions: (value, params) => {
     if (!isUploadedFile(value)) return false
@@ -718,7 +715,7 @@ export const rules: Record<string, RulePredicate> = {
     if (ratio !== undefined) {
       const [numerator = '1', denominator = '1'] = ratio.split('/')
       const expected = Number(numerator) / Number(denominator)
-      // Laravel's tolerance: 1 / (max((w + h) / 2, h) + 1).
+      // the conventional tolerance: 1 / (max((w + h) / 2, h) + 1).
       const precision = 1 / (Math.max((width + height) / 2, height) + 1)
       if (Math.abs(expected - width / height) > precision) return false
     }
@@ -759,7 +756,7 @@ export function ruleExists(name: string): boolean {
 
 /**
  * Compile a regex described by a rule param. Accepts both a bare body (`^\d+$`) and a delimited
- * literal (`/^\d+$/i`), mirroring how Laravel forwards the `regex:` pattern to `preg_match`.
+ * literal (`/^\d+$/i`), mirroring how the conventional forwards the `regex:` pattern to `preg_match`.
  */
 function buildRegex(pattern: string): RegExp {
   const delimited = /^\/(.*)\/([a-z]*)$/s.exec(pattern)
@@ -924,7 +921,7 @@ function otherAndValue(params: string[]): Record<string, string> {
 
 /**
  * Interpolate a message template against a field name and the rule's params. Supports the common
- * placeholders Laravel exposes (`:attribute`, `:other`, `:min`, `:max`, `:value`, `:values`,
+ * placeholders the conventional exposes (`:attribute`, `:other`, `:min`, `:max`, `:value`, `:values`,
  * `:date`, `:digits`, `:decimal`, `:size`, `:format`), with per-rule overrides for the
  * `*_if`/`*_unless` families when `ruleName` is given.
  */

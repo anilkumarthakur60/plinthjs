@@ -1,22 +1,22 @@
 /**
- * `Pulse` — the Plinth performance recorder, the headless Laravel `Laravel\Pulse\Pulse` equivalent. It
+ * `Pulse` — the Plinth performance recorder, the headless. It
  * is the front door recorders and application code call to capture measurements: each call builds a
  * {@link PulseEntry} (stamping the clock's instant) and either buffers it or writes it to the injected
  * {@link PulseStore}, then rolls entries up into {@link AggregateRow}s on demand.
  *
- * Four behaviours mirror Laravel Pulse:
+ * Four behaviours mirror Pulse:
  *
  * - **Buffering** — measurements are cheap and high-volume, so {@link Pulse.record} appends to an
  *   in-memory buffer and {@link Pulse.flush} (aka {@link Pulse.ingest}) writes the whole buffer to the
  *   store in one call. In the default eager mode `record` flushes through immediately; in
  *   {@link PulseOptions.lazy} mode it only buffers, leaving the host to `flush` once per request/tick
- *   (the Laravel Pulse `lazy()`/`ingest()` flow).
+ *.
  * - **Recording toggle** — {@link Pulse.disable} suspends capture and {@link Pulse.enable} resumes it;
- *   {@link Pulse.record} is a no-op while disabled (the Laravel `Pulse::stopRecording()` equivalent).
+ *   {@link Pulse.record} is a no-op while disabled.
  * - **Filter gate** — {@link Pulse.filter} registers a gate that can reject an entry before it is
  *   buffered, mirroring `Pulse::filter()`.
  * - **Aggregation** — {@link Pulse.aggregate} delegates to the store and adds top-N selection
- *   (`orderBy` + `limit`), the Laravel Pulse card-query equivalent.
+ *   (`orderBy` + `limit`), the Pulse card-query equivalent.
  *
  * Everything observable is injected — the store and an epoch-millisecond {@link Clock} — so a test can
  * drive the recorder with a fixed clock and assert exact output.
@@ -59,13 +59,13 @@ export interface PulseOptions {
   /**
    * When `true`, {@link Pulse.record} only buffers; the host must call {@link Pulse.flush} (or
    * {@link Pulse.ingest}) to persist. When `false` (default), each `record` flushes through
-   * immediately. The Laravel Pulse `lazy()` equivalent.
+   * immediately.
    */
   lazy?: boolean
 }
 
 /**
- * The Plinth performance recorder — the headless Laravel `Pulse` facade equivalent. Construct one per
+ * The Plinth performance recorder. Construct one per
  * application (sharing it via the container) with the store and seams it should use, then have
  * recorders and application code call {@link record} (or the typed entry builders + {@link ingestDraft})
  * to capture measurements, and {@link aggregate} / {@link values} to read them back.
@@ -97,14 +97,14 @@ export class Pulse {
 
   // --- recording toggle ---------------------------------------------------------------------------
 
-  /** Resume capturing measurements — the Laravel `Pulse::startRecording()` equivalent. Returns `this`. */
+  /** Resume capturing measurements. Returns `this`. */
   enable(): this {
     this.isRecording = true
     return this
   }
 
   /**
-   * Suspend capturing measurements — the Laravel `Pulse::stopRecording()` equivalent. While disabled,
+   * Suspend capturing measurements. While disabled,
    * {@link record} is a no-op. Returns `this`.
    */
   disable(): this {
@@ -112,7 +112,7 @@ export class Pulse {
     return this
   }
 
-  /** Whether capture is currently active. The Laravel `Pulse::shouldRecord()` equivalent. */
+  /** Whether capture is currently active. */
   recording(): boolean {
     return this.isRecording
   }
@@ -121,7 +121,7 @@ export class Pulse {
 
   /**
    * Register a global `filter` gate — an entry is recorded only when this (and every other registered)
-   * filter returns `true`. The Laravel `Pulse::filter(callback)` equivalent. Returns `this`.
+   * filter returns `true`. Returns `this`.
    */
   filter(filter: EntryFilterCallback): this {
     this.filters.push(filter)
@@ -135,7 +135,7 @@ export class Pulse {
    * carrying the optional `value` and `tags`, and — unless a registered filter rejects it — buffer it.
    * In eager mode the buffer is flushed to the store immediately; in {@link PulseOptions.lazy} mode it
    * is left for {@link flush}. A no-op when recording is disabled. Returns the built {@link PulseEntry},
-   * or `undefined` when nothing was recorded (disabled or filtered out). The Laravel `Pulse::record`.
+   * or `undefined` when nothing was recorded (disabled or filtered out).
    */
   record(type: string, key: string, value?: number, tags?: string[]): PulseEntry | undefined {
     if (!this.isRecording) return undefined
@@ -170,7 +170,7 @@ export class Pulse {
 
   /**
    * Write every buffered entry to the store in a single {@link PulseStore.record} call and clear the
-   * buffer, returning how many entries were flushed. The Laravel Pulse `ingest`/flush equivalent. A
+   * buffer, returning how many entries were flushed. A
    * no-op (returns `0`) when the buffer is empty. In eager mode {@link record} calls this for you; in
    * {@link PulseOptions.lazy} mode the host calls it once per request/tick.
    */
@@ -182,7 +182,7 @@ export class Pulse {
     return pending.length
   }
 
-  /** Flush the buffer to the store — an alias of {@link flush}, named for the Laravel `Pulse::ingest()`. */
+  /** Flush the buffer to the store — an alias of {@link flush}, named for the `Pulse::ingest()`. */
   ingest(): number {
     return this.flush()
   }
@@ -198,7 +198,7 @@ export class Pulse {
    * Roll recorded entries of `type` up into {@link AggregateRow}s — delegates to
    * {@link PulseStore.aggregate} (grouping by key, optionally bucketing by `query.period`) and then
    * applies top-N selection: orders rows by their aggregated `value` (`query.orderBy`, default `desc`)
-   * and keeps the first `query.limit`. The Laravel Pulse card-aggregate query equivalent. Pending
+   * and keeps the first `query.limit`. Pending
    * buffered entries are flushed first so the aggregate sees them.
    */
   aggregate(type: string, query?: AggregateQuery): AggregateRow[] {
@@ -246,13 +246,13 @@ export class Pulse {
 
   /**
    * Remove every entry recorded strictly before `before` (epoch ms), returning how many were
-   * removed — delegates to {@link PulseStore.prune}. The Laravel Pulse trim equivalent.
+   * removed — delegates to {@link PulseStore.prune}.
    */
   prune(before: number): number {
     return this.store.prune(before)
   }
 
-  /** Discard buffered entries and remove every stored entry — the Laravel `pulse:clear` equivalent. */
+  /** Discard buffered entries and remove every stored entry. */
   clear(): void {
     this.buffer = []
     this.store.clear()

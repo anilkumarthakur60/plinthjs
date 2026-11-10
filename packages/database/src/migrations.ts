@@ -1,5 +1,5 @@
 /**
- * Migrations — the `Illuminate\Database\Migrations` equivalent. A {@link Migration} declares its
+ * Migrations. A {@link Migration} declares its
  * forward (`up`) and reverse (`down`) schema changes; the {@link Migrator} runs pending migrations
  * in order (each in a transaction), records them in a `migrations` table with a batch number, and
  * rolls back the most recent batch(es) — plus the `migrate:refresh`/`migrate:fresh`/`migrate:status`
@@ -14,7 +14,7 @@ import { Schema } from './schema'
 import type { Connection } from './connection'
 
 /**
- * A single migration (the `Illuminate\Database\Migrations\Migration` equivalent). Implement `up`
+ * A single migration. Implement `up`
  * to apply the change and `down` to reverse it; both receive a {@link Schema} bound to the active
  * (transactional) connection.
  */
@@ -76,7 +76,7 @@ export interface MigrationStatusEntry {
 
 /**
  * `Migrator` — runs and rolls back {@link Migration}s, tracking applied migrations in a
- * `migrations` table (the `Illuminate\Database\Migrations\Migrator` equivalent).
+ * `migrations` table.
  */
 export class Migrator {
   constructor(private readonly connection: Connection) {}

@@ -56,7 +56,7 @@ describe('Mailer global defaults', () => {
       const mailer = new Mailer(transport).alwaysTo('trap@test.local')
       await mailer.send(
         new Mailable()
-          .to([{ email: 'taylor@laravel.com', name: 'Taylor' }, 'jess@laravel.com'])
+          .to([{ email: 'taylor@example.com', name: 'Taylor' }, 'jess@example.com'])
           .cc('cc@app.com')
           .bcc('bcc@app.com')
           .subject('Hi'),
@@ -65,7 +65,7 @@ describe('Mailer global defaults', () => {
       expect(sent.to).toEqual([{ email: 'trap@test.local' }])
       expect(sent.cc).toEqual([])
       expect(sent.bcc).toEqual([])
-      expect(sent.headers?.['X-To']).toBe('Taylor <taylor@laravel.com>, jess@laravel.com')
+      expect(sent.headers?.['X-To']).toBe('Taylor <taylor@example.com>, jess@example.com')
       expect(sent.headers?.['X-Cc']).toBe('cc@app.com')
       expect(sent.headers?.['X-Bcc']).toBe('bcc@app.com')
     })

@@ -24,7 +24,7 @@ describe('The increments family — every size increments() alone could not expr
   const sqlserver = new SqlServerSchemaGrammar()
   const sqlite = new SqliteSchemaGrammar()
 
-  it('increments()/integerIncrements() are the 4-byte size Laravel documents — INT, not BIGINT', () => {
+  it('increments()/integerIncrements() are the 4-byte size the reference framework documents — INT, not BIGINT', () => {
     const b = new Blueprint('t')
     const a = b.increments('a')
     const c = b.integerIncrements('c')
@@ -146,7 +146,7 @@ describe('Precision arguments', () => {
     expect(sqlserver.compileCreate('t', c)).toContain('[b] DATETIME2(4) NOT NULL')
   })
 
-  it('SQLite ignores precision entirely — no SQL-level representation for it, matching Laravel', () => {
+  it('SQLite ignores precision entirely — no SQL-level representation for it, matching the reference framework', () => {
     const b = new Blueprint('t')
     b.dateTime('a', 3)
     expect(sqlite.compileCreate('t', b)).toBe('CREATE TABLE "t" ("a" DATETIME NOT NULL)')
@@ -162,7 +162,7 @@ describe('Precision arguments', () => {
     expect(pg.columnType(precise)).toBe('FLOAT(10)')
     expect(sqlserver.columnType(plain)).toBe('FLOAT')
     expect(sqlserver.columnType(precise)).toBe('FLOAT(10)')
-    // SQLite's typeFloat ignores precision entirely, matching Laravel's SQLiteGrammar.
+    // SQLite's typeFloat ignores precision entirely, matching the reference framework SQLiteGrammar.
     expect(sqlite.columnType(plain)).toBe('FLOAT')
     expect(sqlite.columnType(precise)).toBe('FLOAT')
   })
@@ -270,7 +270,7 @@ describe('The Postgres timezone bug: Tz forms used to alias their plain twin and
   })
 })
 
-describe('The Tz forms on the other three dialects — real distinct types, matching Laravel exactly', () => {
+describe('The Tz forms on the other three dialects — real distinct types, matching the reference framework exactly', () => {
   it('MySQL has no tz-aware date/time type, so Tz forms fall back to the same keyword as their plain twin (documented no-op)', () => {
     const mysql = new MySqlSchemaGrammar()
     const b = new Blueprint('t')
@@ -291,7 +291,7 @@ describe('The Tz forms on the other three dialects — real distinct types, matc
     expect(sql).toContain('[aware] DATETIMEOFFSET NOT NULL')
   })
 
-  it("SQLite ignores tz-awareness entirely, matching Laravel's SQLiteGrammar", () => {
+  it('SQLite ignores tz-awareness entirely, matching the reference framework SQLiteGrammar', () => {
     const sqlite = new SqliteSchemaGrammar()
     const b = new Blueprint('t')
     b.timestamp('plain')

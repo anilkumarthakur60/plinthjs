@@ -1,10 +1,10 @@
 /**
- * The mutex behind {@link Event.withoutOverlapping} — the Plinth equivalent of Laravel's scheduling
- * `EventMutex` (`Illuminate\Console\Scheduling\EventMutex`, whose default is `CacheEventMutex`). A
+ * The mutex behind {@link Event.withoutOverlapping} — the Plinth equivalent of the usual scheduling
+ * `EventMutex` (whose default is `CacheEventMutex`). A
  * {@link LockStore} is the narrow contract the scheduler needs to stop a still-running task from
  * starting a second time: try to {@link LockStore.acquire} a named lock before running and
  * {@link LockStore.release} it afterwards. Swap in a cross-process implementation (Redis, a cache
- * store, …) to coordinate overlap across machines, exactly as Laravel swaps the cache-backed mutex.
+ * store, …) to coordinate overlap across machines, exactly as most frameworks swap the cache-backed mutex.
  */
 
 /**
@@ -20,7 +20,7 @@ export interface LockStore {
    * @param ttlSeconds Optional time-to-live, in seconds, after which a still-held lock is treated as
    *                   stale and may be re-acquired. Backs {@link Event.withoutOverlapping}'s
    *                   `expiresMinutes` (and {@link Event.onOneServer}), so a crashed run cannot wedge
-   *                   the lock forever — the Plinth analogue of Laravel's mutex expiry. A store that
+   *                   the lock forever — the Plinth analogue of the usual mutex expiry. A store that
    *                   does not honour expiry may ignore it (the lock then lives until released).
    */
   acquire(key: string, ttlSeconds?: number): boolean
@@ -30,8 +30,7 @@ export interface LockStore {
 
 /**
  * `InMemoryLockStore` — the default, single-process {@link LockStore}. Holds the set of currently
- * locked keys in memory, so it prevents overlap within one running process only (the analogue of
- * running Laravel's scheduler against the `array` cache driver). Share one instance across a
+ * locked keys in memory, so it prevents overlap within one running process only. Share one instance across a
  * {@link Schedule} so every event coordinates through the same set.
  */
 export class InMemoryLockStore implements LockStore {

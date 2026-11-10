@@ -1,10 +1,9 @@
 {
   "name": "@plinthjs/view",
   "version": "0.1.0",
-  "description": "Plinth view layer: a Blade-equivalent template compiler and engine (the Illuminate\\View equivalent).",
+  "description": "Plinth view layer: a Blade-equivalent template compiler and engine.",
   "keywords": [
     "plinth",
-    "laravel",
     "framework",
     "typescript",
     "view"

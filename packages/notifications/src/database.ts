@@ -1,5 +1,5 @@
 /**
- * Database notification read/unread management — the Laravel `DatabaseNotification` model +
+ * Database notification read/unread management — the `DatabaseNotification` model +
  * `DatabaseNotificationCollection` equivalent, layered over the injected store seam.
  *
  * The base {@link DatabaseNotificationStore} seam only knows how to `insert`; this module extends
@@ -129,7 +129,7 @@ export interface DatabaseNotificationCollectionOptions {
 
 /**
  * `DatabaseNotificationCollection` — a recipient-scoped view over a
- * {@link ReadableNotificationStore}, the Laravel `$user->notifications` /
+ * {@link ReadableNotificationStore}, the `$user->notifications` /
  * `DatabaseNotificationCollection::markAsRead()` equivalent. Lists latest-first, filters by read
  * state, and flips read receipts (stamped with the injected clock) one row or all at a time.
  */

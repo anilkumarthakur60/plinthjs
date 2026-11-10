@@ -1,11 +1,11 @@
 /**
- * `FormRequest` — the `Illuminate\Foundation\Http\FormRequest` equivalent: the seam that ties the
+ * `FormRequest` — the conventional API equivalent: the seam that ties the
  * rule-based {@link Validator} to an HTTP {@link Request}. Subclass it, define {@link FormRequest.rules}
  * (and optionally {@link FormRequest.messages}, {@link FormRequest.authorize}, and
  * `prepareForValidation`), then call {@link FormRequest.validate} (or the static
  * {@link FormRequest.validate} factory) to authorize and validate the request input in one step.
  *
- * Failure modes mirror Laravel: a false {@link FormRequest.authorize} throws {@link AuthorizationError}
+ * Failure modes mirror the conventional: a false {@link FormRequest.authorize} throws {@link AuthorizationError}
  * (a 403 for the HTTP layer to render); failed validation throws {@link ValidationError} (a 422).
  * The API is async end-to-end, matching the async {@link Validator}.
  */
@@ -31,7 +31,7 @@ export async function validate(
   return Validator.make(request.all(), rules, messages).validate()
 }
 
-/** Thrown when {@link FormRequest.authorize} returns `false` — the Laravel authorization 403. */
+/** Thrown when {@link FormRequest.authorize} returns `false` — the authorization 403. */
 export class AuthorizationError extends Error {
   /** The HTTP status this renders as — read structurally by `@plinthjs/http`'s handler (a 403). */
   readonly status = 403
@@ -49,20 +49,20 @@ export abstract class FormRequest {
 
   constructor(protected readonly request: Request) {}
 
-  /** The validation rules for the request (the Laravel `rules()`); subclasses define this. */
+  /** The validation rules for the request; subclasses define this. */
   abstract rules(): RulesMap
 
-  /** Custom message overrides (the Laravel `messages()`); none by default. */
+  /** Custom message overrides; none by default. */
   messages(): MessagesMap {
     return {}
   }
 
-  /** Whether the current request is authorized (the Laravel `authorize()`); allowed by default. */
+  /** Whether the current request is authorized; allowed by default. */
   authorize(): boolean {
     return true
   }
 
-  /** Hook to normalize/augment the input before validation (the Laravel `prepareForValidation`). */
+  /** Hook to normalize/augment the input before validation. */
   protected prepareForValidation(data: Record<string, unknown>): Record<string, unknown> {
     return data
   }
@@ -72,7 +72,7 @@ export abstract class FormRequest {
     void validator
   }
 
-  /** The data to validate — the merged request input by default (the Laravel `validationData`). */
+  /** The data to validate — the merged request input by default. */
   protected validationData(): Record<string, unknown> {
     return this.request.all()
   }
@@ -85,7 +85,7 @@ export abstract class FormRequest {
     return this.validator().validate()
   }
 
-  /** The validated subset of the input (the Laravel `$request->validated()`). */
+  /** The validated subset of the input. */
   async validated(): Promise<Record<string, unknown>> {
     return this.validate()
   }

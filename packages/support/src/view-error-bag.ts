@@ -1,6 +1,6 @@
 /**
- * `ViewErrorBag` — the named-bag container handed to views, mirroring Laravel's
- * `Illuminate\Support\ViewErrorBag`. Holds one {@link MessageBag} per name; {@link getBag} never
+ * `ViewErrorBag` — the named-bag container handed to views, modelled on the
+ * Follows the usual conventions. Holds one {@link MessageBag} per name; {@link getBag} never
  * returns `undefined` (an absent name yields a fresh empty bag), and the message helpers
  * (`count`, `any`, `first`, `has`, `all`) proxy to the `default` bag.
  */

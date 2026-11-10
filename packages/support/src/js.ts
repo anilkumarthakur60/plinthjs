@@ -1,9 +1,9 @@
 /**
- * `Js` — convert data to an HTML-safe JavaScript expression, mirroring Laravel's
- * `Illuminate\Support\Js`. The HTML-significant characters (`<`, `>`, `&`, `"`, `'`) are emitted
+ * `Js` — convert data to an HTML-safe JavaScript expression, modelled on the
+ * Follows the usual conventions. The HTML-significant characters (`<`, `>`, `&`, `"`, `'`) are emitted
  * as `\uXXXX` escapes (PHP's `JSON_HEX_*` flags), so the result is safe to embed in `<script>`
  * blocks and HTML attributes; strings become single-quoted literals and objects/arrays become
- * `JSON.parse('...')` expressions, exactly like Laravel. `undefined` is encoded as `null`.
+ * `JSON.parse('...')` expressions, exactly. `undefined` is encoded as `null`.
  */
 
 /** A literal backslash, kept out of string-escape syntax entirely. */
@@ -64,7 +64,7 @@ export class Js {
     this.js = js
   }
 
-  /** Create a new HTML-safe JavaScript expression from the given data (Laravel's `Js::from`). */
+  /** Create a new HTML-safe JavaScript expression from the given data. */
   static from(data?: unknown): Js {
     if (data instanceof Js) return new Js(data.toString())
 
@@ -81,7 +81,7 @@ export class Js {
     return this.js
   }
 
-  /** Alias of {@link html} (Laravel's `Htmlable::toHtml`). */
+  /** Alias of {@link html}. */
   toHtml(): string {
     return this.js
   }

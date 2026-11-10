@@ -1,5 +1,5 @@
 /**
- * Email verification — the Laravel `MustVerifyEmail` flow. {@link EmailVerifier} mints a signed,
+ * Email verification — the `MustVerifyEmail` flow. {@link EmailVerifier} mints a signed,
  * expiring proof that a verification link was issued for a user's current email, and verifies it
  * before marking the user verified. The proof is an HMAC over the user id, a hash of the email, and
  * an expiry, so it cannot be forged and is invalidated if the email changes. Signing/clock are
@@ -11,7 +11,7 @@ import { Verified } from './events'
 
 import type { AuthEvents, Authenticatable } from './contracts'
 
-/** A user whose email address can be verified. The Laravel `MustVerifyEmail` contract. */
+/** A user whose email address can be verified. */
 export interface MustVerifyEmail {
   /** The email address being verified. */
   getEmailForVerification(): string

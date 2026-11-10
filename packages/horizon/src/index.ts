@@ -1,5 +1,5 @@
 /**
- * `@plinthjs/horizon` — the Laravel Horizon equivalent, headless: a queue supervisor + metrics built on
+ * `@plinthjs/horizon`, headless: a queue supervisor + metrics built on
  * `@plinthjs/queue`, with no dashboard UI.
  *
  * Two pieces, both fully deterministic and testable without spawning OS processes:

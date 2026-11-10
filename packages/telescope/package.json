@@ -1,10 +1,9 @@
 {
   "name": "@plinthjs/telescope",
   "version": "0.1.0",
-  "description": "Plinth debug recorder/watchers (the Laravel Telescope equivalent, headless).",
+  "description": "Plinth debug recorder/watchers.",
   "keywords": [
     "plinth",
-    "laravel",
     "framework",
     "typescript",
     "telescope"

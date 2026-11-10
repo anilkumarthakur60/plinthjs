@@ -1,7 +1,7 @@
 /**
- * Pagination — the Laravel `Illuminate\Pagination` equivalent. A {@link LengthAwarePaginator}
- * mirrors `Illuminate\Pagination\LengthAwarePaginator` (it knows the grand total, so it can report
- * a last page), while {@link Paginator} mirrors the lightweight `Illuminate\Pagination\Paginator`
+ * Pagination. A {@link LengthAwarePaginator}
+ * follows the conventional design (it knows the grand total, so it can report
+ * a last page), while {@link Paginator} follows the lightweight conventional design
  * (a "simple" paginator that only knows whether more pages exist). The {@link paginate} and
  * {@link simplePaginate} helpers are the `Builder::paginate()` / `Builder::simplePaginate()`
  * equivalents, executing a {@link QueryBuilder} into the matching paginator.
@@ -11,7 +11,7 @@ import type { Binding, Row } from './driver'
 import type { QueryBuilder } from './query-builder'
 
 /**
- * The serialized JSON shape of a {@link LengthAwarePaginator}, matching Laravel's
+ * The serialized JSON shape of a {@link LengthAwarePaginator}, matching the reference framework's
  * `LengthAwarePaginator::toArray()` (snake_case keys).
  */
 export interface LengthAwarePaginatorJson<T> {
@@ -25,7 +25,7 @@ export interface LengthAwarePaginatorJson<T> {
 }
 
 /**
- * The serialized JSON shape of a {@link Paginator}, matching Laravel's `Paginator::toArray()`
+ * The serialized JSON shape of a {@link Paginator}, matching the conventional `Paginator::toArray()`
  * (the simple paginator omits `total`/`last_page` since it never counts the full result set).
  */
 export interface PaginatorJson<T> {
@@ -35,7 +35,7 @@ export interface PaginatorJson<T> {
 }
 
 /**
- * `LengthAwarePaginator` — the `Illuminate\Pagination\LengthAwarePaginator` equivalent. Holds the
+ * `LengthAwarePaginator`. Holds the
  * items for the current page plus the grand `total`, so it can compute the last page, the 1-based
  * `from`/`to` window, and whether more pages remain.
  */
@@ -101,7 +101,7 @@ export class LengthAwarePaginator<T> {
     return this.page <= 1
   }
 
-  /** Serialize to Laravel's snake_case paginator shape. */
+  /** Serialize to the conventional snake_case paginator shape. */
   toJSON(): LengthAwarePaginatorJson<T> {
     return {
       data: this.itemsForPage,
@@ -116,7 +116,7 @@ export class LengthAwarePaginator<T> {
 }
 
 /**
- * `Paginator` — the lightweight `Illuminate\Pagination\Paginator` equivalent. It never counts the
+ * `Paginator` — the lightweight. It never counts the
  * full result set; it only knows the current page's items and whether more pages follow (typically
  * derived by fetching one extra row).
  */
@@ -159,7 +159,7 @@ export class Paginator<T> {
     return this.page <= 1
   }
 
-  /** Serialize to Laravel's simple-paginator shape (no `total`/`last_page`). */
+  /** Serialize to the conventional simple-paginator shape (no `total`/`last_page`). */
   toJSON(): PaginatorJson<T> {
     return {
       data: this.itemsForPage,
@@ -170,8 +170,7 @@ export class Paginator<T> {
 }
 
 /**
- * `Cursor` — an opaque, position-based pagination pointer (the
- * `Illuminate\Pagination\Cursor` equivalent). It carries the ordering-column values of a boundary
+ * `Cursor` — an opaque, position-based pagination pointer. It carries the ordering-column values of a boundary
  * row plus a direction flag, and serialises to/from a URL-safe base64 string so it can travel in a
  * query parameter without exposing offsets.
  */
@@ -229,7 +228,7 @@ export class Cursor {
 }
 
 /**
- * The serialized JSON shape of a {@link CursorPaginator}, matching Laravel's
+ * The serialized JSON shape of a {@link CursorPaginator}, matching the reference framework's
  * `CursorPaginator::toArray()` — it carries opaque next/previous cursor strings rather than page
  * numbers, and (like the simple paginator) never counts the full result set.
  */
@@ -241,7 +240,7 @@ export interface CursorPaginatorJson<T> {
 }
 
 /**
- * `CursorPaginator` — the `Illuminate\Pagination\CursorPaginator` equivalent. Holds the current
+ * `CursorPaginator`. Holds the current
  * page's items and the cursors used to fetch the next/previous page. Cursor pagination is stable
  * under inserts/deletes and avoids large `offset`s, at the cost of random page access.
  */
@@ -284,7 +283,7 @@ export class CursorPaginator<T> {
     return this.nextCursorRef !== null
   }
 
-  /** Serialize to Laravel's cursor-paginator shape (opaque cursor strings, no totals). */
+  /** Serialize to the conventional cursor-paginator shape (opaque cursor strings, no totals). */
   toJSON(): CursorPaginatorJson<T> {
     return {
       data: this.itemsForPage,
@@ -296,8 +295,8 @@ export class CursorPaginator<T> {
 }
 
 /**
- * Paginate a {@link QueryBuilder} into a {@link LengthAwarePaginator} — the `Builder::paginate()`
- * equivalent. Runs a `count()` for the grand total and a windowed `forPage().get()` for the page's
+ * Paginate a {@link QueryBuilder} into a {@link LengthAwarePaginator} — the conventional `paginate()`
+ * helper. Runs a `count()` for the grand total and a windowed `forPage().get()` for the page's
  * rows, each against an independent {@link QueryBuilder.clone} so the source query is untouched.
  */
 export async function paginate(

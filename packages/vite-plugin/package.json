@@ -1,10 +1,9 @@
 {
   "name": "@plinthjs/vite-plugin",
   "version": "0.1.0",
-  "description": "Plinth Vite plugin: the laravel-vite-plugin equivalent: input entries, build manifest, dev hot file, and full-reload refresh. Pairs with @plinthjs/vite.",
+  "description": "Plinth Vite plugin: the conventional first-party Vite plugin equivalent: input entries, build manifest, dev hot file, and full-reload refresh. Pairs with @plinthjs/vite.",
   "keywords": [
     "plinth",
-    "laravel",
     "framework",
     "typescript",
     "vite-plugin"

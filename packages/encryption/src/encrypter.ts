@@ -1,6 +1,6 @@
 /**
  * `Encrypter` — authenticated symmetric encryption over `node:crypto`.
- * The Laravel `Illuminate\Encryption\Encrypter` equivalent: a 32-byte application key,
+ * The equivalent: a 32-byte application key,
  * AES-256-GCM with a random IV, and an authentication tag verified on decrypt. Values are
  * JSON-serialized before encryption and revived afterwards, so any JSON-safe value round-trips.
  */
@@ -14,11 +14,11 @@ const KEY_BYTES = 32
 const IV_BYTES = 12
 /** GCM authentication tag length, in bytes. */
 const TAG_BYTES = 16
-/** Prefix used by `base64:`-encoded keys — the Laravel `APP_KEY` convention. */
+/** Prefix used by `base64:`-encoded keys — the `APP_KEY` convention. */
 const BASE64_PREFIX = 'base64:'
 
 /**
- * The on-the-wire shape of an encrypted payload, before base64-wrapping. Mirrors Laravel's
+ * The on-the-wire shape of an encrypted payload, before base64-wrapping. Mirrors the reference framework's
  * `{ iv, value, mac }` envelope, adapted to GCM (the auth tag replaces a separate HMAC).
  */
 interface EncryptedEnvelope {
@@ -32,7 +32,7 @@ interface EncryptedEnvelope {
 
 /**
  * Thrown when a payload cannot be decrypted: a malformed envelope, the wrong key, or a tampered
- * IV/tag/ciphertext (the auth tag fails to verify). The Laravel `DecryptException` equivalent.
+ * IV/tag/ciphertext (the auth tag fails to verify).
  */
 export class DecryptionError extends Error {
   override readonly name = 'DecryptionError'
@@ -67,7 +67,7 @@ function normalizeKey(key: Buffer | string): Buffer {
 }
 
 /**
- * Authenticated AES-256-GCM encrypter. The Laravel `Illuminate\Encryption\Encrypter` equivalent.
+ * Authenticated AES-256-GCM encrypter.
  */
 export class Encrypter {
   private readonly key: Buffer
@@ -76,11 +76,10 @@ export class Encrypter {
 
   /**
    * @param key A 32-byte key, either a raw `Buffer`, a 32-byte UTF-8 string, or a
-   * `base64:<...>` string (the Laravel `APP_KEY` convention). Throws {@link InvalidKeyError}
+   * `base64:<...>` string. Throws {@link InvalidKeyError}
    * if it does not decode to exactly 32 bytes.
    * @param previousKeys Rotated-out keys (same accepted formats) that {@link decrypt} /
-   * {@link decryptString} fall back to, in order, when the current key fails. The Laravel
-   * `APP_PREVIOUS_KEYS` equivalent. Each must also decode to exactly 32 bytes.
+   * {@link decryptString} fall back to, in order, when the current key fails. Each must also decode to exactly 32 bytes.
    */
   constructor(key: Buffer | string, previousKeys: readonly (Buffer | string)[] = []) {
     this.key = normalizeKey(key)
@@ -88,32 +87,30 @@ export class Encrypter {
   }
 
   /**
-   * Return a new `Encrypter` with the same current key and the given previous keys. The Laravel
-   * `Encrypter::previousKeys()` equivalent, expressed immutably in Plinth's `with*` style.
+   * Return a new `Encrypter` with the same current key and the given previous keys.
    */
   withPreviousKeys(keys: readonly (Buffer | string)[]): Encrypter {
     return new Encrypter(this.key, keys)
   }
 
-  /** The current encryption key. The Laravel `Encrypter::getKey()` equivalent. */
+  /** The current encryption key. */
   getKey(): Buffer {
     return Buffer.from(this.key)
   }
 
   /**
-   * The current key followed by every previous key, in fallback order. The Laravel
-   * `Encrypter::getAllKeys()` equivalent.
+   * The current key followed by every previous key, in fallback order.
    */
   getAllKeys(): Buffer[] {
     return [this.key, ...this.previousKeys].map((key) => Buffer.from(key))
   }
 
-  /** The previous (rotated-out) keys. The Laravel `Encrypter::getPreviousKeys()` equivalent. */
+  /** The previous (rotated-out) keys. */
   getPreviousKeys(): Buffer[] {
     return this.previousKeys.map((key) => Buffer.from(key))
   }
 
-  /** Generate a fresh 32-byte key. The Laravel `Encrypter::generateKey()` equivalent. */
+  /** Generate a fresh 32-byte key. */
   static generateKey(): Buffer {
     return randomBytes(KEY_BYTES)
   }
@@ -135,7 +132,7 @@ export class Encrypter {
 
   /**
    * JSON-serialize and encrypt a value. Returns a base64-encoded envelope containing the random
-   * IV, the GCM auth tag, and the ciphertext. The Laravel `Encrypter::encrypt()` equivalent.
+   * IV, the GCM auth tag, and the ciphertext.
    */
   encrypt(value: unknown): string {
     return this.encryptString(JSON.stringify(value))
@@ -143,7 +140,7 @@ export class Encrypter {
 
   /**
    * Decrypt a payload produced by {@link encrypt} and JSON-parse the result. Throws
-   * {@link DecryptionError} on tamper or wrong key. The Laravel `Encrypter::decrypt()` equivalent.
+   * {@link DecryptionError} on tamper or wrong key.
    */
   // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters -- T is the caller-supplied cast type for the deserialized value; removing it loses call-site inference
   decrypt<T = unknown>(payload: string): T {
@@ -151,8 +148,7 @@ export class Encrypter {
   }
 
   /**
-   * Encrypt a raw string without JSON-serializing it. The Laravel `Encrypter::encryptString()`
-   * equivalent — use when the plaintext is already a string and you want it back verbatim.
+   * Encrypt a raw string without JSON-serializing it.
    */
   encryptString(value: string): string {
     const iv = randomBytes(IV_BYTES)
@@ -171,7 +167,7 @@ export class Encrypter {
   /**
    * Decrypt a raw-string payload produced by {@link encryptString}. Tries the current key first,
    * then each previous key in order, and throws {@link DecryptionError} only once every key has
-   * failed (tamper, or no matching key). The Laravel `Encrypter::decryptString()` equivalent.
+   * failed (tamper, or no matching key).
    */
   decryptString(payload: string): string {
     const envelope = this.parse(payload)
@@ -214,7 +210,7 @@ export class Encrypter {
 
   /**
    * Constant-time equality for two strings, exposed for callers that need to compare opaque
-   * tokens without leaking length-independent timing. The Laravel `hash_equals()` analog.
+   * tokens without leaking length-independent timing.
    */
   static hashEquals(a: string, b: string): boolean {
     const left = Buffer.from(a, 'utf8')

@@ -1,6 +1,6 @@
 # @plinthjs/vite
 
-The Plinth Vite integration, the Laravel `Illuminate\Foundation\Vite` equivalent (the `@vite`
+The Plinth Vite integration (the `@vite`
 directive). `Vite` resolves entrypoints to the HTML tags a page needs:
 
 - **Hot (dev):** when the dev server's hot file exists, tags point at the running dev server and
@@ -56,7 +56,7 @@ const vite = new Vite({
   assetUrl: 'https://cdn.example.com', // prefix for built asset URLs (default same-origin)
 })
 
-// Or adjust later, Laravel style.
+// Or adjust later, framework-style.
 vite
   .useBuildDirectory('admin-build')
   .useHotFile('public/admin.hot')

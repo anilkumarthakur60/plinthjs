@@ -1,6 +1,5 @@
 /**
- * The modern authoring value objects — the Laravel `Illuminate\Mail\Mailables\Envelope` and
- * `Illuminate\Mail\Mailables\Content` equivalents. Instead of (or alongside) the fluent
+ * The modern authoring value objects. Instead of (or alongside) the fluent
  * `build()` style, a {@link Mailable} subclass can describe itself declaratively by overriding
  * `envelope()`, `content()`, and `attachments()`:
  *
@@ -39,8 +38,7 @@ function toAddressList(recipients: Recipients | undefined): Address[] {
 }
 
 /**
- * Constructor options for {@link Envelope} — every field of the Laravel
- * `Envelope(from:, to:, cc:, bcc:, replyTo:, subject:, tags:, metadata:)` named arguments.
+ * Constructor options for {@link Envelope} — every field of the `Envelope(from:, to:, cc:, bcc:, replyTo:, subject:, tags:, metadata:)` named arguments.
  */
 export interface EnvelopeOptions {
   /** The sender address. */
@@ -62,8 +60,7 @@ export interface EnvelopeOptions {
 }
 
 /**
- * `Envelope` — the message's addressing and identity, the Laravel
- * `Illuminate\Mail\Mailables\Envelope` equivalent. Returned from a mailable's `envelope()` hook;
+ * `Envelope` — the message's addressing and identity. Returned from a mailable's `envelope()` hook;
  * every recipient field is normalized to a concrete {@link Address} list at construction so the
  * envelope is a stable, immutable snapshot.
  */
@@ -86,7 +83,7 @@ export class Envelope {
   readonly metadata: Readonly<Metadata>
 
   /**
-   * @param options The envelope fields; every one is optional, mirroring Laravel's named arguments.
+   * @param options The envelope fields; every one is optional, mirroring the usual named arguments.
    */
   constructor(options: EnvelopeOptions = {}) {
     this.from = options.from === undefined ? null : toAddress(options.from)
@@ -101,10 +98,9 @@ export class Envelope {
 }
 
 /**
- * Constructor options for {@link Content} — the Laravel
- * `Content(view:, html:, text:, markdown:, with:)` named arguments. `markdown` is a list of
+ * Constructor options for {@link Content} — the `Content(view:, html:, text:, markdown:, with:)` named arguments. `markdown` is a list of
  * Markdown lines rendered by the in-house renderer (see `renderMarkdown`), standing in for
- * Laravel's Markdown template name.
+ * the usual Markdown template name.
  */
 export interface ContentOptions {
   /** The HTML view/template name (with no view engine wired in, also the rendered HTML body). */
@@ -120,8 +116,7 @@ export interface ContentOptions {
 }
 
 /**
- * `Content` — the message's body definition, the Laravel `Illuminate\Mail\Mailables\Content`
- * equivalent. Returned from a mailable's `content()` hook. Immutable: every field is snapshotted
+ * `Content` — the message's body definition.  Returned from a mailable's `content()` hook. Immutable: every field is snapshotted
  * at construction.
  */
 export class Content {
@@ -137,7 +132,7 @@ export class Content {
   readonly with: Readonly<ViewData>
 
   /**
-   * @param options The content fields; every one is optional, mirroring Laravel's named arguments.
+   * @param options The content fields; every one is optional, mirroring the usual named arguments.
    */
   constructor(options: ContentOptions = {}) {
     this.view = options.view ?? null

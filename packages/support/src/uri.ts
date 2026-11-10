@@ -1,5 +1,5 @@
 /**
- * `Uri` — a fluent, immutable URL builder, mirroring Laravel's `Illuminate\Support\Uri` (which
+ * `Uri` — a fluent, immutable URL builder, following the conventional design (which
  * wraps League\Uri; here the components are parsed and re-assembled directly so relative
  * references work too). Every `with*` method returns a new instance.
  *
@@ -130,7 +130,7 @@ function normalizeScalar(val: string | number | boolean): string {
 }
 
 /**
- * The query-string helper returned by {@link Uri.query} — Laravel's `UriQueryString`, with typed
+ * The query-string helper returned by {@link Uri.query} — the conventional `UriQueryString`, with typed
  * accessors over the decoded parameters.
  */
 export class UriQueryString {
@@ -237,7 +237,7 @@ export class Uri {
     return scheme !== null && DEFAULT_PORTS[scheme] === port ? null : port
   }
 
-  /** The path with surrounding slashes trimmed; empty paths come back as `'/'` (Laravel-style). */
+  /** The path with surrounding slashes trimmed; empty paths come back as `'/'`. */
   path(): string {
     const trimmed = this.parts.path.replaceAll(/^\/+|\/+$/g, '')
     return trimmed === '' ? '/' : trimmed
@@ -305,7 +305,7 @@ export class Uri {
     return new Uri({ ...this.parts, query: buildQueryString(next) })
   }
 
-  /** A new instance whose query is exactly `query` (Laravel's `replaceQuery`). */
+  /** A new instance whose query is exactly `query`. */
   replaceQuery(query: Record<string, UriQueryValue>): Uri {
     return this.withQuery(query, false)
   }
@@ -358,7 +358,7 @@ export class Uri {
     return this.render(this.parts.query)
   }
 
-  /** Alias of {@link toString} (Laravel's `value()`). */
+  /** Alias of {@link toString}. */
   value(): string {
     return this.toString()
   }

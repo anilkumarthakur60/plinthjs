@@ -1,10 +1,9 @@
 {
   "name": "@plinthjs/storage",
   "version": "0.1.0",
-  "description": "Plinth filesystem abstraction: disks over node:fs + in-memory (the Illuminate\\Filesystem equivalent).",
+  "description": "Plinth filesystem abstraction: disks over node:fs + in-memory.",
   "keywords": [
     "plinth",
-    "laravel",
     "framework",
     "typescript",
     "storage"

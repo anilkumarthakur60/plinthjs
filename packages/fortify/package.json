@@ -1,10 +1,9 @@
 {
   "name": "@plinthjs/fortify",
   "version": "0.1.0",
-  "description": "Plinth headless authentication backend (the Laravel Fortify equivalent).",
+  "description": "Plinth headless authentication backend.",
   "keywords": [
     "plinth",
-    "laravel",
     "framework",
     "typescript",
     "fortify"

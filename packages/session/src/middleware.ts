@@ -1,5 +1,5 @@
 /**
- * HTTP middleware bridging `@plinthjs/session` to `@plinthjs/http`, the Laravel `StartSession` +
+ * HTTP middleware bridging `@plinthjs/session` to `@plinthjs/http`, the `StartSession` +
  * `VerifyCsrfToken` equivalents. {@link startSession} loads a {@link Session} from the request
  * cookie, attaches it to the request (readable via {@link getSession}), and saves it plus refreshes
  * the cookie once the response exists. {@link verifyCsrfToken} requires a valid token on
@@ -27,7 +27,7 @@ export function getSession(req: Request): Session | undefined {
 
 /**
  * The active session, or a thrown error when {@link startSession} did not run — the guaranteed-present
- * accessor for controllers behind the session middleware (the Laravel `$request->session()`). Use
+ * accessor for controllers behind the session middleware. Use
  * {@link getSession} when absence is a normal case.
  */
 export function session(req: Request): Session {
@@ -104,7 +104,7 @@ export interface CsrfOptions {
   /** The readable-cookie name. Defaults to `XSRF-TOKEN`. */
   cookieName?: string
   /**
-   * Request paths exempt from verification (the Laravel `VerifyCsrfToken::$except`). Each entry is
+   * Request paths exempt from verification. Each entry is
    * matched against the request path with `*` wildcards; leading slashes are ignored, so both
    * `'webhooks/*'` and `'/webhooks/*'` work, as does `'*'` to exempt everything.
    */

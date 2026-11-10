@@ -1,12 +1,12 @@
 /**
  * `HttpClient` — a fluent, immutable-ish "pending request" builder over the global `fetch`.
- * The Laravel `Illuminate\Http\Client\PendingRequest` equivalent: configure headers/auth/body
+ * The conventional equivalent: configure headers/auth/body
  * encoding/timeout/retries fluently, then dispatch with `get`/`post`/`put`/`patch`/`delete`/`head`
  * or the generic `send`. The `fetch` implementation is injectable so tests never hit the network.
  */
 import { HttpResponse } from './response'
 
-/** A plain header bag. The Laravel array-of-headers equivalent. */
+/** A plain header bag. */
 export type HeaderBag = Record<string, string>
 
 /** A query string source — values are coerced to strings; arrays repeat the key. */
@@ -15,7 +15,7 @@ export type QueryParams = Record<
   string | number | boolean | null | undefined | readonly (string | number | boolean)[]
 >
 
-/** How the request body should be encoded. Mirrors Laravel's `asJson()`/`asForm()`/`asMultipart()`. */
+/** How the request body should be encoded. Follows the usual `asJson()`/`asForm()`/`asMultipart()`. */
 export type BodyFormat = 'json' | 'form' | 'multipart'
 
 /** A request body — an object (encoded per {@link BodyFormat}) or a raw string. */
@@ -26,7 +26,7 @@ export type AttachmentContents = string | Uint8Array
 
 /**
  * The mutable, normalised view of an outgoing request handed to a {@link RequestMiddleware}.
- * Mirrors the Laravel `beforeSending` callback receiving the `Request` so a hook can inspect or
+ * Mirrors the `beforeSending` callback receiving the `Request` so a hook can inspect or
  * tweak the method/URL/headers/body before dispatch.
  */
 export interface OutgoingRequest {
@@ -41,16 +41,14 @@ export interface OutgoingRequest {
 }
 
 /**
- * A request hook run just before dispatch (and before each retry attempt). The Laravel
- * `PendingRequest::beforeSending($callback)` equivalent — mutate {@link OutgoingRequest} in place.
+ * A request hook run just before dispatch (and before each retry attempt).
  */
 export type RequestMiddleware = (request: OutgoingRequest) => void
 
 /**
  * Backoff strategy between retry attempts. A number is a fixed delay in milliseconds; a function
  * computes the delay from the 1-based attempt number (e.g. `(n) => n * 100` for linear, or
- * `(n) => 2 ** (n - 1) * 100` for exponential). The Laravel `retry($times, $sleepMilliseconds)`
- * backoff-closure equivalent.
+ * `(n) => 2 ** (n - 1) * 100` for exponential).
  */
 export type Backoff = number | ((attempt: number) => number)
 
@@ -64,15 +62,15 @@ export interface SendOptions {
   headers?: HeaderBag
 }
 
-/** Constructor options for {@link HttpClient}. The Laravel `Http::withOptions(...)` equivalent. */
+/** Constructor options for {@link HttpClient}. */
 export interface HttpClientOptions {
   /** The `fetch` implementation to use. Defaults to the global `fetch`. Inject a fake in tests. */
   fetch?: typeof fetch
-  /** Base URL prepended to relative request paths. The Laravel `baseUrl()` equivalent. */
+  /** Base URL prepended to relative request paths. */
   baseUrl?: string
   /** Default headers sent with every request. */
   headers?: HeaderBag
-  /** Default query parameters merged into every request. The Laravel `withQueryParameters()` equivalent. */
+  /** Default query parameters merged into every request. */
   query?: QueryParams
   /** Per-request timeout in milliseconds (via `AbortController`). 0 disables the timeout. */
   timeout?: number
@@ -84,7 +82,7 @@ export interface HttpClientOptions {
   sleep?: (ms: number) => Promise<void>
   /** Initial body encoding. Defaults to `'json'`. */
   bodyFormat?: BodyFormat
-  /** Request hooks run before each dispatch. The Laravel `beforeSending()` equivalent. */
+  /** Request hooks run before each dispatch. */
   beforeSending?: readonly RequestMiddleware[]
 }
 
@@ -174,7 +172,7 @@ interface ClientState {
 
 /**
  * Fluent HTTP client. Each mutator records configuration on the instance and returns `this`, so
- * calls chain (`Http().withToken(t).asJson().post(...)`). The Laravel `PendingRequest` equivalent.
+ * calls chain (`Http().withToken(t).asJson().post(...)`).
  */
 export class HttpClient {
   private readonly state: ClientState
@@ -201,15 +199,14 @@ export class HttpClient {
 
   // --- Fluent configuration ------------------------------------------------
 
-  /** Merge additional default headers. The Laravel `withHeaders($headers)` equivalent. */
+  /** Merge additional default headers. */
   withHeaders(headers: HeaderBag): this {
     Object.assign(this.state.headers, headers)
     return this
   }
 
   /**
-   * Set a Bearer `Authorization` header. The Laravel `withToken($token, $type = 'Bearer')`
-   * equivalent.
+   * Set a Bearer `Authorization` header.
    */
   withToken(token: string, type = 'Bearer'): this {
     this.state.headers['Authorization'] = `${type} ${token}`
@@ -217,8 +214,7 @@ export class HttpClient {
   }
 
   /**
-   * Set a Basic `Authorization` header from a username/password pair. The Laravel
-   * `withBasicAuth($username, $password)` equivalent — the credentials are base64-encoded.
+   * Set a Basic `Authorization` header from a username/password pair.
    */
   withBasicAuth(username: string, password: string): this {
     const encoded = base64Encode(`${username}:${password}`)
@@ -227,27 +223,26 @@ export class HttpClient {
   }
 
   /**
-   * Merge default query parameters sent with every request. The Laravel
-   * `withQueryParameters($params)` equivalent — per-call query values take precedence.
+   * Merge default query parameters sent with every request.
    */
   withQuery(query: QueryParams): this {
     Object.assign(this.state.query, query)
     return this
   }
 
-  /** Register a hook run before each dispatch. The Laravel `beforeSending($callback)` equivalent. */
+  /** Register a hook run before each dispatch. */
   beforeSending(middleware: RequestMiddleware): this {
     this.state.beforeSending.push(middleware)
     return this
   }
 
-  /** Set the base URL prepended to relative paths. The Laravel `baseUrl($url)` equivalent. */
+  /** Set the base URL prepended to relative paths. */
   baseUrl(url: string): this {
     this.state.baseUrl = url
     return this
   }
 
-  /** Set the per-request timeout in milliseconds. The Laravel `timeout($seconds)` equivalent. */
+  /** Set the per-request timeout in milliseconds. */
   timeout(ms: number): this {
     this.state.timeout = ms
     return this
@@ -256,8 +251,7 @@ export class HttpClient {
   /**
    * Configure retries: `times` attempts beyond the first, with an optional backoff between each.
    * `backoff` is either a fixed delay in milliseconds or a function of the 1-based attempt number
-   * (e.g. `(n) => 2 ** (n - 1) * 100` for exponential backoff). The Laravel
-   * `retry($times, $sleepMilliseconds)` equivalent (the function form mirrors its backoff closure).
+   * (e.g. `(n) => 2 ** (n - 1) * 100` for exponential backoff).
    */
   retry(times: number, backoff: Backoff = 0): this {
     this.state.retries = times
@@ -265,25 +259,25 @@ export class HttpClient {
     return this
   }
 
-  /** Send the body as JSON. The Laravel `asJson()` equivalent (also the default). */
+  /** Send the body as JSON. */
   asJson(): this {
     this.state.bodyFormat = 'json'
     return this
   }
 
-  /** Send the body as `application/x-www-form-urlencoded`. The Laravel `asForm()` equivalent. */
+  /** Send the body as `application/x-www-form-urlencoded`. */
   asForm(): this {
     this.state.bodyFormat = 'form'
     return this
   }
 
-  /** Set the `Accept` header. The Laravel `accept($contentType)` equivalent. */
+  /** Set the `Accept` header. */
   accept(type: string): this {
     this.state.headers['Accept'] = type
     return this
   }
 
-  /** Set the `Accept` header to `application/json`. The Laravel `acceptJson()` equivalent. */
+  /** Set the `Accept` header to `application/json`. */
   acceptJson(): this {
     this.state.headers['Accept'] = 'application/json'
     return this
@@ -296,8 +290,7 @@ export class HttpClient {
   }
 
   /**
-   * Attach a file part to the request, switching the body to `multipart/form-data` — the Laravel
-   * `attach($name, $contents, $filename, $headers)` equivalent. `contents` may be a string or raw
+   * Attach a file part to the request, switching the body to `multipart/form-data`. `contents` may be a string or raw
    * bytes (`Buffer`/`Uint8Array`). Any object body passed to `post()`/`put()`/… is encoded as the
    * form's text fields alongside the attached parts; the boundary is generated per request.
    */
@@ -314,7 +307,7 @@ export class HttpClient {
 
   /**
    * Install a raw request body with an explicit `Content-Type`, sent whenever a request method
-   * carries a body and no per-call body is supplied — the Laravel `withBody($content, $contentType)`
+   * carries a body and no per-call body is supplied — the `withBody($content, $contentType)`
    * equivalent. Accepts text or raw bytes.
    */
   withBody(raw: string | Uint8Array, contentType: string): this {
@@ -323,7 +316,7 @@ export class HttpClient {
   }
 
   /**
-   * Set a connection timeout in **seconds** — the Laravel `connectTimeout($seconds)` equivalent.
+   * Set a connection timeout in **seconds**.
    * Best-effort: `fetch` exposes no connect-phase hook, so the timeout is enforced via an
    * `AbortSignal` that fires when no response (headers) has arrived within the window — it bounds
    * time-to-first-response rather than the TCP connect alone. The overall
@@ -334,7 +327,7 @@ export class HttpClient {
     return this
   }
 
-  /** Set the `User-Agent` header. The Laravel `withUserAgent($userAgent)` equivalent. */
+  /** Set the `User-Agent` header. */
   withUserAgent(ua: string): this {
     this.state.headers['User-Agent'] = ua
     return this
@@ -342,7 +335,7 @@ export class HttpClient {
 
   /**
    * Merge cookies sent with every request via the `Cookie` header (values URI-encoded) — the
-   * Laravel `withCookies($cookies, $domain)` equivalent, minus the domain (a single header has no
+   * `withCookies($cookies, $domain)` equivalent, minus the domain (a single header has no
    * domain scoping). An explicit `Cookie` header set by the caller wins.
    */
   withCookies(cookies: Record<string, string>): this {
@@ -351,7 +344,7 @@ export class HttpClient {
   }
 
   /**
-   * Cap redirect-following at `max` — the Laravel/Guzzle `maxRedirects($max)` equivalent,
+   * Cap redirect-following at `max`,
    * best-effort: `fetch` only distinguishes "follow" from "don't follow", so `0` disables
    * redirects entirely (`redirect: 'manual'`) while any positive value keeps `fetch`'s default
    * following (whose internal cap, typically 20, cannot be tuned).
@@ -362,8 +355,7 @@ export class HttpClient {
   }
 
   /**
-   * Do not follow redirects: 3xx responses are returned as-is (`redirect: 'manual'`). The Laravel
-   * `withoutRedirecting()` equivalent.
+   * Do not follow redirects: 3xx responses are returned as-is (`redirect: 'manual'`).
    */
   withoutRedirecting(): this {
     this.state.redirect = 'manual'
@@ -372,32 +364,32 @@ export class HttpClient {
 
   // --- Verb helpers --------------------------------------------------------
 
-  /** Issue a GET request with optional query parameters. The Laravel `get($url, $query)` equivalent. */
+  /** Issue a GET request with optional query parameters. */
   get(url: string, query?: QueryParams): Promise<HttpResponse> {
     return this.send('GET', url, query === undefined ? {} : { query })
   }
 
-  /** Issue a POST request. The Laravel `post($url, $data)` equivalent. */
+  /** Issue a POST request. */
   post(url: string, body?: RequestBody): Promise<HttpResponse> {
     return this.send('POST', url, body === undefined ? {} : { body })
   }
 
-  /** Issue a PUT request. The Laravel `put($url, $data)` equivalent. */
+  /** Issue a PUT request. */
   put(url: string, body?: RequestBody): Promise<HttpResponse> {
     return this.send('PUT', url, body === undefined ? {} : { body })
   }
 
-  /** Issue a PATCH request. The Laravel `patch($url, $data)` equivalent. */
+  /** Issue a PATCH request. */
   patch(url: string, body?: RequestBody): Promise<HttpResponse> {
     return this.send('PATCH', url, body === undefined ? {} : { body })
   }
 
-  /** Issue a DELETE request. The Laravel `delete($url, $data)` equivalent. */
+  /** Issue a DELETE request. */
   delete(url: string, body?: RequestBody): Promise<HttpResponse> {
     return this.send('DELETE', url, body === undefined ? {} : { body })
   }
 
-  /** Issue a HEAD request with optional query parameters. The Laravel `head($url, $query)` equivalent. */
+  /** Issue a HEAD request with optional query parameters. */
   head(url: string, query?: QueryParams): Promise<HttpResponse> {
     return this.send('HEAD', url, query === undefined ? {} : { query })
   }
@@ -407,8 +399,7 @@ export class HttpClient {
   /**
    * The generic dispatch method backing every verb helper. Resolves the URL (base + path +
    * query), encodes the body, sets headers, applies a timeout via `AbortController`, and retries
-   * on network error or 5xx up to the configured count. The Laravel `PendingRequest::send()`
-   * equivalent.
+   * on network error or 5xx up to the configured count.
    */
   async send(method: string, url: string, options: SendOptions = {}): Promise<HttpResponse> {
     const upperMethod = method.toUpperCase()
@@ -428,7 +419,7 @@ export class HttpClient {
       }
 
       // Run the request hooks each attempt against a fresh, mutable copy so a hook can rewrite
-      // the URL/headers/body without leaking state between retries. Laravel's `beforeSending`.
+      // the URL/headers/body without leaking state between retries. the conventional `beforeSending`.
       const request = this.applyMiddleware(upperMethod, resolvedUrl, headers, body)
       const init = this.toInit(upperMethod, request)
 
@@ -530,7 +521,7 @@ export class HttpClient {
     if (this.state.baseUrl.length === 0) {
       return url
     }
-    // An absolute URL ignores the configured base, matching Guzzle/Laravel behaviour.
+    // An absolute URL ignores the configured base, matching Guzzle/the conventional behaviour.
     if (/^[a-z][a-z0-9+.-]*:\/\//i.test(url)) {
       return url
     }
@@ -736,7 +727,7 @@ export class HttpClient {
 }
 
 /**
- * Convenience factory returning a fresh {@link HttpClient}. The Laravel `Http` facade entry point
+ * Convenience factory returning a fresh {@link HttpClient}. The `Http` facade entry point
  * (`Http::withToken(...)->get(...)`) equivalent.
  */
 export function Http(options: HttpClientOptions = {}): HttpClient {

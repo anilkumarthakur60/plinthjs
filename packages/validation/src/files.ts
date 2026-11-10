@@ -1,6 +1,6 @@
 /**
  * Dependency-free file inspection for the file rule family — the slice of PHP's `finfo` /
- * `getimagesize()` that `Illuminate\Validation\Concerns\ValidatesAttributes` relies on for
+ * `getimagesize()` that the conventional API relies on for
  * `file`/`image`/`mimes`/`mimetypes`/`dimensions`. Image kinds are sniffed from magic bytes and
  * dimensions are read with small per-format header readers (PNG, JPEG, GIF, WebP, BMP).
  */
@@ -60,7 +60,7 @@ export const EXTENSIONS_BY_IMAGE_TYPE: Record<ImageType, string[]> = {
 
 /**
  * Sniff the image kind from the leading magic bytes (SVG by content), the dependency-free stand-in
- * for PHP's `finfo`-backed guess Laravel's `image` rule uses. Returns `null` when the content is
+ * for PHP's `finfo`-backed guess the conventional `image` rule uses. Returns `null` when the content is
  * not a recognisable image.
  */
 export function detectImageType(content: Buffer): ImageType | null {

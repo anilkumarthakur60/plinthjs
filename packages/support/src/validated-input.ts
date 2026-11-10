@@ -1,6 +1,6 @@
 /**
- * `ValidatedInput` — the immutable wrapper around a validator's validated data, mirroring
- * Laravel's `Illuminate\Support\ValidatedInput`. Dot-paths work throughout (`input('user.name')`,
+ * `ValidatedInput` — the immutable wrapper around a validator's validated data, following the
+ * conventional design. Dot-paths work throughout (`input('user.name')`,
  * `only(['user.name'])`, …) and the instance iterates as `[key, value]` entries.
  */
 import { Arr } from './arr'

@@ -1,5 +1,5 @@
 /**
- * `OctaneServer` — serves a warm {@link OctaneWorker} over Node's built-in `node:http`, the Laravel
+ * `OctaneServer` — serves a warm {@link OctaneWorker} over Node's built-in `node:http`, the conventional
  * Octane *server* (the `swoole:start` / `frankenphp` equivalent, here over plain `node:http`). It
  * reuses `@plinthjs/http`'s {@link serve}/{@link createServer} adapter verbatim: that adapter drains a
  * Node request into a {@link Request}, calls `.handle(request)`, and flushes the {@link Response}.

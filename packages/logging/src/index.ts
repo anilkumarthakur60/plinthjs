@@ -1,5 +1,5 @@
 /**
- * @plinthjs/logging — the Laravel `Illuminate\Log` equivalent.
+ * @plinthjs/logging.
  *
  * A PSR-3 {@link LogLevel} ladder with a numeric severity map, a {@link Handler} contract with the
  * in-memory {@link ArrayHandler} (the test double), {@link ConsoleHandler} (writes formatted lines
@@ -8,7 +8,7 @@
  * {@link LineFormatter} / {@link JsonFormatter} renderers, the per-channel {@link Logger} with all
  * eight level methods plus `withContext` / `shareContext`, and the {@link LogManager} that resolves
  * named channels, `stack`s them, and shares context across them. The {@link Context} repository
- * (Laravel 11+ `Context` facade) carries visible + hidden data — attach it to a logger/manager and
+ * carries visible + hidden data — attach it to a logger/manager and
  * the visible compartment rides on every record, with `dehydrate`/`hydrate` for queue propagation —
  * and an optional dispatcher seam fires a {@link MessageLogged} event per record.
  *

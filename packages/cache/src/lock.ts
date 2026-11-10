@@ -1,5 +1,5 @@
 /**
- * Atomic cache locks — the Laravel `Illuminate\Cache\Lock` / `CacheLock` equivalent. A {@link Lock}
+ * Atomic cache locks. A {@link Lock}
  * is acquired by atomically writing a sentinel key into a {@link Store} only if it is absent
  * (`store.add`), so two competing callers cannot both win. {@link ArrayLock} is the in-memory
  * implementation built over {@link ArrayStore}. Blocking acquisition retries against the injected
@@ -10,8 +10,7 @@
 import type { Clock, Store } from './store'
 
 /**
- * Thrown by {@link Lock.block} when the lock cannot be acquired within the allotted seconds — the
- * Laravel `Illuminate\Contracts\Cache\LockTimeoutException` equivalent.
+ * Thrown by {@link Lock.block} when the lock cannot be acquired within the allotted seconds.
  */
 export class LockTimeoutError extends Error {
   constructor(name: string, seconds: number) {
@@ -21,7 +20,7 @@ export class LockTimeoutError extends Error {
 }
 
 /**
- * The atomic-lock contract — the `Illuminate\Contracts\Cache\Lock` equivalent. A lock is a named
+ * The atomic-lock contract. A lock is a named
  * mutex backed by a cache key; acquisition is "set only if absent", release deletes the key.
  */
 export interface Lock {
@@ -48,7 +47,7 @@ export interface Lock {
 export interface ArrayLockOptions {
   /** Returns the current time in epoch milliseconds. Defaults to `Date.now`. */
   now?: Clock
-  /** Milliseconds to wait between blocking-acquire retries. Defaults to 250 (Laravel's default). */
+  /** Milliseconds to wait between blocking-acquire retries. Defaults to 250. */
   retryAfterMs?: number
   /** Async sleep used between retries; injected so tests advance a fake clock instead of waiting. */
   sleep?: (ms: number) => Promise<void>
@@ -58,7 +57,7 @@ export interface ArrayLockOptions {
 const HELD = 1
 
 /**
- * `ArrayLock` — the `Illuminate\Cache\Lock` over an array/store backend. Acquisition writes the
+ * `ArrayLock` — the lock over an array/store backend. Acquisition writes the
  * lock key via {@link Store.add} (set-only-if-absent), so contention is resolved atomically: only
  * the first writer for a given key succeeds until it releases.
  */

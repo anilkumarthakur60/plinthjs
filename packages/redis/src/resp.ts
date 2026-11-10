@@ -1,6 +1,6 @@
 /**
  * The RESP (REdis Serialization Protocol) codec — the wire layer beneath {@link RedisConnection},
- * mirroring the framing that `Illuminate\Redis` delegates to phpredis/predis. It is deliberately
+ * mirroring the framing that PHP clients delegate to phpredis/predis. It is deliberately
  * socket-free: {@link encodeCommand} turns a command into the bytes Redis expects, and
  * {@link RespParser} reassembles inbound bytes into JavaScript replies. Because neither touches a
  * socket, the entire protocol is unit-testable by feeding {@link Buffer}s directly.
@@ -31,7 +31,7 @@ export interface RespMap {
 export type RedisReply = string | number | boolean | null | RedisReply[] | RespMap
 
 /**
- * A Redis error reply (`-ERR ...`) — the `Illuminate\Redis` error equivalent. Carries the server's
+ * A Redis error reply (`-ERR ...`) — the error equivalent. Carries the server's
  * raw message and its leading `prefix` token (e.g. `WRONGTYPE`, `ERR`, `NOSCRIPT`) so callers can
  * branch on the failure kind without string-matching the whole message.
  */

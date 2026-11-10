@@ -1,6 +1,6 @@
 # @plinthjs/localization
 
-Plinth i18n — the `Illuminate\Translation` equivalent. A small, deterministic, in-memory
+Plinth i18n —. A small, deterministic, in-memory
 translator: per-locale message bags, dot-path lookups with a fallback locale, `:name`
 placeholder interpolation (with casing variants), and pluralization.
 

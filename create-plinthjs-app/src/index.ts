@@ -1,5 +1,5 @@
 /**
- * `create-plinthjs-app` — the Plinth application scaffolder (the `laravel new` equivalent), run as
+ * `create-plinthjs-app` — the Plinth application scaffolder (an interactive scaffolder), run as
  * `npm create plinthjs-app <name>` / `npx create-plinthjs-app <name>`.
  *
  * Flow: parse `process.argv` (a project name plus flags), prompt for anything missing through the

@@ -1,6 +1,5 @@
 /**
- * `OctaneWorker` — the warm-boot, state-isolated request runner at the heart of Plinth Octane (the
- * Laravel Octane `Worker` equivalent). A traditional PHP/Node request lifecycle boots the whole
+ * `OctaneWorker` — the warm-boot, state-isolated request runner at the heart of Plinth Octane. A traditional PHP/Node request lifecycle boots the whole
  * framework, serves one request, and throws everything away. Octane inverts that: the
  * {@link Application} is booted **once** and the same booted instance + {@link HttpKernel} are reused
  * across many requests for the lifetime of the process.

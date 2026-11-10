@@ -422,7 +422,7 @@ describe('command signatures', () => {
     }
   })
 
-  it('make:migration takes a required name plus the Laravel-equivalent options', () => {
+  it('make:migration takes a required name plus the conventional options', () => {
     const parsed = parseSignature(MakeMigrationCommand.signature)
     expect(parsed.name).toBe('make:migration')
     expect(parsed.arguments).toEqual([

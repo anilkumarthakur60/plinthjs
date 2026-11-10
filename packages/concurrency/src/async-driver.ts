@@ -1,5 +1,5 @@
 /**
- * The {@link AsyncDriver} — the default {@link ConcurrencyDriver}, the `Illuminate\Concurrency`
+ * The {@link AsyncDriver} — the default {@link ConcurrencyDriver},
  * "process"/sync-style driver re-imagined for Node's event loop.
  *
  * Node already interleaves awaited work cooperatively, so `run` simply fires every task at once and

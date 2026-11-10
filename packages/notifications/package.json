@@ -1,10 +1,9 @@
 {
   "name": "@plinthjs/notifications",
   "version": "0.1.0",
-  "description": "Plinth notifications: a multi-channel notification system (the Illuminate\\Notifications equivalent).",
+  "description": "Plinth notifications: a multi-channel notification system.",
   "keywords": [
     "plinth",
-    "laravel",
     "framework",
     "typescript",
     "notifications"

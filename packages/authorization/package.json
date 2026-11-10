@@ -1,10 +1,9 @@
 {
   "name": "@plinthjs/authorization",
   "version": "0.1.0",
-  "description": "Plinth authorization: Gate + Policies (the Illuminate\\Auth\\Access equivalent).",
+  "description": "Plinth authorization: Gate + Policies.",
   "keywords": [
     "plinth",
-    "laravel",
     "framework",
     "typescript",
     "authorization"

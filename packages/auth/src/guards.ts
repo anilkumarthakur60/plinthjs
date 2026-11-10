@@ -1,11 +1,11 @@
 /**
- * Authentication guards — the Laravel `SessionGuard` (stateful, web), `TokenGuard` (stateless,
+ * Authentication guards — the `SessionGuard` (stateful, web), `TokenGuard` (stateless,
  * API), and `RequestGuard` (closure-driven). A {@link SessionGuard} persists the authenticated
  * user's id in the session and lazily resolves the user through a {@link UserProvider}; a
  * {@link TokenGuard} authenticates each request from a bearer/query/input token with no server-side
  * state; a {@link RequestGuard} delegates to a callback over the request (the `Auth::viaRequest`
  * driver). All cache the resolved user per instance so repeated `user()` calls hit the provider
- * once, and all accept an optional {@link AuthEvents} dispatcher that fires the Laravel auth events
+ * once, and all accept an optional {@link AuthEvents} dispatcher that fires the auth events
  * at the equivalent moments (zero overhead when unset).
  */
 import { randomBytes } from 'node:crypto'
@@ -41,14 +41,14 @@ const SESSION_KEY = 'auth.id'
 const TOKEN_KEY = 'api_token'
 
 /**
- * Session key holding the hash of the authenticated user's password — the Laravel
+ * Session key holding the hash of the authenticated user's password — the conventional
  * `AuthenticateSession` mechanism. The session middleware compares it against the user's current
  * hash each request, so {@link SessionGuard.logoutOtherDevices} (which re-hashes the password)
  * invalidates every other session while this one is kept in step.
  */
 export const PASSWORD_HASH_SESSION_KEY = 'auth.password_hash'
 
-/** Default "remember me" cookie lifetime in minutes (400 days) — Laravel's `$rememberDuration`. */
+/** Default "remember me" cookie lifetime in minutes (400 days) — the conventional `$rememberDuration`. */
 const DEFAULT_REMEMBER_DURATION = 576_000
 
 /** An `attemptWhen` callback — runs after credential validation; all must return `true` to log in. */
@@ -67,7 +67,7 @@ export interface SessionGuardOptions {
   events?: AuthEvents
 }
 
-/** Session-backed, stateful guard. The Laravel `SessionGuard` equivalent. */
+/** Session-backed, stateful guard. */
 export class SessionGuard implements StatefulGuard {
   private cachedUser: Authenticatable | null = null
   private resolved = false
@@ -122,7 +122,7 @@ export class SessionGuard implements StatefulGuard {
   }
 
   /**
-   * Attempt to authenticate with additional callbacks — the Laravel `attemptWhen`. The callbacks
+   * Attempt to authenticate with additional callbacks — the `attemptWhen`. The callbacks
    * run after the credentials validate, receiving the user and this guard; every one must return
    * `true` (a falsy result fails the attempt without logging the user in).
    */
@@ -170,7 +170,7 @@ export class SessionGuard implements StatefulGuard {
   }
 
   /**
-   * Log the current user out, cycling the remember token so every recaller dies — the Laravel
+   * Log the current user out, cycling the remember token so every recaller dies — the conventional
    * `logout`. The session keys are cleared synchronously; the returned promise resolves once the
    * token has been cycled through the provider and the `Logout` event dispatched.
    */
@@ -179,7 +179,7 @@ export class SessionGuard implements StatefulGuard {
   }
 
   /**
-   * Log the current user out on this device only — the Laravel `logoutCurrentDevice`. Unlike
+   * Log the current user out on this device only — the `logoutCurrentDevice`. Unlike
    * {@link SessionGuard.logout} the remember token is *not* cycled, so other remembered devices
    * stay logged in. Dispatches `CurrentDeviceLogout`.
    */
@@ -188,17 +188,16 @@ export class SessionGuard implements StatefulGuard {
   }
 
   /**
-   * Invalidate the user's sessions on every other device — the Laravel `logoutOtherDevices`.
+   * Invalidate the user's sessions on every other device — the `logoutOtherDevices`.
    * Validates `password` against the current user (throwing when it does not match), then:
    *
    * - force re-hashes the password through {@link UserProvider.rehashPasswordIfRequired} (when the
    *   provider supports it) and refreshes this session's stored password hash, so any session
    *   checked by `authenticateSession` whose stored hash is now stale is logged out — the same
-   *   session-password-hash mechanism Laravel's `AuthenticateSession` middleware uses; and
+   *   session-password-hash mechanism the conventional `AuthenticateSession` middleware uses; and
    * - cycles the remember token, killing every previously issued recaller cookie.
    *
-   * Returns the fresh recaller value for *this* device (the Laravel `queueRecallerCookie`
-   * re-issue), or `null` when nobody is authenticated.
+   * Returns the fresh recaller value for *this* device, or `null` when nobody is authenticated.
    */
   async logoutOtherDevices(password: string): Promise<string | null> {
     const user = await this.user()
@@ -251,7 +250,7 @@ export class SessionGuard implements StatefulGuard {
   }
 
   /**
-   * Attempt HTTP Basic authentication, logging the user in for the session — the Laravel `basic`.
+   * Attempt HTTP Basic authentication, logging the user in for the session — the `basic`.
    * Resolves to `undefined` when already authenticated or when the `Authorization: Basic` header
    * validates; otherwise resolves to a `401` challenge response (`WWW-Authenticate: Basic`).
    * Requires the request (constructor option or {@link SessionGuard.setRequest}).
@@ -264,7 +263,7 @@ export class SessionGuard implements StatefulGuard {
   }
 
   /**
-   * Perform a stateless HTTP Basic attempt (no session persistence) — the Laravel `onceBasic`.
+   * Perform a stateless HTTP Basic attempt (no session persistence) — the `onceBasic`.
    * Resolves to `undefined` on success, or the `401` challenge response on failure.
    */
   async onceBasic(field = 'email'): Promise<HttpResponse | undefined> {
@@ -275,7 +274,7 @@ export class SessionGuard implements StatefulGuard {
 
   /**
    * Issue a fresh remember-me token for `user`, persist it through the provider, and return the
-   * recaller value (`id|token`) to store in a long-lived cookie. The Laravel "remember me" persist.
+   * recaller value (`id|token`) to store in a long-lived cookie.
    */
   async remember(user: Authenticatable): Promise<string> {
     const token = randomBytes(20).toString('hex')
@@ -285,7 +284,7 @@ export class SessionGuard implements StatefulGuard {
 
   /**
    * Authenticate from a recaller cookie value (`id|token`), logging the user in for the session on a
-   * constant-time token match (the Laravel `viaRemember` path). Returns the user, or `null`.
+   * constant-time token match. Returns the user, or `null`.
    */
   async loginUsingRecaller(value: string): Promise<Authenticatable | null> {
     const recaller = parseRecaller(value)
@@ -368,7 +367,7 @@ export class SessionGuard implements StatefulGuard {
   }
 }
 
-/** The `401` challenge sent when HTTP Basic authentication fails (Laravel's `UnauthorizedHttpException`). */
+/** The `401` challenge sent when HTTP Basic authentication fails. */
 function failedBasicResponse(): HttpResponse {
   return HttpResponse.make('Invalid Basic credentials.', 401).withHeaders({
     'WWW-Authenticate': 'Basic',
@@ -404,7 +403,7 @@ export interface TokenGuardOptions {
   events?: AuthEvents
 }
 
-/** Stateless token guard. The Laravel `TokenGuard` equivalent. */
+/** Stateless token guard. */
 export class TokenGuard implements Guard {
   private cachedUser: Authenticatable | null = null
   private resolved = false
@@ -482,7 +481,7 @@ export type RequestUserResolver = (
 ) => Authenticatable | null | undefined | Promise<Authenticatable | null | undefined>
 
 /**
- * Closure-driven guard over the current request — the Laravel `RequestGuard` (the engine behind
+ * Closure-driven guard over the current request — the `RequestGuard` (the engine behind
  * `Auth::viaRequest`). Resolves the user once per instance through the callback.
  */
 export class RequestGuard implements Guard {
@@ -522,7 +521,7 @@ export class RequestGuard implements Guard {
   }
 
   /**
-   * Whether the callback resolves a user for `credentials['request']` — the Laravel
+   * Whether the callback resolves a user for `credentials['request']` — the conventional
    * `RequestGuard::validate`, which runs the resolver against the given request.
    */
   async validate(credentials: Credentials): Promise<boolean> {

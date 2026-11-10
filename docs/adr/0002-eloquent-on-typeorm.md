@@ -7,8 +7,8 @@
 
 ## Context
 
-Eloquent is Laravel's centerpiece and the single biggest reason people reach for the
-framework. A faithful port needs the full Eloquent surface: models, mass assignment, scopes,
+Eloquent is the reference framework's centerpiece and the single biggest reason people reach for the
+reference framework. A faithful port needs the full Eloquent surface: models, mass assignment, scopes,
 casts, events/observers, relationships, eager loading, factories, serialization, and API
 resources.
 
@@ -52,8 +52,8 @@ relationship prototype's `DataSource` seam.
 
 Why the change:
 
-- **It mirrors Laravel's actual architecture.** Eloquent sits on a `Connection` + per-dialect
-  `Grammar` + a fluent builder that Laravel built itself. Porting that structure is more faithful
+- **It mirrors the reference architecture.** Eloquent sits on a `Connection` + per-dialect
+  `Grammar` + a fluent builder that the reference framework built itself. Porting that structure is more faithful
   than wrapping a foreign QueryBuilder, and the scope contract already marks the query
   builder / schema / migrations as **"Build"**.
 - **TypeORM's shape fights ours.** It is decorator/entity (data-mapper) centric — the opposite of

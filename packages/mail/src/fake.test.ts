@@ -67,10 +67,10 @@ describe('FakeMailer recording', () => {
 describe('FakeMailer fluent to()', () => {
   it('records a sent mailable with the pending recipients layered on', async () => {
     const mailer = new FakeMailer()
-    await mailer.to('taylor@laravel.com').cc('cc@app.com').send(new OrderShipped(7))
+    await mailer.to('taylor@example.com').cc('cc@app.com').send(new OrderShipped(7))
     expect(mailer.sent).toHaveLength(1)
     const msg = mailer.sent[0]!.toMessage()
-    expect(msg.to).toEqual([{ email: 'taylor@laravel.com' }])
+    expect(msg.to).toEqual([{ email: 'taylor@example.com' }])
     expect(msg.cc).toEqual([{ email: 'cc@app.com' }])
   })
 

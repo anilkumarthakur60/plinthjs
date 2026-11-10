@@ -1,5 +1,5 @@
 /**
- * Signature parsing — the Laravel `Illuminate\Console\Parser` equivalent. A command's `signature`
+ * Signature parsing. A command's `signature`
  * string (e.g. `'mail:send {user} {--queue} {--id=} {--times=1} {extra*}'`) is split into the
  * command name plus typed argument and option definitions, then bound to an argv token list at
  * dispatch time.
@@ -55,7 +55,7 @@ const TOKEN_PATTERN = /\{\s*(.*?)\s*\}/g
 
 /**
  * Parse a command signature string into its name plus typed argument/option definitions. The
- * Laravel `Parser::parse` equivalent.
+ * `Parser::parse` equivalent.
  *
  * @throws if a variadic argument is not the last argument, or a token is malformed.
  */
@@ -110,7 +110,7 @@ function extractTokens(signature: string): string[] {
 
 /** Parse a positional argument token (the text inside `{ ... }`, minus surrounding braces). */
 function parseArgumentToken(token: string): ArgumentDefinition {
-  // Strip a trailing description (` : ...`) Laravel allows; only the head defines the shape.
+  // Strip a trailing description (` : ...`) the conventional allows; only the head defines the shape.
   const head = splitDescription(token)
 
   if (head.endsWith('?*') || head.endsWith('*?')) {
@@ -151,7 +151,7 @@ function parseOptionToken(body: string): OptionDefinition {
   return { name: optName, takesValue: true, isBoolean: false, default: def }
 }
 
-/** Drop a ` : description` suffix Laravel permits inside tokens, returning the shape-defining head. */
+/** Drop a ` : description` suffix the conventional permits inside tokens, returning the shape-defining head. */
 function splitDescription(token: string): string {
   const idx = token.indexOf(' : ')
   return (idx === -1 ? token : token.slice(0, idx)).trim()
@@ -167,7 +167,7 @@ export interface BoundInput {
 
 /**
  * Bind a list of argv `tokens` to a {@link ParsedSignature}, returning the resolved arguments and
- * options. The Laravel `ArgvInput` binding step equivalent.
+ * options.
  *
  * Options may appear in any position and in either `--name=value` or `--name value` form; boolean
  * flags take no value. Everything that is not an option is consumed positionally in declaration

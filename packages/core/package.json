@@ -4,7 +4,6 @@
   "description": "Plinth core: the service container, configuration repository, service providers, application kernel, and facades.",
   "keywords": [
     "plinth",
-    "laravel",
     "framework",
     "typescript",
     "core"

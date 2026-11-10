@@ -1,5 +1,5 @@
 /**
- * The authorization gate — the Laravel `Illuminate\Auth\Access\Gate` equivalent. A {@link Gate}
+ * The authorization gate. A {@link Gate}
  * holds the registry of named abilities (defined via callbacks) and resource policies, then answers
  * authorization questions about them: `allows`/`denies`/`check` return booleans, `inspect` returns
  * the raw {@link Response} (including any HTTP status a denial set via `denyWithStatus`),
@@ -69,13 +69,13 @@ function toResponse(result: AbilityResult): Response {
 type PolicyKey = string | (new (...args: never[]) => unknown)
 
 /**
- * The standard CRUD abilities registered by {@link Gate.resource} — mirrors the methods Laravel's
+ * The standard CRUD abilities registered by {@link Gate.resource} — mirrors the methods the reference framework's
  * `Gate::resource` maps by default (`viewAny`, `view`, `create`, `update`, `delete`).
  */
 const RESOURCE_ABILITIES: readonly string[] = ['viewAny', 'view', 'create', 'update', 'delete']
 
 /**
- * `Gate` — the `Illuminate\Auth\Access\Gate` equivalent. Registers abilities and policies, then
+ * `Gate`. Registers abilities and policies, then
  * resolves authorization decisions for a user. The user type is generic; pass the application's
  * user shape (it always includes the guest sentinels `null`/`undefined`).
  *
@@ -104,7 +104,6 @@ export class Gate<User = unknown> {
   /**
    * Whether every given ability has been defined (directly via {@link Gate.define} or
    * {@link Gate.resource}) — the `Gate::has` equivalent. Policy methods are not consulted, matching
-   * Laravel.
    */
   has(ability: string | readonly string[]): boolean {
     const list = typeof ability === 'string' ? [ability] : ability
@@ -264,7 +263,7 @@ export class Gate<User = unknown> {
     return this.authorizeOnDemand(condition, message, code, false)
   }
 
-  /** Evaluate an ad-hoc condition and authorize it — Laravel's `authorizeOnDemand`. */
+  /** Evaluate an ad-hoc condition and authorize it — the conventional `authorizeOnDemand`. */
   private authorizeOnDemand(
     condition: GateCondition<User>,
     message: string | undefined,

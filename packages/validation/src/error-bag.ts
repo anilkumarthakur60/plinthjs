@@ -1,7 +1,7 @@
 /**
- * The error bag — the `Illuminate\Support\MessageBag` equivalent that a {@link Validator}
+ * The error bag — that a {@link Validator}
  * accumulates failures into. Messages are grouped per field, preserving the order in which
- * they were added, so `first()` returns the earliest failure for a field just like Laravel.
+ * they were added, so `first()` returns the earliest failure for a field just.
  */
 export class ErrorBag {
   /** Field → ordered list of failure messages. */

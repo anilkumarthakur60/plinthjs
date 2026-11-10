@@ -1,6 +1,5 @@
 /**
- * Mail lifecycle events — the Laravel `Illuminate\Mail\Events\MessageSending` /
- * `Illuminate\Mail\Events\MessageSent` equivalents, plus the structural dispatcher seam the
+ * Mail lifecycle events, plus the structural dispatcher seam the
  * {@link Mailer} fires them through.
  *
  * The seam is intentionally minimal — any `{ dispatch(event: object): void }` satisfies it, so a
@@ -22,8 +21,7 @@ export interface MailEventDispatcher {
 }
 
 /**
- * `MessageSending` — fired immediately before a message is handed to the transport, the Laravel
- * `Illuminate\Mail\Events\MessageSending` equivalent. Carries the fully resolved message (global
+ * `MessageSending` — fired immediately before a message is handed to the transport. Carries the fully resolved message (global
  * "from"/"to" overrides already applied), so a listener observes exactly what will be dispatched.
  */
 export class MessageSending {
@@ -34,8 +32,7 @@ export class MessageSending {
 }
 
 /**
- * `MessageSent` — fired after the transport accepted a message, the Laravel
- * `Illuminate\Mail\Events\MessageSent` equivalent. Carries the transport receipt, which includes
+ * `MessageSent` — fired after the transport accepted a message. Carries the transport receipt, which includes
  * both the assigned id and the message that was sent.
  */
 export class MessageSent {

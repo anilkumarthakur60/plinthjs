@@ -1,12 +1,12 @@
 /**
- * The queue supervisor — the Laravel Horizon `Supervisor` + `AutoScaler` equivalent, headless. A
+ * The queue supervisor, headless. A
  * {@link Supervisor} owns a pool of logical worker "slots" that drain one or more queues by calling a
  * {@link WorkLoop} (the `queue:work` loop seam), and an auto-balancer that shifts those slots between
  * queues according to pending load.
  *
  * ## Logical workers, not OS processes
  *
- * Laravel Horizon supervises real `queue:work` *processes*. Spawning OS processes is heavy and
+ * Horizon supervises real `queue:work` *processes*. Spawning OS processes is heavy and
  * non-deterministic, so Plinth models a "worker" as a **logical concurrency slot** over an injected
  * {@link WorkLoop} — a function `(queue) => Promise<WorkSummary>`. Each "process" is one allotment in
  * the per-queue allocation; one {@link Supervisor.tick} fans out exactly that many concurrent

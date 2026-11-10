@@ -1,6 +1,5 @@
 /**
- * {@link RedisConnection} — a single connection to a Redis server, the `Illuminate\Redis\Connections\
- * Connection` equivalent. It owns a {@link SocketLike} (a structural seam over `node:net.Socket` so
+ * {@link RedisConnection} — a single connection to a Redis server. It owns a {@link SocketLike} (a structural seam over `node:net.Socket` so
  * tests inject a fake), encodes commands through {@link encodeCommand}, and resolves each reply via a
  * {@link RespParser} fed from the socket's `'data'` stream.
  *
@@ -241,7 +240,7 @@ export interface RedisConnectionConfig {
   password?: string
   /** Username for ACL-style `AUTH <user> <pass>` (Redis 6+). Requires `password`. */
   username?: string
-  /** Key prefix transparently prepended to every key argument — the Laravel `options.prefix`. */
+  /** Key prefix transparently prepended to every key argument — the `options.prefix`. */
   prefix?: string
   /** Socket factory override; defaults to a `node:net` TCP connection. Injected by tests. */
   socketFactory?: SocketFactory
@@ -631,7 +630,7 @@ export class RedisConnection {
 
   /**
    * `EVAL script numkeys key [key …] arg [arg …]` — run a Lua script server-side, the `Redis::eval`
-   * equivalent. Keys are prefix-applied (matching Laravel's behaviour); the raw reply is returned
+   * equivalent. Keys are prefix-applied; the raw reply is returned
    * untouched so the script's own return shape (int/string/array) is preserved.
    *
    * @param script The Lua source.

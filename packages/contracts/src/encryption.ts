@@ -1,12 +1,12 @@
 /**
- * Encryption contract — the Laravel `Illuminate\Contracts\Encryption\Encrypter` equivalent. An
+ * Encryption contract. An
  * {@link Encrypter} performs authenticated symmetric encryption: any JSON-safe value is serialized
  * and encrypted to an opaque string by {@link Encrypter.encrypt}, and revived by
  * {@link Encrypter.decrypt} (which is expected to throw if the payload is tampered or the key wrong).
  */
 
 /**
- * The encrypter — the `Illuminate\Contracts\Encryption\Encrypter` equivalent and the `Crypt` facade
+ * The encrypter contract
  * surface. Values round-trip through JSON, so {@link Encrypter.decrypt} returns `unknown`.
  */
 export interface Encrypter {

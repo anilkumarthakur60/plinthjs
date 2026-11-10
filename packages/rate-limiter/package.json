@@ -1,10 +1,9 @@
 {
   "name": "@plinthjs/rate-limiter",
   "version": "0.1.0",
-  "description": "Plinth rate limiter: attempts, decay, lockout (the Illuminate\\Cache\\RateLimiter equivalent).",
+  "description": "Plinth rate limiter: attempts, decay, lockout.",
   "keywords": [
     "plinth",
-    "laravel",
     "framework",
     "typescript",
     "rate-limiter"

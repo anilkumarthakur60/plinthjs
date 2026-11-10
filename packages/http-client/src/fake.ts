@@ -1,6 +1,6 @@
 /**
  * Testing helpers — a fake `fetch` implementation that records requests and returns canned
- * responses. The Laravel `Http::fake([...])` / `Http::assertSent(...)` equivalent. Lets tests
+ * responses. Lets tests
  * drive {@link HttpClient} without touching the network: `Http({ fetch: fake.fetch })`.
  */
 
@@ -85,11 +85,11 @@ async function record(input: FetchInput, init?: RequestInit): Promise<RecordedRe
 
 /**
  * A fake HTTP backend: records every request and resolves them through registered handlers.
- * The Laravel `Http::fake()` recorder equivalent. Pass {@link FakeHttp.fetch} to an
+ * Pass {@link FakeHttp.fetch} to an
  * {@link HttpClient} as its `fetch` option.
  */
 export class FakeHttp {
-  /** Every request seen so far, in order. The Laravel recorded-requests array equivalent. */
+  /** Every request seen so far, in order. */
   readonly requests: RecordedRequest[] = []
 
   private readonly handlers: FakeHandler[] = []
@@ -117,13 +117,13 @@ export class FakeHttp {
       }
     }
 
-    // No handler matched — behave like Laravel's fake default and return an empty 200.
+    // No handler matched — behave like the conventional fake default and return an empty 200.
     return toResponse({ status: 200 })
   }
 
   /**
    * Register a handler. Handlers run in registration order; the first to return a spec wins.
-   * The Laravel `Http::fake(Closure)` equivalent.
+   *
    */
   handle(handler: FakeHandler): this {
     this.handlers.push(handler)
@@ -132,7 +132,7 @@ export class FakeHttp {
 
   /**
    * Register a handler that responds to every request matching `method` (and optional URL
-   * substring) with `spec`. The Laravel `Http::fake(['url' => Http::response(...)])` equivalent.
+   * substring) with `spec`.
    */
   respond(spec: FakeResponseSpec, match?: { method?: string; urlContains?: string }): this {
     return this.handle((request) => {
@@ -148,7 +148,7 @@ export class FakeHttp {
 
   /**
    * Register a sequence of specs returned one per matching call, in order. Useful for testing
-   * retries (e.g. 503 then 200). The Laravel `Http::fakeSequence()` equivalent.
+   * retries (e.g. 503 then 200).
    */
   sequence(specs: readonly FakeResponseSpec[]): this {
     let index = 0
@@ -159,7 +159,7 @@ export class FakeHttp {
     })
   }
 
-  /** The number of requests recorded. The Laravel `Http::recorded()` count equivalent. */
+  /** The number of requests recorded. */
   count(): number {
     return this.requests.length
   }
@@ -173,8 +173,7 @@ export class FakeHttp {
 
   /**
    * Assert at least one recorded request satisfies `cb`, throwing otherwise. Framework-agnostic
-   * (a plain `Error`), so it works under any test runner. The Laravel `Http::assertSent()`
-   * equivalent.
+   * (a plain `Error`), so it works under any test runner.
    */
   assertSent(cb: (request: RecordedRequest) => boolean): void {
     if (!this.requests.some((request) => cb(request))) {
@@ -185,14 +184,14 @@ export class FakeHttp {
     }
   }
 
-  /** Assert no recorded request satisfies `cb`. The Laravel `Http::assertNotSent()` equivalent. */
+  /** Assert no recorded request satisfies `cb`. */
   assertNotSent(cb: (request: RecordedRequest) => boolean): void {
     if (this.requests.some((request) => cb(request))) {
       throw new Error('Expected no recorded request to match the given callback, but one did.')
     }
   }
 
-  /** Assert exactly `count` requests were recorded. The Laravel `Http::assertSentCount()` equivalent. */
+  /** Assert exactly `count` requests were recorded. */
   assertSentCount(count: number): void {
     if (this.requests.length !== count) {
       throw new Error(
@@ -201,7 +200,7 @@ export class FakeHttp {
     }
   }
 
-  /** Assert no requests were recorded at all. The Laravel `Http::assertNothingSent()` equivalent. */
+  /** Assert no requests were recorded at all. */
   assertNothingSent(): void {
     if (this.requests.length > 0) {
       throw new Error(
@@ -223,7 +222,7 @@ function asAbortError(reason: unknown): Error {
 
 /**
  * Build a standalone fake `fetch` from a list of handlers — a lightweight alternative to
- * {@link FakeHttp} when recording isn't needed. The Laravel `Http::fake([...])` equivalent.
+ * {@link FakeHttp} when recording isn't needed.
  */
 export function fakeFetch(...handlers: FakeHandler[]): typeof fetch {
   const fake = new FakeHttp()

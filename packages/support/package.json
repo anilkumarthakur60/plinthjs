@@ -4,7 +4,6 @@
   "description": "Plinth foundation: collections, fluent string/array/number helpers, pipeline, and shared utilities.",
   "keywords": [
     "plinth",
-    "laravel",
     "framework",
     "typescript",
     "support"

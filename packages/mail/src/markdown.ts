@@ -1,10 +1,10 @@
 /**
- * A tiny in-house Markdown renderer — the Laravel `Illuminate\Mail\Markdown` equivalent, pared
+ * A tiny in-house Markdown renderer, pared
  * down to a dependency-free core. It turns a list of plain lines into both a rendered HTML body
  * and a plain-text body, so a {@link Mailable} can ship a templated message without an external
  * Markdown library.
  *
- * The supported grammar is deliberately small (the slice Laravel's mail templates lean on most):
+ * The supported grammar is deliberately small:
  *
  * - `# heading` … `###### heading` — ATX headings, levels 1–6 (`<h1>`…`<h6>`).
  * - `> quote` — a block quote (`<blockquote>`).

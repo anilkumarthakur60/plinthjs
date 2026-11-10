@@ -1,5 +1,5 @@
 /**
- * The Node `node:http` adapter, the Laravel public/`index.php` + server equivalent. It bridges a
+ * The Node `node:http` adapter, the public/`index.php` + server equivalent. It bridges a
  * live {@link IncomingMessage}/{@link ServerResponse} to Plinth's {@link Request}/{@link Response}
  * via the {@link HttpKernel}: read and parse the request, hand it to the kernel, flush the response.
  */

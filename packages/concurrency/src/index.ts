@@ -1,5 +1,5 @@
 /**
- * @plinthjs/concurrency — the Laravel `Illuminate\Concurrency` equivalent, dependency-free (Node
+ * @plinthjs/concurrency, dependency-free (Node
  * built-ins only).
  *
  * Run a batch of tasks concurrently and collect their results in the same shape ({@link Concurrency}

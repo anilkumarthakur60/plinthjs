@@ -16,7 +16,7 @@ export interface HasHttpStatus {
 
 /**
  * An error carrying a `field → messages` bag — the seam the handler surfaces as the JSON `errors`
- * payload (e.g. from a validation failure). Mirrors Laravel's `MessageBag`-shaped error output.
+ * payload (e.g. from a validation failure). Mirrors the conventional `MessageBag`-shaped error output.
  */
 export interface HasErrorBag {
   /** Validation/field errors keyed by field name, each a list of human-readable messages. */

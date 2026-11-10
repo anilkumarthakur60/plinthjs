@@ -1,7 +1,7 @@
 /**
- * The `ScoutManager` — the `Laravel\Scout\EngineManager` equivalent. It resolves named search engines
+ * The `ScoutManager` —. It resolves named search engines
  * to {@link Engine} instances (building each on first use and caching it) and tracks a default engine,
- * mirroring Laravel's `app(EngineManager::class)->engine('algolia')` surface. The built-in
+ * following the usual `app(EngineManager::class)->engine('algolia')` surface. The built-in
  * `collection` driver (the deps-free {@link CollectionEngine}) is registered up front; an application
  * adds its own with {@link ScoutManager.extend}.
  *
@@ -27,7 +27,7 @@ export interface ScoutManagerOptions {
 }
 
 /**
- * `ScoutManager` — resolves and caches named search engines, the `Laravel\Scout\EngineManager`
+ * `ScoutManager` — resolves and caches named search engines, the conventional API
  * equivalent. Application code asks for `engine(name)`; the manager builds the backing {@link Engine}
  * from the registered factory once and reuses it thereafter.
  */

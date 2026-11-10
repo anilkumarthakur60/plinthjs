@@ -1,21 +1,21 @@
 # Plinth scope contract — the complete component map
 
 > This is the **living scope contract**: the authoritative list of everything Plinth intends to
-> build, mapped Laravel → JavaScript. It is committed to the repo (Part VIII, step 5) and
+> build, mapped from the reference framework → JavaScript. It is committed to the repo (Part VIII, step 5) and
 > updated as scope evolves. Every row gets built — "no scope cuts."
 
 **Status legend:** **Engine** = wrap an existing JS tool · **Build** = build from scratch ·
 **Port** = direct translation · **Hard** = genuinely difficult (see
 [the hard problems](../adr/0003-explicit-async-relationships.md) and roadmap Part VI).
 
-**Package status** (this column tracks our progress, not Laravel's): `—` not started ·
+**Package status**: `—` not started ·
 `🚧` in progress · `✅` shipped.
 
 ---
 
-## Core framework (Illuminate)
+## Core framework
 
-| Laravel component                                               | Plinth approach                                                                                                                                                                                                                                                           | Difficulty | Pkg        | Status |
+| Reference component                                             | Plinth approach                                                                                                                                                                                                                                                          | Difficulty | Pkg        | Status |
 | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------- | ---------- | ------ |
 | Application / bootstrap / lifecycle                             | From-scratch `Application` (a `Container` subclass): provider register+boot lifecycle, booting/booted/terminating, env helpers, maintenance mode, node:path path helpers                                                                                                 | Build      | core       | ✅     |
 | Service Container (binding, contextual, tagging)                | From-scratch `Container`: bind/singleton/instance/alias, contextual binding, tagging, bindIf/extend/resolving + before/after-resolving, `call` method injection, scoped, rebinding/refresh, flush                                                                        | Build      | core       | ✅     |
@@ -33,7 +33,7 @@
 | Validation (FormRequest, rules, error bags, conditional, array) | Rule `Validator` + error bag + `FormRequest`; conditional `required_*` + wildcard (`items.*.x`) rules                                                                                                                                                                    | Build      | validation | ✅     |
 | Error handling (handler, HTTP exceptions, report/render)        | Own `ExceptionHandler`: JSON/HTML negotiation + structural status/errors render + reportable/renderable + ignore list + de-dup; the kernel resolves it from the container (`EXCEPTION_HANDLER`) and reports-then-renders                                                 | Build      | http/core  | ✅     |
 | Logging (channels, stacks, context, drivers)                    | Monolog-style levels + handlers (array/console/single-file/daily-file over node:fs) + channels + shared context + stacks + Line/JSON formatters (pino/syslog/slack need drivers, out of dependency-free scope)                                                           | Build      | logging    | ✅     |
-| Collections (full Illuminate API, higher-order, lazy)           | `Collection` (~full Illuminate API: map/filter/reduce/groupBy/sort*/where*/pluck + dot/undot/crossJoin/zip/sliding/split/partition/merge(Recursive)/replace(Recursive)/pipe(Into/Through) + keyed only/except/pull/forget/splice) + `LazyCollection`                     | Build      | support    | ✅     |
+| Collections                                                     | `Collection` (~full reference API: map/filter/reduce/groupBy/sort*/where*/pluck + dot/undot/crossJoin/zip/sliding/split/partition/merge(Recursive)/replace(Recursive)/pipe(Into/Through) + keyed only/except/pull/forget/splice) + `LazyCollection`                      | Build      | support    | ✅     |
 | Helpers (`Str`, `Arr`, `Number`, fluent strings)                | Helper suite                                                                                                                                                                                                                                                             | Build      | support    | ✅     |
 | Pipeline                                                        | Port directly                                                                                                                                                                                                                                                            | Port       | support    | ✅     |
 | Macroable / Conditionable / Tappable traits                     | Mixin utilities                                                                                                                                                                                                                                                          | Build      | support    | ✅     |
@@ -72,7 +72,7 @@
 > deferred providers + asset-publishing helpers; the register→boot lifecycle itself is shipped.
 >
 > **`@plinthjs/contracts` shipped (new foundation, 23 tests):** an interfaces/types-only, zero-runtime,
-> dependency-free package — the `Illuminate\Contracts` equivalent. It holds the cross-package
+> dependency-free package —. It holds the cross-package
 > interfaces (`Arrayable`/`Jsonable`/`Renderable`; `HasHttpStatus`/`HasErrorBag`; `Hasher`,
 > `Encrypter`; `Authenticatable`/`Guard`/`UserProvider`/`Rememberable`; `CacheStore`/`CacheRepository`;
 > `ShouldQueue`/`QueueJob`; `Mailer`/`MailableContract`; `Disk`; `Container`/`Newable`;
@@ -98,10 +98,10 @@
 > pipeline is unit-testable without a server. 42 tests.
 >
 > **Route-model binding + base `Controller` (5 tests).** `router.bind(key, resolver)` registers a
-> resolver for `{key}` params (the Laravel `Route::bind`); the kernel resolves bindings for a matched
+> resolver for `{key}` params; the kernel resolves bindings for a matched
 > route and attaches the models to the request, 404-ing when a resolver returns nullish (implicit
 > "not found"). Handlers read `req.route('user')` — the bound model when bound, else the raw param
-> (Laravel-faithful). `resolver(value, req)` may be sync or async. An abstract `Controller` base ships
+> . `resolver(value, req)` may be sync or async. An abstract `Controller` base ships
 > as the optional convention anchor for `[Controller, method]` actions.
 >
 > **`session` wired into HTTP (`@plinthjs/session`):** `startSession` loads/persists the session over
@@ -134,8 +134,7 @@
 > **HTTP routing depth + handler report side (23 tests).** Routing gained subdomain/domain matching
 > (`Route.domain('{account}.myapp.com')` — domain `{param}`s merge ahead of path params; a request
 > `host()` accessor feeds matching, and domain-less routes still match any host) and serializable
-> **route caching** (`Router.toCache()`/`fromCache()` round-trip controller-action routes; closure
-> routes throw, mirroring Laravel's `route:cache`). The `ExceptionHandler` gained the full report side:
+> **route caching**. The `ExceptionHandler` gained the full report side:
 > `reportable`/`renderable` callbacks, an `ignore`/`dontReport` list (`HttpException` ignored by
 > default) + `shouldReport`, `report()` with a settable sink, `withoutDuplicates()` de-dup, and an
 > overridable `context()`.
@@ -156,12 +155,12 @@
 
 ## Database & ORM
 
-| Laravel component                                                                           | Plinth approach                                                                                                                                                          | Difficulty | Pkg          | Status |
+| Reference component                                                                         | Plinth approach                                                                                                                                                         | Difficulty | Pkg          | Status |
 | ------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- | ------------ | ------ |
 | Query Builder (joins, unions, subqueries, raw, aggregates, locking, chunking, lazy, upsert) | Own fluent builder + grammar over a driver seam; unions, upsert (ON CONFLICT), locking clauses, cursor pagination                                                       | Build      | database     | ✅     |
 | Pagination (length-aware, simple, cursor)                                                   | LengthAware/Simple paginators + opaque-cursor `CursorPaginator`                                                                                                         | Build      | database/orm | ✅     |
 | Migrations + Schema builder                                                                 | Fluent `Schema` + migration runner                                                                                                                                      | Build      | database     | ✅     |
-| Seeding                                                                                     | `Seeder` base (run + nested `call`) + `runSeeders`/`Seeder.call` runner with once-dedup (plinth CLI later)                                                               | Build      | database     | ✅     |
+| Seeding                                                                                     | `Seeder` base (run + nested `call`) + `runSeeders`/`Seeder.call` runner with once-dedup (plinth CLI later)                                                              | Build      | database     | ✅     |
 | DB connections (read/write split, multiple, transactions, deadlock retry)                   | `Connection` + driver seam + transactions/savepoints + deadlock retry + read/write split (sticky) + `DatabaseManager` (named connections, extend)                       | Build      | database     | ✅     |
 | Redis integration                                                                           | `/redis`: deps-free RESP client over node:net (incremental parser, pipeline, MULTI/EXEC, pub/sub) + command sugar + `RedisManager` (no external client)                 | Build      | redis        | ✅     |
 | Eloquent — models, mass assignment, defaults                                                | `Model` active record: fillable/guarded, fill/create/forceFill                                                                                                          | Build      | orm          | ✅     |
@@ -242,10 +241,10 @@
 
 ## Console, services & security
 
-| Laravel component                                                         | Plinth approach                                                                                                                                                                                                                                                     | Difficulty | Pkg           | Status |
+| Reference component                                                       | Plinth approach                                                                                                                                                                                                                                                    | Difficulty | Pkg           | Status |
 | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------- | ------------- | ------ |
-| Artisan console (commands, args/options, I/O, isolatable, signals, stubs) | Command base + signature parser + Kernel + injectable I/O (ask/secret/confirm/choice/table) + GeneratorCommand stubs (plinth binary later)                                                                                                                          | Build      | console       | ✅     |
-| Laravel Prompts (interactive CLI)                                         | Built deps-free over the Input/Output seams: text/password/confirm/select/multiselect/suggest/search/spin/progress + note/info/warning/error/intro/outro (line-based; TTY cursor-nav later)                                                                        | Build      | console       | ✅     |
+| Artisan console (commands, args/options, I/O, isolatable, signals, stubs) | Command base + signature parser + Kernel + injectable I/O (ask/secret/confirm/choice/table) + GeneratorCommand stubs (plinth binary later)                                                                                                                         | Build      | console       | ✅     |
+| Interactive CLI prompts                                                   | Built deps-free over the Input/Output seams: text/password/confirm/select/multiselect/suggest/search/spin/progress + note/info/warning/error/intro/outro (line-based; TTY cursor-nav later)                                                                        | Build      | console       | ✅     |
 | Task scheduling (cron, sub-minute, hooks, single-server, background)      | `CronExpression` + fluent `Schedule`/`Event` + due-resolution runner + before/after/onSuccess/onFailure + sendOutputTo/pingBefore/thenPing hooks + withoutOverlapping(TTL)/onOneServer + when/skip + between/unlessBetween + environments + full frequency helpers | Build      | scheduling    | ✅     |
 | Cache (drivers, atomic locks, tagged, events, `remember`)                 | `CacheManager` + `Repository` + Array/File (node:fs) stores + atomic locks + tagged cache + remember/add/pull/many/putMany/increment/decrement (redis/memcached need drivers, out of dependency-free scope)                                                        | Build      | cache         | ✅     |
 | Events / listeners (queued, subscribers, wildcard, discovery)             | `Dispatcher` (listen/dispatch/until/once/wildcard/subscribers) + fake() assertions + deferred push/flush + queued listeners (injectable queue seam)                                                                                                                | Build      | events        | ✅     |
@@ -317,7 +316,7 @@
 
 ## Frontend / full-stack rendering
 
-| Laravel component                                                               | Plinth approach                                                                                                                                                                                                     | Difficulty | Pkg  | Status |
+| Reference component                                                             | Plinth approach                                                                                                                                                                                                    | Difficulty | Pkg  | Status |
 | ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------- | ---- | ------ |
 | Blade (directives, components, slots, layouts, stacks, dynamic, attribute bags) | Own compiler: interpolation, full control flow (incl. isset/empty/switch/once/error), class/style + boolean attrs, verbatim, includes, layouts, stacks, components/slots with AttributeBag (dynamic `<x-*>` later) | Build      | view | ✅     |
 | Vite integration (HMR, manifest, `@vite`-equiv)                                 | `Vite`: manifest reader + `@vite` tag rendering (build + hot/dev), modulepreload, react-refresh, `asset`/`content`, CSP nonce, SRI integrity, tag-attribute seams                                                  | Build      | vite | ✅     |
@@ -331,7 +330,7 @@
 > (`@push`/`@prepend`/`@stack`, resolved tree-wide), and components with slots (`@component`/`@slot`,
 > isolated scope, slots passed as raw `HtmlString`). 39 tests.
 >
-> **`vite` integration shipped (`@plinthjs/vite` 0.1.0):** the `Illuminate\Foundation\Vite` equivalent —
+> **`vite` integration shipped (`@plinthjs/vite` 0.1.0):** —
 > a `manifest.json` reader and a `Vite` class that renders `@vite`-style tags in both modes: **build**
 > (hashed `<script type="module">` per entry, `<link rel="stylesheet">` for the entry + imported-chunk
 > CSS, `<link rel="modulepreload">` for static imports, optional CDN `assetUrl`) and **hot/dev**
@@ -341,31 +340,31 @@
 
 ## First-party ecosystem packages
 
-| Laravel package | Plinth equivalent                                                                                                                                                                                                        | Difficulty | Pkg          | Status |
-| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- | ------------ | ------ |
-| Fortify         | Headless auth: register/login/logout/reset/update-password/profile/confirm actions + TOTP 2FA (RFC 6238) + recovery codes; over `@plinthjs/auth`                                                                        | Build      | fortify      | ✅     |
-| Sanctum         | Token/SPA auth: `PersonalAccessToken` + `TokenGuard` (SHA-256, constant-time, abilities, expiry) + `ArrayTokenStore` seam + `HasApiTokens`                                                                              | Build      | sanctum      | ✅     |
-| Passport        | OAuth2 server: authorization_code (+PKCE), client_credentials, refresh_token, password grants; opaque hashed tokens; scopes; `ResourceServer`                                                                           | Hard       | passport     | ✅     |
-| Socialite       | OAuth2 authorization-code client over `@plinthjs/http-client`: `redirect`/`user`, PKCE, GitHub/Google presets, driver manager                                                                                           | Build      | socialite    | ✅     |
-| Scout           | Search: `Searchable` + `Builder` (where/orderBy/take/paginate) + in-memory `CollectionEngine` (Algolia/Meili/DB drivers need deps, out of scope)                                                                        | Build      | scout        | ✅     |
-| Reverb          | WebSocket server (RFC 6455) over node:http: handshake + frame codec + Pusher-style channel protocol (subscribe/broadcast/client-events), deps-free                                                                      | Hard       | reverb       | ✅     |
-| Echo            | Server-side broadcasting ships as `@plinthjs/broadcasting` (public/private/presence channels, drivers, channel auth, fake); pairs with `@plinthjs/reverb`. Browser Echo client is a frontend concern (out of scope)     | Build      | broadcasting | ✅     |
-| Horizon         | Headless queue supervisor + metrics over `@plinthjs/queue`: `Supervisor`/`MasterSupervisor` (scale, simple/auto balancing, pause/continue/terminate) + `MetricsRecorder` (throughput/runtime/wait); web UI out of scope | Build      | horizon      | ✅     |
-| Telescope       | Headless recorder: `Telescope` + watchers + `EntryStore` (record/batch/tag/filter/prune; query by type/tag/batch); web UI out of scope                                                                                  | Build      | telescope    | ✅     |
-| Pulse           | Headless performance recorder: `Pulse` + recorders (slow query/request/exception/cache/usage) + `PulseStore` aggregates (count/min/max/sum/avg/p95, period buckets, top-N); web UI out of scope                         | Build      | pulse        | ✅     |
-| Pennant         | `FeatureManager` (feature flags: per-scope resolution, caching/resolve-once, overrides, rich values, deterministic variants/Lottery)                                                                                    | Build      | pennant      | ✅     |
-| Tinker          | REPL over `node:vm`: persistent shared scope, `evaluate`/`register`/`setVariable`, app-as-`app` binding, cross-realm error re-hosting; `node:repl` interactive wrapper                                                  | Build      | tinker       | ✅     |
-| Octane          | Warm-boot `OctaneWorker` (boot once, per-request scoped-state flush) + lifecycle hooks/ticks + `node:cluster` `OctaneServer` over the http kernel                                                                       | Build      | octane       | ✅     |
+| Reference package | Plinth equivalent                                                                                                                                                                                                       | Difficulty | Pkg          | Status |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- | ------------ | ------ |
+| Fortify           | Headless auth: register/login/logout/reset/update-password/profile/confirm actions + TOTP 2FA (RFC 6238) + recovery codes; over `@plinthjs/auth`                                                                        | Build      | fortify      | ✅     |
+| Sanctum           | Token/SPA auth: `PersonalAccessToken` + `TokenGuard` (SHA-256, constant-time, abilities, expiry) + `ArrayTokenStore` seam + `HasApiTokens`                                                                              | Build      | sanctum      | ✅     |
+| Passport          | OAuth2 server: authorization_code (+PKCE), client_credentials, refresh_token, password grants; opaque hashed tokens; scopes; `ResourceServer`                                                                           | Hard       | passport     | ✅     |
+| Socialite         | OAuth2 authorization-code client over `@plinthjs/http-client`: `redirect`/`user`, PKCE, GitHub/Google presets, driver manager                                                                                           | Build      | socialite    | ✅     |
+| Scout             | Search: `Searchable` + `Builder` (where/orderBy/take/paginate) + in-memory `CollectionEngine` (Algolia/Meili/DB drivers need deps, out of scope)                                                                        | Build      | scout        | ✅     |
+| Reverb            | WebSocket server (RFC 6455) over node:http: handshake + frame codec + Pusher-style channel protocol (subscribe/broadcast/client-events), deps-free                                                                      | Hard       | reverb       | ✅     |
+| Echo              | Server-side broadcasting ships as `@plinthjs/broadcasting` (public/private/presence channels, drivers, channel auth, fake); pairs with `@plinthjs/reverb`. Browser Echo client is a frontend concern (out of scope)     | Build      | broadcasting | ✅     |
+| Horizon           | Headless queue supervisor + metrics over `@plinthjs/queue`: `Supervisor`/`MasterSupervisor` (scale, simple/auto balancing, pause/continue/terminate) + `MetricsRecorder` (throughput/runtime/wait); web UI out of scope | Build      | horizon      | ✅     |
+| Telescope         | Headless recorder: `Telescope` + watchers + `EntryStore` (record/batch/tag/filter/prune; query by type/tag/batch); web UI out of scope                                                                                  | Build      | telescope    | ✅     |
+| Pulse             | Headless performance recorder: `Pulse` + recorders (slow query/request/exception/cache/usage) + `PulseStore` aggregates (count/min/max/sum/avg/p95, period buckets, top-N); web UI out of scope                         | Build      | pulse        | ✅     |
+| Pennant           | `FeatureManager` (feature flags: per-scope resolution, caching/resolve-once, overrides, rich values, deterministic variants/Lottery)                                                                                    | Build      | pennant      | ✅     |
+| Tinker            | REPL over `node:vm`: persistent shared scope, `evaluate`/`register`/`setVariable`, app-as-`app` binding, cross-realm error re-hosting; `node:repl` interactive wrapper                                                  | Build      | tinker       | ✅     |
+| Octane            | Warm-boot `OctaneWorker` (boot once, per-request scoped-state flush) + lifecycle hooks/ticks + `node:cluster` `OctaneServer` over the http kernel                                                                       | Build      | octane       | ✅     |
 
 ## Platform / commercial horizon (products, not packages)
 
 Optional, post-everything ventures — these are **businesses**, not framework packages.
 
-| Laravel product | Plinth equivalent (if ever) |
-| --------------- | -------------------------- |
-| Forge           | Provisioning control panel |
-| Vapor           | Serverless deploy tooling  |
-| Envoyer         | Deploy pipeline product    |
+| Reference product | Plinth equivalent (if ever) |
+| ----------------- | --------------------------- |
+| Forge             | Provisioning control panel  |
+| Vapor             | Serverless deploy tooling   |
+| Envoyer           | Deploy pipeline product     |
 
 ---
 

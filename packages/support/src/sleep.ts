@@ -1,5 +1,5 @@
 /**
- * `Sleep` — a testable, awaitable pause, mirroring Laravel's `Illuminate\Support\Sleep`.
+ * `Sleep` — a testable, awaitable pause, following the conventional design.
  *
  * `Sleep.for(2).seconds()` returns a promise that resolves after the duration; `Sleep.until(date)`
  * resolves at the given moment. In tests, `Sleep.fake()` switches the whole module to a fake that
@@ -40,7 +40,7 @@ function engage(milliseconds: number): Promise<void> {
 }
 
 /**
- * A pending sleep with a magnitude awaiting its unit — the Laravel `Sleep` class. Build one via
+ * A pending sleep with a magnitude awaiting its unit — the `Sleep` class. Build one via
  * {@link Sleep.for} and finish the chain with a unit method (`.seconds()`, `.milliseconds()`, …),
  * which returns the awaitable promise.
  */
@@ -63,12 +63,12 @@ export class Sleep {
     return engage(target - Date.now())
   }
 
-  /** Sleep for the given number of seconds (Laravel's `Sleep::sleep`). */
+  /** Sleep for the given number of seconds. */
   static sleep(seconds: number): Promise<void> {
     return Sleep.for(seconds).seconds()
   }
 
-  /** Sleep for the given number of microseconds (Laravel's `Sleep::usleep`). */
+  /** Sleep for the given number of microseconds. */
   static usleep(microseconds: number): Promise<void> {
     return Sleep.for(microseconds).microseconds()
   }
@@ -113,7 +113,7 @@ export class Sleep {
     return this.microseconds()
   }
 
-  /** Stay awake and record every requested duration instead of waiting (Laravel's `Sleep::fake`). */
+  /** Stay awake and record every requested duration instead of waiting. */
   static fake(value = true): void {
     faking = value
     sequence = []

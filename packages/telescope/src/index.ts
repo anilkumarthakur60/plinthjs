@@ -1,6 +1,5 @@
 /**
- * @plinthjs/telescope — the debug recorder, watchers, and entry store. The headless Laravel
- * `Laravel\Telescope` equivalent (the recorder/watchers/store; no UI).
+ * @plinthjs/telescope — the debug recorder, watchers, and entry store.
  *
  * Watchers and application code call a {@link Telescope} recorder to capture observations — requests,
  * queries, exceptions, events, jobs, cache hits, mail, logs — each normalised into a typed

@@ -1,6 +1,5 @@
 /**
- * Helper factories — the global `__()` / `trans()` / `trans_choice()` ergonomics of Laravel's
- * `Illuminate\Foundation\helpers.php`, without globals. `createTranslationHelpers(translator)`
+ * Helper factories — the global `__()` / `trans()` / `trans_choice()` ergonomics, without globals. `createTranslationHelpers(translator)`
  * returns the three functions pre-bound to that translator, so application code can destructure
  * them once (`const { __, trans_choice } = createTranslationHelpers(translator)`) and call them
  * anywhere a string is needed.
@@ -30,7 +29,7 @@ export interface TranslationHelpers {
 }
 
 /**
- * Build `{ __, trans, trans_choice }` bound to `translator` — the Laravel global helpers as plain
+ * Build `{ __, trans, trans_choice }` bound to `translator` — the global helpers as plain
  * functions. The helpers close over the translator instance (no `this` involved), so they can be
  * passed around, destructured, or re-exported freely; later `setLocale`/`addMessages` calls on
  * the translator are observed by every helper.

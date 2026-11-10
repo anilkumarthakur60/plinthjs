@@ -1,5 +1,5 @@
 /**
- * `MigrateCommand` — the `migrate` equivalent (`Illuminate\Database\Console\Migrations\MigrateCommand`).
+ * `MigrateCommand` — the `migrate` equivalent.
  * Runs every pending migration; not destructive (it only ever adds tables/columns a migration's
  * `up()` declares), so unlike `fresh`/`reset`/`refresh` it needs no confirmation gate.
  */

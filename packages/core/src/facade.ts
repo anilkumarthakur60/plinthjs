@@ -1,7 +1,7 @@
 /**
  * Facades — the `Proxy`-based static-call layer (ADR-0005). A facade resolves its underlying
  * service from the application container on every access, so `Cache.get(...)` reads like
- * Laravel while staying backed by the container.
+ * the conventional API while staying backed by the container.
  *
  * DI is the idiomatic, recommended path; facades exist for fidelity and terseness. The testing
  * story is to rebind the underlying token to a fake on the container (see {@link Facade.swap}).

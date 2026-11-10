@@ -1,8 +1,8 @@
 /**
  * `Hasher` — password hashing over `node:crypto`'s `scryptSync`.
- * The Laravel `Illuminate\Hashing\HashManager` / `Hash` facade equivalent.
  *
- * NOTE ON ALGORITHM: Laravel defaults to bcrypt and offers argon2i/argon2id. Both are native
+ *
+ * NOTE ON ALGORITHM: the reference framework defaults to bcrypt and offers argon2i/argon2id. Both are native
  * dependencies in Node. To keep Plinth dependency-free, this port uses scrypt — a memory-hard
  * KDF built into `node:crypto`. It is a standardized, well-regarded password hash and an
  * acceptable substitute for the port. Hashes are self-describing
@@ -20,8 +20,7 @@ const SALT_BYTES = 16
 const KEY_LENGTH = 64
 
 /**
- * Tunable scrypt cost parameters. The Laravel hashing `options` (`rounds`/`memory`/`time`)
- * equivalent, expressed in scrypt's own terms.
+ * Tunable scrypt cost parameters.
  */
 export interface HashOptions {
   /** CPU/memory cost parameter `N`; must be a power of two. Default `16384` (2^14). */
@@ -103,7 +102,7 @@ function parse(hash: string): ParsedHash | null {
 }
 
 /**
- * Password hasher backed by scrypt. The Laravel `Hash` facade equivalent.
+ * Password hasher backed by scrypt.
  */
 export class Hasher {
   private readonly options: ResolvedOptions
@@ -115,7 +114,7 @@ export class Hasher {
 
   /**
    * Hash a password with a fresh random 16-byte salt, returning a self-describing string of the
-   * form `scrypt$<N>$<r>$<p>$<saltB64>$<hashB64>`. The Laravel `Hash::make()` equivalent.
+   * form `scrypt$<N>$<r>$<p>$<saltB64>$<hashB64>`.
    */
   make(password: string, options?: HashOptions): string {
     const opts = options ? resolve(options) : this.options
@@ -139,7 +138,7 @@ export class Hasher {
 
   /**
    * Verify a password against a hash in constant time. Returns `false` for a wrong password or a
-   * malformed hash. The Laravel `Hash::check()` equivalent.
+   * malformed hash.
    */
   check(password: string, hash: string): boolean {
     const parsed = parse(hash)
@@ -163,7 +162,7 @@ export class Hasher {
 
   /**
    * Determine whether a hash should be re-computed because its cost parameters differ from the
-   * given (or default) options. The Laravel `Hash::needsRehash()` equivalent.
+   * given (or default) options.
    */
   needsRehash(hash: string, options?: HashOptions): boolean {
     const parsed = parse(hash)
@@ -179,7 +178,7 @@ export class Hasher {
 
   /**
    * Extract the algorithm and cost parameters from a hash, or `null` if it is not a valid Plinth
-   * scrypt hash. The Laravel `Hash::info()` equivalent.
+   * scrypt hash.
    */
   info(hash: string): { algorithm: string; options: HashOptions } | null {
     const parsed = parse(hash)
@@ -189,8 +188,7 @@ export class Hasher {
 
   /**
    * Determine whether a value is already a Plinth scrypt hash — i.e. it parses as the
-   * self-describing `scrypt$N$r$p$salt$hash` format with a non-empty salt and digest. The Laravel
-   * `Hash::isHashed()` equivalent.
+   * self-describing `scrypt$N$r$p$salt$hash` format with a non-empty salt and digest.
    */
   isHashed(value: string): boolean {
     const parsed = parse(value)
@@ -200,7 +198,7 @@ export class Hasher {
   /**
    * Verify that the given (or default) cost parameters are sane — `cost` a power of two greater
    * than one, `blockSize`/`parallelism` positive integers — and that a test hash actually
-   * round-trips under them. The Laravel `Hash::verifyConfiguration()` equivalent.
+   * round-trips under them.
    */
   verifyConfiguration(options?: HashOptions): boolean {
     const opts = options ? resolve(options) : this.options

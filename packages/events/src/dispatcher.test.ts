@@ -565,8 +565,7 @@ describe('Dispatcher — queued listeners', () => {
     expect(queue.jobs).toHaveLength(1)
     expect(queue.jobs[0]?.event).toBe('user.created')
     expect(queue.jobs[0]?.payload).toEqual({ id: 7 })
-    // A queued listener contributes only an `undefined` placeholder (Laravel pushes a `null`
-    // response for queued listeners) and never halts propagation.
+    // A queued listener contributes only an `undefined` placeholder and never halts propagation.
     expect(results).toEqual([undefined])
 
     // Running the captured job invokes the deferred listener.

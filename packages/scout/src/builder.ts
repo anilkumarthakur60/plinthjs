@@ -1,5 +1,5 @@
 /**
- * The `Builder` — the fluent search query, the `Laravel\Scout\Builder` equivalent. A builder is
+ * The `Builder` — the fluent search query. A builder is
  * created by {@link search} (the `Model::search('phrase')` entry point), accumulates constraints
  * (`where`/`whereIn`/`orderBy`/`take`/`query`), then runs against its bound {@link Engine} via a
  * terminal method (`keys`/`get`/`raw`/`paginate`). The builder is declarative — all matching/ranking
@@ -21,8 +21,7 @@ import type { ScoutKey, SearchableDocument } from './searchable'
 export type QueryCallback = (documents: SearchableDocument[]) => SearchableDocument[]
 
 /**
- * A length-aware page of search results, the {@link Builder.paginate} return shape (the camelCase
- * projection of Laravel's `LengthAwarePaginator`).
+ * A length-aware page of search results, the {@link Builder.paginate} return shape.
  */
 export interface SearchPaginatedResults {
   /** The documents on the current page. */

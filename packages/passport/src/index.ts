@@ -1,5 +1,5 @@
 /**
- * @plinthjs/passport — an OAuth2 authorization server, the Laravel Passport equivalent.
+ * @plinthjs/passport — an OAuth2 authorization server, the Passport equivalent.
  *
  * A full OAuth2 server with zero dependencies beyond `node:crypto` and `@plinthjs/support`:
  * {@link Client} registration, the four core grants ({@link AuthorizationCodeGrant} with PKCE S256,

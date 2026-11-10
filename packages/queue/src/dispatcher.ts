@@ -1,6 +1,5 @@
 /**
- * The dispatcher and chains — the Laravel `Illuminate\Bus\Dispatcher` and
- * `Illuminate\Bus\PendingChain` equivalents (batches live in `batch.ts`).
+ * The dispatcher and chains (batches live in `batch.ts`).
  *
  * {@link Dispatcher.dispatch} hands a single job to a queue (defaulting to a {@link SyncQueue} so
  * dispatch runs inline), honouring {@link Job.afterCommit} when a {@link TransactionsAware} seam is
@@ -39,7 +38,7 @@ export interface ChainResult {
 
 /**
  * The database-transactions seam {@link Dispatcher.dispatch} consults for {@link Job.afterCommit}
- * jobs — the `Illuminate\Database\DatabaseTransactionsManager` surface reduced to what queueing
+ * jobs — the usual API reduced to what queueing
  * needs. Structural on purpose: `@plinthjs/database`'s `Connection` exposes `afterCommit(cb)` and
  * transaction tracking, so an app adapter wires the two by shape without this package importing it:
  *
@@ -76,9 +75,9 @@ export interface DispatcherOptions {
 }
 
 /**
- * `Dispatcher` — the `Illuminate\Bus\Dispatcher`/`Illuminate\Contracts\Bus\Dispatcher` equivalent.
+ * `Dispatcher` - the job dispatcher.
  * Routes jobs to a {@link Queue}, runs chains, and builds batches. Constructed with a default queue
- * (a {@link SyncQueue}, so dispatch runs inline like Laravel's sync connection in tests).
+ *
  */
 export class Dispatcher {
   private readonly defaultQueue: Queue

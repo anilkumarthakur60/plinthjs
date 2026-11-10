@@ -1,10 +1,9 @@
 {
   "name": "@plinthjs/encryption",
   "version": "0.1.0",
-  "description": "Plinth encryption + hashing over node:crypto (the Illuminate Encryption/Hashing equivalent).",
+  "description": "Plinth encryption + hashing over node:crypto.",
   "keywords": [
     "plinth",
-    "laravel",
     "framework",
     "typescript",
     "encryption"

@@ -4,7 +4,6 @@
   "description": "Plinth ORM (Eloquent equivalent). Tier-2 flagship: async relationship layer (ADR-0003) running over @plinthjs/database.",
   "keywords": [
     "plinth",
-    "laravel",
     "framework",
     "typescript",
     "orm"

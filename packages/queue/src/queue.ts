@@ -1,6 +1,5 @@
 /**
- * The queue drivers — the Laravel `Illuminate\Queue\SyncQueue` and the in-memory test
- * `Illuminate\Support\Testing\Fakes\QueueFake`/array driver equivalents. Both share the same
+ * The queue drivers: the sync driver and the in-memory test array driver. Both share the same
  * retry-then-fail semantics: an attempt is made, and while it throws and attempts remain below the
  * job's {@link Job.tries} the driver tries again; once attempts are exhausted the job's
  * {@link Job.failed} hook runs and the error is either recorded into a {@link FailedJobStore} or
@@ -10,7 +9,7 @@
  * {@link Clock} seam as `@plinthjs/cache`/`@plinthjs/rate-limiter`), so delayed jobs are deterministic in
  * tests. `later(delaySeconds, job)` records an absolute `availableAt` on the {@link QueuedJob}
  * envelope; the {@link ArrayQueue} only releases a job to {@link ArrayQueue.work} once that instant
- * has passed, while the {@link SyncQueue} still runs inline (matching Laravel's sync connection).
+ * has passed, while the {@link SyncQueue} still runs inline.
  */
 
 import { JobFailed, JobProcessed, JobProcessing, JobQueued, JobReleased } from './events'
@@ -23,7 +22,7 @@ import type { FailedJobStore, Job, QueuedJob } from './job'
 export type Clock = () => number
 
 /**
- * The queue contract — the `Illuminate\Contracts\Queue\Queue` equivalent. {@link Queue.push} enqueues
+ * The queue contract —. {@link Queue.push} enqueues
  * a job, {@link Queue.later} enqueues it with a recorded delay, {@link Queue.size} reports the depth,
  * and {@link Queue.pop} removes and returns the next {@link QueuedJob} (FIFO) or `undefined` when empty.
  */
@@ -50,7 +49,7 @@ export interface FailedJob {
 
 /**
  * The default {@link FailedJobStore} — an in-memory `failed_jobs` table, the
- * `Illuminate\Queue\Failed\NullFailedJobProvider` plus array-store equivalent for tests. Records each
+ * an array-store equivalent for tests. Records each
  * exhausted job into {@link ArrayFailedJobStore.jobs} so callers (and assertions) can inspect them.
  * A driver always tracks attempt counts itself, so {@link FailedJobStore.log} here only needs the job
  * and error; the attempt count is filled in by the driver before it pushes onto its own `failed` list.
@@ -250,15 +249,15 @@ interface DriverOptions {
 export interface SyncQueueOptions extends DriverOptions {
   /**
    * When `true`, a job that exhausts its attempts rethrows from {@link SyncQueue.push}/`later`
-   * instead of being recorded into {@link SyncQueue.failed}. Mirrors Laravel's sync driver, which
+   * instead of being recorded into {@link SyncQueue.failed}. Mirrors the usual sync driver, which
    * surfaces the exception to the caller. Defaults to `false` (record, do not throw). The job's
-   * {@link Job.failed} hook still fires before the rethrow, matching Laravel.
+   * {@link Job.failed} hook still fires before the rethrow.
    */
   rethrow?: boolean
 }
 
 /**
- * `SyncQueue` — the `Illuminate\Queue\SyncQueue` equivalent. Runs {@link Job.handle} immediately on
+ * `SyncQueue` —. Runs {@link Job.handle} immediately on
  * {@link SyncQueue.push} (awaiting it), applying retries up to {@link Job.tries} and routing each
  * attempt through the job's {@link Job.middleware}. On final failure it fires {@link Job.failed} and
  * either records a {@link FailedJob} into {@link SyncQueue.failed} (and the {@link FailedJobStore}) or
@@ -306,7 +305,7 @@ export class SyncQueue implements Queue {
 
   private async run(job: Job): Promise<void> {
     try {
-      // A `released` outcome is ignored: the sync driver cannot defer, matching Laravel's sync
+      // A `released` outcome is ignored: the sync driver cannot defer, matching the usual sync
       // connection where `release()` is a no-op and the job simply ends.
       await runWithRetries(job, 0, this.events)
     } catch (error) {
@@ -327,13 +326,13 @@ export interface ArrayQueueOptions extends DriverOptions {
   /**
    * When `true`, {@link ArrayQueue.work} stops and rethrows on the first job that exhausts its
    * attempts instead of recording it and continuing. Defaults to `false` (record and keep draining).
-   * The job's {@link Job.failed} hook still fires before the rethrow, matching Laravel.
+   * The job's {@link Job.failed} hook still fires before the rethrow.
    */
   rethrow?: boolean
 }
 
 /**
- * `ArrayQueue` — the in-memory array driver, the `Illuminate\Queue` array/test driver equivalent.
+ * `ArrayQueue` — the in-memory array driver for tests.
  * {@link ArrayQueue.push} stores a job immediately (honouring a job-level {@link Job.delay}) and
  * {@link ArrayQueue.later} stores it with an absolute `availableAt` computed from the injected
  * {@link Clock}. {@link ArrayQueue.work} (alias {@link ArrayQueue.process}) drains the *due* jobs FIFO

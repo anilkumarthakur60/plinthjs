@@ -1,10 +1,9 @@
 {
   "name": "@plinthjs/logging",
   "version": "0.1.0",
-  "description": "Plinth logging: PSR/Monolog-style levels, handlers, channels, context (the Illuminate\\Log equivalent).",
+  "description": "Plinth logging: PSR/Monolog-style levels, handlers, channels, context.",
   "keywords": [
     "plinth",
-    "laravel",
     "framework",
     "typescript",
     "logging"

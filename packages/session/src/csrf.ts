@@ -1,5 +1,5 @@
 /**
- * CSRF token primitives — the Laravel `Illuminate\Session\Store::token()` / `csrf_token()` helpers
+ * CSRF token primitives — the conventional API / `csrf_token()` helpers
  * and the `VerifyCsrfToken` middleware's constant-time comparison. A token is random bytes encoded
  * as URL-safe base64 ({@link generateToken}); verification ({@link verifyToken}) is length-guarded
  * and uses `crypto.timingSafeEqual` so it leaks no timing information about how far two tokens
@@ -21,7 +21,7 @@ export function generateToken(): string {
 }
 
 /**
- * Constant-time string comparison for CSRF tokens — the `hash_equals` equivalent used by Laravel's
+ * Constant-time string comparison for CSRF tokens — the `hash_equals` equivalent used by the conventional
  * `VerifyCsrfToken` middleware. Returns `false` immediately when the encoded byte lengths differ
  * (`timingSafeEqual` throws on a length mismatch), otherwise defers to `crypto.timingSafeEqual` so
  * no information about the position of the first mismatching byte leaks via timing.

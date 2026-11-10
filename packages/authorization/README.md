@@ -1,6 +1,6 @@
 # @plinthjs/authorization
 
-Plinth authorization: the `Gate` + Policies system, the `Illuminate\Auth\Access` equivalent.
+Plinth authorization: the `Gate` + Policies system.
 
 ## Abilities
 

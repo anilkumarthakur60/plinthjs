@@ -1,6 +1,6 @@
 /**
  * Cron expression parsing and matching — the engine behind Plinth's scheduler. There is no single
- * Laravel class for this (Illuminate leans on the `dragonmantank/cron-expression` package), so
+ * the usual class for this, so
  * {@link CronExpression} is the Plinth port of that capability: parse the classic five-field cron
  * string, test whether a {@link Date} falls due, and walk forward to the next matching minute.
  *

@@ -1,5 +1,5 @@
 /**
- * @plinthjs/notifications — the Laravel `Illuminate\Notifications` equivalent.
+ * @plinthjs/notifications.
  *
  * A channel-agnostic notification system. Subclass {@link Notification}, declare its channels in
  * `via()`, and implement the matching payload builders (`toArray`/`toMail`/`toDatabase`). A

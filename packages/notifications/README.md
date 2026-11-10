@@ -1,6 +1,6 @@
 # @plinthjs/notifications
 
-Plinth's multi-channel notification system, the `Illuminate\Notifications` equivalent. Subclass
+Plinth's multi-channel notification system. Subclass
 `Notification`, declare its channels in `via()`, implement the matching payload builders
 (`toArray`, `toMail`, `toDatabase`, `toBroadcast`), and let a `NotificationSender` fan it out across
 the registered channels. Every backend (database store, mail transport, broadcaster, queue) is

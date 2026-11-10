@@ -1,5 +1,5 @@
 /**
- * Unique identifier generators — the Laravel `Str::uuid()` / `Str::orderedUuid()` / `Str::ulid()`
+ * Unique identifier generators — the `Str::uuid()` / `Str::orderedUuid()` / `Str::ulid()`
  * equivalents, built on `node:crypto` (no external dependencies).
  *
  * {@link uuid} is a random RFC 4122 v4 UUID. {@link uuid7} (aliased {@link orderedUuid}) is a
@@ -81,7 +81,7 @@ export function uuid7(): string {
   return formatUuid(v7Buffer)
 }
 
-/** Alias of {@link uuid7} — a time-ordered, lexically sortable UUID (Laravel's `Str::orderedUuid`). */
+/** Alias of {@link uuid7} — a time-ordered, lexically sortable UUID. */
 export function orderedUuid(): string {
   return uuid7()
 }

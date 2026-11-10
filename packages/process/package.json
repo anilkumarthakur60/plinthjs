@@ -1,10 +1,9 @@
 {
   "name": "@plinthjs/process",
   "version": "0.1.0",
-  "description": "Plinth OS process runner (the Laravel Illuminate\\Process equivalent).",
+  "description": "Plinth OS process runner.",
   "keywords": [
     "plinth",
-    "laravel",
     "framework",
     "typescript",
     "process"

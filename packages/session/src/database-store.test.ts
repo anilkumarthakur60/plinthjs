@@ -11,7 +11,7 @@ function fakeClock(start = 1_000_000_000): { now: () => number; at: number } {
   return clock
 }
 
-/** One in-memory row of the Laravel-shaped `sessions` table. */
+/** One in-memory row of the conventional `sessions` table. */
 interface SessionRow {
   id: string
   user_id: SessionDatabaseBinding
@@ -168,7 +168,7 @@ describe('DatabaseSessionStore', () => {
     const clock = fakeClock()
     const store = new DatabaseSessionStore(database, { now: clock.now, lifetimeSeconds: 60 })
     await store.write('id', { v: 1 })
-    clock.at += 60_000 // exactly at the lifetime -> still readable (Laravel uses strict <)
+    clock.at += 60_000 // exactly at the lifetime -> still readable
     expect(await store.read('id')).toEqual({ v: 1 })
     clock.at += 1000 // one second beyond -> expired
     expect(await store.read('id')).toBeNull()

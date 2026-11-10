@@ -8,7 +8,7 @@
 import type { PersonalAccessToken } from './token'
 
 /**
- * The seam between the guard/factory and however tokens are persisted — the Laravel Sanctum
+ * The seam between the guard/factory and however tokens are persisted — the Sanctum
  * `personal_access_tokens` repository equivalent. Lookups are by token id (the part before the `|`).
  */
 export interface TokenStore {

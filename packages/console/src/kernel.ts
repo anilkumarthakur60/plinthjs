@@ -1,6 +1,5 @@
 /**
- * The console kernel — the Laravel `Artisan` application (`Illuminate\Console\Application` /
- * `Illuminate\Foundation\Console\Kernel`) equivalent. Commands are registered by class, resolved
+ * The console kernel — the `Artisan` application (the conventional API) equivalent. Commands are registered by class, resolved
  * by name, then parsed and dispatched. A built-in `list` command prints the registered commands.
  */
 
@@ -19,20 +18,19 @@ interface Registration {
 }
 
 /**
- * `Kernel` — registers and dispatches console commands. The Laravel Artisan console application
- * equivalent. Output is injectable per call so the kernel never touches `process` on its own.
+ * `Kernel` — registers and dispatches console commands. Output is injectable per call so the kernel never touches `process` on its own.
  */
 export class Kernel {
   private readonly registry = new Map<string, Registration>()
 
   constructor() {
     // The framework ships a `list` command that introspects the kernel — registered eagerly so it
-    // is always available, mirroring Laravel's default `list` command.
+    // is always available, following the usual default `list` command.
     this.register(makeListCommand(this))
   }
 
   /**
-   * Register a command class. The Laravel `Artisan::add` / `$this->load()` equivalent. The
+   * Register a command class. The
    * signature is parsed once here and cached for dispatch.
    */
   register(commandClass: CommandClass): this {
@@ -53,7 +51,7 @@ export class Kernel {
 
   /**
    * Resolve, parse, and run the command named `name` with the given argv `argv` (defaulting to no
-   * tokens). The Laravel `Artisan::call($name, $params)` equivalent. Resolves to the command's exit
+   * tokens). Resolves to the command's exit
    * code (`0` when `handle` returns `void`).
    *
    * @throws if no command is registered under `name`, or input binding fails.
@@ -73,7 +71,7 @@ export class Kernel {
     const command = new registration.commandClass()
     command.bind(bound, output, input)
     // Let the command re-enter the kernel via this.call()/callSilently() — the runner mirrors
-    // Laravel attaching the Artisan application to a dispatched command.
+    // The usual step of attaching the Artisan application to a dispatched command.
     command.setRunner((subName, subArgv, subOutput, subInput) =>
       this.call(subName, subArgv, subOutput, subInput),
     )
@@ -84,7 +82,7 @@ export class Kernel {
 
   /**
    * Run the kernel from a full argv list: the first token is the command name and the rest are its
-   * arguments/options. The Laravel `Kernel::handle($input)` entry-point equivalent. With no tokens
+   * arguments/options. With no tokens
    * the built-in `list` command runs.
    *
    * @throws if the named command is unknown.
@@ -117,8 +115,8 @@ export class Kernel {
 }
 
 /**
- * Build the built-in `list` command bound to a specific kernel. The Laravel
- * `Illuminate\Console\Application` default `list` command equivalent — it prints each registered
+ * Build the built-in `list` command bound to a specific kernel. The conventional
+ * the conventional API default `list` command equivalent — it prints each registered
  * command's name and description.
  */
 function makeListCommand(kernel: Kernel): CommandClass {
@@ -142,7 +140,7 @@ function makeListCommand(kernel: Kernel): CommandClass {
 
 /**
  * Convenience factory for a fresh {@link Kernel}, optionally pre-registering a batch of command
- * classes. The Laravel container binding for the console kernel equivalent.
+ * classes.
  */
 export function createKernel(commands: CommandClass[] = []): Kernel {
   const kernel = new Kernel()

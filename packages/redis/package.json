@@ -1,10 +1,9 @@
 {
   "name": "@plinthjs/redis",
   "version": "0.1.0",
-  "description": "Plinth Redis client over node:net speaking RESP (the Laravel Redis integration equivalent).",
+  "description": "Plinth Redis client over node:net speaking RESP.",
   "keywords": [
     "plinth",
-    "laravel",
     "framework",
     "typescript",
     "redis"

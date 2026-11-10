@@ -1,5 +1,5 @@
 /**
- * Console output — the Laravel `Illuminate\Console\OutputStyle` / Symfony `OutputInterface`
+ * Console output — the conventional API / Symfony `OutputInterface`
  * equivalent. An {@link Output} writes formatted lines to an injectable `sink`, so production
  * writes to stdout while tests capture lines without touching `process`. {@link BufferedOutput}
  * is the in-memory capture used throughout the test suite.
@@ -18,8 +18,7 @@ export interface OutputOptions {
 export type OutputStyle = 'line' | 'info' | 'comment' | 'warn' | 'error'
 
 /**
- * `Output` — writes lines through an injected `sink`. The Laravel command output object
- * equivalent. The default sink is `console.log`; tests pass {@link BufferedOutput} instead so no
+ * `Output` — writes lines through an injected `sink`. The default sink is `console.log`; tests pass {@link BufferedOutput} instead so no
  * write ever reaches the real console.
  */
 export class Output {
@@ -62,7 +61,7 @@ export class Output {
     this.write(message)
   }
 
-  /** Write `count` blank lines (default one). The Laravel `$this->newLine()` equivalent. */
+  /** Write `count` blank lines (default one). */
   newLine(count = 1): void {
     for (let i = 0; i < count; i++) {
       this.write('')
@@ -70,7 +69,7 @@ export class Output {
   }
 
   /**
-   * Render an ASCII table of `headers` over `rows` and write it line by line. The Laravel
+   * Render an ASCII table of `headers` over `rows` and write it line by line. The conventional
    * `$this->table($headers, $rows)` equivalent (a minimal box-drawing renderer, not Symfony's full
    * `Table` helper). Each column is padded to the widest cell in that column; ragged rows are padded
    * with empty cells and any extra cells are dropped to the header count.
@@ -99,7 +98,7 @@ export class Output {
   }
 
   /**
-   * Create a {@link ProgressBar} bound to this output with `total` steps. The Laravel
+   * Create a {@link ProgressBar} bound to this output with `total` steps. The conventional
    * `$this->getOutput()->createProgressBar($total)` equivalent — the caller drives it manually via
    * {@link ProgressBar.start}/{@link ProgressBar.advance}/{@link ProgressBar.finish}.
    */
@@ -109,7 +108,7 @@ export class Output {
 
   /**
    * Iterate `items`, invoking `callback` for each while rendering a {@link ProgressBar} that advances
-   * one step per item and finishes at the end. The Laravel `$this->withProgressBar()` equivalent;
+   * one step per item and finishes at the end. The `$this->withProgressBar()` equivalent;
    * returns the values `callback` produced, in order, mirroring a mapped iteration.
    */
   withProgressBar<TItem, TResult>(
@@ -164,7 +163,7 @@ export class BufferedOutput extends Output {
 const PROGRESS_BAR_WIDTH = 20
 
 /**
- * `ProgressBar` — a minimal textual progress indicator written through an {@link Output}. The Laravel
+ * `ProgressBar` — a minimal textual progress indicator written through an {@link Output}. The conventional
  * `Symfony\Component\Console\Helper\ProgressBar` equivalent, pared down to a deterministic line-based
  * renderer so it can be asserted on in tests rather than driven by ANSI cursor moves.
  *

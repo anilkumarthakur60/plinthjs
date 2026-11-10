@@ -1,5 +1,5 @@
 /**
- * The mailer — the Laravel `Illuminate\Mail\Mailer` equivalent. A {@link Mailer} wraps a single
+ * The mailer. A {@link Mailer} wraps a single
  * {@link Transport} and drives the send lifecycle: it invokes a mailable's `build()` hook, flattens
  * it to an {@link EmailMessage}, and hands that to the transport. It also exposes the fluent
  * `Mail::to(...)->send(...)` entry point and a `raw()` shortcut for one-off plain-text mail.
@@ -19,7 +19,7 @@ import type { SentMessage, Transport } from './transport'
 export type Sendable = Mailable
 
 /**
- * A mailable handed off to the queue seam — the Laravel queued-mail job equivalent, pared down to
+ * A mailable handed off to the queue seam, pared down to
  * data. `delay` is the seconds to wait before processing (set by {@link Mailer.later}); it is omitted
  * for an undelayed {@link Mailer.queue}.
  */
@@ -31,7 +31,7 @@ export interface QueuedMail {
 }
 
 /**
- * The queue hand-off — the Laravel "connection/queue" seam, dependency-free. A {@link Mailer}
+ * The queue hand-off — the usual "connection/queue" seam, dependency-free. A {@link Mailer}
  * configured with one calls it from {@link Mailer.queue}/{@link Mailer.later} instead of sending
  * immediately; the callback owns when (and whether) the mailable is actually dispatched.
  */
@@ -61,10 +61,10 @@ export interface MailDispatcher {
 }
 
 /**
- * A pending send bound to a set of recipients — the Laravel `PendingMail` equivalent, returned by
+ * A pending send bound to a set of recipients, returned by
  * {@link Mailer.to}. Calling {@link PendingMail.send} pushes the recipients onto the mailable and
  * dispatches it through the parent mailer; {@link PendingMail.queue}/{@link PendingMail.later} hand
- * it to the mailer's queue seam instead. `cc`/`bcc` mirror Laravel's pending-mail chaining.
+ * it to the mailer's queue seam instead. `cc`/`bcc` mirror the usual pending-mail chaining.
  */
 export class PendingMail {
   private readonly _cc: Recipients[] = []
@@ -100,7 +100,7 @@ export class PendingMail {
 
   /**
    * Apply the captured recipients to the mailable and dispatch it. The recipients are layered on
-   * **before** the mailable's own `build()` runs, matching Laravel's `Mail::to(...)->send(...)`.
+   * **before** the mailable's own `build()` runs, matching the usual `Mail::to(...)->send(...)`.
    */
   send(mailable: Sendable): Promise<SentMessage> {
     this.apply(mailable)
@@ -108,8 +108,7 @@ export class PendingMail {
   }
 
   /**
-   * Apply the captured recipients to the mailable and queue it — the Laravel
-   * `Mail::to(...)->queue(...)` equivalent. Recipients are layered on before any later `build()`.
+   * Apply the captured recipients to the mailable and queue it — the `Mail::to(...)->queue(...)` equivalent. Recipients are layered on before any later `build()`.
    */
   queue(mailable: Sendable): Promise<void> {
     this.apply(mailable)
@@ -117,8 +116,7 @@ export class PendingMail {
   }
 
   /**
-   * Apply the captured recipients to the mailable and queue it for delayed delivery — the Laravel
-   * `Mail::to(...)->later($delay, ...)` equivalent.
+   * Apply the captured recipients to the mailable and queue it for delayed delivery — the `Mail::to(...)->later($delay, ...)` equivalent.
    */
   later(delaySeconds: number, mailable: Sendable): Promise<void> {
     this.apply(mailable)
@@ -127,7 +125,7 @@ export class PendingMail {
 }
 
 /**
- * The mailer — the Laravel `Illuminate\Mail\Mailer` equivalent. Construct it with the
+ * The mailer. Construct it with the
  * {@link Transport} that performs delivery, then {@link Mailer.send} mailables through it.
  */
 export class Mailer {
@@ -158,8 +156,7 @@ export class Mailer {
   }
 
   /**
-   * Set the global "from" address applied to every message that does not set its own — the Laravel
-   * `Mailer::alwaysFrom()` equivalent. A mailable's explicit `from(...)` always wins.
+   * Set the global "from" address applied to every message that does not set its own. A mailable's explicit `from(...)` always wins.
    */
   alwaysFrom(address: string | Address, name?: string): this {
     this.globalFrom = normalizeGlobalAddress(address, name)
@@ -167,7 +164,7 @@ export class Mailer {
   }
 
   /**
-   * Set a global reply-to added to every message — the Laravel `Mailer::alwaysReplyTo()`
+   * Set a global reply-to added to every message — the `Mailer::alwaysReplyTo()`
    * equivalent. Appended alongside any reply-to addresses the mailable sets (deduplicated by
    * email, so a mailable that already replies to the same address is left untouched).
    */
@@ -177,9 +174,9 @@ export class Mailer {
   }
 
   /**
-   * Set the global return-path address — the Laravel `Mailer::alwaysReturnPath()` equivalent.
+   * Set the global return-path address.
    * Recorded as a `Return-Path` header on every message; the in-memory transports do nothing more
-   * with it (faithful to Laravel, where the Symfony SMTP transport is what honours it).
+   * with it.
    */
   alwaysReturnPath(address: string): this {
     this.globalReturnPath = address
@@ -187,10 +184,10 @@ export class Mailer {
   }
 
   /**
-   * Trap every message to a single recipient — the Laravel `Mailer::alwaysTo()` development/test
+   * Trap every message to a single recipient — the `Mailer::alwaysTo()` development/test
    * equivalent. When set, each sent message has its `to` replaced by this address and its `cc`/
    * `bcc` cleared, with the original recipients recorded in `X-To`/`X-Cc`/`X-Bcc` headers
-   * (mirroring Laravel's address debug headers) so nothing real is ever mailed but the intended
+   * so nothing real is ever mailed but the intended
    * audience remains inspectable.
    */
   alwaysTo(address: string | Address, name?: string): this {
@@ -204,7 +201,7 @@ export class Mailer {
    * to an {@link EmailMessage}, resolve any URL-backed attachments via the global `fetch`, apply
    * the mailer-level `always*` defaults, then hand it to the transport — firing
    * {@link MessageSending}/{@link MessageSent} around the hand-off when an event seam was
-   * injected. Resolves to the transport's receipt. The Laravel `Mailer::send()` equivalent.
+   * injected. Resolves to the transport's receipt.
    */
   async send(mailable: Sendable): Promise<SentMessage> {
     mailable.prepareForDelivery()
@@ -242,7 +239,7 @@ export class Mailer {
   }
 
   /**
-   * Queue a mailable for delivery — the Laravel `Mailer::queue()` equivalent. When a queue seam was
+   * Queue a mailable for delivery. When a queue seam was
    * injected it receives the job and owns dispatch; otherwise the mailable is sent immediately
    * (the sync-queue behaviour), so `queue()` always does something without an external broker.
    */
@@ -255,7 +252,7 @@ export class Mailer {
   }
 
   /**
-   * Queue a mailable for delayed delivery — the Laravel `Mailer::later()` equivalent. The `delay` is
+   * Queue a mailable for delayed delivery. The `delay` is
    * passed to the queue seam as {@link QueuedMail.delay}; without a seam the mailable is sent now
    * (the delay cannot be honoured by the dependency-free sync fallback).
    */
@@ -268,7 +265,7 @@ export class Mailer {
   }
 
   /**
-   * Begin a fluent send bound to the given recipients — the Laravel `Mail::to(...)` equivalent.
+   * Begin a fluent send bound to the given recipients.
    * Chain {@link PendingMail.send}/{@link PendingMail.queue} (optionally after `cc`/`bcc`).
    */
   to(recipients: Recipients): PendingMail {
@@ -276,7 +273,7 @@ export class Mailer {
   }
 
   /**
-   * Send a one-off plain-text message — the Laravel `Mailer::raw()` equivalent. The `configure`
+   * Send a one-off plain-text message. The `configure`
    * callback receives a fresh {@link Mailable} pre-seeded with the text body, so recipients and a
    * subject can be set fluently before dispatch.
    */

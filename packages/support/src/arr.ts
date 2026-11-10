@@ -1,7 +1,7 @@
 /**
- * `Arr` — array & associative-object helpers, the Laravel `Illuminate\Support\Arr` equivalent.
+ * `Arr` — array & associative-object helpers.
  *
- * Where Laravel uses PHP associative arrays, Plinth splits the surface: list operations take JS
+ * Where the reference framework uses PHP associative arrays, Plinth splits the surface: list operations take JS
  * arrays; key/value ("associative") operations take plain objects. Dot-path access lives in
  * {@link dataGet}/{@link dataSet} (re-exported as `Arr.get`/`Arr.set`).
  */
@@ -192,7 +192,7 @@ export const Arr = {
     return dataGet(target, path, () => sentinel) !== sentinel
   },
 
-  /** True for arrays and plain objects (the "array-like" things Laravel's `Arr` accepts). */
+  /** True for arrays and plain objects. */
   accessible(val: unknown): boolean {
     return Array.isArray(val) || isPlainObject(val)
   },

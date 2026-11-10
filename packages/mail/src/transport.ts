@@ -1,5 +1,5 @@
 /**
- * Transports — the Laravel `Symfony\Component\Mailer\Transport\TransportInterface` equivalent. A
+ * Transports. A
  * {@link Transport} is the lowest layer of the mail stack: it accepts a resolved
  * {@link EmailMessage} and dispatches it, returning a {@link SentMessage} carrying the assigned id.
  *
@@ -17,8 +17,7 @@ function formatAddress(a: { email: string; name?: string }): string {
 }
 
 /**
- * The receipt returned after a transport accepts a message — the Laravel
- * `Symfony\Component\Mailer\SentMessage` equivalent. `id` uniquely identifies the dispatch.
+ * The receipt returned after a transport accepts a message. `id` uniquely identifies the dispatch.
  */
 export interface SentMessage {
   /** The transport-assigned message id, e.g. `array-1`. */
@@ -28,7 +27,7 @@ export interface SentMessage {
 }
 
 /**
- * The transport contract — the Laravel `TransportInterface` equivalent. A single async
+ * The transport contract. A single async
  * {@link Transport.send} accepts a resolved message and resolves to its {@link SentMessage}.
  */
 export interface Transport {
@@ -52,7 +51,7 @@ function defaultSequence(): () => number {
 }
 
 /**
- * `ArrayTransport` — the in-memory `Illuminate\Mail` array transport equivalent. Every sent
+ * `ArrayTransport` — the in-memory array transport equivalent. Every sent
  * message is pushed onto the public {@link ArrayTransport.sent} array (and returned in the
  * receipt), so tests can assert on exactly what was dispatched without any I/O.
  */
@@ -90,7 +89,7 @@ export class ArrayTransport implements Transport {
 export type LogSink = (line: string) => void
 
 /**
- * `LogTransport` — the `Illuminate\Mail` log transport equivalent. Rather than delivering, it
+ * `LogTransport` — the log transport equivalent. Rather than delivering, it
  * formats each message into a human-readable block and hands it to the injected {@link LogSink}
  * (`console.log` by default). Useful for local development and tests that assert on output.
  */

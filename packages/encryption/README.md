@@ -1,7 +1,7 @@
 # @plinthjs/encryption
 
 Authenticated encryption and password hashing for Plinth, built on Node's `node:crypto` — no
-native dependencies. The `Illuminate\Encryption` + `Illuminate\Hashing` equivalent.
+native dependencies. The.
 
 ## Encryption
 
@@ -10,7 +10,7 @@ native dependencies. The `Illuminate\Encryption` + `Illuminate\Hashing` equivale
 ```ts
 import { Encrypter } from '@plinthjs/encryption'
 
-// A 32-byte key, raw or `base64:<...>` (the Laravel APP_KEY convention).
+// A 32-byte key, raw or `base64:<...>`.
 const key = Encrypter.generateKeyBase64()
 const cipher = new Encrypter(key)
 
@@ -27,8 +27,7 @@ A tampered payload or a wrong key throws `DecryptionError`; a wrong-length key t
 
 ## Hashing
 
-`Hasher` uses scrypt, a memory-hard KDF built into `node:crypto`. (Laravel defaults to bcrypt /
-argon2, both native deps; scrypt is the dependency-free port substitute.) Hashes are
+`Hasher` uses scrypt, a memory-hard KDF built into `node:crypto`. Hashes are
 self-describing: `scrypt$<N>$<r>$<p>$<saltB64>$<hashB64>`.
 
 ```ts

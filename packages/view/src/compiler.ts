@@ -1,5 +1,5 @@
 /**
- * The Blade-equivalent template compiler — the heart of `Illuminate\View`. {@link compile} turns a
+ * The Blade-equivalent template compiler — the heart of the view layer. {@link compile} turns a
  * template string into a render function: directives (`@if`/`@foreach`/…) become control flow,
  * `{{ }}` becomes HTML-escaped interpolation, `{!! !!}` raw interpolation, `{{-- --}}` comments are
  * stripped, `@section`/`@yield`/`@extends` drive layout inheritance, `@push`/`@prepend`/`@stack`
@@ -8,7 +8,7 @@
  * a function via the `Function` constructor with the view data in scope; only interpolated *data* is
  * escaped.
  *
- * Like Blade (`Illuminate\View\Compilers\BladeCompiler`), unknown `@word` sequences are left in the
+ * Like Blade, unknown `@word` sequences are left in the
  * output verbatim (so `test@example.com` is just text), `@@directive` compiles to a literal
  * `@directive`, and `@{{ … }}` / `@{!! … !!}` emit the braces untouched for client-side frameworks.
  */
@@ -26,7 +26,7 @@ import {
   sessionGet,
 } from './runtime'
 
-/** Anything that can render itself as already-safe HTML (the Laravel `Htmlable` contract). */
+/** Anything that can render itself as already-safe HTML. */
 export interface Htmlable {
   toHtml(): string
 }
@@ -41,7 +41,7 @@ function isHtmlable(value: unknown): value is Htmlable {
   )
 }
 
-/** Marks a string as already-safe HTML so `{{ }}` renders it raw (the Laravel `HtmlString`). */
+/** Marks a string as already-safe HTML so `{{ }}` renders it raw. */
 export class HtmlString implements Htmlable {
   constructor(private readonly value: string) {}
 
@@ -75,7 +75,7 @@ export type ComponentResolver = (
 ) => string
 
 /**
- * A compile-time custom directive (the Laravel `Blade::directive`): receives the raw expression
+ * A compile-time custom directive: receives the raw expression
  * between the directive's parentheses (already trimmed, `''` when there are none) and returns
  * JavaScript statements spliced into the compiled template. The snippet runs with the view data in
  * scope and may call `__append(html)` to emit output and `__escape(value)` to HTML-escape it.
@@ -161,7 +161,7 @@ function resolveTokens(classes: ConditionalClasses): string[] {
 }
 
 /**
- * Build a class string from conditional classes (the Laravel `@class`): plain strings are always
+ * Build a class string from conditional classes: plain strings are always
  * kept, `class => boolean` maps keep the class only when truthy. The result is HTML-escaped.
  */
 export function classString(classes: ConditionalClasses): string {
@@ -169,7 +169,7 @@ export function classString(classes: ConditionalClasses): string {
 }
 
 /**
- * Build a `style` value from conditional styles (the Laravel `@style`): plain strings are always
+ * Build a `style` value from conditional styles: plain strings are always
  * kept, `style => boolean` maps keep the style only when truthy. Declarations are `;`-joined and the
  * result is HTML-escaped.
  */
@@ -191,7 +191,7 @@ interface MessageBagLike {
   first(field: string): string | undefined
 }
 
-/** Whether `bag` looks like a Laravel `MessageBag` (carries `has`/`first` methods). */
+/** Whether `bag` looks like a `MessageBag` (carries `has`/`first` methods). */
 function isMessageBag(bag: unknown): bag is MessageBagLike {
   return (
     typeof bag === 'object' &&
@@ -302,7 +302,7 @@ function popLoop(ctx: CompileContext, kind: LoopFrame['kind'], directive: string
 
 /**
  * Compile a `@foreach`/`@forelse` header (`items as item` or `items as key => value`) to a JS
- * loop that exposes the Laravel `$loop` variable as `loop` (`Concerns/CompilesLoops.php`).
+ * loop that exposes the `$loop` variable as `loop` (`Concerns/CompilesLoops.php`).
  */
 function emitLoopHeader(args: string, ctx: CompileContext, forelse: boolean): string {
   const directive = forelse ? 'forelse' : 'foreach'
@@ -454,7 +454,7 @@ function emitDirective(name: string, args: string, ctx: CompileContext): string 
       return `} }\n`
     }
     case 'session': {
-      // `$value` mirrors Laravel's `@session` block variable; `session` itself follows the
+      // `$value` mirrors the conventional `@session` block variable; `session` itself follows the
       // engine convention documented on `sessionGet` (function, Map/`get` object, or plain map).
       return `{ const $value = __rt.sessionGet(session, ${args}); if ($value !== undefined && $value !== null) {\n`
     }

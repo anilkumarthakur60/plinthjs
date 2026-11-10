@@ -1,10 +1,9 @@
 {
   "name": "@plinthjs/scheduling",
   "version": "0.1.0",
-  "description": "Plinth task scheduler: cron expressions + fluent schedule (the Illuminate\\Console\\Scheduling equivalent).",
+  "description": "Plinth task scheduler: cron expressions + fluent schedule.",
   "keywords": [
     "plinth",
-    "laravel",
     "framework",
     "typescript",
     "scheduling"

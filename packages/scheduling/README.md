@@ -1,6 +1,6 @@
 # @plinthjs/scheduling
 
-Plinth's task scheduler — the `Illuminate\Console\Scheduling` equivalent. A five-field cron
+Plinth's task scheduler —. A five-field cron
 expression parser/matcher, a fluent scheduled `Event` (with lifecycle hooks, run-time gates, and
 overlap prevention), and the `Schedule` registry that runs the events due at a given instant.
 

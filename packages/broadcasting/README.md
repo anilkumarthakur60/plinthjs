@@ -1,6 +1,6 @@
 # @plinthjs/broadcasting
 
-Plinth's event broadcasting layer, the `Illuminate\Broadcasting` equivalent. Public, private and
+Plinth's event broadcasting layer. Public, private and
 presence channels, the `ShouldBroadcast` event contract, swappable broadcaster drivers (log, null,
 and a recording fake with assertions), a channel registry that authorizes `{param}` channel
 patterns, and a manager that resolves named drivers. Depends only on `@plinthjs/support`.

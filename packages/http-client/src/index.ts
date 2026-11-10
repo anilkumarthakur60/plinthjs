@@ -2,7 +2,7 @@
  * @plinthjs/http-client — a fluent HTTP client over the global `fetch`, with retries, timeouts,
  * JSON/form encoding, and an injectable fake for tests.
  *
- * The Laravel `Illuminate\Http\Client` equivalent: `Http().withToken(t).asJson().post(url, data)`.
+ *
  * The `fetch` implementation is always injectable, so tests run entirely offline against a
  * {@link FakeHttp} recorder — they never touch the network.
  */

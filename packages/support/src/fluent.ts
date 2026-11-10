@@ -1,5 +1,5 @@
 /**
- * `Fluent<T>` — a fluent attribute bag, mirroring Laravel's `Illuminate\Support\Fluent`.
+ * `Fluent<T>` — a fluent attribute bag, following the conventional design.
  *
  * TypeScript has no `__get` magic, so attributes are read with {@link Fluent.get} (dot-path aware)
  * or {@link Fluent.value} (top-level only) instead of property access; create instances via
@@ -29,7 +29,7 @@ export class Fluent<T = unknown> implements Iterable<[string, T]> {
     this.fill(attributes)
   }
 
-  /** Create a new fluent instance (Laravel's `Fluent::make`). */
+  /** Create a new fluent instance. */
   static make<U = unknown>(attributes: Record<string, U> = {}): Fluent<U> {
     return new Fluent(attributes)
   }

@@ -1,5 +1,5 @@
 /**
- * HTTP exceptions and the exception handler — the Laravel
+ * HTTP exceptions and the exception handler — the conventional
  * `Symfony\Component\HttpKernel\Exception\HttpException` family plus
  * `App\Exceptions\Handler`. {@link HttpException} carries a status code; {@link ExceptionHandler}
  * renders any thrown error into a {@link Response}, negotiating JSON vs. HTML from the request.
@@ -11,7 +11,7 @@ import type { Newable } from '@plinthjs/core'
 
 /**
  * Container token for the application's {@link ExceptionHandler}. Bind a custom handler under this
- * token (the Laravel `App\Exceptions\Handler` contract binding) and {@link HttpKernel} resolves and
+ * token and {@link HttpKernel} resolves and
  * uses it — `app.singleton(EXCEPTION_HANDLER, () => new MyHandler())`. A symbol token (rather than
  * the {@link ExceptionHandler} class itself) keeps the binding key decoupled, so an app may bind any
  * handler shape without the class participating as a key.
@@ -24,7 +24,7 @@ export const EXCEPTION_HANDLER: symbol = Symbol('plinth.exceptionHandler')
 /**
  * A reportable callback registered via {@link ExceptionHandler.reportable}. Returning `false` halts
  * further reporting of that error (no later reportable callbacks and no default sink run) — the
- * Laravel `reportable(fn)->stop()` / `return false` convention. Any other return (including
+ * `reportable(fn)->stop()` / `return false` convention. Any other return (including
  * returning nothing) lets reporting continue; the return is `unknown` so void callbacks fit too.
  */
 export type ReportableCallback = (error: unknown) => unknown
@@ -32,14 +32,14 @@ export type ReportableCallback = (error: unknown) => unknown
 /**
  * A renderable callback registered via {@link ExceptionHandler.renderable}. Returning a
  * {@link Response} makes {@link ExceptionHandler.render} use it; returning `undefined` falls through
- * to the next renderable, then the default rendering. The Laravel `renderable(fn)` convention.
+ * to the next renderable, then the default rendering.
  */
 export type RenderableCallback = (error: unknown, request?: Request) => Response | undefined
 
 /** The terminal report destination — where un-stopped errors are sent. The settable log seam. */
 export type ReportSink = (error: unknown, context: Record<string, unknown>) => void
 
-/** The log severities an exception may be reported at — the PSR-3 / Laravel `level()` levels. */
+/** The log severities an exception may be reported at — the PSR-3 / `level()` levels. */
 export type LogLevel =
   | 'debug'
   | 'info'
@@ -111,7 +111,7 @@ export class ExceptionHandler {
 
   /**
    * Error constructors whose instances are not reported. Seeded with {@link HttpException} (an
-   * `instanceof` check, so every subclass — 404/405/… — is covered too), mirroring Laravel's small
+   * `instanceof` check, so every subclass — 404/405/… — is covered too), following the usual small
    * internal don't-report list. Extend with {@link ExceptionHandler.ignore} / shrink with
    * {@link ExceptionHandler.stopIgnoring}.
    */
@@ -132,7 +132,7 @@ export class ExceptionHandler {
   private readonly levels: [Newable, LogLevel][] = []
 
   /**
-   * Input keys never flashed back to the session on a validation redirect — the Laravel
+   * Input keys never flashed back to the session on a validation redirect — the conventional
    * `$dontFlash` list, seeded with its defaults. `@plinthjs/http` itself has no redirect/flash path,
    * so the list is stored here and exposed via {@link ExceptionHandler.getDontFlash} for the
    * session/validation layer to consume when it re-flashes old input.
@@ -161,7 +161,7 @@ export class ExceptionHandler {
 
   /**
    * Map one exception type to another: whenever an instance of `from` reaches the handler, it is
-   * first converted via `to` and the *result* is reported and rendered instead. The Laravel
+   * first converted via `to` and the *result* is reported and rendered instead. The conventional
    * `$exceptions->map(From::class, fn ($e) => new To(..., $e))` equivalent. Mappings are checked in
    * registration order; the first `instanceof` match applies (once — the mapped error is not
    * re-mapped). Chains.
@@ -180,8 +180,7 @@ export class ExceptionHandler {
   }
 
   /**
-   * Set the log level instances of `ctor` are reported at — the Laravel
-   * `$exceptions->level(Type::class, LogLevel::WARNING)` equivalent. The level is surfaced as the
+   * Set the log level instances of `ctor` are reported at. The level is surfaced as the
    * `level` key of the context passed to the {@link ReportSink}. Chains.
    */
   level(ctor: Newable, logLevel: LogLevel): this {
@@ -199,7 +198,7 @@ export class ExceptionHandler {
 
   /**
    * Replace the list of input keys that must never be flashed back on a validation redirect — the
-   * Laravel `$exceptions->dontFlash([...])` equivalent. Defaults to `current_password`, `password`,
+   * `$exceptions->dontFlash([...])` equivalent. Defaults to `current_password`, `password`,
    * and `password_confirmation`. There is no redirect/flash path inside `@plinthjs/http`, so the list
    * is exposed via {@link ExceptionHandler.getDontFlash} for the session/validation layer that
    * re-flashes old input. Chains.
@@ -214,7 +213,7 @@ export class ExceptionHandler {
     return [...this.dontFlashKeys]
   }
 
-  // --- Reporting (the `report()` half of Laravel's Handler) -----------------
+  // --- Reporting -----------------
 
   /**
    * Register a reportable callback. Runs in order during {@link ExceptionHandler.report}; returning
@@ -226,20 +225,19 @@ export class ExceptionHandler {
   }
 
   /**
-   * Add error constructors to the don't-report list (the Laravel `ignore()` / `$dontReport`
-   * equivalent). Matching is by `instanceof`, so a base class also suppresses its subclasses. Chains.
+   * Add error constructors to the don't-report list. Matching is by `instanceof`, so a base class also suppresses its subclasses. Chains.
    */
   ignore(...classes: Newable[]): this {
     this.ignored.push(...classes)
     return this
   }
 
-  /** Alias of {@link ExceptionHandler.ignore} — the Laravel `$dontReport` spelling. */
+  /** Alias of {@link ExceptionHandler.ignore} — the `$dontReport` spelling. */
   dontReport(...classes: Newable[]): this {
     return this.ignore(...classes)
   }
 
-  /** Remove error constructors from the don't-report list. The Laravel `stopIgnoring()` equivalent. */
+  /** Remove error constructors from the don't-report list. */
   stopIgnoring(...classes: Newable[]): this {
     const drop = new Set<Newable>(classes)
     for (let i = this.ignored.length - 1; i >= 0; i--) {
@@ -256,7 +254,7 @@ export class ExceptionHandler {
     return true
   }
 
-  /** Replace the terminal report sink (the logger seam). The Laravel `reportable`/logger wiring. */
+  /** Replace the terminal report sink (the logger seam). */
   reportUsing(sink: ReportSink): this {
     this.reportSink = sink
     return this
@@ -270,7 +268,7 @@ export class ExceptionHandler {
 
   /**
    * A hook for additional report context, merged into every report. Override in a subclass to attach
-   * request-scoped data (user id, etc.). The Laravel `Handler::context()` equivalent.
+   * request-scoped data (user id, etc.).
    */
   context(): Record<string, unknown> {
     return {}
@@ -280,7 +278,7 @@ export class ExceptionHandler {
    * Report `error`: if {@link ExceptionHandler.shouldReport} and not a duplicate (when
    * {@link ExceptionHandler.withoutDuplicates} is on), run the reportable callbacks in order — a
    * `false` return stops the chain (the default sink is skipped) — otherwise fall through to the
-   * terminal sink. The Laravel `Handler::report()` equivalent.
+   * terminal sink.
    */
   report(error: unknown): void {
     const mapped = this.mapException(error)
@@ -328,7 +326,7 @@ export class ExceptionHandler {
     }
 
     // A browser hitting a validation failure: redirect back to the form with the errors and the old
-    // input flashed (the Laravel `back()->withErrors()->withInput()`), so `validate(req, rules)`
+    // input flashed, so `validate(req, rules)`
     // needs no try/catch in controllers. The session middleware drains the flash intent.
     if (errors !== undefined) {
       const back = req.header('referer') ?? '/'

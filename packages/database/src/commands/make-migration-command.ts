@@ -1,7 +1,7 @@
 /**
- * `MakeMigrationCommand` — the `make:migration` equivalent (`Illuminate\Database\Console\Migrations\MigrateMakeCommand`
- * plus `MigrationCreator`/`TableGuesser`). Writes a timestamped migration file from one of three
- * stubs, picking the stub — and the table it fills in — the same way Laravel guesses it: from an
+ * `MakeMigrationCommand` — the `make:migration` equivalent (the conventional
+ * migration creator and table guesser). Writes a timestamped migration file from one of three
+ * stubs, picking the stub — and the table it fills in — the same way conventional tooling guesses it: from an
  * explicit `--table`/`--create` option, or else from the migration name itself
  * (`create_users_table` → create `users`; `add_email_to_users_table` → alter `users`).
  */
@@ -100,7 +100,7 @@ export class MakeMigrationCommand extends GeneratorCommand {
     return this
   }
 
-  /** The migration name, snake_cased and trimmed — Laravel's `Str::snake(trim($name))` step. */
+  /** The migration name, snake_cased and trimmed — the conventional `Str::snake(trim($name))` step. */
   private resolvedName(): string {
     const raw = this.argument('name')
     return typeof raw === 'string' ? Str.snake(raw.trim()) : ''

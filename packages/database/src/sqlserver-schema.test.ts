@@ -108,7 +108,7 @@ describe('SqlServerSchemaGrammar — identifiers, types, and CREATE TABLE', () =
     expect(sql).toContain('[f] VARBINARY(MAX) NOT NULL')
   })
 
-  it('decimal/float/double compile with DOUBLE PRECISION, matching Laravel exactly', () => {
+  it('decimal/float/double compile with DOUBLE PRECISION, matching the reference framework exactly', () => {
     const blueprint = new Blueprint('t')
     blueprint.decimal('price', 10, 4)
     blueprint.float('a')
@@ -187,7 +187,7 @@ describe('SqlServerSchemaGrammar — guarded create/drop (no IF NOT EXISTS on th
     )
   })
 
-  it('compileDropIfExists guards with OBJECT_ID, matching Laravel', () => {
+  it('compileDropIfExists guards with OBJECT_ID, matching the reference framework', () => {
     expect(grammar.compileDropIfExists('users')).toBe(
       `IF OBJECT_ID(N'[users]', 'U') IS NOT NULL DROP TABLE [users]`,
     )

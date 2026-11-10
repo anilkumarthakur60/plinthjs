@@ -1,5 +1,5 @@
 /**
- * Mailables — the Laravel `Illuminate\Mail\Mailable` equivalent. A {@link Mailable} is a
+ * Mailables. A {@link Mailable} is a
  * self-describing email: subclasses override {@link Mailable.build} to configure themselves with
  * the fluent setters (`to`, `cc`, `subject`, `html`, …), and {@link Mailable.toMessage} flattens
  * the accumulated state into a normalized {@link EmailMessage} a transport can send.
@@ -15,18 +15,18 @@ import { renderMarkdown } from './markdown'
 import type { Content, Envelope } from './mailables'
 
 /**
- * A single recipient/sender — the Laravel `Address` value object equivalent. `name` is the
+ * A single recipient/sender. `name` is the
  * optional display name shown alongside the address.
  */
 export interface Address {
-  /** The email address, e.g. `taylor@laravel.com`. */
+  /** The email address, e.g. `taylor@example.com`. */
   email: string
   /** Optional display name, e.g. `Taylor Otwell`. */
   name?: string
 }
 
 /**
- * A file attached to a message — the Laravel `Attachment` equivalent. `content` is the raw body
+ * A file attached to a message. `content` is the raw body
  * (text or bytes); `contentType` is an optional MIME hint a transport may honour.
  */
 export interface Attachment {
@@ -44,18 +44,18 @@ export interface Attachment {
 
 /** The static factory surface merged onto the `Attachment` name — see the {@link Attachment} const. */
 export interface AttachmentFactories {
-  /** Build a path-based attachment — the Laravel `Attachment::fromPath($path)` equivalent. */
+  /** Build a path-based attachment. */
   fromPath(path: string, options?: AttachmentOptions): Attachment
-  /** Build an in-memory attachment — the Laravel `Attachment::fromData($data, $name)` equivalent. */
+  /** Build an in-memory attachment. */
   fromData(content: string | Uint8Array, name: string, options?: AttachmentOptions): Attachment
   /** Build a URL-backed attachment fetched at send time — the `Attachment::fromUrl` equivalent. */
   fromUrl(url: string, options?: AttachmentOptions): Attachment
 }
 
 /**
- * The `Attachment` factories — the Laravel `Attachment::fromPath`/`fromData`/`fromUrl` static
+ * The `Attachment` factories — the `Attachment::fromPath`/`fromData`/`fromUrl` static
  * constructors, merged onto the {@link Attachment} interface name so `Attachment.fromUrl(...)`
- * reads exactly like Laravel. `fromUrl` performs **no I/O here**: it records the URL with a
+ * reads exactly. `fromUrl` performs **no I/O here**: it records the URL with a
  * `url: true` marker, and the {@link Mailer} resolves it with the global `fetch` when the message
  * is actually sent — so building a mailable stays pure and deterministic.
  */
@@ -102,7 +102,7 @@ function urlFilename(url: string): string {
 }
 
 /**
- * Options for {@link Mailable.attach}/{@link Mailable.attachData} — the Laravel attachment options
+ * Options for {@link Mailable.attach}/{@link Mailable.attachData} — the attachment options
  * array (`['as' => ..., 'mime' => ...]`) equivalent. `as` overrides the presented filename; `mime`
  * sets the content type.
  */
@@ -120,17 +120,17 @@ function basename(path: string): string {
   return slash === -1 ? normalized : normalized.slice(slash + 1)
 }
 
-/** The importance level of a message — the Laravel `priority()` / Symfony priority equivalent. */
+/** The importance level of a message. */
 export type Priority = 'highest' | 'high' | 'normal' | 'low' | 'lowest'
 
-/** A bag of view "props" passed to a templated body — the Laravel `Mailable::with()` data array. */
+/** A bag of view "props" passed to a templated body — the `Mailable::with()` data array. */
 export type ViewData = Record<string, unknown>
 
-/** A bag of message metadata — the Laravel `Mailable::metadata()` key/value pairs. */
+/** A bag of message metadata — the `Mailable::metadata()` key/value pairs. */
 export type Metadata = Record<string, string | number>
 
 /**
- * The resolved, transport-ready message — the Laravel `Symfony\Component\Mime\Email` equivalent.
+ * The resolved, transport-ready message.
  * Every recipient list is concrete (never `undefined`); a {@link Mailable} produces one of these
  * via {@link Mailable.toMessage}.
  *
@@ -170,7 +170,7 @@ export interface EmailMessage {
   /**
    * Extra message headers, when any were applied — notably the `X-To`/`X-Cc`/`X-Bcc` debug
    * headers the {@link Mailer} records when a global "to" override is trapped onto the message,
-   * mirroring Laravel's `Message::addAddressDebugHeader`.
+   * mirroring the usual `Message::addAddressDebugHeader`.
    */
   headers?: Record<string, string>
 }
@@ -192,13 +192,13 @@ function toAddresses(recipients: Recipients): Address[] {
 }
 
 /**
- * The base mailable — the Laravel `Illuminate\Mail\Mailable` equivalent. Use it two ways:
+ * The base mailable. Use it two ways:
  *
  * 1. **Fluent**: `new Mailable().to('a@b.com').subject('Hi').text('Hello')`.
  * 2. **Subclass**: override {@link Mailable.build} to configure the instance; the {@link Mailer}
  *    invokes `build()` before sending. Constructor arguments become the email's "props".
  *
- * The fluent setters mutate and return `this`, so chains read top-to-bottom like Laravel's.
+ * The fluent setters mutate and return `this`, so chains read top-to-bottom.
  */
 export class Mailable {
   /** The sender for this message, or `null` to defer to the mailer's global "from". */
@@ -233,7 +233,7 @@ export class Mailable {
   private prepared = false
 
   /**
-   * Configure the message — the Laravel `Mailable::build()` equivalent. Subclasses override this
+   * Configure the message. Subclasses override this
    * to call the fluent setters; the {@link Mailer} invokes it once before {@link Mailable.toMessage}.
    * The base implementation is a no-op so fluent usage works without subclassing.
    */
@@ -242,7 +242,7 @@ export class Mailable {
   }
 
   /**
-   * The message's envelope, in the modern declarative style — the Laravel `Mailable::envelope()`
+   * The message's envelope, in the modern declarative style — the `Mailable::envelope()`
    * equivalent. Override to return an {@link Envelope}; it is read once at send time (see
    * {@link Mailable.prepareForDelivery}) and fed into the fluent internals. Explicit fluent calls
    * win over envelope values: recipients/tags accumulate, while scalar fields (`from`, `subject`,
@@ -253,7 +253,7 @@ export class Mailable {
   }
 
   /**
-   * The message's content, in the modern declarative style — the Laravel `Mailable::content()`
+   * The message's content, in the modern declarative style — the `Mailable::content()`
    * equivalent. Override to return a {@link Content}; it is read once at send time and fed into
    * the fluent internals, with explicit fluent calls taking precedence (each body field applies
    * only when unset, and `with` props merge under existing ones). The base returns `null`.
@@ -263,8 +263,7 @@ export class Mailable {
   }
 
   /**
-   * The message's attachments, in the modern declarative style — the Laravel
-   * `Mailable::attachments()` equivalent. Override to return a list of {@link Attachment}s (built
+   * The message's attachments, in the modern declarative style. Override to return a list of {@link Attachment}s (built
    * by hand or via the `Attachment.fromPath`/`fromData`/`fromUrl` factories); they are appended to
    * any fluently attached files at send time. The base returns an empty list.
    */
@@ -275,7 +274,7 @@ export class Mailable {
   /**
    * Run the full authoring lifecycle exactly once: invoke {@link Mailable.build}, then hydrate the
    * declarative {@link Mailable.envelope}/{@link Mailable.content}/{@link Mailable.attachments}
-   * hooks into the fluent internals — the Laravel `prepareMailableForDelivery()` equivalent.
+   * hooks into the fluent internals.
    * Idempotent: a second call is a no-op, so sending or asserting on the same instance twice never
    * duplicates recipients or attachments. Called by the {@link Mailer} (and the instance
    * assertions) before {@link Mailable.toMessage}.
@@ -372,7 +371,7 @@ export class Mailable {
   /** Append an explicit {@link Attachment} object. */
   attach(attachment: Attachment): this
   /**
-   * Append a file by path — the Laravel `Mailable::attach($file, $options)` equivalent. No file is
+   * Append a file by path. No file is
    * read here: the path is stored on the attachment (with `path: true`) for a real transport to
    * resolve later. `options.as` overrides the presented filename (defaults to the path's basename);
    * `options.mime` sets the content type.
@@ -394,7 +393,7 @@ export class Mailable {
   }
 
   /**
-   * Append in-memory data as an attachment — the Laravel `Mailable::attachData($data, $name,
+   * Append in-memory data as an attachment — the `Mailable::attachData($data, $name,
    * $options)` equivalent. `options.as` overrides the presented filename (defaults to `name`);
    * `options.mime` sets the content type.
    */
@@ -416,8 +415,7 @@ export class Mailable {
   }
 
   /**
-   * Render a list of Markdown lines into this mailable's HTML and plain-text bodies — the Laravel
-   * `Mailable::markdown()` equivalent (with the template rendered in-house). Sets both {@link
+   * Render a list of Markdown lines into this mailable's HTML and plain-text bodies (with the template rendered in-house). Sets both {@link
    * Mailable.html} and {@link Mailable.text} so transports preferring either part are covered. See
    * {@link renderMarkdown} for the supported grammar.
    */
@@ -428,9 +426,9 @@ export class Mailable {
     return this
   }
 
-  /** Bind a single view "prop" under `key` — the Laravel `Mailable::with($key, $value)` form. */
+  /** Bind a single view "prop" under `key` — the `Mailable::with($key, $value)` form. */
   with(key: string, value: unknown): this
-  /** Merge a bag of view "props" — the Laravel `Mailable::with($array)` form. */
+  /** Merge a bag of view "props" — the `Mailable::with($array)` form. */
   with(values: ViewData): this
   with(keyOrValues: string | ViewData, value?: unknown): this {
     if (typeof keyOrValues === 'string') {
@@ -443,7 +441,7 @@ export class Mailable {
 
   /**
    * Set the HTML view `template` (recorded on the message as {@link EmailMessage.view}) and, when
-   * given, merge `data` into the view "props" — the Laravel `Mailable::view($template, $data)`
+   * given, merge `data` into the view "props" — the `Mailable::view($template, $data)`
    * equivalent. With no view engine wired in, the template name is the rendered HTML body, so this
    * also sets {@link Mailable.html}; bind props with {@link Mailable.with} or the `data` argument.
    */
@@ -454,19 +452,19 @@ export class Mailable {
     return this
   }
 
-  /** Append a tag — the Laravel `Mailable::tag($name)` equivalent. Tags accumulate in order. */
+  /** Append a tag. Tags accumulate in order. */
   tag(name: string): this {
     this._tags.push(name)
     return this
   }
 
-  /** Set a metadata pair under `key` — the Laravel `Mailable::metadata($key, $value)` equivalent. */
+  /** Set a metadata pair under `key`. */
   metadata(key: string, value: string | number): this {
     this._metadata[key] = value
     return this
   }
 
-  /** Set the importance level — the Laravel `Mailable::priority($level)` equivalent. */
+  /** Set the importance level. */
   priority(level: Priority): this {
     this._priority = level
     return this
@@ -475,7 +473,7 @@ export class Mailable {
   /**
    * Flatten the accumulated state into a transport-ready {@link EmailMessage}. Returns fresh
    * copies of every list so the message is a stable snapshot, independent of later mutation.
-   * The Laravel `Mailable::toMail()`/render-to-`Email` equivalent.
+   *
    */
   toMessage(): EmailMessage {
     const message: EmailMessage = {
@@ -498,8 +496,7 @@ export class Mailable {
   }
 
   /**
-   * Run the authoring lifecycle and return the composed {@link EmailMessage} — the Laravel
-   * `Mailable::render()` preview equivalent. Unlike {@link Mailable.toMessage} (a raw snapshot of
+   * Run the authoring lifecycle and return the composed {@link EmailMessage}. Unlike {@link Mailable.toMessage} (a raw snapshot of
    * current state), `render()` first runs {@link Mailable.prepareForDelivery} (the `build()` hook
    * plus the declarative `envelope()`/`content()`/`attachments()` hooks, once), so a subclass's
    * configuration is applied. Handy for previewing a mailable in tests without a transport.
@@ -510,8 +507,7 @@ export class Mailable {
   }
 
   /**
-   * Assert the built message has `expected` among its primary recipients — the Laravel
-   * `Mailable::assertHasTo()` equivalent. A string matches by email; an {@link Address} with a
+   * Assert the built message has `expected` among its primary recipients. A string matches by email; an {@link Address} with a
    * `name` must match both. Runs the authoring lifecycle first, then throws a descriptive
    * {@link Error} when the recipient is missing. Returns `this` so assertions chain.
    */
@@ -530,8 +526,7 @@ export class Mailable {
   }
 
   /**
-   * Assert the built message's subject is exactly `subject` — the Laravel
-   * `Mailable::assertHasSubject()` equivalent. Throws a descriptive {@link Error} on mismatch.
+   * Assert the built message's subject is exactly `subject`. Throws a descriptive {@link Error} on mismatch.
    */
   assertHasSubject(subject: string): this {
     this.prepareForDelivery()
@@ -545,8 +540,7 @@ export class Mailable {
   }
 
   /**
-   * Assert the built message's HTML body contains `needle` — the Laravel
-   * `Mailable::assertSeeInHtml()` equivalent. Throws when the HTML body is absent or lacks it.
+   * Assert the built message's HTML body contains `needle`. Throws when the HTML body is absent or lacks it.
    */
   assertSeeInHtml(needle: string): this {
     this.prepareForDelivery()
@@ -559,8 +553,7 @@ export class Mailable {
   }
 
   /**
-   * Assert the built message's plain-text body contains `needle` — the Laravel
-   * `Mailable::assertSeeInText()` equivalent. Throws when the text body is absent or lacks it.
+   * Assert the built message's plain-text body contains `needle`. Throws when the text body is absent or lacks it.
    */
   assertSeeInText(needle: string): this {
     this.prepareForDelivery()

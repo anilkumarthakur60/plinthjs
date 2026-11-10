@@ -83,7 +83,7 @@ describe('Str casing / formatting', () => {
 
 describe('Str substrings', () => {
   it('substr with negative start / length', () => {
-    /* eslint-disable unicorn/prefer-string-slice -- Str.substr is our Laravel-parity method, not String#substr. */
+    /* eslint-disable unicorn/prefer-string-slice -- Str.substr is our framework-style method, not String#substr. */
     expect(Str.substr('abcdef', 1, 2)).toBe('bc')
     expect(Str.substr('abcdef', -2)).toBe('ef')
     expect(Str.substr('abcdef', 1, -1)).toBe('bcde')
@@ -140,7 +140,7 @@ describe('Str words', () => {
   })
 
   it('excerpt', () => {
-    // Canonical Laravel example.
+    // Canonical example.
     expect(Str.excerpt('This is my name', 'my', { radius: 3 })).toBe('...is my na...')
     expect(Str.excerpt('This is a beautiful morning', 'beautiful', { radius: 5 })).toBe(
       '...is a beautiful morn...',
@@ -182,8 +182,8 @@ describe('Str replace family', () => {
 
 describe('Str chop / wrap / trim / dedupe', () => {
   it('chopStart / chopEnd', () => {
-    expect(Str.chopStart('https://laravel.com', 'https://')).toBe('laravel.com')
-    expect(Str.chopStart('laravel.com', ['http://', 'https://'])).toBe('laravel.com')
+    expect(Str.chopStart('https://example.com', 'https://')).toBe('example.com')
+    expect(Str.chopStart('example.com', ['http://', 'https://'])).toBe('example.com')
     expect(Str.chopEnd('app.php', '.php')).toBe('app')
     expect(Str.chopEnd('app.js', ['.php', '.js'])).toBe('app')
   })
@@ -232,7 +232,7 @@ describe('Str predicates / conversions', () => {
   })
 
   it('isUrl', () => {
-    expect(Str.isUrl('https://laravel.com')).toBe(true)
+    expect(Str.isUrl('https://example.com')).toBe(true)
     expect(Str.isUrl('not a url')).toBe(false)
     expect(Str.isUrl('ftp://host', ['http', 'https'])).toBe(false)
     expect(Str.isUrl('https://host', ['http', 'https'])).toBe(true)
@@ -274,7 +274,7 @@ describe('Stringable new chain methods', () => {
     expect(Str.of('  a   b ').squish().value).toBe('a b')
     // eslint-disable-next-line unicorn/no-array-reverse -- Stringable.reverse is our method, not Array#reverse.
     expect(Str.of('abc').reverse().value).toBe('cba')
-    // eslint-disable-next-line unicorn/prefer-string-slice -- Stringable.substr is Laravel-parity, not String#substr.
+    // eslint-disable-next-line unicorn/prefer-string-slice -- Stringable.substr is conventional, not String#substr.
     expect(Str.of('abcdef').substr(1, 2).value).toBe('bc')
     expect(Str.of('abcdef').take(-2).value).toBe('ef')
     expect(Str.of('val').wrapWith('"').value).toBe('"val"')
@@ -295,7 +295,7 @@ describe('Stringable new chain methods', () => {
     expect(Str.of('foobar').isMatch(/^foo/)).toBe(true)
     expect(Str.of('café').isAscii()).toBe(false)
     expect(Str.of('{"a":1}').isJson()).toBe(true)
-    expect(Str.of('https://laravel.com').isUrl()).toBe(true)
+    expect(Str.of('https://example.com').isUrl()).toBe(true)
     expect(Str.of('one two three').wordCount()).toBe(3)
     expect(Str.of('hello hello').substrCount('lo')).toBe(2)
     expect(Str.of('hello').position('l')).toBe(2)

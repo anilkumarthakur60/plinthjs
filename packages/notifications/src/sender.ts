@@ -1,6 +1,5 @@
 /**
- * The notification dispatcher — the Laravel `Illuminate\Notifications\NotificationSender` /
- * `ChannelManager` equivalent. A {@link NotificationSender} holds a registry of named
+ * The notification dispatcher, a `ChannelManager` equivalent. A {@link NotificationSender} holds a registry of named
  * {@link NotificationChannel}s and fans a notification out: for each recipient, it asks the
  * notification which channels apply (`via()`) and dispatches the payload down each one.
  *
@@ -44,8 +43,8 @@ function recipientsOf(notifiables: Notifiable | readonly Notifiable[]): readonly
 }
 
 /**
- * `NotificationSender` — dispatches notifications across channels, the
- * `Illuminate\Notifications\NotificationSender` equivalent. Constructed with a `{ name: channel }`
+ * `NotificationSender` — dispatches notifications across channels.
+ * Constructed with a `{ name: channel }`
  * registry; {@link NotificationSender.send} routes each recipient's notification to the channels its
  * `via()` names.
  */
@@ -61,7 +60,6 @@ export class NotificationSender {
    * @param queue    The {@link NotificationQueue} that queued notifications are deferred onto.
    *                 Defaults to {@link runInlineQueue}, which runs them immediately — so an
    *                 unconfigured sender treats queued notifications as ordinary synchronous sends
-   *                 (Laravel's `sync` connection behaviour).
    * @param events   Where {@link NotificationSending}/{@link NotificationSent}/
    *                 {@link NotificationFailed} are dispatched. When omitted, no events fire.
    */
@@ -75,8 +73,7 @@ export class NotificationSender {
   }
 
   /**
-   * Create a recording {@link FakeNotificationSender} in place of a real one — the Laravel
-   * `Notification::fake()` equivalent. Swap the result in wherever a sender is used so a test can
+   * Create a recording {@link FakeNotificationSender} in place of a real one. Swap the result in wherever a sender is used so a test can
    * assert what would have been sent without any channel running.
    */
   static fake(): FakeNotificationSender {
@@ -84,8 +81,7 @@ export class NotificationSender {
   }
 
   /**
-   * Swap the {@link NotificationQueue} queued notifications are deferred onto — the Laravel
-   * `setQueue` / connection-binding equivalent. Returns `this` for chaining.
+   * Swap the {@link NotificationQueue} queued notifications are deferred onto. Returns `this` for chaining.
    *
    * @param queue The seam to defer queued notifications onto from now on.
    */

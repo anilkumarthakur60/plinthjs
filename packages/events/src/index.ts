@@ -3,7 +3,7 @@
  *
  * Listeners, one-shot listeners, wildcard event names, propagation halting, self-registering
  * subscribers, deferred (`push`/`flush`) events, queued (`ShouldQueue`) listeners over an injectable
- * queue seam, and a recording fake for tests. The Laravel `Illuminate\Events` equivalent. Depends
+ * queue seam, and a recording fake for tests. Depends
  * only on `@plinthjs/support`.
  */
 

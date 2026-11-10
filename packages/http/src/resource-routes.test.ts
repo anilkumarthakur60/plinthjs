@@ -108,7 +108,7 @@ describe('Router.apiResource', () => {
   it('has no dedicated create route, so /photos/create falls through to show', () => {
     const router = new Router()
     router.apiResource('photos', PhotoController)
-    // No literal create route is registered (mirrors Laravel apiResource).
+    // No literal create route is registered.
     expect(router.getRoutes().some((route) => route.getName() === 'photos.create')).toBe(false)
     // /photos/create therefore matches the {photo} show route with photo='create'.
     const match = router.match('GET', '/photos/create')

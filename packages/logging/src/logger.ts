@@ -1,9 +1,9 @@
 /**
- * The `Logger` — the `Illuminate\Log\Logger` / PSR-3 `LoggerInterface` equivalent. A logger owns a
+ * The `Logger` — the PSR-3 `LoggerInterface` equivalent. A logger owns a
  * channel name, a list of {@link Handler}s, and an injected clock; each level method builds a
  * {@link LogRecord} and fans it out to every handler (which then applies its own threshold).
  *
- * {@link Logger.withContext} mirrors Laravel's `Log::withContext`: it returns a new logger that
+ * {@link Logger.withContext} mirrors the usual `Log::withContext`: it returns a new logger that
  * shares the same handler list but merges a base context into every record. Per-call context wins
  * over shared context on key collisions, matching Monolog's processor semantics.
  */
@@ -26,8 +26,7 @@ export interface LoggerOptions {
   context?: LogContext
   /**
    * A {@link Context} repository whose **visible** data is merged into every record's context
-   * (lowest precedence: shared and per-call context win on collision) — the Laravel
-   * `ContextLogProcessor` equivalent. Hidden values never reach a record.
+   * (lowest precedence: shared and per-call context win on collision). Hidden values never reach a record.
    */
   contextRepository?: Context
   /**
@@ -38,7 +37,7 @@ export interface LoggerOptions {
 }
 
 /**
- * `Logger` — a single logging channel, the `Illuminate\Log\Logger` equivalent. Wraps a list of
+ * `Logger` — a single logging channel. Wraps a list of
  * {@link Handler}s and exposes the eight PSR-3 level methods plus the generic {@link Logger.log}.
  * Every record is stamped with the injected clock and the channel name, then offered to each
  * handler in registration order.
@@ -85,7 +84,7 @@ export class Logger {
 
   /**
    * Attach a {@link Context} repository whose visible data rides on every later record — the
-   * "push the `ContextLogProcessor` onto the handler" moment in Laravel. Replaces any previously
+   * "push the `ContextLogProcessor` onto the handler" moment in most frameworks. Replaces any previously
    * attached repository; the repository itself stays live (later `add`s are observed). Returns `this`.
    */
   attachContext(context: Context): this {
@@ -111,8 +110,8 @@ export class Logger {
   }
 
   /**
-   * Merge `context` into this logger's shared context **in place** and return `this` — the mutating
-   * `Illuminate\Log\Logger::withContext` equivalent. Unlike {@link Logger.withContext} (which clones),
+   * Merge `context` into this logger's shared context **in place** and return `this`.
+   * Unlike {@link Logger.withContext} (which clones),
    * this affects the logger every later record is emitted from. New keys win on collision.
    */
   shareContext(context: LogContext): this {
@@ -131,7 +130,7 @@ export class Logger {
    * PSR-3 `log()` equivalent. The attached {@link Context} repository's visible data sits lowest,
    * the shared context layers over it, and per-call `context` wins on any collision; `time` is
    * taken from the injected clock. When a dispatcher is configured, a {@link MessageLogged} event
-   * carrying the merged context is fired after the handlers ran (Laravel's `writeLog` ordering).
+   * carrying the merged context is fired after the handlers ran.
    */
   log(level: LogLevel, message: string, context: LogContext = {}): void {
     const record: LogRecord = {

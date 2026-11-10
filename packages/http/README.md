@@ -1,6 +1,6 @@
 # @plinthjs/http
 
-Plinth's HTTP layer, the `Illuminate\Http` + `Illuminate\Routing` equivalent. `Request` and
+Plinth's HTTP layer. `Request` and
 `Response` value objects, an async middleware pipeline, a `Router` (parameters, constraints, groups,
 named routes, resource routes, model binding, signed URLs, fallback), an HTTP exception hierarchy
 with its `ExceptionHandler`, the `HttpKernel` that drives the request lifecycle over the

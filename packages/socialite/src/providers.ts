@@ -1,6 +1,6 @@
 /**
  * Concrete OAuth providers — thin subclasses of {@link AbstractProvider} that preset a service's
- * endpoint constants and map its profile shape, the Laravel `Laravel\Socialite\Two\GithubProvider` /
+ * endpoint constants and map its profile shape, the conventional API /
  * `GoogleProvider` equivalents. Each takes only credentials ({@link DriverCredentials}); the endpoints
  * and default scopes are baked in.
  */
@@ -41,7 +41,7 @@ function driverConfig(
 }
 
 /**
- * GitHub OAuth provider — the Laravel `GithubProvider`. Presets the GitHub authorize/token/user
+ * GitHub OAuth provider — the `GithubProvider`. Presets the GitHub authorize/token/user
  * endpoints, defaults the scope to `user:email`, and maps GitHub's `{ id, login, name, email,
  * avatar_url }` profile.
  */
@@ -74,7 +74,7 @@ export class GithubProvider extends AbstractProvider {
 }
 
 /**
- * Google OAuth provider — the Laravel `GoogleProvider`. Presets the Google OAuth2/OpenID endpoints,
+ * Google OAuth provider — the `GoogleProvider`. Presets the Google OAuth2/OpenID endpoints,
  * defaults the scopes to `openid`/`profile`/`email`, and maps Google's `{ sub/id, name, email,
  * picture }` profile.
  */

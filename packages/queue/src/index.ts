@@ -1,5 +1,5 @@
 /**
- * @plinthjs/queue — the Laravel `Illuminate\Queue` + `Illuminate\Bus` equivalent.
+ * @plinthjs/queue.
  *
  * A tiny {@link Job} contract — with optional {@link Job.uniqueId} (dedupe), a {@link Job.middleware}
  * pipeline that wraps `handle()`, and a {@link Job.failed} hook — two deterministic drivers (the

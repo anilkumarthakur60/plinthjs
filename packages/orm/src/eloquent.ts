@@ -1,6 +1,5 @@
 /**
- * `EloquentBuilder` — the persistence/read builder (the Laravel `Illuminate\Database\Eloquent\
- * Builder`). It wraps a `@plinthjs/database` {@link DbQueryBuilder} so the full fluent surface
+ * `EloquentBuilder` — the persistence/read builder. It wraps a `@plinthjs/database` {@link DbQueryBuilder} so the full fluent surface
  * (`where`/`orderBy`/`limit`/…) is available, while its terminal reads (`get`/`first`) **hydrate
  * model instances** — applying the model's global scopes (soft-delete excluded by default), any
  * registered local scopes, and eager `with()` loads.
@@ -15,10 +14,10 @@ import type { Model, ModelStatic } from './model'
 import type { EagerLoadSpec } from './query-builder'
 import type { Binding, QueryBuilder as DbQueryBuilder, Row } from '@plinthjs/database'
 
-/** A global scope: mutates every {@link EloquentBuilder} for the model (the Laravel global scope). */
+/** A global scope: mutates every {@link EloquentBuilder} for the model. */
 export type GlobalScope = (builder: EloquentBuilder<Model>) => void
 
-/** A local scope: invoked by name via {@link EloquentBuilder.scope} (the Laravel `scopeFoo`). */
+/** A local scope: invoked by name via {@link EloquentBuilder.scope}. */
 export type LocalScope = (builder: EloquentBuilder<Model>, ...args: unknown[]) => void
 
 export class EloquentBuilder<M extends Model> {
@@ -31,19 +30,19 @@ export class EloquentBuilder<M extends Model> {
     private readonly query: DbQueryBuilder,
   ) {}
 
-  /** The underlying `@plinthjs/database` query builder (the Laravel `getQuery()` equivalent). */
+  /** The underlying `@plinthjs/database` query builder. */
   getQuery(): DbQueryBuilder {
     return this.query
   }
 
-  /** The model class this builder hydrates (the Laravel `getModel()` equivalent). */
+  /** The model class this builder hydrates. */
   getModel(): ModelStatic<M> {
     return this.model
   }
 
   // --- Fluent where surface (delegates to the DB builder) ------------------
 
-  /** `where('col', value)` or `where('col', op, value)` (the Laravel `where`). */
+  /** `where('col', value)` or `where('col', op, value)`. */
   where(column: string, operatorOrValue?: Binding, value?: Binding): this {
     if (value === undefined) {
       this.query.where(column, operatorOrValue)
@@ -145,7 +144,7 @@ export class EloquentBuilder<M extends Model> {
 
   // --- Scopes --------------------------------------------------------------
 
-  /** Invoke a named local scope from `static scopes` (the Laravel `scopeFoo` / `->foo()`). */
+  /** Invoke a named local scope from `static scopes`. */
   scope(name: string, ...args: unknown[]): this {
     const scope = this.model.scopes[name]
     if (!scope) {
@@ -157,13 +156,13 @@ export class EloquentBuilder<M extends Model> {
 
   // --- Soft-delete scoping -------------------------------------------------
 
-  /** Include soft-deleted rows in the results (the Laravel `withTrashed`). */
+  /** Include soft-deleted rows in the results. */
   withTrashed(): this {
     this.trashMode = 'with'
     return this
   }
 
-  /** Restrict the results to only soft-deleted rows (the Laravel `onlyTrashed`). */
+  /** Restrict the results to only soft-deleted rows. */
   onlyTrashed(): this {
     this.trashMode = 'only'
     return this
@@ -171,12 +170,12 @@ export class EloquentBuilder<M extends Model> {
 
   // --- Terminal reads (hydrate models) -------------------------------------
 
-  /** Apply all scopes, run the query, and hydrate model instances (the Laravel `get`). */
+  /** Apply all scopes, run the query, and hydrate model instances. */
   async get(): Promise<M[]> {
     return this.runChunk()
   }
 
-  /** The first hydrated model, or `null` (the Laravel `first`). */
+  /** The first hydrated model, or `null`. */
   async first(): Promise<M | null> {
     this.limit(1)
     const models = await this.get()
@@ -187,7 +186,7 @@ export class EloquentBuilder<M extends Model> {
 
   /**
    * The first model matching `attributes`, or a **new unsaved** instance filled with
-   * `attributes` + `values` (the Laravel `firstOrNew`). The returned model is not persisted.
+   * `attributes` + `values`. The returned model is not persisted.
    */
   async firstOrNew(attributes: Row, values: Row = {}): Promise<M> {
     const existing = await this.whereAll(attributes).first()
@@ -197,7 +196,7 @@ export class EloquentBuilder<M extends Model> {
 
   /**
    * The first model matching `attributes`, or one **created and persisted** from
-   * `attributes` + `values` (the Laravel `firstOrCreate`).
+   * `attributes` + `values`.
    */
   async firstOrCreate(attributes: Row, values: Row = {}): Promise<M> {
     const existing = await this.whereAll(attributes).first()
@@ -209,7 +208,7 @@ export class EloquentBuilder<M extends Model> {
 
   /**
    * Find the first model matching `attributes` and update it with `values`, or create and persist
-   * a new one from `attributes` + `values` (the Laravel `updateOrCreate`).
+   * a new one from `attributes` + `values`.
    */
   async updateOrCreate(attributes: Row, values: Row = {}): Promise<M> {
     const model = await this.firstOrNew(attributes)
@@ -217,7 +216,7 @@ export class EloquentBuilder<M extends Model> {
     return model
   }
 
-  /** Add each key of `attributes` as an equality `where`, returning `this` (the Laravel array where). */
+  /** Add each key of `attributes` as an equality `where`, returning `this`. */
   private whereAll(attributes: Row): this {
     for (const [column, value] of Object.entries(attributes)) {
       this.query.where(column, '=', value as Binding)
@@ -229,7 +228,7 @@ export class EloquentBuilder<M extends Model> {
 
   /**
    * Page through the results in blocks of `size`, invoking `fn` with each chunk of hydrated
-   * models (the Laravel `chunk`). Returning `false` from `fn` stops iteration early. Resolves to
+   * models. Returning `false` from `fn` stops iteration early. Resolves to
    * `false` when stopped, otherwise `true`.
    */
   async chunk(size: number, fn: (models: M[]) => unknown): Promise<boolean> {
@@ -247,8 +246,7 @@ export class EloquentBuilder<M extends Model> {
   }
 
   /**
-   * Run `fn` once per model across the whole result set, paging in blocks of `size` under the hood
-   * (the Laravel `each`). Returning `false` from `fn` stops iteration; resolves likewise.
+   * Run `fn` once per model across the whole result set, paging in blocks of `size` under the hood. Returning `false` from `fn` stops iteration; resolves likewise.
    */
   async each(fn: (model: M, index: number) => unknown, size = 1000): Promise<boolean> {
     let index = 0
@@ -262,14 +260,13 @@ export class EloquentBuilder<M extends Model> {
   }
 
   /**
-   * Stream hydrated models one row at a time as an async iterable, paging in blocks of `chunkSize`
-   * (the Laravel `cursor`/`lazy`). Eager `with()` loads apply per page.
+   * Stream hydrated models one row at a time as an async iterable, paging in blocks of `chunkSize`. Eager `with()` loads apply per page.
    */
   cursor(chunkSize = 1000): AsyncIterableIterator<M> {
     return this.lazyIterator(chunkSize)
   }
 
-  /** Alias of {@link cursor} returning a chunked async stream of models (the Laravel `lazy`). */
+  /** Alias of {@link cursor} returning a chunked async stream of models. */
   lazy(chunkSize = 1000): AsyncIterableIterator<M> {
     return this.lazyIterator(chunkSize)
   }
@@ -297,25 +294,25 @@ export class EloquentBuilder<M extends Model> {
     return models
   }
 
-  /** The underlying scalar count, with scopes applied (the Laravel `count`). */
+  /** The underlying scalar count, with scopes applied. */
   async count(): Promise<number> {
     this.applyScopes()
     return this.query.count()
   }
 
-  /** Whether any matching row exists, with scopes applied (the Laravel `exists`). */
+  /** Whether any matching row exists, with scopes applied. */
   async exists(): Promise<boolean> {
     this.applyScopes()
     return this.query.exists()
   }
 
-  /** Update the matching rows in bulk, returning the affected-row count (the Laravel `update`). */
+  /** Update the matching rows in bulk, returning the affected-row count. */
   async update(values: Row): Promise<number> {
     this.applyScopes()
     return this.query.update(values)
   }
 
-  /** Delete the matching rows in bulk, returning the affected-row count (the Laravel `delete`). */
+  /** Delete the matching rows in bulk, returning the affected-row count. */
   async delete(): Promise<number> {
     this.applyScopes()
     return this.query.delete()

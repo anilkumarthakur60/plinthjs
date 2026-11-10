@@ -6,7 +6,7 @@
 
 ## Context
 
-In Laravel, `$user->posts` can transparently hit the database mid-expression: PHP blocks on
+In the reference framework, `$user->posts` can transparently hit the database mid-expression: PHP blocks on
 I/O, so property access can lazily fire a query and return rows synchronously. This is the
 single most pervasive idiom in Eloquent.
 
@@ -30,7 +30,7 @@ This is **non-negotiable** and is the foundation everything else sits on.
 
 ## Consequences
 
-- The most-copied Laravel snippets will not translate literally; docs and the porting guide
+- The most-copied reference snippets will not translate literally; docs and the porting guide
   must teach `with` / `load` / `related` up front.
 - Accessing an unloaded relation needs a deliberate, helpful behavior (throw or a typed empty
   state) rather than an accidental query — decide and document it during the prototype.

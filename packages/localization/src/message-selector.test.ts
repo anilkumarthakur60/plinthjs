@@ -296,7 +296,7 @@ describe('getPluralIndex — locale plural rule families', () => {
     ).toEqual([])
   })
 
-  it('unknown locales fall back to index 0 (the Laravel default case)', () => {
+  it('unknown locales fall back to index 0', () => {
     expect(
       mismatches([
         ['tlh', 0, 0],
@@ -352,7 +352,7 @@ describe('choice — locale-aware plural selection', () => {
 
   it('falls back to the first segment when the line declares fewer forms than the rule needs', () => {
     const t = withLine('ru', 'один|много')
-    // ru index for 5 is 2, but only two segments exist -> Laravel returns segments[0].
+    // ru index for 5 is 2, but only two segments exist -> most frameworks return segments[0].
     expect(t.choice('key', 5)).toBe('один')
     expect(t.choice('key', 2)).toBe('много')
   })

@@ -1,13 +1,11 @@
 /**
- * `Response` — a fluent, serializable HTTP response, the Laravel `Illuminate\Http\Response`
+ * `Response` — a fluent, serializable HTTP response, the conventional API
  * equivalent. It is a plain data object ({@link Response.status status}, {@link Response.headers
  * headers}, {@link Response.body body}) with a chainable builder and a {@link Response.writeTo}
  * that flushes it to a Node {@link ServerResponse}. Builder methods mutate and return `this` for
- * Laravel-style chaining.
+ * framework-style chaining.
  *
- * It also carries the redirect helpers ({@link Response.redirectTo}, {@link Response.back}, plus the
- * fluent {@link Response.with}/{@link Response.withInput} flash intent — the Laravel
- * `RedirectResponse`), the file/download builders ({@link Response.file}, {@link Response.download} —
+ * It also carries the redirect helpers, the file/download builders ({@link Response.file}, {@link Response.download} —
  * the `BinaryFileResponse`), and the macro registry ({@link Response.macro} — the
  * `Response::macro()` extension point).
  */
@@ -84,7 +82,7 @@ export type StreamChunk = string | Uint8Array
 /**
  * The body source accepted by {@link Response.stream}: an iterable / async iterable of chunks, or a
  * factory (e.g. a generator function) returning one. A factory is invoked lazily, once, when the
- * response is flushed — the Laravel `response()->stream(fn () => ...)` callback equivalent.
+ * response is flushed.
  */
 export type StreamSource =
   | Iterable<StreamChunk>
@@ -190,7 +188,7 @@ export class Response {
    */
   private bodyEncoding: BufferEncoding = 'utf8'
 
-  /** Flash intent queued by {@link Response.with}; drained by the session layer (Laravel flash). */
+  /** Flash intent queued by {@link Response.with}; drained by the session layer. */
   private flashData: FlashBag = {}
 
   /** The streaming body source, when this is a streamed response (see {@link Response.stream}). */
@@ -342,7 +340,7 @@ export class Response {
   // --- Macros (the `Response::macro` extension point) -----------------------
 
   /**
-   * Register a reusable response builder under `name`. The Laravel `Response::macro()` equivalent —
+   * Register a reusable response builder under `name`. The `Response::macro()` equivalent —
    * application code installs a named factory once and invokes it via {@link Response.callMacro}
    * (`Response.callMacro('caps', text)`). Re-registering a name overwrites the previous macro.
    */
@@ -362,8 +360,7 @@ export class Response {
 
   /**
    * Invoke a previously {@link Response.macro registered} macro by name, forwarding `args` and
-   * returning the {@link Response} it builds. Throws when no macro is registered under `name` (the
-   * `BadMethodCallException` Laravel raises for an unknown macro). Typed pragmatically: callers cast
+   * returning the {@link Response} it builds. Throws when no macro is registered under `name`. Typed pragmatically: callers cast
    * `args` to the macro's expected parameters.
    */
   static callMacro(name: string, ...args: never[]): Response {
@@ -442,7 +439,7 @@ export class Response {
   // --- Flash intent (the `RedirectResponse->with()` chain) ------------------
 
   /**
-   * Queue a flash value (or a whole bag) to survive to the next request. The Laravel
+   * Queue a flash value (or a whole bag) to survive to the next request. The conventional
    * `redirect()->with('status', 'Saved!')` equivalent: a single `key`/`value` flashes that pair,
    * while passing an object as the sole argument merges every entry. Returns `this` to chain.
    *

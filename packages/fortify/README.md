@@ -1,6 +1,6 @@
 # @plinthjs/fortify
 
-Plinth's headless authentication backend, the Laravel Fortify equivalent. A set of framework-agnostic
+Plinth's headless authentication backend, the Fortify equivalent. A set of framework-agnostic
 auth actions (register, log in, log out, reset, update password, update profile, confirm password)
 built on the `@plinthjs/auth` contracts and a small `UserRepository` / `Hasher` seam, plus RFC 6238
 two-factor authentication (TOTP) with recovery codes. `Fortify` ties them together over one set of

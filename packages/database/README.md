@@ -4,8 +4,8 @@ The database layer for [Plinth](../../README.md): connections, a fluent query bu
 grammar, and a driver seam. Depends on [`@plinthjs/support`](../support).
 
 > **Built from scratch, not on TypeORM** — see the amendment in
-> [ADR-0002](../../docs/adr/0002-eloquent-on-typeorm.md). The builder + grammar mirror Laravel's
-> own architecture (`Connection` + `Grammar` + fluent builder); execution goes through a `Driver`.
+> [ADR-0002](../../docs/adr/0002-eloquent-on-typeorm.md). The builder + grammar follow a conventional
+> architecture (`Connection` + `Grammar` + fluent builder); execution goes through a `Driver`.
 > The first driver is Node's built-in **`node:sqlite`** (zero native dependencies). Postgres/MySQL
 > drivers slot in behind the same seam later.
 

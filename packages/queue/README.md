@@ -1,6 +1,6 @@
 # @plinthjs/queue
 
-The Plinth equivalent of Laravel's `Illuminate\Queue` + `Illuminate\Bus`: jobs, two
+The Plinth equivalent of the usual queue API: jobs, two
 deterministic drivers (sync + array), chains, batches, and retries.
 
 Nothing in this package sleeps or reads the wall clock. `later(delaySeconds, job)` only
@@ -59,7 +59,7 @@ result.completed // false if a job threw
 result.ran // how many ran before stopping
 
 // Batch: runs a group, tracks counters, fires callbacks. The handlers are named
-// onSuccess/onFailure/onFinally (Laravel's then/catch/finally) so the batch is not a
+// onSuccess/onFailure/onFinally so the batch is not a
 // thenable, which would otherwise hang `await batch.dispatch()`.
 const batch = await dispatcher
   .batch([new SendInvoice(1), new SendInvoice(2)])

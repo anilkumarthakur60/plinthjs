@@ -1,7 +1,7 @@
 /**
  * `TokenGuard` — authenticate a bearer token against a {@link TokenStore}.
  *
- * The Laravel Sanctum `Guard` equivalent. Given a plaintext `id|secret` bearer token it locates the
+ * Given a plaintext `id|secret` bearer token it locates the
  * record by id, verifies the presented secret against the stored SHA-256 hash in CONSTANT TIME
  * ({@link timingSafeEqual}, length-guarded so unequal lengths never throw and never leak timing),
  * rejects expired tokens, and on success stamps `lastUsedAt` from the injected clock.

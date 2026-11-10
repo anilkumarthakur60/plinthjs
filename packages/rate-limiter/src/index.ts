@@ -1,5 +1,5 @@
 /**
- * @plinthjs/rate-limiter — the Laravel `Illuminate\Cache\RateLimiter` equivalent.
+ * @plinthjs/rate-limiter.
  *
  * An in-memory {@link RateLimiter} keyed by string: `hit` increments attempts within a decay
  * window, `tooManyAttempts`/`remaining` report lockout, and `attempt` runs work only while under

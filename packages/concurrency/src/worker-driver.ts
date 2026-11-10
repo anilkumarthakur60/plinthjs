@@ -1,7 +1,7 @@
 /**
  * The {@link WorkerDriver} — a {@link ConcurrencyDriver} that runs each task on its own
  * `node:worker_threads` worker for *true* parallelism, the CPU-bound counterpart to the
- * {@link AsyncDriver}. Loosely the `Illuminate\Concurrency` "process" driver, but using threads
+ * {@link AsyncDriver}. Loosely the usual "process" driver, but using threads
  * rather than forked PHP CLI processes.
  *
  * ## Hard limitation: tasks must be self-contained

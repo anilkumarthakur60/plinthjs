@@ -140,7 +140,7 @@ describe('Validator — sometimes', () => {
 
 describe('Validator — optional (no required, key absent)', () => {
   it('does not fail format rules for an absent optional field', async () => {
-    // Laravel only runs format rules on present values; an absent un-required field passes.
+    // Conventional implementations only run format rules on present values; an absent un-required field passes.
     expect(await Validator.make({}, { age: 'integer' }).passes()).toBe(true)
   })
 
@@ -233,7 +233,7 @@ describe('Validator — validate() / validated()', () => {
     const err = caught as ValidationError
     expect(err.errors['name']).toEqual(['The name field is required.'])
     // An empty value satisfies only the implicit `required` check; `integer` is skipped, so the
-    // bag carries just the one message per field (matching Laravel's isValidatable behaviour).
+    // bag carries just the one message per field.
     expect(err.errors['age']).toEqual(['The age field is required.'])
     expect(err.message).toBe('The given data was invalid.')
     expect(err).toBeInstanceOf(Error)

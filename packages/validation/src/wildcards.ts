@@ -1,9 +1,9 @@
 /**
  * Wildcard path expansion shared by the {@link Validator} and the rule registry — the
- * `Illuminate\Validation\ValidationData` equivalent. A rule path like `items.*.name` is expanded
+ *. A rule path like `items.*.name` is expanded
  * against the actual data into the concrete element paths (`items.0.name`, `items.1.name`, …),
  * remembering which indices each `*` matched so dependent-rule parameters can be re-anchored to
- * the same array branch (Laravel's `replaceAsterisksInParameters`).
+ * the same array branch.
  */
 
 import { dataGet } from '@plinthjs/support'
@@ -47,7 +47,7 @@ export function expandWildcards(data: unknown, pattern: string): WildcardExpansi
 /**
  * Re-anchor a dependent-rule parameter into the wildcard branch being validated: each `*` segment
  * is replaced (in order) by the matched index — `items.*.price` with indices `[2]` becomes
- * `items.2.price`. Mirrors Laravel's `Validator::replaceAsterisksInParameters()`.
+ * `items.2.price`. Follows the usual `Validator::replaceAsterisksInParameters()`.
  */
 export function substituteIndices(parameter: string, indices: number[]): string {
   if (indices.length === 0 || !parameter.includes('*')) return parameter

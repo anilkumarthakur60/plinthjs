@@ -1,5 +1,5 @@
 /**
- * `Socialite` — the OAuth provider manager, the Laravel `Laravel\Socialite\SocialiteManager` (the
+ * `Socialite` — the OAuth provider manager, the conventional API (the
  * `Socialite` facade) equivalent. It resolves named drivers to {@link AbstractProvider} instances:
  * the built-ins `github`/`google` (their concrete subclasses) and a generic `oauth2` driver (a bare
  * {@link AbstractProvider} configured entirely from config). Applications register extra drivers with
@@ -23,7 +23,7 @@ export type DriverConfig = DriverCredentials | ProviderConfig
 
 /**
  * A driver factory — builds an {@link AbstractProvider} from this driver's config entry (or
- * `undefined` when none was provided), with the shared {@link HttpClient} to inject. The Laravel
+ * `undefined` when none was provided), with the shared {@link HttpClient} to inject. The conventional
  * `Socialite::extend($name, $callback)` closure.
  */
 export type DriverFactory = (
@@ -58,7 +58,7 @@ function asProviderConfig(name: string, config: DriverConfig | undefined): Provi
 }
 
 /**
- * `Socialite` — resolves and caches OAuth providers by driver name, the Laravel `SocialiteManager`
+ * `Socialite` — resolves and caches OAuth providers by driver name, the `SocialiteManager`
  * equivalent. Application code calls {@link Socialite.driver}; the manager builds the provider from the
  * registered factory and its config entry once, then reuses it.
  */
@@ -90,7 +90,7 @@ export class Socialite {
   }
 
   /**
-   * Register (or replace) a driver factory under `name` — the Laravel `Socialite::extend($name, fn)`
+   * Register (or replace) a driver factory under `name` — the `Socialite::extend($name, fn)`
    * equivalent. Drops any cached provider for that name so the next resolution rebuilds it. Chainable.
    */
   extend(name: string, factory: DriverFactory): this {
@@ -101,7 +101,7 @@ export class Socialite {
 
   /**
    * Resolve the OAuth provider for driver `name`, building it from the registered factory and config
-   * entry on first use and caching it — the Laravel `Socialite::driver($name)` equivalent. Throws when
+   * entry on first use and caching it. Throws when
    * no factory is registered for the name.
    */
   driver(name: string): AbstractProvider {

@@ -1,7 +1,6 @@
 /**
  * Testing helpers — a {@link FakeMailer} that records sent and queued mailables instead of
- * delivering them, plus the assertions to verify what a unit of code mailed. The Laravel
- * `Mail::fake()` / `Illuminate\Support\Testing\Fakes\MailFake` equivalent.
+ * delivering them, plus the assertions to verify what a unit of code mailed.
  *
  * Substitute a {@link FakeMailer} (via {@link fake}) for a real {@link Mailer} in tests: `send` and
  * the fluent `to(...).send(...)` record the mailable on {@link FakeMailer.sent}, while `queue`/
@@ -19,7 +18,7 @@ import type { SentMessage } from './transport'
 
 /**
  * A mailable class — anything `new`-able producing a {@link Mailable}. Passed to the `assert*`
- * methods to filter recorded mailables by type, the way Laravel takes `OrderShipped::class`.
+ * methods to filter recorded mailables by type, the way most frameworks take `OrderShipped::class`.
  */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- a mailable class may take any constructor arguments
 export type MailableClass<T extends Mailable = Mailable> = new (...args: any[]) => T
@@ -31,7 +30,7 @@ export type MailablePredicate<T extends Mailable> = (mailable: T) => boolean
 type Kind = 'sent' | 'queued'
 
 /**
- * `FakeMailer` — records mailables without delivering them, the Laravel `MailFake` equivalent and a
+ * `FakeMailer` — records mailables without delivering them, the `MailFake` equivalent and a
  * drop-in for {@link Mailer}. `send`/`to(...).send(...)` append to {@link FakeMailer.sent}; `queue`/
  * `later`/`to(...).queue(...)` append to {@link FakeMailer.queued}. Use the `assert*` methods to make
  * test expectations, optionally narrowed by a {@link Mailable} subclass and/or a predicate.
@@ -101,7 +100,7 @@ export class FakeMailer {
 
   /**
    * Assert at least one mailable was sent — optionally an instance of `type`, optionally matching
-   * `predicate` — the Laravel `Mail::assertSent()` equivalent. Throws when none matched.
+   * `predicate`. Throws when none matched.
    */
   assertSent<T extends Mailable>(type?: MailableClass<T>, predicate?: MailablePredicate<T>): void {
     if (this.matching('sent', type, predicate).length === 0) {
@@ -113,8 +112,7 @@ export class FakeMailer {
   }
 
   /**
-   * Assert no mailable was sent — optionally only those of `type`/matching `predicate` — the Laravel
-   * `Mail::assertNotSent()` equivalent. Throws when one or more matched.
+   * Assert no mailable was sent — optionally only those of `type`/matching `predicate`. Throws when one or more matched.
    */
   assertNotSent<T extends Mailable>(
     type?: MailableClass<T>,
@@ -129,7 +127,7 @@ export class FakeMailer {
     }
   }
 
-  /** Assert nothing at all was sent — the Laravel `Mail::assertNothingSent()` equivalent. */
+  /** Assert nothing at all was sent. */
   assertNothingSent(): void {
     if (this.sent.length > 0) {
       const names = this.sent.map((mailable) => mailable.constructor.name).join(', ')
@@ -140,8 +138,7 @@ export class FakeMailer {
   }
 
   /**
-   * Assert exactly `count` mailables were sent — optionally only those of `type` — the Laravel
-   * `Mail::assertSentCount()` equivalent. Throws when the count differs.
+   * Assert exactly `count` mailables were sent — optionally only those of `type`. Throws when the count differs.
    */
   assertSentCount(count: number, type?: MailableClass): void {
     const actual = this.matching('sent', type).length
@@ -154,7 +151,7 @@ export class FakeMailer {
 
   /**
    * Assert at least one mailable was queued — optionally an instance of `type`, optionally matching
-   * `predicate` — the Laravel `Mail::assertQueued()` equivalent. Throws when none matched.
+   * `predicate`. Throws when none matched.
    */
   assertQueued<T extends Mailable>(
     type?: MailableClass<T>,
@@ -170,7 +167,7 @@ export class FakeMailer {
 
   /**
    * Assert no mailable was queued — optionally only those of `type`/matching `predicate` — the
-   * Laravel `Mail::assertNotQueued()` equivalent. Throws when one or more matched.
+   * `Mail::assertNotQueued()` equivalent. Throws when one or more matched.
    */
   assertNotQueued<T extends Mailable>(
     type?: MailableClass<T>,
@@ -185,7 +182,7 @@ export class FakeMailer {
     }
   }
 
-  /** Assert nothing at all was queued — the Laravel `Mail::assertNothingQueued()` equivalent. */
+  /** Assert nothing at all was queued. */
   assertNothingQueued(): void {
     if (this.queued.length > 0) {
       const names = this.queued.map((mailable) => mailable.constructor.name).join(', ')

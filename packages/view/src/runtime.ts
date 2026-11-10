@@ -1,14 +1,13 @@
 /**
  * Pure runtime helpers the compiled templates call — the data-side counterparts of Blade's
- * `Illuminate\View` runtime (`Factory` loop management, `Js::from`, `json_encode` with HEX flags,
+ * the conventional API runtime (`Factory` loop management, `Js::from`, `json_encode` with HEX flags,
  * `Gate` checks for `@can`, the session accessor for `@session`, and `app()->environment()` for
  * `@env`). They are bundled into the {@link import('./compiler').Runtime} threaded through every
  * compiled template, and the generally useful ones are re-exported from the package barrel.
  */
 
 /**
- * The `$loop` variable exposed as `loop` inside `@foreach`/`@forelse` blocks (the Laravel
- * `Illuminate\View\Concerns\ManagesLoops` loop object): `index` is 0-based, `iteration` 1-based,
+ * The `$loop` variable exposed as `loop` inside `@foreach`/`@forelse` blocks: `index` is 0-based, `iteration` 1-based,
  * `first`/`last`/`even`/`odd` describe the current iteration (`odd` is true on the 1st, 3rd, …),
  * `count`/`remaining` the collection size, and `depth`/`parent` nest across enclosing loops.
  */
@@ -100,8 +99,7 @@ function escapeJsonForHtml(json: string): string {
 }
 
 /**
- * Encode a value as HTML-safe JSON for `@json` (the Laravel `json_encode` with `JSON_HEX_TAG |
- * JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT`): `<`, `>`, `&`, `'`, and in-string `"` become
+ * Encode a value as HTML-safe JSON for `@json`: `<`, `>`, `&`, `'`, and in-string `"` become
  * `\uXXXX` escapes so the payload is safe inside `<script>` blocks; string-delimiter quotes remain
  * (use `@js`/{@link jsEncode} for HTML-attribute contexts). `space` pretty-prints, as
  * `JSON.stringify` does.
@@ -112,7 +110,7 @@ export function jsonEncode(value: unknown, space?: number | string): string {
 }
 
 /**
- * Encode a value as a JavaScript expression for `@js` (the Laravel `Js::from`): scalars become
+ * Encode a value as a JavaScript expression for `@js`: scalars become
  * literals, strings a single-quoted literal, and objects/arrays `JSON.parse('…')` — in every case
  * the result contains no `<`, `>`, `&`, `'`, or `"` characters, so it is safe in single- or
  * double-quoted HTML attributes as well as `<script>` blocks.
@@ -129,8 +127,7 @@ export function jsEncode(value: unknown): string {
 }
 
 /**
- * Evaluate an `@can`/`@cannot` check against the view's `can` function (the Laravel
- * `Gate::check`): when the view data provides `can(ability, ...args)` its boolean result decides
+ * Evaluate an `@can`/`@cannot` check against the view's `can` function: when the view data provides `can(ability, ...args)` its boolean result decides
  * the block; when there is no such function every ability is denied.
  */
 export function gateCheck(gate: unknown, ...args: unknown[]): boolean {
@@ -145,7 +142,7 @@ export function gateAny(gate: unknown, abilities: unknown, ...args: unknown[]): 
 }
 
 /**
- * Read `key` from the view's `session` value for `@session` (the Laravel `session()->get(...)`).
+ * Read `key` from the view's `session` value for `@session`.
  * The convention, in order of precedence: a function is called as `session(key)`; a `Map` or any
  * object with a `get` method is asked via `.get(key)`; a plain object (e.g. flashed data) is
  * indexed. Anything else — including a missing `session` — yields `undefined`.

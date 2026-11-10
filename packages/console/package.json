@@ -1,10 +1,9 @@
 {
   "name": "@plinthjs/console",
   "version": "0.1.0",
-  "description": "Plinth console: command base, signature parsing, kernel (the Artisan / Illuminate\\Console equivalent).",
+  "description": "Plinth console: command base, signature parsing, kernel.",
   "keywords": [
     "plinth",
-    "laravel",
     "framework",
     "typescript",
     "console"

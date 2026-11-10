@@ -23,7 +23,7 @@ export abstract class ServiceProvider {
   /**
    * Set to `true` (or override {@link isDeferred}) to mark this provider deferred: the
    * {@link Application} will not register it eagerly, but lazily on first resolution of one of the
-   * abstracts named by {@link provides}. Mirrors Laravel's `DeferrableProvider`.
+   * abstracts named by {@link provides}. Mirrors the conventional `DeferrableProvider`.
    */
   protected deferred = false
 
@@ -40,7 +40,7 @@ export abstract class ServiceProvider {
   }
 
   /**
-   * The abstracts this provider lazily binds (the Laravel `DeferrableProvider::provides`). Only
+   * The abstracts this provider lazily binds. Only
    * consulted when the provider {@link isDeferred deferred}; resolving any of these via the
    * container triggers the provider's lazy registration. Defaults to none.
    */
@@ -57,8 +57,7 @@ export abstract class ServiceProvider {
   }
 
   /**
-   * Record `from → to` path mappings as publishable assets, optionally under one or more groups
-   * (the Laravel `publishes()`), so a CLI can later copy them. Plinth records the intent only and
+   * Record `from → to` path mappings as publishable assets, optionally under one or more groups, so a CLI can later copy them. Plinth records the intent only and
    * performs no filesystem access. Returns `this` for chaining.
    */
   publishes(paths: Record<string, string>, group?: string | string[]): this {
@@ -68,9 +67,9 @@ export abstract class ServiceProvider {
 
   /**
    * Deep-merge a `defaults` config object into the application {@link Config} at `key` *without*
-   * overriding values already present (the Laravel `mergeConfigFrom`).
+   * overriding values already present.
    *
-   * Deviation from Laravel: Laravel reads the defaults from a config *file* path; core has no
+   * Deviation: the reference framework reads the defaults from a config *file* path; core has no
    * file loader (and nothing to load views/routes/translations from either — those helpers are
    * intentionally out of scope), so this takes the defaults object directly.
    */

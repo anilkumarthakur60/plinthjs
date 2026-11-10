@@ -1,6 +1,5 @@
 /**
- * `MigrateResetCommand` — the `migrate:reset` equivalent
- * (`Illuminate\Database\Console\Migrations\ResetCommand`). Rolls back every applied migration.
+ * `MigrateResetCommand` — the `migrate:reset` equivalent. Rolls back every applied migration.
  * Destructive: gated by {@link MigrationCommand.confirmToProceed}.
  */
 import { MigrationCommand } from './migration-command'

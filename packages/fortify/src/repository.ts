@@ -1,5 +1,5 @@
 /**
- * The persistence seams the Fortify actions operate over — the Laravel Fortify "you bring your own
+ * The persistence seams the Fortify actions operate over — the Fortify "you bring your own
  * user model" boundary. {@link UserRepository} is the four-method storage seam every action talks to
  * ({@link UserRepository.findByEmail | findByEmail}, {@link UserRepository.findById | findById},
  * {@link UserRepository.create | create}, {@link UserRepository.update | update}); {@link Hasher} is
@@ -71,7 +71,7 @@ export class FortifyUser implements Authenticatable {
 }
 
 /**
- * The storage seam every Fortify action reads and writes through — the Laravel Fortify user
+ * The storage seam every Fortify action reads and writes through — the Fortify user
  * repository boundary. Implementations may be backed by an ORM, an external service, or memory.
  */
 export interface UserRepository {

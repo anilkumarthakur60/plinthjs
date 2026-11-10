@@ -1,5 +1,5 @@
 /**
- * @plinthjs/mail — the Laravel `Illuminate\Mail` equivalent.
+ * @plinthjs/mail.
  *
  * Mailables (fluent, or subclass-and-override-`build()`) with a full envelope, attachments
  * (in-memory data or a path), and an in-house Markdown body renderer; a swappable

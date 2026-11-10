@@ -1,6 +1,5 @@
 /**
- * Locale plural rules — the Laravel `Illuminate\Translation\MessageSelector::getPluralIndex`
- * equivalent (whose rules derive from the Zend Framework, new BSD license). Each locale family
+ * Locale plural rules (whose rules derive from the Zend Framework, new BSD license). Each locale family
  * maps a count to the index of the pipe-separated plural segment to use: one-form languages
  * (Japanese, Turkish, …) always use index 0, English-like languages have singular/plural,
  * French-like ones treat 0 as singular, the Slavic family has three forms keyed on the last
@@ -9,7 +8,7 @@
  *
  * The implementation is data-driven: a rule function per family plus a base-locale → rule map.
  * Regional variants (`pt_BR`, `zh-TW`, …) normalise to their base language, which reproduces
- * every case of Laravel's switch, since each listed variant shares its base language's rule.
+ * every case of the usual switch, since each listed variant shares its base language's rule.
  */
 
 /** Maps a count to the plural-segment index for one locale family. */
@@ -103,7 +102,7 @@ const arabic: PluralRule = (count) => {
   return n >= 11 && n <= 99 ? 4 : 5
 }
 
-/** Each rule family with the base language codes Laravel assigns to it. */
+/** Each rule family with the base language codes most frameworks assign to it. */
 const RULE_FAMILIES: readonly (readonly [PluralRule, readonly string[]])[] = [
   [
     single,
@@ -155,9 +154,7 @@ function baseLocale(locale: string): string {
 }
 
 /**
- * The index of the plural segment to use for `count` in `locale` — the Laravel
- * `MessageSelector::getPluralIndex` equivalent. Unknown locales use index 0 (Laravel's
- * `default` case), so a single-segment line always resolves.
+ * The index of the plural segment to use for `count` in `locale`. Unknown locales use index 0, so a single-segment line always resolves.
  */
 export function getPluralIndex(locale: string, count: number): number {
   const rule = PLURAL_RULES.get(baseLocale(locale))

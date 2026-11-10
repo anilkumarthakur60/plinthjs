@@ -1,6 +1,6 @@
 # @plinthjs/scout
 
-Plinth's full-text search abstraction, the Laravel Scout equivalent. A `Builder` describes a
+Plinth's full-text search abstraction, the Scout equivalent. A `Builder` describes a
 search, an `Engine` executes it, and a `ScoutManager` resolves named engines. The package ships a
 dependency-free, in-memory `CollectionEngine` as the default `collection` driver.
 

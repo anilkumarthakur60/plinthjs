@@ -1,5 +1,5 @@
 /**
- * @plinthjs/sanctum — API token authentication, the Laravel Sanctum equivalent.
+ * @plinthjs/sanctum — API token authentication, the Sanctum equivalent.
  *
  * Stateless bearer-token auth with zero dependencies beyond `node:crypto` and `@plinthjs/support`.
  * Issue a token with {@link createToken} (the plaintext is returned ONCE; only its SHA-256 hash is

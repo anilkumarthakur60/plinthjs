@@ -1,7 +1,7 @@
 /**
- * The `RedisManager` — the `Illuminate\Redis\RedisManager` equivalent. It resolves named Redis
+ * The `RedisManager`. It resolves named Redis
  * connections to {@link RedisConnection} instances (building each on first use from its config and
- * caching it) and tracks a default connection, mirroring Laravel's `Redis::connection('cache')` /
+ * caching it) and tracks a default connection, mirroring the conventional `Redis::connection('cache')` /
  * `Redis::connection()` surface.
  *
  * Connections are described by a registry of configs (`name -> { host, port, … }`), the
@@ -28,7 +28,7 @@ export interface RedisManagerOptions {
 }
 
 /**
- * `RedisManager` — resolves and caches named Redis connections, the `Illuminate\Redis\RedisManager`
+ * `RedisManager` — resolves and caches named Redis connections, following the conventional design
  * equivalent. Application code asks for `connection(name)`; the manager builds the
  * {@link RedisConnection} from the registered config (or custom factory) once and reuses it
  * thereafter.

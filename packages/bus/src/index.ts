@@ -1,5 +1,5 @@
 /**
- * @plinthjs/bus — the Laravel `Illuminate\Bus` equivalent.
+ * @plinthjs/bus.
  *
  * A {@link Bus} dispatches command objects to handlers resolved by the command's constructor,
  * running each command through a middleware {@link Middleware} pipeline (reusing the
@@ -15,7 +15,7 @@ import { Bus } from './bus'
 /** The Plinth version this build of `bus` ships with. */
 export const VERSION = '0.1.0'
 
-/** Convenience factory mirroring how Laravel resolves the bus from the container. */
+/** Convenience factory mirroring how the reference framework resolves the bus from the container. */
 export function bus(): Bus {
   return new Bus()
 }
@@ -32,7 +32,7 @@ export {
 export { type ChainCatchCallback, type ChainDispatcher, PendingChain } from './chain'
 export { type CommandPredicate, fake, FakeBus } from './fake'
 // Batches live in @plinthjs/queue (one implementation, shared); re-exported here so `Bus::batch`
-// callers can import everything batch-shaped from the bus package, like Laravel's Bus facade.
+// callers can import everything batch-shaped from the bus package, like the conventional Bus facade.
 export {
   ArrayBatchRepository,
   Batch,

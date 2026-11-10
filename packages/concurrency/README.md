@@ -1,6 +1,6 @@
 # @plinthjs/concurrency
 
-Plinth's concurrency helpers, the `Illuminate\Concurrency` equivalent. Run a batch of tasks at once
+Plinth's concurrency helpers. Run a batch of tasks at once
 and collect the results in the same shape you passed in (`run`), or schedule work to happen after the
 current tick, fire-and-forget (`defer`). Dependency-free: it uses Node built-ins only.
 

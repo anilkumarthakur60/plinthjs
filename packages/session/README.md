@@ -1,6 +1,6 @@
 # @plinthjs/session
 
-Plinth's session layer — the `Illuminate\Session` equivalent. A swappable store contract with an
+Plinth's session layer —. A swappable store contract with an
 in-memory implementation, a `Session` value object (attribute bag + flash + CSRF token), a manager
 that loads/ages/saves sessions, and cookie + CSRF helpers. Everything that observes time or entropy
 is injected, so flash lifetimes, garbage collection, and id rotation are deterministic in tests.
@@ -30,7 +30,7 @@ next.get('status') // 'Saved!' — still here for one more request
 
 ## Flash lifetime
 
-Flash data follows Laravel's `_flash.old` / `_flash.new` convention:
+Flash data follows the conventional `_flash.old` / `_flash.new` convention:
 
 - `flash(key, value)` — available this request and the next.
 - `now(key, value)` — available this request only.

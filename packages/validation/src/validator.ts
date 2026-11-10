@@ -1,5 +1,5 @@
 /**
- * The {@link Validator} — the `Illuminate\Validation\Validator` equivalent. Construct one with
+ * The {@link Validator} —. Construct one with
  * {@link Validator.make}, passing the data, a rule map, and optional message overrides; then ask
  * whether it {@link Validator.passes} / {@link Validator.fails}, pull the {@link ErrorBag} via
  * {@link Validator.errors}, or {@link Validator.validate} to extract only the validated fields
@@ -71,13 +71,13 @@ interface SometimesRegistration {
 export type AfterCallback = (validator: Validator) => void | Promise<void>
 
 /**
- * `ValidationError` — the `Illuminate\Validation\ValidationException` equivalent. Carries the full
+ * `ValidationError` —. Carries the full
  * `field → messages` bag so callers (e.g. an HTTP layer) can render a 422 response.
  */
 export class ValidationError extends Error {
   /** The grouped failure messages, mirroring `ValidationException::errors()`. */
   readonly errors: Record<string, string[]>
-  /** The HTTP status this renders as — read structurally by `@plinthjs/http`'s handler (the Laravel 422). */
+  /** The HTTP status this renders as — read structurally by `@plinthjs/http`'s handler. */
   readonly status = 422
 
   constructor(errors: Record<string, string[]>, message = 'The given data was invalid.') {
@@ -286,7 +286,7 @@ export class Validator {
       const passed = await this.runRule(field, pattern, value, rule)
       if (!passed) {
         fieldPassed = false
-        // `bail` stops at this field's first failure (Laravel's per-attribute early exit).
+        // `bail` stops at this field's first failure.
         if (bail) break
       }
     }
@@ -314,7 +314,7 @@ export class Validator {
       return false
     }
 
-    // Non-implicit rules run only on a non-empty value (Laravel's "isValidatable"). An empty
+    // Non-implicit rules run only on a non-empty value. An empty
     // value (`null`/`undefined`/`''`) skips them, but *implicit* rules (the conditional
     // `required_*`/`present_*`/`missing_*`/`accepted` families) still run — they decide whether
     // an empty value is in fact acceptable.
@@ -577,7 +577,7 @@ export class Validator {
 
   /**
    * Re-anchor a dependent rule's field parameters into the wildcard branch being validated
-   * (Laravel's `replaceAsterisksInParameters`): `same:items.*.a` validated at `items.2.b`
+   *: `same:items.*.a` validated at `items.2.b`
    * compares against `items.2.a`.
    */
   private substituted(rule: { name: string; params: string[] }, indices: number[]): NormalizedRule {
@@ -595,7 +595,7 @@ export class Validator {
 
 /**
  * The implicit rules — they run even when the value is empty, because they decide whether an
- * empty/missing value is acceptable. Mirrors Laravel's `$implicitRules`.
+ * empty/missing value is acceptable. Follows the usual `$implicitRules`.
  */
 const IMPLICIT_RULES = new Set([
   'accepted',
@@ -627,7 +627,7 @@ const IMPLICIT_RULES = new Set([
 
 /**
  * The dependent rules — their parameters reference *other fields*, so wildcard indices are
- * substituted into them. Mirrors Laravel's `$dependentRules`.
+ * substituted into them. Follows the usual `$dependentRules`.
  */
 const DEPENDENT_RULES = new Set([
   'after',

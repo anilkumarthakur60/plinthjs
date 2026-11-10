@@ -1,7 +1,7 @@
 /**
  * The reversing half of several composite `Blueprint` adders (`dropTimestamps`, `dropSoftDeletes`,
  * `dropRememberToken`, `dropMorphs`, `dropConstrainedForeignId`), `dropFullText`/`dropSpatialIndex`,
- * the `Illuminate\Database\Schema\Builder` helpers this port was missing
+ * the helpers this port was missing
  * (`dropColumns`/`dropAllViews`/`hasView`/`getColumnListing`/`getColumnType`/`getIndexListing`,
  * `withoutForeignKeyConstraints`), and the `whenTable*` conditional guards.
  *
@@ -257,7 +257,7 @@ describe('Schema builder-level helpers — round trip against node:sqlite', () =
     expect(indexes).toContain('users_email_unique')
   })
 
-  it('getColumnType throws a clear error for a column that does not exist, matching Laravel', async () => {
+  it('getColumnType throws a clear error for a column that does not exist, matching the reference framework', async () => {
     await schema.create('users', (t) => t.id())
     await expect(schema.getColumnType('users', 'nope')).rejects.toThrow(
       `There is no column with name 'nope' on table 'users'.`,

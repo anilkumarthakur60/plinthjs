@@ -1,10 +1,9 @@
 {
   "name": "@plinthjs/pennant",
   "version": "0.1.0",
-  "description": "Plinth feature flags (the Laravel Pennant equivalent).",
+  "description": "Plinth feature flags.",
   "keywords": [
     "plinth",
-    "laravel",
     "framework",
     "typescript",
     "pennant"

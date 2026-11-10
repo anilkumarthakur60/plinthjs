@@ -8,7 +8,7 @@
  * empty/leading segments, and rejects any traversal that would escape the root.
  */
 
-/** A path that escaped the disk root via `..` — the Laravel filesystem boundary guard equivalent. */
+/** A path that escaped the disk root via `..`. */
 export class PathTraversalError extends Error {
   constructor(path: string) {
     super(`Path [${path}] escapes the disk root and was rejected.`)

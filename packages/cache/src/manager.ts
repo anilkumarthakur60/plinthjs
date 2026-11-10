@@ -1,10 +1,10 @@
 /**
- * The `CacheManager` — the `Illuminate\Cache\CacheManager` equivalent. It resolves named cache
+ * The `CacheManager`. It resolves named cache
  * stores to {@link Repository} instances (building each on first use and caching it) and tracks a
- * default store, mirroring Laravel's `Cache::store('redis')` / `Cache::driver()` surface.
+ * default store, mirroring the conventional `Cache::store('redis')` / `Cache::driver()` surface.
  *
- * Stores are defined by a registry of factories (`name -> () => Store`), the `config/cache.php`
- * `stores` array equivalent. The built-in `array` and `file` drivers are registered up front; an
+ * Stores are defined by a registry of factories (`name -> () => Store`), the equivalent of
+ * a `stores` config entry. The built-in `array` and `file` drivers are registered up front; an
  * application adds its own with {@link CacheManager.extend}. The injected clock and lock options are
  * forwarded to every {@link Repository} so expiry and lock timeouts stay deterministic.
  */
@@ -41,7 +41,7 @@ export interface CacheManagerOptions {
 }
 
 /**
- * `CacheManager` — resolves and caches named cache stores, the `Illuminate\Cache\CacheManager`
+ * `CacheManager` — resolves and caches named cache stores, following the conventional design
  * equivalent. Application code asks for `store(name)`; the manager builds the backing {@link Store}
  * from the registered factory once, wraps it in a {@link Repository}, and reuses that repository
  * thereafter.

@@ -1,6 +1,6 @@
 /**
- * `Lottery` — run a callback some percentage of the time, mirroring Laravel's
- * `Illuminate\Support\Lottery`. `Lottery.odds(1, 100).winner(...).loser(...).choose()` wins one
+ * `Lottery` — run a callback some percentage of the time, modelled on the
+ * Follows the usual conventions. `Lottery.odds(1, 100).winner(...).loser(...).choose()` wins one
  * time in a hundred; `Lottery.odds(0.01)` is the float-probability form.
  *
  * Results are determinable in tests: {@link Lottery.forceResultWithSequence} fixes the upcoming
@@ -135,7 +135,7 @@ export class Lottery {
     })
   }
 
-  /** Alias of {@link forceResultWithSequence} (Laravel's `Lottery::fix`). */
+  /** Alias of {@link forceResultWithSequence}. */
   static fix(
     sequence: readonly (boolean | null | undefined)[],
     whenMissing?: LotteryResultFactory,
@@ -148,7 +148,7 @@ export class Lottery {
     resultFactory = null
   }
 
-  /** Alias of {@link determineResultsNormally} (Laravel keeps both spellings). */
+  /** Alias of {@link determineResultsNormally}. */
   static determineResultNormally(): void {
     Lottery.determineResultsNormally()
   }

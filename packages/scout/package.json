@@ -1,10 +1,9 @@
 {
   "name": "@plinthjs/scout",
   "version": "0.1.0",
-  "description": "Plinth full-text search abstraction (the Laravel Scout equivalent).",
+  "description": "Plinth full-text search abstraction.",
   "keywords": [
     "plinth",
-    "laravel",
     "framework",
     "typescript",
     "scout"

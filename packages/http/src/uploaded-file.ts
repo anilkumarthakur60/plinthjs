@@ -1,6 +1,6 @@
 /**
- * `UploadedFile` — a single file received in a `multipart/form-data` request, the Laravel
- * `Illuminate\Http\UploadedFile` equivalent. It holds the uploaded bytes in memory together with the
+ * `UploadedFile` — a single file received in a `multipart/form-data` request, the conventional
+ *. It holds the uploaded bytes in memory together with the
  * client-supplied metadata (original name, MIME type, size) and offers the familiar accessor surface
  * ({@link UploadedFile.getClientOriginalName}, {@link UploadedFile.getMimeType}, …) plus the
  * persistence helpers ({@link UploadedFile.store} / {@link UploadedFile.storeAs} /
@@ -36,7 +36,7 @@ export class UploadedFile {
     this.size = init.content.byteLength
   }
 
-  /** The raw uploaded bytes. The `get()` content accessor (Laravel `$file->get()`). */
+  /** The raw uploaded bytes. The `get()` content accessor. */
   get(): Buffer {
     return this.content
   }
@@ -71,7 +71,7 @@ export class UploadedFile {
 
   /**
    * Whether the upload is valid — here, simply that it carries a non-empty filename. Mirrors the
-   * Laravel `$file->isValid()` predicate at this layer (no PHP upload-error codes exist in Node).
+   * `$file->isValid()` predicate at this layer (no PHP upload-error codes exist in Node).
    */
   isValid(): boolean {
     return this.clientOriginalName.length > 0
@@ -106,7 +106,7 @@ export class UploadedFile {
 
   /**
    * A unique storage filename preserving the original extension — a timestamp/random base, the way
-   * Laravel's `hashName()` produces a collision-resistant name. Used by {@link UploadedFile.store}.
+   * the conventional `hashName()` produces a collision-resistant name. Used by {@link UploadedFile.store}.
    */
   hashName(): string {
     const extension = this.getClientOriginalExtension()

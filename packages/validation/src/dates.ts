@@ -1,6 +1,6 @@
 /**
  * Dependency-free date parsing for the `date` rule family — the slice of PHP's `strtotime()` /
- * `DateTime::createFromFormat()` that `Illuminate\Validation\Concerns\ValidatesAttributes` relies
+ * `DateTime::createFromFormat()` that the conventional API relies
  * on. Supports ISO 8601, `Y-m-d`, `Y-m-d H:i:s`, `d/m/Y`-style token formats, and the relative
  * keywords `now`/`today`/`tomorrow`/`yesterday`. Anything date-only or zone-less parses as UTC so
  * comparisons between two parsed values are deterministic.

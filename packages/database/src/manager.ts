@@ -1,6 +1,6 @@
 /**
  * `DatabaseManager` — resolves, caches, and tears down named {@link Connection}s.
- * The Laravel `Illuminate\Database\DatabaseManager` equivalent: `db.connection('sqlite')`,
+ *connection('sqlite')`,
  * lazy creation, a configurable default, `extend` for custom drivers, read/write splits, and
  * `purge`/`disconnect` lifecycle helpers.
  */
@@ -13,7 +13,7 @@ import type { SqliteDriverOptions } from './sqlite-driver'
 /**
  * Per-connection configuration. A discriminated union keyed on `driver` so additional drivers
  * (e.g. `postgres`, `mysql`) can be added as new members without breaking existing ones — the
- * Laravel `config('database.connections.*')` entry equivalent.
+ * `config('database.connections.*')` entry equivalent.
  *
  * Supply {@link read} and {@link write} to configure a read/write split: SELECTs run against the
  * read driver and writes against the write driver. Omit them for a single-driver connection (the
@@ -32,7 +32,7 @@ export interface ConnectionConfig {
 }
 
 /**
- * Builds a {@link Connection} for a named connection on demand — the Laravel `Connection` resolver
+ * Builds a {@link Connection} for a named connection on demand — the `Connection` resolver
  * registered via `DB::extend`. Receives the connection's {@link ConnectionConfig} when one is
  * registered, or `undefined` for a purely factory-defined connection.
  */
@@ -46,12 +46,12 @@ export interface DatabaseManagerConfig {
   connections?: Record<string, ConnectionConfig>
 }
 
-/** The default connection name used when none is configured — Laravel's `'default'` equivalent. */
+/** The default connection name used when none is configured. */
 const DEFAULT_CONNECTION_NAME = 'default'
 
 /**
  * Manages a pool of named database {@link Connection}s, creating them lazily on first use and
- * caching them thereafter. The Laravel `Illuminate\Database\DatabaseManager` equivalent.
+ * caching them thereafter.
  */
 export class DatabaseManager {
   private readonly configs = new Map<string, ConnectionConfig>()
@@ -71,7 +71,7 @@ export class DatabaseManager {
   /**
    * Resolve a {@link Connection} by name, creating and caching it on first access. A factory
    * registered via {@link extend} wins over config-based construction. Uses the default name when
-   * `name` is omitted. The Laravel `DB::connection($name)` equivalent.
+   * `name` is omitted.
    *
    * @throws if neither a configuration nor a factory is registered under `name`.
    */
@@ -86,7 +86,7 @@ export class DatabaseManager {
   }
 
   /**
-   * Register a custom {@link ConnectionFactory} under `name` — the Laravel `DB::extend` equivalent.
+   * Register a custom {@link ConnectionFactory} under `name`.
    * Lets an application wire a driver Plinth does not build in (Postgres/MySQL/a fake) by returning a
    * {@link Connection} from arbitrary {@link Driver}s. Drops any cached connection for that name so
    * the next resolve rebuilds it. Returns `this`.
@@ -98,28 +98,27 @@ export class DatabaseManager {
   }
 
   /**
-   * Register a connection configuration under `name`. The Laravel
-   * `DatabaseManager::addConnection` equivalent. Does not eagerly open the connection.
+   * Register a connection configuration under `name`. Does not eagerly open the connection.
    */
   addConnection(name: string, config: ConnectionConfig): this {
     this.configs.set(name, config)
     return this
   }
 
-  /** Set the default connection name. The Laravel `DB::setDefaultConnection` equivalent. */
+  /** Set the default connection name. */
   setDefault(name: string): this {
     this.defaultName = name
     return this
   }
 
-  /** Get the default connection name. The Laravel `DB::getDefaultConnection` equivalent. */
+  /** Get the default connection name. */
   getDefaultName(): string {
     return this.defaultName
   }
 
   /**
    * Close (if open) and drop a connection from the cache so the next resolve rebuilds it. Uses the
-   * default name when omitted. The Laravel `DatabaseManager::purge` equivalent.
+   * default name when omitted.
    */
   async purge(name?: string): Promise<void> {
     const resolved = name ?? this.defaultName
@@ -131,8 +130,7 @@ export class DatabaseManager {
   }
 
   /**
-   * Close every open connection and clear the cache. The Laravel `DatabaseManager` teardown
-   * (looping `disconnect`) equivalent.
+   * Close every open connection and clear the cache.
    */
   async disconnectAll(): Promise<void> {
     const open = [...this.connections.values()]
@@ -202,7 +200,7 @@ export class DatabaseManager {
 }
 
 /**
- * Convenience factory for a {@link DatabaseManager}. The Laravel service-container binding
+ * Convenience factory for a {@link DatabaseManager}. The conventional service-container binding
  * (`$app->singleton('db', ...)`) equivalent for ad-hoc use.
  */
 export function createDatabaseManager(config: DatabaseManagerConfig = {}): DatabaseManager {

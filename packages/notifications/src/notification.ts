@@ -1,5 +1,5 @@
 /**
- * The notification base class — the Laravel `Illuminate\Notifications\Notification` equivalent. A
+ * The notification base class. A
  * concrete notification subclasses {@link Notification} and declares which channels carry it via
  * {@link Notification.via}, then implements one payload builder per channel: {@link Notification.toArray}
  * for array/database-style channels, {@link Notification.toMail} for email, and (optionally)
@@ -17,8 +17,8 @@ import type { MailMessage } from './mail-message'
 import type { Notifiable } from './notifiable'
 
 /**
- * `Notification` — the abstract base every notification extends, the
- * `Illuminate\Notifications\Notification` equivalent. Subclasses declare their channels in
+ * `Notification` — the abstract base every notification extends.
+ * Subclasses declare their channels in
  * {@link Notification.via} and implement the matching `to*` payload builders.
  */
 export abstract class Notification {
@@ -70,7 +70,7 @@ export abstract class Notification {
   /**
    * The notification's database representation — the `Notification::toDatabase` / `toArray`
    * equivalent. Defaults to {@link Notification.toArray} so a single payload serves both, exactly as
-   * Laravel does; override only when the stored shape should differ from the array shape.
+   * most frameworks do; override only when the stored shape should differ from the array shape.
    *
    * @param notifiable The recipient, forwarded to {@link Notification.toArray}.
    */
@@ -81,7 +81,7 @@ export abstract class Notification {
   /**
    * The notification's broadcast representation — the `Notification::toBroadcast` equivalent.
    * Defaults to wrapping {@link Notification.toArray} in a {@link BroadcastMessage}, exactly as
-   * Laravel's `BroadcastChannel` falls back when no `toBroadcast` is written; override when the
+   * the usual `BroadcastChannel` falls back when no `toBroadcast` is written; override when the
    * broadcast payload should differ from the array shape.
    *
    * @param notifiable The recipient, forwarded to {@link Notification.toArray} by the default.

@@ -1,6 +1,5 @@
 /**
- * The broadcast channel — the Laravel `Illuminate\Notifications\Channels\BroadcastChannel` /
- * `BroadcastNotificationCreated` equivalent. A {@link BroadcastChannel} takes a notification's
+ * The broadcast channel — the `BroadcastNotificationCreated` equivalent. A {@link BroadcastChannel} takes a notification's
  * broadcast payload ({@link Notification.toBroadcast}, a {@link BroadcastMessage}) and pushes it
  * through an injected structural {@link Broadcaster} seam — any
  * `{ broadcast(channels, event, payload) }` (a websocket server, an event bus bridge, a test fake)
@@ -8,8 +7,7 @@
  *
  * Channel names resolve from the recipient: `routeNotificationFor('broadcast')` may return one
  * name or a list (the `receivesBroadcastNotificationsOn()` equivalent); when it returns nothing,
- * the conventional private channel `notifiable.{key}` is used — Laravel's
- * `App.Models.User.{id}` convention, condensed.
+ * the usual private channel `notifiable.{key}` is used — the `App.Models.User.{id}` convention, condensed.
  */
 
 import type { NotificationChannel } from './channels'
@@ -37,10 +35,8 @@ export interface Broadcaster {
 }
 
 /**
- * `BroadcastMessage` — the broadcastable payload value object, the Laravel
- * `Illuminate\Notifications\Messages\BroadcastMessage` equivalent. A notification's
- * {@link Notification.toBroadcast} returns one; the default wraps `toArray()`, exactly as Laravel
- * falls back when no `toBroadcast` is written.
+ * `BroadcastMessage` — the broadcastable payload value object. A notification's
+ * {@link Notification.toBroadcast} returns one; the default wraps `toArray()`, exactly as most frameworks fall back when no `toBroadcast` is written.
  */
 export class BroadcastMessage {
   /**
@@ -50,10 +46,10 @@ export class BroadcastMessage {
 }
 
 /**
- * `BroadcastChannel` — delivers notifications over a realtime broadcaster, the
- * `Illuminate\Notifications\Channels\BroadcastChannel` equivalent. Resolves the recipient's
+ * `BroadcastChannel` — delivers notifications over a realtime broadcaster.
+ * Resolves the recipient's
  * broadcast channels, builds the payload via {@link Notification.toBroadcast}, stamps the
- * notification's class name on it as `type` (Laravel's broadcast `type` field), and hands
+ * notification's class name on it as `type`, and hands
  * everything to the injected {@link Broadcaster}.
  */
 export class BroadcastChannel implements NotificationChannel {
@@ -81,7 +77,7 @@ export class BroadcastChannel implements NotificationChannel {
 
 /**
  * Resolve the broadcast channel names for a recipient: `routeNotificationFor('broadcast')` may
- * return a single name or a list of them; anything else falls back to the conventional private
+ * return a single name or a list of them; anything else falls back to the usual private
  * channel `notifiable.{key}`.
  */
 function resolveChannels(notifiable: Notifiable): string[] {

@@ -1,10 +1,9 @@
 {
   "name": "@plinthjs/octane",
   "version": "0.1.0",
-  "description": "Plinth persistent high-throughput app server (the Laravel Octane equivalent).",
+  "description": "Plinth persistent high-throughput app server.",
   "keywords": [
     "plinth",
-    "laravel",
     "framework",
     "typescript",
     "octane"

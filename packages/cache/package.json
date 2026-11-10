@@ -1,10 +1,9 @@
 {
   "name": "@plinthjs/cache",
   "version": "0.1.0",
-  "description": "Plinth cache: store contract, in-memory store, atomic locks, remember (the Illuminate\\Cache equivalent).",
+  "description": "Plinth cache: store contract, in-memory store, atomic locks, remember.",
   "keywords": [
     "plinth",
-    "laravel",
     "framework",
     "typescript",
     "cache"

@@ -175,7 +175,7 @@ describe('rateLimited', () => {
     expect(queue.size()).toBe(1)
     now = 29_999
     await queue.work()
-    expect(job.ran).toBe(0) // the Laravel release-with-delay behaviour
+    expect(job.ran).toBe(0) // the release-with-delay behaviour
   })
 
   it('dontRelease() drops the rate-limited job', async () => {

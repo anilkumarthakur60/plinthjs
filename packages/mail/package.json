@@ -1,10 +1,9 @@
 {
   "name": "@plinthjs/mail",
   "version": "0.1.0",
-  "description": "Plinth mailer: mailables, transports, array/log transport for tests (the Illuminate\\Mail equivalent).",
+  "description": "Plinth mailer: mailables, transports, array/log transport for tests.",
   "keywords": [
     "plinth",
-    "laravel",
     "framework",
     "typescript",
     "mail"

@@ -4,7 +4,6 @@
   "description": "Plinth database layer: connections, a fluent query builder, SQL grammar, and a driver seam (node:sqlite first).",
   "keywords": [
     "plinth",
-    "laravel",
     "framework",
     "typescript",
     "database"

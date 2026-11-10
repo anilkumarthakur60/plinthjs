@@ -1,5 +1,5 @@
 /**
- * The filesystem seam — the Laravel `Illuminate\Contracts\Filesystem\Filesystem` equivalent. A
+ * The filesystem seam. A
  * {@link Disk} is a single named storage location (local directory, in-memory tree, and — later —
  * cloud buckets) exposed as a uniform async API so the layer above (`Storage::disk(...)`) never
  * cares which driver backs it. {@link import('./disk').MemoryDisk} is the fully deterministic
@@ -11,7 +11,7 @@
  */
 import type { Readable } from 'node:stream'
 
-/** File visibility — the Laravel `Illuminate\Contracts\Filesystem\Filesystem::VISIBILITY_*` pair. */
+/** File visibility, public or private. */
 export type Visibility = 'public' | 'private'
 
 /** Options accepted by {@link Disk.put} and the `putFile*` helpers — the `$options` array equivalent. */
@@ -20,7 +20,7 @@ export interface PutOptions {
   visibility?: Visibility
 }
 
-/** Options for {@link Disk.checksum} — the Laravel `checksum($path, $options)` equivalent. */
+/** Options for {@link Disk.checksum}. */
 export interface ChecksumOptions {
   /** A `node:crypto` digest algorithm name (e.g. `'md5'`, `'sha1'`, `'sha256'`). Default `'md5'`. */
   algo?: string
@@ -35,7 +35,7 @@ export interface TemporaryUrlOptions {
 /**
  * The structural shape of an uploaded file a disk can store — matches `@plinthjs/http`'s
  * `UploadedFile` without importing it (every member is optional, so any richer upload object
- * satisfies it). `buffer()`/`get()` expose the raw bytes; `hashName()` supplies Laravel-style
+ * satisfies it). `buffer()`/`get()` expose the raw bytes; `hashName()` supplies framework-style
  * unique naming; `getClientOriginalName()` contributes the extension for generated names.
  */
 export interface UploadedFileLike {
@@ -53,7 +53,7 @@ export interface UploadedFileLike {
 export type PutableFile = string | Buffer | UploadedFileLike
 
 /**
- * The filesystem contract — the `Illuminate\Contracts\Filesystem\Filesystem` equivalent. Every
+ * The filesystem contract —. Every
  * method is async so a driver may be backed by network or disk I/O. Paths are relative to the
  * disk's root; {@link Disk.path} resolves a relative path to its absolute/normalized form.
  */
@@ -131,7 +131,7 @@ export interface Disk {
   size(path: string): Promise<number>
   /**
    * Last-modified time of a file as a Unix timestamp in milliseconds. Rejects when the file is
-   * missing. The `lastModified` equivalent (Laravel returns seconds; this keeps JS-native ms).
+   * missing. The `lastModified` equivalent.
    */
   lastModified(path: string): Promise<number>
   /** Append `data` to a file, creating it (and parents) when absent. The `append` equivalent. */
@@ -162,7 +162,7 @@ export interface Disk {
   path(p: string): string
   /**
    * Return a {@link Disk} rooted at `prefix` within this disk: every path is transparently
-   * resolved beneath `prefix`, and listings yield keys relative to it. The Laravel scoped-disk
+   * resolved beneath `prefix`, and listings yield keys relative to it. The conventional scoped-disk
    * (`scoped` driver / `Storage::build(['prefix' => ...])`) equivalent.
    */
   scope(prefix: string): Disk

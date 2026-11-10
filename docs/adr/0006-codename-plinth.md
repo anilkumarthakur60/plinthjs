@@ -7,7 +7,7 @@
 ## Context
 
 The project needs a working name and an npm scope before any package can be referenced
-internally. An earlier codename, `Forge`, was abandoned because **Laravel Forge is itself one
+internally. An earlier codename, `Forge`, was abandoned because **Forge is itself one
 of the ecosystem products** covered by this roadmap (server provisioning SaaS) — reusing it
 would be confusing.
 
@@ -20,7 +20,7 @@ This is explicitly a **placeholder**. Before publishing anything publicly:
 
 - Verify the `@plinth` npm scope is available (or pick another).
 - Check domain availability.
-- Re-evaluate the name for trademark/clarity against the Laravel ecosystem.
+- Re-evaluate the name for trademark/clarity against the ecosystem.
 
 ## Consequences
 
@@ -31,6 +31,6 @@ This is explicitly a **placeholder**. Before publishing anything publicly:
 
 ## Alternatives considered
 
-- **`Forge`** — rejected (collides with Laravel Forge, an in-scope product).
+- **`Forge`** — rejected.
 - **Decide the final name now.** Premature; clearing npm/domain/trademark is its own task and
   should not block Tier 0 engineering.

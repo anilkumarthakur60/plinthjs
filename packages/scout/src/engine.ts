@@ -1,12 +1,12 @@
 /**
  * The `Engine` contract and its deps-free default, the {@link CollectionEngine}. An engine is the
- * `Laravel\Scout\Engines\Engine` equivalent: it owns the indexed documents and knows how to upsert
+ * the conventional API equivalent: it owns the indexed documents and knows how to upsert
  * ({@link Engine.update}), remove ({@link Engine.delete}), {@link Engine.search}, {@link Engine.paginate},
  * and {@link Engine.flush} them. A {@link Builder} is purely declarative — it collects constraints and
  * hands them to the engine, which does the actual matching.
  *
  * {@link CollectionEngine} keeps everything in memory (a `Map<index, Map<key, document>>`), matching
- * the way Laravel's `CollectionEngine` filters an in-memory collection rather than calling out to a
+ * the way the conventional `CollectionEngine` filters an in-memory collection rather than calling out to a
  * search service. Matching is token-based: a document matches when the concatenation of its field
  * values contains every token of the query (an empty query matches all), then `where`/`whereIn`
  * equality constraints filter, results are ranked by how many query tokens hit (relevance), and ties
@@ -191,7 +191,7 @@ function compareHits(a: EngineHit, b: EngineHit, orders: readonly OrderClause[])
 }
 
 /**
- * `CollectionEngine` — the deps-free, in-memory default engine, the `Laravel\Scout\Engines\CollectionEngine`
+ * `CollectionEngine` — the deps-free, in-memory default engine, the conventional API
  * equivalent. Documents live in a `Map<index, Map<key, document>>`; matching is token-based with
  * `where`/`whereIn` filtering, relevance ranking, and a deterministic stable order.
  */

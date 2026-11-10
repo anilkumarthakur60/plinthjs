@@ -1,5 +1,5 @@
 /**
- * Password reset — the Laravel `Illuminate\Auth\Passwords` layer. A {@link PasswordBroker} drives the
+ * Password reset — the conventional API layer. A {@link PasswordBroker} drives the
  * "forgot password" flow: find the user, throttle re-sends, mint a single-use time-limited token,
  * hand it to a sender callback, and later verify it before letting a callback persist the new
  * password. Tokens live behind a {@link TokenRepository} seam; {@link ArrayTokenRepository} is the
@@ -14,7 +14,7 @@ import { PasswordReset } from './events'
 import type { AuthEvents, Authenticatable, Credentials, UserProvider } from './contracts'
 import type { Hasher } from '@plinthjs/encryption'
 
-/** The outcome of a broker operation — the Laravel `Password::*` status constants. */
+/** The outcome of a broker operation — the `Password::*` status constants. */
 export const PasswordStatus = {
   ResetLinkSent: 'passwords.sent',
   PasswordReset: 'passwords.reset',
@@ -27,7 +27,7 @@ export const PasswordStatus = {
 /** A password-broker status value. */
 export type PasswordStatus = (typeof PasswordStatus)[keyof typeof PasswordStatus]
 
-/** Stores, verifies, and expires password-reset tokens. The Laravel `TokenRepositoryInterface`. */
+/** Stores, verifies, and expires password-reset tokens. */
 export interface TokenRepository {
   /** Mint, store, and return a fresh plaintext token for `user` (only its hash is kept). */
   create(user: Authenticatable): Promise<string>
@@ -50,9 +50,9 @@ interface StoredToken {
 export interface ArrayTokenRepositoryOptions {
   /** Hasher used to store token hashes (never the plaintext). */
   hasher: Hasher
-  /** Token lifetime in minutes (the Laravel `expire`). Default `60`. */
+  /** Token lifetime in minutes. Default `60`. */
   expireMinutes?: number
-  /** Re-send throttle window in seconds (the Laravel `throttle`). Default `60`. */
+  /** Re-send throttle window in seconds. Default `60`. */
   throttleSeconds?: number
   /** Injected clock for deterministic expiry/throttle. Default `() => new Date()`. */
   now?: () => Date

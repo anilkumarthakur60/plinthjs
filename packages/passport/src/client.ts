@@ -1,5 +1,5 @@
 /**
- * OAuth clients — the Laravel Passport `Client` model and repository equivalents.
+ * OAuth clients — the Passport `Client` model and repository equivalents.
  *
  * A {@link Client} is a registered consumer of the authorization server: a first-party SPA, a
  * mobile app, a third-party integration, or a machine. Confidential clients ({@link Client.confidential})

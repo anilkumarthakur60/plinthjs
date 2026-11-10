@@ -1,6 +1,6 @@
 # @plinthjs/bus
 
-Plinth's command bus — the Laravel `Illuminate\Bus` equivalent. Dispatch command objects to
+Plinth's command bus. Dispatch command objects to
 handlers resolved by the command's constructor, optionally passing every command through a
 middleware pipeline first.
 
@@ -15,7 +15,7 @@ class SendWelcomeEmail {
 
 const bus = new Bus()
 
-// Register a handler for a command class (`Bus::map` in Laravel).
+// Register a handler for a command class.
 bus.register(SendWelcomeEmail, async (command) => {
   return `welcomed ${command.userId}`
 })

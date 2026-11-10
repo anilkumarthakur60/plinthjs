@@ -81,7 +81,7 @@ describe('Output — table()', () => {
     out.table(
       ['Name', 'Email'],
       [
-        ['Taylor', 'taylor@laravel.com'],
+        ['Taylor', 'taylor@example.com'],
         ['Bob', 'bob@example.com'],
       ],
     )
@@ -89,7 +89,7 @@ describe('Output — table()', () => {
       '+--------+--------------------+',
       '| Name   | Email              |',
       '+--------+--------------------+',
-      '| Taylor | taylor@laravel.com |',
+      '| Taylor | taylor@example.com |',
       '| Bob    | bob@example.com    |',
       '+--------+--------------------+',
     ])

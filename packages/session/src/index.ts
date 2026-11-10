@@ -1,5 +1,5 @@
 /**
- * @plinthjs/session — the Laravel `Illuminate\Session` equivalent.
+ * @plinthjs/session.
  *
  * A swappable {@link SessionStore} contract (with the in-memory {@link ArraySessionStore}, the
  * JSON-file {@link FileSessionStore}, the seam-backed {@link CacheSessionStore} and
@@ -29,7 +29,7 @@ export const VERSION = '0.1.0'
 
 /**
  * Convenience: a {@link SessionManager} backed by a fresh {@link ArraySessionStore}, sharing one
- * injected clock across both. The quick-start equivalent of Laravel's array session driver.
+ * injected clock across both. The quick-start equivalent of the conventional array session driver.
  */
 export function arraySession(options: ArraySessionStoreOptions & SessionManagerOptions = {}): {
   manager: SessionManager

@@ -1,10 +1,10 @@
 /**
- * The encrypting session decorator — the Laravel `Illuminate\Session\EncryptedStore` equivalent.
+ * The encrypting session decorator.
  * {@link EncryptedSessionStore} wraps any {@link SessionStore} and runs the JSON-serialized
  * attribute bag through a structural {@link SessionEncrypter} seam (the `@plinthjs/encryption`
  * `Encrypter` shape — `encryptString`/`decryptString`) before/after delegating, so the inner store
  * only ever sees ciphertext. A payload that fails to decrypt (tampered, wrong key, corrupt) reads
- * as `null`, starting a fresh session instead of throwing — Laravel's `DecryptException` fallback.
+ * as `null`, starting a fresh session instead of throwing — the conventional `DecryptException` fallback.
  */
 
 import type { SessionStore } from './store'
@@ -25,7 +25,7 @@ export interface SessionEncrypter {
 const PAYLOAD_KEY = 'payload'
 
 /**
- * `EncryptedSessionStore` — the `Illuminate\Session\EncryptedStore` equivalent as a decorator. On
+ * `EncryptedSessionStore` — as a decorator. On
  * write the bag is JSON-serialized, encrypted, and handed to the inner store as the one-key bag
  * `{ payload: <ciphertext> }`; on read the ciphertext is decrypted and parsed back. Any failure
  * along that path — missing payload, decryption throw, corrupt JSON, non-record shape — resolves

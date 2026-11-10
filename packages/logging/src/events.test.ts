@@ -44,7 +44,7 @@ describe('MessageLogged dispatch', () => {
     expect(dispatcher.events[0]!.level).toBe('debug')
   })
 
-  it('fires after the handlers have run (Laravel writeLog ordering)', () => {
+  it('fires after the handlers have run', () => {
     const order: string[] = []
     const handler = new ArrayHandler()
     const originalHandle = handler.handle.bind(handler)

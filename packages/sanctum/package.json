@@ -1,10 +1,9 @@
 {
   "name": "@plinthjs/sanctum",
   "version": "0.1.0",
-  "description": "Plinth API token authentication (the Laravel Sanctum equivalent).",
+  "description": "Plinth API token authentication.",
   "keywords": [
     "plinth",
-    "laravel",
     "framework",
     "typescript",
     "sanctum"

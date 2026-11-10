@@ -1,20 +1,19 @@
 /**
- * Broadcastable events and the broadcaster drivers — the `Illuminate\Contracts\Broadcasting`
+ * Broadcastable events and the broadcaster drivers
  * (`ShouldBroadcast` / `ShouldBroadcastNow` / `Broadcaster`) plus the `LogBroadcaster`,
  * `NullBroadcaster`, and the testing `BroadcastFake` equivalents.
  *
  * An event opts into broadcasting by implementing {@link ShouldBroadcast}: it names the
  * {@link Channel}(s) it goes out on and, optionally, the wire event name ({@link broadcastAs}) and
  * payload ({@link broadcastWith}). {@link eventName} / {@link eventPayload} resolve those with the
- * Laravel defaults (the constructor name, and `{}`). A {@link Broadcaster} takes the resolved
+ * the usual defaults (the constructor name, and `{}`). A {@link Broadcaster} takes the resolved
  * channels, name, and payload and publishes them; the drivers here log, discard, or record.
  */
 
 import type { Channel } from './channel'
 
 /**
- * An event that should be broadcast — the `Illuminate\Contracts\Broadcasting\ShouldBroadcast`
- * equivalent. Implement it to publish an event to one or more {@link Channel}s when it is
+ * An event that should be broadcast.  Implement it to publish an event to one or more {@link Channel}s when it is
  * {@link broadcast}. {@link broadcastAs} / {@link broadcastWith} are optional and fall back to the
  * constructor name and an empty payload via {@link eventName} / {@link eventPayload}.
  */
@@ -28,8 +27,8 @@ export interface ShouldBroadcast {
 }
 
 /**
- * Marker for an event that must broadcast synchronously rather than via the queue — the
- * `Illuminate\Contracts\Broadcasting\ShouldBroadcastNow` equivalent. Expressed as a sub-interface so
+ * Marker for an event that must broadcast synchronously rather than via the queue.
+ * Expressed as a sub-interface so
  * it is structurally a {@link ShouldBroadcast}; {@link isShouldBroadcastNow} narrows to it.
  */
 export interface ShouldBroadcastNow extends ShouldBroadcast {
@@ -40,7 +39,7 @@ export interface ShouldBroadcastNow extends ShouldBroadcast {
 /**
  * Property key marking an event as "broadcast now" — the `ShouldBroadcastNow` interface equivalent,
  * a branded flag because Plinth events are plain objects rather than marker-interface classes. Set it
- * to `true` (most simply via {@link broadcastNow}) so the framework broadcasts the event inline.
+ * to `true` (most simply via {@link broadcastNow}) so Plinth broadcasts the event inline.
  */
 export const SHOULD_BROADCAST_NOW: unique symbol = Symbol('plinth.broadcasting.shouldBroadcastNow')
 
@@ -72,7 +71,7 @@ export function isShouldBroadcast(value: unknown): value is ShouldBroadcast {
 
 /**
  * The wire event name for `event` — its {@link ShouldBroadcast.broadcastAs} when defined, otherwise
- * the constructor name. Mirrors Laravel's `broadcastAs() ?: get_class($event)` default (Plinth uses
+ * the constructor name. Mirrors the usual `broadcastAs() ?: get_class($event)` default (Plinth uses
  * the short constructor name rather than the fully-qualified class name).
  */
 export function eventName(event: ShouldBroadcast): string {
@@ -83,7 +82,7 @@ export function eventName(event: ShouldBroadcast): string {
 
 /**
  * The broadcast payload for `event` — its {@link ShouldBroadcast.broadcastWith} when defined,
- * otherwise an empty object. Mirrors Laravel's `broadcastWith() ?: []` default.
+ * otherwise an empty object. Mirrors the usual `broadcastWith() ?: []` default.
  */
 export function eventPayload(event: ShouldBroadcast): Record<string, unknown> {
   return event.broadcastWith?.() ?? {}
@@ -96,7 +95,7 @@ export function eventChannels(event: ShouldBroadcast): Channel[] {
 }
 
 /**
- * A broadcaster — the `Illuminate\Contracts\Broadcasting\Broadcaster` equivalent (publish side). It
+ * A broadcaster — (publish side). It
  * takes the resolved `channels`, the wire `event` name, and the `payload`, and publishes the event.
  * May be synchronous or asynchronous; callers await the result so they need not care which.
  */
@@ -129,8 +128,8 @@ export type EventOrPredicate = string | BroadcastPredicate
 export type BroadcastSink = (line: string) => void
 
 /**
- * `LogBroadcaster` — writes a formatted line per broadcast through an injected sink, the
- * `Illuminate\Broadcasting\Broadcasters\LogBroadcaster` equivalent. Publishes nothing over the wire;
+ * `LogBroadcaster` — writes a formatted line per broadcast through an injected sink.
+ * Publishes nothing over the wire;
  * it records that a broadcast would have happened. The sink defaults to nothing being written only
  * when one is supplied — pass `console.log` to see lines on stdout.
  */
@@ -152,8 +151,7 @@ export class LogBroadcaster implements Broadcaster {
 }
 
 /**
- * `NullBroadcaster` — discards every broadcast, the `Illuminate\Broadcasting\Broadcasters\
- * NullBroadcaster` equivalent. The no-op driver: events resolve their channels/name/payload as usual
+ * `NullBroadcaster` — discards every broadcast. The no-op driver: events resolve their channels/name/payload as usual
  * but nothing is published. Useful as the default when broadcasting is disabled.
  */
 export class NullBroadcaster implements Broadcaster {

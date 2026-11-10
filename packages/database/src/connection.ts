@@ -1,6 +1,6 @@
 /**
  * `Connection` — wires a {@link Driver} to a {@link Grammar} and hands out {@link QueryBuilder}s.
- * The Laravel `Illuminate\Database\Connection` equivalent: `db.table('users')`, raw
+ *table('users')`, raw
  * select/statement, transactions (with savepoint nesting and deadlock retry), and an optional
  * read/write driver split.
  *
@@ -89,14 +89,14 @@ function isThenable(value: unknown): value is PromiseLike<unknown> {
 export interface ConnectionOptions {
   /**
    * A separate read driver. When supplied, {@link Connection.select} routes to it while writes and
-   * transactions stay on the write driver — the Laravel read/write connection split. Omit it for a
+   * transactions stay on the write driver — the read/write connection split. Omit it for a
    * single-driver connection where reads and writes share one driver (the default, unchanged).
    */
   read?: Driver
   /**
    * When `true`, the first write on this connection makes subsequent reads "sticky" — they run on
    * the write driver for the rest of the connection's life so they observe just-written rows. The
-   * Laravel `'sticky' => true` option. Defaults to `false`.
+   * `'sticky' => true` option. Defaults to `false`.
    */
   sticky?: boolean
 }
@@ -107,7 +107,7 @@ export class Connection implements QueryExecutor, TransactionsAware {
   /** The driver's grammar dialect (e.g. `'sqlite'`, `'mysql'`), so callers can branch on it. */
   readonly dialect: string
 
-  /** The driver writes and transactions run against (the Laravel "write PDO"). */
+  /** The driver writes and transactions run against. */
   private readonly writeDriver: Driver
   /** The driver reads run against; identical to {@link writeDriver} for a single-driver connection. */
   private readonly readDriver: Driver
@@ -233,7 +233,7 @@ export class Connection implements QueryExecutor, TransactionsAware {
   // --- Read/write routing --------------------------------------------------
 
   /**
-   * Force the *next* read (or every read produced by `callback`) onto the write driver, the Laravel
+   * Force the *next* read (or every read produced by `callback`) onto the write driver, the reference framework's
    * `useWritePdo` / `usingWritePdo` equivalent. With no `callback`, the very next {@link select}
    * uses the write driver and the flag then clears. With a `callback`, the override is held for its
    * whole duration — including an async callback's awaited reads — and restored afterwards; the
@@ -316,8 +316,7 @@ export class Connection implements QueryExecutor, TransactionsAware {
 
   /**
    * Open a transaction, or a savepoint when one is already open. The first call emits `begin`; each
-   * nested call emits a `savepoint` named by the new level. The Laravel
-   * `Connection::beginTransaction` equivalent.
+   * nested call emits a `savepoint` named by the new level.
    */
   async beginTransaction(): Promise<void> {
     const sql =
@@ -330,8 +329,7 @@ export class Connection implements QueryExecutor, TransactionsAware {
 
   /**
    * Commit the current transaction, or release the innermost savepoint when nested. The outermost
-   * commit emits `commit`; a nested commit emits `release savepoint`. The Laravel
-   * `Connection::commit` equivalent.
+   * commit emits `commit`; a nested commit emits `release savepoint`.
    *
    * @throws if no transaction is active.
    */
@@ -351,7 +349,7 @@ export class Connection implements QueryExecutor, TransactionsAware {
   /**
    * Queue `callback` to run after the *outermost* commit; discarded when the enclosing
    * transaction (or savepoint level) rolls back. Outside a transaction it runs immediately. The
-   * Laravel `DatabaseTransactionsManager::addCallback` / `afterCommit` behaviour.
+   * `DatabaseTransactionsManager::addCallback` / `afterCommit` behaviour.
    */
   async afterCommit(callback: () => void | Promise<void>): Promise<void> {
     if (this.transactionLevel === 0) {
@@ -371,7 +369,7 @@ export class Connection implements QueryExecutor, TransactionsAware {
   /**
    * Roll the current transaction back, or roll back to the innermost savepoint when nested. The
    * outermost rollback emits `rollback`; a nested rollback emits `rollback to savepoint` (and keeps
-   * the level — the savepoint still exists). The Laravel `Connection::rollBack` equivalent.
+   * the level — the savepoint still exists).
    *
    * @throws if no transaction is active.
    */
@@ -397,8 +395,7 @@ export class Connection implements QueryExecutor, TransactionsAware {
    * Run `callback` inside a transaction, committing on success and rolling back on a thrown error.
    * Nested calls use savepoints, so `transaction` composes with itself. On a deadlock-ish error
    * (see {@link causedByConcurrencyError}) at the *outermost* level the whole callback is retried up
-   * to `attempts` times before the error is rethrown. The Laravel `Connection::transaction`
-   * equivalent.
+   * to `attempts` times before the error is rethrown.
    *
    * @param callback Receives this connection; its return value is the transaction's result.
    * @param attempts How many times to run the callback in total on a deadlock. Defaults to `1`.
@@ -442,7 +439,7 @@ export class Connection implements QueryExecutor, TransactionsAware {
     }
   }
 
-  /** The savepoint identifier for a given nesting level — the Laravel `trans{N}` naming. */
+  /** The savepoint identifier for a given nesting level — the `trans{N}` naming. */
   private savepointName(level: number): string {
     return `trans${String(level)}`
   }

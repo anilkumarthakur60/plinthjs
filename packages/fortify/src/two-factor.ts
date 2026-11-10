@@ -1,5 +1,5 @@
 /**
- * Two-factor authentication — the Laravel Fortify TOTP layer, implemented over `node:crypto` with no
+ * Two-factor authentication — the Fortify TOTP layer, implemented over `node:crypto` with no
  * extra dependencies.
  *
  * {@link TwoFactorAuthenticationProvider} is a standards-compliant RFC 6238 TOTP engine: it mints a
@@ -127,8 +127,7 @@ export class TwoFactorAuthenticationProvider {
 
   /**
    * The `otpauth://totp/...` provisioning URI for `secret`, encoding `issuer`, `account`, and the
-   * algorithm/digits/period — what an authenticator app reads from a QR code (the Laravel
-   * `twoFactorQrCodeUrl` payload).
+   * algorithm/digits/period — what an authenticator app reads from a QR code.
    */
   qrCodeUrl(issuer: string, account: string, secret: string): string {
     const label = `${encodeURIComponent(issuer)}:${encodeURIComponent(account)}`
@@ -190,7 +189,7 @@ const DEFAULT_RECOVERY_BYTES = 5
 
 /**
  * Generate `count` (default 8) single-use recovery codes of the form `XXXXXXXX-XXXXXXXX` — backup
- * credentials for when the authenticator device is unavailable (the Laravel recovery-code format).
+ * credentials for when the authenticator device is unavailable.
  */
 export function generateRecoveryCodes(options?: RecoveryCodeOptions): string[] {
   const count = options?.count ?? DEFAULT_RECOVERY_COUNT
@@ -235,7 +234,7 @@ export interface TwoFactorConfirmation {
 
 /**
  * Drives the enroll → confirm → challenge → disable two-factor lifecycle over a
- * {@link UserRepository}, the Laravel Fortify two-factor controllers' server side. Secrets and
+ * {@link UserRepository}, the Fortify two-factor controllers' server side. Secrets and
  * recovery-code hashes are written onto each {@link FortifyUser}'s `twoFactor` state.
  */
 export class TwoFactorManager {

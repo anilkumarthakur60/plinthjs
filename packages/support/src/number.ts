@@ -1,5 +1,5 @@
 /**
- * `Num` — number formatting helpers, the Laravel `Illuminate\Support\Number` equivalent.
+ * `Num` — number formatting helpers.
  * Named `Num` to avoid shadowing the global `Number`.
  */
 
@@ -144,7 +144,7 @@ export const Num = {
   /**
    * Split the range `[0, to]` into `[start, end]` pairs of width `by`. Each subsequent
    * pair starts at the previous end plus `offset` (default 1); the final pair's end is
-   * clamped to `to`. Mirrors Laravel's `Number::pairs`.
+   * clamped to `to`. Mirrors the conventional `Number::pairs`.
    */
   pairs(to: number, by: number, offset?: number): [number, number][] {
     const result: [number, number][] = []

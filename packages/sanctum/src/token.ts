@@ -1,5 +1,5 @@
 /**
- * `PersonalAccessToken` — the Laravel Sanctum `PersonalAccessToken` model equivalent.
+ * `PersonalAccessToken`.
  *
  * A record of an issued API token. The plaintext token is NEVER stored; only its SHA-256 hash
  * ({@link PersonalAccessToken.tokenHash}) is. A token also carries an ability list that scopes what
@@ -7,7 +7,7 @@
  * `'*'` grants every ability and any other ability requires an exact string match.
  */
 
-/** The wildcard ability that grants every permission, as in Laravel Sanctum. */
+/** The wildcard ability that grants every permission, as in Sanctum. */
 export const WILDCARD_ABILITY = '*'
 
 /**
@@ -81,13 +81,13 @@ export class PersonalAccessToken implements PersonalAccessTokenAttributes {
 
   /**
    * Whether the token is granted `ability`. The wildcard `'*'` ability grants everything; any
-   * other ability must match an entry exactly. The Laravel Sanctum `tokenCan()` equivalent.
+   * other ability must match an entry exactly.
    */
   can(ability: string): boolean {
     return this.abilities.includes(WILDCARD_ABILITY) || this.abilities.includes(ability)
   }
 
-  /** The negation of {@link can}. The Laravel Sanctum `tokenCant()` equivalent. */
+  /** The negation of {@link can}. */
   cant(ability: string): boolean {
     return !this.can(ability)
   }

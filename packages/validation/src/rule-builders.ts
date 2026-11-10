@@ -1,5 +1,5 @@
 /**
- * Fluent rule builders — the `Illuminate\Validation\Rule` facade plus the dedicated
+ * Fluent rule builders — the conventional API plus the dedicated
  * `Rules\Exists`/`Rules\Unique`/`Rules\Enum`/`Rules\Password`/`Rules\Dimensions`/`Rules\File`
  * objects. Builders compose with plain string rules inside the same rules array:
  *
@@ -40,7 +40,7 @@ function toDefinitions(rules: FieldRules): RuleDefinition[] {
 }
 
 /**
- * Conditionally-applied rules — the `Illuminate\Validation\ConditionalRules` equivalent behind
+ * Conditionally-applied rules — behind
  * `Rule.when()` / `Rule.unless()` / `Rule.requiredIf()`. Expands to its rules (or the defaults)
  * at validation time, when the data is known.
  */
@@ -58,7 +58,7 @@ export class ConditionalRules implements RuleConvertible {
 }
 
 /**
- * The shared base of `Rule.exists()` / `Rule.unique()` — the `Illuminate\Validation\Rules`
+ * The shared base of `Rule.exists()` / `Rule.unique()` — the conventional API
  * database rules. Carries the table/column plus fluent `where()` constraints; the validator hands
  * it to the injected `PresenceVerifier`.
  */
@@ -80,13 +80,13 @@ abstract class DatabaseRule {
   }
 }
 
-/** The `Rule.exists()` builder — `Illuminate\Validation\Rules\Exists`. */
+/** The `Rule.exists()` builder. */
 export class ExistsRule extends DatabaseRule implements DatabaseRuleDefinition {
   /** Discriminates the rule for the validator. */
   readonly databaseRule = 'exists' as const
 }
 
-/** The `Rule.unique()` builder — `Illuminate\Validation\Rules\Unique`. */
+/** The `Rule.unique()` builder. */
 export class UniqueRule extends DatabaseRule implements DatabaseRuleDefinition {
   /** Discriminates the rule for the validator. */
   readonly databaseRule = 'unique' as const
@@ -104,7 +104,7 @@ export class UniqueRule extends DatabaseRule implements DatabaseRuleDefinition {
 }
 
 /**
- * The `Rule.enum()` rule object — the `Illuminate\Validation\Rules\Enum` equivalent. Accepts an
+ * The `Rule.enum()` rule object —. Accepts an
  * array of allowed values or a TypeScript enum object (numeric reverse-mappings are filtered out)
  * and validates that the value is one of them. Numeric-string input is coerced like a backed enum.
  */
@@ -138,7 +138,7 @@ function enumValues(source: Record<string, string | number>): readonly unknown[]
 }
 
 /**
- * The `Password` rule builder — the `Illuminate\Validation\Rules\Password` equivalent. Build with
+ * The `Password` rule builder —. Build with
  * `Password.min(8).max(64).letters().mixedCase().numbers().symbols()`; configure an app-wide
  * default via `Password.defaults(() => Password.min(10).numbers())` and reuse it with
  * `Password.default()`.
@@ -168,7 +168,7 @@ export class Password implements RuleObject {
 
   /**
    * Set (or clear) the app-wide default factory — `Password::defaults(fn () => ...)`. Called
-   * without arguments it returns the current default, like Laravel.
+   * without arguments it returns the current default.
    */
   static defaults(factory?: () => Password): Password | undefined {
     if (factory === undefined) return Password.default()
@@ -212,7 +212,7 @@ export class Password implements RuleObject {
     return this
   }
 
-  /** Judge the password, returning every constraint violation (Laravel's per-rule messages). */
+  /** Judge the password, returning every constraint violation. */
   validate(attribute: string, value: unknown): true | string[] {
     if (typeof value !== 'string') {
       return [`The ${attribute} must be a string.`]
@@ -243,7 +243,7 @@ export class Password implements RuleObject {
 }
 
 /**
- * The `Rule.dimensions()` builder — `Illuminate\Validation\Rules\Dimensions`. Expands to a
+ * The `Rule.dimensions()` builder. Expands to a
  * `dimensions:min_width=…` string rule.
  */
 export class DimensionsRule implements RuleConvertible {
@@ -297,7 +297,7 @@ export class DimensionsRule implements RuleConvertible {
 }
 
 /**
- * The `Rule.file()` / `Rule.imageFile()` builder — the `Illuminate\Validation\Rules\File` and
+ * The `Rule.file()` / `Rule.imageFile()` builder — the conventional API and
  * `Rules\ImageFile` equivalent. Expands to `file`/`image` plus any `mimes`/`min`/`max` rules.
  */
 export class FileRule implements RuleConvertible {
@@ -337,7 +337,7 @@ export class FileRule implements RuleConvertible {
 }
 
 /**
- * The `Rule` facade — the `Illuminate\Validation\Rule` equivalent. Static constructors for the
+ * The `Rule` facade —. Static constructors for the
  * fluent rule objects; every product composes with plain string rules in the same rules array.
  */
 export const Rule = {

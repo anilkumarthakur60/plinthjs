@@ -1,6 +1,5 @@
 /**
- * `MigrateFreshCommand` — the `migrate:fresh` equivalent
- * (`Illuminate\Database\Console\Migrations\FreshCommand`). Drops every table, then runs every
+ * `MigrateFreshCommand` — the `migrate:fresh` equivalent. Drops every table, then runs every
  * migration from scratch. The most destructive verb here: gated by
  * {@link MigrationCommand.confirmToProceed}.
  */

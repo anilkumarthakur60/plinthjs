@@ -494,7 +494,7 @@ describe('Translator', () => {
       expect(t.choice('n', 2)).toBe('exactly two')
     })
 
-    it('falls back to the locale plural rule when no interval matches (Laravel choose tail)', () => {
+    it('falls back to the locale plural rule when no interval matches', () => {
       const t = makeTranslator()
       t.addLines('en', { n: '{0} none|[1,9] few' })
       // No interval matches 100; conditions are stripped and en picks plural index 1 -> 'few'.

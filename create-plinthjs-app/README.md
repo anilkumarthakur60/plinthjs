@@ -1,14 +1,14 @@
 # create-plinthjs-app
 
-> Scaffold a new [Plinth](../README.md) application — the `laravel new` equivalent for the
+> Scaffold a new [Plinth](../README.md) application — the `the framework new` equivalent for the
 > JavaScript ecosystem.
 
-Plinth is a faithful, **dependency-free** TypeScript recreation of the Laravel framework. This is
+Plinth is a faithful, **dependency-free** TypeScript recreation of a batteries-included full-stack web framework. This is
 its project scaffolder: one command spins up a ready-to-run app wired to the `@plinthjs/*` packages.
 
 ## Usage
 
-Use the standard npm `create` convention (no global install needed):
+Use the conventional npm `create` convention (no global install needed):
 
 ```bash
 npm  create plinthjs-app@latest blog     # npm
@@ -30,30 +30,30 @@ You're asked to pick a stack (or pass a flag):
 
 | Stack   | Flag    | Includes                                                                      |
 | ------- | ------- | ----------------------------------------------------------------------------- |
-| **web** | `--web` | Routes + controllers + a frontend (your pick of `.plinth` / Vue / React)       |
+| **web** | `--web` | Routes + controllers + a frontend (your pick of `.plinth` / Vue / React)      |
 | **api** | `--api` | Lean JSON controllers + request validation (`@plinthjs/validation`), no views |
 
 ### Web frontend
 
 For the **web** stack you also pick a frontend (or pass a flag):
 
-| Frontend  | Flag      | Includes                                                                              |
-| --------- | --------- | ------------------------------------------------------------------------------------- |
-| **plinth** | `--plinth` | Server-rendered `.plinth` views + **a full auth starter** (the default; see below)     |
-| **vue**   | `--vue`   | A Vite-bundled Vue SPA wired through `@plinthjs/vite` (+ a `/api/message` endpoint)   |
-| **react** | `--react` | A Vite-bundled React SPA wired through `@plinthjs/vite` (+ a `/api/message` endpoint) |
+| Frontend   | Flag       | Includes                                                                              |
+| ---------- | ---------- | ------------------------------------------------------------------------------------- |
+| **plinth** | `--plinth` | Server-rendered `.plinth` views + **a full auth starter** (the default; see below)    |
+| **vue**    | `--vue`    | A Vite-bundled Vue SPA wired through `@plinthjs/vite` (+ a `/api/message` endpoint)   |
+| **react**  | `--react`  | A Vite-bundled React SPA wired through `@plinthjs/vite` (+ a `/api/message` endpoint) |
 
 The Vue/React stacks serve an HTML shell carrying the `@plinthjs/vite` tags and an empty `#app`; the
 SPA boots client-side and calls a small JSON route to prove the round-trip. `@plinthjs/vite` switches
 between the Vite dev server (HMR) and the built manifest automatically. The build is configured by
-**`@plinthjs/vite-plugin`** — Plinth's own `laravel-vite-plugin` equivalent (input entries, the dev
-`hot` file, the build manifest, and full-reload refresh) — so a Plinth app pulls in no Laravel npm
+**`@plinthjs/vite-plugin`** — Plinth's own Vite build plugin (input entries, the dev
+`hot` file, the build manifest, and full-reload refresh) — so a Plinth app pulls in no extra npm
 packages. A frontend flag implies `--web`, so `create-plinthjs-app blog --react` is all you need.
 
 ### The plinth auth starter (default)
 
 The default **plinth** stack is more than a hello-world — it ships a working app, the way
-`laravel new` + Breeze does, but baked in:
+a typical starter kit does, but baked in:
 
 - **A beautiful landing page** — a gradient hero + feature cards (`resources/views/welcome.plinth`),
   with a shared layout (`resources/views/layouts/app.plinth`) whose nav reflects the auth state.
@@ -70,23 +70,23 @@ helper — all type-checked, lint-clean, and ready to extend.
 
 ## Options
 
-| Flag                             | Description                                                           |
-| -------------------------------- | --------------------------------------------------------------------- |
-| `<name>`                         | Project directory/name (positional; prompted if omitted)              |
-| `--stack=<web\|api>`             | Choose the starter stack (or use `--web` / `--api`)                   |
-| `--frontend=<plinth\|vue\|react>` | Web frontend (or use `--plinth` / `--vue` / `--react`)                 |
-| `--no-git`                       | Skip initialising a git repository                                    |
-| `--no-install`                   | Skip installing dependencies                                          |
-| `--dry-run`                      | Print the files that would be created, without writing anything       |
-| `--link`                         | Use `workspace:*` for `@plinthjs/*` deps (for in-monorepo dogfooding) |
-| `-h`, `--help`                   | Show help                                                             |
-| `-v`, `--version`                | Show the version                                                      |
+| Flag                              | Description                                                           |
+| --------------------------------- | --------------------------------------------------------------------- |
+| `<name>`                          | Project directory/name (positional; prompted if omitted)              |
+| `--stack=<web\|api>`              | Choose the starter stack (or use `--web` / `--api`)                   |
+| `--frontend=<plinth\|vue\|react>` | Web frontend (or use `--plinth` / `--vue` / `--react`)                |
+| `--no-git`                        | Skip initialising a git repository                                    |
+| `--no-install`                    | Skip installing dependencies                                          |
+| `--dry-run`                       | Print the files that would be created, without writing anything       |
+| `--link`                          | Use `workspace:*` for `@plinthjs/*` deps (for in-monorepo dogfooding) |
+| `-h`, `--help`                    | Show help                                                             |
+| `-v`, `--version`                 | Show the version                                                      |
 
 The package manager is auto-detected from `npm_config_user_agent` (npm / pnpm / yarn).
 
 ## What it generates
 
-Every app mirrors a fresh **Laravel** skeleton, with the source rooted under `src/`:
+Every app mirrors a conventional full-stack skeleton, with the source rooted under `src/`:
 
 ```
 blog/
@@ -98,22 +98,22 @@ blog/
 │   │   └── Providers/AppServiceProvider.ts
 │   ├── bootstrap/{env.ts, app.ts, providers.ts}   # loads .env, then boots the app
 │   ├── config/                      # app, auth, cache, database, filesystems, hashing,
-│   │                                # logging, mail, queue, services, session (fresh-Laravel set)
+│   │                                # logging, mail, queue, services, session
 │   ├── console.ts                   # console entry (run by ./artisan)
 │   ├── database/
-│   │   ├── migrations/              # the Laravel default trio (see below)
+│   │   ├── migrations/              # the default trio (see below)
 │   │   ├── seeders/DatabaseSeeder.ts
 │   │   └── factories/UserFactory.ts
 │   └── routes/                      # web.ts | api.ts + console.ts (each wires GET /up)
 ├── public/{index.ts, robots.txt}    # HTTP entry (the public/index.php equivalent)
 ├── resources/views/welcome.plinth    # (plinth) — or resources/js + css (vue/react)
-├── storage/{app, framework, logs}/  # each runtime dir carries a Laravel-style .gitignore
+├── storage/{app, framework, logs}/  # each runtime dir carries a framework-style .gitignore
 ├── tests/{Feature, Unit}/
 ├── artisan                          # console launcher — npx tsx artisan <command>
 └── package.json  tsconfig.json  .editorconfig  .env.example  .gitattributes  .gitignore
 ```
 
-Like `laravel new`, every app ships the **three default migrations**:
+Like most scaffolders, every app ships the **three default migrations**:
 
 | Migration                              | Tables                                       |
 | -------------------------------------- | -------------------------------------------- |
@@ -121,8 +121,8 @@ Like `laravel new`, every app ships the **three default migrations**:
 | `0001_01_01_000001_create_cache_table` | `cache`, `cache_locks`                       |
 | `0001_01_01_000002_create_jobs_table`  | `jobs`, `job_batches`, `failed_jobs`         |
 
-…plus a **`GET /up` health route** (Laravel 11+'s `health: '/up'`) on every stack — HTML `OK` for
-the web stacks, `{ "status": "ok" }` JSON for the api stack — and the fresh-Laravel `.env.example`
+…plus a **`GET /up` health route** on every stack — HTML `OK` for
+the web stacks, `{ "status": "ok" }` JSON for the api stack — and the default `.env.example`
 key set (`APP_MAINTENANCE_DRIVER`, `LOG_STACK`, `SESSION_ENCRYPT`/`SESSION_PATH`/`SESSION_DOMAIN`,
 `BROADCAST_CONNECTION`, `FILESYSTEM_DISK`, `QUEUE_CONNECTION`, `CACHE_STORE`, `REDIS_*`, `MAIL_*`).
 `config/app.ts` carries the matching `cipher`, `previousKeys` (from `APP_PREVIOUS_KEYS`), and
@@ -134,7 +134,7 @@ key set (`APP_MAINTENANCE_DRIVER`, `LOG_STACK`, `SESSION_ENCRYPT`/`SESSION_PATH`
   `npm run frontend:dev` alongside `npm run dev`, then `npm run frontend:build` for production.
 - **api**: a JSON `HealthController` with `@plinthjs/validation`; no `resources/`.
 
-It also ships the full **fresh-Laravel config tree** (`config/app.ts`, `auth`, `cache`, `database`,
+It also ships the full **default config tree** (`config/app.ts`, `auth`, `cache`, `database`,
 `filesystems`, `hashing`, `logging`, `mail`, `queue`, `services`, `session`), loaded from `.env` via
 `bootstrap/env.ts` and merged into the container's config.
 
@@ -163,9 +163,8 @@ either engine.
 
 ## Artisan
 
-Every app ships an `artisan` console (the Laravel equivalent — a tiny launcher that runs the
-TypeScript console through `tsx`). `npx tsx artisan list` shows everything; the commands mirror
-Laravel's:
+Every app ships an `artisan` console. `npx tsx artisan list` shows everything; the commands follow
+familiar full-stack framework conventions:
 
 | Command                                  | What it does                                       |
 | ---------------------------------------- | -------------------------------------------------- |

@@ -1,8 +1,8 @@
 /**
- * The {@link ConcurrencyManager} — the `Illuminate\Concurrency\ConcurrencyManager` equivalent,
+ * The {@link ConcurrencyManager} —,
  * shaped like the repo's other managers (e.g. `@plinthjs/cache`'s `CacheManager`). It resolves named
  * {@link ConcurrencyDriver}s from a registry of factories (building each on first use and caching the
- * instance) and tracks a default driver, mirroring Laravel's `Concurrency::driver('process')`.
+ * instance) and tracks a default driver, mirroring the usual `Concurrency::driver('process')`.
  *
  * Two drivers are registered up front: `'async'` (the default {@link AsyncDriver}, cooperative on the
  * event loop) and `'worker'` (the {@link WorkerDriver}, true thread parallelism). Applications add
@@ -29,12 +29,12 @@ export interface ConcurrencyManagerOptions {
   drivers?: Record<string, DriverFactory>
 }
 
-/** The default driver name when none is configured — Laravel's default-driver equivalent. */
+/** The default driver name when none is configured. */
 const DEFAULT_DRIVER = 'async'
 
 /**
  * `ConcurrencyManager` — resolves and caches named {@link ConcurrencyDriver}s and delegates its own
- * `run`/`defer` to the default driver. The `Illuminate\Concurrency\ConcurrencyManager` equivalent.
+ * `run`/`defer` to the default driver. The.
  */
 export class ConcurrencyManager implements ConcurrencyDriver {
   private readonly defaultDriver: string

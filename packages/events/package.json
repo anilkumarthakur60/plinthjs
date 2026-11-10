@@ -1,10 +1,9 @@
 {
   "name": "@plinthjs/events",
   "version": "0.1.0",
-  "description": "Plinth event dispatcher: listeners, wildcards, subscribers (the Illuminate\\Events equivalent).",
+  "description": "Plinth event dispatcher: listeners, wildcards, subscribers.",
   "keywords": [
     "plinth",
-    "laravel",
     "framework",
     "typescript",
     "events"

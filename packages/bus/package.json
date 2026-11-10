@@ -1,10 +1,9 @@
 {
   "name": "@plinthjs/bus",
   "version": "0.1.0",
-  "description": "Plinth command bus: dispatch to handlers through a middleware pipeline (the Illuminate\\Bus equivalent).",
+  "description": "Plinth command bus: dispatch to handlers through a middleware pipeline.",
   "keywords": [
     "plinth",
-    "laravel",
     "framework",
     "typescript",
     "bus"

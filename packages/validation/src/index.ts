@@ -1,5 +1,5 @@
 /**
- * @plinthjs/validation — a rule-based validator with error bags, the `Illuminate\Validation`
+ * @plinthjs/validation — a rule-based validator with error bags, the conventional API
  * equivalent.
  *
  * Build a {@link Validator} with `Validator.make(data, rules, messages?)`, then ask whether it

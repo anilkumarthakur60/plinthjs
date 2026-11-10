@@ -1,11 +1,11 @@
 /**
- * The delivery channels — the Laravel `Illuminate\Notifications\Channels\*` equivalents. A
+ * The delivery channels —. A
  * {@link NotificationChannel} takes a built {@link Notification} plus its {@link Notifiable} and
  * actually delivers it; the {@link NotificationSender} owns a registry of these keyed by the channel
  * names a notification's `via()` returns.
  *
  * Three channels ship here. {@link ArrayChannel} is the test double — it records every send into a
- * public `sent` array instead of delivering, mirroring Laravel's `Notification::fake()`.
+ * public `sent` array instead of delivering, mirroring the usual `Notification::fake()`.
  * {@link DatabaseChannel} persists `notification.toDatabase()` through an injected store, and
  * {@link MailChannel} renders `notification.toMail()` and hands it to an injected transport. Both
  * real channels take their I/O as a dependency so nothing here is bound to a concrete backend.
@@ -16,7 +16,7 @@ import type { Notifiable } from './notifiable'
 import type { Notification } from './notification'
 
 /**
- * `NotificationChannel` — a single delivery channel, the `Illuminate\Notifications\Channels` contract
+ * `NotificationChannel` — a single delivery channel, the usual API
  * (the per-driver `send($notifiable, $notification)` method). Implementations resolve the recipient's
  * route via {@link Notifiable.routeNotificationFor} and deliver the channel's payload.
  */
@@ -42,7 +42,7 @@ export interface RecordedNotification {
 
 /**
  * `ArrayChannel` — an in-memory channel that records instead of delivering, the test-double behind
- * Laravel's `Notification::fake()`. Every {@link ArrayChannel.send} appends a {@link RecordedNotification}
+ * the usual `Notification::fake()`. Every {@link ArrayChannel.send} appends a {@link RecordedNotification}
  * to the public readonly {@link ArrayChannel.sent} array, so tests can assert what would have gone out.
  */
 export class ArrayChannel implements NotificationChannel {
@@ -69,7 +69,7 @@ export class ArrayChannel implements NotificationChannel {
 export interface DatabaseNotificationRecord {
   /** The primary key of the recipient (`notifiable.getKey()`). */
   notifiableKey: string | number
-  /** The notification's class name, mirroring Laravel's stored `type` column. */
+  /** The notification's class name, mirroring the usual stored `type` column. */
   type: string
   /** The serialised payload, from {@link Notification.toDatabase}. */
   data: Record<string, unknown>
@@ -89,7 +89,7 @@ export interface DatabaseNotificationStore {
 }
 
 /**
- * `DatabaseChannel` — persists notifications, the `Illuminate\Notifications\Channels\DatabaseChannel`
+ * `DatabaseChannel` — persists notifications,
  * equivalent. {@link DatabaseChannel.send} builds the row from {@link Notification.toDatabase} (which
  * defaults to `toArray`) and writes it through the injected {@link DatabaseNotificationStore}.
  */
@@ -117,7 +117,7 @@ export class DatabaseChannel implements NotificationChannel {
 
 /**
  * The delivery seam for {@link MailChannel} — the injected mail transport it hands rendered messages
- * to. A thin stand-in for Laravel's `Mailer`; provide any transport with a `send`.
+ * to. A thin stand-in for the usual `Mailer`; provide any transport with a `send`.
  */
 export interface MailTransport {
   /**
@@ -130,7 +130,7 @@ export interface MailTransport {
 }
 
 /**
- * `MailChannel` — sends email notifications, the `Illuminate\Notifications\Channels\MailChannel`
+ * `MailChannel` — sends email notifications,
  * equivalent. {@link MailChannel.send} builds the message via {@link Notification.toMail}, resolves
  * the recipient's `mail` route, and hands both to the injected {@link MailTransport}.
  */

@@ -1,5 +1,5 @@
 /**
- * Console input — the Laravel `Illuminate\Console\OutputStyle` question side / Symfony
+ * Console input — the conventional API question side / Symfony
  * `QuestionHelper` equivalent. An {@link Input} answers prompts by pulling a line from an injectable
  * `source`, so production reads from stdin while tests dequeue scripted answers without touching
  * `process`. {@link ArrayInput} is the in-memory queue used throughout the test suite, and
@@ -20,8 +20,7 @@ export interface InputOptions {
 }
 
 /**
- * `Input` — reads answer lines through an injected `source`. The Laravel command question reader
- * equivalent. The default source is empty (every read is EOF); tests pass {@link ArrayInput} instead
+ * `Input` — reads answer lines through an injected `source`. The default source is empty (every read is EOF); tests pass {@link ArrayInput} instead
  * so no read ever reaches real stdin.
  */
 export class Input {

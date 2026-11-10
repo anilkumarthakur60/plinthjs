@@ -4,7 +4,6 @@
   "description": "Plinth Vite integration: manifest reader, asset URLs, and @vite-equivalent tag generation with dev-server HMR.",
   "keywords": [
     "plinth",
-    "laravel",
     "framework",
     "typescript",
     "vite"

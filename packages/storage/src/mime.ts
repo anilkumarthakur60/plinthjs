@@ -1,11 +1,11 @@
 /**
  * A small extension → MIME-type map covering the common web/document/media types, backing
- * {@link import('./contract').Disk.mimeType}. Laravel detects MIME types via the Flysystem
+ * {@link import('./contract').Disk.mimeType}. most frameworks detect MIME types via the Flysystem
  * MIME-type detector; Plinth stays dependency-free with a curated lookup table keyed on the file
  * extension, falling back to `application/octet-stream` for anything unknown.
  */
 
-/** The fallback MIME type when an extension is unknown — the conventional binary catch-all. */
+/** The fallback MIME type when an extension is unknown — the usual binary catch-all. */
 export const DEFAULT_MIME_TYPE = 'application/octet-stream'
 
 /** Lower-cased file extension (no dot) → MIME type, for the common ~40 types. */

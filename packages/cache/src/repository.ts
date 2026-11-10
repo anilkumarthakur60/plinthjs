@@ -1,5 +1,5 @@
 /**
- * The cache repository — the Laravel `Illuminate\Cache\Repository` equivalent. A {@link Repository}
+ * The cache repository. A {@link Repository}
  * is the user-facing API wrapped around a {@link Store}: it forwards the primitive operations and
  * adds the ergonomic helpers (`remember`, `rememberForever`, `pull`) plus a {@link Repository.lock}
  * factory. The store stays the swappable backend; the repository is what application code holds.
@@ -45,7 +45,7 @@ export interface RepositoryOptions {
   sleep?: (ms: number) => Promise<void>
   /**
    * Optional dispatcher cache events (`CacheHit`, `KeyWritten`, …) are announced through — the
-   * Laravel `Repository::setEventDispatcher` equivalent. When omitted, no event objects are even
+   * `Repository::setEventDispatcher` equivalent. When omitted, no event objects are even
    * constructed, so the seam costs nothing unless it is wired up.
    */
   events?: CacheEventDispatcher
@@ -54,7 +54,7 @@ export interface RepositoryOptions {
 }
 
 /**
- * `Repository` — the `Illuminate\Cache\Repository` equivalent. Wraps a {@link Store} with the
+ * `Repository`. Wraps a {@link Store} with the
  * cache facade's full surface, including the `remember` family that computes-and-caches on a miss.
  */
 export class Repository {
@@ -136,7 +136,7 @@ export class Repository {
   // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters -- T constrains value at the call site; removing it loses type-safe writes
   async add<T>(key: string, value: T, ttlSeconds?: number): Promise<boolean> {
     const written = await this.store.add(key, value, ttlSeconds)
-    // Laravel only announces `add` when it actually wrote; a declined add is silent, not a failure.
+    // the reference framework only announces `add` when it actually wrote; a declined add is silent, not a failure.
     if (written && this.events !== undefined) {
       this.events.dispatch(new KeyWritten(this.storeName, key, value, ttlSeconds))
     }
@@ -236,7 +236,7 @@ export class Repository {
    * by an atomic lock so concurrent stale readers trigger exactly one refresh); past `stale` the
    * entry has expired outright, so the callback runs synchronously like a plain miss.
    *
-   * Storage mirrors Laravel's: the value lives under `key` (a plain {@link Repository.get} reads
+   * Storage: the value lives under `key` (a plain {@link Repository.get} reads
    * it unchanged) and the created-at instant rides in a sibling `flexible:created` key, both with
    * the `stale` TTL — so non-flexible entries are completely unaffected by this format.
    */
@@ -294,7 +294,7 @@ export class Repository {
 
   /**
    * Fetch a string value — the `Cache::string` equivalent. Returns `defaultValue` on a miss and
-   * throws when the resolved value is not a string at runtime, like Laravel's typed getters.
+   * throws when the resolved value is not a string at runtime, like the conventional typed getters.
    *
    * @throws {TypeError} when the resolved value is not a string.
    */
@@ -306,7 +306,7 @@ export class Repository {
 
   /**
    * Fetch an integer value — the `Cache::integer` equivalent. Returns `defaultValue` on a miss,
-   * coerces integer-shaped strings (`'42'`) the way Laravel's `FILTER_VALIDATE_INT` does, and
+   * coerces integer-shaped strings (`'42'`) the way the conventional `FILTER_VALIDATE_INT` does, and
    * throws for anything else.
    *
    * @throws {TypeError} when the resolved value is not an integer (or an integer string).
@@ -322,7 +322,7 @@ export class Repository {
 
   /**
    * Fetch a float value — the `Cache::float` equivalent. Returns `defaultValue` on a miss, coerces
-   * numeric strings (`'3.14'`) the way Laravel's `FILTER_VALIDATE_FLOAT` does, and throws for
+   * numeric strings (`'3.14'`) the way the conventional `FILTER_VALIDATE_FLOAT` does, and throws for
    * anything else.
    *
    * @throws {TypeError} when the resolved value is not a number (or a numeric string).
@@ -338,7 +338,7 @@ export class Repository {
 
   /**
    * Fetch a boolean value — the `Cache::boolean` equivalent. Returns `defaultValue` on a miss and
-   * throws when the resolved value is not a boolean (no truthiness coercion, matching Laravel).
+   * throws when the resolved value is not a boolean.
    *
    * @throws {TypeError} when the resolved value is not a boolean.
    */
@@ -394,7 +394,7 @@ export class Repository {
 
 /**
  * Build the error a typed getter throws when the cached value has the wrong runtime type — the
- * Laravel `InvalidArgumentException` message, as a `TypeError` naming the key and expected type.
+ * `InvalidArgumentException` message, as a `TypeError` naming the key and expected type.
  */
 function typedGetterError(key: string, expected: string, value: unknown): TypeError {
   return new TypeError(

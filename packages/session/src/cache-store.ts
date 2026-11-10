@@ -1,5 +1,5 @@
 /**
- * The cache-backed session handler — the Laravel `Illuminate\Session\CacheBasedSessionHandler`
+ * The cache-backed session handler — the conventional API
  * equivalent. One {@link CacheSessionStore} covers every cache-shaped deployment (redis, database,
  * memcached, …) because it talks to a minimal structural {@link SessionCache} seam instead of
  * importing `@plinthjs/cache`: any object with `get`/`put`/`forget` — including a `@plinthjs/cache`
@@ -10,7 +10,7 @@ import type { SessionStore } from './store'
 
 /**
  * The structural cache seam a {@link CacheSessionStore} persists through — the
- * `Illuminate\Contracts\Cache\Repository` sliver the Laravel handler actually uses. The shapes are
+ * the conventional API sliver the handler actually uses. The shapes are
  * deliberately loose (`unknown` returns, sync or async) so a `@plinthjs/cache` `Repository` is
  * assignable as-is; the store narrows the read value to a string at runtime. The stored value is
  * always the JSON-serialized session bag.
@@ -27,19 +27,19 @@ export interface SessionCache {
 /** Options for a {@link CacheSessionStore} — the lifetime each write is stored for, and a key prefix. */
 export interface CacheSessionStoreOptions {
   /**
-   * Seconds each written session stays alive in the cache — the `minutes * 60` Laravel hands its
-   * cache handler. Defaults to 7200 (Laravel's 120-minute default).
+   * Seconds each written session stays alive in the cache — the `minutes * 60` the usual implementation hands its
+   * cache handler. Defaults to 7200.
    */
   lifetimeSeconds?: number
   /** Prefix prepended to the session id to form the cache key. Defaults to `''`. */
   prefix?: string
 }
 
-/** Laravel's default session lifetime (120 minutes) in seconds. */
+/** the conventional default session lifetime (120 minutes) in seconds. */
 const DEFAULT_LIFETIME_SECONDS = 7200
 
 /**
- * `CacheSessionStore` — the `Illuminate\Session\CacheBasedSessionHandler` equivalent. Serializes
+ * `CacheSessionStore` —. Serializes
  * the attribute bag to JSON (exactly the payload {@link import('./store').FileSessionStore} writes,
  * minus the gc envelope) and stores it through the injected {@link SessionCache} with the
  * configured lifetime, so the cache backend's own TTL handles expiry. Reads of a missing, corrupt,

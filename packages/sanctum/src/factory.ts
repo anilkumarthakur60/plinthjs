@@ -1,5 +1,5 @@
 /**
- * Token issuance and the plaintext/hash scheme — the Laravel Sanctum `HasApiTokens::createToken`
+ * Token issuance and the plaintext/hash scheme — the Sanctum `HasApiTokens::createToken`
  * equivalent.
  *
  * TOKEN FORMAT (Sanctum parity):
@@ -97,8 +97,7 @@ export interface NewAccessToken {
 
 /**
  * Issue a new personal access token, persist its record (hash only) to `store`, and return the
- * record together with the one-time plaintext. The Laravel Sanctum `HasApiTokens::createToken`
- * equivalent.
+ * record together with the one-time plaintext.
  */
 export function createToken(
   store: TokenStore,

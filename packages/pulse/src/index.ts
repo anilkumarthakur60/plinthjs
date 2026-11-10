@@ -1,6 +1,5 @@
 /**
- * @plinthjs/pulse — the performance recorder, recorders, and metric store. The headless Laravel
- * `Laravel\Pulse` equivalent (the recorder/aggregator/store; no UI).
+ * @plinthjs/pulse — the performance recorder, recorders, and metric store.
  *
  * Recorders and application code call a {@link Pulse} recorder to capture high-volume numeric
  * measurements — slow queries, slow requests, exceptions, cache hits/misses, user requests, queue

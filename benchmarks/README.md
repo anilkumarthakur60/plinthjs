@@ -25,12 +25,12 @@ BENCH_DURATION=10 BENCH_CONNECTIONS=200 ...    # knobs
 After the profile-driven hot-path pass (dispatch-indexed router, per-route precomposed
 middleware pipelines, lazy request parsing + bodyless GET fast path + 1 MiB body cap):
 
-| scenario          |   plinth | fastify | express | plinth vs fastify |
-| ----------------- | ------: | ------: | ------: | ---------------: |
-| hello             | 102,688 |  87,083 |  23,221 |             +18% |
-| params(50 routes) |  99,573 |  86,400 |  21,453 |             +15% |
-| middleware(5)     | 102,155 |  85,888 |  21,101 |             +19% |
-| post-echo         |  84,704 |  59,771 |  18,275 |             +42% |
+| scenario          |  plinth | fastify | express | plinth vs fastify |
+| ----------------- | ------: | ------: | ------: | ----------------: |
+| hello             | 102,688 |  87,083 |  23,221 |              +18% |
+| params(50 routes) |  99,573 |  86,400 |  21,453 |              +15% |
+| middleware(5)     | 102,155 |  85,888 |  21,101 |              +19% |
+| post-echo         |  84,704 |  59,771 |  18,275 |              +42% |
 
 Plinth's own same-run baseline before the pass: hello 63.4k, params 40.3k, middleware 34.3k,
 post-echo 30.6k — i.e. +62% to +198% per scenario.

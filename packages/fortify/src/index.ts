@@ -1,5 +1,5 @@
 /**
- * @plinthjs/fortify — headless authentication backend, the Laravel Fortify equivalent.
+ * @plinthjs/fortify — headless authentication backend, the Fortify equivalent.
  *
  * A set of framework-agnostic auth *actions* — {@link CreateNewUser}, {@link AttemptToAuthenticate},
  * {@link LogoutUser}, {@link ResetUserPassword}, {@link UpdateUserPassword},

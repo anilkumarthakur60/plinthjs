@@ -1,5 +1,5 @@
 /**
- * The WebSocket server and Pusher-style channel protocol — the heart of Laravel Reverb, ported to
+ * The WebSocket server and Pusher-style channel protocol — the heart of Reverb, ported to
  * Node's `node:http` + the frame codec in this package. Dependency-free.
  *
  * ## Protocol (Pusher channels, the dialect Reverb implements)
@@ -151,7 +151,7 @@ function authOf(data: unknown): string | undefined {
 }
 
 /**
- * A WebSocket server speaking the Pusher channel protocol — Laravel Reverb in TypeScript. Attach it
+ * A WebSocket server speaking the Pusher channel protocol — Reverb in TypeScript. Attach it
  * to a `node:http` server with {@link attach}, or drive it directly in tests by handing
  * {@link handleConnection} a fake socket.
  */

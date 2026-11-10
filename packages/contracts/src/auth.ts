@@ -1,11 +1,11 @@
 /**
- * Authentication contracts — the Laravel `Illuminate\Contracts\Auth` interfaces.
+ * Authentication contracts — the interfaces.
  * {@link Authenticatable} is a user that can be authenticated; {@link UserProvider} retrieves and
  * validates users from storage; {@link Guard} reads who the current user is; {@link StatefulGuard}
  * also logs them in and out across requests; {@link Rememberable} adds "remember me" persistence.
  */
 
-/** A user that can be authenticated — the `Illuminate\Contracts\Auth\Authenticatable` equivalent. */
+/** A user that can be authenticated. */
 export interface Authenticatable {
   /** The unique identifier (primary key) for the user. */
   getAuthIdentifier(): string | number
@@ -15,11 +15,11 @@ export interface Authenticatable {
   getAuthPassword(): string
 }
 
-/** Login credentials — typically `{ email, password }`. The Laravel credentials array equivalent. */
+/** Login credentials — typically `{ email, password }`. */
 export type Credentials = Record<string, unknown>
 
 /**
- * A user that supports "remember me" persistence — the Laravel remember-token methods on
+ * A user that supports "remember me" persistence — the remember-token methods on
  * `Authenticatable`. Kept separate so a user can opt into it independently.
  */
 export interface Rememberable {
@@ -30,7 +30,7 @@ export interface Rememberable {
 }
 
 /**
- * Retrieves and validates users from storage — the `Illuminate\Contracts\Auth\UserProvider`
+ * Retrieves and validates users from storage — following the conventional design
  * equivalent. The seam between a guard and however users are persisted.
  */
 export interface UserProvider {
@@ -46,7 +46,7 @@ export interface UserProvider {
   validateCredentials(user: Authenticatable, credentials: Credentials): Promise<boolean>
 }
 
-/** A read-only authentication guard — the `Illuminate\Contracts\Auth\Guard` equivalent. */
+/** A read-only authentication guard. */
 export interface Guard {
   /** Whether a user is authenticated. */
   check(): Promise<boolean>
@@ -63,8 +63,7 @@ export interface Guard {
 }
 
 /**
- * A guard that can also log users in and out across requests — the
- * `Illuminate\Contracts\Auth\StatefulGuard` equivalent.
+ * A guard that can also log users in and out across requests.
  */
 export interface StatefulGuard extends Guard {
   /** Validate credentials and, on success, log the user in. */

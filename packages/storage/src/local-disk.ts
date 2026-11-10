@@ -1,6 +1,5 @@
 /**
- * `LocalDisk` — the local-filesystem `Illuminate\Filesystem\FilesystemAdapter` (the `local` driver)
- * equivalent, rooted at a base directory and implemented over `node:fs/promises`. Every public
+ * `LocalDisk` — the local-filesystem driver (the `local` driver), rooted at a base directory and implemented over `node:fs/promises`. Every public
  * path is confined under the root: a relative path is normalized and any `..` that would escape
  * the root is rejected with {@link PathTraversalError}, so a `Disk` consumer can never read or
  * write outside the configured directory.
@@ -40,7 +39,7 @@ import type {
 import type { Stats } from 'node:fs'
 import type { Readable } from 'node:stream'
 
-/** Permission bits a {@link Visibility} maps to for files — the Laravel `local` driver's `0644`/`0600`. */
+/** Permission bits a {@link Visibility} maps to for files — the `local` driver's `0644`/`0600`. */
 const FILE_MODES: Record<Visibility, number> = { public: 0o644, private: 0o600 }
 
 /** Permission bits a {@link Visibility} maps to for directories — `0755`/`0700`. */
@@ -55,8 +54,7 @@ export interface LocalDiskOptions {
 }
 
 /**
- * A {@link Disk} backed by a real directory on the local filesystem. The Laravel `local` driver
- * equivalent: all paths resolve under {@link LocalDiskOptions.root}, traversal outside it is
+ * A {@link Disk} backed by a real directory on the local filesystem.root}, traversal outside it is
  * rejected, and parent directories are created on write.
  */
 export class LocalDisk implements Disk {

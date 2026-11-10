@@ -1,6 +1,6 @@
 /**
  * Shared validation contracts — the rule-definition shapes plus the injectable seams
- * (`Illuminate\Validation\PresenceVerifierInterface`, the hasher behind `current_password`).
+ * (the hasher behind `current_password`).
  * Kept in their own module so the {@link Validator}, the rule registry, and the fluent
  * `Rule`/`Password` builders can all reference them without import cycles.
  */
@@ -16,7 +16,7 @@ export type ClosureRule = (value: unknown, data: unknown) => string | true | Pro
 export type RuleObjectResult = true | string | string[]
 
 /**
- * A custom rule object — the `Illuminate\Contracts\Validation\ValidationRule` equivalent (the
+ * A custom rule object — (the
  * `Password` and `Rule.enum()` builders implement it). `validate` returns `true` to pass or the
  * failure message(s), optionally async.
  */
@@ -34,7 +34,7 @@ export interface RuleObject {
 /**
  * A composable builder that expands into ordinary rules at validation time — how
  * `Rule.when()`/`Rule.requiredIf()`/`Rule.dimensions()` mix into a rules array alongside pipe
- * strings (Laravel's `Stringable`/`ConditionalRules` behaviour).
+ * strings.
  */
 export interface RuleConvertible {
   /** Expand into concrete rule definitions, given the data under validation. */
@@ -43,7 +43,7 @@ export interface RuleConvertible {
 
 /**
  * The data behind a database rule — what `Rule.exists()`/`Rule.unique()` build and the validator
- * hands to the {@link PresenceVerifier}. Mirrors `Illuminate\Validation\Rules\Exists`/`Unique`.
+ * hands to the {@link PresenceVerifier}. Mirrors the conventional API/`Unique`.
  */
 export interface DatabaseRuleDefinition {
   /** Discriminates the rule kind. */
@@ -81,13 +81,13 @@ export type RulesMap = Record<string, FieldRules>
 
 /**
  * Custom message overrides. Keyed by either `'field.rule'` (most specific) or bare `'rule'`
- * (applies to every field). Mirrors Laravel's `$messages` array.
+ * (applies to every field). Follows the usual `$messages` array.
  */
 export type MessagesMap = Record<string, string>
 
 /**
  * The database seam behind `exists`/`unique` — the
- * `Illuminate\Validation\PresenceVerifierInterface` equivalent. Implementations count matching
+ *. Implementations count matching
  * rows; the validator never touches a database driver directly.
  */
 export interface PresenceVerifier {
@@ -106,7 +106,7 @@ export interface PresenceVerifier {
 }
 
 /**
- * The hashing seam behind `current_password` — the `Illuminate\Contracts\Hashing\Hasher::check`
+ * The hashing seam behind `current_password` — the conventional API
  * slice the rule needs. Inject via `Validator.setHasher()` together with a user resolver.
  */
 export interface HasherSeam {

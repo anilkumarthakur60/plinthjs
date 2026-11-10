@@ -1,6 +1,6 @@
 # @plinthjs/octane
 
-A persistent, high-throughput application server for Plinth, the Laravel Octane equivalent. A
+A persistent, high-throughput application server for Plinth, the Octane equivalent. A
 conventional runtime boots the framework on every request; Octane boots the `Application` once and
 reuses the warm instance across many requests. After every request (success or failure) the worker
 flushes scoped container instances, so per-request state never leaks into the next request.

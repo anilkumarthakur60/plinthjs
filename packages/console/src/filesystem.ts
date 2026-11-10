@@ -1,5 +1,5 @@
 /**
- * The generator filesystem seam — the slice of `Illuminate\Filesystem\Filesystem` that
+ * The generator filesystem seam — the slice of the conventional API that
  * {@link GeneratorCommand} needs. Generators check whether a target {@link Filesystem.exists} and
  * {@link Filesystem.write} the rendered stub. {@link NodeFilesystem} is the default, backed by
  * `node:fs`; {@link InMemoryFilesystem} captures writes in a `Map` so generation is testable without
@@ -11,7 +11,7 @@ import path from 'node:path'
 
 /**
  * The filesystem operations a {@link GeneratorCommand} performs. Kept deliberately tiny so it is
- * trivial to fake in tests — the Laravel `Filesystem` contract narrowed to generation.
+ * trivial to fake in tests — the `Filesystem` contract narrowed to generation.
  */
 export interface Filesystem {
   /** Whether a file already exists at `path`. The `File::exists()` equivalent. */
@@ -22,7 +22,7 @@ export interface Filesystem {
 
 /**
  * `NodeFilesystem` — the default {@link Filesystem}, backed by `node:fs`. Writes create any missing
- * parent directories first, mirroring Laravel's `makeDirectory` step before `File::put`.
+ * parent directories first, following the usual `makeDirectory` step before `File::put`.
  */
 export class NodeFilesystem implements Filesystem {
   /** Whether a file exists at `path` on the real filesystem. */

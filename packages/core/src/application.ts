@@ -1,7 +1,6 @@
 /**
  * `Application` — the kernel. A {@link Container} that also owns configuration and the service
- * provider lifecycle (register-all, then boot-all). The Laravel `Illuminate\Foundation\Application`
- * equivalent, minus the HTTP layer (which lives in `@plinthjs/http`, built over `node:http`).
+ * provider lifecycle (register-all, then boot-all).
  */
 import path from 'node:path'
 
@@ -36,7 +35,7 @@ export interface ApplicationOptions {
 
 /**
  * The Plinth framework version this build ships with — matching the package version, the constant
- * behind {@link Application.version} (the Laravel `Application::VERSION` equivalent).
+ * behind {@link Application.version}.
  */
 export const VERSION = '0.1.0'
 
@@ -81,7 +80,7 @@ export class Application extends Container {
     this.instance(Config, this.config)
   }
 
-  /** The Plinth framework version string — the Laravel `App::version()` equivalent. */
+  /** The Plinth framework version string. */
   version(): string {
     return VERSION
   }
@@ -130,7 +129,7 @@ export class Application extends Container {
   }
 
   /**
-   * Register a deferred provider now (the Laravel `registerDeferredProvider`): runs its
+   * Register a deferred provider now: runs its
    * `register()`, records it, drops all of its provided abstracts from the deferred map, and
    * `boot()`s it when the application has already booted. Idempotent per provider instance.
    */
@@ -159,7 +158,7 @@ export class Application extends Container {
 
   /**
    * Register a callback to run just before the application boots. If the app has already booted,
-   * the callback will only run on a subsequent (re)boot (the Laravel `booting()` semantics).
+   * the callback will only run on a subsequent (re)boot.
    */
   booting(callback: BootCallback): this {
     this.bootingCallbacks.push(callback)
@@ -168,7 +167,7 @@ export class Application extends Container {
 
   /**
    * Register a callback to run just after the application boots — fired immediately if the app
-   * has already booted (the Laravel `booted()` semantics).
+   * has already booted.
    */
   booted(callback: BootCallback): this {
     this.bootedCallbacks.push(callback)
@@ -189,7 +188,7 @@ export class Application extends Container {
    * yet bound but is provided by a known deferred provider triggers that provider's lazy
    * registration before resolution proceeds exactly as before.
    *
-   * Deviation from Laravel: the container's `make` is synchronous, so a deferred provider's
+   * Deviation: the container's `make` is synchronous, so a deferred provider's
    * `register()` (and its `boot()`, when the app has already booted) is invoked synchronously here
    * — any promise it returns is not awaited on this path. Deferred providers resolved lazily via
    * `make` must therefore establish their bindings synchronously (the common case). Use
@@ -259,8 +258,7 @@ export class Application extends Container {
 
   /**
    * The recorded publishable `from → to` entries, optionally narrowed to a `provider` and/or a
-   * `group`. With no arguments, returns every entry across all providers (the Laravel
-   * `ServiceProvider::pathsToPublish` shape).
+   * `group`. With no arguments, returns every entry across all providers.
    */
   publishablePaths(provider?: ServiceProviderClass, group?: string): PublishableEntry[] {
     const out: PublishableEntry[] = []
@@ -278,7 +276,7 @@ export class Application extends Container {
     return out
   }
 
-  /** The names of every registered publish group (the Laravel `publishableGroups`). */
+  /** The names of every registered publish group. */
   publishableGroups(): string[] {
     return [...this.publishGroups.keys()]
   }
@@ -297,7 +295,7 @@ export class Application extends Container {
   // --- Termination ---------------------------------------------------------
 
   /**
-   * Register a callback to run when the application {@link terminate}s — the Laravel terminable
+   * Register a callback to run when the application {@link terminate}s — the terminable
    * lifecycle, used to flush buffers, close connections, etc. after a response is sent.
    */
   terminating(callback: TerminatingCallback): this {
@@ -337,8 +335,7 @@ export class Application extends Container {
   // --- Maintenance mode ----------------------------------------------------
 
   /**
-   * Put the application into maintenance mode (process-local, in-memory — there is no shared
-   * `down` file as in Laravel; this seam is per-process and resets on restart).
+   * Put the application into maintenance mode.
    */
   down(payload?: MaintenancePayload): this {
     this.maintenance = payload ?? {}
@@ -365,8 +362,7 @@ export class Application extends Container {
 
   /**
    * Join `segments` onto the application root. The root is the `basePath` option when set, else
-   * `process.cwd()`. Pure/derivable — no filesystem access. (Laravel exposes this as `basePath()`;
-   * here `basePath` is a readonly property, so the joiner lives under `path()`.)
+   * `process.cwd()`. Pure/derivable — no filesystem access.
    */
   path(...segments: string[]): string {
     return path.join(this.resolveBasePath(), ...segments)
@@ -412,7 +408,7 @@ export class Application extends Container {
   /**
    * With no arguments, return the current environment name (`config('app.env')`, falling back to
    * the `APP_ENV` variable, then `'production'`). With one or more names, return whether the
-   * current environment matches any of them — the Laravel `App::environment()` dual signature.
+   * current environment matches any of them — the `App::environment()` dual signature.
    */
   environment(): string
   environment(...names: string[]): boolean
@@ -440,7 +436,7 @@ export class Application extends Container {
 
   private fireAppCallbacks(callbacks: readonly BootCallback[]): void {
     // Iterate by a fixed length so a callback registering further callbacks does not affect this
-    // pass (mirrors PHP's copy-on-write `foreach` semantics in the Laravel original).
+    // pass.
     const count = callbacks.length
     for (let i = 0; i < count; i++) {
       callbacks[i]!(this)

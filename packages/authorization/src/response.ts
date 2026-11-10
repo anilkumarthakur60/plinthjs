@@ -1,5 +1,5 @@
 /**
- * Authorization responses — the Laravel `Illuminate\Auth\Access\Response` equivalent. A
+ * Authorization responses. A
  * {@link Response} is the rich result of an authorization check: it carries an allowed/denied
  * verdict plus an optional human-readable message, an optional error code, and (for denials) an
  * optional HTTP status. Gate check callbacks may return a bare boolean (which the {@link Gate}
@@ -11,7 +11,7 @@
 import { AuthorizationError } from './authorization-error'
 
 /**
- * `Response` — the `Illuminate\Auth\Access\Response` equivalent. Immutable result of an
+ * `Response`. Immutable result of an
  * authorization decision: it is either allowed or denied, optionally with a message, an error
  * code, and (when denied) an HTTP status override. Construct one through the
  * {@link Response.allow}/{@link Response.deny}/{@link Response.denyWithStatus} factories rather

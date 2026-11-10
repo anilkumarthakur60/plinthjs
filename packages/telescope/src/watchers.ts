@@ -1,7 +1,7 @@
 /**
- * Watchers and entry builders — the Laravel Telescope `Watchers\*Watcher` equivalents, headless.
+ * Watchers and entry builders — the Telescope `Watchers\*Watcher` equivalents, headless.
  *
- * In Laravel, a watcher subscribes to a framework event (a request handled, a query run, an
+ * Typically, a watcher subscribes to a framework event (a request handled, a query run, an
  * exception reported) and translates it into a Telescope entry. Plinth is a library, so wiring a
  * watcher to a live framework signal is the **application's** job — here we provide the two halves a
  * watcher is built from:
@@ -21,8 +21,7 @@ import type { EntryType } from './entry'
 
 /**
  * The `content` + `tags` half of an {@link Entry} — everything an entry builder can determine from
- * its domain input, before the recorder stamps the `id`, `batchId`, and `createdAt`. The Laravel
- * Telescope `IncomingEntry` payload (sans batch/timestamp) equivalent.
+ * its domain input, before the recorder stamps the `id`, `batchId`, and `createdAt`.
  */
 export interface EntryDraft {
   /** The kind of observation this draft describes. */
@@ -34,7 +33,7 @@ export interface EntryDraft {
 }
 
 /**
- * An application-supplied watcher — the Laravel Telescope `Watchers\Watcher` equivalent. A watcher
+ * An application-supplied watcher. A watcher
  * observes some framework signal and records entries in response; {@link register} is its one-time
  * wiring hook, handed whatever the application uses to subscribe (an event dispatcher, the recorder,
  * a router, …). Plinth ships no concrete watchers because the signals to subscribe to live in the
@@ -52,8 +51,7 @@ export interface Watcher<TContext = unknown> {
 
 /**
  * Register a `watcher` against a wiring `context`, invoking its {@link Watcher.register} hook and
- * returning the watcher for chaining. The Laravel Telescope `Telescope::$watchers` registration
- * equivalent — a thin, explicit seam so applications opt watchers in one by one.
+ * returning the watcher for chaining.
  */
 export function registerWatcher<TContext>(
   watcher: Watcher<TContext>,
@@ -82,7 +80,7 @@ export interface RequestInput {
 }
 
 /**
- * Build a `request` entry draft from a handled HTTP request — the Laravel Telescope
+ * Build a `request` entry draft from a handled HTTP request — the Telescope
  * `RequestWatcher` equivalent. Tags the entry with its method and status (when known) so requests
  * can be filtered by either.
  */
@@ -104,12 +102,12 @@ export function requestEntry(request: RequestInput): EntryDraft {
 }
 
 /**
- * Build a `query` entry draft from an executed database query — the Laravel Telescope `QueryWatcher`
+ * Build a `query` entry draft from an executed database query — the Telescope `QueryWatcher`
  * equivalent. The elapsed `timeMs` is recorded for slow-query analysis; when it exceeds `slowMs`
  * (default 100ms) the entry is tagged `slow` so slow queries can be filtered out.
  *
  * @param slowMs Threshold, in milliseconds, at or above which the query is tagged `slow`. Defaults
- *              to `100` (Laravel Telescope's default slow-query threshold).
+ *              to `100`.
  */
 export function queryEntry(
   sql: string,
@@ -126,7 +124,7 @@ export function queryEntry(
 }
 
 /**
- * Build an `exception` entry draft from a thrown error — the Laravel Telescope `ExceptionWatcher`
+ * Build an `exception` entry draft from a thrown error — the Telescope `ExceptionWatcher`
  * equivalent. Captures the error class, message, and stack, and tags the entry with the class name
  * so failures of one kind can be grouped.
  */
@@ -144,7 +142,7 @@ export function exceptionEntry(error: Error): EntryDraft {
 }
 
 /**
- * Build an `event` entry draft from a dispatched event — the Laravel Telescope `EventWatcher`
+ * Build an `event` entry draft from a dispatched event — the Telescope `EventWatcher`
  * equivalent. Records the event name and its payload, tagging the entry with the name so all
  * dispatches of one event can be filtered.
  */
@@ -157,7 +155,7 @@ export function eventEntry(name: string, payload?: unknown): EntryDraft {
 }
 
 /**
- * Build a `cache` entry draft from a cache operation — the Laravel Telescope `CacheWatcher`
+ * Build a `cache` entry draft from a cache operation — the Telescope `CacheWatcher`
  * equivalent. `action` is the operation (`hit`, `miss`, `set`, `forget`, …); the entry is tagged
  * with both the action and the affected key.
  */
@@ -182,7 +180,7 @@ export interface JobInput {
 }
 
 /**
- * Build a `job` entry draft from a queued job — the Laravel Telescope `JobWatcher` equivalent. Tags
+ * Build a `job` entry draft from a queued job. Tags
  * the entry with the job name, and with its status and queue when those are known.
  */
 export function jobEntry(job: JobInput): EntryDraft {
@@ -212,7 +210,7 @@ export interface MailInput {
 }
 
 /**
- * Build a `mail` entry draft from a sent message — the Laravel Telescope `MailWatcher` equivalent.
+ * Build a `mail` entry draft from a sent message.
  * Tags the entry with each recipient address so mail to a given address can be filtered.
  */
 export function mailEntry(mail: MailInput): EntryDraft {
@@ -229,7 +227,7 @@ export function mailEntry(mail: MailInput): EntryDraft {
 }
 
 /**
- * Build a `log` entry draft from a written log record — the Laravel Telescope `LogWatcher`
+ * Build a `log` entry draft from a written log record — the Telescope `LogWatcher`
  * equivalent. `level` is the PSR-3 severity (`debug`…`emergency`); the entry is tagged with the
  * level so records of one severity can be filtered.
  */

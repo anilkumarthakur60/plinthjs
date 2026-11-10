@@ -1,5 +1,5 @@
 /**
- * Named job middleware — the `Illuminate\Queue\Middleware` equivalents, expressed as factory
+ * Named job middleware —, expressed as factory
  * functions producing this package's {@link JobMiddleware} shape: {@link withoutOverlapping}
  * (`WithoutOverlapping`), {@link rateLimited} (`RateLimited`), {@link throttlesExceptions}
  * (`ThrottlesExceptions`), {@link skip} (`Skip`) and {@link skipIfBatchCancelled}
@@ -40,7 +40,7 @@ export interface WithoutOverlappingOptions {
   expireAfter?: number
 }
 
-/** The middleware {@link withoutOverlapping} returns, with Laravel's fluent modifiers. */
+/** The middleware {@link withoutOverlapping} returns, with the usual fluent modifiers. */
 export interface WithoutOverlappingMiddleware {
   /** The {@link JobMiddleware} call surface. */
   (job: Job, next: () => Promise<void>): Promise<void>
@@ -53,8 +53,8 @@ export interface WithoutOverlappingMiddleware {
 }
 
 /**
- * Prevent overlapping executions of the same job — the
- * `Illuminate\Queue\Middleware\WithoutOverlapping` equivalent. The lock key combines the job's class
+ * Prevent overlapping executions of the same job.
+ * The lock key combines the job's class
  * name with the optional `key`, so two `SendInvoice` jobs for the same order share a lock while
  * different orders do not. When the lock is held elsewhere the job is released back onto the queue
  * after `releaseAfter` seconds (or dropped entirely after `dontRelease()`); when acquired, the lock
@@ -110,8 +110,8 @@ export function withoutOverlapping(
 
 /**
  * The rate-limiter seam {@link rateLimited} and {@link throttlesExceptions} consult — the
- * `Illuminate\Cache\RateLimiter` surface this package needs, satisfiable by `@plinthjs/rate-limiter`
- * by shape. `hit` may return anything (Laravel returns the new count); it is awaited so async
+ * the rate-limiter surface this package needs, satisfiable by `@plinthjs/rate-limiter`
+ * by shape. `hit` may return anything; it is awaited so async
  * limiters work too.
  */
 export interface RateLimiterLike {
@@ -190,7 +190,7 @@ export interface RateLimitedOptions {
   now?: Clock
 }
 
-/** The middleware {@link rateLimited} returns, with Laravel's fluent modifier. */
+/** The middleware {@link rateLimited} returns, with the usual fluent modifier. */
 export interface RateLimitedMiddleware {
   /** The {@link JobMiddleware} call surface. */
   (job: Job, next: () => Promise<void>): Promise<void>
@@ -199,11 +199,11 @@ export interface RateLimitedMiddleware {
 }
 
 /**
- * Rate limit how often the job runs — the `Illuminate\Queue\Middleware\RateLimited` equivalent.
+ * Rate limit how often the job runs —.
  * Pass a limiter *name* to use a shared in-memory limiter under that name (the `RateLimited('backups')`
  * style), or inject any {@link RateLimiterLike} seam (`@plinthjs/rate-limiter` fits by shape). While
  * `tooManyAttempts` reports the window is full, the job is released back onto the queue for
- * `availableIn(key)` seconds — Laravel's release-with-delay behaviour — or dropped after
+ * `availableIn(key)` seconds — the usual release-with-delay behaviour — or dropped after
  * `dontRelease()`. Otherwise the window is `hit` and the job runs.
  */
 export function rateLimited(
@@ -258,7 +258,7 @@ export interface ThrottlesExceptionsOptions {
   now?: Clock
 }
 
-/** The middleware {@link throttlesExceptions} returns, with Laravel's fluent modifiers. */
+/** The middleware {@link throttlesExceptions} returns, with the usual fluent modifiers. */
 export interface ThrottlesExceptionsMiddleware {
   /** The {@link JobMiddleware} call surface. */
   (job: Job, next: () => Promise<void>): Promise<void>
@@ -273,11 +273,10 @@ export interface ThrottlesExceptionsMiddleware {
 }
 
 /**
- * Circuit-break a job that keeps throwing — the `Illuminate\Queue\Middleware\ThrottlesExceptions`
- * equivalent. Each counted exception `hit`s the shared window; once `maxAttempts` exceptions land
+ * Circuit-break a job that keeps throwing.  Each counted exception `hit`s the shared window; once `maxAttempts` exceptions land
  * within `decaySeconds`, further jobs are released for the remainder of the window without running.
  * A counted exception does not fail the job: it is released to retry after `backoff()` seconds
- * (`0` by default) without consuming an attempt, mirroring Laravel. Use `when()` to throttle only
+ * (`0` by default) without consuming an attempt. Use `when()` to throttle only
  * matching exceptions (others propagate and fail the job normally) and `report()` to observe them.
  */
 export function throttlesExceptions(
@@ -331,8 +330,8 @@ export function throttlesExceptions(
 }
 
 /**
- * Delete the job without executing it when the condition holds — the
- * `Illuminate\Queue\Middleware\Skip::when()` equivalent. Accepts a boolean or a (possibly async)
+ * Delete the job without executing it when the condition holds.
+ * Accepts a boolean or a (possibly async)
  * callback receiving the job. A skipped job completes successfully (it is "deleted", never run);
  * when the condition is false the pipeline continues normally.
  */
@@ -347,8 +346,8 @@ export function skip(
 }
 
 /**
- * Delete the job without executing it when its batch has been cancelled — the
- * `Illuminate\Queue\Middleware\SkipIfBatchCancelled` equivalent. Consults {@link Job.batch}; a job
+ * Delete the job without executing it when its batch has been cancelled.
+ * Consults {@link Job.batch}; a job
  * outside any batch always runs.
  */
 export function skipIfBatchCancelled(): JobMiddleware {

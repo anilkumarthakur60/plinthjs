@@ -7,8 +7,7 @@
 
 ## Context
 
-What forces are at play? What problem are we solving, and what constraints (language,
-ecosystem, fidelity to Laravel) bound the solution space?
+What forces are at play? What problem are we solving, and what constraints bound the solution space?
 
 ## Decision
 

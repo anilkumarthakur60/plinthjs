@@ -1,9 +1,8 @@
 /**
- * Translation loaders — the Laravel `Illuminate\Translation\LoaderInterface` / `FileLoader`
- * equivalent. A {@link Loader} is the seam the {@link Translator} consults on a cache-miss: given a
+ * Translation loaders, a `FileLoader` equivalent. A {@link Loader} is the seam the {@link Translator} consults on a cache-miss: given a
  * `locale`, a `group`, and an optional `namespace`, it returns the message bag for that slice (or
  * `undefined` when nothing is on disk). The {@link FileLoader} reads those slices from disk via
- * `node:fs`, mirroring Laravel's three file conventions:
+ * `node:fs`, mirroring the usual three file conventions:
  *
  * - **Grouped files** — `<dir>/<locale>/<group>.json` resolve under the default app namespace
  *   (`'*'`), so `auth.failed` reads `<dir>/en/auth.json` and walks to `failed`.
@@ -23,7 +22,7 @@ import { isPlainObject } from '@plinthjs/support'
 
 import type { MessageBag } from './translator'
 
-/** The reserved namespace and group Laravel uses for flat JSON (string-key) translation files. */
+/** The reserved namespace and group most frameworks use for flat JSON (string-key) translation files. */
 export const JSON_GROUP = '*'
 
 /**
@@ -52,7 +51,7 @@ export interface FileLoaderOptions {
 }
 
 /**
- * A {@link Loader} backed by the filesystem — the Laravel `FileLoader` equivalent. Reads grouped
+ * A {@link Loader} backed by the filesystem. Reads grouped
  * files from a base directory, namespaced files from per-namespace paths, and flat JSON files from
  * one or more JSON paths, all via synchronous `node:fs`.
  */

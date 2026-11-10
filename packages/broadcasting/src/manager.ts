@@ -1,6 +1,6 @@
 /**
  * The channel-authorization registry, the driver-resolving manager, and the `broadcast()`
- * orchestration — the `Illuminate\Broadcasting\BroadcastManager` plus its channel routes equivalent.
+ * orchestration — plus its channel routes.
  *
  * {@link ChannelRegistry} holds the `Broadcast::channel($pattern, $callback)` routes: a pattern with
  * `{param}` placeholders and an authorization callback. {@link ChannelRegistry.authorize} matches a
@@ -57,7 +57,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 /**
  * Compile a channel pattern with `{param}` placeholders into a matcher plus the ordered placeholder
  * names — e.g. `orders.{orderId}` matches `orders.42`, capturing `{ orderId: '42' }`. Each `{param}`
- * captures one segment (no dots); other characters match literally. Mirrors Laravel's channel-route
+ * captures one segment (no dots); other characters match literally. Mirrors the usual channel-route
  * placeholder matching.
  */
 function compilePattern(pattern: string): { parameterNames: string[]; regex: RegExp } {
@@ -144,8 +144,8 @@ export interface BroadcastManagerOptions {
 }
 
 /**
- * `BroadcastManager` — resolves and caches named broadcaster drivers, the
- * `Illuminate\Broadcasting\BroadcastManager` equivalent. Application code asks for `driver(name)`;
+ * `BroadcastManager` — resolves and caches named broadcaster drivers.
+ * Application code asks for `driver(name)`;
  * the manager builds the {@link Broadcaster} from the registered factory once and reuses it. The
  * built-in `null` and `array` drivers are registered up front; `log` is available when a `logSink`
  * was supplied; add more with {@link BroadcastManager.extend}.
@@ -219,7 +219,7 @@ function logSink(options: BroadcastManagerOptions): BroadcastSink {
 }
 
 /**
- * Broadcast `event` through `broadcaster` — the orchestration mirroring how Laravel's `BroadcastEvent`
+ * Broadcast `event` through `broadcaster` — the orchestration mirroring how the usual `BroadcastEvent`
  * job publishes a `ShouldBroadcast`. Resolves the event's channels ({@link ShouldBroadcast.broadcastOn}),
  * wire name ({@link eventName}), and payload ({@link eventPayload}), then hands them to the
  * broadcaster's `broadcast`. Resolves once the broadcaster has published (awaiting an async driver).

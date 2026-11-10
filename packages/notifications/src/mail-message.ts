@@ -1,22 +1,20 @@
 /**
- * The mail message value object — the Laravel `Illuminate\Notifications\Messages\MailMessage`
- * equivalent. A {@link MailMessage} is the structured email a notification's `toMail()` returns:
+ * The mail message value object.  A {@link MailMessage} is the structured email a notification's `toMail()` returns:
  * a subject, an optional greeting, a body assembled from ordered {@link MailMessage.line}s, an
  * optional single call-to-action button ({@link MailMessage.action}), an optional closing
  * {@link MailMessage.salutation}, and a {@link MailMessage.level} that tints the action button.
  *
- * Every builder is fluent (returns `this`) so a `toMail` reads like Laravel's:
+ * Every builder is fluent (returns `this`) so a `toMail` reads:
  * `new MailMessage().subject('Hi').greeting('Hello!').line('Welcome.').action('Go', url)`.
  * {@link MailMessage.render} flattens the accumulated state into a transport-agnostic shape — the
- * structured fields, a plain-text rendering, **and** a clean inline-styled HTML rendering (the
- * Laravel `notifications::email` Blade template equivalent, condensed) — so a {@link MailChannel}
+ * structured fields, a plain-text rendering, **and** a clean inline-styled HTML rendering — so a {@link MailChannel}
  * transport can deliver whichever part it prefers.
  */
 
-/** The severity of a {@link MailMessage} — the Laravel `$level` (`info`/`success`/`error`). */
+/** The severity of a {@link MailMessage} — the `$level` (`info`/`success`/`error`). */
 export type MailMessageLevel = 'info' | 'success' | 'error'
 
-/** The action-button background per {@link MailMessageLevel} — Laravel's button color classes. */
+/** The action-button background per {@link MailMessageLevel} — the usual button color classes. */
 const BUTTON_COLORS: Record<MailMessageLevel, string> = {
   info: '#2d3748',
   success: '#48bb78',
@@ -56,8 +54,8 @@ export interface RenderedMailMessage {
 }
 
 /**
- * `MailMessage` — a fluent, transport-agnostic email body, the
- * `Illuminate\Notifications\Messages\MailMessage` equivalent. Accumulate a subject, greeting,
+ * `MailMessage` — a fluent, transport-agnostic email body.
+ * Accumulate a subject, greeting,
  * body lines, one action, a salutation, and a level via the chainable builders, then
  * {@link MailMessage.render} it for a {@link MailChannel} transport.
  */
@@ -167,8 +165,8 @@ export class MailMessage {
 
   /**
    * Flatten the accumulated state into a {@link RenderedMailMessage} — the structured fields plus
-   * matching plain-text and HTML renderings — ready for a {@link MailChannel} transport. The
-   * Laravel renderer produces HTML via a Blade template; here the HTML is assembled in-house with
+   * matching plain-text and HTML renderings — ready for a {@link MailChannel} transport. Many frameworks render HTML from a
+   * template; here the HTML is assembled in-house with
    * inline styles (and every literal HTML-escaped), so it needs no template engine or stylesheet.
    */
   render(): RenderedMailMessage {

@@ -1,5 +1,5 @@
 /**
- * @plinthjs/scheduling — the Laravel `Illuminate\Console\Scheduling` equivalent.
+ * @plinthjs/scheduling.
  *
  * A from-scratch {@link CronExpression} parser/matcher, the fluent {@link Event} (a cron expression
  * plus a callback, the cadence helpers `dailyAt`/`weeklyOn`/`everyFiveMinutes`/…, lifecycle hooks,

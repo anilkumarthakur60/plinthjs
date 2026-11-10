@@ -1,5 +1,5 @@
 /**
- * Container contract — the Laravel `Illuminate\Contracts\Container\Container` equivalent. A
+ * Container contract. A
  * {@link Container} resolves dependencies by identifier (a string/symbol token or a class
  * constructor): {@link Container.bind} registers a factory, {@link Container.singleton} registers a
  * shared one, {@link Container.make} resolves it, and {@link Container.bound} reports registration.
@@ -17,7 +17,7 @@ export type Newable<T = unknown> = new (...args: any[]) => T
 export type Identifier<T = unknown> = string | symbol | Newable<T>
 
 /**
- * The service container — the `Illuminate\Contracts\Container\Container` equivalent. The minimal
+ * The service container. The minimal
  * bind/resolve surface application code holds; concrete containers add aliasing, tagging, and
  * contextual binding on top.
  */

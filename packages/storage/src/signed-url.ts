@@ -1,5 +1,5 @@
 /**
- * Dependency-free signed temporary URLs — the Laravel `Storage::temporaryUrl()` /
+ * Dependency-free signed temporary URLs — the `Storage::temporaryUrl()` /
  * `URL::temporarySignedRoute()` equivalent for disks. A temporary URL carries `expires` (Unix
  * timestamp in milliseconds, matching the JS-native ms convention used by `lastModified`) and
  * `signature` (hex HMAC-SHA256 over `"<url path>|<expires>"`) query parameters. The signature is

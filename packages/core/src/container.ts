@@ -1,5 +1,5 @@
 /**
- * `Container` — Plinth's service container, the Laravel `Illuminate\Container\Container`
+ * `Container` — Plinth's service container, following the conventional design
  * equivalent: bindings, singletons, instances, aliases, contextual binding, and tagging.
  *
  * This is a from-scratch, dependency-free container — the real engine, not a placeholder. (ADR-0001
@@ -109,7 +109,7 @@ export class Container {
 
   /**
    * Register a scoped binding — shared like a singleton, but its cached instance is dropped by
-   * {@link forgetScopedInstances} (the Laravel `scoped` binding, used per request/job lifecycle).
+   * {@link forgetScopedInstances}.
    */
   scoped<T>(abstract: Identifier<T>, concrete?: Factory<T> | Newable<T>): this {
     this.scopedInstances.add(this.resolveAlias(abstract))
@@ -202,7 +202,7 @@ export class Container {
   }
 
   /**
-   * Invoke a closure or a `[target, method]` tuple, resolving it from the container — the Laravel
+   * Invoke a closure or a `[target, method]` tuple, resolving it from the container — the reference framework's
    * `Container::call` (method/closure injection). JS has no parameter reflection, so the
    * resolution strategy is pragmatic and explicit:
    *
@@ -282,7 +282,7 @@ export class Container {
 
   /**
    * An explicit alias for {@link resolving}: register an after-resolving callback, per-token with
-   * an identifier or global without one (mirrors Laravel's `afterResolving`).
+   * an identifier or global without one.
    */
   afterResolving<T>(abstract: Identifier<T>, cb: ResolvingCallback<T>): this
   afterResolving(cb: ResolvingCallback): this
@@ -297,8 +297,7 @@ export class Container {
 
   /**
    * Register a before-resolving callback that fires just before an identifier is built. With an
-   * identifier it fires only for that token; without one it fires for every resolution (the
-   * Laravel `beforeResolving` hook). The callback receives the runtime params and the container.
+   * identifier it fires only for that token; without one it fires for every resolution. The callback receives the runtime params and the container.
    */
   beforeResolving<T>(abstract: Identifier<T>, cb: BeforeResolvingCallback): this
   beforeResolving(cb: BeforeResolvingCallback): this
@@ -318,8 +317,7 @@ export class Container {
   }
 
   /**
-   * Register a callback to run whenever the given identifier is re-bound (the Laravel `rebinding`
-   * hook). The callback receives the freshly re-bound value and the container.
+   * Register a callback to run whenever the given identifier is re-bound. The callback receives the freshly re-bound value and the container.
    */
   rebinding<T>(abstract: Identifier<T>, cb: RebindingCallback<T>): this {
     const id = this.resolveAlias(abstract)
@@ -330,7 +328,7 @@ export class Container {
   }
 
   /**
-   * Re-resolve `abstract`, then push the fresh value into `target` via `method` — the Laravel
+   * Re-resolve `abstract`, then push the fresh value into `target` via `method` — the reference framework's
    * `refresh` helper for keeping a dependent up to date across rebindings. The dependent is wired
    * to re-receive the value on every future rebind, and gets the current value immediately.
    * Returns the current resolved value (caller may assert its type).
@@ -360,7 +358,7 @@ export class Container {
 
   /**
    * Drop every cached scoped instance (registered via {@link scoped}/{@link scopedIf}), leaving
-   * their bindings in place — the Laravel `forgetScopedInstances`, run at the end of a request/job
+   * their bindings in place — the `forgetScopedInstances`, run at the end of a request/job
    * lifecycle so the next scope rebuilds them.
    */
   forgetScopedInstances(): this {

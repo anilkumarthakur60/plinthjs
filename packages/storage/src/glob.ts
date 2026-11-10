@@ -1,6 +1,6 @@
 /**
  * A small dependency-free glob matcher backing {@link import('./contract').Disk.glob} — the
- * Laravel `Filesystem::glob()` equivalent over disk-relative keys. Supports the three familiar
+ * `Filesystem::glob()` equivalent over disk-relative keys. Supports the three familiar
  * wildcards: `*` (any run of characters within a segment), `?` (one character within a segment),
  * and `**` (any number of whole segments, including none). Everything else matches literally.
  */

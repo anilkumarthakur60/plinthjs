@@ -1,8 +1,8 @@
 /**
- * A single scheduled task — the Plinth equivalent of `Illuminate\Console\Scheduling\Event`. An
+ * A single scheduled task — the Plinth equivalent of a conventional task scheduler. An
  * {@link Event} pairs a {@link CronExpression} (its cadence) with a callback to run and a
  * descriptive name. The fluent cadence helpers (`dailyAt`, `weeklyOn`, `everyFiveMinutes`, …) each
- * *replace* the underlying expression, mirroring Laravel's `$schedule->command(...)->dailyAt(...)`.
+ * *replace* the underlying expression, mirroring the usual `$schedule->command(...)->dailyAt(...)`.
  */
 
 import { CronExpression } from './cron'
@@ -24,7 +24,7 @@ export type EventFailureHook = (error: unknown) => unknown
 
 /**
  * A run-time gate ({@link Event.when} / {@link Event.skip}). Returns a truthy/falsy verdict, sync or
- * async; the {@link Event.filtersPass} check awaits each. Mirrors Laravel's filter/reject closures.
+ * async; the {@link Event.filtersPass} check awaits each. Mirrors the usual filter/reject closures.
  */
 export type EventCondition = () => boolean | Promise<boolean>
 
@@ -32,15 +32,14 @@ export type EventCondition = () => boolean | Promise<boolean>
  * An output sink for {@link Event.sendOutputTo} / {@link Event.appendOutputTo}: a dependency-free
  * seam that receives whatever string the event's callback returns. Plinth keeps this a callback
  * (rather than a file path) so output routing stays testable without touching the filesystem — the
- * analogue of Laravel's `sendOutputTo($path)`, with the sink standing in for the file. May be sync
+ * analogue of the usual `sendOutputTo($path)`, with the sink standing in for the file. May be sync
  * or async; its result is awaited.
  */
 export type OutputSink = (output: string) => unknown
 
 /**
  * A ping seam for {@link Event.pingBefore} / {@link Event.thenPing}: a dependency-free callback fired
- * before/after a run. Plinth injects a callback instead of performing a real HTTP request (Laravel's
- * `pingBefore($url)` / `thenPing($url)`), so health-check pings stay testable and free of deps. May
+ * before/after a run. Plinth injects a callback instead of performing a real HTTP request, so health-check pings stay testable and free of deps. May
  * be sync or async; its result is awaited.
  */
 export type EventPing = () => unknown
@@ -52,7 +51,7 @@ export type EventPing = () => unknown
  */
 export type Clock = () => Date
 
-/** Day-of-week constants for {@link Event.weeklyOn}, mirroring Laravel's `Schedule::SUNDAY` etc. */
+/** Day-of-week constants for {@link Event.weeklyOn}, mirroring the usual `Schedule::SUNDAY` etc. */
 export const Weekday = {
   Sunday: 0,
   Monday: 1,
@@ -125,7 +124,7 @@ export class Event {
 
   /**
    * How long (in seconds) the overlap lock from {@link Event.withoutOverlapping} lives before it is
-   * treated as stale, so a crashed run cannot wedge it forever. Mirrors Laravel's default of 1440
+   * treated as stale, so a crashed run cannot wedge it forever. Mirrors the usual default of 1440
    * minutes (24 h). Only consulted when {@link Event.preventOverlapping} is set.
    */
   private overlapTtlSeconds = 24 * 60 * 60
@@ -136,7 +135,7 @@ export class Event {
   /**
    * Whether the event is flagged to run detached/in the background, the `->runInBackground()` marker.
    * Plinth exposes the flag (read via {@link Event.runsInBackground}) as a seam; the runner decides
-   * what "background" means for its host, exactly as Laravel hands the decision to its process layer.
+   * what "background" means for its host, exactly as most frameworks hand the decision to its process layer.
    */
   private background = false
 
@@ -158,10 +157,10 @@ export class Event {
   /** Pings fired after the callback completes (success or failure). The `->thenPing()` equivalent. */
   private readonly afterPings: EventPing[] = []
 
-  /** Predicates that must *all* pass for the event to run. The Laravel `filters` array. */
+  /** Predicates that must *all* pass for the event to run. */
   private readonly filters: EventCondition[] = []
 
-  /** Predicates that, if *any* passes, stop the event from running. The Laravel `rejects` array. */
+  /** Predicates that, if *any* passes, stop the event from running. */
   private readonly rejects: EventCondition[] = []
 
   /** Hooks run before the callback. The `Event::callBeforeCallbacks` source. */
@@ -265,7 +264,7 @@ export class Event {
 
   /**
    * Run twice a day, at minute 0 of the two given hours (`0 {first},{second} * * *`). Hours default
-   * to `1` and `13`, matching Laravel's `twiceDaily()` defaults.
+   * to `1` and `13`, matching the usual `twiceDaily()` defaults.
    */
   twiceDaily(first = 1, second = 13): this {
     for (const hour of [first, second]) {
@@ -329,7 +328,7 @@ export class Event {
   /**
    * Replace a single field of the current cron expression in place, leaving the others untouched.
    * The shared primitive behind {@link Event.at}, {@link Event.days}, {@link Event.weekdays} and
-   * {@link Event.weekends} — the analogue of Laravel's `Event::spliceIntoPosition()`.
+   * {@link Event.weekends} — the analogue of the usual `Event::spliceIntoPosition()`.
    *
    * @param position Field index: 0 = minute, 1 = hour, 2 = day-of-month, 3 = month, 4 = day-of-week.
    * @param value    The new value for that field.
@@ -381,7 +380,7 @@ export class Event {
    * Guard the event with its {@link LockStore} so it never overlaps itself: a run that starts while a
    * previous one is still in flight is skipped (the lock is released in a `finally`). When
    * `expiresMinutes` is given, the lock is taken with that time-to-live so a crashed run cannot wedge
-   * it forever (defaulting to 1440 minutes / 24 h, as Laravel does). The `->withoutOverlapping()`.
+   * it forever. The `->withoutOverlapping()`.
    */
   withoutOverlapping(expiresMinutes?: number): this {
     this.preventOverlapping = true
@@ -398,7 +397,7 @@ export class Event {
    * Restrict the event to a single runner: across machines sharing the {@link LockStore}, only the
    * one that wins the lock executes; the rest skip. The lock is *not* released after the run and
    * carries a TTL keyed to the due minute, so exactly one server runs the task per due window — the
-   * `->onOneServer()` equivalent (Laravel's single-server scheduling).
+   * `->onOneServer()` equivalent.
    */
   onOneServer(): this {
     this.runOnOneServer = true
@@ -427,8 +426,7 @@ export class Event {
 
   /**
    * The lock key for {@link Event.onOneServer}, derived from {@link Event.mutexName} plus the given
-   * minute so each due window has its own single-server claim. The analogue of Laravel's
-   * `Event::mutexNameWithExpression()` for one-server runs.
+   * minute so each due window has its own single-server claim. The analogue of the `Event::mutexNameWithExpression()` for one-server runs.
    */
   oneServerKey(now: Date): string {
     const stamp = `${now.getUTCFullYear()}${pad2(now.getUTCMonth() + 1)}${pad2(now.getUTCDate())}${pad2(now.getUTCHours())}${pad2(now.getUTCMinutes())}`
@@ -437,7 +435,7 @@ export class Event {
 
   /**
    * Register a predicate the event must satisfy to run; all `when` predicates must pass. The
-   * `->when()` equivalent (Laravel's `filters`).
+   * `->when()` equivalent.
    */
   when(callback: EventCondition): this {
     this.filters.push(callback)
@@ -446,7 +444,7 @@ export class Event {
 
   /**
    * Register a predicate that, if it passes, prevents the event from running. The `->skip()`
-   * equivalent (Laravel's `rejects`).
+   * equivalent.
    */
   skip(callback: EventCondition): this {
     this.rejects.push(callback)
@@ -496,8 +494,7 @@ export class Event {
   /**
    * Limit the event to the given environment name(s): it runs only when the current environment (set
    * via {@link Event.useEnvironment}, or by the owning {@link Schedule}) is one of them. With no
-   * current environment set, the gate passes (matching Laravel, which only filters when an
-   * environment is known). Registers a {@link Event.when} gate. The `->environments()` equivalent.
+   * current environment set, the gate passes. Registers a {@link Event.when} gate. The `->environments()` equivalent.
    */
   environments(...environments: string[]): this {
     this.allowedEnvironments = new Set(environments)
@@ -586,7 +583,7 @@ export class Event {
 
   /**
    * Register `ping` to fire only when the callback completes without throwing — the
-   * `->pingOnSuccess($url)` equivalent, built on {@link Event.onSuccess} exactly as Laravel builds
+   * `->pingOnSuccess($url)` equivalent, built on {@link Event.onSuccess} exactly as most frameworks build
    * its success ping on the success hooks. Returns `this`.
    */
   pingOnSuccess(ping: EventPing): this {
@@ -595,8 +592,7 @@ export class Event {
 
   /**
    * Register `ping` to fire only when the callback throws — the `->pingOnFailure($url)` equivalent,
-   * built on {@link Event.onFailure} (the thrown error is not passed to the ping, matching Laravel's
-   * URL ping taking no error). Returns `this`.
+   * built on {@link Event.onFailure}. Returns `this`.
    */
   pingOnFailure(ping: EventPing): this {
     return this.onFailure(() => ping())
@@ -647,7 +643,7 @@ export class Event {
    *
    * Returns the callback's result. Run-time gates ({@link Event.when} / {@link Event.skip}, and the
    * {@link Event.between} / {@link Event.environments} gates built on them) are *not* checked here —
-   * callers gate with {@link Event.filtersPass}, mirroring Laravel's scheduler. The `Event::run()` /
+   * callers gate with {@link Event.filtersPass}, mirroring the usual scheduler. The `Event::run()` /
    * `CallbackEvent::run()` equivalent.
    *
    * @param now The reference instant for the {@link Event.onOneServer} lock window. Defaults to the

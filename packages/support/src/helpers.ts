@@ -1,5 +1,5 @@
 /**
- * Global helper functions — the Laravel-equivalent free functions that the rest of the
+ * Global helper functions
  * framework (and user code) leans on.
  */
 
@@ -7,7 +7,7 @@
 export type Thunkable<T, A extends unknown[] = []> = T | ((...args: A) => T)
 
 /**
- * Resolve a value that may be a plain value or a thunk. Mirrors Laravel's `value()` helper:
+ * Resolve a value that may be a plain value or a thunk. Mirrors the conventional `value()` helper:
  * a closure is invoked (with the given args) and its result returned; anything else is
  * returned as-is.
  */
@@ -16,7 +16,7 @@ export function value<T, A extends unknown[]>(val: Thunkable<T, A>, ...args: A):
 }
 
 /**
- * Call the given side effect with `subject`, then return `subject`. Mirrors Laravel's `tap()`:
+ * Call the given side effect with `subject`, then return `subject`. Mirrors the conventional `tap()`:
  * useful for fluent chains where you want to act on a value without breaking the chain.
  */
 export function tap<T>(subject: T, callback?: (subject: T) => void): T {
@@ -26,7 +26,7 @@ export function tap<T>(subject: T, callback?: (subject: T) => void): T {
 
 /**
  * Determine whether a value is "blank" — `null`, `undefined`, an empty/whitespace string,
- * an empty array/Map/Set, or an empty plain object. Mirrors Laravel's `blank()` helper.
+ * an empty array/Map/Set, or an empty plain object. Mirrors the conventional `blank()` helper.
  */
 export function blank(val: unknown): boolean {
   if (val === null || val === undefined) return true
@@ -37,14 +37,14 @@ export function blank(val: unknown): boolean {
   return false
 }
 
-/** The inverse of {@link blank}. Mirrors Laravel's `filled()` helper. */
+/** The inverse of {@link blank}. Mirrors the conventional `filled()` helper. */
 export function filled(val: unknown): boolean {
   return !blank(val)
 }
 
 /**
  * Return the default when `val` is blank, otherwise `val`. The default may be a thunk.
- * Roughly Laravel's `Arr::wrap`-adjacent ergonomics for "use this unless empty".
+ * Roughly the conventional `Arr::wrap`-adjacent ergonomics for "use this unless empty".
  */
 export function whenBlank<T, D>(val: T, fallback: Thunkable<D, [T]>): T | D {
   return blank(val) ? value(fallback, val) : val
@@ -76,7 +76,7 @@ function readKey(target: unknown, key: string): unknown {
 
 /**
  * Read a nested value by dot-path, with optional `*` wildcards that fan out over arrays.
- * Mirrors Laravel's `data_get()`. Returns `def` (resolved if a thunk) when the path is missing.
+ * Mirrors the conventional `data_get()`. Returns `def` (resolved if a thunk) when the path is missing.
  */
 export function dataGet<D = undefined>(
   target: unknown,

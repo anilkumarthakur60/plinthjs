@@ -30,7 +30,7 @@ describe('the $loop variable (loop)', () => {
     ).toBe('truetrue')
   })
 
-  it('exposes even and odd (odd on the 1st, 3rd, … iterations, like Laravel)', () => {
+  it('exposes even and odd', () => {
     expect(
       render('@foreach (items as i){{ loop.odd }}/{{ loop.even }};@endforeach', {
         items: [1, 2, 3],

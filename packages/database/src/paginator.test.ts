@@ -57,7 +57,7 @@ describe('LengthAwarePaginator — pure accessors', () => {
     })
   })
 
-  it('serializes to the Laravel shape', () => {
+  it('serializes to the shape', () => {
     const p = new LengthAwarePaginator(['a', 'b'], 25, 10, 1)
     expect(p.toJSON()).toEqual({
       data: ['a', 'b'],

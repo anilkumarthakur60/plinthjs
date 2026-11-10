@@ -7,25 +7,25 @@ describe('Mailable instance assertions', () => {
   describe('assertHasTo / assertHasCc / assertHasBcc', () => {
     it('passes when the recipient is present, matching by bare email', () => {
       const mailable = new Mailable()
-        .to({ email: 'taylor@laravel.com', name: 'Taylor' })
+        .to({ email: 'taylor@example.com', name: 'Taylor' })
         .cc('cc@app.com')
         .bcc('bcc@app.com')
       expect(() =>
         mailable
-          .assertHasTo('taylor@laravel.com')
+          .assertHasTo('taylor@example.com')
           .assertHasCc('cc@app.com')
           .assertHasBcc('bcc@app.com'),
       ).not.toThrow()
     })
 
     it('matches name and email when an Address with a name is expected', () => {
-      const mailable = new Mailable().to({ email: 'taylor@laravel.com', name: 'Taylor' })
+      const mailable = new Mailable().to({ email: 'taylor@example.com', name: 'Taylor' })
       expect(() =>
-        mailable.assertHasTo({ email: 'taylor@laravel.com', name: 'Taylor' }),
+        mailable.assertHasTo({ email: 'taylor@example.com', name: 'Taylor' }),
       ).not.toThrow()
       expect(() =>
-        mailable.assertHasTo({ email: 'taylor@laravel.com', name: 'Someone Else' }),
-      ).toThrow(/Someone Else <taylor@laravel\.com>.*"to"/)
+        mailable.assertHasTo({ email: 'taylor@example.com', name: 'Someone Else' }),
+      ).toThrow(/Someone Else <taylor@example\.com>.*"to"/)
     })
 
     it('throws a descriptive error naming the class, field, and actual recipients', () => {

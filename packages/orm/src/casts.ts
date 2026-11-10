@@ -1,16 +1,15 @@
 /**
- * Attribute casting — the `Illuminate\Database\Eloquent\Concerns\HasAttributes` cast machinery.
+ * Attribute casting — the cast machinery.
  *
  * A model's `static casts` maps attribute names to a {@link CastType}. On read (`getAttribute`)
  * the stored DB-shaped value is run through {@link castGet}; on write (`setAttribute`) the inbound
- * value is run through {@link castSet} so the model always stores the DB-shaped value (the Laravel
- * `$casts` round-trip). A model with **no** declared casts never touches this module, so raw
+ * value is run through {@link castSet} so the model always stores the DB-shaped value. A model with **no** declared casts never touches this module, so raw
  * attribute values pass through untouched.
  */
 
 import type { Model } from './model'
 
-/** A custom cast object (the Laravel `CastsAttributes` interface). */
+/** A custom cast object. */
 export interface Cast {
   /** Transform the DB-shaped value into its in-memory representation. */
   get(value: unknown, model: Model): unknown
@@ -18,7 +17,7 @@ export interface Cast {
   set(value: unknown, model: Model): unknown
 }
 
-/** The built-in cast names, or a custom {@link Cast} object (the Laravel `$casts` value set). */
+/** The built-in cast names, or a custom {@link Cast} object. */
 export type CastType =
   | 'int'
   | 'integer'
@@ -41,7 +40,7 @@ function isCastObject(cast: CastType): cast is Cast {
 }
 
 /**
- * Apply the read side of a cast (the Laravel `castAttribute` equivalent). `null`/`undefined` pass
+ * Apply the read side of a cast. `null`/`undefined` pass
  * through untouched for every built-in cast, mirroring Eloquent.
  */
 export function castGet(cast: CastType, value: unknown, model: Model): unknown {
@@ -62,7 +61,7 @@ export function castGet(cast: CastType, value: unknown, model: Model): unknown {
       return coerceBoolean(value)
     }
     case 'string': {
-      // eslint-disable-next-line @typescript-eslint/no-base-to-string -- Laravel `(string)` cast: coerce any value verbatim
+      // eslint-disable-next-line @typescript-eslint/no-base-to-string -- `(string)` cast: coerce any value verbatim
       return String(value)
     }
     case 'json':
@@ -78,7 +77,7 @@ export function castGet(cast: CastType, value: unknown, model: Model): unknown {
 }
 
 /**
- * Apply the write side of a cast (the Laravel `setAttribute` serialisation). The result is what
+ * Apply the write side of a cast. The result is what
  * the model stores and what is later sent to the database, so JSON casts serialise to a string and
  * dates serialise to an ISO-8601 string.
  */
@@ -100,7 +99,7 @@ export function castSet(cast: CastType, value: unknown, model: Model): unknown {
       return coerceBoolean(value) ? 1 : 0
     }
     case 'string': {
-      // eslint-disable-next-line @typescript-eslint/no-base-to-string -- Laravel `(string)` cast: coerce any value verbatim
+      // eslint-disable-next-line @typescript-eslint/no-base-to-string -- `(string)` cast: coerce any value verbatim
       return String(value)
     }
     case 'json':
@@ -142,8 +141,7 @@ function toDate(value: unknown): Date {
 }
 
 /**
- * A custom cast restricting a column to a fixed set of backing values (the Laravel backed-enum
- * cast). `get` returns the stored value when it is a member (else `null`, like `tryFrom`); `set`
+ * A custom cast restricting a column to a fixed set of backing values. `get` returns the stored value when it is a member (else `null`, like `tryFrom`); `set`
  * stores a member and throws on anything else, catching bad writes early. Pass a string enum as
  * `enumCast(Object.values(MyEnum))`.
  */
@@ -173,7 +171,7 @@ export interface CastEncrypter {
 }
 
 /**
- * A custom cast that transparently encrypts a column at rest (the Laravel `encrypted` cast): `set`
+ * A custom cast that transparently encrypts a column at rest: `set`
  * encrypts the in-memory value to ciphertext, `get` decrypts it back. `null` passes through.
  */
 export function encryptedCast(encrypter: CastEncrypter): Cast {

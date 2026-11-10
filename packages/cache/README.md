@@ -1,6 +1,6 @@
 # @plinthjs/cache
 
-The Plinth cache layer — the `Illuminate\Cache` equivalent. A swappable store contract, an
+The Plinth cache layer. A swappable store contract, an
 in-memory store, the user-facing repository (with `remember`), and atomic locks.
 
 Everything that observes time takes an injected `now` clock (epoch milliseconds), so expiry and

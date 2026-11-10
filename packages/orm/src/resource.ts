@@ -1,5 +1,5 @@
 /**
- * API resources — the Laravel `Illuminate\Http\Resources\Json` equivalent. A {@link JsonResource}
+ * API resources. A {@link JsonResource}
  * transforms a model (or any value) into the exact JSON shape an API should expose; a
  * {@link ResourceCollection} does the same for a list. Conditional members
  * ({@link JsonResource.when} / {@link JsonResource.whenLoaded}) are omitted from the output, nested
@@ -8,7 +8,7 @@
  *
  * When a collection is built over a {@link LengthAwarePaginator}/{@link Paginator}/
  * {@link CursorPaginator} (via {@link JsonResource.collection}), a {@link PaginatedResourceCollection}
- * is returned instead: its {@link PaginatedResourceCollection.toJSON} emits the Laravel
+ * is returned instead: its {@link PaginatedResourceCollection.toJSON} emits the reference framework
  * paginated-resource shape `{ data, links, meta }`, replacing the paginator's own `data` with the
  * resolved resource items while preserving its `meta`/`links` keys.
  */
@@ -24,7 +24,7 @@ import type {
 /** The union of the three paginators' serialized JSON shapes (each carries a `data` array). */
 type AnyPaginatorJson<T> = LengthAwarePaginatorJson<T> | PaginatorJson<T> | CursorPaginatorJson<T>
 
-/** A value that exposes the underlying records and a Laravel-shaped `toJSON()` — i.e. a paginator. */
+/** A value that exposes the underlying records and a conventional `toJSON()` — i.e. a paginator. */
 type AnyPaginator<T> = LengthAwarePaginator<T> | Paginator<T> | CursorPaginator<T>
 
 /** Whether `value` is one of the `@plinthjs/database` paginators (carries items + a `data` JSON shape). */
@@ -68,12 +68,12 @@ export abstract class JsonResource<T = unknown> {
     return key === null ? resolved : { [key]: resolved }
   }
 
-  /** Include `value` only when `condition` is truthy, otherwise omit the member (the Laravel `when`). */
+  /** Include `value` only when `condition` is truthy, otherwise omit the member. */
   protected when<V>(condition: unknown, value: V): V | symbol {
     return condition ? value : MISSING
   }
 
-  /** Include a relation only when it has been loaded onto `model`, otherwise omit it (the Laravel `whenLoaded`). */
+  /** Include a relation only when it has been loaded onto `model`, otherwise omit it. */
   protected whenLoaded<V>(
     model: Model,
     name: string,
@@ -83,18 +83,18 @@ export abstract class JsonResource<T = unknown> {
     return transform(model.getRelation(name))
   }
 
-  /** Build a single resource (the Laravel `Resource::make`). */
+  /** Build a single resource. */
   static make<T, R extends JsonResource<T>>(this: new (resource: T) => R, resource: T): R {
     return new this(resource)
   }
 
   /**
-   * Build a collection of this resource over `source` (the Laravel `Resource::collection`).
+   * Build a collection of this resource over `source`.
    *
    * Given a plain array, returns a {@link ResourceCollection} whose `toJSON()` wraps the resolved
    * items in the `data` envelope. Given one of the `@plinthjs/database` paginators
    * ({@link LengthAwarePaginator}/{@link Paginator}/{@link CursorPaginator}), returns a
-   * {@link PaginatedResourceCollection} whose `toJSON()` emits the Laravel paginated-resource shape
+   * {@link PaginatedResourceCollection} whose `toJSON()` emits the paginated-resource shape
    * `{ data, links, meta }` — each page item is mapped through this resource, and the paginator's
    * own `meta`/`links` keys are carried through.
    */
@@ -119,7 +119,7 @@ function resolveValue(value: unknown): unknown {
   return value
 }
 
-/** A list of resources, resolved together (the Laravel `ResourceCollection`). */
+/** A list of resources, resolved together. */
 export class ResourceCollection<R extends JsonResource = JsonResource> {
   constructor(private readonly items: readonly R[]) {}
 
@@ -141,14 +141,14 @@ export class ResourceCollection<R extends JsonResource = JsonResource> {
   }
 }
 
-/** The Laravel paginated-resource envelope: resolved items plus the paginator's `links`/`meta`. */
+/** */
 export interface PaginatedResourceJson {
   data: unknown[]
   links: Record<string, unknown>
   meta: Record<string, unknown>
 }
 
-/** Pagination keys Laravel surfaces under `links` (navigation pointers) rather than under `meta`. */
+/** Pagination keys the reference framework surfaces under `links` (navigation pointers) rather than under `meta`. */
 const LINK_KEYS: ReadonlySet<string> = new Set([
   'links',
   'first_page_url',
@@ -158,7 +158,7 @@ const LINK_KEYS: ReadonlySet<string> = new Set([
 ])
 
 /**
- * Split a paginator's own JSON (minus its `data`) into Laravel's `links`/`meta` buckets: any
+ * Split a paginator's own JSON (minus its `data`) into the conventional `links`/`meta` buckets: any
  * navigation pointers ({@link LINK_KEYS}) land in `links`, every remaining key in `meta`.
  */
 function splitPaginatorMeta(json: AnyPaginatorJson<unknown>): {
@@ -179,7 +179,7 @@ function splitPaginatorMeta(json: AnyPaginatorJson<unknown>): {
 }
 
 /**
- * A resource collection built over a paginator (the Laravel paginated `AnonymousResourceCollection`).
+ * A resource collection built over a paginator.
  * Unlike {@link ResourceCollection}, its {@link toJSON} emits `{ data, links, meta }`: the resolved
  * resource items replace the paginator's own `data`, while the paginator's `meta`/`links` keys are
  * preserved verbatim. {@link resolveItems} (used when nested inside another resource) still yields

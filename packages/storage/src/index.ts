@@ -1,5 +1,5 @@
 /**
- * @plinthjs/storage — the Laravel `Illuminate\Filesystem` equivalent.
+ * @plinthjs/storage.
  *
  * A swappable {@link Disk} contract with two drivers: the fully deterministic in-memory
  * {@link MemoryDisk} (for tests and ephemeral use) and {@link LocalDisk} over `node:fs`, rooted at
@@ -14,7 +14,7 @@ export const VERSION = '0.1.0'
 
 /**
  * Convenience: a {@link FilesystemManager} whose default disk is a fresh {@link MemoryDisk}. The
- * Laravel `Storage::fake()` quick-start equivalent for tests and scratch work.
+ * `Storage::fake()` quick-start equivalent for tests and scratch work.
  */
 export function memoryFilesystem(): FilesystemManager {
   return new FilesystemManager({ default: 'memory', disks: { memory: new MemoryDisk() } })

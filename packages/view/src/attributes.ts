@@ -1,6 +1,5 @@
 /**
- * `AttributeBag` — the component `$attributes` object (the Laravel
- * `Illuminate\View\ComponentAttributeBag`). A component receives every attribute the caller passed
+ * `AttributeBag` — the component `$attributes` object. A component receives every attribute the caller passed
  * but did not declare as a prop in this bag, then spreads/merges it onto its root element:
  * `<div {{ attributes.merge({ class: 'p-4' }) }}>`. It renders to a string of HTML-escaped
  * `key="value"` pairs; `merge` supplies defaults (appending `class`/`style`), and `class` folds a
@@ -59,7 +58,7 @@ export class AttributeBag {
   }
 
   /**
-   * Merge `defaults` under the bag's own attributes (the Laravel `merge`): the caller's attributes
+   * Merge `defaults` under the bag's own attributes: the caller's attributes
    * win, except `class`/`style`, where the default is *prepended* to the caller's value. Returns a
    * new bag, leaving this one untouched.
    */

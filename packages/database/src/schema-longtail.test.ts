@@ -107,7 +107,7 @@ describe('SchemaGrammar (SQLite) — long-tail column types', () => {
     expect(grammar.compileCreate('t', blueprint)).toContain('CREATE TEMPORARY TABLE "t"')
   })
 
-  it('table-level indexes use Laravel default names; fullText/spatial throw on SQLite', () => {
+  it('table-level indexes use the conventional default names; fullText/spatial throw on SQLite', () => {
     const blueprint = new Blueprint('users')
     blueprint.index(['a', 'b'])
     blueprint.unique('email')

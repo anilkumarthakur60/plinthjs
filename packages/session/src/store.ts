@@ -1,10 +1,10 @@
 /**
- * The session-store seam — the Laravel `SessionHandlerInterface` / `Illuminate\Session` driver
+ * The session-store seam — the `SessionHandlerInterface` / the conventional API driver
  * contract. A {@link SessionStore} persists a session's serialized attribute bag keyed by its id,
  * exposed as an async API so file/database/Redis-backed handlers slot in without touching the
  * {@link Session} above. The first implementation is {@link ArraySessionStore}, the in-memory
- * `Illuminate\Session\ArraySessionHandler` equivalent; {@link FileSessionStore} is the
- * `Illuminate\Session\FileSessionHandler` equivalent, persisting each bag as a JSON file.
+ *; {@link FileSessionStore} is the
+ *, persisting each bag as a JSON file.
  *
  * Time is injected: each store takes `{ now?: () => number }` returning epoch milliseconds, so
  * garbage collection of expired entries is deterministic in tests. The default reads the system
@@ -51,7 +51,7 @@ interface Entry {
 }
 
 /**
- * `ArraySessionStore` — the in-memory `Illuminate\Session\ArraySessionHandler` equivalent. Holds
+ * `ArraySessionStore` — the in-memory. Holds
  * each session's bag in a `Map` with the timestamp of its last write taken from the injected clock;
  * {@link ArraySessionStore.gc} removes any entry untouched for longer than the supplied lifetime.
  * Purely in-process and non-persistent, it is the workhorse for tests and the array session driver.
@@ -104,7 +104,7 @@ export interface FileSessionStoreOptions {
 }
 
 /**
- * `FileSessionStore` — the `Illuminate\Session\FileSessionHandler` equivalent. Persists each
+ * `FileSessionStore` —. Persists each
  * session's attribute bag as a JSON file `<dir>/<id><ext>` wrapping an
  * `{ touchedAt, data }` envelope, where `touchedAt` is the epoch-ms instant of the last write taken
  * from the injected clock so {@link FileSessionStore.gc} can age files out deterministically. The

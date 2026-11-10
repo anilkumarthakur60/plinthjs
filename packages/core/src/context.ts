@@ -1,6 +1,5 @@
 /**
- * `Context` — contextual data that flows along an async request/job chain
- * (`Illuminate\Support\Facades\Context`). Values stashed inside a {@link Context.run} scope are
+ * `Context` — contextual data that flows along an async request/job chain. Values stashed inside a {@link Context.run} scope are
  * visible to every nested async call in that scope and isolated from other concurrent scopes,
  * built over a single {@link AsyncLocalStorage} keyed `Map`.
  *
@@ -17,7 +16,7 @@ const storage = new AsyncLocalStorage<ContextStore>()
 export const Context = {
   /**
    * Run `fn` inside a fresh context store seeded with `initial`, returning whatever `fn` returns
-   * (a value when sync, the pending promise when async). The Laravel equivalent of populating the
+   * (a value when sync, the pending promise when async). The conventional way of populating the
    * context for the lifetime of a request/job.
    */
   run<T>(initial: Record<string, unknown>, fn: () => T): T {

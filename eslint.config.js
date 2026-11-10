@@ -147,7 +147,7 @@ export default tseslint.config(
     rules: {
       ...vitest.configs.recommended.rules,
       'vitest/no-focused-tests': 'error',
-      // The framework's Laravel-style fakes assert by throwing (Sleep.assertSequence,
+      // The framework's framework-style fakes assert by throwing (Sleep.assertSequence,
       // FakeDisk.assertExists, FakeMailer.assertSent, …) — count those as assertions.
       'vitest/expect-expect': ['error', { assertFunctionNames: ['expect', '*.assert*'] }],
       // Test stubs/mocks are routinely empty; conditional expectations show up in

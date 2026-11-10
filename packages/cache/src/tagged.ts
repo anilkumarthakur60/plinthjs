@@ -1,5 +1,5 @@
 /**
- * Tagged cache — the Laravel `Illuminate\Cache\TaggedCache` / `TagSet` equivalent. Tagging lets a
+ * Tagged cache. Tagging lets a
  * group of entries be invalidated together without tracking every key: each tag carries an opaque
  * version id, the cache key for a tagged write is derived from the *current* versions of its tags,
  * and {@link TaggedCache.flush} simply re-versions the tags so every previously written key becomes
@@ -17,7 +17,7 @@ import { Repository, setTaggedCacheFactory } from './repository'
 import type { Store } from './store'
 
 /**
- * `TagSet` — the `Illuminate\Cache\TagSet` equivalent. Owns the version id of each tag in a set and
+ * `TagSet`. Owns the version id of each tag in a set and
  * computes the namespace those versions form. Resetting a tag mints a fresh id (stored `forever`),
  * which is how a tagged flush invalidates everything previously written under it.
  */
@@ -88,7 +88,7 @@ export class TagSet {
 }
 
 /**
- * `TaggedCache` — the `Illuminate\Cache\TaggedCache` equivalent. A {@link Repository} whose key
+ * `TaggedCache`. A {@link Repository} whose key
  * primitives are namespaced by a {@link TagSet}: every read/write is rewritten through
  * {@link TaggedCache.taggedItemKey} so it only ever sees entries belonging to the tag set, and
  * {@link TaggedCache.flush} re-versions the tags instead of clearing the whole store.

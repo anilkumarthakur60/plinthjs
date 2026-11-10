@@ -1,12 +1,12 @@
 /**
- * `Bus` — the Plinth command/message bus, the Laravel `Illuminate\Bus\Dispatcher` equivalent.
+ * `Bus` — the Plinth command/message bus.
  *
  * A command is any object; its constructor identifies which handler runs it. Register handlers
  * with {@link Bus.register} / {@link Bus.map}, then {@link Bus.dispatch} the command: it resolves
  * the handler by `command.constructor`, runs the command through a middleware {@link Pipeline}, and
  * finally invokes the handler, returning its result.
  *
- * Several conveniences mirror Laravel: a {@link SelfHandling} command carries its own `handle()` so
+ * Several conveniences mirror the reference framework: a {@link SelfHandling} command carries its own `handle()` so
  * it needs no registration; a command exposing {@link HasMiddleware} contributes its own pipes that
  * run inside the bus's; {@link Bus.dispatchNow}/{@link Bus.dispatchSync} run the handler inline; and
  * {@link Bus.dispatchToQueue} hands the command to an injectable {@link CommandQueue} seam (by
@@ -23,27 +23,26 @@ import type { Job as QueueableJob } from '@plinthjs/queue'
 /**
  * A command class — anything `new`-able. The class object is the key handlers are registered under,
  * matched against a dispatched instance's `constructor`. Mirrors passing `MyCommand::class` in
- * Laravel.
  */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- a command class may take any constructor arguments
 export type CommandClass<T = object> = new (...args: any[]) => T
 
 /**
  * A command handler — receives the resolved command instance and returns its result, sync or async.
- * The `Illuminate` `handle($command)` equivalent.
+ * Invokes `handle($command)`.
  */
 export type Handler<T = object, R = unknown> = (command: T) => R | Promise<R>
 
 /**
  * Bus middleware — wraps the handler, receiving the command and a `next` continuation. Call
  * `next(command)` to continue the pipeline (returning its result), or return a value directly to
- * short-circuit. The Laravel "command pipe" / `pipeThrough` equivalent.
+ * short-circuit.
  */
 export type Middleware = (command: object, next: (command: object) => Promise<unknown>) => unknown
 
 /**
  * A self-handling command — carries its own `handle()` so the bus can run it without a registered
- * handler. The Laravel `SelfHandling` convention. Used as a structural check, not a base class.
+ * handler. Used as a structural check, not a base class.
  */
 export interface SelfHandling {
   /** Run the command and return its result. Invoked by the bus when no handler is registered. */
@@ -51,9 +50,9 @@ export interface SelfHandling {
 }
 
 /**
- * A command that contributes its own middleware — the Laravel `Illuminate\Bus\Queueable` /
+ * A command that contributes its own middleware — a conventional design /
  * `$command->middleware()` convention. Its pipes run *inside* the bus-wide ones (closest to the
- * handler), matching Laravel's `array_merge($this->pipes, $command->middleware)`. A structural
+ * handler), matching the conventional `array_merge($this->pipes, $command->middleware)`. A structural
  * check, not a base class.
  */
 export interface HasMiddleware {
@@ -62,7 +61,7 @@ export interface HasMiddleware {
 }
 
 /**
- * The queue seam {@link Bus.dispatchToQueue} pushes onto — the `Illuminate\Contracts\Queue\Queue`
+ * The queue seam {@link Bus.dispatchToQueue} pushes onto — following the conventional design
  * `push` surface, narrowed to what the bus needs. Inject any `{ push(command) }` (e.g. a real
  * `@plinthjs/queue` driver); the default seam records onto {@link Bus.queued}.
  */
@@ -78,7 +77,7 @@ type MaybeHandled = object & { handle?: () => unknown; middleware?: () => Middle
  * `Bus` — dispatches commands to their handlers through a middleware pipeline.
  */
 export class Bus {
-  /** Registered handlers, keyed by the command class they run. The Laravel `$handlers` map. */
+  /** Registered handlers, keyed by the command class they run. */
   private readonly handlers = new Map<CommandClass, Handler>()
 
   /** Middleware run around every dispatched command, in registration order. */
@@ -161,7 +160,7 @@ export class Bus {
 
   /**
    * Dispatch `command` to its handler inline, awaiting the result — the `Bus::dispatchNow`
-   * equivalent and an alias of {@link Bus.dispatch}. Provided so call sites reading like Laravel's
+   * equivalent and an alias of {@link Bus.dispatch}. Provided so call sites reading like the reference framework's
    * `dispatch_now()` stay literal.
    */
   dispatchNow<R = unknown>(command: object): Promise<R> {
@@ -217,7 +216,7 @@ export class Bus {
    * {@link Batch} tracks counters, cancellation, progress and `onSuccess`/`onFailure`/`onFinally`
    * callbacks); this method only delegates so the two packages share one implementation. The jobs
    * must therefore be `@plinthjs/queue` {@link QueueableJob | Job}s — plain bus commands are not
-   * batchable, mirroring how Laravel batches require queueable jobs. Configure the returned batch
+   * batchable, mirroring how the reference framework batches require queueable jobs. Configure the returned batch
    * fluently, then run it with `batch.dispatch()`.
    */
   batch(jobs: readonly QueueableJob[]): Batch {

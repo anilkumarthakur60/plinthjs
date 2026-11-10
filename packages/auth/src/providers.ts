@@ -1,5 +1,5 @@
 /**
- * User providers — the Laravel `Illuminate\Auth\GenericUser` and array/database providers.
+ * User providers — the conventional API and array/database providers.
  * {@link GenericUser} is a record-backed {@link Authenticatable}; {@link ArrayUserProvider} resolves
  * users from an in-memory list, validating passwords through an injected {@link Hasher}. A
  * database/Eloquent provider implements the same {@link UserProvider} seam against `@plinthjs/orm`.
@@ -18,7 +18,7 @@ import type { Hasher } from '@plinthjs/encryption'
 /** Default column holding a user's remember-me token. */
 const REMEMBER_TOKEN = 'remember_token'
 
-/** A simple record-backed {@link Authenticatable}. The Laravel `GenericUser` equivalent. */
+/** A simple record-backed {@link Authenticatable}. */
 export class GenericUser implements Authenticatable, Rememberable, PasswordUpdatable {
   constructor(
     readonly attributes: Record<string, unknown>,
@@ -106,7 +106,7 @@ export class ArrayUserProvider implements UserProvider {
 
   /**
    * Re-hash and persist the user's password when its cost parameters no longer match the hasher's
-   * (or always, when `force` is set) — the Laravel `rehashPasswordIfRequired`. Persists through the
+   * (or always, when `force` is set) — the `rehashPasswordIfRequired`. Persists through the
    * {@link PasswordUpdatable} seam, mirroring how remember tokens are persisted.
    */
   rehashPasswordIfRequired(

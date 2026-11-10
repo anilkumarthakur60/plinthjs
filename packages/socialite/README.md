@@ -1,6 +1,6 @@
 # @plinthjs/socialite
 
-An OAuth2 authorization-code client for Plinth, the Laravel Socialite equivalent. Resolve a provider
+An OAuth2 authorization-code client for Plinth, the Socialite equivalent. Resolve a provider
 through the `Socialite` manager (`github`, `google`, a generic `oauth2` driver, or your own via
 `extend`), send the user to `redirect()`, then exchange the returned code for a `SocialiteUser`.
 

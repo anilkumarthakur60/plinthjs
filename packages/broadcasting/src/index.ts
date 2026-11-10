@@ -1,5 +1,5 @@
 /**
- * @plinthjs/broadcasting — the Laravel `Illuminate\Broadcasting` equivalent.
+ * @plinthjs/broadcasting.
  *
  * The event-broadcasting abstraction: the {@link Channel} family (public / {@link PrivateChannel} /
  * {@link PresenceChannel}, each with a wire {@link Channel.name}), the {@link ShouldBroadcast} /

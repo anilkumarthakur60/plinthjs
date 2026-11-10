@@ -1,5 +1,5 @@
 /**
- * `ValidatedInput` — the `Illuminate\Support\ValidatedInput` equivalent returned by
+ * `ValidatedInput` — returned by
  * `Validator.safe()`. Wraps the validated data and offers `all()`/`only()`/`except()`/`merge()`
  * with dot-path support. Implemented locally (not imported from `@plinthjs/support`) to keep the
  * validation package decoupled.

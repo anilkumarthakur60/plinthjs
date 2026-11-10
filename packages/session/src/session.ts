@@ -1,7 +1,7 @@
 /**
- * The session itself — the Laravel `Illuminate\Session\Store` equivalent. A {@link Session} wraps a
+ * The session itself. A {@link Session} wraps a
  * session id and an attribute bag, exposing the familiar `get`/`put`/`pull`/`flash` API. Flash data
- * uses Laravel's `_flash.old` / `_flash.new` convention: keys flashed this request live under
+ * uses the conventional `_flash.old` / `_flash.new` convention: keys flashed this request live under
  * `new` and are promoted to `old` (then cleared) by {@link Session.ageFlashData} on the next load,
  * giving the "available this request and the next" lifetime. CSRF tokens are lazily minted via the
  * injected {@link generateToken}. The session never reads the clock itself — persistence/timing is
@@ -18,7 +18,7 @@ const FLASH_KEY = '_flash'
 const TOKEN_KEY = '_token'
 /** Internal key holding the previous URL recorded for redirect-back. */
 const PREVIOUS_URL_KEY = '_previous'
-/** Internal key under which flashed old input lives, matching Laravel's `_old_input`. */
+/** Internal key under which flashed old input lives, matching the conventional `_old_input`. */
 const OLD_INPUT_KEY = '_old_input'
 
 /** Shape of the flash bookkeeping stored under {@link FLASH_KEY}. */
@@ -30,7 +30,7 @@ interface FlashBag {
 }
 
 /**
- * `Session` — the `Illuminate\Session\Store` equivalent. Holds the session id and attribute bag and
+ * `Session` —. Holds the session id and attribute bag and
  * exposes attribute access, flash data, CSRF token management, and id rotation. Construct it with an
  * id and an initial bag (typically from a {@link import('./store').SessionStore}); a manager calls
  * {@link Session.ageFlashData} right after loading so flash lifetimes advance exactly once per
@@ -160,7 +160,7 @@ export class Session {
 
   /**
    * Append `value` to the array stored at `key` — the `push` equivalent. Seeds `[]` when the key is
-   * absent; when the existing value is not an array Laravel's reader yields `[]`, so the prior value
+   * absent; when the existing value is not an array the usual reader yields `[]`, so the prior value
    * is discarded and replaced with `[value]`.
    */
   push(key: string, value: unknown): void {
@@ -288,7 +288,7 @@ export class Session {
     return dataGet(input, key, fallback)
   }
 
-  /** Alias of {@link Session.getOldInput} mirroring Laravel's `old()` helper. */
+  /** Alias of {@link Session.getOldInput} following the usual `old()` helper. */
   old(key?: string, fallback: unknown = null): unknown {
     return this.getOldInput(key, fallback)
   }

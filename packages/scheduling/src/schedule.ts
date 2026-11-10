@@ -1,8 +1,8 @@
 /**
- * The schedule registry — the Plinth equivalent of `Illuminate\Console\Scheduling\Schedule`. A
+ * The schedule registry — the Plinth equivalent of a conventional task scheduler. A
  * {@link Schedule} collects {@link Event}s registered via {@link Schedule.call} / {@link
  * Schedule.command}, reports which are due at a given moment, and runs them. Application code wires
- * its cadence here, exactly as a Laravel app does inside `App\Console\Kernel::schedule()`.
+ * its cadence here, exactly as a conventional app does inside `App\Console\Kernel::schedule()`.
  */
 
 import { spawn } from 'node:child_process'
@@ -85,7 +85,7 @@ export class Schedule {
    *
    * @param commandLine The shell command to run.
    * @param args        Extra arguments appended to the command line, already shell-quoted by the
-   *                    caller where needed (mirroring Laravel's `exec($command, $parameters)`).
+   *                    caller where needed.
    */
   exec(commandLine: string, args: string[] = []): Event {
     const full = args.length > 0 ? `${commandLine} ${args.join(' ')}` : commandLine
@@ -117,7 +117,7 @@ export class Schedule {
 
   /**
    * Wrap the registered events in a {@link Collection} for fluent inspection. A convenience the
-   * Laravel API doesn't expose but that fits Plinth's `@plinthjs/support`-first ergonomics.
+   * the usual API doesn't expose but that fits Plinth's `@plinthjs/support`-first ergonomics.
    */
   collect(): Collection<Event> {
     return new Collection(this.registered)
@@ -139,8 +139,7 @@ export class Schedule {
    * run-time gates ({@link Event.when} / {@link Event.skip}) and overlap lock
    * ({@link Event.withoutOverlapping}). A failure in one event is routed to its
    * {@link Event.onFailure} hooks and then swallowed so the remaining events still run — matching how
-   * Laravel's `ScheduleRunCommand` reports a failed task and carries on. The
-   * `Illuminate\Console\Scheduling\ScheduleRunCommand::handle` equivalent.
+   * the usual `ScheduleRunCommand` reports a failed task and carries on.
    */
   async runDueEvents(now: Date): Promise<void> {
     for (const event of this.dueEvents(now)) {

@@ -1,11 +1,11 @@
 /**
- * The {@link ConcurrencyDriver} contract — the `Illuminate\Contracts\Concurrency\Driver` equivalent.
+ * The {@link ConcurrencyDriver} contract —.
  *
  * A driver runs a batch of work concurrently (`run`) or schedules it to run after the current
  * response (`defer`). The two built-in drivers are the {@link AsyncDriver} (cooperative, on the event
  * loop — the default) and the worker-thread driver (true parallelism for CPU-bound work).
  *
- * The shape contract mirrors Laravel: a batch is either a positional array or a string-keyed record,
+ * The shape contract: a batch is either a positional array or a string-keyed record,
  * and `run` resolves to results in the *same shape* — an array maps to an array (same order), a
  * record maps to a record (same keys). If any unit throws, `run` rejects with that error.
  *
@@ -53,7 +53,7 @@ export type BatchResult<B> = B extends (infer E)[]
  * A handle returned by {@link ConcurrencyDriver.defer}. Deferred work is fire-and-forget: it is
  * scheduled to run after the current tick and its result/errors are intentionally discarded. The
  * handle lets a caller (or a test) force the work to run *now* and await its completion via
- * {@link DeferHandle.invoke}; awaiting never rejects, mirroring Laravel's after-response semantics
+ * {@link DeferHandle.invoke}; awaiting never rejects, mirroring the usual after-response semantics
  * where a failing deferred task must not crash the request.
  */
 export interface DeferHandle {

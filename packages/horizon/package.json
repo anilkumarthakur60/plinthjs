@@ -1,10 +1,9 @@
 {
   "name": "@plinthjs/horizon",
   "version": "0.1.0",
-  "description": "Plinth queue supervisor and metrics (the Laravel Horizon equivalent, headless).",
+  "description": "Plinth queue supervisor and metrics.",
   "keywords": [
     "plinth",
-    "laravel",
     "framework",
     "typescript",
     "horizon"

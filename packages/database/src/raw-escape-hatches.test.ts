@@ -56,7 +56,7 @@ describe('DefaultValue — raw Expression defaults', () => {
     blueprint.integer('attempts').default(3)
     const sql = grammar.compileCreate('sessions', blueprint)
     expect(sql).toContain('[id] UNIQUEIDENTIFIER NOT NULL DEFAULT NEWID()')
-    // Laravel's SqlServerGrammar quotes every literal default, numbers included.
+    // the reference framework SqlServerGrammar quotes every literal default, numbers included.
     expect(sql).toContain(`[attempts] INT NOT NULL DEFAULT '3'`)
   })
 })
@@ -223,7 +223,7 @@ describe('Named column-level index modifiers — unique()/fullText()/spatialInde
 
   it(
     'the unique-name round trip: a named unique() compiles a named index, and dropUnique() by ' +
-      'that same name (or by its columns, via the shared Laravel-style default naming) compiles ' +
+      'that same name compiles ' +
       'a DROP that targets the exact same name',
     () => {
       const grammar = new SqliteSchemaGrammar()
@@ -241,7 +241,7 @@ describe('Named column-level index modifiers — unique()/fullText()/spatialInde
         'DROP INDEX "users_email_unique"',
       ])
 
-      // Laravel's default naming convention (`{table}_{column}_unique`) names it identically, so
+      // the conventional default naming convention (`{table}_{column}_unique`) names it identically, so
       // dropping by columns alone — without remembering the explicit name — also agrees.
       const dropByColumns = new Blueprint('users')
       dropByColumns.dropUnique(['email'])
@@ -273,7 +273,7 @@ describe('Named column-level index modifiers — unique()/fullText()/spatialInde
     }
   })
 
-  it('column-level fullText()/spatialIndex() fold into collectIndexes with Laravel-style default names', () => {
+  it('column-level fullText()/spatialIndex() fold into collectIndexes with framework-style default names', () => {
     const blueprint = new Blueprint('posts')
     blueprint.string('body').fullText()
     blueprint.string('location').spatialIndex('posts_location_spatial')

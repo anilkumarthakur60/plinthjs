@@ -1,36 +1,36 @@
 /**
- * `SocialiteUser` — the normalised OAuth user returned by every provider, the Laravel
- * `Laravel\Socialite\Two\User` (and `Contracts\User`) equivalent. A provider maps the raw profile
+ * `SocialiteUser` — the normalised OAuth user returned by every provider, the conventional
+ * the conventional API (and `Contracts\User`) equivalent. A provider maps the raw profile
  * JSON it fetched into this common shape via {@link AbstractProvider.mapUserToObject}, so callers see
  * the same `id`/`name`/`email`/`avatar` fields no matter which provider issued them, plus the OAuth
  * `token`/`refreshToken`/`expiresIn` and the untouched provider payload under {@link SocialiteUser.raw}.
  */
 
 /**
- * The provider-agnostic fields a driver extracts from a raw profile. The Laravel
+ * The provider-agnostic fields a driver extracts from a raw profile. The conventional
  * `User::map([...])` attribute set, minus the token fields (those are attached separately from the
  * token-exchange response). Every field is optional except — by convention — the provider `id`.
  */
 export interface SocialiteUserAttributes {
-  /** The provider's unique user id (stringified). The Laravel `User::$id`. */
+  /** The provider's unique user id (stringified). */
   id: string
-  /** The user's handle/login, when the provider exposes one. The Laravel `User::$nickname`. */
+  /** The user's handle/login, when the provider exposes one. */
   nickname?: string
-  /** The user's display name. The Laravel `User::$name`. */
+  /** The user's display name. */
   name?: string
-  /** The user's email, when granted by scope. The Laravel `User::$email`. */
+  /** The user's email, when granted by scope. */
   email?: string
-  /** A URL to the user's avatar. The Laravel `User::$avatar`. */
+  /** A URL to the user's avatar. */
   avatar?: string
 }
 
 /** The OAuth token fields attached to a user from the token-exchange response. */
 export interface SocialiteUserToken {
-  /** The OAuth access token. The Laravel `User::$token`. */
+  /** The OAuth access token. */
   token: string
-  /** The OAuth refresh token, when the provider issues one. The Laravel `User::$refreshToken`. */
+  /** The OAuth refresh token, when the provider issues one. */
   refreshToken?: string
-  /** Seconds until the access token expires, when reported. The Laravel `User::$expiresIn`. */
+  /** Seconds until the access token expires, when reported. */
   expiresIn?: number
 }
 
@@ -41,23 +41,23 @@ export interface SocialiteUserToken {
  * round-trips cleanly under `exactOptionalPropertyTypes`.
  */
 export class SocialiteUser {
-  /** The provider's unique user id. The Laravel `User::$id`. */
+  /** The provider's unique user id. */
   readonly id: string
-  /** The user's handle/login, if any. The Laravel `User::$nickname`. */
+  /** The user's handle/login, if any. */
   readonly nickname?: string
-  /** The user's display name, if any. The Laravel `User::$name`. */
+  /** The user's display name, if any. */
   readonly name?: string
-  /** The user's email, if any. The Laravel `User::$email`. */
+  /** The user's email, if any. */
   readonly email?: string
-  /** A URL to the user's avatar, if any. The Laravel `User::$avatar`. */
+  /** A URL to the user's avatar, if any. */
   readonly avatar?: string
-  /** The OAuth access token used to fetch this profile. The Laravel `User::$token`. */
+  /** The OAuth access token used to fetch this profile. */
   readonly token: string
-  /** The OAuth refresh token, if issued. The Laravel `User::$refreshToken`. */
+  /** The OAuth refresh token, if issued. */
   readonly refreshToken?: string
-  /** Seconds until the access token expires, if reported. The Laravel `User::$expiresIn`. */
+  /** Seconds until the access token expires, if reported. */
   readonly expiresIn?: number
-  /** The untouched provider profile payload. The Laravel `User::getRaw()`. */
+  /** The untouched provider profile payload. */
   readonly raw: Record<string, unknown>
 
   /**
@@ -81,32 +81,32 @@ export class SocialiteUser {
     this.raw = raw
   }
 
-  /** The provider's user id. The Laravel `User::getId()`. */
+  /** The provider's user id. */
   getId(): string {
     return this.id
   }
 
-  /** The user's handle/login, or `undefined`. The Laravel `User::getNickname()`. */
+  /** The user's handle/login, or `undefined`. */
   getNickname(): string | undefined {
     return this.nickname
   }
 
-  /** The user's display name, or `undefined`. The Laravel `User::getName()`. */
+  /** The user's display name, or `undefined`. */
   getName(): string | undefined {
     return this.name
   }
 
-  /** The user's email, or `undefined`. The Laravel `User::getEmail()`. */
+  /** The user's email, or `undefined`. */
   getEmail(): string | undefined {
     return this.email
   }
 
-  /** The user's avatar URL, or `undefined`. The Laravel `User::getAvatar()`. */
+  /** The user's avatar URL, or `undefined`. */
   getAvatar(): string | undefined {
     return this.avatar
   }
 
-  /** The untouched provider payload. The Laravel `User::getRaw()`. */
+  /** The untouched provider payload. */
   getRaw(): Record<string, unknown> {
     return this.raw
   }

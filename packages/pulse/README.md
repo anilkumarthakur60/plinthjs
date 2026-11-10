@@ -1,6 +1,6 @@
 # @plinthjs/pulse
 
-A headless application performance recorder for Plinth, the Laravel Pulse equivalent (minus the
+A headless application performance recorder for Plinth, the Pulse equivalent (minus the
 dashboard). `Pulse` records small `{ type, key, value?, tags? }` measurements into a swappable
 `PulseStore`, and rolls them up with `count`, `min`, `max`, `sum`, `avg` and `p95` aggregates,
 optionally bucketed into fixed time windows. Recorder helpers turn slow queries, slow requests,

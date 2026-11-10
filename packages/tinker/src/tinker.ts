@@ -1,5 +1,5 @@
 /**
- * `Tinker` — the Plinth REPL engine, the Laravel `Laravel\Tinker` equivalent.
+ * `Tinker` — the Plinth REPL engine.
  *
  * The package splits the REPL into two halves so the interesting half is unit-testable:
  *
@@ -29,8 +29,7 @@ export type TinkerContext = Record<string, unknown>
 /** Options for constructing a {@link Tinker}. */
 export interface TinkerOptions {
   /**
-   * A `@plinthjs/core` {@link Application} to expose to evaluated code as `app` (mirrors Laravel
-   * Tinker booting the framework so `app()` and friends are available). Omit for a bare REPL.
+   * A `@plinthjs/core` {@link Application} to expose to evaluated code as `app`. Omit for a bare REPL.
    */
   app?: Application
   /**

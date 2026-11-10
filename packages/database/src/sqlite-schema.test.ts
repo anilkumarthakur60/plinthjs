@@ -2,7 +2,7 @@
  * `SqliteSchemaGrammar` — the real SQLite DDL compiler, as opposed to the base `SchemaGrammar`
  * (which throws on anything beyond a plain `ALTER TABLE`). Exact-string assertions throughout:
  * this grammar's whole reason to exist is the exact shape of the SQL it emits, especially the
- * rebuild sequence, where Laravel's own comments warn a port is most likely to break.
+ * rebuild sequence, where the reference implementation's own comments warn a port is most likely to break.
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 

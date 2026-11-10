@@ -1,6 +1,6 @@
 /**
  * Concurrent request pool — runs many requests with a bounded concurrency limit and returns the
- * results in the same order they were supplied. The Laravel `Http::pool(fn ($pool) => [...])`
+ * results in the same order they were supplied. The `Http::pool(fn ($pool) => [...])`
  * equivalent: dispatch a batch of requests in parallel, then read the ordered responses.
  *
  * Each pooled item is a thunk returning a promise (e.g. `() => Http({ fetch }).get(url)`), so the
@@ -16,14 +16,14 @@ export type PoolRequest<T> = () => Promise<T>
 export interface PoolOptions {
   /**
    * Maximum number of requests in flight at once. Defaults to running them all concurrently
-   * (`Infinity`). The Laravel pool runs unbounded; a limit is offered for politeness/back-pressure.
+   * (`Infinity`).
    */
   concurrency?: number
 }
 
 /**
  * A single pool result, mirroring `Promise.allSettled`: either a fulfilled value or the rejection
- * reason. Lets one failing request not reject the whole batch. The Laravel pool likewise surfaces
+ * reason. Lets one failing request not reject the whole batch. The usual pool likewise surfaces
  * each response (or exception) by index.
  */
 export type PoolResult<T> =
@@ -33,7 +33,7 @@ export type PoolResult<T> =
 /**
  * Run `requests` with at most `concurrency` in flight, returning a {@link PoolResult} per request
  * in the original order. A rejected request is captured (never throws); inspect `status` to branch.
- * The Laravel `Http::pool(...)` equivalent for arbitrary deferred requests.
+ *
  */
 export async function pool<T = HttpResponse>(
   requests: readonly PoolRequest<T>[],
@@ -81,7 +81,7 @@ export async function pool<T = HttpResponse>(
 
 /**
  * Like {@link pool}, but resolves to the fulfilled values in order and rejects if any request
- * fails (the first rejection encountered by index). The Laravel pool "happy path" equivalent for
+ * fails (the first rejection encountered by index). The usual pool "happy path" equivalent for
  * callers that prefer fail-fast semantics over per-item results.
  */
 export async function poolValues<T = HttpResponse>(

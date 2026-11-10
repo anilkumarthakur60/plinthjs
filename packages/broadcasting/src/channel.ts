@@ -1,8 +1,8 @@
 /**
- * Broadcast channels — the `Illuminate\Broadcasting\Channel` family. A {@link Channel} is the
+ * Broadcast channels. A {@link Channel} is the
  * destination a broadcast event is published to; its {@link Channel.name} is the string put on the
  * wire and handed to the client-side broadcaster. {@link PrivateChannel} and {@link PresenceChannel}
- * prefix that wire name with `private-` / `presence-` exactly as Laravel does, which is also how the
+ * prefix that wire name with `private-` / `presence-` as is conventional, which is also how the
  * authorization layer decides whether a channel needs an auth check.
  *
  * Channels are deterministic value objects — no clock, no I/O — so they are trivially comparable in
@@ -10,7 +10,7 @@
  */
 
 /**
- * A public broadcast channel — the `Illuminate\Broadcasting\Channel` equivalent. Its
+ * A public broadcast channel —. Its
  * {@link Channel.name} (the wire name) equals its {@link Channel.baseName}; a public channel needs no
  * authorization. {@link PrivateChannel} / {@link PresenceChannel} extend this with a name prefix.
  */
@@ -41,7 +41,7 @@ export class Channel {
 }
 
 /**
- * A private broadcast channel — the `Illuminate\Broadcasting\PrivateChannel` equivalent. Its
+ * A private broadcast channel —. Its
  * {@link PrivateChannel.name} is the base name prefixed with `private-`, and clients must pass an
  * authorization check (see the channel registry) before subscribing.
  */
@@ -53,7 +53,7 @@ export class PrivateChannel extends Channel {
 }
 
 /**
- * A presence broadcast channel — the `Illuminate\Broadcasting\PresenceChannel` equivalent. Its
+ * A presence broadcast channel —. Its
  * {@link PresenceChannel.name} is the base name prefixed with `presence-`. Like a private channel it
  * requires authorization, and the auth callback's returned object becomes the member's presence data.
  */
@@ -66,7 +66,7 @@ export class PresenceChannel extends Channel {
 
 /**
  * Build a {@link Channel} of the given `visibility` for `baseName` — the convenience mirroring how
- * Laravel offers `new Channel`, `new PrivateChannel`, `new PresenceChannel`. Defaults to a public
+ * most frameworks offer `new Channel`, `new PrivateChannel`, `new PresenceChannel`. Defaults to a public
  * channel.
  */
 export function channel(baseName: string, visibility?: 'public' | 'private' | 'presence'): Channel {

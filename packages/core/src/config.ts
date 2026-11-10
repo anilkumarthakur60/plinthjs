@@ -12,7 +12,7 @@ import { dataGet, dataSet } from '@plinthjs/support'
 type ConfigData = Record<string, unknown>
 
 /**
- * A serialisable snapshot of a {@link Config} repository — the in-memory form of Laravel's
+ * A serialisable snapshot of a {@link Config} repository — the in-memory form of the reference framework's
  * `bootstrap/cache/config.php`. Produced by {@link Config.cache} and consumed by
  * {@link Config.loadCached} (or the `cached` constructor option).
  */
@@ -30,8 +30,7 @@ export class Config {
   private items: ConfigData
 
   constructor(items: ConfigData = {}, options: ConfigOptions = {}) {
-    // A cached snapshot wins over the passed-in items (mirrors Laravel loading the cached
-    // config in place of re-reading every `config/*` file). The snapshot is deep-cloned so the
+    // A cached snapshot wins over the passed-in items. The snapshot is deep-cloned so the
     // live repository never shares structure with the (potentially reused) cache object.
     this.items = options.cached ? structuredClone(options.cached.items) : items
   }
@@ -60,7 +59,7 @@ export class Config {
   }
 
   /**
-   * Read a value by dot-path, asserting it is a string (the Laravel `Config::string`). A missing
+   * Read a value by dot-path, asserting it is a string. A missing
    * key takes `def` first, so a string default passes; the resolved value is then type-checked.
    *
    * @throws TypeError when the resolved value (including `undefined` for a missing key with no
@@ -71,8 +70,7 @@ export class Config {
   }
 
   /**
-   * Read a value by dot-path, asserting it is an integer (the Laravel `Config::integer` — like
-   * PHP's `is_int`, a fractional number fails).
+   * Read a value by dot-path, asserting it is an integer.
    *
    * @throws TypeError when the resolved value is not an integer number.
    */
@@ -81,7 +79,7 @@ export class Config {
   }
 
   /**
-   * Read a value by dot-path, asserting it is a number (the Laravel `Config::float`). JavaScript
+   * Read a value by dot-path, asserting it is a number. JavaScript
    * has no int/float split, so — deviating from PHP's `is_float` — any finite number passes,
    * integers included.
    *
@@ -97,7 +95,7 @@ export class Config {
   }
 
   /**
-   * Read a value by dot-path, asserting it is a boolean (the Laravel `Config::boolean`).
+   * Read a value by dot-path, asserting it is a boolean.
    *
    * @throws TypeError when the resolved value is not a boolean.
    */
@@ -111,7 +109,7 @@ export class Config {
   }
 
   /**
-   * Read a value by dot-path, asserting it is an array (the Laravel `Config::array`).
+   * Read a value by dot-path, asserting it is an array.
    *
    * @throws TypeError when the resolved value is not an array.
    */
@@ -121,7 +119,7 @@ export class Config {
 
   /**
    * The shared body of the typed getters: resolve `key` (falling back to `def` when absent), then
-   * either return the value or throw the Laravel-style descriptive `TypeError` when the resolved
+   * either return the value or throw the conventional descriptive `TypeError` when the resolved
    * value fails the `check` guard.
    */
   private typed<T>(
@@ -140,8 +138,7 @@ export class Config {
   }
 
   /**
-   * Read many values at once, returning a record keyed by the requested dot-paths (the Laravel
-   * `Config::getMany`). Missing keys resolve to `undefined`.
+   * Read many values at once, returning a record keyed by the requested dot-paths. Missing keys resolve to `undefined`.
    */
   getMany(keys: string[]): Record<string, unknown> {
     const out: Record<string, unknown> = {}
@@ -152,7 +149,7 @@ export class Config {
   }
 
   /**
-   * Prepend a value to an array config value (the Laravel `Config::prepend`). A missing key is
+   * Prepend a value to an array config value. A missing key is
    * treated as an empty array; a present non-array value is wrapped before prepending.
    */
   prepend(key: string, value: unknown): this {
@@ -162,7 +159,7 @@ export class Config {
   }
 
   /**
-   * Append a value to an array config value (the Laravel `Config::push`). A missing key is treated
+   * Append a value to an array config value. A missing key is treated
    * as an empty array; a present non-array value is wrapped before appending.
    */
   push(key: string, value: unknown): this {
@@ -250,7 +247,7 @@ function defaultSource(): EnvSource {
 }
 
 /**
- * Read an environment variable with Laravel-style coercion: `true`/`false` → boolean,
+ * Read an environment variable with conventional coercion: `true`/`false` → boolean,
  * `null`/`(null)` → null, `empty`/`(empty)` → '', numeric strings → number. Returns `def`
  * (resolved if a thunk) when unset.
  */

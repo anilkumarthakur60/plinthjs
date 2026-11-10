@@ -52,7 +52,7 @@ export class Grammar {
     if (spec.havings.length > 0) parts.push(`having ${this.compileWheres(spec.havings, bindings)}`)
 
     // With unions present, wrap the base select and append each `union [all] <member>` before the
-    // outer order/limit/offset, mirroring Laravel's `compileUnions`. Each member is wrapped via
+    // outer order/limit/offset, mirroring the conventional `compileUnions`. Each member is wrapped via
     // {@link wrapUnion} (SQLite cannot parenthesise a bare compound operand).
     let sql = parts.join(' ')
     if (spec.unions.length > 0) {
@@ -78,7 +78,7 @@ export class Grammar {
   compileInsert(table: string, rows: Row[]): CompiledQuery {
     const columns = Object.keys(rows[0] ?? {})
     // An all-defaults row — `insert({})` — has no column list; SQLite/Postgres spell that
-    // `default values` (the Laravel `Grammar::compileInsert` empty-values branch). MySQL
+    // `default values`. MySQL
     // overrides this with its `() values ()` form.
     if (columns.length === 0) {
       return { sql: this.compileEmptyInsert(table), bindings: [] }
@@ -139,8 +139,7 @@ export class Grammar {
   }
 
   /**
-   * Compile an "upsert" — `insert ... on conflict (<uniqueBy>) do update set ...` — the SQLite
-   * `Illuminate\Database\Query\Grammars\SQLiteGrammar::compileUpsert` equivalent. `uniqueBy` names
+   * Compile an "upsert" — `insert ... on conflict (<uniqueBy>) do update set ...` — the SQLite form. `uniqueBy` names
    * the conflict-target column(s); `update` (when omitted) defaults to every inserted column that
    * is not part of `uniqueBy`, each set to its `excluded` value.
    */
@@ -187,7 +186,7 @@ export class Grammar {
 
   /**
    * Interpolate `bindings` into `sql`'s `?` placeholders, properly quoted — the engine behind
-   * `QueryBuilder::toRawSql` (Laravel's `Grammar::substituteBindingsIntoRawSql`).
+   * `QueryBuilder::toRawSql`.
    */
   substituteBindings(sql: string, bindings: readonly Binding[]): string {
     let index = 0
@@ -403,7 +402,7 @@ export class Grammar {
   }
 
   /**
-   * Compile a pessimistic lock into the standard `for update` / `for share` clause — the base
+   * Compile a pessimistic lock into the conventional `for update` / `for share` clause — the base
    * `Grammar::compileLock` equivalent. SQLite does not support row locks and silently relies on
    * its connection-level locking, so a SQLite deployment overrides this to emit nothing; it is
    * kept here so the lock survives into the compiled SQL for dialects that honour it.
@@ -476,8 +475,7 @@ export class Grammar {
 }
 
 /**
- * `MySqlGrammar` — the MySQL/MariaDB-flavoured query grammar (the
- * `Illuminate\Database\Query\Grammars\MySqlGrammar` equivalent). It differs from the SQLite base in
+ * `MySqlGrammar` — the MySQL/MariaDB-flavoured query grammar. It differs from the SQLite base in
  * only a few places: identifiers are wrapped in backticks, compound (union) operands may be
  * parenthesised directly, and an upsert compiles to `ON DUPLICATE KEY UPDATE col = VALUES(col)`
  * rather than SQLite's `ON CONFLICT ... DO UPDATE`. Bindings still use `?` placeholders, which
@@ -583,8 +581,7 @@ export class MySqlGrammar extends Grammar {
 }
 
 /**
- * `PostgresGrammar` — the PostgreSQL-flavoured query grammar (the
- * `Illuminate\Database\Query\Grammars\PostgresGrammar` equivalent). Identifiers are double-quoted
+ * `PostgresGrammar` — the PostgreSQL-flavoured query grammar. Identifiers are double-quoted
  * (inherited from the base), compound operands may be parenthesised directly, an upsert compiles
  * to the same `on conflict … do update set … excluded.…` the SQLite base emits, `insertGetId`
  * appends `returning <sequence>` so a Postgres driver can surface the new id, and `whereLike`'s

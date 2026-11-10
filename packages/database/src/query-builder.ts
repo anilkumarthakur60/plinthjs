@@ -1,6 +1,5 @@
 /**
- * `QueryBuilder` — the fluent, chainable query surface (the Laravel `Illuminate\Database\Query\
- * Builder` equivalent). Accumulates a {@link QuerySpec}, compiles it via the connection's
+ * `QueryBuilder` — the fluent, chainable query surface. Accumulates a {@link QuerySpec}, compiles it via the connection's
  * {@link Grammar}, and executes through the {@link Connection}.
  */
 
@@ -37,8 +36,7 @@ export type WhereCallback = (query: QueryBuilder) => void
 export type SubQuery = QueryBuilder | ((query: QueryBuilder) => void)
 
 /**
- * Thrown by {@link QueryBuilder.sole} when no row matches — the
- * `Illuminate\Database\RecordsNotFoundException` equivalent.
+ * Thrown by {@link QueryBuilder.sole} when no row matches.
  */
 export class RecordsNotFoundError extends Error {
   constructor(message = 'No records found.') {
@@ -48,8 +46,7 @@ export class RecordsNotFoundError extends Error {
 }
 
 /**
- * Thrown by {@link QueryBuilder.sole} when more than one row matches — the
- * `Illuminate\Database\MultipleRecordsFoundException` equivalent.
+ * Thrown by {@link QueryBuilder.sole} when more than one row matches.
  */
 export class MultipleRecordsFoundError extends Error {
   constructor(
@@ -119,7 +116,7 @@ export class QueryBuilder {
 
     const [op, val] = normalizeOperator(operator, value)
 
-    // `where('col', null)` → `is null`, matching Laravel's convenience.
+    // `where('col', null)` → `is null`, matching the conventional convenience.
     if (val === null && (op === '=' || op === '!=' || op === '<>')) {
       return this.whereNull(column, boolean, op !== '=')
     }
@@ -134,7 +131,7 @@ export class QueryBuilder {
 
   /**
    * Negate a where (or a whole callback group) — `whereNot('admin', true)` compiles to
-   * `not ("admin" = ?)`. The Laravel `Builder::whereNot` equivalent.
+   * `not ("admin" = ?)`.
    */
   whereNot(
     column: Column | WhereCallback,
@@ -223,8 +220,7 @@ export class QueryBuilder {
   }
 
   /**
-   * A LIKE with an explicit case-sensitivity flag — the Laravel 11 `Builder::whereLike`
-   * equivalent. Defaults to case-insensitive, whatever the dialect's native `like` does.
+   * A LIKE with an explicit case-sensitivity flag. Defaults to case-insensitive, whatever the dialect's native `like` does.
    */
   whereLike(
     column: Column,
@@ -241,7 +237,7 @@ export class QueryBuilder {
     return this.whereLike(column, value, caseSensitive, 'or')
   }
 
-  /** The negated `whereLike` — the Laravel `Builder::whereNotLike` equivalent. */
+  /** The negated `whereLike`. */
   whereNotLike(column: Column, value: string, caseSensitive = false): this {
     return this.whereLike(column, value, caseSensitive, 'and', true)
   }
@@ -251,8 +247,7 @@ export class QueryBuilder {
   }
 
   /**
-   * Require *any* of `columns` to satisfy the condition — `("a" = ? or "b" = ?)`. The Laravel
-   * `Builder::whereAny` equivalent.
+   * Require *any* of `columns` to satisfy the condition — `("a" = ? or "b" = ?)`.
    */
   whereAny(columns: Column[], operator?: Binding, value?: Binding, boolean: Bool = 'and'): this {
     return this.columnGroupWhere(columns, operator, value, boolean, 'or', false)
@@ -265,7 +260,7 @@ export class QueryBuilder {
 
   /**
    * Require *none* of `columns` to satisfy the condition — `not ("a" = ? or "b" = ?)`. The
-   * Laravel `Builder::whereNone` equivalent.
+   * `Builder::whereNone` equivalent.
    */
   whereNone(columns: Column[], operator?: Binding, value?: Binding, boolean: Bool = 'and'): this {
     return this.columnGroupWhere(columns, operator, value, boolean, 'or', true)
@@ -542,13 +537,13 @@ export class QueryBuilder {
 
   // --- Unions --------------------------------------------------------------
 
-  /** Append a `union` of another query — the Laravel `Builder::union` equivalent. */
+  /** Append a `union` of another query. */
   union(other: QueryBuilder, all = false): this {
     this.spec.unions.push({ spec: other.spec, all })
     return this
   }
 
-  /** Append a `union all` of another query — the Laravel `Builder::unionAll` equivalent. */
+  /** Append a `union all` of another query. */
   unionAll(other: QueryBuilder): this {
     return this.union(other, true)
   }
@@ -1011,7 +1006,7 @@ interface CursorOrder {
 
 /**
  * Constrain `query` to the rows strictly beyond `cursor` in the ordering — the lexicographic
- * `(c1 op v1) or (c1 = v1 and c2 op v2) or ...` predicate Laravel's `Builder::ensureOrderForCursor`
+ * `(c1 op v1) or (c1 = v1 and c2 op v2) or ...` predicate the conventional `Builder::ensureOrderForCursor`
  * + cursor where-clauses produce. `op` is `>` for an effectively-ascending column, `<` otherwise.
  */
 function applyCursorWheres(

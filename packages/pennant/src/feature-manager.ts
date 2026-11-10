@@ -1,5 +1,5 @@
 /**
- * The feature manager — the Laravel `Laravel\Pennant\FeatureManager` (`Feature` facade) equivalent.
+ * The feature manager.
  *
  * A {@link FeatureManager} holds named feature definitions whose value is computed by a resolver
  * that may depend on a *scope* (a user, a team, a request — anything). Resolved values are cached
@@ -23,14 +23,13 @@ import { createHash } from 'node:crypto'
 export type FeatureResolver = (scope?: unknown) => unknown
 
 /**
- * Serializes a scope to a stable cache key — the Laravel `FeatureScopeable`/`Feature::resolveScope`
+ * Serializes a scope to a stable cache key — the `FeatureScopeable`/`Feature::resolveScope`
  * equivalent. Two scopes that serialize to the same string share a resolved value.
  */
 export type ScopeSerializer = (scope: unknown) => string
 
 /**
- * Resolves the *default* scope used when a feature is queried without an explicit one — the Laravel
- * `Feature::resolveScopeUsing` equivalent. Returning `undefined` selects the global/null scope.
+ * Resolves the *default* scope used when a feature is queried without an explicit one. Returning `undefined` selects the global/null scope.
  */
 export type ScopeResolver = () => unknown
 
@@ -96,7 +95,7 @@ function stringifyIdentifier(identifier: unknown): string {
 }
 
 /**
- * `FeatureManager` — the `Laravel\Pennant\FeatureManager` equivalent. Registers feature resolvers
+ * `FeatureManager` —. Registers feature resolvers
  * and answers `active`/`inactive`/`value` per scope, caching each resolution so a resolver runs
  * once per scope. Overrides and a fluent {@link FeatureManager.for} accessor round out the surface.
  */
@@ -153,7 +152,7 @@ export class FeatureManager {
   }
 
   /**
-   * Serialize `scope` to the stable string key under which its values are stored — the seam Laravel
+   * Serialize `scope` to the stable string key under which its values are stored — the seam the conventional
    * exposes as `Feature::serializeScope`. The default scope is substituted first (so `scopeKey()`
    * keys the default scope), then the configured {@link ScopeSerializer} runs. Two scopes producing
    * the same key share storage; the default serializer keys by `featureScopeIdentifier()`/
@@ -505,7 +504,7 @@ export function variant<T>(values: readonly T[], seed: string, weights?: readonl
 }
 
 /**
- * A deterministic two-outcome lottery — the Laravel `Illuminate\Support\Lottery` analogue, minus the
+ * A deterministic two-outcome lottery — the conventional API analogue, minus the
  * randomness. Constructed from odds (e.g. `Lottery.odds(1, 100)` for a 1-in-100 chance), it reports
  * whether a given `seed` *wins*. Because the verdict comes from {@link seedFraction}, the same seed
  * always wins or always loses — ideal for a stable per-scope rollout inside a feature resolver:

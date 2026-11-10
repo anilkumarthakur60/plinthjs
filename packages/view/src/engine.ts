@@ -1,5 +1,5 @@
 /**
- * `ViewEngine` — the Laravel `Illuminate\View\Factory` equivalent. It holds named templates
+ * `ViewEngine`. It holds named templates
  * (compiled once on registration), shared data available to every view, resolves `@include` against
  * itself, drives `@extends`/`@section`/`@yield` layout inheritance (a child is rendered to collect
  * its sections, then its parent layout is rendered with those sections in scope, recursing for
@@ -67,14 +67,14 @@ export class ViewEngine {
     return this.templates.has(name)
   }
 
-  /** Share data with every rendered view (the Laravel `View::share`). */
+  /** Share data with every rendered view. */
   share(data: Record<string, unknown>): this {
     Object.assign(this.shared, data)
     return this
   }
 
   /**
-   * Register a compile-time custom directive (the Laravel `Blade::directive`). The handler
+   * Register a compile-time custom directive. The handler
    * receives the raw expression between the directive's parentheses (trimmed; `''` when absent)
    * and returns JavaScript statements spliced into the compiled template — call `__append(html)`
    * to emit output and `__escape(value)` to HTML-escape it. Custom directives take precedence

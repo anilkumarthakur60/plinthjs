@@ -1,19 +1,19 @@
 /**
- * Model factories — the Laravel `Illuminate\Database\Eloquent\Factories` equivalent. A {@link Factory}
+ * Model factories. A {@link Factory}
  * pairs a model class with a definition (a function returning default attributes per index) and
  * builds unsaved ({@link Factory.make}) or persisted ({@link Factory.create}) models, with chainable
  * {@link Factory.count}, {@link Factory.state}, and {@link Factory.sequence}. Factories are immutable:
  * every builder returns a new {@link Factory}, so a base factory can be reused freely.
  *
- * Unlike Laravel, no Faker is bundled (Plinth stays dependency-free) — the definition supplies values,
+ * Unlike the reference framework, no Faker is bundled (Plinth stays dependency-free) — the definition supplies values,
  * receiving the zero-based `index` so sequences and unique fields are easy to derive. Plug in any
  * data generator you like inside the definition.
  *
- * **Array contract.** Unlike Laravel (where `make()` returns a single model when `count` is unset and
+ * **Array contract.** Unlike the reference framework (where `make()` returns a single model when `count` is unset and
  * a collection otherwise), Plinth's `make`/`create`/`raw` *always* return arrays of length
  * {@link Factory.count} — singular {@link Factory.makeOne}/{@link Factory.createOne}/{@link Factory.rawOne}
  * cover the one-model case. This preserves the package's original behaviour; {@link Factory.makeMany}/
- * {@link Factory.createMany} are added as Laravel-named conveniences over the same array contract.
+ * {@link Factory.createMany} are added as the conventionally named conveniences over the same array contract.
  */
 import { BelongsTo, HasMany, HasOne } from './relations'
 
@@ -34,7 +34,7 @@ export type FactoryStateArg = FactoryState | Row
 export type SequenceValue = Row | ((index: number) => Row)
 
 /**
- * A hook run after each instance is made/created (the Laravel `afterMaking`/`afterCreating`).
+ * A hook run after each instance is made/created.
  * `afterMaking` hooks fire from the synchronous {@link Factory.make}/{@link Factory.makeOne}, so a
  * promise they return is not awaited there; on the async {@link Factory.create} path every hook
  * (making and creating) is awaited in order.
@@ -132,7 +132,7 @@ export class Factory<M extends Model> {
   }
 
   /**
-   * Layer a state over the definition (the Laravel `state`). Accepts either a transform
+   * Layer a state over the definition. Accepts either a transform
    * `(attributes, index) => Row` or a plain partial attribute set; states apply in order, each
    * merged over the running attributes.
    */
@@ -141,7 +141,7 @@ export class Factory<M extends Model> {
   }
 
   /**
-   * Cycle attribute sets across generated models by index (the Laravel `sequence`). The i-th
+   * Cycle attribute sets across generated models by index. The i-th
    * instance merges `sets[i % sets.length]`; each entry may be a plain partial or `(index) => Row`.
    */
   sequence(...sets: SequenceValue[]): Factory<M> {
@@ -152,18 +152,18 @@ export class Factory<M extends Model> {
     })
   }
 
-  /** Register a hook run after each model is made (the Laravel `afterMaking`). Immutable/chainable. */
+  /** Register a hook run after each model is made. Immutable/chainable. */
   afterMaking(hook: FactoryHook<M>): Factory<M> {
     return this.clone({ afterMakingHooks: [...this.afterMakingHooks, hook] })
   }
 
-  /** Register a hook run after each model is created (the Laravel `afterCreating`). Immutable/chainable. */
+  /** Register a hook run after each model is created. Immutable/chainable. */
   afterCreating(hook: FactoryHook<M>): Factory<M> {
     return this.clone({ afterCreatingHooks: [...this.afterCreatingHooks, hook] })
   }
 
   /**
-   * Associate every created model with a parent via a `belongsTo` relation (the Laravel `for`). On
+   * Associate every created model with a parent via a `belongsTo` relation. On
    * {@link create} the parent's owner key is copied into the child's foreign key before saving. The
    * parent may be a saved {@link Model} or a {@link Factory} (created once, lazily). When `relation`
    * is omitted it is inferred as the sole `belongsTo` whose target matches the parent's model class.
@@ -174,7 +174,7 @@ export class Factory<M extends Model> {
 
   /**
    * Associate every created model with children produced by `factory` via a `hasMany`/`hasOne`
-   * relation (the Laravel `has`). On {@link create}, after the parent is saved, the children are
+   * relation. On {@link create}, after the parent is saved, the children are
    * built and persisted with the parent's foreign key set. When `relation` is omitted it is inferred
    * as the sole `hasMany`/`hasOne` whose target matches the child factory's model class.
    */
@@ -204,7 +204,7 @@ export class Factory<M extends Model> {
   }
 
   /**
-   * Build a single unsaved model (the Laravel `makeOne`). Synchronous; {@link afterMaking} hooks
+   * Build a single unsaved model. Synchronous; {@link afterMaking} hooks
    * fire here but a promise one returns is not awaited (use {@link create} for awaited hooks).
    */
   makeOne(overrides: Row = {}, index = 0): M {
@@ -213,25 +213,25 @@ export class Factory<M extends Model> {
     return model
   }
 
-  /** Build {@link count} unsaved models (the Laravel `make`). Always returns an array. */
+  /** Build {@link count} unsaved models. Always returns an array. */
   make(overrides: Row = {}): M[] {
     return Array.from({ length: this.amount }, (_unused, index) => this.makeOne(overrides, index))
   }
 
-  /** Build `n` unsaved models (the Laravel `makeMany`); convenience for `count(n).make()`. */
+  /** Build `n` unsaved models; convenience for `count(n).make()`. */
   makeMany(n: number, overrides: Row = {}): M[] {
     return this.count(n).make(overrides)
   }
 
-  /** Build and persist a single model (the Laravel `createOne`). Runs after-making then -creating hooks. */
+  /** Build and persist a single model. Runs after-making then -creating hooks. */
   async createOne(overrides: Row = {}, index = 0): Promise<M> {
     const parent = await this.resolveForParent()
     return this.persistOne(parent, overrides, index)
   }
 
-  /** Build and persist {@link count} models, in order (the Laravel `create`). Always returns an array. */
+  /** Build and persist {@link count} models, in order. Always returns an array. */
   async create(overrides: Row = {}): Promise<M[]> {
-    // Resolve a `for` parent factory once so the whole batch shares one parent (the Laravel `for`).
+    // Resolve a `for` parent factory once so the whole batch shares one parent.
     const parent = await this.resolveForParent()
     const models: M[] = []
     for (let index = 0; index < this.amount; index += 1) {
@@ -240,7 +240,7 @@ export class Factory<M extends Model> {
     return models
   }
 
-  /** Build and persist `n` models (the Laravel `createMany`); convenience for `count(n).create()`. */
+  /** Build and persist `n` models; convenience for `count(n).create()`. */
   async createMany(n: number, overrides: Row = {}): Promise<M[]> {
     return this.count(n).create(overrides)
   }
@@ -286,7 +286,7 @@ export class Factory<M extends Model> {
   }
 }
 
-/** Define (and register) a factory for a model. The Laravel `Factory::define` / `HasFactory` analog. */
+/** Define (and register) a factory for a model. */
 export function defineFactory<M extends Model>(
   model: ModelStatic<M>,
   definition: FactoryDefinition,
@@ -298,7 +298,7 @@ export function defineFactory<M extends Model>(
   return factory
 }
 
-/** Retrieve the factory registered for a model (the Laravel `Model::factory()`), or throw. */
+/** Retrieve the factory registered for a model, or throw. */
 export function factoryFor<M extends Model>(model: ModelStatic<M>): Factory<M> {
   const factory = registry.get(model)
   if (factory === undefined) {

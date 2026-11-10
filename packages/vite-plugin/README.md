@@ -1,6 +1,6 @@
 # @plinthjs/vite-plugin
 
-The Plinth Vite plugin, the `laravel-vite-plugin` equivalent. It is the build-time half of Plinth's
+The Plinth Vite plugin, the conventional first-party Vite plugin equivalent. It is the build-time half of Plinth's
 Vite integration; `@plinthjs/vite` is the runtime half that turns entrypoints into `<script>` and
 `<link>` tags. Given your entrypoints, the plugin:
 

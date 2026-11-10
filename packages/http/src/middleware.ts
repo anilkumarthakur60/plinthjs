@@ -1,5 +1,5 @@
 /**
- * Middleware — the Laravel `Illuminate\Pipeline`-driven HTTP middleware stack. A
+ * Middleware — the conventional, API-driven HTTP middleware stack. A
  * {@link Middleware} receives the {@link Request} and a `next` continuation, and either calls
  * `next` (passing control inward) or returns a {@link Response} directly to short-circuit.
  * {@link runMiddleware} composes a stack around a final handler; {@link isTerminable} /
@@ -13,8 +13,7 @@ export type Next = (req: Request) => Promise<Response>
 
 /**
  * An HTTP middleware. Call `next(req)` to continue (optionally with a modified request), or return
- * a {@link Response} without calling `next` to short-circuit the stack. The Laravel
- * `handle($request, Closure $next)` equivalent.
+ * a {@link Response} without calling `next` to short-circuit the stack.
  */
 export type Middleware = (req: Request, next: Next) => Promise<Response>
 
@@ -67,7 +66,7 @@ export function composeMiddleware(stack: readonly MiddlewareEntry[], destination
 
 /**
  * Compose `stack` around `destination`, running the middleware left-to-right (outermost first) and
- * returning the resulting {@link Response}. Equivalent to passing the request through Laravel's
+ * returning the resulting {@link Response}. Equivalent to passing the request through the conventional
  * `Pipeline`. A middleware that returns without calling `next` short-circuits everything inward.
  */
 export function runMiddleware(

@@ -1,10 +1,9 @@
 {
   "name": "@plinthjs/pulse",
   "version": "0.1.0",
-  "description": "Plinth application performance recorder (the Laravel Pulse equivalent, headless).",
+  "description": "Plinth application performance recorder.",
   "keywords": [
     "plinth",
-    "laravel",
     "framework",
     "typescript",
     "pulse"

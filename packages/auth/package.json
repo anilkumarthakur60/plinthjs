@@ -1,6 +1,6 @@
 {
   "name": "@plinthjs/auth",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Plinth authentication: guards, user providers, and middleware.",
   "keywords": [
     "plinth",

@@ -1,6 +1,6 @@
 {
   "name": "@plinthjs/localization",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Plinth i18n: translator, replacements, pluralization.",
   "keywords": [
     "plinth",

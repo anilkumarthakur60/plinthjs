@@ -84,7 +84,48 @@ describe('SchemaInspector — SQLite, against a real node:sqlite database', () =
     })
 
     const columns = await inspector.getColumns('posts')
-    expect(columns).toEqual
+    expect(columns).toEqual([
+      // `PRAGMA table_info` reports `notnull` as 0 for a bare `INTEGER PRIMARY KEY`, because the
+      // rowid alias is implicitly non-null without the keyword. Our grammar writes the keyword
+      // anyway — the emitted DDL is `"id" INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL` — so the
+      // pragma reports 1 and the column reads as non-nullable, which is the truth either way.
+      {
+        name: 'id',
+        type: 'INTEGER',
+        nullable: false,
+        default: null,
+        autoIncrement: true,
+        comment: null,
+      },
+      // `VARCHAR`, not `TEXT`. `PRAGMA table_info` reports the DECLARED type verbatim, and the
+      // SQLite grammar declares a string as `varchar` — which is the conventional mapping.
+      // The affinity of a `varchar` column is TEXT, but affinity is not what the
+      // pragma returns, and reporting affinity here would be inventing a value SQLite never gave us.
+      {
+        name: 'slug',
+        type: 'VARCHAR',
+        nullable: false,
+        default: null,
+        autoIncrement: false,
+        comment: null,
+      },
+      {
+        name: 'views',
+        type: 'INTEGER',
+        nullable: false,
+        default: '0',
+        autoIncrement: false,
+        comment: null,
+      },
+      {
+        name: 'title',
+        type: 'VARCHAR',
+        nullable: true,
+        default: null,
+        autoIncrement: false,
+        comment: null,
+      },
+    ])
   })
 
   it('getIndexes reports the primary key, a unique index, and a composite index', async () => {

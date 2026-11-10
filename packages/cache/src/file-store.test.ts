@@ -16,7 +16,7 @@ describe('FileStore', () => {
   let directory: string
 
   beforeEach(async () => {
-    directory = await mkdtemp(path.join(tmpdir(), 'mason-cache-'))
+    directory = await mkdtemp(path.join(tmpdir(), 'plinth-cache-'))
   })
 
   afterEach(async () => {

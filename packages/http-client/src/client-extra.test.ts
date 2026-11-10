@@ -23,7 +23,7 @@ describe('HttpClient.attach — multipart bodies', () => {
 
     const request = fake.lastRequest()!
     const contentType = request.headers['content-type']!
-    expect(contentType).toMatch(/^multipart\/form-data; boundary=----MasonFormBoundary/)
+    expect(contentType).toMatch(/^multipart\/form-data; boundary=----PlinthFormBoundary/)
     const parts = parseMultipart(contentType, request.body!)
     expect(parts).toHaveLength(1)
     expect(parts[0]).toContain(
@@ -125,8 +125,8 @@ describe('HttpClient.connectTimeout', () => {
 describe('HttpClient header/cookie/redirect options', () => {
   it('withUserAgent sets the User-Agent header', async () => {
     const fake = new FakeHttp()
-    await Http({ fetch: fake.fetch }).withUserAgent('Mason/1.0').get('https://api.test/ua')
-    expect(fake.lastRequest()!.headers['user-agent']).toBe('Mason/1.0')
+    await Http({ fetch: fake.fetch }).withUserAgent('Plinth/1.0').get('https://api.test/ua')
+    expect(fake.lastRequest()!.headers['user-agent']).toBe('Plinth/1.0')
   })
 
   it('withCookies serializes a Cookie header (values URI-encoded)', async () => {

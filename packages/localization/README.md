@@ -1,13 +1,13 @@
-# @mason/localization
+# @plinthjs/localization
 
-Mason i18n — the `Illuminate\Translation` equivalent. A small, deterministic, in-memory
+Plinth i18n — the `Illuminate\Translation` equivalent. A small, deterministic, in-memory
 translator: per-locale message bags, dot-path lookups with a fallback locale, `:name`
 placeholder interpolation (with casing variants), and pluralization.
 
 ## Usage
 
 ```ts
-import { Translator } from '@mason/localization'
+import { Translator } from '@plinthjs/localization'
 
 const t = new Translator({ locale: 'en', fallback: 'en' })
 

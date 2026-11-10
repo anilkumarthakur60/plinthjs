@@ -16,7 +16,7 @@
  */
 import { createHash, randomBytes } from 'node:crypto'
 
-import { uuid } from '@mason/support'
+import { uuid } from '@plinthjs/support'
 
 import { PersonalAccessToken } from './token'
 
@@ -127,7 +127,7 @@ export function createToken(
   return { accessToken, plainTextToken: `${id}${TOKEN_SEPARATOR}${secret}` }
 }
 
-/** Alias for {@link createToken}, matching the `issueToken` naming used elsewhere in Mason. */
+/** Alias for {@link createToken}, matching the `issueToken` naming used elsewhere in Plinth. */
 export const issueToken: (
   store: TokenStore,
   options: CreateTokenOptions,

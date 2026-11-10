@@ -1,9 +1,9 @@
 {
-  "name": "@mason/fortify",
+  "name": "@plinthjs/fortify",
   "version": "0.1.0",
-  "description": "Mason headless authentication backend (the Laravel Fortify equivalent).",
+  "description": "Plinth headless authentication backend (the Laravel Fortify equivalent).",
   "keywords": [
-    "mason",
+    "plinth",
     "laravel",
     "framework",
     "typescript",
@@ -50,8 +50,8 @@
     "clean": "rm -rf dist .turbo *.tsbuildinfo"
   },
   "dependencies": {
-    "@mason/support": "workspace:^",
-    "@mason/auth": "workspace:^"
+    "@plinthjs/support": "workspace:^",
+    "@plinthjs/auth": "workspace:^"
   },
   "devDependencies": {
     "tsup": "^8.3.5",

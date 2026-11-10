@@ -1,5 +1,5 @@
 /**
- * @mason/view — a Blade-equivalent view layer (the Laravel `Illuminate\View` equivalent).
+ * @plinthjs/view — a Blade-equivalent view layer (the Laravel `Illuminate\View` equivalent).
  *
  * {@link compile} turns a template string into a render function — `{{ }}` HTML-escaped interpolation,
  * `{!! !!}` raw, `{{-- --}}` comments, and `@if`/`@elseif`/`@else`/`@unless`/`@isset`/`@empty`/
@@ -21,7 +21,7 @@
  * `{{ }}` emits it raw.
  */
 
-/** The Mason version this build of `view` ships with. */
+/** The Plinth version this build of `view` ships with. */
 export const VERSION = '0.1.0'
 
 export { type AttributeValue, AttributeBag } from './attributes'

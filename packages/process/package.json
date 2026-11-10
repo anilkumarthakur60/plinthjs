@@ -1,9 +1,9 @@
 {
-  "name": "@mason/process",
+  "name": "@plinthjs/process",
   "version": "0.1.0",
-  "description": "Mason OS process runner (the Laravel Illuminate\\Process equivalent).",
+  "description": "Plinth OS process runner (the Laravel Illuminate\\Process equivalent).",
   "keywords": [
-    "mason",
+    "plinth",
     "laravel",
     "framework",
     "typescript",

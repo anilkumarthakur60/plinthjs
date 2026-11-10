@@ -1,12 +1,12 @@
 # Laravel 13.8 parity audit
 
-> A file-by-file / method-by-method completeness audit of Mason against the real Laravel 13.8
+> A file-by-file / method-by-method completeness audit of Plinth against the real Laravel 13.8
 > source (`laravel/framework` vendor tree + a fresh `laravel new` skeleton), run 2026-06-11.
 > Reference: a fresh Laravel 13.8 app with the full `Illuminate/*` vendor source.
 >
 > **Methodology & reliability.** Thirteen parallel auditors each compared one slice of
-> Illuminate's public API to the corresponding `@mason/*` package, then the highest-impact
-> claims were hand-verified against the Mason source. Method-level "missing" claims from the
+> Illuminate's public API to the corresponding `@plinthjs/*` package, then the highest-impact
+> claims were hand-verified against the Plinth source. Method-level "missing" claims from the
 > sweep had a meaningful false-negative rate (e.g. `Collection.pluck`, `orm whereHas/paginate`,
 > `http bearerToken/wantsJson`, `Str.random/mask/plural` were all reported missing but exist).
 > Everything in the **Verified gaps** sections below was confirmed by hand against the source.
@@ -65,7 +65,7 @@ framework" is concentrated in **five hotspots**, in priority order:
 
 ## 1. Validation — the biggest gap (verified)
 
-`@mason/validation` implements **24 rules**: required, string, integer, numeric, boolean,
+`@plinthjs/validation` implements **24 rules**: required, string, integer, numeric, boolean,
 array, email, url, min, max, between, in, regex, same, different, confirmed, nullable,
 sometimes, and the six `required_if/unless/with/with_all/without/without_all`. Wildcard
 (`items.*.name`) validation, FormRequest, ErrorBag, and custom messages are at parity.
@@ -80,7 +80,7 @@ Laravel ships ~111 rules. Missing families, by impact:
 | Comparison          | `gt, gte, lt, lte, size, multiple_of, decimal, digits, digits_between, min_digits, max_digits, distinct`                                                                                                                                 | Medium                                             |
 | Acceptance/presence | `accepted(_if), declined(_if), present(_if/_unless/_with…), missing(_if…), prohibited(_if/_unless), prohibits, exclude(_if/_unless/_with/_without), required_array_keys, required_if_accepted/declined`                                  | Medium                                             |
 | String/format       | `alpha, alpha_dash, alpha_num, ascii, starts_with, ends_with, doesnt_start_with, doesnt_end_with, contains, lowercase, uppercase, ip, ipv4, ipv6, mac_address, uuid, ulid, json, hex_color, active_url, not_regex, in_array, list, enum` | Medium — mostly single-regex predicates            |
-| Password            | `password/current_password` + the `Password` builder (min/letters/mixedCase/numbers/symbols)                                                                                                                                             | Medium — hasher exists in `@mason/encryption`      |
+| Password            | `password/current_password` + the `Password` builder (min/letters/mixedCase/numbers/symbols)                                                                                                                                             | Medium — hasher exists in `@plinthjs/encryption`   |
 | Validator API       | `sometimes(field, rules, cb)`, `after()`, `stopOnFirstFailure()`, `bail`, `safe().only/except`                                                                                                                                           | Low-medium                                         |
 
 ## 2. View/Blade — second biggest gap (verified)
@@ -100,7 +100,7 @@ Missing directives, by impact:
 - **`$loop` variable** in `@foreach`/`@forelse` (index/first/last/iteration/count/…) — and
   `@forelse`/`@empty`-for-loops itself, plus `@continue`.
 - **Auth/authz set:** `@auth/@guest`, `@can/@cannot/@canany` (gate exists in
-  `@mason/authorization`; needs shared-data wiring).
+  `@plinthjs/authorization`; needs shared-data wiring).
 - **Form set:** `@csrf`, `@method` (both currently hand-written in starter templates).
 - **Include variants:** `@includeIf/@includeWhen/@includeUnless/@includeFirst/@each`.
 - **Data:** `@json`, `@js`.
@@ -108,7 +108,7 @@ Missing directives, by impact:
   stacks: `@pushOnce/@prependOnce`.
 - **Extensibility:** custom directive registration (`Blade::directive`/`Blade::if`
   equivalents) — would let apps fill remaining gaps themselves.
-- i18n: `@lang/@choice` (translator exists in `@mason/localization`).
+- i18n: `@lang/@choice` (translator exists in `@plinthjs/localization`).
 
 ## 3. Database — query/schema long tail (verified)
 
@@ -143,12 +143,12 @@ unsigned/autoIncrement + foreign().references().on().onDelete/onUpdate. **Missin
 
 ## 4. Scaffolder skeleton vs `laravel new` (verified)
 
-`create-mason-app` parity is good (config tree, artisan suite, tests, auth starter — several
+`create-plinthjs-app` parity is good (config tree, artisan suite, tests, auth starter — several
 things _beyond_ the Laravel skeleton). Real gaps:
 
 1. **Default migrations.** Laravel ships 3 migrations creating **9 tables**: users +
    password_reset_tokens + sessions; cache + cache_locks; jobs + job_batches + failed_jobs.
-   Mason ships only `users`. Add the other two migrations (framework already has the
+   Plinth ships only `users`. Add the other two migrations (framework already has the
    password-broker/queue/cache concepts that would use them).
 2. **`.env.example` keys** missing vs Laravel: `BCRYPT_ROUNDS`-equivalent (scrypt params),
    `LOG_STACK`, `SESSION_ENCRYPT/PATH/DOMAIN`, `BROADCAST_CONNECTION`, `FILESYSTEM_DISK`,
@@ -160,14 +160,14 @@ things _beyond_ the Laravel skeleton). Real gaps:
 5. **Cosmetics:** `public/favicon.ico` + `robots.txt`, per-dir `storage/**/.gitignore`,
    richer `.gitattributes`.
 
-(Reported "missing vite.config" is wrong for the mason stack — server-rendered, none needed;
-vue/react stacks already generate one wired to `@mason/vite-plugin`.)
+(Reported "missing vite.config" is wrong for the plinth stack — server-rendered, none needed;
+vue/react stacks already generate one wired to `@plinthjs/vite-plugin`.)
 
 ## 5. Cross-cutting (verified where noted)
 
 - **Events emission:** auth (Login/Logout/Attempting/Failed/Registered/PasswordReset),
   queue/job lifecycle, cache hit/miss, mail/notification sent, MessageLogged — none are
-  dispatched even though `@mason/events` exists. One wiring pass would light up
+  dispatched even though `@plinthjs/events` exists. One wiring pass would light up
   telescope/pulse/horizon-style observability across the board.
 - **Transaction-awareness:** no `afterCommit` / `ShouldDispatchAfterCommit` /
   `ShouldQueueAfterCommit` anywhere (verified no hits in queue). Jobs/events fired inside an
@@ -202,7 +202,7 @@ streamJson`), `action()`/`asset()` URL helpers; client `attach()` (multipart),
 - Storage: visibility, read/writeStream, `url()/temporaryUrl()`, `putFile/putFileAs`,
   `json()`, `checksum`, mimeType.
 - Mail: `Attachment.fromUrl`, multi-mailer `MailManager.extend`, `alwaysFrom/alwaysTo`,
-  Envelope/Content object pattern (Mason's fluent style is a deliberate idiom difference).
+  Envelope/Content object pattern (Plinth's fluent style is a deliberate idiom difference).
 - Notifications: database-notification `markAsRead/unread` query helpers, broadcast channel,
   `MailMessage.line()/action()` DSL.
 - Localization: full CLDR plural rules (Slavic/Arabic forms), `trans()`-style helpers.

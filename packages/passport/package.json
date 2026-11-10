@@ -1,9 +1,9 @@
 {
-  "name": "@mason/passport",
+  "name": "@plinthjs/passport",
   "version": "0.1.0",
-  "description": "Mason OAuth2 server (the Laravel Passport equivalent).",
+  "description": "Plinth OAuth2 server (the Laravel Passport equivalent).",
   "keywords": [
-    "mason",
+    "plinth",
     "laravel",
     "framework",
     "typescript",
@@ -50,7 +50,7 @@
     "clean": "rm -rf dist .turbo *.tsbuildinfo"
   },
   "dependencies": {
-    "@mason/support": "workspace:^"
+    "@plinthjs/support": "workspace:^"
   },
   "devDependencies": {
     "tsup": "^8.3.5",

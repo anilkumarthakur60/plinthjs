@@ -1,10 +1,10 @@
-# @mason/events
+# @plinthjs/events
 
-The Mason event dispatcher — the `Illuminate\Events` equivalent. Register listeners, fire events,
+The Plinth event dispatcher — the `Illuminate\Events` equivalent. Register listeners, fire events,
 match wildcards, halt propagation, and group registrations behind subscribers.
 
 ```ts
-import { Dispatcher } from '@mason/events'
+import { Dispatcher } from '@plinthjs/events'
 
 const events = new Dispatcher()
 
@@ -40,7 +40,7 @@ const results = await events.dispatch('user.created', { id: 1 })
 ### Subscribers
 
 ```ts
-import { Dispatcher, type Subscriber } from '@mason/events'
+import { Dispatcher, type Subscriber } from '@plinthjs/events'
 
 class UserSubscriber implements Subscriber {
   subscribe(events: Dispatcher) {

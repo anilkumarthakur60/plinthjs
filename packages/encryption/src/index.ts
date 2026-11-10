@@ -1,5 +1,5 @@
 /**
- * @mason/encryption — authenticated encryption and password hashing over `node:crypto`.
+ * @plinthjs/encryption — authenticated encryption and password hashing over `node:crypto`.
  *
  * The Laravel `Illuminate\Encryption` + `Illuminate\Hashing` equivalent, with zero native
  * dependencies: {@link Encrypter} uses AES-256-GCM, and {@link Hasher} uses scrypt (a built-in,

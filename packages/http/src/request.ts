@@ -5,7 +5,7 @@
  * `wantsJson`, …). Instances are immutable: {@link Request.withParams} returns a fresh copy with
  * route parameters attached rather than mutating in place.
  */
-import { Collection, collect, filled as isFilledValue, Str } from '@mason/support'
+import { Collection, collect, filled as isFilledValue, Str } from '@plinthjs/support'
 
 import { HttpException } from './exceptions'
 import { boundaryFromContentType, parseMultipart } from './multipart'
@@ -424,7 +424,7 @@ export class Request {
   /**
    * The scheme plus host (e.g. `https://acme.myapp.com:8080`) — the `$request->schemeAndHttpHost()`
    * equivalent. The scheme is read from the first `X-Forwarded-Proto` hop, defaulting to `http`
-   * (Mason's adapter sits on plain `node:http`; a TLS-terminating proxy sets the header).
+   * (Plinth's adapter sits on plain `node:http`; a TLS-terminating proxy sets the header).
    * `undefined` when no host is known.
    */
   schemeAndHttpHost(): string | undefined {
@@ -444,7 +444,7 @@ export class Request {
 
   /**
    * Whether the request arrived over HTTPS — the `$request->isSecure()` equivalent. Reads the first
-   * `X-Forwarded-Proto` hop (Mason sits on plain `node:http` behind a TLS-terminating proxy), so it
+   * `X-Forwarded-Proto` hop (Plinth sits on plain `node:http` behind a TLS-terminating proxy), so it
    * is the trust-proxy signal a `secure` cookie or HSTS header should gate on.
    */
   isSecure(): boolean {
@@ -642,7 +642,7 @@ export class Request {
   /**
    * Read an input value coerced to a primitive string. When the key is absent, `def` (default `''`)
    * is returned. The Laravel `$request->string()` equivalent — note this returns a primitive
-   * `string` rather than a `Stringable`; wrap it with `@mason/support`'s `Str.of()` for fluent
+   * `string` rather than a `Stringable`; wrap it with `@plinthjs/support`'s `Str.of()` for fluent
    * helpers if needed.
    */
   string(key: string, def?: string): string {
@@ -662,7 +662,7 @@ export class Request {
   }
 
   /**
-   * Wrap the input in a `@mason/support` {@link Collection}: the value at `key` when given (an array
+   * Wrap the input in a `@plinthjs/support` {@link Collection}: the value at `key` when given (an array
    * value is collected as-is; any other single value is wrapped as a one-element collection), or all
    * input values when omitted. The `$request->collect()` equivalent.
    */

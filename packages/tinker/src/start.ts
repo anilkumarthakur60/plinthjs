@@ -18,14 +18,14 @@ import type { TinkerContext, TinkerOptions } from './tinker'
 
 /** Options for {@link start}: the {@link Tinker} construction options plus REPL presentation. */
 export interface StartOptions extends TinkerOptions {
-  /** The prompt string shown before each input line. Defaults to `'mason> '`. */
+  /** The prompt string shown before each input line. Defaults to `'plinth> '`. */
   prompt?: string
   /** A pre-built {@link Tinker} to drive instead of constructing one from the other options. */
   tinker?: Tinker
 }
 
 /**
- * Launch an interactive Mason REPL and return the running `node:repl` server.
+ * Launch an interactive Plinth REPL and return the running `node:repl` server.
  *
  * Every line is evaluated by a shared {@link Tinker}, so declarations persist across prompts just as
  * they do across {@link Tinker.evaluate} calls. Pass {@link StartOptions.tinker} to reuse an
@@ -44,7 +44,7 @@ export function start(options: StartOptions = {}): repl.REPLServer {
   const tinker = options.tinker ?? new Tinker(options)
 
   const server = repl.start({
-    prompt: options.prompt ?? 'mason> ',
+    prompt: options.prompt ?? 'plinth> ',
     useGlobal: false,
     // Route the repl's evaluator through the shared Tinker engine. The callback contract is
     // node's: report errors via `cb(err)`, results via `cb(null, result)`.

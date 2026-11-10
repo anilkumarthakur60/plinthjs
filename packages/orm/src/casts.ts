@@ -166,7 +166,7 @@ export function enumCast(values: readonly (string | number)[]): Cast {
   }
 }
 
-/** The minimal encrypt/decrypt surface {@link encryptedCast} needs (an `@mason/encryption` `Encrypter`). */
+/** The minimal encrypt/decrypt surface {@link encryptedCast} needs (an `@plinthjs/encryption` `Encrypter`). */
 export interface CastEncrypter {
   encrypt(value: unknown): string
   decrypt(payload: string): unknown

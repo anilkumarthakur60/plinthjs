@@ -1,5 +1,5 @@
 /**
- * @mason/logging — the Laravel `Illuminate\Log` equivalent.
+ * @plinthjs/logging — the Laravel `Illuminate\Log` equivalent.
  *
  * A PSR-3 {@link LogLevel} ladder with a numeric severity map, a {@link Handler} contract with the
  * in-memory {@link ArrayHandler} (the test double), {@link ConsoleHandler} (writes formatted lines
@@ -22,7 +22,7 @@ import { Logger } from './logger'
 import type { ConsoleHandlerOptions } from './handler'
 import type { LoggerOptions } from './logger'
 
-/** The Mason version this build of `logging` ships with. */
+/** The Plinth version this build of `logging` ships with. */
 export const VERSION = '0.1.0'
 
 /**

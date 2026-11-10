@@ -1,26 +1,26 @@
-# @mason/view
+# @plinthjs/view
 
-The Mason view layer, the Laravel `Illuminate\View` equivalent: a Blade-style template compiler and
+The Plinth view layer, the Laravel `Illuminate\View` equivalent: a Blade-style template compiler and
 a `ViewEngine` (the `View` factory) for named templates, shared data, partials, layouts, stacks and
 components. Template expressions are plain JavaScript evaluated against the view data.
 
 ## Install
 
 ```sh
-npm install @mason/view
+npm install @plinthjs/view
 ```
 
 ## Usage
 
 ```ts
-import { render, ViewEngine } from '@mason/view'
+import { render, ViewEngine } from '@plinthjs/view'
 
 // One-off compile and render.
 render('Hi {{ name }}', { name: 'Ada' }) // 'Hi Ada'
 
 // A registry of named templates (compiled once on registration).
 const views = new ViewEngine()
-  .share({ app: 'Mason' })
+  .share({ app: 'Plinth' })
   .register('layout', '<title>@yield("title", "Default")</title><body>@yield("content")</body>')
   .register('badge', '<span>{{ label }}</span>')
   .register(

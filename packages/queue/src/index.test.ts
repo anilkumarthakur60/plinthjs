@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import * as queue from '.'
 
-describe('@mason/queue barrel', () => {
+describe('@plinthjs/queue barrel', () => {
   it('exposes the version', () => {
     expect(queue.VERSION).toBe('0.1.0')
   })

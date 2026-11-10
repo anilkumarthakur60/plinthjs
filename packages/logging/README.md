@@ -1,6 +1,6 @@
-# @mason/logging
+# @plinthjs/logging
 
-The Mason logging layer — the `Illuminate\Log` equivalent. A PSR-3 / Monolog-style severity ladder,
+The Plinth logging layer — the `Illuminate\Log` equivalent. A PSR-3 / Monolog-style severity ladder,
 a swappable handler contract (with an in-memory test handler and a console handler), per-channel
 loggers with shared context, and a manager that resolves named channels and stacks them.
 
@@ -11,7 +11,7 @@ nothing touches the wall clock or `console` by surprise.
 ## Usage
 
 ```ts
-import { arrayLogger, consoleLogger } from '@mason/logging'
+import { arrayLogger, consoleLogger } from '@plinthjs/logging'
 
 // In-memory logger for tests: assert on `handler.records`.
 const { logger, handler } = arrayLogger('app')
@@ -31,7 +31,7 @@ The eight PSR-3 levels, ascending in severity: `debug`, `info`, `notice`, `warni
 above it.
 
 ```ts
-import { ArrayHandler, Logger } from '@mason/logging'
+import { ArrayHandler, Logger } from '@plinthjs/logging'
 
 const handler = new ArrayHandler('warning') // ignore debug/info/notice
 const logger = new Logger('app', [handler])
@@ -54,7 +54,7 @@ scoped.error('failed', { code: 1 }) // context: { requestId: 'abc', code: 1 }
 ## Channels and stacks
 
 ```ts
-import { ArrayHandler, ConsoleHandler, LogManager } from '@mason/logging'
+import { ArrayHandler, ConsoleHandler, LogManager } from '@plinthjs/logging'
 
 const manager = new LogManager({
   default: 'stack',

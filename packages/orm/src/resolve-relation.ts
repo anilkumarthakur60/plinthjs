@@ -2,7 +2,7 @@
  * `resolveRelation` lives in its own module to break the runtime import cycle between
  * `model.ts`, `query-builder.ts`, and `eloquent.ts`. It depends only on the relation *types*
  * (elided at runtime), so importing it never re-introduces the cycle. `model.ts` re-exports it to
- * keep the public API (`@mason/orm` → `resolveRelation`) byte-for-byte identical.
+ * keep the public API (`@plinthjs/orm` → `resolveRelation`) byte-for-byte identical.
  */
 import type { Model, ModelStatic } from './model'
 import type { Relation } from './relations'

@@ -4,11 +4,11 @@
  * placeholders (honouring casing variants), and picks the right plural form for a `count`.
  *
  * Messages may be added as nested objects (`addMessages`) or as flat dot-key records
- * (`addLines`); both resolve through `@mason/support`'s `dataGet`, so a key like `auth.failed`
+ * (`addLines`); both resolve through `@plinthjs/support`'s `dataGet`, so a key like `auth.failed`
  * walks the nested structure regardless of how it was loaded.
  */
 
-import { dataGet, isPlainObject } from '@mason/support'
+import { dataGet, isPlainObject } from '@plinthjs/support'
 
 import { FileLoader, JSON_GROUP } from './loader'
 import { getPluralIndex } from './message-selector'

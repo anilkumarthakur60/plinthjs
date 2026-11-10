@@ -1,4 +1,4 @@
-import { Collection } from '@mason/support'
+import { Collection } from '@plinthjs/support'
 import { describe, expect, it } from 'vitest'
 
 import { Request } from './request'

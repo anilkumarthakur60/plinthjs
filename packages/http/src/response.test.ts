@@ -98,7 +98,7 @@ describe('Response — file & download', () => {
   let pngFile: string
 
   beforeAll(() => {
-    dir = mkdtempSync(path.join(tmpdir(), 'mason-http-'))
+    dir = mkdtempSync(path.join(tmpdir(), 'plinth-http-'))
     textFile = path.join(dir, 'note.txt')
     pngFile = path.join(dir, 'pixel.png')
     writeFileSync(textFile, 'hello world')

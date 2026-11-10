@@ -157,9 +157,9 @@ describe('RedisConnection hash + list + set commands', () => {
   it('hset writes the field and hgetall folds the flat reply into a record', async () => {
     const { connection, socket } = makeConnection()
     await connection.connect()
-    const setting = connection.hset('h', 'name', 'mason')
+    const setting = connection.hset('h', 'name', 'plinth')
     expect(socket.written()).toContain(
-      '*4\r\n$4\r\nHSET\r\n$1\r\nh\r\n$4\r\nname\r\n$5\r\nmason\r\n',
+      '*4\r\n$4\r\nHSET\r\n$1\r\nh\r\n$4\r\nname\r\n$5\r\nplinth\r\n',
     )
     socket.reply(':1\r\n')
     expect(await setting).toBe(1)

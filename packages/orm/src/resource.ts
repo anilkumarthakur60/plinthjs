@@ -12,10 +12,14 @@
  * paginated-resource shape `{ data, links, meta }`, replacing the paginator's own `data` with the
  * resolved resource items while preserving its `meta`/`links` keys.
  */
-import { CursorPaginator, LengthAwarePaginator, Paginator } from '@mason/database'
+import { CursorPaginator, LengthAwarePaginator, Paginator } from '@plinthjs/database'
 
 import type { Model } from './model'
-import type { CursorPaginatorJson, LengthAwarePaginatorJson, PaginatorJson } from '@mason/database'
+import type {
+  CursorPaginatorJson,
+  LengthAwarePaginatorJson,
+  PaginatorJson,
+} from '@plinthjs/database'
 
 /** The union of the three paginators' serialized JSON shapes (each carries a `data` array). */
 type AnyPaginatorJson<T> = LengthAwarePaginatorJson<T> | PaginatorJson<T> | CursorPaginatorJson<T>
@@ -23,7 +27,7 @@ type AnyPaginatorJson<T> = LengthAwarePaginatorJson<T> | PaginatorJson<T> | Curs
 /** A value that exposes the underlying records and a Laravel-shaped `toJSON()` — i.e. a paginator. */
 type AnyPaginator<T> = LengthAwarePaginator<T> | Paginator<T> | CursorPaginator<T>
 
-/** Whether `value` is one of the `@mason/database` paginators (carries items + a `data` JSON shape). */
+/** Whether `value` is one of the `@plinthjs/database` paginators (carries items + a `data` JSON shape). */
 function isPaginator<T>(value: unknown): value is AnyPaginator<T> {
   return (
     value instanceof LengthAwarePaginator ||
@@ -33,7 +37,7 @@ function isPaginator<T>(value: unknown): value is AnyPaginator<T> {
 }
 
 /** Sentinel marking a conditional member that should be omitted from the resolved output. */
-const MISSING = Symbol('mason.resource.missing')
+const MISSING = Symbol('plinth.resource.missing')
 
 /** Base API resource. Subclass and implement {@link toArray} to define the exposed shape. */
 export abstract class JsonResource<T = unknown> {
@@ -88,7 +92,7 @@ export abstract class JsonResource<T = unknown> {
    * Build a collection of this resource over `source` (the Laravel `Resource::collection`).
    *
    * Given a plain array, returns a {@link ResourceCollection} whose `toJSON()` wraps the resolved
-   * items in the `data` envelope. Given one of the `@mason/database` paginators
+   * items in the `data` envelope. Given one of the `@plinthjs/database` paginators
    * ({@link LengthAwarePaginator}/{@link Paginator}/{@link CursorPaginator}), returns a
    * {@link PaginatedResourceCollection} whose `toJSON()` emits the Laravel paginated-resource shape
    * `{ data, links, meta }` — each page item is mapped through this resource, and the paginator's

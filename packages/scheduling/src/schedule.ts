@@ -1,5 +1,5 @@
 /**
- * The schedule registry — the Mason equivalent of `Illuminate\Console\Scheduling\Schedule`. A
+ * The schedule registry — the Plinth equivalent of `Illuminate\Console\Scheduling\Schedule`. A
  * {@link Schedule} collects {@link Event}s registered via {@link Schedule.call} / {@link
  * Schedule.command}, reports which are due at a given moment, and runs them. Application code wires
  * its cadence here, exactly as a Laravel app does inside `App\Console\Kernel::schedule()`.
@@ -7,7 +7,7 @@
 
 import { spawn } from 'node:child_process'
 
-import { Collection } from '@mason/support'
+import { Collection } from '@plinthjs/support'
 
 import { Event } from './event'
 import { InMemoryLockStore } from './lock'
@@ -31,7 +31,7 @@ export class Schedule {
    * @param lockStore The mutex shared by every {@link Event} this schedule registers, backing
    *                  {@link Event.withoutOverlapping}. Defaults to a single-process
    *                  {@link InMemoryLockStore}; inject a cross-process store to coordinate overlap
-   *                  across machines. The Mason analogue of the scheduler's `EventMutex`.
+   *                  across machines. The Plinth analogue of the scheduler's `EventMutex`.
    */
   constructor(private readonly lockStore: LockStore = new InMemoryLockStore()) {}
 
@@ -117,7 +117,7 @@ export class Schedule {
 
   /**
    * Wrap the registered events in a {@link Collection} for fluent inspection. A convenience the
-   * Laravel API doesn't expose but that fits Mason's `@mason/support`-first ergonomics.
+   * Laravel API doesn't expose but that fits Plinth's `@plinthjs/support`-first ergonomics.
    */
   collect(): Collection<Event> {
     return new Collection(this.registered)

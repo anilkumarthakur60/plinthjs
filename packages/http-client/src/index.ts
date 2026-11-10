@@ -1,5 +1,5 @@
 /**
- * @mason/http-client — a fluent HTTP client over the global `fetch`, with retries, timeouts,
+ * @plinthjs/http-client — a fluent HTTP client over the global `fetch`, with retries, timeouts,
  * JSON/form encoding, and an injectable fake for tests.
  *
  * The Laravel `Illuminate\Http\Client` equivalent: `Http().withToken(t).asJson().post(url, data)`.
@@ -7,7 +7,7 @@
  * {@link FakeHttp} recorder — they never touch the network.
  */
 
-/** The Mason version this build of `http-client` ships with. */
+/** The Plinth version this build of `http-client` ships with. */
 export const VERSION = '0.1.0'
 
 export {

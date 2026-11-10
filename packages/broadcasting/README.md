@@ -1,14 +1,14 @@
-# @mason/broadcasting
+# @plinthjs/broadcasting
 
-Mason's event broadcasting layer, the `Illuminate\Broadcasting` equivalent. Public, private and
+Plinth's event broadcasting layer, the `Illuminate\Broadcasting` equivalent. Public, private and
 presence channels, the `ShouldBroadcast` event contract, swappable broadcaster drivers (log, null,
 and a recording fake with assertions), a channel registry that authorizes `{param}` channel
-patterns, and a manager that resolves named drivers. Depends only on `@mason/support`.
+patterns, and a manager that resolves named drivers. Depends only on `@plinthjs/support`.
 
 ## Install
 
 ```sh
-npm install @mason/broadcasting
+npm install @plinthjs/broadcasting
 ```
 
 ## Usage
@@ -19,7 +19,7 @@ import {
   broadcast,
   privateChannel,
   type ShouldBroadcast,
-} from '@mason/broadcasting'
+} from '@plinthjs/broadcasting'
 
 class OrderShipped implements ShouldBroadcast {
   constructor(private readonly order: { id: number; userId: number }) {}
@@ -56,7 +56,7 @@ import {
   presenceChannel,
   privateChannel,
   toChannelArray,
-} from '@mason/broadcasting'
+} from '@plinthjs/broadcasting'
 
 new Channel('news').name() // 'news'
 privateChannel('orders.1').name() // 'private-orders.1'
@@ -72,7 +72,7 @@ method.
 ## Channel authorization
 
 ```ts
-import { ChannelRegistry } from '@mason/broadcasting'
+import { ChannelRegistry } from '@plinthjs/broadcasting'
 
 const channels = new ChannelRegistry()
   .channel('orders.{userId}', (user, { userId }) => (user as { id: number }).id === Number(userId))
@@ -96,7 +96,7 @@ and its alias `connection()` cache each resolved instance.
 ## Testing
 
 ```ts
-import { BroadcastFake, broadcast } from '@mason/broadcasting'
+import { BroadcastFake, broadcast } from '@plinthjs/broadcasting'
 
 const fake = new BroadcastFake() // also exported as ArrayBroadcaster
 await broadcast(new OrderShipped({ id: 7, userId: 1 }), fake)

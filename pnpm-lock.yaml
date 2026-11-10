@@ -56,7 +56,7 @@ importers:
 
   benchmarks:
     dependencies:
-      '@mason/http':
+      '@plinthjs/http':
         specifier: workspace:^
         version: link:../packages/http
     devDependencies:
@@ -73,12 +73,12 @@ importers:
         specifier: ^4.19.0
         version: 4.22.4
 
-  create-mason-app:
+  create-plinthjs-app:
     dependencies:
-      '@mason/console':
+      '@plinthjs/console':
         specifier: workspace:^
         version: link:../packages/console
-      '@mason/support':
+      '@plinthjs/support':
         specifier: workspace:^
         version: link:../packages/support
     devDependencies:
@@ -94,13 +94,13 @@ importers:
 
   packages/auth:
     dependencies:
-      '@mason/encryption':
+      '@plinthjs/encryption':
         specifier: workspace:^
         version: link:../encryption
-      '@mason/http':
+      '@plinthjs/http':
         specifier: workspace:^
         version: link:../http
-      '@mason/session':
+      '@plinthjs/session':
         specifier: workspace:^
         version: link:../session
     devDependencies:
@@ -119,7 +119,7 @@ importers:
 
   packages/authorization:
     dependencies:
-      '@mason/support':
+      '@plinthjs/support':
         specifier: workspace:^
         version: link:../support
     devDependencies:
@@ -135,7 +135,7 @@ importers:
 
   packages/broadcasting:
     dependencies:
-      '@mason/support':
+      '@plinthjs/support':
         specifier: workspace:^
         version: link:../support
     devDependencies:
@@ -151,10 +151,10 @@ importers:
 
   packages/bus:
     dependencies:
-      '@mason/queue':
+      '@plinthjs/queue':
         specifier: workspace:^
         version: link:../queue
-      '@mason/support':
+      '@plinthjs/support':
         specifier: workspace:^
         version: link:../support
     devDependencies:
@@ -170,7 +170,7 @@ importers:
 
   packages/cache:
     dependencies:
-      '@mason/support':
+      '@plinthjs/support':
         specifier: workspace:^
         version: link:../support
     devDependencies:
@@ -201,7 +201,7 @@ importers:
 
   packages/console:
     dependencies:
-      '@mason/support':
+      '@plinthjs/support':
         specifier: workspace:^
         version: link:../support
     devDependencies:
@@ -235,7 +235,7 @@ importers:
 
   packages/core:
     dependencies:
-      '@mason/support':
+      '@plinthjs/support':
         specifier: workspace:^
         version: link:../support
     devDependencies:
@@ -251,10 +251,10 @@ importers:
 
   packages/database:
     dependencies:
-      '@mason/console':
+      '@plinthjs/console':
         specifier: workspace:^
         version: link:../console
-      '@mason/support':
+      '@plinthjs/support':
         specifier: workspace:^
         version: link:../support
     devDependencies:
@@ -273,7 +273,7 @@ importers:
 
   packages/encryption:
     dependencies:
-      '@mason/support':
+      '@plinthjs/support':
         specifier: workspace:^
         version: link:../support
     devDependencies:
@@ -292,7 +292,7 @@ importers:
 
   packages/events:
     dependencies:
-      '@mason/support':
+      '@plinthjs/support':
         specifier: workspace:^
         version: link:../support
     devDependencies:
@@ -308,10 +308,10 @@ importers:
 
   packages/fortify:
     dependencies:
-      '@mason/auth':
+      '@plinthjs/auth':
         specifier: workspace:^
         version: link:../auth
-      '@mason/support':
+      '@plinthjs/support':
         specifier: workspace:^
         version: link:../support
     devDependencies:
@@ -327,10 +327,10 @@ importers:
 
   packages/horizon:
     dependencies:
-      '@mason/queue':
+      '@plinthjs/queue':
         specifier: workspace:^
         version: link:../queue
-      '@mason/support':
+      '@plinthjs/support':
         specifier: workspace:^
         version: link:../support
     devDependencies:
@@ -346,10 +346,10 @@ importers:
 
   packages/http:
     dependencies:
-      '@mason/core':
+      '@plinthjs/core':
         specifier: workspace:^
         version: link:../core
-      '@mason/support':
+      '@plinthjs/support':
         specifier: workspace:^
         version: link:../support
     devDependencies:
@@ -368,7 +368,7 @@ importers:
 
   packages/http-client:
     dependencies:
-      '@mason/support':
+      '@plinthjs/support':
         specifier: workspace:^
         version: link:../support
     devDependencies:
@@ -387,7 +387,7 @@ importers:
 
   packages/localization:
     dependencies:
-      '@mason/support':
+      '@plinthjs/support':
         specifier: workspace:^
         version: link:../support
     devDependencies:
@@ -403,7 +403,7 @@ importers:
 
   packages/logging:
     dependencies:
-      '@mason/support':
+      '@plinthjs/support':
         specifier: workspace:^
         version: link:../support
     devDependencies:
@@ -422,7 +422,7 @@ importers:
 
   packages/mail:
     dependencies:
-      '@mason/support':
+      '@plinthjs/support':
         specifier: workspace:^
         version: link:../support
     devDependencies:
@@ -456,13 +456,13 @@ importers:
 
   packages/octane:
     dependencies:
-      '@mason/core':
+      '@plinthjs/core':
         specifier: workspace:^
         version: link:../core
-      '@mason/http':
+      '@plinthjs/http':
         specifier: workspace:^
         version: link:../http
-      '@mason/support':
+      '@plinthjs/support':
         specifier: workspace:^
         version: link:../support
     devDependencies:
@@ -478,10 +478,10 @@ importers:
 
   packages/orm:
     dependencies:
-      '@mason/database':
+      '@plinthjs/database':
         specifier: workspace:^
         version: link:../database
-      '@mason/support':
+      '@plinthjs/support':
         specifier: workspace:^
         version: link:../support
     devDependencies:
@@ -497,7 +497,7 @@ importers:
 
   packages/passport:
     dependencies:
-      '@mason/support':
+      '@plinthjs/support':
         specifier: workspace:^
         version: link:../support
     devDependencies:
@@ -513,7 +513,7 @@ importers:
 
   packages/pennant:
     dependencies:
-      '@mason/support':
+      '@plinthjs/support':
         specifier: workspace:^
         version: link:../support
     devDependencies:
@@ -541,7 +541,7 @@ importers:
 
   packages/pulse:
     dependencies:
-      '@mason/support':
+      '@plinthjs/support':
         specifier: workspace:^
         version: link:../support
     devDependencies:
@@ -557,7 +557,7 @@ importers:
 
   packages/queue:
     dependencies:
-      '@mason/support':
+      '@plinthjs/support':
         specifier: workspace:^
         version: link:../support
     devDependencies:
@@ -573,7 +573,7 @@ importers:
 
   packages/rate-limiter:
     dependencies:
-      '@mason/support':
+      '@plinthjs/support':
         specifier: workspace:^
         version: link:../support
     devDependencies:
@@ -589,7 +589,7 @@ importers:
 
   packages/redis:
     dependencies:
-      '@mason/support':
+      '@plinthjs/support':
         specifier: workspace:^
         version: link:../support
     devDependencies:
@@ -605,7 +605,7 @@ importers:
 
   packages/reverb:
     dependencies:
-      '@mason/support':
+      '@plinthjs/support':
         specifier: workspace:^
         version: link:../support
     devDependencies:
@@ -621,10 +621,10 @@ importers:
 
   packages/sanctum:
     dependencies:
-      '@mason/contracts':
+      '@plinthjs/contracts':
         specifier: workspace:^
         version: link:../contracts
-      '@mason/support':
+      '@plinthjs/support':
         specifier: workspace:^
         version: link:../support
     devDependencies:
@@ -640,7 +640,7 @@ importers:
 
   packages/scheduling:
     dependencies:
-      '@mason/support':
+      '@plinthjs/support':
         specifier: workspace:^
         version: link:../support
     devDependencies:
@@ -656,7 +656,7 @@ importers:
 
   packages/scout:
     dependencies:
-      '@mason/support':
+      '@plinthjs/support':
         specifier: workspace:^
         version: link:../support
     devDependencies:
@@ -672,10 +672,10 @@ importers:
 
   packages/session:
     dependencies:
-      '@mason/http':
+      '@plinthjs/http':
         specifier: workspace:^
         version: link:../http
-      '@mason/support':
+      '@plinthjs/support':
         specifier: workspace:^
         version: link:../support
     devDependencies:
@@ -694,10 +694,10 @@ importers:
 
   packages/socialite:
     dependencies:
-      '@mason/http-client':
+      '@plinthjs/http-client':
         specifier: workspace:^
         version: link:../http-client
-      '@mason/support':
+      '@plinthjs/support':
         specifier: workspace:^
         version: link:../support
     devDependencies:
@@ -713,7 +713,7 @@ importers:
 
   packages/storage:
     dependencies:
-      '@mason/support':
+      '@plinthjs/support':
         specifier: workspace:^
         version: link:../support
     devDependencies:
@@ -744,7 +744,7 @@ importers:
 
   packages/telescope:
     dependencies:
-      '@mason/support':
+      '@plinthjs/support':
         specifier: workspace:^
         version: link:../support
     devDependencies:
@@ -760,10 +760,10 @@ importers:
 
   packages/tinker:
     dependencies:
-      '@mason/core':
+      '@plinthjs/core':
         specifier: workspace:^
         version: link:../core
-      '@mason/support':
+      '@plinthjs/support':
         specifier: workspace:^
         version: link:../support
     devDependencies:
@@ -779,10 +779,10 @@ importers:
 
   packages/validation:
     dependencies:
-      '@mason/http':
+      '@plinthjs/http':
         specifier: workspace:^
         version: link:../http
-      '@mason/support':
+      '@plinthjs/support':
         specifier: workspace:^
         version: link:../support
     devDependencies:

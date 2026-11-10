@@ -1,5 +1,5 @@
-import { Hasher } from '@mason/encryption'
-import { Session } from '@mason/session'
+import { Hasher } from '@plinthjs/encryption'
+import { Session } from '@plinthjs/session'
 import { describe, expect, it } from 'vitest'
 
 import { SessionGuard } from './guards'

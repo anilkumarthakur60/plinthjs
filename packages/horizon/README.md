@@ -1,25 +1,25 @@
-# @mason/horizon
+# @plinthjs/horizon
 
-Mason's queue supervisor and metrics, a headless Laravel Horizon equivalent built on
-`@mason/queue` (there is no dashboard UI). A `Supervisor` manages a pool of worker slots draining one
+Plinth's queue supervisor and metrics, a headless Laravel Horizon equivalent built on
+`@plinthjs/queue` (there is no dashboard UI). A `Supervisor` manages a pool of worker slots draining one
 or more queues, a `MasterSupervisor` coordinates several supervisors, and a `MetricsRecorder` reports
 throughput, runtimes, wait times and processed/failed counts.
 
-Mason models a Horizon "process" as a logical concurrency slot over an injected work loop, so
+Plinth models a Horizon "process" as a logical concurrency slot over an injected work loop, so
 scaling, load balancing and the `running` / `paused` / `terminated` lifecycle are deterministic and
 testable without spawning OS processes.
 
 ## Install
 
 ```sh
-npm install @mason/horizon
+npm install @plinthjs/horizon
 ```
 
 ## Usage
 
 ```ts
-import { ArrayQueue } from '@mason/queue'
-import { pendingSizeFor, Supervisor, workLoopFor } from '@mason/horizon'
+import { ArrayQueue } from '@plinthjs/queue'
+import { pendingSizeFor, Supervisor, workLoopFor } from '@plinthjs/horizon'
 
 const queue = new ArrayQueue()
 
@@ -61,7 +61,7 @@ The `balance` option picks the strategy:
 ## Master supervisor
 
 ```ts
-import { MasterSupervisor } from '@mason/horizon'
+import { MasterSupervisor } from '@plinthjs/horizon'
 
 const master = new MasterSupervisor({ web: webSupervisor }).add('mail', mailSupervisor)
 
@@ -76,7 +76,7 @@ master.pause().continue().terminate()
 ## Metrics
 
 ```ts
-import { MetricsRecorder } from '@mason/horizon'
+import { MetricsRecorder } from '@plinthjs/horizon'
 
 let now = 0
 const metrics = new MetricsRecorder({ now: () => now, throughputWindowMs: 60_000 })

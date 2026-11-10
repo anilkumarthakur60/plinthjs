@@ -6,7 +6,7 @@
  */
 import { createCipheriv, createDecipheriv, randomBytes, timingSafeEqual } from 'node:crypto'
 
-/** The cipher Mason uses. AES-256-GCM gives confidentiality plus a built-in auth tag (AEAD). */
+/** The cipher Plinth uses. AES-256-GCM gives confidentiality plus a built-in auth tag (AEAD). */
 const CIPHER = 'aes-256-gcm'
 /** Required key length for AES-256, in bytes. */
 const KEY_BYTES = 32
@@ -89,7 +89,7 @@ export class Encrypter {
 
   /**
    * Return a new `Encrypter` with the same current key and the given previous keys. The Laravel
-   * `Encrypter::previousKeys()` equivalent, expressed immutably in Mason's `with*` style.
+   * `Encrypter::previousKeys()` equivalent, expressed immutably in Plinth's `with*` style.
    */
   withPreviousKeys(keys: readonly (Buffer | string)[]): Encrypter {
     return new Encrypter(this.key, keys)

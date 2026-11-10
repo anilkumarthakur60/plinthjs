@@ -7,7 +7,7 @@
  * the fluent `to(...).send(...)` record the mailable on {@link FakeMailer.sent}, while `queue`/
  * `later` (and `to(...).queue(...)`) record it on {@link FakeMailer.queued} — nothing reaches a
  * transport. Recorded mailables are kept untouched (no `build()` is run), mirroring how
- * `@mason/bus` and `@mason/events` fakes record the dispatched object. Make expectations with the
+ * `@plinthjs/bus` and `@plinthjs/events` fakes record the dispatched object. Make expectations with the
  * `assert*` methods, filtering by a {@link Mailable} subclass and/or a predicate.
  */
 

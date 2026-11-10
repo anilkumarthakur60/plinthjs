@@ -1,7 +1,7 @@
 /**
  * `OctaneServer` — serves a warm {@link OctaneWorker} over Node's built-in `node:http`, the Laravel
  * Octane *server* (the `swoole:start` / `frankenphp` equivalent, here over plain `node:http`). It
- * reuses `@mason/http`'s {@link serve}/{@link createServer} adapter verbatim: that adapter drains a
+ * reuses `@plinthjs/http`'s {@link serve}/{@link createServer} adapter verbatim: that adapter drains a
  * Node request into a {@link Request}, calls `.handle(request)`, and flushes the {@link Response}.
  * Because an {@link OctaneWorker} exposes the very same `handle(request): Promise<Response>` contract
  * as an {@link HttpKernel}, the worker is dropped in where the kernel would go — so every served
@@ -12,10 +12,10 @@
  * `node:cluster` to fork children that each boot their own warm worker over the shared listening
  * socket; the cluster path is a thin, guarded wrapper that never forks under a test runner.
  */
-import { createServer, serve } from '@mason/http'
+import { createServer, serve } from '@plinthjs/http'
 
 import type { OctaneWorker } from './worker'
-import type { HttpKernel, Request, Response } from '@mason/http'
+import type { HttpKernel, Request, Response } from '@plinthjs/http'
 import type { Server } from 'node:http'
 
 /** Anything exposing the kernel's `handle(request)` contract — both {@link HttpKernel} and worker. */
@@ -24,7 +24,7 @@ interface RequestHandler {
 }
 
 /**
- * Present a {@link RequestHandler} (the worker) to the `@mason/http` adapter, whose signatures are
+ * Present a {@link RequestHandler} (the worker) to the `@plinthjs/http` adapter, whose signatures are
  * typed against the concrete {@link HttpKernel}. The adapter only ever calls `.handle(request)`, so a
  * worker is a faithful stand-in; {@link HttpKernel}'s private fields merely make the structural match
  * nominal, so the assignment is bridged here in one place rather than with a scattered inline cast.

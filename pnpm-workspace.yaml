@@ -1,6 +1,6 @@
 packages:
   - 'packages/*'
   - 'admin'
-  - 'create-mason-app'
+  - 'create-plinthjs-app'
   - 'apps/*'
   - 'benchmarks'

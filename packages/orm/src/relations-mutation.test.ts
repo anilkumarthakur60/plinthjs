@@ -1,11 +1,11 @@
-import { Schema, sqliteConnection } from '@mason/database'
+import { Schema, sqliteConnection } from '@plinthjs/database'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import { ArrayDataSource } from './data-source'
 import { Model } from './model'
 import { BelongsTo, BelongsToMany, HasMany } from './relations'
 
-import type { Connection } from '@mason/database'
+import type { Connection } from '@plinthjs/database'
 
 // --- belongsToMany: attach / detach / sync / toggle (in-memory pivot) -------
 

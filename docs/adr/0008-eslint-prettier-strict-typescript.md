@@ -9,7 +9,7 @@
 The Tier-0 toolchain used Biome for both linting and formatting. As the surface grew to 22 packages
 we wanted (a) the broader, more granular rule ecosystem of ESLint — especially **type-aware** rules —
 and (b) the de-facto-standard ESLint + Prettier flow most TypeScript contributors already know.
-Because Mason is a framework (consumed by others, long-lived), type and lint strictness is worth
+Because Plinth is a framework (consumed by others, long-lived), type and lint strictness is worth
 maximizing even at some upfront cost.
 
 An earlier, reverted attempt added ESLint + Prettier but left Prettier unconfigured, which
@@ -48,7 +48,7 @@ the existing `strict`, `noUncheckedIndexedAccess`, `noImplicitOverride`, etc. `i
 emit and a clear public API. We deliberately did **not** enable `erasableSyntaxOnly` — it would ban
 parameter-property constructors (idiomatic for a DI framework) for no _type-safety_ gain.
 
-**Module resolution:** `@mason/*` is path-mapped to source (`paths` in `tsconfig.base.json`) and the
+**Module resolution:** `@plinthjs/*` is path-mapped to source (`paths` in `tsconfig.base.json`) and the
 vestigial per-package `rootDir` removed, so `tsc` and ESLint's type-aware rules resolve cross-package
 types from source with no build step required first. `@types/node` is now a root devDependency.
 

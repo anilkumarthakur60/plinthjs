@@ -39,10 +39,10 @@ export interface ShouldBroadcastNow extends ShouldBroadcast {
 
 /**
  * Property key marking an event as "broadcast now" — the `ShouldBroadcastNow` interface equivalent,
- * a branded flag because Mason events are plain objects rather than marker-interface classes. Set it
+ * a branded flag because Plinth events are plain objects rather than marker-interface classes. Set it
  * to `true` (most simply via {@link broadcastNow}) so the framework broadcasts the event inline.
  */
-export const SHOULD_BROADCAST_NOW: unique symbol = Symbol('mason.broadcasting.shouldBroadcastNow')
+export const SHOULD_BROADCAST_NOW: unique symbol = Symbol('plinth.broadcasting.shouldBroadcastNow')
 
 /**
  * Brand `event` as {@link ShouldBroadcastNow} so it broadcasts inline rather than via the queue — the
@@ -72,7 +72,7 @@ export function isShouldBroadcast(value: unknown): value is ShouldBroadcast {
 
 /**
  * The wire event name for `event` — its {@link ShouldBroadcast.broadcastAs} when defined, otherwise
- * the constructor name. Mirrors Laravel's `broadcastAs() ?: get_class($event)` default (Mason uses
+ * the constructor name. Mirrors Laravel's `broadcastAs() ?: get_class($event)` default (Plinth uses
  * the short constructor name rather than the fully-qualified class name).
  */
 export function eventName(event: ShouldBroadcast): string {

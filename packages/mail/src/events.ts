@@ -4,7 +4,7 @@
  * {@link Mailer} fires them through.
  *
  * The seam is intentionally minimal — any `{ dispatch(event: object): void }` satisfies it, so a
- * real event bus (`@mason/events`), a logging shim, or a plain recording array all plug in without
+ * real event bus (`@plinthjs/events`), a logging shim, or a plain recording array all plug in without
  * this package depending on one. A mailer constructed without the seam dispatches nothing.
  */
 

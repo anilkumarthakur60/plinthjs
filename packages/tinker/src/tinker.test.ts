@@ -1,4 +1,4 @@
-import { Application } from '@mason/core'
+import { Application } from '@plinthjs/core'
 import { describe, expect, it } from 'vitest'
 
 import { Tinker } from './tinker'

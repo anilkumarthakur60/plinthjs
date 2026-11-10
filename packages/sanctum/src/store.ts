@@ -1,7 +1,7 @@
 /**
  * `TokenStore` — the persistence seam for personal access tokens.
  *
- * Sanctum stores tokens in a database table; Mason keeps the framework dependency-free, so the
+ * Sanctum stores tokens in a database table; Plinth keeps the framework dependency-free, so the
  * store is an interface the application implements against its own ORM. {@link ArrayTokenStore} is
  * an in-memory implementation suitable for tests and ephemeral use.
  */

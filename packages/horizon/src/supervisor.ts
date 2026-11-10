@@ -7,12 +7,12 @@
  * ## Logical workers, not OS processes
  *
  * Laravel Horizon supervises real `queue:work` *processes*. Spawning OS processes is heavy and
- * non-deterministic, so Mason models a "worker" as a **logical concurrency slot** over an injected
+ * non-deterministic, so Plinth models a "worker" as a **logical concurrency slot** over an injected
  * {@link WorkLoop} — a function `(queue) => Promise<WorkSummary>`. Each "process" is one allotment in
  * the per-queue allocation; one {@link Supervisor.tick} fans out exactly that many concurrent
  * work-loop calls. This keeps the whole supervisor — scaling, balancing, lifecycle — fully testable
  * with a fake work loop and no real processes, while preserving Horizon's semantics. The default
- * {@link workLoopFor} wraps a real `@mason/queue` {@link Queue.work}.
+ * {@link workLoopFor} wraps a real `@plinthjs/queue` {@link Queue.work}.
  *
  * ## Lifecycle
  *
@@ -24,10 +24,10 @@
  * ticks until paused/terminated.
  */
 
-import type { Clock, Queue, WorkSummary } from '@mason/queue'
+import type { Clock, Queue, WorkSummary } from '@plinthjs/queue'
 
 /**
- * The narrow slice of a `@mason/queue` driver the default {@link workLoopFor} needs: a `work()` that
+ * The narrow slice of a `@plinthjs/queue` driver the default {@link workLoopFor} needs: a `work()` that
  * drains the queue once and reports a {@link WorkSummary}. The contract {@link Queue} only guarantees
  * `push`/`later`/`size`/`pop`; the in-memory {@link ArrayQueue} adds `work()` (the `queue:work` drain),
  * so this structural type lets the supervisor wrap any driver that can be worked without depending on
@@ -94,7 +94,7 @@ export interface SupervisorOptions {
 }
 
 /**
- * Wrap a real `@mason/queue` driver as a {@link WorkLoop} — the default worker loop. Each call drains
+ * Wrap a real `@plinthjs/queue` driver as a {@link WorkLoop} — the default worker loop. Each call drains
  * the queue once via {@link WorkableQueue.work}; the supervisor handles concurrency and cadence. The
  * queue name is accepted for signature parity (one driver already targets a single connection).
  */
@@ -103,7 +103,7 @@ export function workLoopFor(queue: WorkableQueue): WorkLoop {
 }
 
 /**
- * Wrap a real `@mason/queue` {@link Queue} as a {@link PendingSize} probe — the default load probe.
+ * Wrap a real `@plinthjs/queue` {@link Queue} as a {@link PendingSize} probe — the default load probe.
  * Reads {@link Queue.size} so the auto-balancer can weight allocation by real pending depth.
  */
 export function pendingSizeFor(queue: Queue): PendingSize {

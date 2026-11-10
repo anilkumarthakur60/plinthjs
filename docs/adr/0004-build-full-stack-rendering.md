@@ -20,23 +20,23 @@ experience is not Laravel — the reactive full-stack promise is a core part of 
 
 Build the full-stack rendering layer **completely**, in scope:
 
-- **`@mason/view`** — a Blade-equivalent compiler (template → compiled JS render function),
+- **`@plinthjs/view`** — a Blade-equivalent compiler (template → compiled JS render function),
   with the engine-vs-build decision deferred to [its own ADR](0000-template.md) at Tier 7.
-- **`@mason/inertia`** — the Inertia server adapter (clients exist for Vue/React).
-- **`@mason/reactive` + `@mason/reactive-client`** — the Livewire-equivalent: server component
+- **`@plinthjs/inertia`** — the Inertia server adapter (clients exist for Vue/React).
+- **`@plinthjs/reactive` + `@plinthjs/reactive-client`** — the Livewire-equivalent: server component
   runtime, wire protocol, and DOM morphing. **Budgeted as a multi-month sub-project.**
-- **`@mason/volt`** and **`@mason/folio`** — functional single-file components and page-based
+- **`@plinthjs/volt`** and **`@plinthjs/folio`** — functional single-file components and page-based
   file routing on top.
 - **Alpine.js** is adopted directly (it is already JS).
 
 ## Consequences
 
-- This is what makes Mason genuinely full-stack and defines the **meaningful v1.0** (Tier 8:
+- This is what makes Plinth genuinely full-stack and defines the **meaningful v1.0** (Tier 8:
   scaffold → authenticated, reactive CRUD app in minutes).
 - The reactive layer carries the most schedule risk; it gets its own design ADRs and a
   continuous performance budget (Part V).
 - We commit to maintaining a browser runtime, not just server code — a different testing and
-  release discipline (the `reactive-client` package + Playwright via `@mason/dusk`).
+  release discipline (the `reactive-client` package + Playwright via `@plinthjs/dusk`).
 
 ## Alternatives considered
 

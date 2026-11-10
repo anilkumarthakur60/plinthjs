@@ -10,7 +10,7 @@
  * `await v.validate()`, `await v.errors()`.
  */
 
-import { dataGet } from '@mason/support'
+import { dataGet } from '@plinthjs/support'
 
 import { ErrorBag } from './error-bag'
 import {
@@ -77,7 +77,7 @@ export type AfterCallback = (validator: Validator) => void | Promise<void>
 export class ValidationError extends Error {
   /** The grouped failure messages, mirroring `ValidationException::errors()`. */
   readonly errors: Record<string, string[]>
-  /** The HTTP status this renders as — read structurally by `@mason/http`'s handler (the Laravel 422). */
+  /** The HTTP status this renders as — read structurally by `@plinthjs/http`'s handler (the Laravel 422). */
   readonly status = 422
 
   constructor(errors: Record<string, string[]>, message = 'The given data was invalid.') {

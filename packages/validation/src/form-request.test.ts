@@ -1,4 +1,4 @@
-import { Request } from '@mason/http'
+import { Request } from '@plinthjs/http'
 import { describe, expect, it } from 'vitest'
 
 import { AuthorizationError, FormRequest } from './form-request'

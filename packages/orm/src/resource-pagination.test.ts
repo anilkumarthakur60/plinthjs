@@ -1,4 +1,4 @@
-import { CursorPaginator, LengthAwarePaginator, Paginator } from '@mason/database'
+import { CursorPaginator, LengthAwarePaginator, Paginator } from '@plinthjs/database'
 import { describe, expect, it } from 'vitest'
 
 import { JsonResource, PaginatedResourceCollection, ResourceCollection } from './resource'

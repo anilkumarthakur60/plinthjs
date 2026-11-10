@@ -57,7 +57,7 @@ function parseTemporaryUrl(url: string): TemporaryUrlParts | null {
   let parsed: URL
   try {
     // The base only matters for relative URLs; the host is never read back.
-    parsed = new URL(url, 'http://mason.invalid')
+    parsed = new URL(url, 'http://plinth.invalid')
   } catch {
     return null
   }

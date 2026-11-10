@@ -1,6 +1,6 @@
-# @mason/reverb
+# @plinthjs/reverb
 
-A dependency-free WebSocket server for Mason, the Laravel Reverb equivalent. It performs the RFC
+A dependency-free WebSocket server for Plinth, the Laravel Reverb equivalent. It performs the RFC
 6455 handshake and framing itself on top of `node:http`, and speaks the Pusher channel protocol
 (`pusher:subscribe`, `pusher:ping`, `client-*` whispers), so Pusher-compatible clients such as
 Laravel Echo can connect to it. A `ChannelManager` tracks which connections are subscribed to which
@@ -9,7 +9,7 @@ channels, and `broadcast()` pushes server events to every subscriber.
 ## Install
 
 ```sh
-npm install @mason/reverb
+npm install @plinthjs/reverb
 ```
 
 ## Usage
@@ -17,7 +17,7 @@ npm install @mason/reverb
 ```ts
 import { createServer } from 'node:http'
 
-import { ReverbServer } from '@mason/reverb'
+import { ReverbServer } from '@plinthjs/reverb'
 
 const reverb = new ReverbServer({
   // Optional: gate private/presence channels. Return false to reject with pusher:error 4009.
@@ -68,7 +68,7 @@ A `Connection` wraps a socket with `send(text)`, `sendJson(payload)`, `sendBinar
 ## Low-level pieces
 
 ```ts
-import { computeAcceptKey, decodeFrames, encodeFrame, OPCODES, upgrade } from '@mason/reverb'
+import { computeAcceptKey, decodeFrames, encodeFrame, OPCODES, upgrade } from '@plinthjs/reverb'
 
 computeAcceptKey('dGhlIHNhbXBsZSBub25jZQ==') // 's3pPLMBiTxaQ9kYGzzhZRbK+xOo='
 const frame = encodeFrame(OPCODES.text, 'hello') // unmasked server-to-client frame

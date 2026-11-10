@@ -7,7 +7,7 @@
  *
  * External state comes in through structural seams, never package imports: a {@link LockProvider}
  * (any cache lock with `acquire`/`release` satisfies it) and a {@link RateLimiterLike} (the
- * `@mason/rate-limiter` surface this package needs). When no seam is given, {@link rateLimited} (by
+ * `@plinthjs/rate-limiter` surface this package needs). When no seam is given, {@link rateLimited} (by
  * limiter name) and {@link throttlesExceptions} fall back to a deterministic in-memory limiter over
  * an injectable {@link Clock}. Because a job's `middleware()` usually returns *fresh* factories per
  * call, share state across job instances by creating the middleware once (module scope) or by
@@ -19,7 +19,7 @@ import type { Clock } from './queue'
 
 /**
  * The lock seam {@link withoutOverlapping} acquires — compatible with a cache lock by shape
- * (`@mason/cache`'s locks satisfy it via a thin adapter), so this package needs no cache import.
+ * (`@plinthjs/cache`'s locks satisfy it via a thin adapter), so this package needs no cache import.
  * `acquire` returns whether the lock was obtained; `ttlSeconds` is the auto-expiry requested via
  * `expireAfter` (`0` means hold until released).
  */
@@ -78,7 +78,7 @@ export function withoutOverlapping(
   }
 
   const handler = async (job: Job, next: () => Promise<void>): Promise<void> => {
-    const lockKey = `mason-queue-overlap:${job.constructor.name}${key === undefined ? '' : `:${key}`}`
+    const lockKey = `plinth-queue-overlap:${job.constructor.name}${key === undefined ? '' : `:${key}`}`
     const acquired = await options.lock.acquire(lockKey, state.expireAfter)
     if (!acquired) {
       if (!state.dontRelease) job.release(state.releaseAfter)
@@ -110,7 +110,7 @@ export function withoutOverlapping(
 
 /**
  * The rate-limiter seam {@link rateLimited} and {@link throttlesExceptions} consult — the
- * `Illuminate\Cache\RateLimiter` surface this package needs, satisfiable by `@mason/rate-limiter`
+ * `Illuminate\Cache\RateLimiter` surface this package needs, satisfiable by `@plinthjs/rate-limiter`
  * by shape. `hit` may return anything (Laravel returns the new count); it is awaited so async
  * limiters work too.
  */
@@ -201,7 +201,7 @@ export interface RateLimitedMiddleware {
 /**
  * Rate limit how often the job runs — the `Illuminate\Queue\Middleware\RateLimited` equivalent.
  * Pass a limiter *name* to use a shared in-memory limiter under that name (the `RateLimited('backups')`
- * style), or inject any {@link RateLimiterLike} seam (`@mason/rate-limiter` fits by shape). While
+ * style), or inject any {@link RateLimiterLike} seam (`@plinthjs/rate-limiter` fits by shape). While
  * `tooManyAttempts` reports the window is full, the job is released back onto the queue for
  * `availableIn(key)` seconds — Laravel's release-with-delay behaviour — or dropped after
  * `dontRelease()`. Otherwise the window is `hit` and the job runs.
@@ -217,7 +217,7 @@ export function rateLimited(
   const state = { dontRelease: false }
 
   const handler = async (job: Job, next: () => Promise<void>): Promise<void> => {
-    const key = `mason-queue-rate:${options.key ?? (typeof limiter === 'string' ? limiter : job.constructor.name)}`
+    const key = `plinth-queue-rate:${options.key ?? (typeof limiter === 'string' ? limiter : job.constructor.name)}`
     if (await resolved.tooManyAttempts(key, maxAttempts)) {
       if (!state.dontRelease) job.release(resolved.availableIn(key))
       return
@@ -294,7 +294,7 @@ export function throttlesExceptions(
   } = { key: options.key, backoffSeconds: 0, when: undefined, report: undefined }
 
   const handler = async (job: Job, next: () => Promise<void>): Promise<void> => {
-    const key = `mason-queue-throttle:${state.key ?? job.constructor.name}`
+    const key = `plinth-queue-throttle:${state.key ?? job.constructor.name}`
     if (await limiter.tooManyAttempts(key, maxAttempts)) {
       job.release(limiter.availableIn(key))
       return

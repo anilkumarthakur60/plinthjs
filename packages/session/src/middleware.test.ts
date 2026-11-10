@@ -1,4 +1,4 @@
-import { HttpKernel, Request, Response, Router } from '@mason/http'
+import { HttpKernel, Request, Response, Router } from '@plinthjs/http'
 import { describe, expect, it } from 'vitest'
 
 import { SessionManager } from './manager'
@@ -32,12 +32,12 @@ describe('startSession middleware', () => {
 
     const first = await kernel.handle(new Request({ method: 'GET', url: '/visit' }))
     expect(first.body).toBe('{"count":1}')
-    const setCookie = first.cookies().find((c) => c.startsWith('mason_session='))
+    const setCookie = first.cookies().find((c) => c.startsWith('plinth_session='))
     expect(setCookie).toBeDefined()
-    const id = cookieValue(setCookie ?? '', 'mason_session') ?? ''
+    const id = cookieValue(setCookie ?? '', 'plinth_session') ?? ''
 
     const second = await kernel.handle(
-      new Request({ method: 'GET', url: '/visit', headers: { cookie: `mason_session=${id}` } }),
+      new Request({ method: 'GET', url: '/visit', headers: { cookie: `plinth_session=${id}` } }),
     )
     expect(second.body).toBe('{"count":2}')
   })
@@ -49,7 +49,7 @@ describe('startSession middleware', () => {
     router.get('/', () => Response.make('ok'))
     const kernel = new HttpKernel(router, { middleware: [startSession(manager)] })
     const res = await kernel.handle(new Request({ method: 'GET', url: '/' }))
-    expect(res.cookies().some((c) => c.startsWith('mason_session=sess-1'))).toBe(true)
+    expect(res.cookies().some((c) => c.startsWith('plinth_session=sess-1'))).toBe(true)
   })
 
   it('persists the session even when the handler throws', async () => {
@@ -81,7 +81,7 @@ function post(headers: Record<string, string>, body?: string): Request {
   return new Request({
     method: 'POST',
     url: '/submit',
-    headers: { cookie: 'mason_session=known', ...headers },
+    headers: { cookie: 'plinth_session=known', ...headers },
     ...(body === undefined ? {} : { body }),
   })
 }
@@ -90,7 +90,7 @@ describe('verifyCsrfToken middleware', () => {
   it('allows safe methods and publishes an XSRF-TOKEN cookie', async () => {
     const kernel = await seeded('TOKEN')
     const res = await kernel.handle(
-      new Request({ method: 'GET', url: '/form', headers: { cookie: 'mason_session=known' } }),
+      new Request({ method: 'GET', url: '/form', headers: { cookie: 'plinth_session=known' } }),
     )
     expect(res.status).toBe(200)
     expect(res.cookies().some((c) => c.startsWith('XSRF-TOKEN=TOKEN'))).toBe(true)

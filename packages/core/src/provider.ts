@@ -3,14 +3,14 @@
  * A provider registers bindings in {@link ServiceProvider.register} and performs post-registration
  * wiring in {@link ServiceProvider.boot}. Both may be async.
  */
-import { isPlainObject } from '@mason/support'
+import { isPlainObject } from '@plinthjs/support'
 
 import type { Application } from './application'
 
 /**
  * A single source → destination path mapping recorded by {@link ServiceProvider.publishes}.
  * Both paths are opaque strings; the framework records the publish *intent* only — copying the
- * files is a CLI concern (Mason performs no filesystem access here).
+ * files is a CLI concern (Plinth performs no filesystem access here).
  */
 export interface PublishableEntry {
   /** Absolute (or otherwise resolvable) path to the source asset. */
@@ -58,7 +58,7 @@ export abstract class ServiceProvider {
 
   /**
    * Record `from → to` path mappings as publishable assets, optionally under one or more groups
-   * (the Laravel `publishes()`), so a CLI can later copy them. Mason records the intent only and
+   * (the Laravel `publishes()`), so a CLI can later copy them. Plinth records the intent only and
    * performs no filesystem access. Returns `this` for chaining.
    */
   publishes(paths: Record<string, string>, group?: string | string[]): this {

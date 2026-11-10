@@ -1,6 +1,6 @@
-# @mason/encryption
+# @plinthjs/encryption
 
-Authenticated encryption and password hashing for Mason, built on Node's `node:crypto` — no
+Authenticated encryption and password hashing for Plinth, built on Node's `node:crypto` — no
 native dependencies. The `Illuminate\Encryption` + `Illuminate\Hashing` equivalent.
 
 ## Encryption
@@ -8,7 +8,7 @@ native dependencies. The `Illuminate\Encryption` + `Illuminate\Hashing` equivale
 `Encrypter` uses AES-256-GCM with a random 12-byte IV and a verified authentication tag.
 
 ```ts
-import { Encrypter } from '@mason/encryption'
+import { Encrypter } from '@plinthjs/encryption'
 
 // A 32-byte key, raw or `base64:<...>` (the Laravel APP_KEY convention).
 const key = Encrypter.generateKeyBase64()
@@ -32,7 +32,7 @@ argon2, both native deps; scrypt is the dependency-free port substitute.) Hashes
 self-describing: `scrypt$<N>$<r>$<p>$<saltB64>$<hashB64>`.
 
 ```ts
-import { Hasher } from '@mason/encryption'
+import { Hasher } from '@plinthjs/encryption'
 
 const hasher = new Hasher()
 const hash = hasher.make('correct horse battery staple')

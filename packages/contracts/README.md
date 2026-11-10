@@ -1,13 +1,13 @@
-# @mason/contracts
+# @plinthjs/contracts
 
-Mason's interface-only foundation, the `Illuminate\Contracts` equivalent. It exports the structural
-interfaces and type aliases that the other Mason packages depend on, so they can stay decoupled from
+Plinth's interface-only foundation, the `Illuminate\Contracts` equivalent. It exports the structural
+interfaces and type aliases that the other Plinth packages depend on, so they can stay decoupled from
 one another. The package is zero-runtime and dependency-free: the only value it exports is `VERSION`.
 
 ## Install
 
 ```sh
-npm install @mason/contracts
+npm install @plinthjs/contracts
 ```
 
 ## Usage
@@ -16,7 +16,7 @@ Depend on a contract instead of a concrete implementation. Because the interface
 any object with the right shape satisfies them, with no base class to extend.
 
 ```ts
-import type { CacheRepository, Hasher } from '@mason/contracts'
+import type { CacheRepository, Hasher } from '@plinthjs/contracts'
 
 export class ReportService {
   constructor(private readonly cache: CacheRepository) {}
@@ -59,7 +59,7 @@ import type {
   HasHttpStatus,
   JobMiddleware,
   QueueJob,
-} from '@mason/contracts'
+} from '@plinthjs/contracts'
 
 // An error that the HTTP layer can map to a 422 with a field bag.
 class FormError extends Error implements HasHttpStatus, HasErrorBag {

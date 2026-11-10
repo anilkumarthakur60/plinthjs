@@ -1,5 +1,5 @@
 /**
- * @mason/localization — the Laravel `Illuminate\Translation` equivalent.
+ * @plinthjs/localization — the Laravel `Illuminate\Translation` equivalent.
  *
  * A {@link Translator} that holds per-locale message bags plus literal JSON-string maps
  * (`__('Some sentence')`), resolves keys against a fallback locale chain, interpolates `:name` and
@@ -13,7 +13,7 @@
  * (`<dir>/<locale>.json`), consulted lazily on a cache-miss.
  */
 
-/** The Mason version this build of `localization` ships with. */
+/** The Plinth version this build of `localization` ships with. */
 export const VERSION = '0.1.0'
 
 export {

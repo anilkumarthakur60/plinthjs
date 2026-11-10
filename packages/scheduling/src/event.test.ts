@@ -398,11 +398,11 @@ describe('Event overlap prevention', () => {
 
   it('derives a stable mutex name from the description', () => {
     const event = new Event(() => {}).named('digest')
-    expect(event.mutexName()).toBe('mason/schedule-digest')
+    expect(event.mutexName()).toBe('plinth/schedule-digest')
   })
 
   it('falls back to the expression for the mutex name when unnamed', () => {
     const event = new Event(() => {}, '*/5 * * * *')
-    expect(event.mutexName()).toBe('mason/schedule-*/5 * * * *')
+    expect(event.mutexName()).toBe('plinth/schedule-*/5 * * * *')
   })
 })

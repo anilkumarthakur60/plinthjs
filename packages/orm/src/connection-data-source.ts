@@ -1,11 +1,11 @@
 /**
  * `ConnectionDataSource` — implements the ORM's {@link DataSource} seam on top of a
- * `@mason/database` {@link Connection}. This is where the relationship prototype (ADR-0003) stops
+ * `@plinthjs/database` {@link Connection}. This is where the relationship prototype (ADR-0003) stops
  * being a prototype: the same `with`/`load`/`related` API now executes real SQL through the
  * query builder, with the in-memory `ArrayDataSource` reserved for fast unit tests.
  */
 import type { DataSource, Row, SelectQuery } from './data-source'
-import type { Binding, Connection } from '@mason/database'
+import type { Binding, Connection } from '@plinthjs/database'
 
 export class ConnectionDataSource implements DataSource {
   constructor(private readonly connection: Connection) {}

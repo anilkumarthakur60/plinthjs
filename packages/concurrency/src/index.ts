@@ -1,5 +1,5 @@
 /**
- * @mason/concurrency — the Laravel `Illuminate\Concurrency` equivalent, dependency-free (Node
+ * @plinthjs/concurrency — the Laravel `Illuminate\Concurrency` equivalent, dependency-free (Node
  * built-ins only).
  *
  * Run a batch of tasks concurrently and collect their results in the same shape ({@link Concurrency}
@@ -15,7 +15,7 @@
 
 import { ConcurrencyManager } from './manager'
 
-/** The Mason version this build of `concurrency` ships with. */
+/** The Plinth version this build of `concurrency` ships with. */
 export const VERSION = '0.1.0'
 
 /**

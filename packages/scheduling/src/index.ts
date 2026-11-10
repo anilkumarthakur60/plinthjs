@@ -1,5 +1,5 @@
 /**
- * @mason/scheduling — the Laravel `Illuminate\Console\Scheduling` equivalent.
+ * @plinthjs/scheduling — the Laravel `Illuminate\Console\Scheduling` equivalent.
  *
  * A from-scratch {@link CronExpression} parser/matcher, the fluent {@link Event} (a cron expression
  * plus a callback, the cadence helpers `dailyAt`/`weeklyOn`/`everyFiveMinutes`/…, lifecycle hooks,
@@ -9,7 +9,7 @@
  * surprise.
  */
 
-/** The Mason version this build of `scheduling` ships with. */
+/** The Plinth version this build of `scheduling` ships with. */
 export const VERSION = '0.1.0'
 
 export { CronExpression } from './cron'

@@ -1,6 +1,6 @@
 /**
- * @mason/core — the kernel: service container, configuration, service providers, the
- * application, and facades. Depends only on `@mason/support`.
+ * @plinthjs/core — the kernel: service container, configuration, service providers, the
+ * application, and facades. Depends only on `@plinthjs/support`.
  */
 
 export {

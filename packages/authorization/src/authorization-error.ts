@@ -1,7 +1,7 @@
 /**
  * The authorization failure — the Laravel `Illuminate\Auth\Access\AuthorizationException` equivalent.
  * Thrown by {@link Gate.authorize}/{@link Response.authorize} when an ability is denied. It carries a
- * structural `status` (read by `@mason/http`'s exception handler so the response renders with the
+ * structural `status` (read by `@plinthjs/http`'s exception handler so the response renders with the
  * right code — `403` by default, or whatever the denying {@link Response} set via `denyWithStatus`/
  * `denyAsNotFound`) alongside the response and its error code, so callers can inspect why.
  */
@@ -11,7 +11,7 @@ import type { Response } from './response'
 /**
  * `AuthorizationError` — the `Illuminate\Auth\Access\AuthorizationException` equivalent. Carries the
  * denying {@link Response} (so callers can read its message/code) and a structural `status` so
- * `@mason/http`'s handler renders it without this package depending on the HTTP layer. The status is
+ * `@plinthjs/http`'s handler renders it without this package depending on the HTTP layer. The status is
  * the response's own (e.g. `404` from `denyAsNotFound`), falling back to the Laravel `403`.
  */
 export class AuthorizationError extends Error {

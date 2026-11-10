@@ -3,7 +3,7 @@
  * The Laravel `Illuminate\Hashing\HashManager` / `Hash` facade equivalent.
  *
  * NOTE ON ALGORITHM: Laravel defaults to bcrypt and offers argon2i/argon2id. Both are native
- * dependencies in Node. To keep Mason dependency-free, this port uses scrypt — a memory-hard
+ * dependencies in Node. To keep Plinth dependency-free, this port uses scrypt — a memory-hard
  * KDF built into `node:crypto`. It is a standardized, well-regarded password hash and an
  * acceptable substitute for the port. Hashes are self-describing
  * (`scrypt$<N>$<r>$<p>$<saltB64>$<hashB64>`) so parameters can be tuned and detected over time.
@@ -66,7 +66,7 @@ interface ParsedHash {
 export class InvalidHashError extends Error {
   override readonly name = 'InvalidHashError'
 
-  constructor(message = 'The given hash is not a valid Mason scrypt hash.') {
+  constructor(message = 'The given hash is not a valid Plinth scrypt hash.') {
     super(message)
   }
 }
@@ -178,7 +178,7 @@ export class Hasher {
   }
 
   /**
-   * Extract the algorithm and cost parameters from a hash, or `null` if it is not a valid Mason
+   * Extract the algorithm and cost parameters from a hash, or `null` if it is not a valid Plinth
    * scrypt hash. The Laravel `Hash::info()` equivalent.
    */
   info(hash: string): { algorithm: string; options: HashOptions } | null {
@@ -188,7 +188,7 @@ export class Hasher {
   }
 
   /**
-   * Determine whether a value is already a Mason scrypt hash — i.e. it parses as the
+   * Determine whether a value is already a Plinth scrypt hash — i.e. it parses as the
    * self-describing `scrypt$N$r$p$salt$hash` format with a non-empty salt and digest. The Laravel
    * `Hash::isHashed()` equivalent.
    */
@@ -209,7 +209,7 @@ export class Hasher {
     if (!Number.isInteger(opts.parallelism) || opts.parallelism < 1) return false
 
     try {
-      const probe = 'mason-verify-configuration'
+      const probe = 'plinth-verify-configuration'
       return this.check(probe, this.make(probe, opts))
     } catch {
       return false

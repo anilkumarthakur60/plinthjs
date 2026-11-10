@@ -1,8 +1,8 @@
 {
-  "name": "mason-monorepo",
+  "name": "plinth-monorepo",
   "version": "0.0.0",
   "private": true,
-  "description": "Mason — a faithful recreation of the Laravel framework and ecosystem in TypeScript.",
+  "description": "Plinth — a faithful recreation of the Laravel framework and ecosystem in TypeScript.",
   "type": "module",
   "packageManager": "pnpm@10.33.0",
   "engines": {
@@ -21,7 +21,9 @@
     "clean": "turbo run clean && rm -rf node_modules",
     "changeset": "changeset",
     "version-packages": "changeset version",
-    "release": "turbo run build && changeset publish"
+    "release": "turbo run build && node scripts/publish-packages.mjs",
+    "release:dry": "node scripts/publish-packages.mjs --dry-run",
+    "release:trust": "node scripts/trust-publishers.mjs"
   },
   "pnpm": {
     "onlyBuiltDependencies": [

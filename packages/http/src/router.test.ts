@@ -147,7 +147,7 @@ describe('Router — named routes & URL generation', () => {
   it('appends a query string', () => {
     const router = new Router()
     router.get('/search', ok).name('search')
-    expect(router.url('search', {}, { q: 'mason', page: 2 })).toBe('/search?q=mason&page=2')
+    expect(router.url('search', {}, { q: 'plinth', page: 2 })).toBe('/search?q=plinth&page=2')
   })
 
   it('encodes parameter values', () => {

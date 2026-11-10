@@ -1,4 +1,4 @@
-import { Schema, sqliteConnection } from '@mason/database'
+import { Schema, sqliteConnection } from '@plinthjs/database'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import { ConnectionDataSource } from './connection-data-source'
@@ -6,7 +6,7 @@ import { Model, ModelNotFoundError } from './model'
 
 import type { Cast } from './casts'
 import type { EloquentBuilder } from './eloquent'
-import type { Connection } from '@mason/database'
+import type { Connection } from '@plinthjs/database'
 
 // A deterministic clock the timestamp tests advance by hand.
 let clock = new Date('2026-06-04T00:00:00.000Z')

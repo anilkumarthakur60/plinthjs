@@ -1,6 +1,6 @@
-# @mason/passport
+# @plinthjs/passport
 
-A dependency-free OAuth2 authorization server for Mason, the Laravel Passport equivalent. It ships
+A dependency-free OAuth2 authorization server for Plinth, the Laravel Passport equivalent. It ships
 client registration, the four core grants (authorization code with PKCE S256, client credentials,
 refresh token, password), a scope registry, an `AuthorizationServer` that drives the authorize,
 token and revoke endpoints, and a `ResourceServer` that protects APIs. Persistence sits behind store
@@ -9,7 +9,7 @@ interfaces with in-memory `Array*` defaults, and the clock and id/secret generat
 ## Install
 
 ```sh
-npm install @mason/passport
+npm install @plinthjs/passport
 ```
 
 ## Usage
@@ -25,7 +25,7 @@ import {
   hashClientSecret,
   ResourceServer,
   ScopeRegistry,
-} from '@mason/passport'
+} from '@plinthjs/passport'
 
 const clients = new ArrayClientStore([
   Client.from({
@@ -111,7 +111,7 @@ server. A resolved `AccessToken` exposes `clientId`, `userId`, `scopes`, `can(sc
 Every failure throws an `OAuthError` with an RFC 6749 `code`:
 
 ```ts
-import { OAuthError } from '@mason/passport'
+import { OAuthError } from '@plinthjs/passport'
 
 function tokenEndpoint(grantType: string, params: Record<string, string>) {
   try {

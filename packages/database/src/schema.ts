@@ -4,7 +4,7 @@
  * `SchemaGrammar` compiles a blueprint into CREATE/ALTER/DROP DDL; the `Schema` facade runs that
  * DDL through a {@link Connection}.
  */
-import { Str } from '@mason/support'
+import { Str } from '@plinthjs/support'
 
 import { isExpression } from './expression'
 import { SchemaInspector } from './introspection'

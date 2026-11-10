@@ -1,7 +1,7 @@
 /**
- * Cron expression parsing and matching — the engine behind Mason's scheduler. There is no single
+ * Cron expression parsing and matching — the engine behind Plinth's scheduler. There is no single
  * Laravel class for this (Illuminate leans on the `dragonmantank/cron-expression` package), so
- * {@link CronExpression} is the Mason port of that capability: parse the classic five-field cron
+ * {@link CronExpression} is the Plinth port of that capability: parse the classic five-field cron
  * string, test whether a {@link Date} falls due, and walk forward to the next matching minute.
  *
  * The five fields are, in order: minute, hour, day-of-month, month, day-of-week. Each supports the
@@ -94,7 +94,7 @@ function parseField(raw: string, range: FieldRange, name: string): Set<number> {
 /**
  * `CronExpression` — the parsed, reusable representation of a five-field cron string. Construct it
  * once and reuse it: {@link CronExpression.isDue} tests a date and {@link CronExpression.nextRunDate}
- * scans forward to the next matching minute. The Mason equivalent of `CronExpression::factory()`.
+ * scans forward to the next matching minute. The Plinth equivalent of `CronExpression::factory()`.
  */
 export class CronExpression {
   /** The matching minutes (0-59). */

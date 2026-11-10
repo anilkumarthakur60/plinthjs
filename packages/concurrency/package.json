@@ -1,9 +1,9 @@
 {
-  "name": "@mason/concurrency",
+  "name": "@plinthjs/concurrency",
   "version": "0.1.0",
-  "description": "Mason concurrency helpers (the Laravel Illuminate\\Concurrency equivalent).",
+  "description": "Plinth concurrency helpers (the Laravel Illuminate\\Concurrency equivalent).",
   "keywords": [
-    "mason",
+    "plinth",
     "laravel",
     "framework",
     "typescript",

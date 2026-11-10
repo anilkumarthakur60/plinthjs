@@ -11,7 +11,7 @@ import {
   VERSION,
 } from '.'
 
-describe('@mason/logging barrel', () => {
+describe('@plinthjs/logging barrel', () => {
   it('exports the package version', () => {
     expect(VERSION).toBe('0.1.0')
   })
@@ -52,10 +52,10 @@ describe('@mason/logging barrel', () => {
       const logger = consoleLogger('web', {
         sink: (line) => lines.push(line),
         now: () => 0,
-        context: { app: 'mason' },
+        context: { app: 'plinth' },
       })
       logger.warning('careful')
-      expect(lines[0]!).toContain('{"app":"mason"}')
+      expect(lines[0]!).toContain('{"app":"plinth"}')
     })
   })
 })

@@ -14,7 +14,7 @@
  *
  * Filesystem access goes through an injectable {@link ViteFileSystem} seam, so it is unit-testable
  * without touching disk. It is renderer-agnostic — call {@link Vite.tags} from a view via raw
- * output (e.g. Mason Blade's `{!! ... !!}`).
+ * output (e.g. Plinth Blade's `{!! ... !!}`).
  */
 import { randomBytes } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'

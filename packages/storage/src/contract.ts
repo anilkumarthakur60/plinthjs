@@ -33,7 +33,7 @@ export interface TemporaryUrlOptions {
 }
 
 /**
- * The structural shape of an uploaded file a disk can store — matches `@mason/http`'s
+ * The structural shape of an uploaded file a disk can store — matches `@plinthjs/http`'s
  * `UploadedFile` without importing it (every member is optional, so any richer upload object
  * satisfies it). `buffer()`/`get()` expose the raw bytes; `hashName()` supplies Laravel-style
  * unique naming; `getClientOriginalName()` contributes the extension for generated names.

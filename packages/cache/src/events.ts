@@ -9,7 +9,7 @@
 /**
  * The dispatcher seam a {@link Repository} announces cache events through — the
  * `Illuminate\Contracts\Events\Dispatcher` equivalent, reduced to the single method caching needs.
- * `@mason/events` satisfies it structurally; so does any `{ dispatch }` object.
+ * `@plinthjs/events` satisfies it structurally; so does any `{ dispatch }` object.
  */
 export interface CacheEventDispatcher {
   /** Deliver one cache event object to whatever listeners the host application wired up. */

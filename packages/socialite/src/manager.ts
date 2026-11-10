@@ -11,7 +11,7 @@ import { GithubProvider, GoogleProvider } from './providers'
 
 import type { ProviderConfig } from './provider'
 import type { DriverCredentials } from './providers'
-import type { HttpClient } from '@mason/http-client'
+import type { HttpClient } from '@plinthjs/http-client'
 
 /**
  * Per-driver configuration the manager builds providers from — the `config/services.php` entries.

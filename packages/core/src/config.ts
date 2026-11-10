@@ -2,12 +2,12 @@
  * Configuration: the `Config` repository (dot-path access, the `config()` equivalent) plus
  * `.env` parsing and the `env()` helper.
  */
-// `dataGet`/`dataSet` from @mason/support return `unknown` / `Record<string, unknown>` in source,
-// but ESLint's projectService resolves @mason/core via `packages/core/tsconfig.json` (which has no
-// `@mason/*` path mapping) and @mason/support ships no built declarations yet, so these imports
+// `dataGet`/`dataSet` from @plinthjs/support return `unknown` / `Record<string, unknown>` in source,
+// but ESLint's projectService resolves @plinthjs/core via `packages/core/tsconfig.json` (which has no
+// `@plinthjs/*` path mapping) and @plinthjs/support ships no built declarations yet, so these imports
 // surface to the type-aware rules as `any`. tsc (using `tsconfig.typecheck.json`, which DOES map
-// `@mason/*` to source) sees the real types and accepts everything below unchanged.
-import { dataGet, dataSet } from '@mason/support'
+// `@plinthjs/*` to source) sees the real types and accepts everything below unchanged.
+import { dataGet, dataSet } from '@plinthjs/support'
 
 type ConfigData = Record<string, unknown>
 

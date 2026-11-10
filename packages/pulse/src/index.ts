@@ -1,5 +1,5 @@
 /**
- * @mason/pulse — the performance recorder, recorders, and metric store. The headless Laravel
+ * @plinthjs/pulse — the performance recorder, recorders, and metric store. The headless Laravel
  * `Laravel\Pulse` equivalent (the recorder/aggregator/store; no UI).
  *
  * Recorders and application code call a {@link Pulse} recorder to capture high-volume numeric
@@ -10,10 +10,10 @@
  * window), and the recorder adds buffering ({@link Pulse.flush}/{@link Pulse.ingest}, with a `lazy`
  * mode), a recording toggle ({@link Pulse.enable}/{@link Pulse.disable}), a {@link Pulse.filter} gate,
  * and top-N aggregate queries. Wiring recorders to live framework signals is the application's job;
- * this package supplies the entry builders. Depends only on `@mason/support`.
+ * this package supplies the entry builders. Depends only on `@plinthjs/support`.
  */
 
-/** The Mason version this build of `pulse` ships with. */
+/** The Plinth version this build of `pulse` ships with. */
 export const VERSION = '0.1.0'
 
 export type { Aggregate, AggregateOptions, AggregateRow, EntryFilter, PulseEntry } from './entry'

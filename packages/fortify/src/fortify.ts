@@ -1,6 +1,6 @@
 /**
  * `Fortify` — the registry that wires the headless auth actions and the two-factor manager to a single
- * set of injected seams (a {@link UserRepository}, a {@link Hasher}, an optional `@mason/auth`
+ * set of injected seams (a {@link UserRepository}, a {@link Hasher}, an optional `@plinthjs/auth`
  * `PasswordBroker`, and a clock). The Laravel Fortify service-provider equivalent: build it once, then
  * resolve ready-to-run actions ({@link Fortify.createNewUser | createNewUser},
  * {@link Fortify.attemptToAuthenticate | attemptToAuthenticate}, …) and the shared
@@ -19,15 +19,15 @@ import {
 import { TwoFactorAuthenticationProvider, TwoFactorManager } from './two-factor'
 
 import type { Hasher, UserRepository } from './repository'
-import type { PasswordBroker } from '@mason/auth'
+import type { PasswordBroker } from '@plinthjs/auth'
 
 /** Construction options for {@link Fortify}. */
 export interface FortifyOptions {
   /** The storage seam every action reads and writes through. */
   repository: UserRepository
-  /** The password-hashing seam (structurally the `@mason/encryption` `Hasher`). */
+  /** The password-hashing seam (structurally the `@plinthjs/encryption` `Hasher`). */
   hasher: Hasher
-  /** The `@mason/auth` password-reset broker; required only for {@link Fortify.resetUserPassword}. */
+  /** The `@plinthjs/auth` password-reset broker; required only for {@link Fortify.resetUserPassword}. */
   passwordBroker?: PasswordBroker
   /** The TOTP engine. Default a fresh {@link TwoFactorAuthenticationProvider}. */
   twoFactorProvider?: TwoFactorAuthenticationProvider

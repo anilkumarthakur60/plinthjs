@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import * as api from '.'
 
-describe('@mason/validation barrel', () => {
+describe('@plinthjs/validation barrel', () => {
   it('exposes a version', () => {
     expect(api.VERSION).toBe('0.1.0')
   })

@@ -12,7 +12,7 @@
 import { Supervisor } from './supervisor'
 
 import type { SupervisorState } from './supervisor'
-import type { WorkSummary } from '@mason/queue'
+import type { WorkSummary } from '@plinthjs/queue'
 
 /** Sum the `processed`/`failed` counters of many summaries into one — folds a master tick's results. */
 function sumSummaries(summaries: readonly WorkSummary[]): WorkSummary {

@@ -1,9 +1,9 @@
-# @mason/validation
+# @plinthjs/validation
 
-A rule-based validator with error bags — the Mason port of Laravel's `Illuminate\Validation`.
+A rule-based validator with error bags — the Plinth port of Laravel's `Illuminate\Validation`.
 
 ```ts
-import { Validator, ValidationError } from '@mason/validation'
+import { Validator, ValidationError } from '@plinthjs/validation'
 
 const validator = Validator.make(
   { name: 'Ada', email: 'ada@example.com', password: 'secret', password_confirmation: 'secret' },

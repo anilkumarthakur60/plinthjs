@@ -1,12 +1,12 @@
-# @mason/pennant
+# @plinthjs/pennant
 
-Mason feature flags — the Laravel [Pennant](https://laravel.com/docs/pennant) equivalent.
+Plinth feature flags — the Laravel [Pennant](https://laravel.com/docs/pennant) equivalent.
 
 Define a feature whose value depends on an optional _scope_ (a user, a team, a request — anything).
 Resolved values are cached per `(feature, scope)`, so each resolver runs **once per scope**.
 
 ```ts
-import { FeatureManager } from '@mason/pennant'
+import { FeatureManager } from '@plinthjs/pennant'
 
 const feature = new FeatureManager()
 

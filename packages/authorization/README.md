@@ -1,11 +1,11 @@
-# @mason/authorization
+# @plinthjs/authorization
 
-Mason authorization: the `Gate` + Policies system, the `Illuminate\Auth\Access` equivalent.
+Plinth authorization: the `Gate` + Policies system, the `Illuminate\Auth\Access` equivalent.
 
 ## Abilities
 
 ```ts
-import { Gate, Response } from '@mason/authorization'
+import { Gate, Response } from '@plinthjs/authorization'
 
 interface User {
   id: number
@@ -40,7 +40,7 @@ gate.after(() => false)
 ## authorize (throws)
 
 ```ts
-import { AuthorizationError } from '@mason/authorization'
+import { AuthorizationError } from '@plinthjs/authorization'
 
 try {
   gate.authorize('edit-post', user, { authorId: 2 })

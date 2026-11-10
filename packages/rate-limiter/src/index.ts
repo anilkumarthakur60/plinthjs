@@ -1,5 +1,5 @@
 /**
- * @mason/rate-limiter — the Laravel `Illuminate\Cache\RateLimiter` equivalent.
+ * @plinthjs/rate-limiter — the Laravel `Illuminate\Cache\RateLimiter` equivalent.
  *
  * An in-memory {@link RateLimiter} keyed by string: `hit` increments attempts within a decay
  * window, `tooManyAttempts`/`remaining` report lockout, and `attempt` runs work only while under
@@ -8,7 +8,7 @@
  * (`Limit.perMinute`/`perHour`/`perDay`) registered through {@link RateLimiter.for}.
  */
 
-/** The Mason version this build of `rate-limiter` ships with. */
+/** The Plinth version this build of `rate-limiter` ships with. */
 export const VERSION = '0.1.0'
 
 export { GlobalLimit, Limit, type ResponseCallback } from './limit'

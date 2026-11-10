@@ -20,8 +20,8 @@ describe('ViewEngine', () => {
   })
 
   it('shares data across views, overridable per render', () => {
-    const views = new ViewEngine().share({ app: 'Mason' }).register('t', '{{ app }}')
-    expect(views.render('t')).toBe('Mason')
+    const views = new ViewEngine().share({ app: 'Plinth' }).register('t', '{{ app }}')
+    expect(views.render('t')).toBe('Plinth')
     expect(views.render('t', { app: 'Other' })).toBe('Other')
   })
 

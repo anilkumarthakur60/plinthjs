@@ -1,21 +1,21 @@
 /**
- * HTTP middleware bridging `@mason/session` to `@mason/http`, the Laravel `StartSession` +
+ * HTTP middleware bridging `@plinthjs/session` to `@plinthjs/http`, the Laravel `StartSession` +
  * `VerifyCsrfToken` equivalents. {@link startSession} loads a {@link Session} from the request
  * cookie, attaches it to the request (readable via {@link getSession}), and saves it plus refreshes
  * the cookie once the response exists. {@link verifyCsrfToken} requires a valid token on
  * state-changing requests and (optionally) publishes a readable `XSRF-TOKEN` cookie for SPA clients.
  */
-import { HttpException } from '@mason/http'
-import { Str } from '@mason/support'
+import { HttpException } from '@plinthjs/http'
+import { Str } from '@plinthjs/support'
 
 import { verifyToken } from './csrf'
 
 import type { SessionManager } from './manager'
 import type { Session } from './session'
-import type { Middleware, Request } from '@mason/http'
+import type { Middleware, Request } from '@plinthjs/http'
 
 /** Request-attribute key under which the active session is stored. */
-const SESSION_ATTRIBUTE = 'mason.session'
+const SESSION_ATTRIBUTE = 'plinth.session'
 
 /** Verbs that do not mutate state and therefore skip CSRF verification. */
 const READ_METHODS = new Set(['GET', 'HEAD', 'OPTIONS'])
@@ -43,7 +43,7 @@ export function session(req: Request): Session {
 
 /** Options for {@link startSession}. */
 export interface StartSessionOptions {
-  /** Session cookie name. Defaults to `mason_session`. */
+  /** Session cookie name. Defaults to `plinth_session`. */
   cookie?: string
   /** Cookie `Max-Age` in seconds. Defaults to 7200 (two hours). */
   lifetime?: number
@@ -66,7 +66,7 @@ export function startSession(
   manager: SessionManager,
   options: StartSessionOptions = {},
 ): Middleware {
-  const cookieName = options.cookie ?? 'mason_session'
+  const cookieName = options.cookie ?? 'plinth_session'
   const lifetime = options.lifetime ?? 7200
   const sameSite = options.sameSite ?? 'Lax'
   const secure = options.secure ?? false

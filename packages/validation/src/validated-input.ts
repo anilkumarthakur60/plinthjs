@@ -1,11 +1,11 @@
 /**
  * `ValidatedInput` — the `Illuminate\Support\ValidatedInput` equivalent returned by
  * `Validator.safe()`. Wraps the validated data and offers `all()`/`only()`/`except()`/`merge()`
- * with dot-path support. Implemented locally (not imported from `@mason/support`) to keep the
+ * with dot-path support. Implemented locally (not imported from `@plinthjs/support`) to keep the
  * validation package decoupled.
  */
 
-import { dataGet } from '@mason/support'
+import { dataGet } from '@plinthjs/support'
 
 export class ValidatedInput {
   constructor(private readonly data: Record<string, unknown>) {}

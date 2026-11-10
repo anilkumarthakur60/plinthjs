@@ -125,7 +125,7 @@ interface RawBody {
 function generateBoundary(): string {
   let random = ''
   while (random.length < 24) random += Math.random().toString(36).slice(2)
-  return `----MasonFormBoundary${random.slice(0, 24)}`
+  return `----PlinthFormBoundary${random.slice(0, 24)}`
 }
 
 /** Concatenate byte chunks into a single `Uint8Array`. */

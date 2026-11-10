@@ -2,7 +2,7 @@
  * `HttpKernel` — the request lifecycle, the Laravel `Illuminate\Foundation\Http\Kernel` equivalent.
  * {@link HttpKernel.handle} runs a request through the global middleware stack, matches it against
  * the {@link Router}, runs any route middleware, invokes the handler (resolving controller classes
- * through the `@mason/core` container), and coerces the result to a {@link Response}.
+ * through the `@plinthjs/core` container), and coerces the result to a {@link Response}.
  *
  * Errors (a missing route, a method mismatch, a throwing handler or route middleware) are rendered
  * to a {@link Response} *inside* the pipeline by the {@link ExceptionHandler}, so global middleware
@@ -25,7 +25,7 @@ import { Response } from './response'
 import type { MiddlewareEntry, MiddlewareReference, Next, TerminableMiddleware } from './middleware'
 import type { Request } from './request'
 import type { Route, RouteHandler, RouteHandlerClosure, RouteResult, Router } from './router'
-import type { Container, Newable } from '@mason/core'
+import type { Container, Newable } from '@plinthjs/core'
 
 /**
  * Heuristic: is `fn` a class constructor (an invokable single-action controller) rather than a plain

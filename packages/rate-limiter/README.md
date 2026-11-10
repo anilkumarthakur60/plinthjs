@@ -1,13 +1,13 @@
-# @mason/rate-limiter
+# @plinthjs/rate-limiter
 
-Mason's rate limiter — the `Illuminate\Cache\RateLimiter` equivalent. Tracks attempt counts per
+Plinth's rate limiter — the `Illuminate\Cache\RateLimiter` equivalent. Tracks attempt counts per
 string key inside a decay window, reports lockout, and resets automatically once the window passes.
 Time is injected (`{ now }`, epoch ms) so window expiry is deterministic in tests.
 
 ## Usage
 
 ```ts
-import { RateLimiter, Limit } from '@mason/rate-limiter'
+import { RateLimiter, Limit } from '@plinthjs/rate-limiter'
 
 const limiter = new RateLimiter() // production reads Date.now
 

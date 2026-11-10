@@ -1,6 +1,6 @@
-# @mason/queue
+# @plinthjs/queue
 
-The Mason equivalent of Laravel's `Illuminate\Queue` + `Illuminate\Bus`: jobs, two
+The Plinth equivalent of Laravel's `Illuminate\Queue` + `Illuminate\Bus`: jobs, two
 deterministic drivers (sync + array), chains, batches, and retries.
 
 Nothing in this package sleeps or reads the wall clock. `later(delaySeconds, job)` only
@@ -10,7 +10,7 @@ in tests.
 ## Jobs
 
 ```ts
-import { Job } from '@mason/queue'
+import { Job } from '@plinthjs/queue'
 
 class SendInvoice extends Job {
   tries = 3 // attempt up to three times before failing
@@ -28,7 +28,7 @@ class SendInvoice extends Job {
 ## Drivers
 
 ```ts
-import { SyncQueue, ArrayQueue } from '@mason/queue'
+import { SyncQueue, ArrayQueue } from '@plinthjs/queue'
 
 // Sync: runs immediately on push, applying retries up to job.tries.
 const sync = new SyncQueue()
@@ -46,7 +46,7 @@ const { processed, failed } = await array.work() // alias: process()
 ## Dispatcher: single, chains, batches
 
 ```ts
-import { Dispatcher } from '@mason/queue'
+import { Dispatcher } from '@plinthjs/queue'
 
 const dispatcher = new Dispatcher() // defaults to an inline SyncQueue
 

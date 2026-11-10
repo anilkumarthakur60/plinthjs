@@ -1,4 +1,4 @@
-import { Container } from '@mason/core'
+import { Container } from '@plinthjs/core'
 import { describe, expect, it } from 'vitest'
 
 import { HttpKernel } from './kernel'

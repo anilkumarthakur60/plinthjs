@@ -1,9 +1,9 @@
 {
-  "name": "@mason/http",
+  "name": "@plinthjs/http",
   "version": "0.1.0",
-  "description": "Mason HTTP layer: router, request/response, middleware, kernel over node:http (the Illuminate\\Routing/Http equivalent).",
+  "description": "Plinth HTTP layer: router, request/response, middleware, kernel over node:http (the Illuminate\\Routing/Http equivalent).",
   "keywords": [
-    "mason",
+    "plinth",
     "laravel",
     "framework",
     "typescript",
@@ -50,8 +50,8 @@
     "clean": "rm -rf dist .turbo *.tsbuildinfo"
   },
   "dependencies": {
-    "@mason/support": "workspace:^",
-    "@mason/core": "workspace:^"
+    "@plinthjs/support": "workspace:^",
+    "@plinthjs/core": "workspace:^"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",

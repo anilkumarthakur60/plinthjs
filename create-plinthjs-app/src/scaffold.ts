@@ -5,7 +5,7 @@
  * and testable — production passes the {@link nodeFsSeam} (backed by `node:fs`), while tests inject an
  * in-memory seam and assert on what would have been written. {@link scaffold} validates the project
  * name, refuses to overwrite a non-empty target, writes every template file (with `{{name}}` and
- * `{{masonVersion}}` replaced), creating directories as needed, and returns the relative paths it
+ * `{{plinthVersion}}` replaced), creating directories as needed, and returns the relative paths it
  * wrote.
  */
 import { randomBytes } from 'node:crypto'
@@ -13,8 +13,8 @@ import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 
 import {
-  MASON_DEP_RANGE,
-  MASON_VERSION_PLACEHOLDER,
+  PLINTH_DEP_RANGE,
+  PLINTH_VERSION_PLACEHOLDER,
   NAME_PLACEHOLDER,
   templatesFor,
 } from './templates.js'
@@ -49,8 +49,8 @@ export interface ScaffoldOptions {
   /** Which starter stack to generate. */
   readonly stack: Stack
   /**
-   * The web frontend flavour: `mason` (server-rendered views), or a `vue` / `react` SPA. Ignored for
-   * the `api` stack. Defaults to `'mason'`.
+   * The web frontend flavour: `plinth` (server-rendered views), or a `vue` / `react` SPA. Ignored for
+   * the `api` stack. Defaults to `'plinth'`.
    */
   readonly frontend?: Frontend
   /** The directory the project is written into (created if absent; must be empty if it exists). */
@@ -58,8 +58,8 @@ export interface ScaffoldOptions {
   /** The filesystem seam; defaults to {@link nodeFsSeam} (backed by `node:fs`). */
   readonly fs?: FsSeam
   /**
-   * Emit `workspace:*` for the generated app's `@mason/*` deps instead of the published range, for
-   * in-monorepo dogfooding. Defaults to `false` (the published {@link MASON_DEP_RANGE}).
+   * Emit `workspace:*` for the generated app's `@plinthjs/*` deps instead of the published range, for
+   * in-monorepo dogfooding. Defaults to `false` (the published {@link PLINTH_DEP_RANGE}).
    */
   readonly link?: boolean
 }
@@ -103,11 +103,11 @@ export function assertValidName(name: string): void {
   }
 }
 
-/** Replace every `{{name}}` / `{{masonVersion}}` placeholder in `contents`. */
-function applyPlaceholders(contents: string, name: string, masonRange: string): string {
+/** Replace every `{{name}}` / `{{plinthVersion}}` placeholder in `contents`. */
+function applyPlaceholders(contents: string, name: string, plinthRange: string): string {
   return contents
     .replaceAll(NAME_PLACEHOLDER, name)
-    .replaceAll(MASON_VERSION_PLACEHOLDER, masonRange)
+    .replaceAll(PLINTH_VERSION_PLACEHOLDER, plinthRange)
 }
 
 /**
@@ -120,8 +120,8 @@ function applyPlaceholders(contents: string, name: string, masonRange: string): 
 export function scaffold(options: ScaffoldOptions): string[] {
   const { name, stack, targetDir } = options
   const fs = options.fs ?? nodeFsSeam
-  const frontend = options.frontend ?? 'mason'
-  const masonRange = options.link === true ? 'workspace:*' : MASON_DEP_RANGE
+  const frontend = options.frontend ?? 'plinth'
+  const plinthRange = options.link === true ? 'workspace:*' : PLINTH_DEP_RANGE
 
   assertValidName(name)
 
@@ -139,7 +139,7 @@ export function scaffold(options: ScaffoldOptions): string[] {
   for (const file of files) {
     const fullPath = path.join(targetDir, file.path)
     fs.mkdir(path.dirname(fullPath))
-    fs.writeFile(fullPath, applyPlaceholders(file.contents, name, masonRange))
+    fs.writeFile(fullPath, applyPlaceholders(file.contents, name, plinthRange))
     written.push(file.path)
   }
 
@@ -148,7 +148,7 @@ export function scaffold(options: ScaffoldOptions): string[] {
   const envExample = files.find((file) => file.path === '.env.example')
   if (envExample !== undefined) {
     const key = `base64:${randomBytes(32).toString('base64')}`
-    const env = applyPlaceholders(envExample.contents, name, masonRange).replace(
+    const env = applyPlaceholders(envExample.contents, name, plinthRange).replace(
       /^APP_KEY=.*$/m,
       `APP_KEY=${key}`,
     )

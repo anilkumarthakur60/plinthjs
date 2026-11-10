@@ -1,23 +1,23 @@
-# @mason/auth
+# @plinthjs/auth
 
-Mason's authentication layer, the `Illuminate\Auth` equivalent. The `Authenticatable` /
+Plinth's authentication layer, the `Illuminate\Auth` equivalent. The `Authenticatable` /
 `UserProvider` / `Guard` contracts, an in-memory `ArrayUserProvider` over `GenericUser`s (passwords
-verified through `@mason/encryption`), a stateful `SessionGuard` (with `attemptWhen`, HTTP Basic,
+verified through `@plinthjs/encryption`), a stateful `SessionGuard` (with `attemptWhen`, HTTP Basic,
 remember-me and the logout variants), a stateless `TokenGuard`, an `AuthManager` for named guards,
 password resets, signed email verification, the Laravel auth event classes, and HTTP middleware.
 
 ## Install
 
 ```sh
-npm install @mason/auth
+npm install @plinthjs/auth
 ```
 
 ## Usage
 
 ```ts
-import { Hasher } from '@mason/encryption'
-import { Session } from '@mason/session'
-import { ArrayUserProvider, GenericUser, SessionGuard } from '@mason/auth'
+import { Hasher } from '@plinthjs/encryption'
+import { Session } from '@plinthjs/session'
+import { ArrayUserProvider, GenericUser, SessionGuard } from '@plinthjs/auth'
 
 const hasher = new Hasher()
 const users = new ArrayUserProvider(
@@ -46,8 +46,8 @@ await guard.logout() // also cycles the remember token
 ## Token and request guards
 
 ```ts
-import { Request } from '@mason/http'
-import { AuthManager, TokenGuard } from '@mason/auth'
+import { Request } from '@plinthjs/http'
+import { AuthManager, TokenGuard } from '@plinthjs/auth'
 
 // Reads a bearer token, or the `api_token` query/input field.
 const api = new TokenGuard(users, new Request({ headers: { authorization: 'Bearer tok-123' } }))
@@ -66,9 +66,9 @@ auth.guard('nope') // throws: guard not defined
 ## Middleware
 
 ```ts
-import { HttpKernel, Response, Router } from '@mason/http'
-import { ArraySessionStore, SessionManager, startSession } from '@mason/session'
-import { authenticateSession, authenticateToken, getUser, requirePassword } from '@mason/auth'
+import { HttpKernel, Response, Router } from '@plinthjs/http'
+import { ArraySessionStore, SessionManager, startSession } from '@plinthjs/session'
+import { authenticateSession, authenticateToken, getUser, requirePassword } from '@plinthjs/auth'
 
 const router = new Router()
 router.get('/me', (req) => Response.json({ id: getUser(req)?.getAuthIdentifier() ?? null }))
@@ -88,7 +88,7 @@ const kernel = new HttpKernel(router, {
 ## Password resets
 
 ```ts
-import { ArrayTokenRepository, PasswordBroker, PasswordStatus } from '@mason/auth'
+import { ArrayTokenRepository, PasswordBroker, PasswordStatus } from '@plinthjs/auth'
 
 const broker = new PasswordBroker(users, new ArrayTokenRepository({ hasher, expireMinutes: 60 }))
 

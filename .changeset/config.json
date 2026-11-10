@@ -2,7 +2,7 @@
   "$schema": "https://unpkg.com/@changesets/config@3.0.0/schema.json",
   "changelog": "@changesets/cli/changelog",
   "commit": false,
-  "fixed": [["@mason/*", "create-mason-app"]],
+  "fixed": [["@plinthjs/*", "create-plinthjs-app"]],
   "linked": [],
   "access": "public",
   "baseBranch": "main",

@@ -3,7 +3,7 @@
  * storage assertions tests reach for. The Laravel `Storage::fake()` equivalent: swap it in for a
  * real disk (or register it via `FilesystemManager.fake()`), exercise the code under test, then
  * assert with {@link FakeDisk.assertExists}/{@link FakeDisk.assertMissing}/
- * {@link FakeDisk.assertCount} — mirroring how `@mason/mail`'s `FakeMailer` and the other Mason
+ * {@link FakeDisk.assertCount} — mirroring how `@plinthjs/mail`'s `FakeMailer` and the other Plinth
  * fakes pair a drop-in implementation with `assert*` methods.
  */
 import { MemoryDisk } from './disk'

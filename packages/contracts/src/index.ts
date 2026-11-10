@@ -1,7 +1,7 @@
 /**
- * `@mason/contracts` — the interface-only foundation, the `Illuminate\Contracts` equivalent. This
+ * `@plinthjs/contracts` — the interface-only foundation, the `Illuminate\Contracts` equivalent. This
  * package is zero-runtime and dependency-free: it exports the structural interfaces and type aliases
- * other Mason packages depend on to decouple from one another. The only runtime export is
+ * other Plinth packages depend on to decouple from one another. The only runtime export is
  * {@link VERSION}.
  */
 
@@ -24,5 +24,5 @@ export type { Disk } from './filesystem'
 export type { Container, Identifier, Newable } from './container'
 export type { Cast, CastEncrypter } from './casts'
 
-/** The Mason version this build of `contracts` ships with. */
+/** The Plinth version this build of `contracts` ships with. */
 export const VERSION = '0.1.0'

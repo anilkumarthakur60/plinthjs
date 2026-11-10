@@ -1,9 +1,9 @@
 {
-  "name": "@mason/view",
+  "name": "@plinthjs/view",
   "version": "0.1.0",
-  "description": "Mason view layer: a Blade-equivalent template compiler and engine (the Illuminate\\View equivalent).",
+  "description": "Plinth view layer: a Blade-equivalent template compiler and engine (the Illuminate\\View equivalent).",
   "keywords": [
-    "mason",
+    "plinth",
     "laravel",
     "framework",
     "typescript",

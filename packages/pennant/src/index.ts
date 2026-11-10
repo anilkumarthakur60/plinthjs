@@ -1,5 +1,5 @@
 /**
- * @mason/pennant — the Laravel Pennant equivalent.
+ * @plinthjs/pennant — the Laravel Pennant equivalent.
  *
  * Feature flags whose value is computed by a scope-aware resolver and cached per (feature, scope),
  * so a resolver runs once per scope. The {@link FeatureManager} answers `active`/`inactive`/`value`
@@ -13,7 +13,7 @@
  * resolution caching is keyed purely on the serialized scope, so behaviour is deterministic in tests.
  */
 
-/** The Mason version this build of `pennant` ships with. */
+/** The Plinth version this build of `pennant` ships with. */
 export const VERSION = '0.1.0'
 
 export {

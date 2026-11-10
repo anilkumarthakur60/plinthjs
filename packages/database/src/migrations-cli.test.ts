@@ -10,7 +10,7 @@ import {
   Input,
   parseInput,
   parseSignature,
-} from '@mason/console'
+} from '@plinthjs/console'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import {
@@ -30,7 +30,7 @@ import { sqliteConnection } from '.'
 
 import type { Connection } from './connection'
 import type { MigrationEntry } from './migrations'
-import type { CommandClass } from '@mason/console'
+import type { CommandClass } from '@plinthjs/console'
 
 class CreateUsers extends Migration {
   async up(schema: Schema): Promise<void> {

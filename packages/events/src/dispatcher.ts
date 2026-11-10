@@ -1,5 +1,5 @@
 /**
- * `Dispatcher` — the Mason event dispatcher. The Laravel `Illuminate\Events\Dispatcher`
+ * `Dispatcher` — the Plinth event dispatcher. The Laravel `Illuminate\Events\Dispatcher`
  * equivalent: register listeners (`listen`), fire events to every matching listener
  * (`dispatch`), short-circuit on the first non-null result (`until`), one-shot listeners
  * (`once`), wildcard event names (`user.*`), and self-registering subscribers (`subscribe`).
@@ -78,10 +78,10 @@ export type QueuedEventListener = EventListener & { readonly [SHOULD_QUEUE]: tru
 
 /**
  * Property key marking a listener as queueable — the Laravel `ShouldQueue` interface equivalent,
- * expressed as a branded flag because Mason listeners are plain functions rather than classes. Set
+ * expressed as a branded flag because Plinth listeners are plain functions rather than classes. Set
  * it to `true` (most simply via {@link queued}) to defer a listener onto the {@link QueueSeam}.
  */
-export const SHOULD_QUEUE: unique symbol = Symbol('mason.events.shouldQueue')
+export const SHOULD_QUEUE: unique symbol = Symbol('plinth.events.shouldQueue')
 
 /**
  * Mark `listener` as queued so the dispatcher defers it onto its {@link QueueSeam} instead of running

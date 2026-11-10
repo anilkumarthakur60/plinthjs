@@ -1,7 +1,7 @@
 /**
- * @mason/passport — an OAuth2 authorization server, the Laravel Passport equivalent.
+ * @plinthjs/passport — an OAuth2 authorization server, the Laravel Passport equivalent.
  *
- * A full OAuth2 server with zero dependencies beyond `node:crypto` and `@mason/support`:
+ * A full OAuth2 server with zero dependencies beyond `node:crypto` and `@plinthjs/support`:
  * {@link Client} registration, the four core grants ({@link AuthorizationCodeGrant} with PKCE S256,
  * {@link ClientCredentialsGrant}, {@link RefreshTokenGrant}, {@link PasswordGrant}), a
  * {@link ScopeRegistry}, an {@link AuthorizationServer} that drives the authorize/token/revoke
@@ -20,7 +20,7 @@
  * error_description }`.
  */
 
-/** The Mason version this build of `passport` ships with. */
+/** The Plinth version this build of `passport` ships with. */
 export const VERSION = '0.1.0'
 
 export {

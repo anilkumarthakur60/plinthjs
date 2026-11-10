@@ -46,7 +46,7 @@ describe('parseArgs', () => {
   it('parses frontend flags (long + shorthand) and ignores unknown values', () => {
     expect(parseArgs(['app', '--react']).frontend).toBe('react')
     expect(parseArgs(['app', '--vue']).frontend).toBe('vue')
-    expect(parseArgs(['app', '--mason']).frontend).toBe('mason')
+    expect(parseArgs(['app', '--plinth']).frontend).toBe('plinth')
     expect(parseArgs(['app', '--frontend=react']).frontend).toBe('react')
     expect(parseArgs(['app', '--frontend=bogus']).frontend).toBeUndefined()
   })
@@ -75,7 +75,7 @@ describe('detectPackageManager', () => {
 describe('helpText / VERSION', () => {
   it('describes the usage and every flag', () => {
     const help = helpText()
-    expect(help).toContain('create-mason-app')
+    expect(help).toContain('create-plinthjs-app')
     expect(help).toContain('--stack=<web|api>')
     expect(help).toContain('--vue')
     expect(help).toContain('--react')

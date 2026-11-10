@@ -28,10 +28,10 @@ describe('facades', () => {
     Facade.setContainer(app)
 
     const Cache = createFacade<CacheContract>('cache')
-    Cache.put('name', 'Mason')
-    expect(Cache.get('name')).toBe('Mason')
+    Cache.put('name', 'Plinth')
+    expect(Cache.get('name')).toBe('Plinth')
     // Reads reflect the same underlying singleton.
-    expect(Cache.store['name']).toBe('Mason')
+    expect(Cache.store['name']).toBe('Plinth')
   })
 
   it('throws a helpful error when no container is set', () => {

@@ -2,7 +2,7 @@
  * The cache-backed session handler — the Laravel `Illuminate\Session\CacheBasedSessionHandler`
  * equivalent. One {@link CacheSessionStore} covers every cache-shaped deployment (redis, database,
  * memcached, …) because it talks to a minimal structural {@link SessionCache} seam instead of
- * importing `@mason/cache`: any object with `get`/`put`/`forget` — including a `@mason/cache`
+ * importing `@plinthjs/cache`: any object with `get`/`put`/`forget` — including a `@plinthjs/cache`
  * `Repository` — slots in unchanged.
  */
 
@@ -11,7 +11,7 @@ import type { SessionStore } from './store'
 /**
  * The structural cache seam a {@link CacheSessionStore} persists through — the
  * `Illuminate\Contracts\Cache\Repository` sliver the Laravel handler actually uses. The shapes are
- * deliberately loose (`unknown` returns, sync or async) so a `@mason/cache` `Repository` is
+ * deliberately loose (`unknown` returns, sync or async) so a `@plinthjs/cache` `Repository` is
  * assignable as-is; the store narrows the read value to a string at runtime. The stored value is
  * always the JSON-serialized session bag.
  */
@@ -46,10 +46,10 @@ const DEFAULT_LIFETIME_SECONDS = 7200
  * or non-record payload resolve to `null` — the shared "absent -> null" contract — and
  * {@link CacheSessionStore.gc} is a deliberate no-op because the backend already expires entries.
  *
- * Wiring it to `@mason/cache` (no import needed — the `Repository` matches the seam structurally):
+ * Wiring it to `@plinthjs/cache` (no import needed — the `Repository` matches the seam structurally):
  *
  * ```ts
- * const cache = new Repository(new RedisStore(...)) // any @mason/cache repository
+ * const cache = new Repository(new RedisStore(...)) // any @plinthjs/cache repository
  * const store = new CacheSessionStore(cache, { lifetimeSeconds: 7200 })
  * const manager = new SessionManager(store)
  * ```
@@ -59,7 +59,7 @@ export class CacheSessionStore implements SessionStore {
   private readonly prefix: string
 
   /**
-   * @param cache   The cache seam sessions are persisted through (e.g. a `@mason/cache` repository).
+   * @param cache   The cache seam sessions are persisted through (e.g. a `@plinthjs/cache` repository).
    * @param options Lifetime each write lives for (default 7200s) and an optional key prefix.
    */
   constructor(

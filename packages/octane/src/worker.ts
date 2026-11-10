@@ -1,5 +1,5 @@
 /**
- * `OctaneWorker` — the warm-boot, state-isolated request runner at the heart of Mason Octane (the
+ * `OctaneWorker` — the warm-boot, state-isolated request runner at the heart of Plinth Octane (the
  * Laravel Octane `Worker` equivalent). A traditional PHP/Node request lifecycle boots the whole
  * framework, serves one request, and throws everything away. Octane inverts that: the
  * {@link Application} is booted **once** and the same booted instance + {@link HttpKernel} are reused
@@ -17,8 +17,8 @@
  * `kernel.handle(request)` with synthetic {@link Request}s, exactly like the HTTP layer's own tests.
  * The {@link import('./server').OctaneServer} wraps a warm worker behind `node:http`.
  */
-import type { Application } from '@mason/core'
-import type { HttpKernel, Request, Response } from '@mason/http'
+import type { Application } from '@plinthjs/core'
+import type { HttpKernel, Request, Response } from '@plinthjs/http'
 
 /** A lifecycle callback fired once when the worker boots its {@link Application}. */
 export type BootHook = (app: Application) => void | Promise<void>

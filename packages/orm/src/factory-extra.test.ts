@@ -1,4 +1,4 @@
-import { Schema, sqliteConnection } from '@mason/database'
+import { Schema, sqliteConnection } from '@plinthjs/database'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import { defineFactory } from './factory'
@@ -6,7 +6,7 @@ import { Model } from './model'
 
 import type { Factory } from './factory'
 import type { Relation } from './relations'
-import type { Connection, Row } from '@mason/database'
+import type { Connection, Row } from '@plinthjs/database'
 
 // --- Test models -----------------------------------------------------------
 

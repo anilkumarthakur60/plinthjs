@@ -7,7 +7,7 @@ import { pendingSizeFor, Supervisor, workLoopFor } from './supervisor'
 import * as horizon from '.'
 
 import type { WorkLoop } from './supervisor'
-import type { WorkSummary } from '@mason/queue'
+import type { WorkSummary } from '@plinthjs/queue'
 
 /**
  * A fake {@link WorkLoop} that records every queue it was asked to drain and returns a scripted
@@ -528,7 +528,7 @@ describe('MetricsRecorder', () => {
   })
 })
 
-describe('@mason/horizon barrel', () => {
+describe('@plinthjs/horizon barrel', () => {
   it('exposes the version', () => {
     expect(horizon.VERSION).toBe('0.1.0')
   })

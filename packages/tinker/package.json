@@ -1,9 +1,9 @@
 {
-  "name": "@mason/tinker",
+  "name": "@plinthjs/tinker",
   "version": "0.1.0",
-  "description": "Mason REPL (the Laravel Tinker equivalent).",
+  "description": "Plinth REPL (the Laravel Tinker equivalent).",
   "keywords": [
-    "mason",
+    "plinth",
     "laravel",
     "framework",
     "typescript",
@@ -50,8 +50,8 @@
     "clean": "rm -rf dist .turbo *.tsbuildinfo"
   },
   "dependencies": {
-    "@mason/support": "workspace:^",
-    "@mason/core": "workspace:^"
+    "@plinthjs/support": "workspace:^",
+    "@plinthjs/core": "workspace:^"
   },
   "devDependencies": {
     "tsup": "^8.3.5",

@@ -1,9 +1,9 @@
 {
-  "name": "@mason/encryption",
+  "name": "@plinthjs/encryption",
   "version": "0.1.0",
-  "description": "Mason encryption + hashing over node:crypto (the Illuminate Encryption/Hashing equivalent).",
+  "description": "Plinth encryption + hashing over node:crypto (the Illuminate Encryption/Hashing equivalent).",
   "keywords": [
-    "mason",
+    "plinth",
     "laravel",
     "framework",
     "typescript",
@@ -50,7 +50,7 @@
     "clean": "rm -rf dist .turbo *.tsbuildinfo"
   },
   "dependencies": {
-    "@mason/support": "workspace:^"
+    "@plinthjs/support": "workspace:^"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",

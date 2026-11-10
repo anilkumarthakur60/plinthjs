@@ -23,7 +23,7 @@ let disk: LocalDisk
 
 beforeEach(async () => {
   // A unique temp directory per test under the OS temp dir — local only, never the network.
-  root = await mkdtemp(nodePath.join(tmpdir(), 'mason-storage-'))
+  root = await mkdtemp(nodePath.join(tmpdir(), 'plinth-storage-'))
   disk = new LocalDisk({ root })
 })
 
@@ -210,8 +210,8 @@ describe('LocalDisk', () => {
   })
 
   it('json parses a JSON file', async () => {
-    await disk.put('config.json', '{"name":"mason","count":2}')
-    expect(await disk.json('config.json')).toEqual({ name: 'mason', count: 2 })
+    await disk.put('config.json', '{"name":"plinth","count":2}')
+    expect(await disk.json('config.json')).toEqual({ name: 'plinth', count: 2 })
   })
 
   it('json rejects a missing file with FileNotFoundError', async () => {

@@ -1,6 +1,6 @@
-# @mason/notifications
+# @plinthjs/notifications
 
-Mason's multi-channel notification system, the `Illuminate\Notifications` equivalent. Subclass
+Plinth's multi-channel notification system, the `Illuminate\Notifications` equivalent. Subclass
 `Notification`, declare its channels in `via()`, implement the matching payload builders
 (`toArray`, `toMail`, `toDatabase`, `toBroadcast`), and let a `NotificationSender` fan it out across
 the registered channels. Every backend (database store, mail transport, broadcaster, queue) is
@@ -9,7 +9,7 @@ injected, so the package has no runtime dependencies.
 ## Install
 
 ```sh
-npm install @mason/notifications
+npm install @plinthjs/notifications
 ```
 
 ## Usage
@@ -24,7 +24,7 @@ import {
   NotificationSender,
   onDemand,
   type Notifiable,
-} from '@mason/notifications'
+} from '@plinthjs/notifications'
 
 class InvoicePaid extends Notification {
   constructor(private readonly invoiceId: number) {
@@ -41,7 +41,7 @@ class InvoicePaid extends Notification {
       .greeting('Hello!')
       .line(`Invoice #${this.invoiceId} has been paid.`)
       .action('View invoice', `https://example.com/invoices/${this.invoiceId}`)
-      .salutation('Regards, Mason')
+      .salutation('Regards, Plinth')
       .success()
   }
 
@@ -84,7 +84,7 @@ A `via()` channel with no registered entry throws, naming the available channels
 ## Reading stored notifications
 
 ```ts
-import { DatabaseNotificationCollection } from '@mason/notifications'
+import { DatabaseNotificationCollection } from '@plinthjs/notifications'
 
 const inbox = new DatabaseNotificationCollection(store, user.getKey())
 
@@ -97,7 +97,7 @@ await inbox.read() // rows whose readAt is set
 ## Queueing and events
 
 ```ts
-import { queueable } from '@mason/notifications'
+import { queueable } from '@plinthjs/notifications'
 
 const queued = new NotificationSender(channels, { push: (job) => jobs.push(job) }, events)
 await queued.send(user, queueable(new InvoicePaid(42), 5000)) // one job per recipient, 5s delay
@@ -110,7 +110,7 @@ The default queue, `runInlineQueue`, runs jobs immediately. The optional third a
 ## Testing
 
 ```ts
-import { NotificationSender } from '@mason/notifications'
+import { NotificationSender } from '@plinthjs/notifications'
 
 const fake = NotificationSender.fake()
 await fake.send(user, new InvoicePaid(42))

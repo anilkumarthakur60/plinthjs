@@ -1,9 +1,9 @@
 {
-  "name": "@mason/vite",
+  "name": "@plinthjs/vite",
   "version": "0.1.0",
-  "description": "Mason Vite integration: manifest reader, asset URLs, and @vite-equivalent tag generation with dev-server HMR.",
+  "description": "Plinth Vite integration: manifest reader, asset URLs, and @vite-equivalent tag generation with dev-server HMR.",
   "keywords": [
-    "mason",
+    "plinth",
     "laravel",
     "framework",
     "typescript",

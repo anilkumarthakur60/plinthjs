@@ -1,6 +1,6 @@
-import { Hasher } from '@mason/encryption'
-import { HttpKernel, Request, Response, Router } from '@mason/http'
-import { ArraySessionStore, Session, SessionManager, startSession } from '@mason/session'
+import { Hasher } from '@plinthjs/encryption'
+import { HttpKernel, Request, Response, Router } from '@plinthjs/http'
+import { ArraySessionStore, Session, SessionManager, startSession } from '@plinthjs/session'
 import { describe, expect, it } from 'vitest'
 
 import { PASSWORD_HASH_SESSION_KEY } from './guards'
@@ -67,7 +67,7 @@ describe('authenticateSession middleware', () => {
   it('allows a logged-in session and attaches the user', async () => {
     const kernel = await loggedInKernel()
     const res = await kernel.handle(
-      new Request({ method: 'GET', url: '/me', headers: { cookie: 'mason_session=known' } }),
+      new Request({ method: 'GET', url: '/me', headers: { cookie: 'plinth_session=known' } }),
     )
     expect(res.status).toBe(200)
     expect(res.body).toBe('{"id":1}')
@@ -105,7 +105,7 @@ describe('authenticateSession — password-hash check (AuthenticateSession)', ()
       middleware: [startSession(manager), authenticateSession(users)],
     })
     const res = await kernel.handle(
-      new Request({ method: 'GET', url: '/me', headers: { cookie: 'mason_session=known' } }),
+      new Request({ method: 'GET', url: '/me', headers: { cookie: 'plinth_session=known' } }),
     )
     expect(res.status).toBe(200)
     const persisted = await store.read('known')
@@ -123,7 +123,7 @@ describe('authenticateSession — password-hash check (AuthenticateSession)', ()
       middleware: [startSession(manager), authenticateSession(provider())],
     })
     const res = await kernel.handle(
-      new Request({ method: 'GET', url: '/me', headers: { cookie: 'mason_session=known' } }),
+      new Request({ method: 'GET', url: '/me', headers: { cookie: 'plinth_session=known' } }),
     )
     expect(res.status).toBe(401)
   })
@@ -140,7 +140,7 @@ describe('redirectIfAuthenticated middleware', () => {
       middleware: [startSession(manager), redirectIfAuthenticated(provider())],
     })
     const res = await kernel.handle(
-      new Request({ method: 'GET', url: '/login', headers: { cookie: 'mason_session=known' } }),
+      new Request({ method: 'GET', url: '/login', headers: { cookie: 'plinth_session=known' } }),
     )
     expect(res.status).toBe(302)
     expect(res.headers['Location']).toBe('/home')
@@ -203,7 +203,7 @@ describe('requirePassword middleware', () => {
     await store.write('known', { [PASSWORD_CONFIRMED_AT_SESSION_KEY]: NOW_SECONDS - 60 })
     const kernel = passwordProtectedKernel(store)
     const res = await kernel.handle(
-      new Request({ method: 'GET', url: '/secure', headers: { cookie: 'mason_session=known' } }),
+      new Request({ method: 'GET', url: '/secure', headers: { cookie: 'plinth_session=known' } }),
     )
     expect(res.status).toBe(200)
     expect(res.body).toBe('secret')
@@ -214,7 +214,7 @@ describe('requirePassword middleware', () => {
     await store.write('known', { [PASSWORD_CONFIRMED_AT_SESSION_KEY]: NOW_SECONDS - 10_801 })
     const kernel = passwordProtectedKernel(store)
     const res = await kernel.handle(
-      new Request({ method: 'GET', url: '/secure', headers: { cookie: 'mason_session=known' } }),
+      new Request({ method: 'GET', url: '/secure', headers: { cookie: 'plinth_session=known' } }),
     )
     expect(res.status).toBe(302)
   })

@@ -1,6 +1,6 @@
-# @mason/support
+# @plinthjs/support
 
-The foundation package for [Mason](../../README.md). Everything else in the framework depends
+The foundation package for [Plinth](../../README.md). Everything else in the framework depends
 on it; it depends on nothing.
 
 ## What's here
@@ -21,13 +21,13 @@ on it; it depends on nothing.
 ## Install
 
 ```bash
-pnpm add @mason/support
+pnpm add @plinthjs/support
 ```
 
 ## Usage
 
 ```ts
-import { collect, Str, Num, Arr, pipeline } from '@mason/support'
+import { collect, Str, Num, Arr, pipeline } from '@plinthjs/support'
 
 collect([1, 2, 3, 4])
   .filter((n) => n % 2 === 0)

@@ -1,5 +1,5 @@
 /**
- * `Tinker` — the Mason REPL engine, the Laravel `Laravel\Tinker` equivalent.
+ * `Tinker` — the Plinth REPL engine, the Laravel `Laravel\Tinker` equivalent.
  *
  * The package splits the REPL into two halves so the interesting half is unit-testable:
  *
@@ -18,7 +18,7 @@
  */
 import vm from 'node:vm'
 
-import type { Application } from '@mason/core'
+import type { Application } from '@plinthjs/core'
 
 /**
  * The bindings exposed to evaluated code: a flat record of name → value placed on the vm context's
@@ -29,7 +29,7 @@ export type TinkerContext = Record<string, unknown>
 /** Options for constructing a {@link Tinker}. */
 export interface TinkerOptions {
   /**
-   * A `@mason/core` {@link Application} to expose to evaluated code as `app` (mirrors Laravel
+   * A `@plinthjs/core` {@link Application} to expose to evaluated code as `app` (mirrors Laravel
    * Tinker booting the framework so `app()` and friends are available). Omit for a bare REPL.
    */
   app?: Application

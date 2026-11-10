@@ -1,9 +1,9 @@
 {
-  "name": "@mason/mail",
+  "name": "@plinthjs/mail",
   "version": "0.1.0",
-  "description": "Mason mailer: mailables, transports, array/log transport for tests (the Illuminate\\Mail equivalent).",
+  "description": "Plinth mailer: mailables, transports, array/log transport for tests (the Illuminate\\Mail equivalent).",
   "keywords": [
-    "mason",
+    "plinth",
     "laravel",
     "framework",
     "typescript",
@@ -50,7 +50,7 @@
     "clean": "rm -rf dist .turbo *.tsbuildinfo"
   },
   "dependencies": {
-    "@mason/support": "workspace:^"
+    "@plinthjs/support": "workspace:^"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",

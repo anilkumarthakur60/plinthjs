@@ -6,7 +6,7 @@
  * the same array branch (Laravel's `replaceAsterisksInParameters`).
  */
 
-import { dataGet } from '@mason/support'
+import { dataGet } from '@plinthjs/support'
 
 /** One concrete expansion of a wildcard pattern: the resolved path and the indices each `*` took. */
 export interface WildcardExpansion {

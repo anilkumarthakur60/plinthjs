@@ -1,9 +1,9 @@
 {
-  "name": "@mason/database",
+  "name": "@plinthjs/database",
   "version": "0.1.0",
-  "description": "Mason database layer: connections, a fluent query builder, SQL grammar, and a driver seam (node:sqlite first).",
+  "description": "Plinth database layer: connections, a fluent query builder, SQL grammar, and a driver seam (node:sqlite first).",
   "keywords": [
-    "mason",
+    "plinth",
     "laravel",
     "framework",
     "typescript",
@@ -50,8 +50,8 @@
     "clean": "rm -rf dist .turbo *.tsbuildinfo"
   },
   "dependencies": {
-    "@mason/console": "workspace:^",
-    "@mason/support": "workspace:^"
+    "@plinthjs/console": "workspace:^",
+    "@plinthjs/support": "workspace:^"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",

@@ -1,5 +1,5 @@
 /**
- * `Pulse` — the Mason performance recorder, the headless Laravel `Laravel\Pulse\Pulse` equivalent. It
+ * `Pulse` — the Plinth performance recorder, the headless Laravel `Laravel\Pulse\Pulse` equivalent. It
  * is the front door recorders and application code call to capture measurements: each call builds a
  * {@link PulseEntry} (stamping the clock's instant) and either buffers it or writes it to the injected
  * {@link PulseStore}, then rolls entries up into {@link AggregateRow}s on demand.
@@ -28,7 +28,7 @@ import type { Aggregate, AggregateRow, EntryFilter, PulseEntry } from './entry'
 import type { EntryDraft } from './recorders'
 import type { PulseStore } from './store'
 
-/** Epoch-millisecond clock — the seam Mason injects everywhere time is observed. */
+/** Epoch-millisecond clock — the seam Plinth injects everywhere time is observed. */
 export type Clock = () => number
 
 /** A recording gate — returns `false` to prevent an entry from being recorded. The `filter()` callback. */
@@ -65,7 +65,7 @@ export interface PulseOptions {
 }
 
 /**
- * The Mason performance recorder — the headless Laravel `Pulse` facade equivalent. Construct one per
+ * The Plinth performance recorder — the headless Laravel `Pulse` facade equivalent. Construct one per
  * application (sharing it via the container) with the store and seams it should use, then have
  * recorders and application code call {@link record} (or the typed entry builders + {@link ingestDraft})
  * to capture measurements, and {@link aggregate} / {@link values} to read them back.

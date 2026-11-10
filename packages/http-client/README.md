@@ -1,6 +1,6 @@
-# @mason/http-client
+# @plinthjs/http-client
 
-A fluent HTTP client over the global `fetch` — the Mason equivalent of Laravel's
+A fluent HTTP client over the global `fetch` — the Plinth equivalent of Laravel's
 `Illuminate\Http\Client`. Supports a chainable "pending request" builder, JSON/form body
 encoding, query serialization, base-URL joining, per-request timeouts (via `AbortController`),
 and automatic retries on network errors and 5xx responses.
@@ -10,7 +10,7 @@ The `fetch` implementation is always injectable, so tests run entirely offline.
 ## Usage
 
 ```ts
-import { Http } from '@mason/http-client'
+import { Http } from '@plinthjs/http-client'
 
 // GET with query parameters
 const res = await Http({ baseUrl: 'https://api.example.com' }).get('/users', { page: 2 })
@@ -45,7 +45,7 @@ const ok = (await Http().get('https://api.example.com/thing')).throw()
 Inject `FakeHttp` (or `fakeFetch`) so no real request is ever made:
 
 ```ts
-import { Http, FakeHttp } from '@mason/http-client'
+import { Http, FakeHttp } from '@plinthjs/http-client'
 
 const fake = new FakeHttp()
 fake.respond(

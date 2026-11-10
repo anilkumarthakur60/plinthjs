@@ -13,7 +13,7 @@ import { Translator } from './translator'
  * are created as needed. Returns the root.
  */
 function seed(files: Record<string, unknown>): string {
-  const root = mkdtempSync(path.join(tmpdir(), 'mason-localization-'))
+  const root = mkdtempSync(path.join(tmpdir(), 'plinth-localization-'))
   for (const [relative, contents] of Object.entries(files)) {
     const file = path.join(root, relative)
     mkdirSync(path.dirname(file), { recursive: true })

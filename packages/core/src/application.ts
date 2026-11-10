@@ -1,7 +1,7 @@
 /**
  * `Application` — the kernel. A {@link Container} that also owns configuration and the service
  * provider lifecycle (register-all, then boot-all). The Laravel `Illuminate\Foundation\Application`
- * equivalent, minus the HTTP layer (which lives in `@mason/http`, built over `node:http`).
+ * equivalent, minus the HTTP layer (which lives in `@plinthjs/http`, built over `node:http`).
  */
 import path from 'node:path'
 
@@ -35,7 +35,7 @@ export interface ApplicationOptions {
 }
 
 /**
- * The Mason framework version this build ships with — matching the package version, the constant
+ * The Plinth framework version this build ships with — matching the package version, the constant
  * behind {@link Application.version} (the Laravel `Application::VERSION` equivalent).
  */
 export const VERSION = '0.1.0'
@@ -44,9 +44,9 @@ export const VERSION = '0.1.0'
 // The explicit `: symbol` annotations are mandated by `isolatedDeclarations` (TS9010) for these
 // exported consts; ESLint's no-inferrable-types disagrees, so it is disabled on these two lines.
 // eslint-disable-next-line @typescript-eslint/no-inferrable-types -- required by isolatedDeclarations (TS9010) for exported const
-export const APP: symbol = Symbol('mason.app')
+export const APP: symbol = Symbol('plinth.app')
 // eslint-disable-next-line @typescript-eslint/no-inferrable-types -- required by isolatedDeclarations (TS9010) for exported const
-export const CONFIG: symbol = Symbol('mason.config')
+export const CONFIG: symbol = Symbol('plinth.config')
 
 export class Application extends Container {
   readonly config: Config
@@ -81,7 +81,7 @@ export class Application extends Container {
     this.instance(Config, this.config)
   }
 
-  /** The Mason framework version string — the Laravel `App::version()` equivalent. */
+  /** The Plinth framework version string — the Laravel `App::version()` equivalent. */
   version(): string {
     return VERSION
   }
@@ -227,7 +227,7 @@ export class Application extends Container {
 
   /**
    * Record `from → to` publishable path mappings for `provider`, optionally tagged under one or
-   * more groups (the backing store for {@link ServiceProvider.publishes}). Mason records the
+   * more groups (the backing store for {@link ServiceProvider.publishes}). Plinth records the
    * publish *intent* only — copying files is a CLI concern, so no filesystem access happens here.
    */
   registerPublishable(

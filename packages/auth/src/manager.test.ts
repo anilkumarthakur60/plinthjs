@@ -1,5 +1,5 @@
-import { Hasher } from '@mason/encryption'
-import { Request } from '@mason/http'
+import { Hasher } from '@plinthjs/encryption'
+import { Request } from '@plinthjs/http'
 import { describe, expect, it } from 'vitest'
 
 import { AuthManager } from './manager'

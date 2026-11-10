@@ -1,6 +1,6 @@
 /**
  * The Node `node:http` adapter, the Laravel public/`index.php` + server equivalent. It bridges a
- * live {@link IncomingMessage}/{@link ServerResponse} to Mason's {@link Request}/{@link Response}
+ * live {@link IncomingMessage}/{@link ServerResponse} to Plinth's {@link Request}/{@link Response}
  * via the {@link HttpKernel}: read and parse the request, hand it to the kernel, flush the response.
  */
 import { createServer as createNodeServer } from 'node:http'

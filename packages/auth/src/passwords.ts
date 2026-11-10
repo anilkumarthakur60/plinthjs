@@ -4,7 +4,7 @@
  * hand it to a sender callback, and later verify it before letting a callback persist the new
  * password. Tokens live behind a {@link TokenRepository} seam; {@link ArrayTokenRepository} is the
  * in-memory implementation (token hashes only, an injected clock for expiry/throttle, the
- * `@mason/encryption` {@link Hasher} for hashing). The broker is transport-agnostic — the caller
+ * `@plinthjs/encryption` {@link Hasher} for hashing). The broker is transport-agnostic — the caller
  * supplies how the link is delivered and how the password is saved.
  */
 import { randomBytes } from 'node:crypto'
@@ -12,7 +12,7 @@ import { randomBytes } from 'node:crypto'
 import { PasswordReset } from './events'
 
 import type { AuthEvents, Authenticatable, Credentials, UserProvider } from './contracts'
-import type { Hasher } from '@mason/encryption'
+import type { Hasher } from '@plinthjs/encryption'
 
 /** The outcome of a broker operation — the Laravel `Password::*` status constants. */
 export const PasswordStatus = {

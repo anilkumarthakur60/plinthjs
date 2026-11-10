@@ -1,21 +1,21 @@
 /**
  * The starter templates, embedded as DATA so the bundled CLI is fully self-contained (no template
  * files shipped alongside `dist/`). Each stack maps to an ordered list of `{ path, contents }` files
- * whose `contents` carry `{{name}}` / `{{masonVersion}}` placeholders that {@link scaffold} replaces.
+ * whose `contents` carry `{{name}}` / `{{plinthVersion}}` placeholders that {@link scaffold} replaces.
  *
  * The generated tree mirrors a fresh Laravel application's directory structure — `app/Http/Controllers`,
  * `app/Models`, `app/Providers`, `bootstrap/`, `config/`, `database/{migrations,seeders,factories}`,
  * `routes/`, plus top-level `public/`, `resources/`, `storage/`, `tests/`, and an `artisan` console —
  * with the source rooted under `src/` (the TypeScript compilation root) the Laravel way. It targets the
- * real public APIs of `@mason/core`, `@mason/http`, `@mason/console`, `@mason/database`, `@mason/view`,
- * `@mason/vite`, and `@mason/validation`, so a freshly scaffolded app boots, migrates, and runs `artisan`.
+ * real public APIs of `@plinthjs/core`, `@plinthjs/http`, `@plinthjs/console`, `@plinthjs/database`, `@plinthjs/view`,
+ * `@plinthjs/vite`, and `@plinthjs/validation`, so a freshly scaffolded app boots, migrates, and runs `artisan`.
  */
 
 /** A single file to write during scaffolding: a project-relative `path` and its `contents`. */
 export interface TemplateFile {
   /** The path of the file relative to the new project's root (POSIX-style separators). */
   readonly path: string
-  /** The file contents, possibly containing `{{name}}` / `{{masonVersion}}` placeholders. */
+  /** The file contents, possibly containing `{{name}}` / `{{plinthVersion}}` placeholders. */
   readonly contents: string
 }
 
@@ -23,21 +23,21 @@ export interface TemplateFile {
 export type Stack = 'web' | 'api'
 
 /**
- * The web frontend flavour: server-rendered `.mason` templates (the {@link ViewEngine} path), or a
- * Vite-bundled Vue / React single-page app served through the `@mason/vite` glue. Ignored for the
+ * The web frontend flavour: server-rendered `.plinth` templates (the {@link ViewEngine} path), or a
+ * Vite-bundled Vue / React single-page app served through the `@plinthjs/vite` glue. Ignored for the
  * `api` stack.
  */
-export type Frontend = 'mason' | 'vue' | 'react'
+export type Frontend = 'plinth' | 'vue' | 'react'
 
 /**
- * The default published-range used for the generated app's `@mason/*` dependencies. These packages
+ * The default published-range used for the generated app's `@plinthjs/*` dependencies. These packages
  * must be published to the registry for `npm install` to resolve them; for in-monorepo dogfooding the
  * CLI's `--link` flag rewrites this placeholder to `workspace:*` instead.
  */
-export const MASON_DEP_RANGE = '^0.1.0'
+export const PLINTH_DEP_RANGE = '^0.1.0'
 
-/** The placeholder used in templates for the `@mason/*` dependency range. */
-export const MASON_VERSION_PLACEHOLDER = '{{masonVersion}}'
+/** The placeholder used in templates for the `@plinthjs/*` dependency range. */
+export const PLINTH_VERSION_PLACEHOLDER = '{{plinthVersion}}'
 
 /** The placeholder used in templates for the project name. */
 export const NAME_PLACEHOLDER = '{{name}}'
@@ -63,7 +63,7 @@ const gitattributes = `* text=auto eol=lf
 *.css diff=css
 *.html diff=html
 *.md diff=markdown
-*.mason linguist-language=Blade diff=html
+*.plinth linguist-language=Blade diff=html
 
 package-lock.json -diff
 pnpm-lock.yaml -diff
@@ -188,7 +188,7 @@ const bootstrapApp = `/**
  */
 import './env.js'
 
-import { Application } from '@mason/core'
+import { Application } from '@plinthjs/core'
 
 import appConfig from '../config/app.js'
 import authConfig from '../config/auth.js'
@@ -249,7 +249,7 @@ const bootstrapEnv = `/**
  * bootstrap/app.ts (before any config module is evaluated) so \`env()\` reads the .env values. Real
  * environment variables take precedence over the file, and a missing .env is fine (defaults apply).
  */
-import { parseDotenv } from '@mason/core'
+import { parseDotenv } from '@plinthjs/core'
 
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -268,7 +268,7 @@ const bootstrapRouterWeb = `/**
  * Build the application's HTTP router — registers the web routes onto a fresh {@link Router}. Shared
  * by the route:list console command (the HTTP entry builds its own router with middleware).
  */
-import { Router } from '@mason/http'
+import { Router } from '@plinthjs/http'
 
 import { registerWebRoutes } from '../routes/web.js'
 
@@ -283,7 +283,7 @@ const bootstrapRouterApi = `/**
  * Build the application's HTTP router — registers the API routes onto a fresh {@link Router}. Shared
  * by the route:list console command (the HTTP entry builds its own router with middleware).
  */
-import { Router } from '@mason/http'
+import { Router } from '@plinthjs/http'
 
 import { registerApiRoutes } from '../routes/api.js'
 
@@ -300,12 +300,12 @@ const bootstrapProviders = `/**
  */
 import { AppServiceProvider } from '../app/Providers/AppServiceProvider.js'
 
-import type { ServiceProviderClass } from '@mason/core'
+import type { ServiceProviderClass } from '@plinthjs/core'
 
 export const providers: ServiceProviderClass[] = [AppServiceProvider]
 `
 
-const bootstrapProvidersMason = `/**
+const bootstrapProvidersPlinth = `/**
  * The application's service providers — the bootstrap/providers.php equivalent. Add your providers
  * here; createApplication() registers (then boots) them in order. The AuthServiceProvider binds the
  * password hasher, session manager, and database-backed user provider that power authentication.
@@ -313,7 +313,7 @@ const bootstrapProvidersMason = `/**
 import { AppServiceProvider } from '../app/Providers/AppServiceProvider.js'
 import { AuthServiceProvider } from '../app/Providers/AuthServiceProvider.js'
 
-import type { ServiceProviderClass } from '@mason/core'
+import type { ServiceProviderClass } from '@plinthjs/core'
 
 export const providers: ServiceProviderClass[] = [AppServiceProvider, AuthServiceProvider]
 `
@@ -322,7 +322,7 @@ const configApp = `/**
  * Application configuration — the config/app.php equivalent. Read via the container's Config, e.g.
  * \`app.config.get('app.name')\`.
  */
-import { env } from '@mason/core'
+import { env } from '@plinthjs/core'
 
 export default {
   name: env('APP_NAME', '{{name}}'),
@@ -351,7 +351,7 @@ const configDatabase = `/**
  * set DB_CONNECTION=mysql in your .env and the app's mysql2-backed driver
  * (src/app/Database/MySqlDriver.ts) takes over — migrations and queries use the MySQL SQL grammar.
  */
-import { env } from '@mason/core'
+import { env } from '@plinthjs/core'
 
 export default {
   default: env('DB_CONNECTION', 'sqlite'),
@@ -437,7 +437,7 @@ export default {
 const configCache = `/**
  * Cache configuration — the config/cache.php equivalent.
  */
-import { env } from '@mason/core'
+import { env } from '@plinthjs/core'
 
 export default {
   default: env('CACHE_STORE', 'file'),
@@ -448,14 +448,14 @@ export default {
     database: { driver: 'database', table: 'cache', connection: null },
   },
 
-  prefix: env('CACHE_PREFIX', 'mason_cache_'),
+  prefix: env('CACHE_PREFIX', 'plinth_cache_'),
 }
 `
 
 const configFilesystems = `/**
  * Filesystem configuration — the config/filesystems.php equivalent.
  */
-import { env } from '@mason/core'
+import { env } from '@plinthjs/core'
 
 export default {
   default: env('FILESYSTEM_DISK', 'local'),
@@ -485,7 +485,7 @@ export default {
 const configLogging = `/**
  * Logging configuration — the config/logging.php equivalent.
  */
-import { env } from '@mason/core'
+import { env } from '@plinthjs/core'
 
 export default {
   default: env('LOG_CHANNEL', 'stack'),
@@ -496,10 +496,10 @@ export default {
       channels: String(env('LOG_STACK', 'single')).split(','),
       ignoreExceptions: false,
     },
-    single: { driver: 'single', path: 'storage/logs/mason.log', level: env('LOG_LEVEL', 'debug') },
+    single: { driver: 'single', path: 'storage/logs/plinth.log', level: env('LOG_LEVEL', 'debug') },
     daily: {
       driver: 'daily',
-      path: 'storage/logs/mason.log',
+      path: 'storage/logs/plinth.log',
       level: env('LOG_LEVEL', 'debug'),
       days: 14,
     },
@@ -511,7 +511,7 @@ export default {
 const configMail = `/**
  * Mail configuration — the config/mail.php equivalent.
  */
-import { env } from '@mason/core'
+import { env } from '@plinthjs/core'
 
 export default {
   default: env('MAIL_MAILER', 'log'),
@@ -539,7 +539,7 @@ export default {
 const configQueue = `/**
  * Queue configuration — the config/queue.php equivalent.
  */
-import { env } from '@mason/core'
+import { env } from '@plinthjs/core'
 
 export default {
   default: env('QUEUE_CONNECTION', 'sync'),
@@ -563,7 +563,7 @@ const configServices = `/**
  * Third-party service credentials — the config/services.php equivalent. Add entries as you wire up
  * external services, e.g.:
  *
- *   import { env } from '@mason/core'
+ *   import { env } from '@plinthjs/core'
  *   export default {
  *     mailgun: { domain: env('MAILGUN_DOMAIN', null), secret: env('MAILGUN_SECRET', null) },
  *   }
@@ -574,7 +574,7 @@ export default {}
 const configSession = `/**
  * Session configuration — the config/session.php equivalent.
  */
-import { env } from '@mason/core'
+import { env } from '@plinthjs/core'
 
 export default {
   driver: env('SESSION_DRIVER', 'file'),
@@ -584,7 +584,7 @@ export default {
   files: 'storage/framework/sessions',
   connection: env('SESSION_CONNECTION', null),
   table: 'sessions',
-  cookie: env('SESSION_COOKIE', 'mason_session'),
+  cookie: env('SESSION_COOKIE', 'plinth_session'),
   path: env('SESSION_PATH', '/'),
   domain: env('SESSION_DOMAIN', null),
   secure: env('SESSION_SECURE_COOKIE', false),
@@ -594,7 +594,7 @@ export default {
 `
 
 const configHashing = `/**
- * Hashing configuration — the config/hashing.php equivalent. Mason hashes passwords with scrypt (a
+ * Hashing configuration — the config/hashing.php equivalent. Plinth hashes passwords with scrypt (a
  * memory-hard KDF built into node:crypto), the dependency-free stand-in for bcrypt/argon2.
  */
 export default {
@@ -610,8 +610,8 @@ export default {
 // ── src/app/Database (MySQL driver — used when DB_CONNECTION=mysql) ──────────────
 
 const mysqlDriver = `/**
- * A MySQL/MariaDB {@link Driver} for @mason/database, backed by the \`mysql2\` client. The framework
- * stays dependency-free, so the actual database client lives here in the application; @mason/database
+ * A MySQL/MariaDB {@link Driver} for @plinthjs/database, backed by the \`mysql2\` client. The framework
+ * stays dependency-free, so the actual database client lives here in the application; @plinthjs/database
  * supplies the MySQL SQL grammar. Only loaded when DB_CONNECTION=mysql (or mariadb) — SQLite apps
  * never touch \`mysql2\`.
  *
@@ -619,7 +619,7 @@ const mysqlDriver = `/**
  */
 import { createRequire } from 'node:module'
 
-import type { Binding, Driver, Row, StatementResult } from '@mason/database'
+import type { Binding, Driver, Row, StatementResult } from '@plinthjs/database'
 
 const requireModule = createRequire(import.meta.url)
 
@@ -700,17 +700,17 @@ const baseController = `/**
  * The base controller all application controllers extend — the app/Http/Controllers/Controller
  * equivalent. Extend it to share behaviour across your controllers.
  */
-import { Controller as MasonController } from '@mason/http'
+import { Controller as PlinthController } from '@plinthjs/http'
 
-export abstract class Controller extends MasonController {}
+export abstract class Controller extends PlinthController {}
 `
 
 const userModel = `/**
- * The User model — the app/Models/User equivalent. Mason has no Eloquent ORM yet, so a "model" is a
- * thin, typed helper over @mason/database's query builder. Use it as:
+ * The User model — the app/Models/User equivalent. Plinth has no Eloquent ORM yet, so a "model" is a
+ * thin, typed helper over @plinthjs/database's query builder. Use it as:
  *   const user = await users(db).where('email', email).first()
  */
-import type { Connection, QueryBuilder } from '@mason/database'
+import type { Connection, QueryBuilder } from '@plinthjs/database'
 
 /** The shape of a row in the \`users\` table. */
 export interface User {
@@ -736,17 +736,17 @@ const appServiceProvider = `/**
  * seeders can resolve it via \`app.make(DB)\`. The connection is built from config/database.ts: the
  * default is SQLite (zero-config), and setting DB_CONNECTION=mysql swaps in the mysql2-backed driver.
  */
-import { ServiceProvider } from '@mason/core'
-import { Connection, sqliteConnection } from '@mason/database'
-import { ExceptionHandler, EXCEPTION_HANDLER } from '@mason/http'
-import { ConsoleHandler, Logger, SingleFileHandler } from '@mason/logging'
+import { ServiceProvider } from '@plinthjs/core'
+import { Connection, sqliteConnection } from '@plinthjs/database'
+import { ExceptionHandler, EXCEPTION_HANDLER } from '@plinthjs/http'
+import { ConsoleHandler, Logger, SingleFileHandler } from '@plinthjs/logging'
 
 import { mkdirSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 
 import { MySqlDriver } from '../Database/MySqlDriver.js'
 
-import type { Handler, LogLevel } from '@mason/logging'
+import type { Handler, LogLevel } from '@plinthjs/logging'
 
 /** The container token the database {@link Connection} is bound under. */
 export const DB = Symbol.for('app.db')
@@ -786,7 +786,7 @@ export class AppServiceProvider extends ServiceProvider {
     const config = this.app.config
     const channels = config.get<Record<string, Record<string, unknown>>>('logging.channels', {})
     const single = channels['single'] ?? {}
-    const path = resolve(String(single['path'] ?? 'storage/logs/mason.log'))
+    const path = resolve(String(single['path'] ?? 'storage/logs/plinth.log'))
     const level = String(single['level'] ?? 'debug') as LogLevel
     const handlers: Handler[] = [new SingleFileHandler(path, level)]
     if (config.string('app.env', 'production') !== 'production') {
@@ -857,9 +857,9 @@ const migrationCreateUsers = `/**
  * Create the users, password_reset_tokens, and sessions tables — the Laravel
  * 0001_01_01_000000_create_users_table migration equivalent.
  */
-import { Migration } from '@mason/database'
+import { Migration } from '@plinthjs/database'
 
-import type { Schema } from '@mason/database'
+import type { Schema } from '@plinthjs/database'
 
 export default class extends Migration {
   async up(schema: Schema): Promise<void> {
@@ -902,9 +902,9 @@ const migrationCreateCache = `/**
  * 0001_01_01_000001_create_cache_table migration equivalent. Backs the database cache store
  * (config/cache.ts) and its atomic locks.
  */
-import { Migration } from '@mason/database'
+import { Migration } from '@plinthjs/database'
 
-import type { Schema } from '@mason/database'
+import type { Schema } from '@plinthjs/database'
 
 export default class extends Migration {
   async up(schema: Schema): Promise<void> {
@@ -933,9 +933,9 @@ const migrationCreateJobs = `/**
  * 0001_01_01_000002_create_jobs_table migration equivalent. Backs the database queue connection
  * (config/queue.ts), job batching, and the failed-job log.
  */
-import { Migration } from '@mason/database'
+import { Migration } from '@plinthjs/database'
 
-import type { Schema } from '@mason/database'
+import type { Schema } from '@plinthjs/database'
 
 export default class extends Migration {
   async up(schema: Schema): Promise<void> {
@@ -969,7 +969,7 @@ export default class extends Migration {
       table.text('queue')
       table.text('payload')
       table.text('exception')
-      // Laravel defaults this to CURRENT_TIMESTAMP; Mason's Blueprint has no useCurrent(), so the
+      // Laravel defaults this to CURRENT_TIMESTAMP; Plinth's Blueprint has no useCurrent(), so the
       // queue writes the timestamp explicitly when recording a failure.
       table.timestamp('failed_at').nullable()
     })
@@ -986,11 +986,11 @@ export default class extends Migration {
 const databaseSeeder = `/**
  * The root database seeder — the DatabaseSeeder equivalent. Inserts records (via the user factory).
  */
-import { Seeder } from '@mason/database'
+import { Seeder } from '@plinthjs/database'
 
 import { makeUser } from '../factories/UserFactory.js'
 
-import type { Connection } from '@mason/database'
+import type { Connection } from '@plinthjs/database'
 
 export class DatabaseSeeder extends Seeder {
   async run(connection: Connection): Promise<void> {
@@ -1004,7 +1004,7 @@ export class DatabaseSeeder extends Seeder {
 }
 `
 
-const databaseSeederMason = `/**
+const databaseSeederPlinth = `/**
  * The root database seeder — the DatabaseSeeder equivalent. Creates a ready-to-use demo account with
  * a scrypt-hashed password so you can sign in immediately:
  *
@@ -1013,12 +1013,12 @@ const databaseSeederMason = `/**
  *
  * The login page is pre-filled with these credentials. Run it with: npx tsx artisan db:seed
  */
-import { Seeder } from '@mason/database'
-import { Hasher } from '@mason/encryption'
+import { Seeder } from '@plinthjs/database'
+import { Hasher } from '@plinthjs/encryption'
 
-import type { Connection } from '@mason/database'
+import type { Connection } from '@plinthjs/database'
 
-/** The seeded demo account, pre-filled on the login form (see resources/views/auth/login.mason). */
+/** The seeded demo account, pre-filled on the login form (see resources/views/auth/login.plinth). */
 export const DEMO_EMAIL = 'test@example.com'
 export const DEMO_PASSWORD = 'password'
 
@@ -1042,10 +1042,10 @@ export class DatabaseSeeder extends Seeder {
 `
 
 const userFactory = `/**
- * The user factory — the database/factories/UserFactory.php equivalent. Mason is dependency-free (no
+ * The user factory — the database/factories/UserFactory.php equivalent. Plinth is dependency-free (no
  * Faker), so this generates simple sequential data; pass overrides to customise any field.
  */
-import type { Row } from '@mason/database'
+import type { Row } from '@plinthjs/database'
 
 let sequence = 0
 
@@ -1075,7 +1075,7 @@ import { readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
-import type { Migration, MigrationEntry } from '@mason/database'
+import type { Migration, MigrationEntry } from '@plinthjs/database'
 
 /** Load every migration under src/database/migrations, sorted by file name (timestamp order). */
 export async function loadMigrations(): Promise<MigrationEntry[]> {
@@ -1095,14 +1095,14 @@ export async function loadMigrations(): Promise<MigrationEntry[]> {
 }
 `
 
-const migrateCommand = `import { Command } from '@mason/console'
-import { Migrator } from '@mason/database'
+const migrateCommand = `import { Command } from '@plinthjs/console'
+import { Migrator } from '@plinthjs/database'
 
 import { DB } from '../../Providers/AppServiceProvider.js'
 import { app } from '../../Support/container.js'
 import { loadMigrations } from '../migrations.js'
 
-import type { Connection } from '@mason/database'
+import type { Connection } from '@plinthjs/database'
 
 /** \`artisan migrate\` — run any pending database migrations. */
 export class MigrateCommand extends Command {
@@ -1122,14 +1122,14 @@ export class MigrateCommand extends Command {
 }
 `
 
-const migrateRollbackCommand = `import { Command } from '@mason/console'
-import { Migrator } from '@mason/database'
+const migrateRollbackCommand = `import { Command } from '@plinthjs/console'
+import { Migrator } from '@plinthjs/database'
 
 import { DB } from '../../Providers/AppServiceProvider.js'
 import { app } from '../../Support/container.js'
 import { loadMigrations } from '../migrations.js'
 
-import type { Connection } from '@mason/database'
+import type { Connection } from '@plinthjs/database'
 
 /** \`artisan migrate:rollback\` — reverse the most recent migration batch(es). */
 export class MigrateRollbackCommand extends Command {
@@ -1150,14 +1150,14 @@ export class MigrateRollbackCommand extends Command {
 }
 `
 
-const migrateStatusCommand = `import { Command } from '@mason/console'
-import { Migrator } from '@mason/database'
+const migrateStatusCommand = `import { Command } from '@plinthjs/console'
+import { Migrator } from '@plinthjs/database'
 
 import { DB } from '../../Providers/AppServiceProvider.js'
 import { app } from '../../Support/container.js'
 import { loadMigrations } from '../migrations.js'
 
-import type { Connection } from '@mason/database'
+import type { Connection } from '@plinthjs/database'
 
 /** \`artisan migrate:status\` — show which migrations have run. */
 export class MigrateStatusCommand extends Command {
@@ -1181,14 +1181,14 @@ export class MigrateStatusCommand extends Command {
 }
 `
 
-const migrateRefreshCommand = `import { Command } from '@mason/console'
-import { Migrator } from '@mason/database'
+const migrateRefreshCommand = `import { Command } from '@plinthjs/console'
+import { Migrator } from '@plinthjs/database'
 
 import { DB } from '../../Providers/AppServiceProvider.js'
 import { app } from '../../Support/container.js'
 import { loadMigrations } from '../migrations.js'
 
-import type { Connection } from '@mason/database'
+import type { Connection } from '@plinthjs/database'
 
 /** \`artisan migrate:refresh\` — roll back every migration, then run them all again. */
 export class MigrateRefreshCommand extends Command {
@@ -1214,8 +1214,8 @@ export class MigrateRefreshCommand extends Command {
 }
 `
 
-const dbSeedCommand = `import { Command } from '@mason/console'
-import { runSeeder } from '@mason/database'
+const dbSeedCommand = `import { Command } from '@plinthjs/console'
+import { runSeeder } from '@plinthjs/database'
 
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -1224,7 +1224,7 @@ import { DB } from '../../Providers/AppServiceProvider.js'
 import { app } from '../../Support/container.js'
 import { DatabaseSeeder } from '../../../database/seeders/DatabaseSeeder.js'
 
-import type { Connection, Seeder } from '@mason/database'
+import type { Connection, Seeder } from '@plinthjs/database'
 
 /** \`artisan db:seed\` — run the DatabaseSeeder, or a specific seeder via --class. */
 export class DbSeedCommand extends Command {
@@ -1255,7 +1255,7 @@ export class DbSeedCommand extends Command {
 }
 `
 
-const keyGenerateCommand = `import { Command } from '@mason/console'
+const keyGenerateCommand = `import { Command } from '@plinthjs/console'
 
 import { randomBytes } from 'node:crypto'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
@@ -1287,11 +1287,11 @@ export class KeyGenerateCommand extends Command {
 }
 `
 
-const routeListCommand = `import { Command } from '@mason/console'
+const routeListCommand = `import { Command } from '@plinthjs/console'
 
 import { buildRouter } from '../../../bootstrap/router.js'
 
-import type { RouteHandler } from '@mason/http'
+import type { RouteHandler } from '@plinthjs/http'
 
 /** \`artisan route:list\` — list the application's registered routes. */
 export class RouteListCommand extends Command {
@@ -1328,7 +1328,7 @@ function actionLabel(handler: RouteHandler): string {
 }
 `
 
-const inspireCommand = `import { Command } from '@mason/console'
+const inspireCommand = `import { Command } from '@plinthjs/console'
 
 /** \`artisan inspire\` — display an inspiring quote (the closure-command example). */
 export class InspireCommand extends Command {
@@ -1344,14 +1344,14 @@ export class InspireCommand extends Command {
 
 // ── make:* generators (the Laravel generator commands) ──────────────────────────
 
-const makeControllerCommand = `import { GeneratorCommand } from '@mason/console'
-import { Str } from '@mason/support'
+const makeControllerCommand = `import { GeneratorCommand } from '@plinthjs/console'
+import { Str } from '@plinthjs/support'
 
-const STUB = \`import { Response } from '@mason/http'
+const STUB = \`import { Response } from '@plinthjs/http'
 
 import { Controller } from './Controller.js'
 
-import type { Request } from '@mason/http'
+import type { Request } from '@plinthjs/http'
 
 export class {{ class }} extends Controller {
   index(request: Request): Response {
@@ -1360,11 +1360,11 @@ export class {{ class }} extends Controller {
 }
 \`
 
-const RESOURCE_STUB = \`import { Response } from '@mason/http'
+const RESOURCE_STUB = \`import { Response } from '@plinthjs/http'
 
 import { Controller } from './Controller.js'
 
-import type { Request } from '@mason/http'
+import type { Request } from '@plinthjs/http'
 
 export class {{ class }} extends Controller {
   index(request: Request): Response {
@@ -1412,10 +1412,10 @@ export class MakeControllerCommand extends GeneratorCommand {
 }
 `
 
-const makeModelCommand = `import { GeneratorCommand } from '@mason/console'
-import { Str } from '@mason/support'
+const makeModelCommand = `import { GeneratorCommand } from '@plinthjs/console'
+import { Str } from '@plinthjs/support'
 
-const STUB = \`import type { Connection, QueryBuilder } from '@mason/database'
+const STUB = \`import type { Connection, QueryBuilder } from '@plinthjs/database'
 
 /** The shape of a row in the \\\`{{ table }}\\\` table. */
 export interface {{ class }} {
@@ -1463,12 +1463,12 @@ export class MakeModelCommand extends GeneratorCommand {
 }
 `
 
-const makeMigrationCommand = `import { GeneratorCommand } from '@mason/console'
-import { Str } from '@mason/support'
+const makeMigrationCommand = `import { GeneratorCommand } from '@plinthjs/console'
+import { Str } from '@plinthjs/support'
 
-const CREATE_STUB = \`import { Migration } from '@mason/database'
+const CREATE_STUB = \`import { Migration } from '@plinthjs/database'
 
-import type { Schema } from '@mason/database'
+import type { Schema } from '@plinthjs/database'
 
 export default class extends Migration {
   async up(schema: Schema): Promise<void> {
@@ -1484,9 +1484,9 @@ export default class extends Migration {
 }
 \`
 
-const BLANK_STUB = \`import { Migration } from '@mason/database'
+const BLANK_STUB = \`import { Migration } from '@plinthjs/database'
 
-import type { Schema } from '@mason/database'
+import type { Schema } from '@plinthjs/database'
 
 export default class extends Migration {
   async up(schema: Schema): Promise<void> {
@@ -1547,12 +1547,12 @@ function timestamp(): string {
 }
 `
 
-const makeSeederCommand = `import { GeneratorCommand } from '@mason/console'
-import { Str } from '@mason/support'
+const makeSeederCommand = `import { GeneratorCommand } from '@plinthjs/console'
+import { Str } from '@plinthjs/support'
 
-const STUB = \`import { Seeder } from '@mason/database'
+const STUB = \`import { Seeder } from '@plinthjs/database'
 
-import type { Connection } from '@mason/database'
+import type { Connection } from '@plinthjs/database'
 
 export class {{ class }} extends Seeder {
   async run(connection: Connection): Promise<void> {
@@ -1584,10 +1584,10 @@ export class MakeSeederCommand extends GeneratorCommand {
 }
 `
 
-const makeMiddlewareCommand = `import { GeneratorCommand } from '@mason/console'
-import { Str } from '@mason/support'
+const makeMiddlewareCommand = `import { GeneratorCommand } from '@plinthjs/console'
+import { Str } from '@plinthjs/support'
 
-const STUB = \`import type { Middleware } from '@mason/http'
+const STUB = \`import type { Middleware } from '@plinthjs/http'
 
 /** The {{ class }} middleware. */
 export function {{ camel }}(): Middleware {
@@ -1642,7 +1642,7 @@ import { MigrateRollbackCommand } from '../app/Console/Commands/MigrateRollbackC
 import { MigrateStatusCommand } from '../app/Console/Commands/MigrateStatusCommand.js'
 import { RouteListCommand } from '../app/Console/Commands/RouteListCommand.js'
 
-import type { Kernel } from '@mason/console'
+import type { Kernel } from '@plinthjs/console'
 
 /** Register the application's console commands on the given kernel. */
 export function registerConsole(kernel: Kernel): void {
@@ -1665,7 +1665,7 @@ export function registerConsole(kernel: Kernel): void {
 
 const artisanBin = `#!/usr/bin/env node
 /**
- * The Mason console entry point — the Laravel \`artisan\` equivalent. A tiny plain-JavaScript launcher
+ * The Plinth console entry point — the Laravel \`artisan\` equivalent. A tiny plain-JavaScript launcher
  * that registers tsx (so the TypeScript console + application transpile on the fly), then runs the
  * real entry at src/console.ts. Keeping this file free of TypeScript syntax lets Node execute it
  * directly. Run a command with:
@@ -1691,7 +1691,7 @@ const consoleEntry = `/**
  * the command kernel (from routes/console.ts), and dispatches the argv command. Invoked by the root
  * \`artisan\` launcher, which registers tsx first so this TypeScript file transpiles.
  */
-import { createKernel, Output } from '@mason/console'
+import { createKernel, Output } from '@plinthjs/console'
 
 import { closeDatabase } from './app/Providers/AppServiceProvider.js'
 import { setApplication } from './app/Support/container.js'
@@ -1750,8 +1750,8 @@ const publicIndexWeb = `/**
  * The HTTP entry point — the public/index.php equivalent. Bootstraps the application, builds the
  * router from the web routes, and serves it over node:http.
  */
-import { env } from '@mason/core'
-import { gracefulShutdown, HttpKernel, Router, securityHeaders, serve } from '@mason/http'
+import { env } from '@plinthjs/core'
+import { gracefulShutdown, HttpKernel, Router, securityHeaders, serve } from '@plinthjs/http'
 
 import { createApplication, ensureAppKey } from '../src/bootstrap/app.js'
 import { closeDatabase } from '../src/app/Providers/AppServiceProvider.js'
@@ -1787,8 +1787,8 @@ const publicIndexApi = `/**
  * The HTTP entry point — the public/index.php equivalent. Bootstraps the application, builds the
  * router from the API routes, and serves JSON over node:http.
  */
-import { env } from '@mason/core'
-import { cors, gracefulShutdown, HttpKernel, Router, serve } from '@mason/http'
+import { env } from '@plinthjs/core'
+import { cors, gracefulShutdown, HttpKernel, Router, serve } from '@plinthjs/http'
 
 import { createApplication, ensureAppKey } from '../src/bootstrap/app.js'
 import { closeDatabase } from '../src/app/Providers/AppServiceProvider.js'
@@ -1825,14 +1825,14 @@ bootstrap().catch((error: unknown) => {
 })
 `
 
-// ── MASON frontend (server-rendered .mason views) ───────────────────────────────
+// ── PLINTH frontend (server-rendered .plinth views) ───────────────────────────────
 
-const routesWebMason = `/**
+const routesWebPlinth = `/**
  * Web routes — the routes/web.ts equivalent (Laravel's routes/web.php). The landing page is public;
  * the dashboard requires authentication; the login/register pages are for guests only. Auth state is
  * shared with every request by the ShareCurrentUser global middleware (see public/index.ts).
  */
-import { Response } from '@mason/http'
+import { Response } from '@plinthjs/http'
 
 import { AuthenticatedSessionController } from '../app/Http/Controllers/Auth/AuthenticatedSessionController.js'
 import { RegisteredUserController } from '../app/Http/Controllers/Auth/RegisteredUserController.js'
@@ -1842,7 +1842,7 @@ import { authenticate } from '../app/Http/Middleware/Authenticate.js'
 import { guest } from '../app/Http/Middleware/RedirectIfAuthenticated.js'
 import { throttleAuth } from '../app/Support/http.js'
 
-import type { Router } from '@mason/http'
+import type { Router } from '@plinthjs/http'
 
 export function registerWebRoutes(router: Router): void {
   router.get('/', [HomeController, 'index']).name('home')
@@ -1868,15 +1868,15 @@ export function registerWebRoutes(router: Router): void {
 }
 `
 
-const homeControllerMason = `/**
+const homeControllerPlinth = `/**
  * Serves the welcome page — the app/Http/Controllers/HomeController equivalent. Renders the
- * resources/views/welcome.mason template (which extends layouts/app) through the shared view helper,
+ * resources/views/welcome.plinth template (which extends layouts/app) through the shared view helper,
  * so the navigation reflects whether the visitor is signed in.
  */
 import { Controller } from './Controller.js'
 import { view } from '../../Support/view.js'
 
-import type { Request, Response } from '@mason/http'
+import type { Request, Response } from '@plinthjs/http'
 
 export class HomeController extends Controller {
   /** GET / — render the marketing landing page. */
@@ -1886,11 +1886,11 @@ export class HomeController extends Controller {
 }
 `
 
-const welcomeMason = `@extends('layouts.app')
+const welcomePlinth = `@extends('layouts.app')
 
 @section('content')
   <section class="hero">
-    <span class="eyebrow">Built on Mason — Laravel, for TypeScript</span>
+    <span class="eyebrow">Built on Plinth — Laravel, for TypeScript</span>
     <h1>Ship your idea on <span class="grad">{{ appName }}</span>.</h1>
     <p class="lead">
       A dependency-free TypeScript framework with batteries included: routing, an expressive query
@@ -1926,9 +1926,9 @@ const welcomeMason = `@extends('layouts.app')
 @endsection
 `
 
-// ── MASON auth views (layout + login + register + dashboard) ────────────────────
+// ── PLINTH auth views (layout + login + register + dashboard) ────────────────────
 
-const layoutMason = `<!doctype html>
+const layoutPlinth = `<!doctype html>
 <html lang="en">
   <head>
     <meta charset="utf-8" />
@@ -2067,12 +2067,12 @@ const layoutMason = `<!doctype html>
       @endif
       @yield('content')
     </main>
-    <footer class="footer">Built with Mason — the dependency-free TypeScript framework.</footer>
+    <footer class="footer">Built with Plinth — the dependency-free TypeScript framework.</footer>
   </body>
 </html>
 `
 
-const loginMason = `@extends('layouts.app')
+const loginPlinth = `@extends('layouts.app')
 
 @section('content')
   <div class="auth-wrap">
@@ -2107,7 +2107,7 @@ const loginMason = `@extends('layouts.app')
 @endsection
 `
 
-const registerMason = `@extends('layouts.app')
+const registerPlinth = `@extends('layouts.app')
 
 @section('content')
   <div class="auth-wrap">
@@ -2149,7 +2149,7 @@ const registerMason = `@extends('layouts.app')
 @endsection
 `
 
-const dashboardMason = `@extends('layouts.app')
+const dashboardPlinth = `@extends('layouts.app')
 
 @section('content')
   <div class="dashboard">
@@ -2173,30 +2173,30 @@ const dashboardMason = `@extends('layouts.app')
     </div>
     <p style="margin-top:2rem;color:var(--muted)">
       This protected page is rendered by <code>DashboardController</code> and guarded by the
-      <code>authenticate</code> middleware. Edit <code>resources/views/dashboard.mason</code> to build out your app.
+      <code>authenticate</code> middleware. Edit <code>resources/views/dashboard.plinth</code> to build out your app.
     </p>
   </div>
 @endsection
 `
 
-// ── MASON auth wiring (providers, user provider, middleware, controllers, helpers) ──
+// ── PLINTH auth wiring (providers, user provider, middleware, controllers, helpers) ──
 
 const authServiceProvider = `/**
  * Wires authentication services into the container — the app/Providers/AuthServiceProvider equivalent.
  * Binds the password hasher (scrypt), the session manager (file-backed sessions in
  * storage/framework/sessions), and the database-backed user provider used by the auth guards.
  */
-import { ServiceProvider } from '@mason/core'
-import { Hasher } from '@mason/encryption'
-import { DatabaseSessionStore, FileSessionStore, SessionManager } from '@mason/session'
+import { ServiceProvider } from '@plinthjs/core'
+import { Hasher } from '@plinthjs/encryption'
+import { DatabaseSessionStore, FileSessionStore, SessionManager } from '@plinthjs/session'
 
 import { resolve } from 'node:path'
 
 import { DatabaseUserProvider } from '../Auth/DatabaseUserProvider.js'
 import { DB } from './AppServiceProvider.js'
 
-import type { Connection } from '@mason/database'
-import type { SessionStore } from '@mason/session'
+import type { Connection } from '@plinthjs/database'
+import type { SessionStore } from '@plinthjs/session'
 
 /** Container token for the password {@link Hasher}. */
 export const HASHER = Symbol.for('app.hasher')
@@ -2233,17 +2233,17 @@ export class AuthServiceProvider extends ServiceProvider {
 `
 
 const databaseUserProvider = `/**
- * A database-backed {@link UserProvider} — the Laravel EloquentUserProvider equivalent for Mason's
+ * A database-backed {@link UserProvider} — the Laravel EloquentUserProvider equivalent for Plinth's
  * query builder. Resolves users from the \`users\` table and verifies passwords through the scrypt
  * {@link Hasher}, returning the framework's {@link GenericUser} so the auth guards can consume them.
  */
-import { GenericUser } from '@mason/auth'
+import { GenericUser } from '@plinthjs/auth'
 
 import { timingSafeEqual } from 'node:crypto'
 
-import type { Authenticatable, Credentials, UserProvider } from '@mason/auth'
-import type { Connection } from '@mason/database'
-import type { Hasher } from '@mason/encryption'
+import type { Authenticatable, Credentials, UserProvider } from '@plinthjs/auth'
+import type { Connection } from '@plinthjs/database'
+import type { Hasher } from '@plinthjs/encryption'
 
 export class DatabaseUserProvider implements UserProvider {
   constructor(
@@ -2303,14 +2303,14 @@ const supportAuth = `/**
  * request (login/logout/attempt); {@link currentUser} reads the user the ShareCurrentUser middleware
  * resolved once per request.
  */
-import { SessionGuard } from '@mason/auth'
-import { session } from '@mason/session'
+import { SessionGuard } from '@plinthjs/auth'
+import { session } from '@plinthjs/session'
 
 import { USER_PROVIDER } from '../Providers/AuthServiceProvider.js'
 import { app } from './container.js'
 
-import type { UserProvider } from '@mason/auth'
-import type { Request } from '@mason/http'
+import type { UserProvider } from '@plinthjs/auth'
+import type { Request } from '@plinthjs/http'
 
 /** The session guard for this request — the Laravel \`auth()\` helper (\`auth()->attempt()\`, etc.). */
 export function auth(request: Request): SessionGuard {
@@ -2318,7 +2318,7 @@ export function auth(request: Request): SessionGuard {
 }
 
 /** Request-attribute key holding the signed-in user (or absent for a guest). */
-export const AUTH_USER = 'mason.auth.user'
+export const AUTH_USER = 'plinth.auth.user'
 
 /** A plain, view-safe representation of the signed-in user (no password hash). */
 export interface AuthUser {
@@ -2342,8 +2342,8 @@ const supportContainer = `/**
  */
 import { DB } from '../Providers/AppServiceProvider.js'
 
-import type { Application } from '@mason/core'
-import type { Connection } from '@mason/database'
+import type { Application } from '@plinthjs/core'
+import type { Connection } from '@plinthjs/database'
 
 let instance: Application | null = null
 
@@ -2368,20 +2368,20 @@ export function db(): Connection {
 
 const supportView = `/**
  * The view helper — the Laravel \`view()\` helper equivalent. Builds a {@link ViewEngine} from every
- * \`.mason\` template under resources/views (dotted view names, e.g. \`auth/login.mason\` -> \`auth.login\`),
+ * \`.plinth\` template under resources/views (dotted view names, e.g. \`auth/login.plinth\` -> \`auth.login\`),
  * shares the app name, and injects the per-request data every page needs: the CSRF token, the signed-in
  * user, the flashed status message, validation errors, and an \`old()\` accessor for form repopulation.
  */
-import { getSession } from '@mason/session'
-import { Response } from '@mason/http'
-import { ViewEngine } from '@mason/view'
+import { getSession } from '@plinthjs/session'
+import { Response } from '@plinthjs/http'
+import { ViewEngine } from '@plinthjs/view'
 
 import { readdirSync, readFileSync } from 'node:fs'
 import { join, relative, sep } from 'node:path'
 
 import { currentUser } from './auth.js'
 
-import type { Request } from '@mason/http'
+import type { Request } from '@plinthjs/http'
 
 /** The app name baked in at scaffold time; shared with every view. */
 const APP_NAME = '{{name}}'
@@ -2393,28 +2393,28 @@ function viewsRoot(): string {
   return join(process.cwd(), 'resources', 'views')
 }
 
-/** Turn an absolute template path into its dotted view name (\`auth/login.mason\` -> \`auth.login\`). */
+/** Turn an absolute template path into its dotted view name (\`auth/login.plinth\` -> \`auth.login\`). */
 function viewName(file: string, root: string): string {
   return relative(root, file)
-    .replace(/\\.mason$/, '')
+    .replace(/\\.plinth$/, '')
     .split(sep)
     .join('.')
 }
 
-/** Every \`.mason\` file under \`dir\`, recursively. */
-function masonFilesIn(dir: string): string[] {
+/** Every \`.plinth\` file under \`dir\`, recursively. */
+function plinthFilesIn(dir: string): string[] {
   const found: string[] = []
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     const full = join(dir, entry.name)
-    if (entry.isDirectory()) found.push(...masonFilesIn(full))
-    else if (entry.name.endsWith('.mason')) found.push(full)
+    if (entry.isDirectory()) found.push(...plinthFilesIn(full))
+    else if (entry.name.endsWith('.plinth')) found.push(full)
   }
   return found
 }
 
 /**
  * Whether compiled views may be cached for the process lifetime. On in production; off everywhere
- * else so editing a \`.mason\` file reflects on the next request without restarting the server (the
+ * else so editing a \`.plinth\` file reflects on the next request without restarting the server (the
  * Laravel \`view.cache\` / dev recompile behaviour).
  */
 function cacheViews(): boolean {
@@ -2427,7 +2427,7 @@ function viewEngine(): ViewEngine {
   const root = viewsRoot()
   const built = new ViewEngine()
   built.share({ appName: APP_NAME })
-  for (const file of masonFilesIn(root)) {
+  for (const file of plinthFilesIn(root)) {
     built.register(viewName(file, root), readFileSync(file, 'utf8'))
   }
   engine = built
@@ -2464,10 +2464,10 @@ const supportHttp = `/**
  * \`.withErrors()\`/\`.withInput()\`/\`.with()\` on the result; the session middleware flashes them for
  * the next request, so a failed form just \`return redirect('/login').withErrors({ ... })\`.
  */
-import { Response, throttle } from '@mason/http'
-import { RateLimiter } from '@mason/rate-limiter'
+import { Response, throttle } from '@plinthjs/http'
+import { RateLimiter } from '@plinthjs/rate-limiter'
 
-import type { Middleware, Request } from '@mason/http'
+import type { Middleware, Request } from '@plinthjs/http'
 
 /** One process-wide limiter shared by every throttle in the app (the \`RateLimiter\` facade analogue). */
 const limiter = new RateLimiter()
@@ -2506,11 +2506,11 @@ const middlewareAuthenticate = `/**
  * redirected to the login page instead of receiving a 401. The current user is resolved upstream by
  * the ShareCurrentUser global middleware.
  */
-import { Response } from '@mason/http'
+import { Response } from '@plinthjs/http'
 
 import { currentUser } from '../../Support/auth.js'
 
-import type { Middleware } from '@mason/http'
+import type { Middleware } from '@plinthjs/http'
 
 /** Require an authenticated user, redirecting guests to \`/login\`. */
 export function authenticate(): Middleware {
@@ -2525,11 +2525,11 @@ const middlewareGuest = `/**
  * The \`guest\` route middleware — the Laravel \`RedirectIfAuthenticated\` middleware. Already
  * authenticated users are bounced from the login/register pages to their dashboard.
  */
-import { Response } from '@mason/http'
+import { Response } from '@plinthjs/http'
 
 import { currentUser } from '../../Support/auth.js'
 
-import type { Middleware } from '@mason/http'
+import type { Middleware } from '@plinthjs/http'
 
 /** Allow only guests, redirecting authenticated users to \`/dashboard\`. */
 export function guest(): Middleware {
@@ -2545,15 +2545,15 @@ const middlewareShareCurrentUser = `/**
  * session id and attaches a view-safe copy to the request (read via \`currentUser()\`). Runs after the
  * session middleware so every downstream layer (routes, controllers, views) sees the auth state.
  */
-import { getSession } from '@mason/session'
+import { getSession } from '@plinthjs/session'
 
 import { DB } from '../../Providers/AppServiceProvider.js'
 import { AUTH_USER } from '../../Support/auth.js'
 
 import type { AuthUser } from '../../Support/auth.js'
-import type { Application } from '@mason/core'
-import type { Connection } from '@mason/database'
-import type { Middleware } from '@mason/http'
+import type { Application } from '@plinthjs/core'
+import type { Connection } from '@plinthjs/database'
+import type { Middleware } from '@plinthjs/http'
 
 /** Build the middleware, closing over the booted application to resolve the database connection. */
 export function shareCurrentUser(application: Application): Middleware {
@@ -2586,7 +2586,7 @@ const dashboardController = `/**
 import { Controller } from './Controller.js'
 import { view } from '../../Support/view.js'
 
-import type { Request, Response } from '@mason/http'
+import type { Request, Response } from '@plinthjs/http'
 
 export class DashboardController extends Controller {
   /** GET /dashboard — render the authenticated dashboard. */
@@ -2600,8 +2600,8 @@ const registeredUserController = `/**
  * Registration — the Laravel Breeze \`RegisteredUserController\` equivalent. Shows the form and creates
  * the user (hashing the password with scrypt), then signs them in and sends them to the dashboard.
  */
-import { session } from '@mason/session'
-import { validate } from '@mason/validation'
+import { session } from '@plinthjs/session'
+import { validate } from '@plinthjs/validation'
 
 import { Controller } from '../Controller.js'
 import { HASHER } from '../../../Providers/AuthServiceProvider.js'
@@ -2610,8 +2610,8 @@ import { app, db } from '../../../Support/container.js'
 import { redirect } from '../../../Support/http.js'
 import { view } from '../../../Support/view.js'
 
-import type { Hasher } from '@mason/encryption'
-import type { Request, Response } from '@mason/http'
+import type { Hasher } from '@plinthjs/encryption'
+import type { Request, Response } from '@plinthjs/http'
 
 export class RegisteredUserController extends Controller {
   /** GET /register — show the registration form. */
@@ -2661,11 +2661,11 @@ export class RegisteredUserController extends Controller {
 
 const authenticatedSessionController = `/**
  * Login + logout — the Laravel Breeze \`AuthenticatedSessionController\` equivalent. Uses the
- * @mason/auth SessionGuard to attempt credentials, regenerates the session on login (thwarting
+ * @plinthjs/auth SessionGuard to attempt credentials, regenerates the session on login (thwarting
  * fixation), and invalidates it on logout.
  */
-import { session } from '@mason/session'
-import { validate } from '@mason/validation'
+import { session } from '@plinthjs/session'
+import { validate } from '@plinthjs/validation'
 
 import { Controller } from '../Controller.js'
 import { DEMO_EMAIL, DEMO_PASSWORD } from '../../../../database/seeders/DatabaseSeeder.js'
@@ -2673,7 +2673,7 @@ import { auth } from '../../../Support/auth.js'
 import { redirect } from '../../../Support/http.js'
 import { view } from '../../../Support/view.js'
 
-import type { Request, Response } from '@mason/http'
+import type { Request, Response } from '@plinthjs/http'
 
 export class AuthenticatedSessionController extends Controller {
   /** GET /login — show the login form, pre-filled with the seeded demo account. */
@@ -2705,14 +2705,14 @@ export class AuthenticatedSessionController extends Controller {
 }
 `
 
-const publicIndexMason = `/**
+const publicIndexPlinth = `/**
  * The HTTP entry point — the public/index.php equivalent. Bootstraps the application, registers the
  * global middleware (session, CSRF, and current-user sharing), builds the router from the web routes,
  * and serves it over node:http.
  */
-import { env } from '@mason/core'
-import { gracefulShutdown, HttpKernel, Router, securityHeaders, serve } from '@mason/http'
-import { startSession, verifyCsrfToken } from '@mason/session'
+import { env } from '@plinthjs/core'
+import { gracefulShutdown, HttpKernel, Router, securityHeaders, serve } from '@plinthjs/http'
+import { startSession, verifyCsrfToken } from '@plinthjs/session'
 
 import { createApplication, ensureAppKey } from '../src/bootstrap/app.js'
 import { shareCurrentUser } from '../src/app/Http/Middleware/ShareCurrentUser.js'
@@ -2721,7 +2721,7 @@ import { SESSION_MANAGER } from '../src/app/Providers/AuthServiceProvider.js'
 import { setApplication } from '../src/app/Support/container.js'
 import { registerWebRoutes } from '../src/routes/web.js'
 
-import type { SessionManager } from '@mason/session'
+import type { SessionManager } from '@plinthjs/session'
 
 async function bootstrap(): Promise<void> {
   const app = await createApplication()
@@ -2742,7 +2742,7 @@ async function bootstrap(): Promise<void> {
     middleware: [
       securityHeaders({ hsts: production }),
       startSession(manager, {
-        cookie: config.string('session.cookie', 'mason_session'),
+        cookie: config.string('session.cookie', 'plinth_session'),
         lifetime: config.integer('session.lifetime', 120) * 60,
         secure: config.boolean('session.secure', false),
         sameSite: 'Lax',
@@ -2766,21 +2766,21 @@ bootstrap().catch((error: unknown) => {
 })
 `
 
-// ── SPA frontends (Vue / React via @mason/vite) ─────────────────────────────────
+// ── SPA frontends (Vue / React via @plinthjs/vite) ─────────────────────────────────
 
 const routesWebSpa = `/**
  * Web routes — the routes/web.ts equivalent. Serves the SPA at "/", the JSON endpoint the frontend
  * fetches at "/api/message", and a fallback that serves Vite's built assets from public/build (the
  * Vite dev server serves them during development).
  */
-import { NotFoundHttpException, Response } from '@mason/http'
+import { NotFoundHttpException, Response } from '@plinthjs/http'
 
 import { existsSync, statSync } from 'node:fs'
 import { join, normalize, sep } from 'node:path'
 
 import { HomeController } from '../app/Http/Controllers/HomeController.js'
 
-import type { Request, Router } from '@mason/http'
+import type { Request, Router } from '@plinthjs/http'
 
 const BUILD_DIR = join(process.cwd(), 'public', 'build')
 
@@ -2791,8 +2791,8 @@ export function registerWebRoutes(router: Router): void {
   // Health check — the Laravel 11+ health: '/up' equivalent.
   router.get('/up', (): Response => Response.html('OK')).name('up')
 
-  // Mason's kernel only routes — it does not serve static files — so in production the hashed JS/CSS
-  // that @mason/vite references need a handler. In development the Vite dev server serves them.
+  // Plinth's kernel only routes — it does not serve static files — so in production the hashed JS/CSS
+  // that @plinthjs/vite references need a handler. In development the Vite dev server serves them.
   router.fallback((request: Request) => serveBuildAsset(request))
 }
 
@@ -2814,17 +2814,17 @@ function serveBuildAsset(request: Request): Response {
 `
 
 const homeControllerReact = `/**
- * Serves the React single-page app — renders the HTML shell with the @mason/vite tags and an empty
+ * Serves the React single-page app — renders the HTML shell with the @plinthjs/vite tags and an empty
  * #app mount point; React boots client-side and fetches GET /api/message.
  */
-import { Response } from '@mason/http'
-import { Vite } from '@mason/vite'
+import { Response } from '@plinthjs/http'
+import { Vite } from '@plinthjs/vite'
 
 import { join } from 'node:path'
 
 import { Controller } from './Controller.js'
 
-import type { Request } from '@mason/http'
+import type { Request } from '@plinthjs/http'
 
 let vite: Vite | undefined
 
@@ -2848,7 +2848,7 @@ export class HomeController extends Controller {
 
   /** GET /api/message — the JSON the frontend fetches on mount. */
   message(_request: Request): Response {
-    return Response.json({ message: 'Hello from Mason 👋' })
+    return Response.json({ message: 'Hello from Plinth 👋' })
   }
 }
 
@@ -2869,17 +2869,17 @@ function shell(head: string): string {
 `
 
 const homeControllerVue = `/**
- * Serves the Vue single-page app — renders the HTML shell with the @mason/vite tags and an empty
+ * Serves the Vue single-page app — renders the HTML shell with the @plinthjs/vite tags and an empty
  * #app mount point; Vue boots client-side and fetches GET /api/message.
  */
-import { Response } from '@mason/http'
-import { Vite } from '@mason/vite'
+import { Response } from '@plinthjs/http'
+import { Vite } from '@plinthjs/vite'
 
 import { join } from 'node:path'
 
 import { Controller } from './Controller.js'
 
-import type { Request } from '@mason/http'
+import type { Request } from '@plinthjs/http'
 
 let vite: Vite | undefined
 
@@ -2902,7 +2902,7 @@ export class HomeController extends Controller {
 
   /** GET /api/message — the JSON the frontend fetches on mount. */
   message(_request: Request): Response {
-    return Response.json({ message: 'Hello from Mason 👋' })
+    return Response.json({ message: 'Hello from Plinth 👋' })
   }
 }
 
@@ -2932,21 +2932,21 @@ body {
 }
 `
 
-const reactViteConfig = `import mason from '@mason/vite-plugin'
+const reactViteConfig = `import plinth from '@plinthjs/vite-plugin'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 
 export default defineConfig({
-  plugins: [mason({ input: ['resources/js/app.tsx'], refresh: true }), react()],
+  plugins: [plinth({ input: ['resources/js/app.tsx'], refresh: true }), react()],
 })
 `
 
-const vueViteConfig = `import mason from '@mason/vite-plugin'
+const vueViteConfig = `import plinth from '@plinthjs/vite-plugin'
 import vue from '@vitejs/plugin-vue'
 import { defineConfig } from 'vite'
 
 export default defineConfig({
-  plugins: [mason({ input: ['resources/js/app.ts'], refresh: true }), vue()],
+  plugins: [plinth({ input: ['resources/js/app.ts'], refresh: true }), vue()],
 })
 `
 
@@ -2973,7 +2973,7 @@ function App() {
     <main className="card">
       <h1>{{name}}</h1>
       <p>
-        A Mason + React app. Edit <code>resources/js/app.tsx</code> and save.
+        A Plinth + React app. Edit <code>resources/js/app.tsx</code> and save.
       </p>
       <p>{message}</p>
     </main>
@@ -3018,7 +3018,7 @@ onMounted(async () => {
 <template>
   <main class="card">
     <h1>{{name}}</h1>
-    <p>A Mason + Vue app. Edit <code>resources/js/App.vue</code> and save.</p>
+    <p>A Plinth + Vue app. Edit <code>resources/js/App.vue</code> and save.</p>
     <p>{{ message }}</p>
   </main>
 </template>
@@ -3069,11 +3069,11 @@ const vueResourcesTsconfig = `{
 const routesApi = `/**
  * API routes — the routes/api.ts equivalent. Registered under the /api prefix; everything returns JSON.
  */
-import { Response } from '@mason/http'
+import { Response } from '@plinthjs/http'
 
 import { HealthController } from '../app/Http/Controllers/HealthController.js'
 
-import type { Router } from '@mason/http'
+import type { Router } from '@plinthjs/http'
 
 export function registerApiRoutes(router: Router): void {
   // Health check — the Laravel 11+ health: '/up' equivalent (JSON for the API stack).
@@ -3088,14 +3088,14 @@ export function registerApiRoutes(router: Router): void {
 
 const healthController = `/**
  * Health + greeting endpoints — the app/Http/Controllers/HealthController equivalent. Returns JSON
- * via Response.json and demonstrates request validation with @mason/validation.
+ * via Response.json and demonstrates request validation with @plinthjs/validation.
  */
-import { Response } from '@mason/http'
-import { validate } from '@mason/validation'
+import { Response } from '@plinthjs/http'
+import { validate } from '@plinthjs/validation'
 
 import { Controller } from './Controller.js'
 
-import type { Request } from '@mason/http'
+import type { Request } from '@plinthjs/http'
 
 export class HealthController extends Controller {
   /** GET /api/health — a simple liveness probe. */
@@ -3116,7 +3116,7 @@ export class HealthController extends Controller {
 
 // ── package.json + README per stack ─────────────────────────────────────────────
 
-const masonPackageJson = `{
+const plinthPackageJson = `{
   "name": "{{name}}",
   "version": "0.1.0",
   "private": true,
@@ -3130,18 +3130,18 @@ const masonPackageJson = `{
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@mason/auth": "{{masonVersion}}",
-    "@mason/console": "{{masonVersion}}",
-    "@mason/core": "{{masonVersion}}",
-    "@mason/database": "{{masonVersion}}",
-    "@mason/support": "{{masonVersion}}",
-    "@mason/encryption": "{{masonVersion}}",
-    "@mason/http": "{{masonVersion}}",
-    "@mason/logging": "{{masonVersion}}",
-    "@mason/rate-limiter": "{{masonVersion}}",
-    "@mason/session": "{{masonVersion}}",
-    "@mason/validation": "{{masonVersion}}",
-    "@mason/view": "{{masonVersion}}",
+    "@plinthjs/auth": "{{plinthVersion}}",
+    "@plinthjs/console": "{{plinthVersion}}",
+    "@plinthjs/core": "{{plinthVersion}}",
+    "@plinthjs/database": "{{plinthVersion}}",
+    "@plinthjs/support": "{{plinthVersion}}",
+    "@plinthjs/encryption": "{{plinthVersion}}",
+    "@plinthjs/http": "{{plinthVersion}}",
+    "@plinthjs/logging": "{{plinthVersion}}",
+    "@plinthjs/rate-limiter": "{{plinthVersion}}",
+    "@plinthjs/session": "{{plinthVersion}}",
+    "@plinthjs/validation": "{{plinthVersion}}",
+    "@plinthjs/view": "{{plinthVersion}}",
     "mysql2": "^3.11.0"
   },
   "devDependencies": {
@@ -3168,14 +3168,14 @@ const apiPackageJson = `{
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@mason/console": "{{masonVersion}}",
-    "@mason/core": "{{masonVersion}}",
-    "@mason/database": "{{masonVersion}}",
-    "@mason/support": "{{masonVersion}}",
-    "@mason/http": "{{masonVersion}}",
-    "@mason/logging": "{{masonVersion}}",
-    "@mason/rate-limiter": "{{masonVersion}}",
-    "@mason/validation": "{{masonVersion}}",
+    "@plinthjs/console": "{{plinthVersion}}",
+    "@plinthjs/core": "{{plinthVersion}}",
+    "@plinthjs/database": "{{plinthVersion}}",
+    "@plinthjs/support": "{{plinthVersion}}",
+    "@plinthjs/http": "{{plinthVersion}}",
+    "@plinthjs/logging": "{{plinthVersion}}",
+    "@plinthjs/rate-limiter": "{{plinthVersion}}",
+    "@plinthjs/validation": "{{plinthVersion}}",
     "mysql2": "^3.11.0"
   },
   "devDependencies": {
@@ -3204,14 +3204,14 @@ const reactPackageJson = `{
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@mason/console": "{{masonVersion}}",
-    "@mason/core": "{{masonVersion}}",
-    "@mason/database": "{{masonVersion}}",
-    "@mason/support": "{{masonVersion}}",
-    "@mason/http": "{{masonVersion}}",
-    "@mason/logging": "{{masonVersion}}",
-    "@mason/rate-limiter": "{{masonVersion}}",
-    "@mason/vite": "{{masonVersion}}",
+    "@plinthjs/console": "{{plinthVersion}}",
+    "@plinthjs/core": "{{plinthVersion}}",
+    "@plinthjs/database": "{{plinthVersion}}",
+    "@plinthjs/support": "{{plinthVersion}}",
+    "@plinthjs/http": "{{plinthVersion}}",
+    "@plinthjs/logging": "{{plinthVersion}}",
+    "@plinthjs/rate-limiter": "{{plinthVersion}}",
+    "@plinthjs/vite": "{{plinthVersion}}",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "mysql2": "^3.11.0"
@@ -3221,7 +3221,7 @@ const reactPackageJson = `{
     "@types/react": "^18.3.12",
     "@types/react-dom": "^18.3.1",
     "@vitejs/plugin-react": "^4.3.4",
-    "@mason/vite-plugin": "{{masonVersion}}",
+    "@plinthjs/vite-plugin": "{{plinthVersion}}",
     "tsup": "^8.3.5",
     "tsx": "^4.19.2",
     "typescript": "^5.7.2",
@@ -3247,21 +3247,21 @@ const vuePackageJson = `{
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@mason/console": "{{masonVersion}}",
-    "@mason/core": "{{masonVersion}}",
-    "@mason/database": "{{masonVersion}}",
-    "@mason/support": "{{masonVersion}}",
-    "@mason/http": "{{masonVersion}}",
-    "@mason/logging": "{{masonVersion}}",
-    "@mason/rate-limiter": "{{masonVersion}}",
-    "@mason/vite": "{{masonVersion}}",
+    "@plinthjs/console": "{{plinthVersion}}",
+    "@plinthjs/core": "{{plinthVersion}}",
+    "@plinthjs/database": "{{plinthVersion}}",
+    "@plinthjs/support": "{{plinthVersion}}",
+    "@plinthjs/http": "{{plinthVersion}}",
+    "@plinthjs/logging": "{{plinthVersion}}",
+    "@plinthjs/rate-limiter": "{{plinthVersion}}",
+    "@plinthjs/vite": "{{plinthVersion}}",
     "vue": "^3.5.13",
     "mysql2": "^3.11.0"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
     "@vitejs/plugin-vue": "^5.2.1",
-    "@mason/vite-plugin": "{{masonVersion}}",
+    "@plinthjs/vite-plugin": "{{plinthVersion}}",
     "tsup": "^8.3.5",
     "tsx": "^4.19.2",
     "typescript": "^5.7.2",
@@ -3291,10 +3291,10 @@ const structureBlurb = `## Structure (Laravel layout, under \`src/\`)
 \`\`\`
 `
 
-const masonReadme = `# {{name}}
+const plinthReadme = `# {{name}}
 
-A [Mason](https://github.com/) web application (server-rendered \`.mason\` views), scaffolded with
-\`create-mason-app\`. Its directory layout mirrors a fresh Laravel app, rooted under \`src/\`.
+A [Plinth](https://github.com/) web application (server-rendered \`.plinth\` views), scaffolded with
+\`create-plinthjs-app\`. Its directory layout mirrors a fresh Laravel app, rooted under \`src/\`.
 
 ## Getting started
 
@@ -3322,14 +3322,14 @@ ${structureBlurb}
 
 ## Note on dependencies
 
-The \`@mason/*\` packages are declared at \`{{masonVersion}}\` and must be published to the npm registry
-for \`npm install\` to resolve them. When working inside the Mason monorepo, scaffold with \`--link\` to
+The \`@plinthjs/*\` packages are declared at \`{{plinthVersion}}\` and must be published to the npm registry
+for \`npm install\` to resolve them. When working inside the Plinth monorepo, scaffold with \`--link\` to
 use \`workspace:*\` ranges instead.
 `
 
 const apiReadme = `# {{name}}
 
-A [Mason](https://github.com/) JSON API, scaffolded with \`create-mason-app\`. Its directory layout
+A [Plinth](https://github.com/) JSON API, scaffolded with \`create-plinthjs-app\`. Its directory layout
 mirrors a fresh Laravel app, rooted under \`src/\`.
 
 ## Getting started
@@ -3358,29 +3358,29 @@ ${structureBlurb}
 
 ## Note on dependencies
 
-The \`@mason/*\` packages are declared at \`{{masonVersion}}\` and must be published to the npm registry
-for \`npm install\` to resolve them. When working inside the Mason monorepo, scaffold with \`--link\` to
+The \`@plinthjs/*\` packages are declared at \`{{plinthVersion}}\` and must be published to the npm registry
+for \`npm install\` to resolve them. When working inside the Plinth monorepo, scaffold with \`--link\` to
 use \`workspace:*\` ranges instead.
 `
 
 const reactReadme = `# {{name}}
 
-A [Mason](https://github.com/) web app with a **Vite + React** frontend, scaffolded with
-\`create-mason-app\`. Its directory layout mirrors a fresh Laravel app, rooted under \`src/\`.
+A [Plinth](https://github.com/) web app with a **Vite + React** frontend, scaffolded with
+\`create-plinthjs-app\`. Its directory layout mirrors a fresh Laravel app, rooted under \`src/\`.
 
 ## Getting started
 
-Run the Vite dev server and the Mason server side by side:
+Run the Vite dev server and the Plinth server side by side:
 
 \`\`\`bash
 cp .env.example .env
 npm install
 npx tsx artisan migrate    # create the SQLite schema
 npm run frontend:dev       # Vite — HMR for resources/js/* on :5173
-npm run dev                # Mason — serves the shell + /api/message on :3000
+npm run dev                # Plinth — serves the shell + /api/message on :3000
 \`\`\`
 
-Mason serves an HTML shell with an empty \`<div id="app">\` plus the \`@mason/vite\` tags; React boots
+Plinth serves an HTML shell with an empty \`<div id="app">\` plus the \`@plinthjs/vite\` tags; React boots
 client-side from \`resources/js/app.tsx\` and fetches \`GET /api/message\`. Build for production with
 \`npm run frontend:build\`.
 
@@ -3394,29 +3394,29 @@ ${structureBlurb}
 
 ## Note on dependencies
 
-The \`@mason/*\` packages are declared at \`{{masonVersion}}\` and must be published to the npm registry
-for \`npm install\` to resolve them. When working inside the Mason monorepo, scaffold with \`--link\` to
+The \`@plinthjs/*\` packages are declared at \`{{plinthVersion}}\` and must be published to the npm registry
+for \`npm install\` to resolve them. When working inside the Plinth monorepo, scaffold with \`--link\` to
 use \`workspace:*\` ranges instead.
 `
 
 const vueReadme = `# {{name}}
 
-A [Mason](https://github.com/) web app with a **Vite + Vue** frontend, scaffolded with
-\`create-mason-app\`. Its directory layout mirrors a fresh Laravel app, rooted under \`src/\`.
+A [Plinth](https://github.com/) web app with a **Vite + Vue** frontend, scaffolded with
+\`create-plinthjs-app\`. Its directory layout mirrors a fresh Laravel app, rooted under \`src/\`.
 
 ## Getting started
 
-Run the Vite dev server and the Mason server side by side:
+Run the Vite dev server and the Plinth server side by side:
 
 \`\`\`bash
 cp .env.example .env
 npm install
 npx tsx artisan migrate    # create the SQLite schema
 npm run frontend:dev       # Vite — HMR for resources/js/* on :5173
-npm run dev                # Mason — serves the shell + /api/message on :3000
+npm run dev                # Plinth — serves the shell + /api/message on :3000
 \`\`\`
 
-Mason serves an HTML shell with an empty \`<div id="app">\` plus the \`@mason/vite\` tags; Vue boots
+Plinth serves an HTML shell with an empty \`<div id="app">\` plus the \`@plinthjs/vite\` tags; Vue boots
 client-side from \`resources/js/app.ts\` (mounting \`resources/js/App.vue\`) and fetches
 \`GET /api/message\`. Build for production with \`npm run frontend:build\`.
 
@@ -3430,8 +3430,8 @@ ${structureBlurb}
 
 ## Note on dependencies
 
-The \`@mason/*\` packages are declared at \`{{masonVersion}}\` and must be published to the npm registry
-for \`npm install\` to resolve them. When working inside the Mason monorepo, scaffold with \`--link\` to
+The \`@plinthjs/*\` packages are declared at \`{{plinthVersion}}\` and must be published to the npm registry
+for \`npm install\` to resolve them. When working inside the Plinth monorepo, scaffold with \`--link\` to
 use \`workspace:*\` ranges instead.
 `
 
@@ -3508,19 +3508,19 @@ const sharedCore: readonly TemplateFile[] = [
 ]
 
 /**
- * The `mason` web stack: server-rendered `.mason` templates via the {@link ViewEngine}, plus a
+ * The `plinth` web stack: server-rendered `.plinth` templates via the {@link ViewEngine}, plus a
  * beautiful landing page, full session authentication (register / login / logout), and a protected
  * dashboard — the Laravel Breeze starter, baked in.
  */
-const masonFiles: readonly TemplateFile[] = [
+const plinthFiles: readonly TemplateFile[] = [
   ...sharedCore,
-  { path: 'package.json', contents: masonPackageJson },
+  { path: 'package.json', contents: plinthPackageJson },
   { path: '.gitignore', contents: gitignoreServer },
-  { path: 'README.md', contents: masonReadme },
-  { path: 'src/bootstrap/providers.ts', contents: bootstrapProvidersMason },
-  { path: 'src/database/seeders/DatabaseSeeder.ts', contents: databaseSeederMason },
-  { path: 'public/index.ts', contents: publicIndexMason },
-  { path: 'src/routes/web.ts', contents: routesWebMason },
+  { path: 'README.md', contents: plinthReadme },
+  { path: 'src/bootstrap/providers.ts', contents: bootstrapProvidersPlinth },
+  { path: 'src/database/seeders/DatabaseSeeder.ts', contents: databaseSeederPlinth },
+  { path: 'public/index.ts', contents: publicIndexPlinth },
+  { path: 'src/routes/web.ts', contents: routesWebPlinth },
   // Providers + auth wiring.
   { path: 'src/app/Providers/AuthServiceProvider.ts', contents: authServiceProvider },
   { path: 'src/app/Auth/DatabaseUserProvider.ts', contents: databaseUserProvider },
@@ -3533,7 +3533,7 @@ const masonFiles: readonly TemplateFile[] = [
   { path: 'src/app/Http/Middleware/RedirectIfAuthenticated.ts', contents: middlewareGuest },
   { path: 'src/app/Http/Middleware/ShareCurrentUser.ts', contents: middlewareShareCurrentUser },
   // Controllers.
-  { path: 'src/app/Http/Controllers/HomeController.ts', contents: homeControllerMason },
+  { path: 'src/app/Http/Controllers/HomeController.ts', contents: homeControllerPlinth },
   { path: 'src/app/Http/Controllers/DashboardController.ts', contents: dashboardController },
   {
     path: 'src/app/Http/Controllers/Auth/RegisteredUserController.ts',
@@ -3544,14 +3544,14 @@ const masonFiles: readonly TemplateFile[] = [
     contents: authenticatedSessionController,
   },
   // Views (layout + landing + auth + dashboard).
-  { path: 'resources/views/layouts/app.mason', contents: layoutMason },
-  { path: 'resources/views/welcome.mason', contents: welcomeMason },
-  { path: 'resources/views/auth/login.mason', contents: loginMason },
-  { path: 'resources/views/auth/register.mason', contents: registerMason },
-  { path: 'resources/views/dashboard.mason', contents: dashboardMason },
+  { path: 'resources/views/layouts/app.plinth', contents: layoutPlinth },
+  { path: 'resources/views/welcome.plinth', contents: welcomePlinth },
+  { path: 'resources/views/auth/login.plinth', contents: loginPlinth },
+  { path: 'resources/views/auth/register.plinth', contents: registerPlinth },
+  { path: 'resources/views/dashboard.plinth', contents: dashboardPlinth },
 ]
 
-/** The React web stack: a Vite-bundled React SPA served through the `@mason/vite` glue. */
+/** The React web stack: a Vite-bundled React SPA served through the `@plinthjs/vite` glue. */
 const reactFiles: readonly TemplateFile[] = [
   ...sharedCore,
   { path: 'package.json', contents: reactPackageJson },
@@ -3569,7 +3569,7 @@ const reactFiles: readonly TemplateFile[] = [
   { path: 'resources/tsconfig.json', contents: reactResourcesTsconfig },
 ]
 
-/** The Vue web stack: a Vite-bundled Vue SPA served through the `@mason/vite` glue. */
+/** The Vue web stack: a Vite-bundled Vue SPA served through the `@plinthjs/vite` glue. */
 const vueFiles: readonly TemplateFile[] = [
   ...sharedCore,
   { path: 'package.json', contents: vuePackageJson },
@@ -3605,12 +3605,12 @@ const apiFiles: readonly TemplateFile[] = [
 
 /**
  * Resolve the ordered file list for a `stack` + web `frontend`. The `api` stack ignores `frontend`;
- * the `web` stack maps `mason` → server-rendered views, and `vue`/`react` → a Vite-bundled SPA.
+ * the `web` stack maps `plinth` → server-rendered views, and `vue`/`react` → a Vite-bundled SPA.
  * {@link scaffold} writes these (with placeholders replaced) under the target directory.
  */
 export function templatesFor(stack: Stack, frontend: Frontend): readonly TemplateFile[] {
   if (stack === 'api') return apiFiles
   if (frontend === 'vue') return vueFiles
   if (frontend === 'react') return reactFiles
-  return masonFiles
+  return plinthFiles
 }

@@ -1,7 +1,7 @@
 /**
  * Log events — the `Illuminate\Log\Events\MessageLogged` equivalent and the dispatcher seam a
  * {@link import('./logger').Logger} fires it through. The seam is a single-method interface so any
- * event bus (Mason's `@mason/events` dispatcher, a test spy, …) can subscribe without this
+ * event bus (Plinth's `@plinthjs/events` dispatcher, a test spy, …) can subscribe without this
  * package depending on one; when no dispatcher is configured nothing is constructed or called.
  */
 

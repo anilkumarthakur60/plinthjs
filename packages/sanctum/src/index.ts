@@ -1,7 +1,7 @@
 /**
- * @mason/sanctum — API token authentication, the Laravel Sanctum equivalent.
+ * @plinthjs/sanctum — API token authentication, the Laravel Sanctum equivalent.
  *
- * Stateless bearer-token auth with zero dependencies beyond `node:crypto` and `@mason/support`.
+ * Stateless bearer-token auth with zero dependencies beyond `node:crypto` and `@plinthjs/support`.
  * Issue a token with {@link createToken} (the plaintext is returned ONCE; only its SHA-256 hash is
  * stored), persist it through a {@link TokenStore} ({@link ArrayTokenStore} ships in-memory), and
  * authenticate incoming bearer tokens with {@link TokenGuard}, which verifies the secret in
@@ -11,7 +11,7 @@
  * secret being only the part AFTER the `|`, exactly as Sanctum hashes it.
  */
 
-/** The Mason version this build of `sanctum` ships with. */
+/** The Plinth version this build of `sanctum` ships with. */
 export const VERSION = '0.1.0'
 
 export {

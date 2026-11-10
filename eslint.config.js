@@ -7,7 +7,7 @@ import unicorn from 'eslint-plugin-unicorn'
 import tseslint from 'typescript-eslint'
 
 /**
- * Mason ESLint configuration (flat config, ESLint 10).
+ * Plinth ESLint configuration (flat config, ESLint 10).
  *
  * Layered, strictest-first: JS recommended → typescript-eslint strict & stylistic
  * (type-aware) → import-x → unicorn → project rules → test relaxations → Prettier
@@ -24,6 +24,8 @@ export default tseslint.config(
       '**/coverage/**',
       // Dev-only throughput harness; its express/fastify contenders sit outside the type-aware project.
       'benchmarks/**',
+      // Plain-Node release tooling, outside every TS project.
+      'scripts/**',
       '**/*.tsbuildinfo',
       '.changeset/**',
       // Build/tool config files sit outside the per-package `src` TS projects, so

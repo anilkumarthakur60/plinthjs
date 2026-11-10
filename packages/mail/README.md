@@ -1,6 +1,6 @@
-# @mason/mail
+# @plinthjs/mail
 
-The Mason mail layer — the `Illuminate\Mail` equivalent. Mailables (fluent or subclassed),
+The Plinth mail layer — the `Illuminate\Mail` equivalent. Mailables (fluent or subclassed),
 a swappable transport contract, and the mailer that drives the send lifecycle.
 
 No transport here touches the network: `ArrayTransport` captures messages in memory for
@@ -10,7 +10,7 @@ injected counter, so the whole stack is deterministic in tests.
 ## Usage
 
 ```ts
-import { ArrayTransport, Mailable, Mailer } from '@mason/mail'
+import { ArrayTransport, Mailable, Mailer } from '@plinthjs/mail'
 
 const transport = new ArrayTransport()
 const mailer = new Mailer(transport)
@@ -55,7 +55,7 @@ await mailer.to('customer@app.com').send(new OrderShipped(42))
 ## Transports
 
 ```ts
-import { LogTransport } from '@mason/mail'
+import { LogTransport } from '@plinthjs/mail'
 
 // Render every message to a sink instead of delivering it.
 const lines: string[] = []

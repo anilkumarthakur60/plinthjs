@@ -6,8 +6,8 @@ import { ServiceProvider } from './provider'
 
 describe('Application', () => {
   it('exposes config and is resolvable from its own container', () => {
-    const app = new Application({ config: { app: { name: 'Mason' } } })
-    expect(app.config.get('app.name')).toBe('Mason')
+    const app = new Application({ config: { app: { name: 'Plinth' } } })
+    expect(app.config.get('app.name')).toBe('Plinth')
     expect(app.make(APP)).toBe(app)
     expect(app.make(Application)).toBe(app)
     expect(app.make(Config)).toBe(app.config)

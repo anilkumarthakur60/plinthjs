@@ -5,7 +5,7 @@
  * `usingFilesystem()` pattern {@link GeneratorCommand} already uses for its own seam) and the
  * migration set to run, loaded from disk by default but swappable for tests.
  */
-import { Command } from '@mason/console'
+import { Command } from '@plinthjs/console'
 
 import { loadMigrations, Migrator } from '../migrations'
 

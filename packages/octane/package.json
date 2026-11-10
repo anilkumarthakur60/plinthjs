@@ -1,9 +1,9 @@
 {
-  "name": "@mason/octane",
+  "name": "@plinthjs/octane",
   "version": "0.1.0",
-  "description": "Mason persistent high-throughput app server (the Laravel Octane equivalent).",
+  "description": "Plinth persistent high-throughput app server (the Laravel Octane equivalent).",
   "keywords": [
-    "mason",
+    "plinth",
     "laravel",
     "framework",
     "typescript",
@@ -50,9 +50,9 @@
     "clean": "rm -rf dist .turbo *.tsbuildinfo"
   },
   "dependencies": {
-    "@mason/support": "workspace:^",
-    "@mason/core": "workspace:^",
-    "@mason/http": "workspace:^"
+    "@plinthjs/support": "workspace:^",
+    "@plinthjs/core": "workspace:^",
+    "@plinthjs/http": "workspace:^"
   },
   "devDependencies": {
     "tsup": "^8.3.5",

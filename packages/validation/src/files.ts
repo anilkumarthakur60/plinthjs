@@ -6,7 +6,7 @@
  */
 
 /**
- * The structural shape of an uploaded file the rules accept — satisfied by `@mason/http`'s
+ * The structural shape of an uploaded file the rules accept — satisfied by `@plinthjs/http`'s
  * `UploadedFile`. Kept structural so the rules stay decoupled and trivially testable.
  */
 export interface FileLike {

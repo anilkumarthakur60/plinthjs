@@ -6,7 +6,7 @@ class Greet {
   constructor(public readonly who: string) {}
 }
 
-describe('@mason/bus barrel', () => {
+describe('@plinthjs/bus barrel', () => {
   it('exposes a VERSION string', () => {
     expect(typeof VERSION).toBe('string')
     expect(VERSION).toBe('0.1.0')

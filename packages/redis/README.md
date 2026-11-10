@@ -1,6 +1,6 @@
-# @mason/redis
+# @plinthjs/redis
 
-A dependency-free Redis client for Mason that speaks RESP over `node:net`, the Laravel Redis
+A dependency-free Redis client for Plinth that speaks RESP over `node:net`, the Laravel Redis
 integration (`Illuminate\Redis`) equivalent. A `RedisManager` resolves named connections from
 config, and each `RedisConnection` offers typed, prefix-aware helpers for strings, keys, hashes,
 lists, sets, sorted sets, streams, scripting, transactions and pub/sub, plus a raw `command()`
@@ -9,13 +9,13 @@ escape hatch.
 ## Install
 
 ```sh
-npm install @mason/redis
+npm install @plinthjs/redis
 ```
 
 ## Usage
 
 ```ts
-import { RedisManager } from '@mason/redis'
+import { RedisManager } from '@plinthjs/redis'
 
 const redis = new RedisManager({
   default: 'default',

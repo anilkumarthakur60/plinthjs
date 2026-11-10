@@ -1,24 +1,24 @@
-# @mason/octane
+# @plinthjs/octane
 
-A persistent, high-throughput application server for Mason, the Laravel Octane equivalent. A
+A persistent, high-throughput application server for Plinth, the Laravel Octane equivalent. A
 conventional runtime boots the framework on every request; Octane boots the `Application` once and
 reuses the warm instance across many requests. After every request (success or failure) the worker
 flushes scoped container instances, so per-request state never leaks into the next request.
 
-Built only on Node built-ins (`node:http`, `node:cluster`) plus `@mason/core` and `@mason/http`.
+Built only on Node built-ins (`node:http`, `node:cluster`) plus `@plinthjs/core` and `@plinthjs/http`.
 
 ## Install
 
 ```sh
-npm install @mason/octane
+npm install @plinthjs/octane
 ```
 
 ## Usage
 
 ```ts
-import { Application } from '@mason/core'
-import { HttpKernel, Response, Router } from '@mason/http'
-import { OctaneServer, OctaneWorker } from '@mason/octane'
+import { Application } from '@plinthjs/core'
+import { HttpKernel, Response, Router } from '@plinthjs/http'
+import { OctaneServer, OctaneWorker } from '@plinthjs/octane'
 
 const app = new Application({ runningInConsole: false })
 const router = new Router()
@@ -79,7 +79,7 @@ for a booted worker, and `getServer()` / `getWorker()` to inspect the running in
 ## Concurrent tasks
 
 ```ts
-import { concurrently } from '@mason/octane'
+import { concurrently } from '@plinthjs/octane'
 
 const [users, orders] = await concurrently([() => loadUsers(), () => loadOrders()])
 ```

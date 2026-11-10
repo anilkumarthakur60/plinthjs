@@ -2,7 +2,7 @@
  * Recorders and entry builders — the Laravel Pulse `Recorders\*Recorder` equivalents, headless.
  *
  * In Laravel, a recorder subscribes to a framework event (a query run, a request handled, an
- * exception reported) and translates it into one or more Pulse entries. Mason is a library, so wiring
+ * exception reported) and translates it into one or more Pulse entries. Plinth is a library, so wiring
  * a recorder to a live framework signal is the **application's** job — here we provide the pure entry
  * builders a recorder is made of.
  *

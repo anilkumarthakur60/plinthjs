@@ -1,5 +1,5 @@
 /**
- * @mason/notifications — the Laravel `Illuminate\Notifications` equivalent.
+ * @plinthjs/notifications — the Laravel `Illuminate\Notifications` equivalent.
  *
  * A channel-agnostic notification system. Subclass {@link Notification}, declare its channels in
  * `via()`, and implement the matching payload builders (`toArray`/`toMail`/`toDatabase`). A
@@ -12,7 +12,7 @@
  * is bound to a concrete I/O implementation.
  */
 
-/** The Mason version this build of `notifications` ships with. */
+/** The Plinth version this build of `notifications` ships with. */
 export const VERSION = '0.1.0'
 
 export { type Broadcaster, BroadcastChannel, BroadcastMessage } from './broadcast'

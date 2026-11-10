@@ -1,16 +1,16 @@
 /**
- * @mason/vite-plugin — the Laravel `laravel-vite-plugin` equivalent for Mason apps.
+ * @plinthjs/vite-plugin — the Laravel `laravel-vite-plugin` equivalent for Plinth apps.
  *
- * This is the build-time half of Mason's Vite integration; {@link import('@mason/vite').Vite} is the
+ * This is the build-time half of Plinth's Vite integration; {@link import('@plinthjs/vite').Vite} is the
  * runtime half (the `@vite` directive / `Illuminate\Foundation\Vite`). Given the entrypoints, the
  * plugin:
  *
  * - **Build:** points Vite at `public/build` (`build.outDir`), turns on the manifest, sets the
- *   entrypoints as Rollup inputs, and writes `public/build/manifest.json` where `@mason/vite` reads
+ *   entrypoints as Rollup inputs, and writes `public/build/manifest.json` where `@plinthjs/vite` reads
  *   it (relocating Vite 5+'s `.vite/manifest.json`). `publicDir` is disabled so the app's `public/`
  *   isn't recursively copied into the build.
  * - **Dev:** writes the running dev-server URL to the `hot` file (default `public/hot`) so
- *   `@mason/vite` switches to dev mode and points tags at the dev server; the file is removed on
+ *   `@plinthjs/vite` switches to dev mode and points tags at the dev server; the file is removed on
  *   exit. Optional `refresh` triggers a full page reload when server-rendered views/routes change.
  *
  * Zero runtime dependencies — `vite` is a peer dependency and everything else is `node:` built-ins.
@@ -20,8 +20,8 @@ import path from 'node:path'
 
 import type { ConfigEnv, Plugin, ResolvedConfig, UserConfig, ViteDevServer } from 'vite'
 
-/** Configuration for the Mason Vite plugin — the `laravel-vite-plugin` options equivalent. */
-export interface MasonViteOptions {
+/** Configuration for the Plinth Vite plugin — the `laravel-vite-plugin` options equivalent. */
+export interface PlinthViteOptions {
   /** The entrypoint(s) Vite bundles, e.g. `'resources/js/app.tsx'` or a list. */
   input: string | string[]
   /** The web root served by the app (Laravel's `public/`). Default `'public'`. */
@@ -49,33 +49,33 @@ interface ResolvedOptions {
 /** Default paths watched for a full reload when `refresh: true`. */
 const DEFAULT_REFRESH_PATHS = [
   'resources/views/**',
-  'resources/**/*.mason',
+  'resources/**/*.plinth',
   'routes/**',
   'src/app/**/*.ts',
 ]
 
-/** The dev-server URL `@mason/vite` falls back to when the hot file is empty. */
+/** The dev-server URL `@plinthjs/vite` falls back to when the hot file is empty. */
 const DEFAULT_DEV_URL = 'http://localhost:5173'
 
 /**
- * The Mason Vite plugin. Pass the entrypoint(s) directly, or an options object. Returns the plugin
+ * The Plinth Vite plugin. Pass the entrypoint(s) directly, or an options object. Returns the plugin
  * (plus a refresh plugin when `refresh` is enabled), ready to drop into `vite.config.ts`:
  *
  * ```ts
- * import mason from '@mason/vite-plugin'
- * export default defineConfig({ plugins: [mason({ input: ['resources/js/app.tsx'], refresh: true })] })
+ * import plinth from '@plinthjs/vite-plugin'
+ * export default defineConfig({ plugins: [plinth({ input: ['resources/js/app.tsx'], refresh: true })] })
  * ```
  */
-export default function mason(config: string | string[] | MasonViteOptions): Plugin[] {
+export default function plinth(config: string | string[] | PlinthViteOptions): Plugin[] {
   const options = resolveOptions(config)
-  const plugins: Plugin[] = [masonPlugin(options)]
+  const plugins: Plugin[] = [plinthPlugin(options)]
   if (options.refresh.length > 0) plugins.push(fullReloadPlugin(options.refresh))
   return plugins
 }
 
 /** Normalise the loose constructor argument into {@link ResolvedOptions}. */
-function resolveOptions(config: string | string[] | MasonViteOptions): ResolvedOptions {
-  const raw: MasonViteOptions =
+function resolveOptions(config: string | string[] | PlinthViteOptions): ResolvedOptions {
+  const raw: PlinthViteOptions =
     typeof config === 'string' || Array.isArray(config) ? { input: config } : config
 
   const publicDirectory = trimSlashes(raw.publicDirectory ?? 'public')
@@ -91,19 +91,19 @@ function resolveOptions(config: string | string[] | MasonViteOptions): ResolvedO
 }
 
 /** Resolve the `refresh` option to a list of glob patterns (empty when disabled). */
-function resolveRefreshPaths(refresh: MasonViteOptions['refresh']): string[] {
+function resolveRefreshPaths(refresh: PlinthViteOptions['refresh']): string[] {
   if (refresh === undefined || refresh === false) return []
   if (refresh === true) return [...DEFAULT_REFRESH_PATHS]
   return typeof refresh === 'string' ? [refresh] : [...refresh]
 }
 
 /** The core plugin: Vite config, the dev hot file, and the build manifest relocation. */
-function masonPlugin(options: ResolvedOptions): Plugin {
+function plinthPlugin(options: ResolvedOptions): Plugin {
   const outDir = `${options.publicDirectory}/${options.buildDirectory}`
   let resolvedOutDir = outDir
 
   return {
-    name: 'mason',
+    name: 'plinth',
 
     config(_userConfig: UserConfig, env: ConfigEnv): UserConfig {
       return {
@@ -146,7 +146,7 @@ function masonPlugin(options: ResolvedOptions): Plugin {
 
     closeBundle(): void {
       // Vite 5+ writes the manifest to `<outDir>/.vite/manifest.json`; copy it to the location
-      // `@mason/vite` reads (`<outDir>/manifest.json`).
+      // `@plinthjs/vite` reads (`<outDir>/manifest.json`).
       const viteManifest = path.join(resolvedOutDir, '.vite', 'manifest.json')
       const target = path.join(resolvedOutDir, 'manifest.json')
       if (existsSync(viteManifest)) copyFileSync(viteManifest, target)
@@ -159,7 +159,7 @@ function fullReloadPlugin(patterns: string[]): Plugin {
   const matchers = patterns.map((pattern) => globToRegExp(pattern))
 
   return {
-    name: 'mason:refresh',
+    name: 'plinth:refresh',
     apply: 'serve',
 
     configureServer(server: ViteDevServer): void {

@@ -36,7 +36,7 @@ export interface PasswordUpdatable {
 
 /**
  * A structural event-dispatcher seam — the `Illuminate\Contracts\Events\Dispatcher` shape the auth
- * layer needs. Any object with a `dispatch(event)` method satisfies it (e.g. `@mason/events`),
+ * layer needs. Any object with a `dispatch(event)` method satisfies it (e.g. `@plinthjs/events`),
  * without this package importing an event implementation. When no dispatcher is provided the guards
  * and brokers dispatch nothing, at zero overhead.
  */

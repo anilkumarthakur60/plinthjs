@@ -1,12 +1,12 @@
 /**
- * @mason/support — the foundation package.
+ * @plinthjs/support — the foundation package.
  *
  * Collections, fluent string/array/number helpers, UUID/ULID generators, the Pipeline, the
- * trait-equivalent mixins, and the global helper functions that the rest of Mason (and user code)
+ * trait-equivalent mixins, and the global helper functions that the rest of Plinth (and user code)
  * builds on. This package depends on nothing; everything else depends on it.
  */
 
-/** The Mason version this build of `support` ships with. */
+/** The Plinth version this build of `support` ships with. */
 export const VERSION = '0.1.0'
 
 export { Arr } from './arr'

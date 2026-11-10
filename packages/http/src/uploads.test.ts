@@ -8,7 +8,7 @@ import { Request } from './request'
 import { UploadedFile } from './uploaded-file'
 
 /** The boundary token used by every hand-built multipart body below. */
-const BOUNDARY = '----MasonBoundaryXYZ'
+const BOUNDARY = '----PlinthBoundaryXYZ'
 
 /** A binary file body containing a NUL and a high byte that would not survive utf8 round-tripping. */
 const BINARY_BYTES = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x00, 0xff, 0x0d, 0x0a, 0x1a, 0x0a])
@@ -171,7 +171,7 @@ describe('UploadedFile — metadata & bytes round-trip', () => {
 
 describe('UploadedFile — store/storeAs/move to disk', () => {
   it('move() writes the exact bytes to a destination path', () => {
-    const dir = mkdtempSync(path.join(tmpdir(), 'mason-upload-'))
+    const dir = mkdtempSync(path.join(tmpdir(), 'plinth-upload-'))
     try {
       const file = sampleRequest().file('avatar') as UploadedFile
       const dest = path.join(dir, 'nested', 'out.png')
@@ -184,7 +184,7 @@ describe('UploadedFile — store/storeAs/move to disk', () => {
   })
 
   it('storeAs() writes under a given name and store() generates a name', () => {
-    const dir = mkdtempSync(path.join(tmpdir(), 'mason-upload-'))
+    const dir = mkdtempSync(path.join(tmpdir(), 'plinth-upload-'))
     try {
       const file = sampleRequest().file('document') as UploadedFile
       const named = file.storeAs(dir, 'renamed.txt')

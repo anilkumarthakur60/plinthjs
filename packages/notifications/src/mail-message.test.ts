@@ -94,10 +94,10 @@ describe('MailMessage', () => {
       const rendered = new MailMessage()
         .greeting('Hello!')
         .line('Body.')
-        .salutation('Regards, Mason')
+        .salutation('Regards, Plinth')
         .render()
-      expect(rendered.salutation).toBe('Regards, Mason')
-      expect(rendered.text).toBe('Hello!\n\nBody.\n\nRegards, Mason')
+      expect(rendered.salutation).toBe('Regards, Plinth')
+      expect(rendered.text).toBe('Hello!\n\nBody.\n\nRegards, Plinth')
     })
 
     it('defaults to the info level and honours level()/success()/error()', () => {
@@ -123,7 +123,7 @@ describe('MailMessage', () => {
         .greeting('Hello!')
         .line('Thanks for joining.')
         .action('Verify Email', 'https://x.test/verify')
-        .salutation('Regards, Mason')
+        .salutation('Regards, Plinth')
         .render().html
 
       expect(html).toContain('<h1')
@@ -132,10 +132,10 @@ describe('MailMessage', () => {
       expect(html).toContain('Thanks for joining.')
       expect(html).toContain('href="https://x.test/verify"')
       expect(html).toContain('>Verify Email</a>')
-      expect(html).toContain('Regards, Mason')
+      expect(html).toContain('Regards, Plinth')
       expect(html.indexOf('Hello!')).toBeLessThan(html.indexOf('Thanks for joining.'))
       expect(html.indexOf('Thanks for joining.')).toBeLessThan(html.indexOf('Verify Email'))
-      expect(html.indexOf('Verify Email')).toBeLessThan(html.indexOf('Regards, Mason'))
+      expect(html.indexOf('Verify Email')).toBeLessThan(html.indexOf('Regards, Plinth'))
     })
 
     it('tints the action button by level', () => {

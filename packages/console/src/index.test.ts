@@ -28,7 +28,7 @@ class PingCommand extends Command {
   }
 }
 
-describe('@mason/console barrel', () => {
+describe('@plinthjs/console barrel', () => {
   it('exposes a VERSION string', () => {
     expect(typeof VERSION).toBe('string')
   })

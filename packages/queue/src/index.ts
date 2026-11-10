@@ -1,5 +1,5 @@
 /**
- * @mason/queue — the Laravel `Illuminate\Queue` + `Illuminate\Bus` equivalent.
+ * @plinthjs/queue — the Laravel `Illuminate\Queue` + `Illuminate\Bus` equivalent.
  *
  * A tiny {@link Job} contract — with optional {@link Job.uniqueId} (dedupe), a {@link Job.middleware}
  * pipeline that wraps `handle()`, and a {@link Job.failed} hook — two deterministic drivers (the
@@ -85,5 +85,5 @@ export {
   type WorkSummary,
 } from './queue'
 
-/** The Mason version this build of `queue` ships with. */
+/** The Plinth version this build of `queue` ships with. */
 export const VERSION = '0.1.0'

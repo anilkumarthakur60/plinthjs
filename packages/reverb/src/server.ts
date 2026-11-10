@@ -14,7 +14,7 @@
  *
  * Server-originated broadcasts use {@link ReverbServer.broadcast}, which delivers
  * `{ event, channel, data }` to every subscriber of a channel — this is what the broadcasting layer
- * (`@mason/broadcasting`'s Reverb driver) calls.
+ * (`@plinthjs/broadcasting`'s Reverb driver) calls.
  *
  * ## Auth seam (not enforced in this core build)
  * Pusher private (`private-`) and presence (`presence-`) channels require the client to present an

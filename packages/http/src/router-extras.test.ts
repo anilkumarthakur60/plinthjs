@@ -38,12 +38,12 @@ describe('Router.view', () => {
   it('renders through the configured view renderer', async () => {
     const router = new Router()
     router.renderViewsUsing((view, data) => `<h1>${view}:${String(data['name'])}</h1>`)
-    router.view('/welcome', 'welcome', { name: 'mason' })
+    router.view('/welcome', 'welcome', { name: 'plinth' })
     const kernel = new HttpKernel(router)
     const res = await kernel.handle(get('/welcome'))
     expect(res.status).toBe(200)
     expect(res.headers['Content-Type']).toContain('text/html')
-    expect(res.body).toBe('<h1>welcome:mason</h1>')
+    expect(res.body).toBe('<h1>welcome:plinth</h1>')
   })
 
   it('accepts the renderer as a construction option and supports async renderers', async () => {

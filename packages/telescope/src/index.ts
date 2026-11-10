@@ -1,5 +1,5 @@
 /**
- * @mason/telescope — the debug recorder, watchers, and entry store. The headless Laravel
+ * @plinthjs/telescope — the debug recorder, watchers, and entry store. The headless Laravel
  * `Laravel\Telescope` equivalent (the recorder/watchers/store; no UI).
  *
  * Watchers and application code call a {@link Telescope} recorder to capture observations — requests,
@@ -8,10 +8,10 @@
  * {@link ArrayEntryStore} ships here). The recorder supports batching ({@link Telescope.withBatch}),
  * global taggers ({@link Telescope.tag}) and filters ({@link Telescope.filter}), and a recording
  * toggle. Wiring watchers to live framework signals is the application's job; this package supplies
- * the entry builders and a {@link registerWatcher} hook. Depends only on `@mason/support`.
+ * the entry builders and a {@link registerWatcher} hook. Depends only on `@plinthjs/support`.
  */
 
-/** The Mason version this build of `telescope` ships with. */
+/** The Plinth version this build of `telescope` ships with. */
 export const VERSION = '0.1.0'
 
 export type { Entry, EntryFilter, EntryType } from './entry'

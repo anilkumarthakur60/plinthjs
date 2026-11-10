@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import * as mail from '.'
 
-describe('@mason/mail barrel', () => {
+describe('@plinthjs/mail barrel', () => {
   it('exports the version string', () => {
     expect(mail.VERSION).toBe('0.1.0')
   })

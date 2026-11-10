@@ -1,5 +1,5 @@
 /**
- * @mason/console — the Laravel `Illuminate\Console` / Artisan equivalent.
+ * @plinthjs/console — the Laravel `Illuminate\Console` / Artisan equivalent.
  *
  * A command base ({@link Command}) whose static `signature` is parsed into typed arguments and
  * options ({@link parseSignature}/{@link parseInput}), injectable {@link Input}/{@link Output} seams
@@ -13,7 +13,7 @@
 
 import { Kernel } from './kernel'
 
-/** The Mason version this build of `console` ships with. */
+/** The Plinth version this build of `console` ships with. */
 export const VERSION = '0.1.0'
 
 export { Command, type CommandClass, type CommandRunner } from './command'

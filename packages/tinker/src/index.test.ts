@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { start, Tinker, VERSION } from '.'
 
-describe('@mason/tinker barrel', () => {
+describe('@plinthjs/tinker barrel', () => {
   it('exposes a VERSION string', () => {
     expect(typeof VERSION).toBe('string')
     expect(VERSION).toBe('0.1.0')

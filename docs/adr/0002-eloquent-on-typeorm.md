@@ -19,8 +19,8 @@ and migration primitives, and an active-record mode whose shape is close to Eloq
 ## Decision
 
 Build **Eloquent on top of TypeORM in active-record mode**. TypeORM's QueryBuilder is the
-engine; Mason exposes the full Eloquent surface on top of it (`@mason/orm` over
-`@mason/database`).
+engine; Plinth exposes the full Eloquent surface on top of it (`@plinthjs/orm` over
+`@plinthjs/database`).
 
 **Always keep a raw-TypeORM / raw-SQL escape hatch.** Whenever the Eloquent abstraction would
 trap a user, they must be able to drop down to the underlying QueryBuilder or raw SQL.
@@ -44,7 +44,7 @@ trap a user, they must be able to drop down to the underlying QueryBuilder or ra
 
 ## Amendment — own builder + driver seam (2026-06-04, Tier 2)
 
-**Superseding the engine choice above:** `@mason/database` builds the query builder, grammar
+**Superseding the engine choice above:** `@plinthjs/database` builds the query builder, grammar
 (SQL compiler), and connection layer **from scratch over a thin driver seam**, rather than
 wrapping TypeORM's QueryBuilder. The first driver targets Node's built-in `node:sqlite`
 (zero native dependencies; fast in-memory tests). Decided after weighing the options against the

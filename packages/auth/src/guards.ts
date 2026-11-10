@@ -10,7 +10,7 @@
  */
 import { randomBytes } from 'node:crypto'
 
-import { Request, Response as HttpResponse } from '@mason/http'
+import { Request, Response as HttpResponse } from '@plinthjs/http'
 
 import {
   Attempting,
@@ -32,7 +32,7 @@ import type {
   StatefulGuard,
   UserProvider,
 } from './contracts'
-import type { Session } from '@mason/session'
+import type { Session } from '@plinthjs/session'
 
 /** Default session key holding the authenticated user's identifier. */
 const SESSION_KEY = 'auth.id'

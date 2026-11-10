@@ -1,7 +1,7 @@
-# @mason/orm
+# @plinthjs/orm
 
-The Eloquent-equivalent ORM — Mason's **Tier-2 flagship**. Depends on
-[`@mason/support`](../support).
+The Eloquent-equivalent ORM — Plinth's **Tier-2 flagship**. Depends on
+[`@plinthjs/support`](../support).
 
 > **Current scope: the async relationship-layer prototype.** Per
 > [ADR-0003](../../docs/adr/0003-explicit-async-relationships.md), the relationship API is
@@ -13,7 +13,7 @@ The Eloquent-equivalent ORM — Mason's **Tier-2 flagship**. Depends on
 ## The four access patterns (no transparent lazy loading)
 
 ```ts
-import { Model, ArrayDataSource } from '@mason/orm'
+import { Model, ArrayDataSource } from '@plinthjs/orm'
 
 class User extends Model {
   static table = 'users'

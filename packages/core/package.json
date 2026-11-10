@@ -1,9 +1,9 @@
 {
-  "name": "@mason/core",
+  "name": "@plinthjs/core",
   "version": "0.1.0",
-  "description": "Mason core: the service container, configuration repository, service providers, application kernel, and facades.",
+  "description": "Plinth core: the service container, configuration repository, service providers, application kernel, and facades.",
   "keywords": [
-    "mason",
+    "plinth",
     "laravel",
     "framework",
     "typescript",
@@ -50,7 +50,7 @@
     "clean": "rm -rf dist .turbo *.tsbuildinfo"
   },
   "dependencies": {
-    "@mason/support": "workspace:^"
+    "@plinthjs/support": "workspace:^"
   },
   "devDependencies": {
     "tsup": "^8.3.5",

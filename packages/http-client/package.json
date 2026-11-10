@@ -1,9 +1,9 @@
 {
-  "name": "@mason/http-client",
+  "name": "@plinthjs/http-client",
   "version": "0.1.0",
-  "description": "Mason HTTP client over global fetch with retries and a fake (the Illuminate Http client equivalent).",
+  "description": "Plinth HTTP client over global fetch with retries and a fake (the Illuminate Http client equivalent).",
   "keywords": [
-    "mason",
+    "plinth",
     "laravel",
     "framework",
     "typescript",
@@ -50,7 +50,7 @@
     "clean": "rm -rf dist .turbo *.tsbuildinfo"
   },
   "dependencies": {
-    "@mason/support": "workspace:^"
+    "@plinthjs/support": "workspace:^"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",

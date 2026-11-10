@@ -1,6 +1,6 @@
-# @mason/tinker
+# @plinthjs/tinker
 
-The Mason REPL, the Laravel Tinker equivalent. It is split into a testable engine and a thin
+The Plinth REPL, the Laravel Tinker equivalent. It is split into a testable engine and a thin
 interactive wrapper:
 
 - `Tinker` runs snippets in a persistent `node:vm` context, returning the value of the last
@@ -9,31 +9,31 @@ interactive wrapper:
   `Tinker.evaluate()` follow the same evaluation path.
 
 Bindings (`app`, registered helpers, variables you set) are exposed to evaluated code as bare
-identifiers. The package depends only on Node built-ins, `@mason/core` and `@mason/support`.
+identifiers. The package depends only on Node built-ins, `@plinthjs/core` and `@plinthjs/support`.
 
 ## Install
 
 ```sh
-npm install @mason/tinker
+npm install @plinthjs/tinker
 ```
 
 ## Usage
 
 ```ts
-import { Application } from '@mason/core'
-import { start } from '@mason/tinker'
+import { Application } from '@plinthjs/core'
+import { start } from '@plinthjs/tinker'
 
 const app = new Application({ config: { app: { env: 'local' } } })
 
 // Launch an interactive session with `app` in scope.
-start({ app, prompt: 'mason> ' })
+start({ app, prompt: 'plinth> ' })
 ```
 
 ```
-mason> app.environment()
+plinth> app.environment()
 'local'
-mason> const total = [1, 2, 3].reduce((a, b) => a + b)
-mason> total * 2
+plinth> const total = [1, 2, 3].reduce((a, b) => a + b)
+plinth> total * 2
 12
 ```
 
@@ -43,7 +43,7 @@ mason> total * 2
 ## The engine
 
 ```ts
-import { Tinker } from '@mason/tinker'
+import { Tinker } from '@plinthjs/tinker'
 
 const tinker = new Tinker({ context: { greet: (who: string) => `hi ${who}` } })
 

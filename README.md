@@ -1,11 +1,11 @@
-# Mason
+# Plinth
 
 > **"Laravel for JavaScript."** A faithful recreation of the Laravel framework in TypeScript —
 > built from scratch, with **zero runtime dependencies**.
 
-**Codename `mason` / scope `@mason/*` is a placeholder** — verify npm scope and domain
-availability before publishing. (Switched from the earlier `Forge` codename because Laravel
-Forge is itself one of the ecosystem products covered.)
+**Packages publish under the `@plinthjs/*` npm scope.** The codename `plinth` stays for now (the
+`npm` scope `@plinth` belongs to another account). Switched from the earlier `Forge` codename
+because Laravel Forge is itself one of the ecosystem products covered.
 
 ## Status
 
@@ -25,17 +25,17 @@ status and [`docs/adr/`](docs/adr/) for the decisions that anchor the design.
 The `laravel new` equivalent — scaffold a project with the npm-ecosystem `create` convention:
 
 ```bash
-npm  create mason-app blog       # or: pnpm create mason-app blog
-npx  create-mason-app blog       # equivalent
+npm  create plinthjs-app blog       # or: pnpm create plinthjs-app blog
+npx  create-plinthjs-app blog       # equivalent
 
 cd blog && pnpm dev              # boots an HTTP server on node:http
 ```
 
 It prompts for a starter **stack** — `web` (routes + controllers + a frontend) or `api` (lean JSON +
-validation) — or pass `--web` / `--api`. The **web** stack then offers a **frontend**: `--mason`
-(server-rendered `.mason` views, the default), `--vue`, or `--react` (a Vite-bundled SPA wired
-through `@mason/vite`). A frontend flag implies `--web`, so `create-mason-app blog --react` is
-enough. The default **mason** stack isn't a hello-world — it's a Breeze-style starter with a
+validation) — or pass `--web` / `--api`. The **web** stack then offers a **frontend**: `--plinth`
+(server-rendered `.plinth` views, the default), `--vue`, or `--react` (a Vite-bundled SPA wired
+through `@plinthjs/vite`). A frontend flag implies `--web`, so `create-plinthjs-app blog --react` is
+enough. The default **plinth** stack isn't a hello-world — it's a Breeze-style starter with a
 beautiful landing page, complete session authentication (register / login / logout, CSRF-protected
 and validated, scrypt-hashed passwords), and a protected dashboard, all baked in. Every generated
 app mirrors a fresh **Laravel** layout
@@ -45,22 +45,22 @@ with the source under `src/` (`app/Http/Controllers`, `app/Models`, `app/Provide
 config tree (`config/app`, `auth`, `cache`, `database`, `filesystems`, `hashing`, `logging`, `mail`,
 `queue`, `services`, `session`) loaded from `.env`. The default database is **SQLite** (zero-config,
 via `node:sqlite`), with **MySQL/MariaDB** configured and ready — flip `DB_CONNECTION=mysql` in `.env`
-and `npm install mysql2`; `@mason/database` supplies the MySQL SQL dialect and the app ships the
+and `npm install mysql2`; `@plinthjs/database` supplies the MySQL SQL dialect and the app ships the
 `mysql2`-backed driver (the framework itself stays dependency-free). (The scaffolder lives in
-[`create-mason-app/`](create-mason-app); it dogfoods `@mason/console`'s prompt suite.)
+[`create-plinthjs-app/`](create-plinthjs-app); it dogfoods `@plinthjs/console`'s prompt suite.)
 
 ## Dependency-free by design
 
-Mason has **no external runtime dependencies** — every package is built on Node's built-ins
+Plinth has **no external runtime dependencies** — every package is built on Node's built-ins
 (`node:http`, `node:crypto`, `node:fs`, `node:child_process`, `node:worker_threads`, …) behind
-small, swappable seams. Where Laravel wraps a battle-tested library, Mason builds the
+small, swappable seams. Where Laravel wraps a battle-tested library, Plinth builds the
 Laravel-shaped surface itself: its own container, router, query builder, view compiler, queue,
 cache, and so on. Drivers that inherently need a third party (Redis, S3, pino, BullMQ, a real
 SMTP transport) are left as seams to implement, not bundled.
 
 ## Packages
 
-| Area                  | `@mason/*`                                                                                                                                                  |
+| Area                  | `@plinthjs/*`                                                                                                                                               |
 | --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Foundation**        | `support` (collections, `Str`/`Arr`/`Num`, pipeline, UUID/ULID), `contracts` (interfaces-only), `core` (container, providers, config, facades, application) |
 | **HTTP**              | `http` (router, request/response, middleware, kernel, controllers, uploads), `session`, `validation`, `http-client`                                         |
@@ -80,9 +80,9 @@ Dependency floor: `support` → `core` → everything; `http` → `core`; `orm` 
 ## Layout
 
 ```
-packages/         # the framework packages (@mason/*)
+packages/         # the framework packages (@plinthjs/*)
 admin/            # Nova-equivalent admin panel (sub-product, future)
-create-mason-app/ # scaffolder + starter stacks
+create-plinthjs-app/ # scaffolder + starter stacks
 apps/             # internal dogfooding apps
 docs/             # ADRs, scope contract, and (later) the documentation site
 ```

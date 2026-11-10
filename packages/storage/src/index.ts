@@ -1,5 +1,5 @@
 /**
- * @mason/storage — the Laravel `Illuminate\Filesystem` equivalent.
+ * @plinthjs/storage — the Laravel `Illuminate\Filesystem` equivalent.
  *
  * A swappable {@link Disk} contract with two drivers: the fully deterministic in-memory
  * {@link MemoryDisk} (for tests and ephemeral use) and {@link LocalDisk} over `node:fs`, rooted at
@@ -9,7 +9,7 @@
 import { MemoryDisk } from './disk'
 import { FilesystemManager } from './manager'
 
-/** The Mason version this build of `storage` ships with. */
+/** The Plinth version this build of `storage` ships with. */
 export const VERSION = '0.1.0'
 
 /**

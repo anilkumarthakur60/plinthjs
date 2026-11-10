@@ -1,22 +1,22 @@
-# @mason/fortify
+# @plinthjs/fortify
 
-Mason's headless authentication backend, the Laravel Fortify equivalent. A set of framework-agnostic
+Plinth's headless authentication backend, the Laravel Fortify equivalent. A set of framework-agnostic
 auth actions (register, log in, log out, reset, update password, update profile, confirm password)
-built on the `@mason/auth` contracts and a small `UserRepository` / `Hasher` seam, plus RFC 6238
+built on the `@plinthjs/auth` contracts and a small `UserRepository` / `Hasher` seam, plus RFC 6238
 two-factor authentication (TOTP) with recovery codes. `Fortify` ties them together over one set of
 injected dependencies. There are no routes or views: wire the actions into your own controllers.
 
 ## Install
 
 ```sh
-npm install @mason/fortify
+npm install @plinthjs/fortify
 ```
 
 ## Usage
 
 ```ts
-import { Hasher } from '@mason/encryption'
-import { ArrayUserRepository, Fortify, ValidationError } from '@mason/fortify'
+import { Hasher } from '@plinthjs/encryption'
+import { ArrayUserRepository, Fortify, ValidationError } from '@plinthjs/fortify'
 
 const fortify = new Fortify({
   repository: new ArrayUserRepository(), // or your own UserRepository
@@ -49,13 +49,13 @@ Each action is also exported as a class you can construct directly.
 | -------------------------------- | ---------------------------------------------------------- |
 | `createNewUser()`                | `(input)`: requires `name`, `email`, `password`            |
 | `attemptToAuthenticate()`        | `(input)`: `email` + `password`, returns user or `null`    |
-| `logoutUser()`                   | `(guard)`: logs out a `@mason/auth` `StatefulGuard`        |
+| `logoutUser()`                   | `(guard)`: logs out a `@plinthjs/auth` `StatefulGuard`     |
 | `updateUserPassword()`           | `(user, { current_password, password })`                   |
 | `updateUserProfileInformation()` | `(user, { name, email, ... })`                             |
 | `confirmPassword()`              | `(user, { password })`: returns a boolean                  |
 | `resetUserPassword()`            | `({ email, token, password })`: returns a `PasswordStatus` |
 
-`resetUserPassword()` needs a `passwordBroker` (a `@mason/auth` `PasswordBroker`) in the
+`resetUserPassword()` needs a `passwordBroker` (a `@plinthjs/auth` `PasswordBroker`) in the
 `Fortify` options and throws without one. A wrong `current_password` raises a `ValidationError`.
 
 ## Two-factor authentication
@@ -64,8 +64,8 @@ Each action is also exported as a class you can construct directly.
 const twoFactor = fortify.twoFactor()
 
 const secret = await twoFactor.enable(user) // pending, not yet active
-const url = twoFactor.getProvider().qrCodeUrl('Mason', 'ada@example.com', secret)
-// otpauth://totp/Mason:ada%40example.com?secret=...  (render as a QR code)
+const url = twoFactor.getProvider().qrCodeUrl('Plinth', 'ada@example.com', secret)
+// otpauth://totp/Plinth:ada%40example.com?secret=...  (render as a QR code)
 
 const confirmed = await twoFactor.confirm(user, codeFromApp) // null if the code is wrong
 confirmed?.recoveryCodes // plaintext codes to show once; only hashes are stored
@@ -80,7 +80,7 @@ Pass `twoFactorProvider`, `now` or `recoveryCodeCount` to `Fortify` to customize
 ## TOTP building blocks
 
 ```ts
-import { generateRecoveryCodes, TwoFactorAuthenticationProvider } from '@mason/fortify'
+import { generateRecoveryCodes, TwoFactorAuthenticationProvider } from '@plinthjs/fortify'
 
 const totp = new TwoFactorAuthenticationProvider({ digits: 6, period: 30, now: () => Date.now() })
 const key = totp.generateSecretKey() // base32

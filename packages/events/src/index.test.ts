@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import * as events from '.'
 import { Dispatcher, FakeDispatcher, queued, runInlineQueue, SHOULD_QUEUE } from '.'
 
-describe('@mason/events barrel', () => {
+describe('@plinthjs/events barrel', () => {
   it('exports the version', () => {
     expect(events.VERSION).toBe('0.1.0')
   })

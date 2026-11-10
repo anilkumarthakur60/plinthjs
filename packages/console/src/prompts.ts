@@ -41,7 +41,7 @@ export interface TextPromptOptions {
 }
 
 /**
- * Options for {@link textarea} — the Laravel Prompts `textarea()` bag, minus the label (which Mason
+ * Options for {@link textarea} — the Laravel Prompts `textarea()` bag, minus the label (which Plinth
  * passes positionally). `default`, `required`, and `validate` apply to the *joined* multi-line value.
  */
 export interface TextareaPromptOptions {

@@ -4,7 +4,7 @@
  * (`ok`/`successful`/`failed`/`clientError`/`serverError`), body decoders (`json`/`text`),
  * header access, and `throw()` to convert a non-2xx response into an exception.
  */
-import { Collection, collect } from '@mason/support'
+import { Collection, collect } from '@plinthjs/support'
 
 /**
  * Error thrown by {@link HttpResponse.throw} when a response is not successful.
@@ -141,7 +141,7 @@ export class HttpResponse {
   }
 
   /**
-   * Wrap the decoded JSON body in a `@mason/support` {@link Collection} — the Laravel
+   * Wrap the decoded JSON body in a `@plinthjs/support` {@link Collection} — the Laravel
    * `Response::collect()` equivalent. A JSON array collects its items; an object collects its
    * values; a scalar collects as a one-element collection; an empty or invalid body collects empty.
    */

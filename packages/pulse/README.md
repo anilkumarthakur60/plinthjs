@@ -1,6 +1,6 @@
-# @mason/pulse
+# @plinthjs/pulse
 
-A headless application performance recorder for Mason, the Laravel Pulse equivalent (minus the
+A headless application performance recorder for Plinth, the Laravel Pulse equivalent (minus the
 dashboard). `Pulse` records small `{ type, key, value?, tags? }` measurements into a swappable
 `PulseStore`, and rolls them up with `count`, `min`, `max`, `sum`, `avg` and `p95` aggregates,
 optionally bucketed into fixed time windows. Recorder helpers turn slow queries, slow requests,
@@ -11,13 +11,13 @@ The clock is injected (epoch milliseconds), so timestamps and buckets are determ
 ## Install
 
 ```sh
-npm install @mason/pulse
+npm install @plinthjs/pulse
 ```
 
 ## Usage
 
 ```ts
-import { Pulse } from '@mason/pulse'
+import { Pulse } from '@plinthjs/pulse'
 
 const pulse = new Pulse() // ArrayPulseStore + Date.now by default
 
@@ -48,7 +48,7 @@ import {
   slowQuery,
   slowRequest,
   userRequest,
-} from '@mason/pulse'
+} from '@plinthjs/pulse'
 
 // Threshold recorders return undefined below the threshold (default 1000 ms).
 const draft = slowQuery(sql, durationMs, { threshold: 500 })
@@ -85,7 +85,7 @@ entry.
 ## Storage and retention
 
 ```ts
-import { ArrayPulseStore, Pulse } from '@mason/pulse'
+import { ArrayPulseStore, Pulse } from '@plinthjs/pulse'
 
 let now = 0
 const pulse = new Pulse({ store: new ArrayPulseStore(), now: () => now })

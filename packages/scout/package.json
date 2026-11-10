@@ -1,9 +1,9 @@
 {
-  "name": "@mason/scout",
+  "name": "@plinthjs/scout",
   "version": "0.1.0",
-  "description": "Mason full-text search abstraction (the Laravel Scout equivalent).",
+  "description": "Plinth full-text search abstraction (the Laravel Scout equivalent).",
   "keywords": [
-    "mason",
+    "plinth",
     "laravel",
     "framework",
     "typescript",
@@ -50,7 +50,7 @@
     "clean": "rm -rf dist .turbo *.tsbuildinfo"
   },
   "dependencies": {
-    "@mason/support": "workspace:^"
+    "@plinthjs/support": "workspace:^"
   },
   "devDependencies": {
     "tsup": "^8.3.5",

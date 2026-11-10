@@ -1,10 +1,10 @@
 /**
- * `Container` — Mason's service container, the Laravel `Illuminate\Container\Container`
+ * `Container` — Plinth's service container, the Laravel `Illuminate\Container\Container`
  * equivalent: bindings, singletons, instances, aliases, contextual binding, and tagging.
  *
  * This is a from-scratch, dependency-free container — the real engine, not a placeholder. (ADR-0001
  * originally planned to back this with NestJS's DI, but that bet was superseded by its own amendment:
- * Mason builds its own runtime over Node built-ins.) Identifiers are string/symbol tokens or class
+ * Plinth builds its own runtime over Node built-ins.) Identifiers are string/symbol tokens or class
  * constructors — JS has no reflection-based autowiring, so dependencies are wired via factory
  * functions (or `build`).
  */

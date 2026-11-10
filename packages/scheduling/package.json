@@ -1,9 +1,9 @@
 {
-  "name": "@mason/scheduling",
+  "name": "@plinthjs/scheduling",
   "version": "0.1.0",
-  "description": "Mason task scheduler: cron expressions + fluent schedule (the Illuminate\\Console\\Scheduling equivalent).",
+  "description": "Plinth task scheduler: cron expressions + fluent schedule (the Illuminate\\Console\\Scheduling equivalent).",
   "keywords": [
-    "mason",
+    "plinth",
     "laravel",
     "framework",
     "typescript",
@@ -50,7 +50,7 @@
     "clean": "rm -rf dist .turbo *.tsbuildinfo"
   },
   "dependencies": {
-    "@mason/support": "workspace:^"
+    "@plinthjs/support": "workspace:^"
   },
   "devDependencies": {
     "tsup": "^8.3.5",

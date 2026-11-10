@@ -1,4 +1,4 @@
-import { Hasher } from '@mason/encryption'
+import { Hasher } from '@plinthjs/encryption'
 import { describe, expect, it } from 'vitest'
 
 import { ArrayUserProvider, GenericUser } from './providers'

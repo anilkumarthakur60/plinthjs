@@ -1,4 +1,4 @@
-import { ArrayTokenRepository, PasswordBroker } from '@mason/auth'
+import { ArrayTokenRepository, PasswordBroker } from '@plinthjs/auth'
 import { describe, expect, it } from 'vitest'
 
 import {
@@ -21,7 +21,7 @@ import type {
   Credentials,
   StatefulGuard,
   UserProvider,
-} from '@mason/auth'
+} from '@plinthjs/auth'
 
 // Reversible stand-in hasher: deterministic, and a stored value is distinguishable from plaintext.
 const hasher: Hasher = {

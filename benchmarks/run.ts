@@ -3,8 +3,8 @@
  * against every scenario, and prints a req/s comparison table. Servers run sequentially so they
  * never compete for cores.
  *
- *   pnpm --filter @mason/benchmarks bench            # all servers
- *   pnpm --filter @mason/benchmarks bench mason      # one server
+ *   pnpm --filter @plinthjs/benchmarks bench            # all servers
+ *   pnpm --filter @plinthjs/benchmarks bench plinth      # one server
  */
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
@@ -32,7 +32,7 @@ const SCENARIOS: Scenario[] = [
     name: 'post-echo',
     method: 'POST',
     path: '/echo',
-    body: JSON.stringify({ name: 'mason', n: 42 }),
+    body: JSON.stringify({ name: 'plinth', n: 42 }),
     headers: { 'content-type': 'application/json' },
   },
 ]
@@ -111,7 +111,7 @@ async function bench(server: ServerName): Promise<Record<string, number>> {
 }
 
 const only = process.argv[2] as ServerName | undefined
-const servers: ServerName[] = only ? [only] : ['mason', 'fastify', 'express']
+const servers: ServerName[] = only ? [only] : ['plinth', 'fastify', 'express']
 
 const all: Record<string, Record<string, number>> = {}
 for (const server of servers) {

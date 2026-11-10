@@ -22,7 +22,7 @@ Ship **both**:
 
 - **Dependency injection is the idiomatic, documented-first path.** Injected dependencies are
   clearer and more testable, and they fit the Nest runtime ([ADR-0001](0001-nestjs-as-runtime.md)).
-- **A `Proxy`-based facade layer** lives in `@mason/core` so that literal Laravel code
+- **A `Proxy`-based facade layer** lives in `@plinthjs/core` so that literal Laravel code
   (`Cache.get(...)`, `Route.get(...)`) translates directly. Each facade resolves its target
   from the container on access.
 

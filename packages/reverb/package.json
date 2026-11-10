@@ -1,9 +1,9 @@
 {
-  "name": "@mason/reverb",
+  "name": "@plinthjs/reverb",
   "version": "0.1.0",
-  "description": "Mason WebSocket server (the Laravel Reverb equivalent).",
+  "description": "Plinth WebSocket server (the Laravel Reverb equivalent).",
   "keywords": [
-    "mason",
+    "plinth",
     "laravel",
     "framework",
     "typescript",
@@ -50,7 +50,7 @@
     "clean": "rm -rf dist .turbo *.tsbuildinfo"
   },
   "dependencies": {
-    "@mason/support": "workspace:^"
+    "@plinthjs/support": "workspace:^"
   },
   "devDependencies": {
     "tsup": "^8.3.5",

@@ -7,7 +7,7 @@
  * - `GET  /mw`            → a JSON route behind 5 pass-through middlewares — pipeline overhead.
  * - `POST /echo`          → echo a small JSON body back — body read + parse + serialize.
  */
-export const PORTS = { mason: 4001, fastify: 4002, express: 4003 } as const
+export const PORTS = { plinth: 4001, fastify: 4002, express: 4003 } as const
 
 export const ROUTE_COUNT = 50
 

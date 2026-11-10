@@ -1,6 +1,6 @@
-# @mason/vite
+# @plinthjs/vite
 
-The Mason Vite integration, the Laravel `Illuminate\Foundation\Vite` equivalent (the `@vite`
+The Plinth Vite integration, the Laravel `Illuminate\Foundation\Vite` equivalent (the `@vite`
 directive). `Vite` resolves entrypoints to the HTML tags a page needs:
 
 - **Hot (dev):** when the dev server's hot file exists, tags point at the running dev server and
@@ -8,19 +8,19 @@ directive). `Vite` resolves entrypoints to the HTML tags a page needs:
 - **Build (prod):** otherwise it reads the build `manifest.json` and emits hashed `<script>`,
   `<link rel="stylesheet">` and `<link rel="modulepreload">` tags.
 
-It pairs with `@mason/vite-plugin`, which writes the hot file and the manifest. Filesystem access
+It pairs with `@plinthjs/vite-plugin`, which writes the hot file and the manifest. Filesystem access
 goes through an injectable `ViteFileSystem`, so it is fully unit-testable.
 
 ## Install
 
 ```sh
-npm install @mason/vite
+npm install @plinthjs/vite
 ```
 
 ## Usage
 
 ```ts
-import { Vite } from '@mason/vite'
+import { Vite } from '@plinthjs/vite'
 
 const vite = new Vite() // reads public/hot and public/build/manifest.json
 
@@ -34,7 +34,7 @@ vite.asset('resources/js/app.ts') // '/build/assets/app.4f3a.js'
 vite.isRunningHot() // true while `vite` dev is running
 ```
 
-The integration is renderer-agnostic. In a `@mason/view` template, share the instance and emit its
+The integration is renderer-agnostic. In a `@plinthjs/view` template, share the instance and emit its
 tags raw:
 
 ```ts
@@ -83,7 +83,7 @@ Attribute values render as `name="value"` for strings, a bare `name` for `true`,
 ## Manifest and content
 
 ```ts
-import { parseManifest } from '@mason/vite'
+import { parseManifest } from '@plinthjs/vite'
 
 vite.manifest() // the parsed, cached Manifest (throws if the build has not run)
 vite.content('resources/css/app.css') // the built file's raw contents, e.g. for inlining

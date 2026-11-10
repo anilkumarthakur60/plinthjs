@@ -1,22 +1,22 @@
-# @mason/socialite
+# @plinthjs/socialite
 
-An OAuth2 authorization-code client for Mason, the Laravel Socialite equivalent. Resolve a provider
+An OAuth2 authorization-code client for Plinth, the Laravel Socialite equivalent. Resolve a provider
 through the `Socialite` manager (`github`, `google`, a generic `oauth2` driver, or your own via
 `extend`), send the user to `redirect()`, then exchange the returned code for a `SocialiteUser`.
 
-All HTTP runs through an injectable `@mason/http-client` `HttpClient`, and all randomness (`state`,
+All HTTP runs through an injectable `@plinthjs/http-client` `HttpClient`, and all randomness (`state`,
 PKCE verifiers) comes from `node:crypto`.
 
 ## Install
 
 ```sh
-npm install @mason/socialite
+npm install @plinthjs/socialite
 ```
 
 ## Usage
 
 ```ts
-import { Socialite } from '@mason/socialite'
+import { Socialite } from '@plinthjs/socialite'
 
 const socialite = new Socialite({
   config: {
@@ -71,7 +71,7 @@ An existing access token can be turned into a user without the code exchange:
 driver, or a bare `AbstractProvider`, takes a full `ProviderConfig`:
 
 ```ts
-import { AbstractProvider, Socialite, type ProviderConfig } from '@mason/socialite'
+import { AbstractProvider, Socialite, type ProviderConfig } from '@plinthjs/socialite'
 
 const socialite = new Socialite({
   config: {
@@ -101,7 +101,7 @@ The `stringField` and `numberField` helpers read fields from a raw payload.
 Pass an `HttpClient` wired to `FakeHttp` so no request leaves the process:
 
 ```ts
-import { FakeHttp, HttpClient } from '@mason/http-client'
+import { FakeHttp, HttpClient } from '@plinthjs/http-client'
 
 const fake = new FakeHttp()
 fake.respond({ body: { access_token: 'tok', expires_in: 3600 } }, { method: 'POST' })

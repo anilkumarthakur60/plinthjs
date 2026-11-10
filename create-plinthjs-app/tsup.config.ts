@@ -7,8 +7,8 @@ export default defineConfig({
   sourcemap: true,
   clean: true,
   target: 'es2022',
-  // A self-contained CLI: bundle the @mason/* deps so `npx create-mason-app` works
+  // A self-contained CLI: bundle the @plinthjs/* deps so `npx create-plinthjs-app` works
   // without those packages being published. Node built-ins stay external.
-  noExternal: [/^@mason\//],
+  noExternal: [/^@plinthjs\//],
   banner: { js: '#!/usr/bin/env node' },
 })

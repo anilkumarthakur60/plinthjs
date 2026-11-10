@@ -6,12 +6,12 @@
  * processed/failed counts — both overall and {@link Metrics.forQueue | per queue} — plus a rolling
  * {@link Metrics.snapshot | time-series snapshot}.
  *
- * Time is injected through the same {@link Clock} seam the `@mason/queue` drivers use (epoch
+ * Time is injected through the same {@link Clock} seam the `@plinthjs/queue` drivers use (epoch
  * milliseconds), so throughput windows and snapshot buckets are deterministic in tests: a fixed
  * clock makes "jobs in the last minute" exact rather than wall-clock-dependent.
  */
 
-import type { Clock } from '@mason/queue'
+import type { Clock } from '@plinthjs/queue'
 
 /** Terminal outcome of a single job run — the `processed`/`failed` distinction Horizon tracks. */
 export type JobStatus = 'processed' | 'failed'

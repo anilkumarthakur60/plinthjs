@@ -76,7 +76,7 @@ describe('Repository.flexible', () => {
     expect(callback).toHaveBeenCalledTimes(1)
     // The value lives under the plain key, so a non-flexible get reads it unchanged.
     expect(await repo.get('k')).toBe('v1')
-    expect(await repo.get('mason:cache:flexible:created:k')).toBe(clock.at)
+    expect(await repo.get('plinth:cache:flexible:created:k')).toBe(clock.at)
   })
 
   it('serves a fresh value without invoking the callback', async () => {
@@ -101,7 +101,7 @@ describe('Repository.flexible', () => {
     await settle()
     expect(callback).toHaveBeenCalledTimes(1)
     expect(await repo.get('k')).toBe('v2')
-    expect(await repo.get('mason:cache:flexible:created:k')).toBe(clock.at)
+    expect(await repo.get('plinth:cache:flexible:created:k')).toBe(clock.at)
   })
 
   it('recomputes synchronously once the value is older than the stale bound', async () => {
@@ -273,7 +273,7 @@ describe('Repository.touch', () => {
     let directory: string
 
     beforeEach(async () => {
-      directory = await mkdtemp(path.join(tmpdir(), 'mason-cache-touch-'))
+      directory = await mkdtemp(path.join(tmpdir(), 'plinth-cache-touch-'))
     })
 
     afterEach(async () => {

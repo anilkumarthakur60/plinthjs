@@ -6,7 +6,7 @@
  * exchanges the returned `code` for an access token at the token endpoint, fetches the profile from
  * the user endpoint, and maps it to a {@link SocialiteUser}.
  *
- * All HTTP goes through an injected {@link HttpClient} from `@mason/http-client` (a real one by
+ * All HTTP goes through an injected {@link HttpClient} from `@plinthjs/http-client` (a real one by
  * default; tests pass one wired to {@link FakeHttp}), and all randomness comes from `node:crypto`, so
  * the package stays dependency-free and fully testable offline. Concrete drivers subclass this to
  * preset the endpoints and override {@link AbstractProvider.mapUserToObject} for their profile shape.
@@ -14,7 +14,7 @@
 
 import { createHash, randomBytes } from 'node:crypto'
 
-import { HttpClient } from '@mason/http-client'
+import { HttpClient } from '@plinthjs/http-client'
 
 import { SocialiteUser } from './user'
 

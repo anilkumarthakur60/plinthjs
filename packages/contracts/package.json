@@ -1,9 +1,9 @@
 {
-  "name": "@mason/contracts",
+  "name": "@plinthjs/contracts",
   "version": "0.1.0",
-  "description": "Mason contracts: the interface-only foundation (the Illuminate\\Contracts equivalent).",
+  "description": "Plinth contracts: the interface-only foundation (the Illuminate\\Contracts equivalent).",
   "keywords": [
-    "mason",
+    "plinth",
     "laravel",
     "framework",
     "typescript",

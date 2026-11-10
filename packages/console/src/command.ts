@@ -31,7 +31,7 @@ export type CommandRunner = (
 ) => Promise<number>
 
 /**
- * `Command` — the abstract base every Mason console command extends. Subclasses set the static
+ * `Command` — the abstract base every Plinth console command extends. Subclasses set the static
  * `signature` (parsed for arguments/options) and `description`, then implement {@link Command.handle}.
  * The {@link Kernel} binds parsed input and an {@link Output} before invoking the handler.
  */
@@ -188,7 +188,7 @@ export abstract class Command {
 
   /**
    * Write a question-styled line. The Laravel `$this->question()` equivalent — an emphasised line
-   * alias routed through the output's info channel (Mason's line-based {@link Output} carries no
+   * alias routed through the output's info channel (Plinth's line-based {@link Output} carries no
    * dedicated question style, just as {@link Command.info} and friends share its plain rendering).
    */
   question(message: string): void {

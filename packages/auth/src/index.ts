@@ -1,8 +1,8 @@
 /**
- * @mason/auth — authentication, the Laravel `Illuminate\Auth` equivalent.
+ * @plinthjs/auth — authentication, the Laravel `Illuminate\Auth` equivalent.
  *
  * The {@link Authenticatable} / {@link UserProvider} / {@link Guard} contracts, an in-memory
- * {@link ArrayUserProvider} over {@link GenericUser}s (passwords verified through `@mason/encryption`,
+ * {@link ArrayUserProvider} over {@link GenericUser}s (passwords verified through `@plinthjs/encryption`,
  * re-hashed on login via {@link UserProvider.rehashPasswordIfRequired}), the {@link SessionGuard}
  * (stateful, web — with `attemptWhen`, HTTP Basic, remember-me, and the logout variants), the
  * {@link TokenGuard} (stateless, API), the {@link RequestGuard} behind
@@ -12,7 +12,7 @@
  * {@link requirePassword} HTTP middleware (with {@link getUser} to read the user off the request).
  */
 
-/** The Mason version this build of `auth` ships with. */
+/** The Plinth version this build of `auth` ships with. */
 export const VERSION = '0.1.0'
 
 export type {

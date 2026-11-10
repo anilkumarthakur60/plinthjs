@@ -1,12 +1,12 @@
-# @mason/storage
+# @plinthjs/storage
 
-Mason's filesystem abstraction — the `Illuminate\Filesystem` equivalent. A uniform async `Disk`
+Plinth's filesystem abstraction — the `Illuminate\Filesystem` equivalent. A uniform async `Disk`
 contract with two drivers, plus a `FilesystemManager` for named disks.
 
 ## Disks
 
 ```ts
-import { MemoryDisk, LocalDisk, FilesystemManager } from '@mason/storage'
+import { MemoryDisk, LocalDisk, FilesystemManager } from '@plinthjs/storage'
 
 // In-memory, fully deterministic — great for tests and ephemeral work.
 const memory = new MemoryDisk()

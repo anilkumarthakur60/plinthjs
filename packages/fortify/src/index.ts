@@ -1,16 +1,16 @@
 /**
- * @mason/fortify — headless authentication backend, the Laravel Fortify equivalent.
+ * @plinthjs/fortify — headless authentication backend, the Laravel Fortify equivalent.
  *
  * A set of framework-agnostic auth *actions* — {@link CreateNewUser}, {@link AttemptToAuthenticate},
  * {@link LogoutUser}, {@link ResetUserPassword}, {@link UpdateUserPassword},
- * {@link UpdateUserProfileInformation}, {@link ConfirmPassword} — built on the `@mason/auth` contracts
+ * {@link UpdateUserProfileInformation}, {@link ConfirmPassword} — built on the `@plinthjs/auth` contracts
  * (guards, the `PasswordBroker`) and a small {@link UserRepository} / {@link Hasher} seam, plus an
  * RFC 6238 {@link TwoFactorAuthenticationProvider} (TOTP) and the {@link TwoFactorManager} enroll /
  * confirm / challenge / disable flow. {@link Fortify} ties them together over one set of injected
- * dependencies. Dependency-free beyond `@mason/support`, `@mason/auth`, and `node:crypto`.
+ * dependencies. Dependency-free beyond `@plinthjs/support`, `@plinthjs/auth`, and `node:crypto`.
  */
 
-/** The Mason version this build of `fortify` ships with. */
+/** The Plinth version this build of `fortify` ships with. */
 export const VERSION = '0.1.0'
 
 export {

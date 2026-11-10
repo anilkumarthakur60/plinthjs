@@ -18,7 +18,7 @@
 
 import { isIP, isIPv4, isIPv6 } from 'node:net'
 
-import { dataGet } from '@mason/support'
+import { dataGet } from '@plinthjs/support'
 
 import { parseDate, parseDateFormat } from './dates'
 import {

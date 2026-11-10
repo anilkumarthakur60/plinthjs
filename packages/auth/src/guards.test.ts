@@ -1,6 +1,6 @@
-import { Hasher } from '@mason/encryption'
-import { Request } from '@mason/http'
-import { Session } from '@mason/session'
+import { Hasher } from '@plinthjs/encryption'
+import { Request } from '@plinthjs/http'
+import { Session } from '@plinthjs/session'
 import { describe, expect, it } from 'vitest'
 
 import { PASSWORD_HASH_SESSION_KEY, RequestGuard, SessionGuard, TokenGuard } from './guards'

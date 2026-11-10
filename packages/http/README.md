@@ -1,25 +1,25 @@
-# @mason/http
+# @plinthjs/http
 
-Mason's HTTP layer, the `Illuminate\Http` + `Illuminate\Routing` equivalent. `Request` and
+Plinth's HTTP layer, the `Illuminate\Http` + `Illuminate\Routing` equivalent. `Request` and
 `Response` value objects, an async middleware pipeline, a `Router` (parameters, constraints, groups,
 named routes, resource routes, model binding, signed URLs, fallback), an HTTP exception hierarchy
 with its `ExceptionHandler`, the `HttpKernel` that drives the request lifecycle over the
-`@mason/core` container, and a server adapter over Node's built-in `node:http`.
+`@plinthjs/core` container, and a server adapter over Node's built-in `node:http`.
 
 ## Install
 
 ```sh
-npm install @mason/http
+npm install @plinthjs/http
 ```
 
 ## Usage
 
 ```ts
-import { gracefulShutdown, HttpKernel, Response, Router, serve } from '@mason/http'
+import { gracefulShutdown, HttpKernel, Response, Router, serve } from '@plinthjs/http'
 
 const router = new Router()
 
-router.get('/', () => 'Hello Mason') // strings and objects are coerced to responses
+router.get('/', () => 'Hello Plinth') // strings and objects are coerced to responses
 router.get('/users/{id}', (req) => Response.json({ id: req.param('id') })).whereNumber('id')
 router.get('/posts/{page?}', (req) => Response.json({ page: req.param('page', '1') }))
 
@@ -43,7 +43,7 @@ A middleware is `(req, next) => Promise<Response>`. Register global middleware o
 route middleware on routes or groups, by value or by alias / group name:
 
 ```ts
-import { cors, securityHeaders, throttle, type Middleware } from '@mason/http'
+import { cors, securityHeaders, throttle, type Middleware } from '@plinthjs/http'
 
 const timing: Middleware = async (req, next) => {
   const started = Date.now()
@@ -77,7 +77,7 @@ req.boolean('published') // also integer(), float(), string(), enum()
 req.has('tags') && req.filled('title')
 req.header('accept')
 req.bearerToken()
-req.cookie('mason_session')
+req.cookie('plinth_session')
 req.file('avatar') // UploadedFile (multipart bodies are parsed)
 req.wantsJson()
 req.withAttribute('user', user).attribute('user') // immutable, returns a new Request
@@ -99,7 +99,7 @@ Response.back('/')
 Response.file('/srv/report.pdf')
 Response.download('/srv/report.pdf', 'report.pdf')
 Response.streamJson(rowsAsyncIterable)
-Response.make('ok').cookie('seen', '1', { httpOnly: true }).withHeaders({ 'X-App': 'mason' })
+Response.make('ok').cookie('seen', '1', { httpOnly: true }).withHeaders({ 'X-App': 'plinth' })
 
 Response.macro('created', () => Response.json({ created: true }, 201))
 Response.callMacro('created')
@@ -108,7 +108,7 @@ Response.callMacro('created')
 ## Controllers and binding
 
 ```ts
-import { Container } from '@mason/core'
+import { Container } from '@plinthjs/core'
 
 class UserController {
   show(req: Request) {
@@ -147,7 +147,7 @@ Throw `HttpException(status, message, headers)`, `NotFoundHttpException` or
 its `ExceptionHandler`:
 
 ```ts
-import { ExceptionHandler, HttpException } from '@mason/http'
+import { ExceptionHandler, HttpException } from '@plinthjs/http'
 
 const handler = new ExceptionHandler(/* debug */ false)
   .reportUsing((error, context) => logger.error(error, context))

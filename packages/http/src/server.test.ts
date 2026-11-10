@@ -43,9 +43,9 @@ describe('createServer / serve', () => {
     const res = await fetch(`http://127.0.0.1:${portOf(server)}/echo`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ name: 'mason' }),
+      body: JSON.stringify({ name: 'plinth' }),
     })
-    expect(await res.json()).toEqual({ name: 'mason' })
+    expect(await res.json()).toEqual({ name: 'plinth' })
   })
 
   it('binds route parameters from the URL', async () => {

@@ -8,7 +8,7 @@
  * the {@link import('./manager').SessionManager}'s concern.
  */
 
-import { dataGet } from '@mason/support'
+import { dataGet } from '@plinthjs/support'
 
 import { generateToken } from './csrf'
 

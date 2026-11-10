@@ -49,7 +49,7 @@ export interface MailerOptions {
  * The slice of {@link Mailer} a {@link PendingMail} dispatches through — send plus the queue seam.
  * Keeping this structural lets `PendingMail` accept the real {@link Mailer} or the recording
  * `FakeMailer` interchangeably, without `mailer.ts` value-importing the fake (and the cycle that
- * would create). Mirrors how `@mason/bus` decouples `PendingChain` from `Bus`.
+ * would create). Mirrors how `@plinthjs/bus` decouples `PendingChain` from `Bus`.
  */
 export interface MailDispatcher {
   /** Build and dispatch the mailable, resolving to the transport receipt. */

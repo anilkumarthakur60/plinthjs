@@ -4,7 +4,7 @@ import { Translator, VERSION } from '.'
 
 import type { StringBag } from '.'
 
-describe('@mason/localization barrel', () => {
+describe('@plinthjs/localization barrel', () => {
   it('exports the package version', () => {
     expect(VERSION).toBe('0.1.0')
   })

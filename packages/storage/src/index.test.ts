@@ -10,7 +10,7 @@ import {
   VERSION,
 } from '.'
 
-describe('@mason/storage barrel', () => {
+describe('@plinthjs/storage barrel', () => {
   it('exposes a VERSION string', () => {
     expect(typeof VERSION).toBe('string')
   })
@@ -22,7 +22,7 @@ describe('@mason/storage barrel', () => {
   })
 
   it('re-exports LocalDisk', () => {
-    expect(new LocalDisk({ root: '/tmp/mason-storage-barrel' })).toBeInstanceOf(LocalDisk)
+    expect(new LocalDisk({ root: '/tmp/plinth-storage-barrel' })).toBeInstanceOf(LocalDisk)
   })
 
   it('re-exports PathTraversalError', () => {

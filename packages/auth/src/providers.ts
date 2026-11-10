@@ -2,7 +2,7 @@
  * User providers — the Laravel `Illuminate\Auth\GenericUser` and array/database providers.
  * {@link GenericUser} is a record-backed {@link Authenticatable}; {@link ArrayUserProvider} resolves
  * users from an in-memory list, validating passwords through an injected {@link Hasher}. A
- * database/Eloquent provider implements the same {@link UserProvider} seam against `@mason/orm`.
+ * database/Eloquent provider implements the same {@link UserProvider} seam against `@plinthjs/orm`.
  */
 import { timingSafeEqual } from 'node:crypto'
 
@@ -13,7 +13,7 @@ import type {
   Rememberable,
   UserProvider,
 } from './contracts'
-import type { Hasher } from '@mason/encryption'
+import type { Hasher } from '@plinthjs/encryption'
 
 /** Default column holding a user's remember-me token. */
 const REMEMBER_TOKEN = 'remember_token'

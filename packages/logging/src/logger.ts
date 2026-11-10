@@ -15,7 +15,7 @@ import type { MessageLoggedDispatcher } from './events'
 import type { Handler, LogContext, LogRecord } from './handler'
 import type { LogLevel } from './level'
 
-/** Epoch-millisecond clock — the seam Mason injects everywhere time is observed. */
+/** Epoch-millisecond clock — the seam Plinth injects everywhere time is observed. */
 export type Clock = () => number
 
 /** Options for a {@link Logger}. Injects the clock so record timestamps are deterministic. */

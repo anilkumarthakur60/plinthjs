@@ -1,5 +1,5 @@
-import { Application } from '@mason/core'
-import { HttpKernel, Request, Response, Router } from '@mason/http'
+import { Application } from '@plinthjs/core'
+import { HttpKernel, Request, Response, Router } from '@plinthjs/http'
 import { describe, expect, it } from 'vitest'
 
 import { concurrently, OctaneWorker } from '.'

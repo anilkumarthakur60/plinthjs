@@ -52,7 +52,7 @@ class FakeLock implements LockProvider {
 }
 
 const keyFor = (job: Job, key?: string): string =>
-  `mason-queue-overlap:${job.constructor.name}${key === undefined ? '' : `:${key}`}`
+  `plinth-queue-overlap:${job.constructor.name}${key === undefined ? '' : `:${key}`}`
 
 describe('withoutOverlapping', () => {
   it('acquires the lock, runs the job, and releases the lock again', async () => {
@@ -159,7 +159,7 @@ describe('rateLimited', () => {
     await queue.push(job)
     await queue.work()
     expect(job.ran).toBe(1)
-    expect(hits).toEqual([[`mason-queue-rate:${job.constructor.name}`, 90]])
+    expect(hits).toEqual([[`plinth-queue-rate:${job.constructor.name}`, 90]])
   })
 
   it('releases the job for availableIn seconds once the limit is hit', async () => {
@@ -330,7 +330,7 @@ describe('throttlesExceptions', () => {
     const queue = new ArrayQueue()
     await queue.push(job)
     await queue.work()
-    expect(hits).toEqual([`mason-queue-throttle:${job.constructor.name}`])
+    expect(hits).toEqual([`plinth-queue-throttle:${job.constructor.name}`])
     expect(queue.size()).toBe(1) // released for availableIn(key) seconds once the circuit opened
   })
 })

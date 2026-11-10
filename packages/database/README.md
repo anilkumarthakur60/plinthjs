@@ -1,7 +1,7 @@
-# @mason/database
+# @plinthjs/database
 
-The database layer for [Mason](../../README.md): connections, a fluent query builder, the SQL
-grammar, and a driver seam. Depends on [`@mason/support`](../support).
+The database layer for [Plinth](../../README.md): connections, a fluent query builder, the SQL
+grammar, and a driver seam. Depends on [`@plinthjs/support`](../support).
 
 > **Built from scratch, not on TypeORM** — see the amendment in
 > [ADR-0002](../../docs/adr/0002-eloquent-on-typeorm.md). The builder + grammar mirror Laravel's
@@ -27,7 +27,7 @@ Connection ── table() ──▶ QueryBuilder ──compile──▶ Grammar 
 ## Usage
 
 ```ts
-import { sqliteConnection, raw } from '@mason/database'
+import { sqliteConnection, raw } from '@plinthjs/database'
 
 const db = sqliteConnection() // in-memory; pass { filename } for a file
 
@@ -58,5 +58,5 @@ await db.transaction(async (tx) => {
 `delete` · `toSql` (inspect) · `raw()` escape hatch.
 
 > **Next (Tier 2):** the schema builder + migrations, a connection manager (multiple/read-write
-> connections), pagination, and reimplementing `@mason/orm`'s `DataSource` on top of `Connection`
+> connections), pagination, and reimplementing `@plinthjs/orm`'s `DataSource` on top of `Connection`
 > so the relationship layer runs against real SQL.

@@ -293,8 +293,8 @@ describe('MemoryDisk', () => {
 
   it('json parses a JSON file and rejects missing/invalid ones', async () => {
     const disk = new MemoryDisk()
-    await disk.put('config.json', '{"name":"mason","count":2}')
-    expect(await disk.json('config.json')).toEqual({ name: 'mason', count: 2 })
+    await disk.put('config.json', '{"name":"plinth","count":2}')
+    expect(await disk.json('config.json')).toEqual({ name: 'plinth', count: 2 })
     await expect(disk.json('missing.json')).rejects.toBeInstanceOf(FileNotFoundError)
     await disk.put('broken.json', '{nope')
     await expect(disk.json('broken.json')).rejects.toBeInstanceOf(SyntaxError)

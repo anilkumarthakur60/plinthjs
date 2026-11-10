@@ -1,9 +1,9 @@
 {
-  "name": "@mason/sanctum",
+  "name": "@plinthjs/sanctum",
   "version": "0.1.0",
-  "description": "Mason API token authentication (the Laravel Sanctum equivalent).",
+  "description": "Plinth API token authentication (the Laravel Sanctum equivalent).",
   "keywords": [
-    "mason",
+    "plinth",
     "laravel",
     "framework",
     "typescript",
@@ -50,8 +50,8 @@
     "clean": "rm -rf dist .turbo *.tsbuildinfo"
   },
   "dependencies": {
-    "@mason/support": "workspace:^",
-    "@mason/contracts": "workspace:^"
+    "@plinthjs/support": "workspace:^",
+    "@plinthjs/contracts": "workspace:^"
   },
   "devDependencies": {
     "tsup": "^8.3.5",

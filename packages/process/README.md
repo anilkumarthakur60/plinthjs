@@ -1,6 +1,6 @@
-# @mason/process
+# @plinthjs/process
 
-Mason's OS process runner, the `Illuminate\Process` equivalent. A fluent `PendingProcess` builder
+Plinth's OS process runner, the `Illuminate\Process` equivalent. A fluent `PendingProcess` builder
 over `node:child_process`, a `ProcessResult` with output and exit-code helpers, long-running
 `InvokedProcess` handles, concurrent pools, pipes, and a recording `Process.fake()` for tests that
 never spawns a real process.
@@ -8,13 +8,13 @@ never spawns a real process.
 ## Install
 
 ```sh
-npm install @mason/process
+npm install @plinthjs/process
 ```
 
 ## Usage
 
 ```ts
-import { Process } from '@mason/process'
+import { Process } from '@plinthjs/process'
 
 // A string command runs through a shell; an argv array runs with no shell.
 const result = await Process.run('ls -la')
@@ -86,7 +86,7 @@ const count = await Process.pipe(['cat access.log', 'grep 500', 'wc -l'])
 ## Testing
 
 ```ts
-import { clearFake, Process } from '@mason/process'
+import { clearFake, Process } from '@plinthjs/process'
 
 const fake = Process.fake({
   'git status': { output: 'nothing to commit' },

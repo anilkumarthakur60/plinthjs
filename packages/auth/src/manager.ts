@@ -9,7 +9,7 @@ import { RequestGuard } from './guards'
 
 import type { Guard, UserProvider } from './contracts'
 import type { RequestUserResolver } from './guards'
-import type { Request } from '@mason/http'
+import type { Request } from '@plinthjs/http'
 
 /**
  * Builds a guard on demand. Request-scoped guards capture per-request state in the closure, or read

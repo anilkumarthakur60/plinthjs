@@ -7,7 +7,7 @@
 import { Response } from './response'
 
 import type { Request } from './request'
-import type { Newable } from '@mason/core'
+import type { Newable } from '@plinthjs/core'
 
 /**
  * Container token for the application's {@link ExceptionHandler}. Bind a custom handler under this
@@ -19,7 +19,7 @@ import type { Newable } from '@mason/core'
 // The explicit `: symbol` annotation is mandated by `isolatedDeclarations` (TS9010) for this
 // exported const; ESLint's no-inferrable-types disagrees, so it is disabled on this line.
 // eslint-disable-next-line @typescript-eslint/no-inferrable-types -- required by isolatedDeclarations (TS9010) for exported const
-export const EXCEPTION_HANDLER: symbol = Symbol('mason.exceptionHandler')
+export const EXCEPTION_HANDLER: symbol = Symbol('plinth.exceptionHandler')
 
 /**
  * A reportable callback registered via {@link ExceptionHandler.reportable}. Returning `false` halts
@@ -133,7 +133,7 @@ export class ExceptionHandler {
 
   /**
    * Input keys never flashed back to the session on a validation redirect — the Laravel
-   * `$dontFlash` list, seeded with its defaults. `@mason/http` itself has no redirect/flash path,
+   * `$dontFlash` list, seeded with its defaults. `@plinthjs/http` itself has no redirect/flash path,
    * so the list is stored here and exposed via {@link ExceptionHandler.getDontFlash} for the
    * session/validation layer to consume when it re-flashes old input.
    */
@@ -200,7 +200,7 @@ export class ExceptionHandler {
   /**
    * Replace the list of input keys that must never be flashed back on a validation redirect — the
    * Laravel `$exceptions->dontFlash([...])` equivalent. Defaults to `current_password`, `password`,
-   * and `password_confirmation`. There is no redirect/flash path inside `@mason/http`, so the list
+   * and `password_confirmation`. There is no redirect/flash path inside `@plinthjs/http`, so the list
    * is exposed via {@link ExceptionHandler.getDontFlash} for the session/validation layer that
    * re-flashes old input. Chains.
    */
@@ -352,8 +352,8 @@ export class ExceptionHandler {
 
 /**
  * A numeric `status` carried structurally by a non-{@link HttpException} error — the decoupled
- * contract that lets a `@mason/validation` `ValidationError` (422) or `AuthorizationError` (403)
- * render at the right status without `@mason/http` depending on those packages.
+ * contract that lets a `@plinthjs/validation` `ValidationError` (422) or `AuthorizationError` (403)
+ * render at the right status without `@plinthjs/http` depending on those packages.
  */
 function carriedStatus(error: unknown): number | undefined {
   if (typeof error === 'object' && error !== null && 'status' in error) {

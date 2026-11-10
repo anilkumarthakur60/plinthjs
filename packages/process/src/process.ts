@@ -1,5 +1,5 @@
 /**
- * `@mason/process` core — the Laravel `Illuminate\Process` equivalent, built on Node's
+ * `@plinthjs/process` core — the Laravel `Illuminate\Process` equivalent, built on Node's
  * `child_process` with zero runtime dependencies.
  *
  * A {@link PendingProcess} is a fluent builder describing how to spawn an OS process (command, cwd,

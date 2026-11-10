@@ -1,9 +1,9 @@
 {
-  "name": "@mason/rate-limiter",
+  "name": "@plinthjs/rate-limiter",
   "version": "0.1.0",
-  "description": "Mason rate limiter: attempts, decay, lockout (the Illuminate\\Cache\\RateLimiter equivalent).",
+  "description": "Plinth rate limiter: attempts, decay, lockout (the Illuminate\\Cache\\RateLimiter equivalent).",
   "keywords": [
-    "mason",
+    "plinth",
     "laravel",
     "framework",
     "typescript",
@@ -50,7 +50,7 @@
     "clean": "rm -rf dist .turbo *.tsbuildinfo"
   },
   "dependencies": {
-    "@mason/support": "workspace:^"
+    "@plinthjs/support": "workspace:^"
   },
   "devDependencies": {
     "tsup": "^8.3.5",

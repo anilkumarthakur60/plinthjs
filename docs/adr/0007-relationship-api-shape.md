@@ -1,6 +1,6 @@
 # ADR 0007 — Relationship API shape: `static relations` registry + reserved loaded-data property
 
-- **Status:** Accepted (validated by the `@mason/orm` prototype)
+- **Status:** Accepted (validated by the `@plinthjs/orm` prototype)
 - **Date:** 2026-06-04
 - **Tier:** 2 (prototype, per [ADR-0003](0003-explicit-async-relationships.md))
 

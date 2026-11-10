@@ -1,6 +1,6 @@
-# @mason/console
+# @plinthjs/console
 
-The Mason console layer — the `Illuminate\Console` / Artisan equivalent. A command base whose
+The Plinth console layer — the `Illuminate\Console` / Artisan equivalent. A command base whose
 `signature` is parsed into typed arguments and options, an injectable output writer, and a kernel
 that registers, resolves, and dispatches commands.
 
@@ -10,7 +10,7 @@ nothing touches `process` or the real console by surprise.
 ## Defining a command
 
 ```ts
-import { Command } from '@mason/console'
+import { Command } from '@plinthjs/console'
 
 class MailSendCommand extends Command {
   static signature = 'mail:send {user} {--queue} {--times=1}'
@@ -42,7 +42,7 @@ class MailSendCommand extends Command {
 ## Running commands
 
 ```ts
-import { Kernel, BufferedOutput } from '@mason/console'
+import { Kernel, BufferedOutput } from '@plinthjs/console'
 
 const kernel = new Kernel()
 kernel.register(MailSendCommand)

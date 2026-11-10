@@ -1,9 +1,9 @@
 {
-  "name": "@mason/auth",
+  "name": "@plinthjs/auth",
   "version": "0.1.0",
-  "description": "Mason authentication: guards, user providers, and middleware (the Illuminate\\Auth equivalent).",
+  "description": "Plinth authentication: guards, user providers, and middleware (the Illuminate\\Auth equivalent).",
   "keywords": [
-    "mason",
+    "plinth",
     "laravel",
     "framework",
     "typescript",
@@ -50,9 +50,9 @@
     "clean": "rm -rf dist .turbo *.tsbuildinfo"
   },
   "dependencies": {
-    "@mason/encryption": "workspace:^",
-    "@mason/http": "workspace:^",
-    "@mason/session": "workspace:^"
+    "@plinthjs/encryption": "workspace:^",
+    "@plinthjs/http": "workspace:^",
+    "@plinthjs/session": "workspace:^"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",

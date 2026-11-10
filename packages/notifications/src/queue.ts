@@ -1,9 +1,9 @@
 /**
  * The queued-notification seam — the Laravel `Illuminate\Notifications\Notification implements
  * ShouldQueue` / `SendQueuedNotifications` equivalent. A notification can opt in to being *queued*
- * (handed to a background worker) rather than sent inline. Because Mason notifications are plain
+ * (handed to a background worker) rather than sent inline. Because Plinth notifications are plain
  * classes rather than container-resolved jobs, the opt-in is expressed as a branded {@link SHOULD_QUEUE}
- * flag the {@link NotificationSender} reads, mirroring how `@mason/events` marks queued listeners.
+ * flag the {@link NotificationSender} reads, mirroring how `@plinthjs/events` marks queued listeners.
  *
  * When a notification is queued, the sender wraps the deferred send in a {@link QueuedNotificationJob}
  * and pushes it onto an injectable {@link NotificationQueue}. The default ({@link runInlineQueue})
@@ -48,14 +48,14 @@ export interface NotificationQueue {
  * simply by extending the marker convention via {@link queueable}) to defer a notification onto the
  * {@link NotificationQueue} when sent through {@link NotificationSender.send}.
  */
-export const SHOULD_QUEUE: unique symbol = Symbol('mason.notifications.shouldQueue')
+export const SHOULD_QUEUE: unique symbol = Symbol('plinth.notifications.shouldQueue')
 
 /**
  * Property key carrying a queued notification's delay, in milliseconds — the Laravel
  * `$notification->delay` equivalent. Optional; read by {@link delayOf} and surfaced on the
  * {@link QueuedNotificationJob} so a real queue driver can hold the job before running it.
  */
-export const QUEUE_DELAY: unique symbol = Symbol('mason.notifications.delay')
+export const QUEUE_DELAY: unique symbol = Symbol('plinth.notifications.delay')
 
 /**
  * A notification that opts in to being queued — the Laravel `ShouldQueue` marker equivalent. Carries

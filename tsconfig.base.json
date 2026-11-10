@@ -1,6 +1,6 @@
 {
   "$schema": "https://json.schemastore.org/tsconfig",
-  "display": "Mason base",
+  "display": "Plinth base",
   "compilerOptions": {
     "target": "ES2022",
     "lib": ["ES2022"],
@@ -12,7 +12,7 @@
     "resolveJsonModule": true,
 
     "paths": {
-      "@mason/*": ["./packages/*/src/index.ts"]
+      "@plinthjs/*": ["./packages/*/src/index.ts"]
     },
 
     "strict": true,

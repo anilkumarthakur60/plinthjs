@@ -13,14 +13,14 @@
 
 import { createHmac, timingSafeEqual } from 'node:crypto'
 
-import { Str } from '@mason/support'
+import { Str } from '@plinthjs/support'
 
 import { HttpException } from './exceptions'
 import { Response } from './response'
 
 import type { Middleware, MiddlewareEntry, MiddlewareReference } from './middleware'
 import type { Request } from './request'
-import type { Newable } from '@mason/core'
+import type { Newable } from '@plinthjs/core'
 
 /** Construction options for {@link Router}. */
 export interface RouterOptions {
@@ -80,8 +80,8 @@ export type WherePattern = string | RegExp
 
 /**
  * A renderer the {@link Router} defers {@link Router.view} routes to — given the view name, the
- * data bag, and the request, it produces the HTML string. The Laravel view-factory seam: `@mason/http`
- * has no templating, so the app (or `@mason/view`-style package) installs one via
+ * data bag, and the request, it produces the HTML string. The Laravel view-factory seam: `@plinthjs/http`
+ * has no templating, so the app (or `@plinthjs/view`-style package) installs one via
  * {@link Router.renderViewsUsing} or the `viewRenderer` {@link RouterOptions construction option}.
  */
 export type ViewRenderer = (
@@ -962,7 +962,7 @@ export class Router {
 
   /**
    * Register a `GET` route that renders `view` with `data` — the Laravel `Route::view()` equivalent.
-   * `@mason/http` ships no template engine, so rendering is deferred to the {@link ViewRenderer}
+   * `@plinthjs/http` ships no template engine, so rendering is deferred to the {@link ViewRenderer}
    * configured via {@link Router.renderViewsUsing} (or the `viewRenderer` construction option);
    * dispatching the route without one throws a clear error. The renderer's string becomes an HTML
    * {@link Response}.

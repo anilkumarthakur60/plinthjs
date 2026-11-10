@@ -87,7 +87,7 @@ export class DatabaseManager {
 
   /**
    * Register a custom {@link ConnectionFactory} under `name` — the Laravel `DB::extend` equivalent.
-   * Lets an application wire a driver Mason does not build in (Postgres/MySQL/a fake) by returning a
+   * Lets an application wire a driver Plinth does not build in (Postgres/MySQL/a fake) by returning a
    * {@link Connection} from arbitrary {@link Driver}s. Drops any cached connection for that name so
    * the next resolve rebuilds it. Returns `this`.
    */

@@ -1,7 +1,7 @@
 /**
  * The encrypting session decorator — the Laravel `Illuminate\Session\EncryptedStore` equivalent.
  * {@link EncryptedSessionStore} wraps any {@link SessionStore} and runs the JSON-serialized
- * attribute bag through a structural {@link SessionEncrypter} seam (the `@mason/encryption`
+ * attribute bag through a structural {@link SessionEncrypter} seam (the `@plinthjs/encryption`
  * `Encrypter` shape — `encryptString`/`decryptString`) before/after delegating, so the inner store
  * only ever sees ciphertext. A payload that fails to decrypt (tampered, wrong key, corrupt) reads
  * as `null`, starting a fresh session instead of throwing — Laravel's `DecryptException` fallback.
@@ -10,7 +10,7 @@
 import type { SessionStore } from './store'
 
 /**
- * The structural encrypter seam — the raw-string half of `@mason/encryption`'s `Encrypter`, which
+ * The structural encrypter seam — the raw-string half of `@plinthjs/encryption`'s `Encrypter`, which
  * is assignable as-is. `decryptString` must throw on a tampered or otherwise undecryptable
  * payload; the store converts that throw into a fresh-session `null`.
  */
@@ -33,7 +33,7 @@ const PAYLOAD_KEY = 'payload'
  * so lifetime/garbage-collection semantics are exactly those of the wrapped store:
  *
  * ```ts
- * const encrypter = new Encrypter(key) // @mason/encryption — matches the seam structurally
+ * const encrypter = new Encrypter(key) // @plinthjs/encryption — matches the seam structurally
  * const store = new EncryptedSessionStore(new FileSessionStore('/tmp/sessions'), encrypter)
  * const manager = new SessionManager(store)
  * ```
@@ -41,7 +41,7 @@ const PAYLOAD_KEY = 'payload'
 export class EncryptedSessionStore implements SessionStore {
   /**
    * @param inner     The store actually persisting data; it only ever receives ciphertext.
-   * @param encrypter The encrypter seam (e.g. a `@mason/encryption` `Encrypter`).
+   * @param encrypter The encrypter seam (e.g. a `@plinthjs/encryption` `Encrypter`).
    */
   constructor(
     private readonly inner: SessionStore,

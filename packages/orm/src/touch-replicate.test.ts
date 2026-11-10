@@ -1,9 +1,9 @@
-import { Schema, sqliteConnection } from '@mason/database'
+import { Schema, sqliteConnection } from '@plinthjs/database'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import { Model } from './model'
 
-import type { Connection } from '@mason/database'
+import type { Connection } from '@plinthjs/database'
 
 let clock = new Date('2026-06-07T00:00:00.000Z')
 

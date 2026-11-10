@@ -1,5 +1,5 @@
 /**
- * @mason/broadcasting — the Laravel `Illuminate\Broadcasting` equivalent.
+ * @plinthjs/broadcasting — the Laravel `Illuminate\Broadcasting` equivalent.
  *
  * The event-broadcasting abstraction: the {@link Channel} family (public / {@link PrivateChannel} /
  * {@link PresenceChannel}, each with a wire {@link Channel.name}), the {@link ShouldBroadcast} /
@@ -8,10 +8,10 @@
  * recording {@link BroadcastFake} / {@link ArrayBroadcaster} with assertions), the
  * {@link ChannelRegistry} that authorizes `{param}` channel patterns, the {@link BroadcastManager}
  * that resolves named drivers, and the {@link broadcast} orchestration that drives an event end to
- * end. Depends only on `@mason/support`.
+ * end. Depends only on `@plinthjs/support`.
  */
 
-/** The Mason version this build of `broadcasting` ships with. */
+/** The Plinth version this build of `broadcasting` ships with. */
 export const VERSION = '0.1.0'
 
 export {

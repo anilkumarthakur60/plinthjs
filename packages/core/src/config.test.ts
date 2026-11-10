@@ -4,8 +4,8 @@ import { Config, env, parseDotenv } from './config'
 
 describe('Config', () => {
   it('reads, writes, and checks dot-paths', () => {
-    const config = new Config({ app: { name: 'Mason', debug: false } })
-    expect(config.get('app.name')).toBe('Mason')
+    const config = new Config({ app: { name: 'Plinth', debug: false } })
+    expect(config.get('app.name')).toBe('Plinth')
     expect(config.get('app.debug')).toBe(false)
     expect(config.get('app.missing', 'def')).toBe('def')
     expect(config.has('app.name')).toBe(true)
@@ -21,32 +21,32 @@ describe('Config', () => {
   })
 
   it('all() returns the entire tree', () => {
-    const items = { app: { name: 'Mason' } }
+    const items = { app: { name: 'Plinth' } }
     const config = new Config(items)
     expect(config.all()).toEqual(items)
   })
 
   describe('caching', () => {
     it('cache() snapshots and loadCached() rehydrates', () => {
-      const config = new Config({ app: { name: 'Mason', nested: { k: 1 } } })
+      const config = new Config({ app: { name: 'Plinth', nested: { k: 1 } } })
       const snapshot = config.cache()
 
       const restored = Config.loadCached(snapshot)
-      expect(restored.get('app.name')).toBe('Mason')
+      expect(restored.get('app.name')).toBe('Plinth')
       expect(restored.get('app.nested.k')).toBe(1)
     })
 
     it('the snapshot is deep-cloned and decoupled from the live repository', () => {
-      const config = new Config({ app: { name: 'Mason' } })
+      const config = new Config({ app: { name: 'Plinth' } })
       const snapshot = config.cache()
       // Mutating the source after snapshotting must not leak into the snapshot.
       config.set('app.name', 'Changed')
-      expect((snapshot.items['app'] as { name: string }).name).toBe('Mason')
+      expect((snapshot.items['app'] as { name: string }).name).toBe('Plinth')
 
       // And a repository hydrated from the snapshot is independent of it too.
       const restored = Config.loadCached(snapshot)
       restored.set('app.name', 'Restored')
-      expect((snapshot.items['app'] as { name: string }).name).toBe('Mason')
+      expect((snapshot.items['app'] as { name: string }).name).toBe('Plinth')
     })
 
     it('the cached constructor option wins over passed-in items', () => {
@@ -63,7 +63,7 @@ describe('parseDotenv', () => {
       [
         '# comment',
         '',
-        'APP_NAME=Mason',
+        'APP_NAME=Plinth',
         'export APP_ENV=production',
         'QUOTED="hello world"',
         "SINGLE='raw $value'",
@@ -71,7 +71,7 @@ describe('parseDotenv', () => {
         'INLINE=value # trailing comment',
       ].join('\n'),
     )
-    expect(env['APP_NAME']).toBe('Mason')
+    expect(env['APP_NAME']).toBe('Plinth')
     expect(env['APP_ENV']).toBe('production')
     expect(env['QUOTED']).toBe('hello world')
     expect(env['SINGLE']).toBe('raw $value')
@@ -88,7 +88,7 @@ describe('env', () => {
     EMPTY: '(empty)',
     PORT: '3000',
     RATE: '1.5',
-    NAME: 'mason',
+    NAME: 'plinth',
   }
   it('coerces known forms', () => {
     expect(env('BOOL_TRUE', undefined, source)).toBe(true)
@@ -97,7 +97,7 @@ describe('env', () => {
     expect(env('EMPTY', undefined, source)).toBe('')
     expect(env('PORT', undefined, source)).toBe(3000)
     expect(env('RATE', undefined, source)).toBe(1.5)
-    expect(env('NAME', undefined, source)).toBe('mason')
+    expect(env('NAME', undefined, source)).toBe('plinth')
   })
   it('returns defaults (incl. thunks) when unset', () => {
     expect(env('MISSING', 'fallback', source)).toBe('fallback')
@@ -107,9 +107,9 @@ describe('env', () => {
 
 describe('Config.getMany / prepend / push', () => {
   it('getMany returns a record keyed by the requested dot-paths', () => {
-    const config = new Config({ app: { name: 'Mason', env: 'local' } })
+    const config = new Config({ app: { name: 'Plinth', env: 'local' } })
     expect(config.getMany(['app.name', 'app.env'])).toEqual({
-      'app.name': 'Mason',
+      'app.name': 'Plinth',
       'app.env': 'local',
     })
     expect(config.getMany(['app.missing'])).toEqual({ 'app.missing': undefined })
@@ -142,7 +142,7 @@ describe('Config.getMany / prepend / push', () => {
 const repo = (): Config =>
   new Config({
     app: {
-      name: 'Mason',
+      name: 'Plinth',
       workers: 4,
       ratio: 1.5,
       debug: true,
@@ -154,7 +154,7 @@ const repo = (): Config =>
 describe('Config typed getters', () => {
   describe('string()', () => {
     it('returns a present string and a default for a missing key', () => {
-      expect(repo().string('app.name')).toBe('Mason')
+      expect(repo().string('app.name')).toBe('Plinth')
       expect(repo().string('app.missing', 'fallback')).toBe('fallback')
     })
 

@@ -33,7 +33,7 @@ import type {
   UserProvider,
 } from '.'
 
-describe('@mason/contracts barrel', () => {
+describe('@plinthjs/contracts barrel', () => {
   it('exposes a VERSION string', () => {
     expect(typeof VERSION).toBe('string')
   })

@@ -1,6 +1,6 @@
 /**
  * Queue lifecycle events — the `Illuminate\Queue\Events` equivalents. Drivers accept an optional
- * {@link EventsDispatcher} seam (`{ dispatch(e) }`, satisfied by `@mason/events`' dispatcher without
+ * {@link EventsDispatcher} seam (`{ dispatch(e) }`, satisfied by `@plinthjs/events`' dispatcher without
  * importing it) and announce each job's journey: {@link JobQueued} when an envelope is stored,
  * {@link JobProcessing} before every attempt, {@link JobProcessed} after a successful one,
  * {@link JobReleased} when a job is put back on the queue (a backoff retry or a middleware
@@ -12,7 +12,7 @@ import type { Job } from './job'
 
 /**
  * The events seam queue drivers dispatch lifecycle events through — a structural slice of an event
- * dispatcher (`@mason/events`' `dispatch(event)` satisfies it, as does any `{ dispatch }` recorder in
+ * dispatcher (`@plinthjs/events`' `dispatch(event)` satisfies it, as does any `{ dispatch }` recorder in
  * tests). Optional everywhere: when omitted, drivers stay silent.
  */
 export interface EventsDispatcher {

@@ -5,12 +5,12 @@
  * {@link Factory.count}, {@link Factory.state}, and {@link Factory.sequence}. Factories are immutable:
  * every builder returns a new {@link Factory}, so a base factory can be reused freely.
  *
- * Unlike Laravel, no Faker is bundled (Mason stays dependency-free) — the definition supplies values,
+ * Unlike Laravel, no Faker is bundled (Plinth stays dependency-free) — the definition supplies values,
  * receiving the zero-based `index` so sequences and unique fields are easy to derive. Plug in any
  * data generator you like inside the definition.
  *
  * **Array contract.** Unlike Laravel (where `make()` returns a single model when `count` is unset and
- * a collection otherwise), Mason's `make`/`create`/`raw` *always* return arrays of length
+ * a collection otherwise), Plinth's `make`/`create`/`raw` *always* return arrays of length
  * {@link Factory.count} — singular {@link Factory.makeOne}/{@link Factory.createOne}/{@link Factory.rawOne}
  * cover the one-model case. This preserves the package's original behaviour; {@link Factory.makeMany}/
  * {@link Factory.createMany} are added as Laravel-named conveniences over the same array contract.
@@ -19,7 +19,7 @@ import { BelongsTo, HasMany, HasOne } from './relations'
 
 import type { Model, ModelStatic } from './model'
 import type { Relation } from './relations'
-import type { Row } from '@mason/database'
+import type { Row } from '@plinthjs/database'
 
 /** Produces the default attributes for the model at zero-based `index`. */
 export type FactoryDefinition = (index: number) => Row

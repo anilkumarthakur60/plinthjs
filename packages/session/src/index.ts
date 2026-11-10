@@ -1,5 +1,5 @@
 /**
- * @mason/session — the Laravel `Illuminate\Session` equivalent.
+ * @plinthjs/session — the Laravel `Illuminate\Session` equivalent.
  *
  * A swappable {@link SessionStore} contract (with the in-memory {@link ArraySessionStore}, the
  * JSON-file {@link FileSessionStore}, the seam-backed {@link CacheSessionStore} and
@@ -24,7 +24,7 @@ import type { SessionEncrypter } from './encrypted-store'
 import type { SessionManagerOptions } from './manager'
 import type { ArraySessionStoreOptions, SessionStore } from './store'
 
-/** The Mason version this build of `session` ships with. */
+/** The Plinth version this build of `session` ships with. */
 export const VERSION = '0.1.0'
 
 /**
@@ -41,7 +41,7 @@ export function arraySession(options: ArraySessionStoreOptions & SessionManagerO
 
 /**
  * Convenience: a {@link SessionManager} backed by a {@link CacheSessionStore} over the given
- * {@link SessionCache} seam (e.g. a `@mason/cache` repository) — the `'redis'`/`'memcached'`
+ * {@link SessionCache} seam (e.g. a `@plinthjs/cache` repository) — the `'redis'`/`'memcached'`
  * config-driver equivalent.
  */
 export function cacheSession(
@@ -54,7 +54,7 @@ export function cacheSession(
 
 /**
  * Convenience: a {@link SessionManager} backed by a {@link DatabaseSessionStore} over the given
- * {@link SessionDatabase} seam (e.g. a `@mason/database` connection), sharing one injected clock
+ * {@link SessionDatabase} seam (e.g. a `@plinthjs/database` connection), sharing one injected clock
  * across both — the `'database'` config-driver equivalent.
  */
 export function databaseSession(
@@ -67,7 +67,7 @@ export function databaseSession(
 
 /**
  * Convenience: a {@link SessionManager} over an {@link EncryptedSessionStore} wrapping `inner`
- * with the given {@link SessionEncrypter} (e.g. a `@mason/encryption` `Encrypter`) — the
+ * with the given {@link SessionEncrypter} (e.g. a `@plinthjs/encryption` `Encrypter`) — the
  * `session.encrypt = true` config equivalent.
  */
 export function encryptedSession(

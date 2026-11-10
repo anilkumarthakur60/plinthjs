@@ -1,6 +1,6 @@
 import nodeProcess from 'node:process'
 
-import { Collection } from '@mason/support'
+import { Collection } from '@plinthjs/support'
 import { describe, expect, it } from 'vitest'
 
 import { Event } from './event'
@@ -273,7 +273,7 @@ describe('Schedule.runDueEvents', () => {
     // After release, a fresh tick runs again.
     await schedule.runDueEvents(at(2026, 6, 4, 9, 2))
     expect(invocations).toBe(2)
-    expect(event.mutexName()).toBe('mason/schedule-* * * * *')
+    expect(event.mutexName()).toBe('plinth/schedule-* * * * *')
   })
 
   it('uses an injected lock store', async () => {
@@ -291,7 +291,7 @@ describe('Schedule.runDueEvents', () => {
       .everyMinute()
       .withoutOverlapping()
     await schedule.runDueEvents(at(2026, 6, 4, 9, 0))
-    expect(acquired).toEqual(['mason/schedule-digest'])
+    expect(acquired).toEqual(['plinth/schedule-digest'])
   })
 
   it('does nothing when nothing is due', async () => {

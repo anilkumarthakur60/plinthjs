@@ -1,7 +1,7 @@
 /**
- * @mason/tinker — the Mason REPL, the Laravel `Laravel\Tinker` equivalent.
+ * @plinthjs/tinker — the Plinth REPL, the Laravel `Laravel\Tinker` equivalent.
  *
- * A dependency-free (Node built-ins + `@mason/core`/`@mason/support` only) REPL split into a
+ * A dependency-free (Node built-ins + `@plinthjs/core`/`@plinthjs/support` only) REPL split into a
  * testable engine and a thin interactive wrapper:
  *
  * - {@link Tinker} runs snippets in a persistent `node:vm` context, returning the last expression's
@@ -12,7 +12,7 @@
  *   launch under a test runner.
  */
 
-/** The Mason version this build of `tinker` ships with. */
+/** The Plinth version this build of `tinker` ships with. */
 export const VERSION = '0.1.0'
 
 export { type StartOptions, start } from './start'

@@ -14,7 +14,7 @@
 import { mkdir, readdir, readFile, unlink, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 
-/** Epoch-millisecond clock — the seam Mason injects everywhere time is observed. */
+/** Epoch-millisecond clock — the seam Plinth injects everywhere time is observed. */
 export type Clock = () => number
 
 /** Options for an {@link ArraySessionStore} — injects the clock so garbage collection is testable. */

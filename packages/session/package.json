@@ -1,9 +1,9 @@
 {
-  "name": "@mason/session",
+  "name": "@plinthjs/session",
   "version": "0.1.0",
-  "description": "Mason session: store, flash, CSRF, cookies (the Illuminate\\Session equivalent).",
+  "description": "Plinth session: store, flash, CSRF, cookies (the Illuminate\\Session equivalent).",
   "keywords": [
-    "mason",
+    "plinth",
     "laravel",
     "framework",
     "typescript",
@@ -50,8 +50,8 @@
     "clean": "rm -rf dist .turbo *.tsbuildinfo"
   },
   "dependencies": {
-    "@mason/http": "workspace:^",
-    "@mason/support": "workspace:^"
+    "@plinthjs/http": "workspace:^",
+    "@plinthjs/support": "workspace:^"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",

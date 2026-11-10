@@ -45,7 +45,7 @@ export interface RenderedMailMessage {
   actionText: string | undefined
   /** The call-to-action button URL, or `undefined` when no action was set. */
   actionUrl: string | undefined
-  /** The closing salutation (e.g. `Regards, Mason`), or `undefined` when none was set. */
+  /** The closing salutation (e.g. `Regards, Plinth`), or `undefined` when none was set. */
   salutation: string | undefined
   /** The message level — `info` unless {@link MailMessage.level} (or `success`/`error`) was used. */
   level: MailMessageLevel
@@ -134,7 +134,7 @@ export class MailMessage {
   }
 
   /**
-   * Set the closing salutation (e.g. `Regards, Mason`) — the `MailMessage::salutation` equivalent.
+   * Set the closing salutation (e.g. `Regards, Plinth`) — the `MailMessage::salutation` equivalent.
    * Returns `this` for chaining.
    *
    * @param salutation The salutation line.

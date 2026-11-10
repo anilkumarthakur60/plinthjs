@@ -1,9 +1,9 @@
 {
-  "name": "@mason/bus",
+  "name": "@plinthjs/bus",
   "version": "0.1.0",
-  "description": "Mason command bus: dispatch to handlers through a middleware pipeline (the Illuminate\\Bus equivalent).",
+  "description": "Plinth command bus: dispatch to handlers through a middleware pipeline (the Illuminate\\Bus equivalent).",
   "keywords": [
-    "mason",
+    "plinth",
     "laravel",
     "framework",
     "typescript",
@@ -50,8 +50,8 @@
     "clean": "rm -rf dist .turbo *.tsbuildinfo"
   },
   "dependencies": {
-    "@mason/queue": "workspace:^",
-    "@mason/support": "workspace:^"
+    "@plinthjs/queue": "workspace:^",
+    "@plinthjs/support": "workspace:^"
   },
   "devDependencies": {
     "tsup": "^8.3.5",

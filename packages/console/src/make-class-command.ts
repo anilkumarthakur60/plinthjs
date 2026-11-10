@@ -1,11 +1,11 @@
 /**
  * `MakeClassCommand` — a concrete {@link GeneratorCommand}, the Laravel `make:class` equivalent.
  * It exists to prove the generator base end to end: given a name it renders a minimal class stub and
- * writes a `.ts` file under `src/`. The class name is normalised to StudlyCase via `@mason/support`'s
+ * writes a `.ts` file under `src/`. The class name is normalised to StudlyCase via `@plinthjs/support`'s
  * {@link Str}.
  */
 
-import { Str } from '@mason/support'
+import { Str } from '@plinthjs/support'
 
 import { GeneratorCommand } from './generator-command'
 

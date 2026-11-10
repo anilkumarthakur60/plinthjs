@@ -2,7 +2,7 @@
  * `HasApiTokens` — the Laravel Sanctum `HasApiTokens` trait equivalent, as a helper bound to a
  * {@link TokenStore} and a tokenable owner.
  *
- * Mason has no PHP traits, so instead of mixing methods into a model class this returns a small
+ * Plinth has no PHP traits, so instead of mixing methods into a model class this returns a small
  * object whose `createToken` / `tokens` / `tokenCan` are pre-bound to one owner. The owner's id and
  * (optional) morph type are stamped onto every token it issues, and `tokens()` lists only that
  * owner's tokens.

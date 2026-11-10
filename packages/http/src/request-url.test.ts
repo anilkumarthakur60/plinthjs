@@ -10,7 +10,7 @@ describe('Request input presence helpers', () => {
     method: 'POST',
     url: '/submit',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ name: 'mason', empty: '', age: 7 }),
+    body: JSON.stringify({ name: 'plinth', empty: '', age: 7 }),
   })
 
   it('anyFilled is true when at least one key is present and not blank', () => {
@@ -93,12 +93,12 @@ describe('Request host/scheme accessors', () => {
 
 describe('Request full-URL helpers', () => {
   const req = new Request({
-    url: '/search?q=mason&page=2',
+    url: '/search?q=plinth&page=2',
     headers: { host: 'acme.test' },
   })
 
   it('fullUrl includes scheme, host, path, and query', () => {
-    expect(req.fullUrl()).toBe('http://acme.test/search?q=mason&page=2')
+    expect(req.fullUrl()).toBe('http://acme.test/search?q=plinth&page=2')
   })
 
   it('fullUrl falls back to the path form when no host is known', () => {
@@ -108,24 +108,24 @@ describe('Request full-URL helpers', () => {
 
   it('fullUrlWithQuery merges and overrides query parameters', () => {
     expect(req.fullUrlWithQuery({ page: 3, sort: 'name' })).toBe(
-      'http://acme.test/search?q=mason&page=3&sort=name',
+      'http://acme.test/search?q=plinth&page=3&sort=name',
     )
   })
 
   it('fullUrlWithoutQuery drops the given keys', () => {
-    expect(req.fullUrlWithoutQuery(['page'])).toBe('http://acme.test/search?q=mason')
+    expect(req.fullUrlWithoutQuery(['page'])).toBe('http://acme.test/search?q=plinth')
     expect(req.fullUrlWithoutQuery(['q', 'page'])).toBe('http://acme.test/search')
   })
 
   it('fullUrlIs matches with wildcards', () => {
     expect(req.fullUrlIs('http://acme.test/search*')).toBe(true)
-    expect(req.fullUrlIs('http://acme.test/search?q=mason&page=2')).toBe(true)
+    expect(req.fullUrlIs('http://acme.test/search?q=plinth&page=2')).toBe(true)
     expect(req.fullUrlIs('https://*')).toBe(false)
   })
 
   it('host and route name survive request cloning', () => {
     const cloned = req.merge({ extra: 1 })
-    expect(cloned.fullUrl()).toBe('http://acme.test/search?q=mason&page=2')
+    expect(cloned.fullUrl()).toBe('http://acme.test/search?q=plinth&page=2')
     const named = req.withRouteName('search.index').merge({ extra: 1 })
     expect(named.routeIs('search.*')).toBe(true)
   })

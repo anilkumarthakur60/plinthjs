@@ -13,7 +13,7 @@ import { createHash } from 'node:crypto'
 import { mkdir, readFile, rm, unlink, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 
-/** Epoch-millisecond clock — the seam Mason injects everywhere time is observed. */
+/** Epoch-millisecond clock — the seam Plinth injects everywhere time is observed. */
 export type Clock = () => number
 
 /** Options shared by every {@link Store} — injects the clock so expiry is testable. */

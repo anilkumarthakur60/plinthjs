@@ -1,7 +1,7 @@
 /**
  * The `QueueManager` — the `Illuminate\Queue\QueueManager` equivalent. It resolves named queue
  * connections to {@link Queue} instances (building each on first use and caching it) and tracks a
- * default connection, mirroring Laravel's `Queue::connection('redis')` surface. Modelled on Mason's
+ * default connection, mirroring Laravel's `Queue::connection('redis')` surface. Modelled on Plinth's
  * other managers (the cache `CacheManager` / core `LogManager`): a registry of factories
  * (`name -> () => Queue`), with the built-in `sync` and `array` drivers registered up front and the
  * injected clock + failed-jobs store forwarded to every connection it builds.

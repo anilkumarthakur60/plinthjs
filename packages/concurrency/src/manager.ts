@@ -1,6 +1,6 @@
 /**
  * The {@link ConcurrencyManager} — the `Illuminate\Concurrency\ConcurrencyManager` equivalent,
- * shaped like the repo's other managers (e.g. `@mason/cache`'s `CacheManager`). It resolves named
+ * shaped like the repo's other managers (e.g. `@plinthjs/cache`'s `CacheManager`). It resolves named
  * {@link ConcurrencyDriver}s from a registry of factories (building each on first use and caching the
  * instance) and tracks a default driver, mirroring Laravel's `Concurrency::driver('process')`.
  *

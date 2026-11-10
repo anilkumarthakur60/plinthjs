@@ -1,6 +1,6 @@
-# Mason scope contract — the complete component map
+# Plinth scope contract — the complete component map
 
-> This is the **living scope contract**: the authoritative list of everything Mason intends to
+> This is the **living scope contract**: the authoritative list of everything Plinth intends to
 > build, mapped Laravel → JavaScript. It is committed to the repo (Part VIII, step 5) and
 > updated as scope evolves. Every row gets built — "no scope cuts."
 
@@ -15,7 +15,7 @@
 
 ## Core framework (Illuminate)
 
-| Laravel component                                               | Mason approach                                                                                                                                                                                                                                                           | Difficulty | Pkg        | Status |
+| Laravel component                                               | Plinth approach                                                                                                                                                                                                                                                           | Difficulty | Pkg        | Status |
 | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------- | ---------- | ------ |
 | Application / bootstrap / lifecycle                             | From-scratch `Application` (a `Container` subclass): provider register+boot lifecycle, booting/booted/terminating, env helpers, maintenance mode, node:path path helpers                                                                                                 | Build      | core       | ✅     |
 | Service Container (binding, contextual, tagging)                | From-scratch `Container`: bind/singleton/instance/alias, contextual binding, tagging, bindIf/extend/resolving + before/after-resolving, `call` method injection, scoped, rebinding/refresh, flush                                                                        | Build      | core       | ✅     |
@@ -38,7 +38,7 @@
 | Pipeline                                                        | Port directly                                                                                                                                                                                                                                                            | Port       | support    | ✅     |
 | Macroable / Conditionable / Tappable traits                     | Mixin utilities                                                                                                                                                                                                                                                          | Build      | support    | ✅     |
 
-> **`support` Tier-1 core is shipped (`@mason/support` 0.1.0):** `Collection`/`collect`, `Arr`,
+> **`support` Tier-1 core is shipped (`@plinthjs/support` 0.1.0):** `Collection`/`collect`, `Arr`,
 > `Str`/`Stringable`, `Num`, `Pipeline`, the three mixins, and the global helpers — 169 tests.
 > The `Str`/`Number` long-tail and UUID/ULID generators now ship too: `Str` gains pattern matching
 > (`is`/`isMatch`/`match`/`matchAll`), substring/word/replace/trim/wrap helpers, `swap`/`squish`/
@@ -57,7 +57,7 @@
 > `pull`/`put`/`pop`/`shift`/`splice`, `median`/`mode`/`percentage`, `search`/`firstOrFail`/`implode`/
 > `forPage`, and the `*Strict` where-variants).
 >
-> **`core` Tier-1 surface is shipped (`@mason/core` 0.1.0):** `Container` (bindings, singletons,
+> **`core` Tier-1 surface is shipped (`@plinthjs/core` 0.1.0):** `Container` (bindings, singletons,
 > instances, aliases, tagging, contextual binding), `Config` + `.env` parsing/`env()`,
 > `ServiceProvider`, `Application` (provider lifecycle), and the `Proxy`-backed facades — 56 tests.
 > Now also: container `bindIf`/`singletonIf`/`extend`/`resolving`/`factory`/`forgetInstance`, app
@@ -71,7 +71,7 @@
 > amendment, so there is no Nest backing to wait on. **Service Providers** stays 🚧 only for
 > deferred providers + asset-publishing helpers; the register→boot lifecycle itself is shipped.
 >
-> **`@mason/contracts` shipped (new foundation, 23 tests):** an interfaces/types-only, zero-runtime,
+> **`@plinthjs/contracts` shipped (new foundation, 23 tests):** an interfaces/types-only, zero-runtime,
 > dependency-free package — the `Illuminate\Contracts` equivalent. It holds the cross-package
 > interfaces (`Arrayable`/`Jsonable`/`Renderable`; `HasHttpStatus`/`HasErrorBag`; `Hasher`,
 > `Encrypter`; `Authenticatable`/`Guard`/`UserProvider`/`Rememberable`; `CacheStore`/`CacheRepository`;
@@ -88,12 +88,12 @@
 > **`bus`** gained `fake()` assertions, command chaining, `dispatchSync`/`dispatchNow`, and per-command
 > middleware (83). All dependency-free.
 >
-> **`http` HTTP layer shipped (`@mason/http` 0.1.0):** an own lean layer over Node's built-in
+> **`http` HTTP layer shipped (`@plinthjs/http` 0.1.0):** an own lean layer over Node's built-in
 > `node:http` — immutable `Request` + fluent `Response`, the `runMiddleware` pipeline (global/route/
 > group + `terminate`), `HttpException`/`ExceptionHandler` (JSON-vs-HTML negotiation), the `Router`
 > (required + optional params, groups with shared prefix/middleware, named routes + `Router.url()`
 > generation, `fallback`, HEAD→GET, 404/405 with `Allow`), and the `HttpKernel` driving the request
-> lifecycle — resolving `[Controller, method]` actions through the `@mason/core` container — plus a
+> lifecycle — resolving `[Controller, method]` actions through the `@plinthjs/core` container — plus a
 > `createServer`/`serve` adapter. The kernel is socket-free (`kernel.handle(request)`), so the whole
 > pipeline is unit-testable without a server. 42 tests.
 >
@@ -104,7 +104,7 @@
 > (Laravel-faithful). `resolver(value, req)` may be sync or async. An abstract `Controller` base ships
 > as the optional convention anchor for `[Controller, method]` actions.
 >
-> **`session` wired into HTTP (`@mason/session`):** `startSession` loads/persists the session over
+> **`session` wired into HTTP (`@plinthjs/session`):** `startSession` loads/persists the session over
 > the request cookie and exposes it to handlers via `getSession(req)` (the `Request` now carries a
 > generic attribute bag); `verifyCsrfToken` enforces the token on state-changing requests (`_token`
 > field or `X-CSRF-TOKEN`/`X-XSRF-TOKEN` header, constant-time compare → `419`) and publishes the
@@ -118,18 +118,18 @@
 > (`flashInput`/`getOldInput`/`old`/`hasOldInput`, dot-path via `dataGet`, aging out after one
 > request) plus `push`/`remember`/`replace`/`only`/`except`/`missing`.
 >
-> **`validation` FormRequest layer shipped (`@mason/validation`, 9 tests):** `FormRequest` binds the
+> **`validation` FormRequest layer shipped (`@plinthjs/validation`, 9 tests):** `FormRequest` binds the
 > rule `Validator` to an HTTP `Request`. Subclass it with `rules()` (plus optional `messages()`,
 > `authorize()`, `prepareForValidation()`), then `validate()` — or the static `FormRequest.validate(req)`
 > factory — authorizes (false → `AuthorizationError`, a 403) and validates (failure → `ValidationError`,
 > a 422), returning only the validated subset. It reads the merged request input and exposes
-> `errors()`/`passes()`/`input()`/`all()`. (`@mason/validation` now depends on `@mason/http`.)
+> `errors()`/`passes()`/`input()`/`all()`. (`@plinthjs/validation` now depends on `@plinthjs/http`.)
 >
 > **End-to-end error rendering (9 tests).** The HTTP `ExceptionHandler` now renders errors
 > _structurally_: any thrown error carrying a numeric `status` (and an optional `errors` bag) renders
 > at that status, with the bag included as JSON. So a failed `FormRequest` becomes a `422` with its
 > errors and an unauthorized one a `403` — and `ValidationError`/`AuthorizationError` carry those
-> statuses — all without `@mason/http` depending on `@mason/validation` (no import cycle).
+> statuses — all without `@plinthjs/http` depending on `@plinthjs/validation` (no import cycle).
 >
 > **HTTP routing depth + handler report side (23 tests).** Routing gained subdomain/domain matching
 > (`Route.domain('{account}.myapp.com')` — domain `{param}`s merge ahead of path params; a request
@@ -148,7 +148,7 @@
 > `whenFilled`/`keys` and immutable `merge`/`mergeIfMissing` (clone with a merged-input overlay).
 > So **Middleware is now ✅**; HTTP Request stays 🚧 only for multipart file uploads.
 >
-> **Conditional + array validation shipped (10 tests) — `@mason/validation` is now complete.** The
+> **Conditional + array validation shipped (10 tests) — `@plinthjs/validation` is now complete.** The
 > implicit conditional rules `required_if`/`required_unless`/`required_with`/`required_with_all`/
 > `required_without`/`required_without_all` run even on empty values and gate on sibling fields.
 > Wildcard rule paths (`items.*.name`, `tags.*`) expand against the data so each array element is
@@ -156,12 +156,12 @@
 
 ## Database & ORM
 
-| Laravel component                                                                           | Mason approach                                                                                                                                                          | Difficulty | Pkg          | Status |
+| Laravel component                                                                           | Plinth approach                                                                                                                                                          | Difficulty | Pkg          | Status |
 | ------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- | ------------ | ------ |
 | Query Builder (joins, unions, subqueries, raw, aggregates, locking, chunking, lazy, upsert) | Own fluent builder + grammar over a driver seam; unions, upsert (ON CONFLICT), locking clauses, cursor pagination                                                       | Build      | database     | ✅     |
 | Pagination (length-aware, simple, cursor)                                                   | LengthAware/Simple paginators + opaque-cursor `CursorPaginator`                                                                                                         | Build      | database/orm | ✅     |
 | Migrations + Schema builder                                                                 | Fluent `Schema` + migration runner                                                                                                                                      | Build      | database     | ✅     |
-| Seeding                                                                                     | `Seeder` base (run + nested `call`) + `runSeeders`/`Seeder.call` runner with once-dedup (mason CLI later)                                                               | Build      | database     | ✅     |
+| Seeding                                                                                     | `Seeder` base (run + nested `call`) + `runSeeders`/`Seeder.call` runner with once-dedup (plinth CLI later)                                                               | Build      | database     | ✅     |
 | DB connections (read/write split, multiple, transactions, deadlock retry)                   | `Connection` + driver seam + transactions/savepoints + deadlock retry + read/write split (sticky) + `DatabaseManager` (named connections, extend)                       | Build      | database     | ✅     |
 | Redis integration                                                                           | `/redis`: deps-free RESP client over node:net (incremental parser, pipeline, MULTI/EXEC, pub/sub) + command sugar + `RedisManager` (no external client)                 | Build      | redis        | ✅     |
 | Eloquent — models, mass assignment, defaults                                                | `Model` active record: fillable/guarded, fill/create/forceFill                                                                                                          | Build      | orm          | ✅     |
@@ -177,7 +177,7 @@
 | Serialization (toArray/toJson, hidden/visible/appends, date format)                         | toJSON/toObject with hidden/visible/appends + casts + loaded relations                                                                                                  | Build      | orm          | ✅     |
 | Factories (states, callbacks, relationships, sequences)                                     | `Factory` (count/state/sequence/make(One)/create(One)/raw + makeMany/createMany + afterMaking/afterCreating + for/has relationships); bring-your-own data, no Faker dep | Build      | orm          | ✅     |
 
-> **`database` query layer shipped (`@mason/database` 0.1.0):** own `Connection` + `Grammar`
+> **`database` query layer shipped (`@plinthjs/database` 0.1.0):** own `Connection` + `Grammar`
 > (SQL compiler) + fluent `QueryBuilder` over a `Driver` seam, first driver Node's built-in
 > `node:sqlite` (zero native deps). where/joins/groups/having/orders/limits, aggregates,
 > insert/update/delete/insertGetId, transactions, `raw()` — 38 tests (compilation + real
@@ -188,17 +188,17 @@
 > tests across the workspace**. Still 🚧: query-builder long tail (unions/upsert/locking/cursor
 > pagination), read-write split + deadlock retry, seeding.
 
-> **`orm` relationship prototype shipped (`@mason/orm` 0.0.1):** the ADR-0003 gating experiment.
+> **`orm` relationship prototype shipped (`@plinthjs/orm` 0.0.1):** the ADR-0003 gating experiment.
 > `Model` + `QueryBuilder` + `Relation` (`hasMany`/`hasOne`/`belongsTo`) over a pluggable
 > `DataSource`, with the four async access patterns (`with`/`load`/`related`/throwing property)
 > and **batched eager loading proven to avoid N+1** (16 tests). Decision recorded in
 > [ADR-0007](../adr/0007-relationship-api-shape.md). **Now runs against real SQL**: the
-> `ConnectionDataSource` adapter implements the seam over `@mason/database`, so the same
+> `ConnectionDataSource` adapter implements the seam over `@plinthjs/database`, so the same
 > `with`/`load`/`related` API executes through the query builder (4 integration tests).
-> **Active-record layer shipped (`@mason/orm` 0.1.0, 89 tests):** mass-assignment (fillable/
+> **Active-record layer shipped (`@plinthjs/orm` 0.1.0, 89 tests):** mass-assignment (fillable/
 > guarded), attribute casts (int/float/bool/string/json/array/object/date/datetime + custom),
 > timestamps (injected clock), soft deletes (trashed/restore/withTrashed/onlyTrashed), CRUD over
-> `@mason/database` (`save`/`create`/`find`/`findOrFail`/`all`/`update`/`delete`/`fresh`) with
+> `@plinthjs/database` (`save`/`create`/`find`/`findOrFail`/`all`/`update`/`delete`/`fresh`) with
 > dirty-tracking, global + local scopes, and serialization (hidden/visible/appends). `Model.query()`
 > stays the relationship builder; `Model.newQuery()` returns the new `EloquentBuilder` — the
 > relationship layer is untouched (16 original tests still green). **Shipped:** factories (`Factory` +
@@ -218,7 +218,7 @@
 > so `belongsToMany` now supports `attach`/`detach`/`sync`/`toggle` (batched pivot writes, per-id
 > pivot data via a `Map`, accepts ids or models); `belongsTo` gained `associate`/`dissociate` (sets
 > the FK + loaded relation in memory); and the `hasOne`/`hasMany` family gained
-> `save`/`saveMany`/`create`/`createMany` (set the FK, then persist through `@mason/database`). The
+> `save`/`saveMany`/`create`/`createMany` (set the FK, then persist through `@plinthjs/database`). The
 > relation instance is reachable for mutation via `model.relation(name)`.
 >
 > **Constrained eager loading shipped (5 tests):** `with`/`load` now accept constraint specs —
@@ -242,9 +242,9 @@
 
 ## Console, services & security
 
-| Laravel component                                                         | Mason approach                                                                                                                                                                                                                                                     | Difficulty | Pkg           | Status |
+| Laravel component                                                         | Plinth approach                                                                                                                                                                                                                                                     | Difficulty | Pkg           | Status |
 | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------- | ------------- | ------ |
-| Artisan console (commands, args/options, I/O, isolatable, signals, stubs) | Command base + signature parser + Kernel + injectable I/O (ask/secret/confirm/choice/table) + GeneratorCommand stubs (mason binary later)                                                                                                                          | Build      | console       | ✅     |
+| Artisan console (commands, args/options, I/O, isolatable, signals, stubs) | Command base + signature parser + Kernel + injectable I/O (ask/secret/confirm/choice/table) + GeneratorCommand stubs (plinth binary later)                                                                                                                          | Build      | console       | ✅     |
 | Laravel Prompts (interactive CLI)                                         | Built deps-free over the Input/Output seams: text/password/confirm/select/multiselect/suggest/search/spin/progress + note/info/warning/error/intro/outro (line-based; TTY cursor-nav later)                                                                        | Build      | console       | ✅     |
 | Task scheduling (cron, sub-minute, hooks, single-server, background)      | `CronExpression` + fluent `Schedule`/`Event` + due-resolution runner + before/after/onSuccess/onFailure + sendOutputTo/pingBefore/thenPing hooks + withoutOverlapping(TTL)/onOneServer + when/skip + between/unlessBetween + environments + full frequency helpers | Build      | scheduling    | ✅     |
 | Cache (drivers, atomic locks, tagged, events, `remember`)                 | `CacheManager` + `Repository` + Array/File (node:fs) stores + atomic locks + tagged cache + remember/add/pull/many/putMany/increment/decrement (redis/memcached need drivers, out of dependency-free scope)                                                        | Build      | cache         | ✅     |
@@ -255,74 +255,74 @@
 | File storage (local/S3/FTP, uploads, streaming, temp URLs, visibility)    | Disk + LocalDisk (node:fs) + MemoryDisk + scoped disk + full file/dir/metadata ops + manager (S3/FTP need deps — out of dependency-free scope)                                                                                                                     | Build      | storage       | ✅     |
 | HTTP client (concurrent, retries, macros, fakes)                          | Fluent client over global `fetch`: retries w/ backoff, concurrent pool, auth/query builders, before-sending middleware, injectable fake                                                                                                                            | Build      | http-client   | ✅     |
 | Localization (translations, pluralization, JSON strings)                  | `Translator`: nested keys, JSON-string keys, replacements, choice/ranges, fallback chain + FileLoader (node:fs) for grouped/JSON/namespaced (`pkg::group.key`) locale files                                                                                        | Build      | localization  | ✅     |
-| Process (OS processes, async, pools)                                      | `@mason/process` over node:child_process: `PendingProcess` (command/cwd/env/timeout/input) -> `ProcessResult`/`InvokedProcess`, `Process.pool`, `Process.fake()` assertions                                                                                        | Build      | process       | ✅     |
+| Process (OS processes, async, pools)                                      | `@plinthjs/process` over node:child_process: `PendingProcess` (command/cwd/env/timeout/input) -> `ProcessResult`/`InvokedProcess`, `Process.pool`, `Process.fake()` assertions                                                                                     | Build      | process       | ✅     |
 | Context (contextual data across request/jobs)                             | `Context` over `AsyncLocalStorage` (run/get/set/has/forget/all, async-scoped + isolated)                                                                                                                                                                           | Build      | core          | ✅     |
-| Concurrency                                                               | `@mason/concurrency`: shape-preserving `run`/`defer` over an async driver (event-loop fan-out) + worker-thread driver (node:worker_threads) + `ConcurrencyManager`                                                                                                 | Build      | concurrency   | ✅     |
+| Concurrency                                                               | `@plinthjs/concurrency`: shape-preserving `run`/`defer` over an async driver (event-loop fan-out) + worker-thread driver (node:worker_threads) + `ConcurrencyManager`                                                                                              | Build      | concurrency   | ✅     |
 | Rate limiting (`RateLimiter`)                                             | `RateLimiter` (named `for`/`limiter(s)`, attempt/hit/tooManyAttempts/remaining/availableIn/clear, injected clock) + `Limit` (perMinute/Hour/Day/none, by/response) + `GlobalLimit`                                                                                 | Build      | rate-limiter  | ✅     |
 | Encryption                                                                | `Encrypter` AES-256-GCM over node:crypto                                                                                                                                                                                                                           | Port       | encryption    | ✅     |
 | Hashing (bcrypt/argon)                                                    | `Hasher` scrypt over node:crypto (argon/bcrypt drivers later)                                                                                                                                                                                                      | Engine     | encryption    | ✅     |
-| Authentication (guards, providers, remember-me, throttling, confirmation) | `AuthManager` + session/token guards + user providers + `auth` middleware + remember-me (recaller); throttling via `@mason/rate-limiter`                                                                                                                           | Build      | auth          | ✅     |
+| Authentication (guards, providers, remember-me, throttling, confirmation) | `AuthManager` + session/token guards + user providers + `auth` middleware + remember-me (recaller); throttling via `@plinthjs/rate-limiter`                                                                                                                        | Build      | auth          | ✅     |
 | Authorization (Gates, Policies, before/after, resource, guest)            | `Gate` + `Response` + policies (before/after, guest) + authorize() (403) + any/none + resource abilities + getPolicyFor                                                                                                                                            | Build      | authorization | ✅     |
 | Email verification                                                        | `EmailVerifier` — signed, expiring, email-hash-bound verification payloads                                                                                                                                                                                         | Build      | auth          | ✅     |
 | Password reset                                                            | `PasswordBroker` + token-repository seam (hashed, expiring, throttled, single-use)                                                                                                                                                                                 | Build      | auth          | ✅     |
 | UUID / ULID                                                               | v4 + ordered v7 UUID & Crockford-Base32 ULID over node:crypto (monotonic) + isUuid/isUlid                                                                                                                                                                          | Build      | support       | ✅     |
 
-> **Standalone service packages shipped (Tier 3/5 down-payment):** `@mason/validation` (rule
-> validator + error bag, 69 tests), `@mason/events` (Dispatcher: wildcard/once/until/subscribers,
-> 42), `@mason/cache` (Repository + ArrayStore + locks + `remember`, deterministic via injected
-> clock, 61), `@mason/encryption` (AES-256-GCM Encrypter + scrypt Hasher, 43), `@mason/http-client`
-> (fluent client over `fetch` with retries/timeout + injectable fake, 51), `@mason/logging`
-> (PSR levels + handlers + channels, 67), `@mason/localization` (Translator + choice/ranges, 52),
-> `@mason/storage` (Disk + LocalDisk + MemoryDisk + manager, 80), `@mason/queue` (jobs + sync/array
-> drivers + chains/batches/retries, 43), `@mason/mail` (Mailable + transports + array/log, 46),
-> `@mason/console` (command base + signature parser + Kernel, 81), `@mason/scheduling`
-> (`CronExpression` + fluent `Schedule`, 75), `@mason/authorization` (Gate + policies, 62),
-> `@mason/pennant` (feature flags: per-scope, rich values, variants/Lottery, 103), `@mason/bus` (command bus + middleware, 40),
-> `@mason/rate-limiter` (`RateLimiter` + `Limit`, 52). Each depends only on `@mason/support`.
+> **Standalone service packages shipped (Tier 3/5 down-payment):** `@plinthjs/validation` (rule
+> validator + error bag, 69 tests), `@plinthjs/events` (Dispatcher: wildcard/once/until/subscribers,
+> 42), `@plinthjs/cache` (Repository + ArrayStore + locks + `remember`, deterministic via injected
+> clock, 61), `@plinthjs/encryption` (AES-256-GCM Encrypter + scrypt Hasher, 43), `@plinthjs/http-client`
+> (fluent client over `fetch` with retries/timeout + injectable fake, 51), `@plinthjs/logging`
+> (PSR levels + handlers + channels, 67), `@plinthjs/localization` (Translator + choice/ranges, 52),
+> `@plinthjs/storage` (Disk + LocalDisk + MemoryDisk + manager, 80), `@plinthjs/queue` (jobs + sync/array
+> drivers + chains/batches/retries, 43), `@plinthjs/mail` (Mailable + transports + array/log, 46),
+> `@plinthjs/console` (command base + signature parser + Kernel, 81), `@plinthjs/scheduling`
+> (`CronExpression` + fluent `Schedule`, 75), `@plinthjs/authorization` (Gate + policies, 62),
+> `@plinthjs/pennant` (feature flags: per-scope, rich values, variants/Lottery, 103), `@plinthjs/bus` (command bus + middleware, 40),
+> `@plinthjs/rate-limiter` (`RateLimiter` + `Limit`, 52). Each depends only on `@plinthjs/support`.
 > **Workspace total: 23 packages, 1,286 tests, all green.**
 >
-> **`auth` shipped (`@mason/auth` 0.1.0):** the `Authenticatable` / `UserProvider` / `Guard`
+> **`auth` shipped (`@plinthjs/auth` 0.1.0):** the `Authenticatable` / `UserProvider` / `Guard`
 > contracts, an in-memory `ArrayUserProvider` over `GenericUser` (passwords verified through
-> `@mason/encryption`), the stateful `SessionGuard` and stateless `TokenGuard`, an `AuthManager`
+> `@plinthjs/encryption`), the stateful `SessionGuard` and stateless `TokenGuard`, an `AuthManager`
 > (named guards + default), and the `authenticateSession` / `authenticateToken` HTTP middleware (the
 > user is attached to the request and read via `getUser(req)`; `401` via `AuthenticationError`). 24
 > tests.
 >
-> **Password reset shipped (`@mason/auth`, 8 tests):** a `PasswordBroker` over a `TokenRepository`
+> **Password reset shipped (`@plinthjs/auth`, 8 tests):** a `PasswordBroker` over a `TokenRepository`
 > seam (in-memory `ArrayTokenRepository`) drives the forgot-password flow — resolve the user, throttle
-> re-sends, mint a single-use token (stored only as a `@mason/encryption` hash, expiry + throttle on an
+> re-sends, mint a single-use token (stored only as a `@plinthjs/encryption` hash, expiry + throttle on an
 > injected clock), hand it to a sender callback, then verify it before a callback persists the new
 > password (`PasswordStatus` reports sent / reset / invalid-user / invalid-token / invalid-password /
 > throttled). Transport-agnostic.
 >
-> **Remember-me + email verification shipped (9 tests) — `@mason/auth` is now feature-complete.**
+> **Remember-me + email verification shipped (9 tests) — `@plinthjs/auth` is now feature-complete.**
 > _Remember-me:_ the `UserProvider` gained `retrieveByToken`/`updateRememberToken` and `GenericUser`
 > implements `Rememberable`; `SessionGuard.remember(user)` issues a recaller (`id|token`, token stored
 > for the app to cookie) and `loginUsingRecaller(value)` re-authenticates from it (constant-time token
 > match). _Email verification:_ `EmailVerifier` mints signed, expiring payloads (HMAC over the user id,
 > a hash of the email, and an expiry) and verifies them before marking the user verified — forgery- and
-> stale-email-proof, idempotent, on an injected clock. Login throttling composes `@mason/rate-limiter`
+> stale-email-proof, idempotent, on an injected clock. Login throttling composes `@plinthjs/rate-limiter`
 > rather than duplicating it.
 >
-> **Service-layer batch (notifications + logging/cache context + core Context).** **`@mason/notifications`**
+> **Service-layer batch (notifications + logging/cache context + core Context).** **`@plinthjs/notifications`**
 > ships (new, dependency-free): `Notification` + `Notifiable` + `NotificationSender` over array,
 > database (injected store), and mail (injected transport, fluent `MailMessage`) channels, with
-> on-demand recipients — 35 tests. **`@mason/logging`** gained shared context
+> on-demand recipients — 35 tests. **`@plinthjs/logging`** gained shared context
 > (`withContext`/`shareContext`/`flushSharedContext`), a `StackHandler` (fan-out), and a JSON
-> formatter — 94 tests. **`@mason/cache`** gained tagged caching (`tags([...]).flush()` via
+> formatter — 94 tests. **`@plinthjs/cache`** gained tagged caching (`tags([...]).flush()` via
 > tag-versioning) plus bulk/convenience ops (`putMany`/`many`/`pull`/`add`) — 102 tests.
-> **`@mason/core`** gained `Context` over `AsyncLocalStorage` (async-scoped contextual data, isolated
+> **`@plinthjs/core`** gained `Context` over `AsyncLocalStorage` (async-scoped contextual data, isolated
 > between concurrent scopes) — 31 tests. The real external **drivers** (pino, ioredis, BullMQ,
 > nodemailer) remain deferred pending a dependency decision.
 
 ## Frontend / full-stack rendering
 
-| Laravel component                                                               | Mason approach                                                                                                                                                                                                     | Difficulty | Pkg  | Status |
+| Laravel component                                                               | Plinth approach                                                                                                                                                                                                     | Difficulty | Pkg  | Status |
 | ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------- | ---- | ------ |
 | Blade (directives, components, slots, layouts, stacks, dynamic, attribute bags) | Own compiler: interpolation, full control flow (incl. isset/empty/switch/once/error), class/style + boolean attrs, verbatim, includes, layouts, stacks, components/slots with AttributeBag (dynamic `<x-*>` later) | Build      | view | ✅     |
 | Vite integration (HMR, manifest, `@vite`-equiv)                                 | `Vite`: manifest reader + `@vite` tag rendering (build + hot/dev), modulepreload, react-refresh, `asset`/`content`, CSP nonce, SRI integrity, tag-attribute seams                                                  | Build      | vite | ✅     |
 
-> **`view` Tier-7 down-payment shipped (`@mason/view` 0.1.0):** a Blade-equivalent compiler —
+> **`view` Tier-7 down-payment shipped (`@plinthjs/view` 0.1.0):** a Blade-equivalent compiler —
 > `{{ }}` (HTML-escaped) / `{!! !!}` (raw) / `{{-- --}}` interpolation and `@if`/`@elseif`/`@else`/
 > `@unless`/`@foreach` (incl. `key => value`) / `@for` / `@while` control flow, compiled to a render
 > function (templates are trusted code; only data is escaped — via a `with`-scope Proxy so undefined
@@ -331,7 +331,7 @@
 > (`@push`/`@prepend`/`@stack`, resolved tree-wide), and components with slots (`@component`/`@slot`,
 > isolated scope, slots passed as raw `HtmlString`). 39 tests.
 >
-> **`vite` integration shipped (`@mason/vite` 0.1.0):** the `Illuminate\Foundation\Vite` equivalent —
+> **`vite` integration shipped (`@plinthjs/vite` 0.1.0):** the `Illuminate\Foundation\Vite` equivalent —
 > a `manifest.json` reader and a `Vite` class that renders `@vite`-style tags in both modes: **build**
 > (hashed `<script type="module">` per entry, `<link rel="stylesheet">` for the entry + imported-chunk
 > CSS, `<link rel="modulepreload">` for static imports, optional CDN `assetUrl`) and **hot/dev**
@@ -341,27 +341,27 @@
 
 ## First-party ecosystem packages
 
-| Laravel package | Mason equivalent                                                                                                                                                                                                     | Difficulty | Pkg          | Status |
-| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- | ------------ | ------ |
-| Fortify         | Headless auth: register/login/logout/reset/update-password/profile/confirm actions + TOTP 2FA (RFC 6238) + recovery codes; over `@mason/auth`                                                                        | Build      | fortify      | ✅     |
-| Sanctum         | Token/SPA auth: `PersonalAccessToken` + `TokenGuard` (SHA-256, constant-time, abilities, expiry) + `ArrayTokenStore` seam + `HasApiTokens`                                                                           | Build      | sanctum      | ✅     |
-| Passport        | OAuth2 server: authorization_code (+PKCE), client_credentials, refresh_token, password grants; opaque hashed tokens; scopes; `ResourceServer`                                                                        | Hard       | passport     | ✅     |
-| Socialite       | OAuth2 authorization-code client over `@mason/http-client`: `redirect`/`user`, PKCE, GitHub/Google presets, driver manager                                                                                           | Build      | socialite    | ✅     |
-| Scout           | Search: `Searchable` + `Builder` (where/orderBy/take/paginate) + in-memory `CollectionEngine` (Algolia/Meili/DB drivers need deps, out of scope)                                                                     | Build      | scout        | ✅     |
-| Reverb          | WebSocket server (RFC 6455) over node:http: handshake + frame codec + Pusher-style channel protocol (subscribe/broadcast/client-events), deps-free                                                                   | Hard       | reverb       | ✅     |
-| Echo            | Server-side broadcasting ships as `@mason/broadcasting` (public/private/presence channels, drivers, channel auth, fake); pairs with `@mason/reverb`. Browser Echo client is a frontend concern (out of scope)        | Build      | broadcasting | ✅     |
-| Horizon         | Headless queue supervisor + metrics over `@mason/queue`: `Supervisor`/`MasterSupervisor` (scale, simple/auto balancing, pause/continue/terminate) + `MetricsRecorder` (throughput/runtime/wait); web UI out of scope | Build      | horizon      | ✅     |
-| Telescope       | Headless recorder: `Telescope` + watchers + `EntryStore` (record/batch/tag/filter/prune; query by type/tag/batch); web UI out of scope                                                                               | Build      | telescope    | ✅     |
-| Pulse           | Headless performance recorder: `Pulse` + recorders (slow query/request/exception/cache/usage) + `PulseStore` aggregates (count/min/max/sum/avg/p95, period buckets, top-N); web UI out of scope                      | Build      | pulse        | ✅     |
-| Pennant         | `FeatureManager` (feature flags: per-scope resolution, caching/resolve-once, overrides, rich values, deterministic variants/Lottery)                                                                                 | Build      | pennant      | ✅     |
-| Tinker          | REPL over `node:vm`: persistent shared scope, `evaluate`/`register`/`setVariable`, app-as-`app` binding, cross-realm error re-hosting; `node:repl` interactive wrapper                                               | Build      | tinker       | ✅     |
-| Octane          | Warm-boot `OctaneWorker` (boot once, per-request scoped-state flush) + lifecycle hooks/ticks + `node:cluster` `OctaneServer` over the http kernel                                                                    | Build      | octane       | ✅     |
+| Laravel package | Plinth equivalent                                                                                                                                                                                                        | Difficulty | Pkg          | Status |
+| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- | ------------ | ------ |
+| Fortify         | Headless auth: register/login/logout/reset/update-password/profile/confirm actions + TOTP 2FA (RFC 6238) + recovery codes; over `@plinthjs/auth`                                                                        | Build      | fortify      | ✅     |
+| Sanctum         | Token/SPA auth: `PersonalAccessToken` + `TokenGuard` (SHA-256, constant-time, abilities, expiry) + `ArrayTokenStore` seam + `HasApiTokens`                                                                              | Build      | sanctum      | ✅     |
+| Passport        | OAuth2 server: authorization_code (+PKCE), client_credentials, refresh_token, password grants; opaque hashed tokens; scopes; `ResourceServer`                                                                           | Hard       | passport     | ✅     |
+| Socialite       | OAuth2 authorization-code client over `@plinthjs/http-client`: `redirect`/`user`, PKCE, GitHub/Google presets, driver manager                                                                                           | Build      | socialite    | ✅     |
+| Scout           | Search: `Searchable` + `Builder` (where/orderBy/take/paginate) + in-memory `CollectionEngine` (Algolia/Meili/DB drivers need deps, out of scope)                                                                        | Build      | scout        | ✅     |
+| Reverb          | WebSocket server (RFC 6455) over node:http: handshake + frame codec + Pusher-style channel protocol (subscribe/broadcast/client-events), deps-free                                                                      | Hard       | reverb       | ✅     |
+| Echo            | Server-side broadcasting ships as `@plinthjs/broadcasting` (public/private/presence channels, drivers, channel auth, fake); pairs with `@plinthjs/reverb`. Browser Echo client is a frontend concern (out of scope)     | Build      | broadcasting | ✅     |
+| Horizon         | Headless queue supervisor + metrics over `@plinthjs/queue`: `Supervisor`/`MasterSupervisor` (scale, simple/auto balancing, pause/continue/terminate) + `MetricsRecorder` (throughput/runtime/wait); web UI out of scope | Build      | horizon      | ✅     |
+| Telescope       | Headless recorder: `Telescope` + watchers + `EntryStore` (record/batch/tag/filter/prune; query by type/tag/batch); web UI out of scope                                                                                  | Build      | telescope    | ✅     |
+| Pulse           | Headless performance recorder: `Pulse` + recorders (slow query/request/exception/cache/usage) + `PulseStore` aggregates (count/min/max/sum/avg/p95, period buckets, top-N); web UI out of scope                         | Build      | pulse        | ✅     |
+| Pennant         | `FeatureManager` (feature flags: per-scope resolution, caching/resolve-once, overrides, rich values, deterministic variants/Lottery)                                                                                    | Build      | pennant      | ✅     |
+| Tinker          | REPL over `node:vm`: persistent shared scope, `evaluate`/`register`/`setVariable`, app-as-`app` binding, cross-realm error re-hosting; `node:repl` interactive wrapper                                                  | Build      | tinker       | ✅     |
+| Octane          | Warm-boot `OctaneWorker` (boot once, per-request scoped-state flush) + lifecycle hooks/ticks + `node:cluster` `OctaneServer` over the http kernel                                                                       | Build      | octane       | ✅     |
 
 ## Platform / commercial horizon (products, not packages)
 
 Optional, post-everything ventures — these are **businesses**, not framework packages.
 
-| Laravel product | Mason equivalent (if ever) |
+| Laravel product | Plinth equivalent (if ever) |
 | --------------- | -------------------------- |
 | Forge           | Provisioning control panel |
 | Vapor           | Serverless deploy tooling  |

@@ -16,10 +16,10 @@ describe('Fluent', () => {
 
   it('sets attributes fluently with dot-path support', () => {
     const fluent = new Fluent<unknown>()
-    const result = fluent.set('name', 'Mason').set('meta.version', 1)
+    const result = fluent.set('name', 'Plinth').set('meta.version', 1)
 
     expect(result).toBe(fluent)
-    expect(fluent.get('name')).toBe('Mason')
+    expect(fluent.get('name')).toBe('Plinth')
     expect(fluent.get('meta.version')).toBe(1)
   })
 

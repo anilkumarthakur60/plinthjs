@@ -1,11 +1,11 @@
-import { ExceptionHandler, Request } from '@mason/http'
+import { ExceptionHandler, Request } from '@plinthjs/http'
 import { describe, expect, it } from 'vitest'
 
 import { AuthorizationError, FormRequest } from './form-request'
 import { ValidationError } from './validator'
 
 import type { RulesMap } from './validator'
-import type { Response } from '@mason/http'
+import type { Response } from '@plinthjs/http'
 
 const jsonRequest = (body: Record<string, unknown>): Request =>
   new Request({

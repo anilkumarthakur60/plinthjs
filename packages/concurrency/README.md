@@ -1,6 +1,6 @@
-# @mason/concurrency
+# @plinthjs/concurrency
 
-Mason's concurrency helpers, the `Illuminate\Concurrency` equivalent. Run a batch of tasks at once
+Plinth's concurrency helpers, the `Illuminate\Concurrency` equivalent. Run a batch of tasks at once
 and collect the results in the same shape you passed in (`run`), or schedule work to happen after the
 current tick, fire-and-forget (`defer`). Dependency-free: it uses Node built-ins only.
 
@@ -10,13 +10,13 @@ fan-out) and `WorkerDriver` (true parallelism on `node:worker_threads`, for CPU-
 ## Install
 
 ```sh
-npm install @mason/concurrency
+npm install @plinthjs/concurrency
 ```
 
 ## Usage
 
 ```ts
-import { Concurrency } from '@mason/concurrency'
+import { Concurrency } from '@plinthjs/concurrency'
 
 // An array batch resolves to an array, in the same order.
 const [user, orders] = await Concurrency.run([() => fetchUser(1), () => fetchOrders(1)])
@@ -53,7 +53,7 @@ be self-contained: build each one with `workerJob(task, payload)`, where `task` 
 variables and `payload` (and the result) are structured-cloneable.
 
 ```ts
-import { WorkerDriver, workerJob } from '@mason/concurrency'
+import { WorkerDriver, workerJob } from '@plinthjs/concurrency'
 
 const workers = new WorkerDriver({ timeoutMs: 5_000 }) // optional per-job timeout
 
@@ -73,7 +73,7 @@ surfaces as a rejected `run`.
 different default, a worker timeout, or custom drivers:
 
 ```ts
-import { AsyncDriver, ConcurrencyManager } from '@mason/concurrency'
+import { AsyncDriver, ConcurrencyManager } from '@plinthjs/concurrency'
 
 const manager = new ConcurrencyManager({ default: 'async', workerTimeoutMs: 10_000 })
 

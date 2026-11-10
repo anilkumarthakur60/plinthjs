@@ -1,5 +1,5 @@
 /**
- * Log levels — the PSR-3 / Monolog severity ladder Mason's logger speaks. These mirror
+ * Log levels — the PSR-3 / Monolog severity ladder Plinth's logger speaks. These mirror
  * `Psr\Log\LogLevel` and the `Illuminate\Log` channel methods (`Log::debug`, `Log::error`, …):
  * eight named severities ordered from the chattiest (`debug`) to the most urgent (`emergency`).
  *

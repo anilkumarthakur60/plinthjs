@@ -1,20 +1,20 @@
-# create-mason-app
+# create-plinthjs-app
 
-> Scaffold a new [Mason](../README.md) application — the `laravel new` equivalent for the
+> Scaffold a new [Plinth](../README.md) application — the `laravel new` equivalent for the
 > JavaScript ecosystem.
 
-Mason is a faithful, **dependency-free** TypeScript recreation of the Laravel framework. This is
-its project scaffolder: one command spins up a ready-to-run app wired to the `@mason/*` packages.
+Plinth is a faithful, **dependency-free** TypeScript recreation of the Laravel framework. This is
+its project scaffolder: one command spins up a ready-to-run app wired to the `@plinthjs/*` packages.
 
 ## Usage
 
 Use the standard npm `create` convention (no global install needed):
 
 ```bash
-npm  create mason-app@latest blog     # npm
-pnpm create mason-app blog            # pnpm
-yarn create mason-app blog            # yarn
-npx  create-mason-app blog            # equivalent, explicit
+npm  create plinthjs-app@latest blog     # npm
+pnpm create plinthjs-app blog            # pnpm
+yarn create plinthjs-app blog            # yarn
+npx  create-plinthjs-app blog            # equivalent, explicit
 
 cd blog
 npm install
@@ -28,38 +28,38 @@ Run it without a name to be prompted for everything interactively.
 
 You're asked to pick a stack (or pass a flag):
 
-| Stack   | Flag    | Includes                                                                   |
-| ------- | ------- | -------------------------------------------------------------------------- |
-| **web** | `--web` | Routes + controllers + a frontend (your pick of `.mason` / Vue / React)    |
-| **api** | `--api` | Lean JSON controllers + request validation (`@mason/validation`), no views |
+| Stack   | Flag    | Includes                                                                      |
+| ------- | ------- | ----------------------------------------------------------------------------- |
+| **web** | `--web` | Routes + controllers + a frontend (your pick of `.plinth` / Vue / React)       |
+| **api** | `--api` | Lean JSON controllers + request validation (`@plinthjs/validation`), no views |
 
 ### Web frontend
 
 For the **web** stack you also pick a frontend (or pass a flag):
 
-| Frontend  | Flag      | Includes                                                                           |
-| --------- | --------- | ---------------------------------------------------------------------------------- |
-| **mason** | `--mason` | Server-rendered `.mason` views + **a full auth starter** (the default; see below)  |
-| **vue**   | `--vue`   | A Vite-bundled Vue SPA wired through `@mason/vite` (+ a `/api/message` endpoint)   |
-| **react** | `--react` | A Vite-bundled React SPA wired through `@mason/vite` (+ a `/api/message` endpoint) |
+| Frontend  | Flag      | Includes                                                                              |
+| --------- | --------- | ------------------------------------------------------------------------------------- |
+| **plinth** | `--plinth` | Server-rendered `.plinth` views + **a full auth starter** (the default; see below)     |
+| **vue**   | `--vue`   | A Vite-bundled Vue SPA wired through `@plinthjs/vite` (+ a `/api/message` endpoint)   |
+| **react** | `--react` | A Vite-bundled React SPA wired through `@plinthjs/vite` (+ a `/api/message` endpoint) |
 
-The Vue/React stacks serve an HTML shell carrying the `@mason/vite` tags and an empty `#app`; the
-SPA boots client-side and calls a small JSON route to prove the round-trip. `@mason/vite` switches
+The Vue/React stacks serve an HTML shell carrying the `@plinthjs/vite` tags and an empty `#app`; the
+SPA boots client-side and calls a small JSON route to prove the round-trip. `@plinthjs/vite` switches
 between the Vite dev server (HMR) and the built manifest automatically. The build is configured by
-**`@mason/vite-plugin`** — Mason's own `laravel-vite-plugin` equivalent (input entries, the dev
-`hot` file, the build manifest, and full-reload refresh) — so a Mason app pulls in no Laravel npm
-packages. A frontend flag implies `--web`, so `create-mason-app blog --react` is all you need.
+**`@plinthjs/vite-plugin`** — Plinth's own `laravel-vite-plugin` equivalent (input entries, the dev
+`hot` file, the build manifest, and full-reload refresh) — so a Plinth app pulls in no Laravel npm
+packages. A frontend flag implies `--web`, so `create-plinthjs-app blog --react` is all you need.
 
-### The mason auth starter (default)
+### The plinth auth starter (default)
 
-The default **mason** stack is more than a hello-world — it ships a working app, the way
+The default **plinth** stack is more than a hello-world — it ships a working app, the way
 `laravel new` + Breeze does, but baked in:
 
-- **A beautiful landing page** — a gradient hero + feature cards (`resources/views/welcome.mason`),
-  with a shared layout (`resources/views/layouts/app.mason`) whose nav reflects the auth state.
-- **Complete authentication** — register, login, and logout, built on `@mason/auth`'s
-  `SessionGuard`, `@mason/session` (file-backed sessions), and scrypt password hashing via
-  `@mason/encryption`. Forms are CSRF-protected and validated with `@mason/validation`, with
+- **A beautiful landing page** — a gradient hero + feature cards (`resources/views/welcome.plinth`),
+  with a shared layout (`resources/views/layouts/app.plinth`) whose nav reflects the auth state.
+- **Complete authentication** — register, login, and logout, built on `@plinthjs/auth`'s
+  `SessionGuard`, `@plinthjs/session` (file-backed sessions), and scrypt password hashing via
+  `@plinthjs/encryption`. Forms are CSRF-protected and validated with `@plinthjs/validation`, with
   errors and old input flashed back on failure.
 - **A protected dashboard** — guarded by an `authenticate` middleware (guests are redirected to
   `/login`); login/register are guarded by a `guest` middleware.
@@ -70,17 +70,17 @@ helper — all type-checked, lint-clean, and ready to extend.
 
 ## Options
 
-| Flag                             | Description                                                        |
-| -------------------------------- | ------------------------------------------------------------------ |
-| `<name>`                         | Project directory/name (positional; prompted if omitted)           |
-| `--stack=<web\|api>`             | Choose the starter stack (or use `--web` / `--api`)                |
-| `--frontend=<mason\|vue\|react>` | Web frontend (or use `--mason` / `--vue` / `--react`)              |
-| `--no-git`                       | Skip initialising a git repository                                 |
-| `--no-install`                   | Skip installing dependencies                                       |
-| `--dry-run`                      | Print the files that would be created, without writing anything    |
-| `--link`                         | Use `workspace:*` for `@mason/*` deps (for in-monorepo dogfooding) |
-| `-h`, `--help`                   | Show help                                                          |
-| `-v`, `--version`                | Show the version                                                   |
+| Flag                             | Description                                                           |
+| -------------------------------- | --------------------------------------------------------------------- |
+| `<name>`                         | Project directory/name (positional; prompted if omitted)              |
+| `--stack=<web\|api>`             | Choose the starter stack (or use `--web` / `--api`)                   |
+| `--frontend=<plinth\|vue\|react>` | Web frontend (or use `--plinth` / `--vue` / `--react`)                 |
+| `--no-git`                       | Skip initialising a git repository                                    |
+| `--no-install`                   | Skip installing dependencies                                          |
+| `--dry-run`                      | Print the files that would be created, without writing anything       |
+| `--link`                         | Use `workspace:*` for `@plinthjs/*` deps (for in-monorepo dogfooding) |
+| `-h`, `--help`                   | Show help                                                             |
+| `-v`, `--version`                | Show the version                                                      |
 
 The package manager is auto-detected from `npm_config_user_agent` (npm / pnpm / yarn).
 
@@ -93,7 +93,7 @@ blog/
 ├── src/
 │   ├── app/
 │   │   ├── Http/Controllers/        # base Controller + HomeController / HealthController
-│   │   ├── Models/User.ts           # typed query-builder helper (Mason has no Eloquent yet)
+│   │   ├── Models/User.ts           # typed query-builder helper (Plinth has no Eloquent yet)
 │   │   ├── Database/MySqlDriver.ts   # mysql2-backed driver (used when DB_CONNECTION=mysql)
 │   │   └── Providers/AppServiceProvider.ts
 │   ├── bootstrap/{env.ts, app.ts, providers.ts}   # loads .env, then boots the app
@@ -106,7 +106,7 @@ blog/
 │   │   └── factories/UserFactory.ts
 │   └── routes/                      # web.ts | api.ts + console.ts (each wires GET /up)
 ├── public/{index.ts, robots.txt}    # HTTP entry (the public/index.php equivalent)
-├── resources/views/welcome.mason    # (mason) — or resources/js + css (vue/react)
+├── resources/views/welcome.plinth    # (plinth) — or resources/js + css (vue/react)
 ├── storage/{app, framework, logs}/  # each runtime dir carries a Laravel-style .gitignore
 ├── tests/{Feature, Unit}/
 ├── artisan                          # console launcher — npx tsx artisan <command>
@@ -128,11 +128,11 @@ key set (`APP_MAINTENANCE_DRIVER`, `LOG_STACK`, `SESSION_ENCRYPT`/`SESSION_PATH`
 `config/app.ts` carries the matching `cipher`, `previousKeys` (from `APP_PREVIOUS_KEYS`), and
 `maintenance.driver` keys.
 
-- **mason** (default): the auth starter — a landing page, a shared layout, register/login/dashboard
+- **plinth** (default): the auth starter — a landing page, a shared layout, register/login/dashboard
   views under `resources/views/`, plus the controllers, middleware, and providers that power them.
-- **vue / react**: a Vite SPA (`resources/js`, `vite.config.ts`) served through `@mason/vite` — run
+- **vue / react**: a Vite SPA (`resources/js`, `vite.config.ts`) served through `@plinthjs/vite` — run
   `npm run frontend:dev` alongside `npm run dev`, then `npm run frontend:build` for production.
-- **api**: a JSON `HealthController` with `@mason/validation`; no `resources/`.
+- **api**: a JSON `HealthController` with `@plinthjs/validation`; no `resources/`.
 
 It also ships the full **fresh-Laravel config tree** (`config/app.ts`, `auth`, `cache`, `database`,
 `filesystems`, `hashing`, `logging`, `mail`, `queue`, `services`, `session`), loaded from `.env` via
@@ -158,7 +158,7 @@ npx tsx artisan migrate     # builds the schema with MySQL's SQL grammar
 `AppServiceProvider` reads `config/database.ts` and builds the connection for the selected driver:
 SQLite uses the built-in driver, while MySQL/MariaDB uses the app's `src/app/Database/MySqlDriver.ts`
 (backed by `mysql2`). The MySQL SQL dialect — backtick quoting, `AUTO_INCREMENT`, real column types,
-`ON DUPLICATE KEY UPDATE` — is supplied by `@mason/database`, so migrations and queries Just Work on
+`ON DUPLICATE KEY UPDATE` — is supplied by `@plinthjs/database`, so migrations and queries Just Work on
 either engine.
 
 ## Artisan
@@ -196,24 +196,24 @@ your own command classes there. Database-aware commands resolve services through
 
 ## Requirements
 
-- **Node.js 22+** (the framework builds on modern Node built-ins; `@mason/database` uses
+- **Node.js 22+** (the framework builds on modern Node built-ins; `@plinthjs/database` uses
   `node:sqlite`).
 
 ## A note on installing the generated app
 
-The generated `package.json` pins `@mason/*` at `^0.1.0`, so a plain `npm install` resolves them
+The generated `package.json` pins `@plinthjs/*` at `^0.1.0`, so a plain `npm install` resolves them
 **once those packages are published to npm**. Until then:
 
-- Inside the Mason monorepo, scaffold with `--link` to get `workspace:*` ranges that resolve
+- Inside the Plinth monorepo, scaffold with `--link` to get `workspace:*` ranges that resolve
   through the workspace, or
-- Link the local build into the project's `node_modules/@mason/*` (the framework packages ship a
+- Link the local build into the project's `node_modules/@plinthjs/*` (the framework packages ship a
   built `dist/`) and run with `tsx`.
 
 After publishing (`pnpm release`), `npm install && npm run dev` just works, anywhere.
 
 ## How it's built
 
-`create-mason-app` is a small Node CLI that dogfoods Mason's own `@mason/console` prompt suite. The
+`create-plinthjs-app` is a small Node CLI that dogfoods Plinth's own `@plinthjs/console` prompt suite. The
 starter stacks (and the web frontends) are embedded as data and written through a pure,
 fs-seam-injected `scaffold()` function, so the generator is fully unit-tested without touching disk.
 

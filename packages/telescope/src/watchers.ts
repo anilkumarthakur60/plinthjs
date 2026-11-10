@@ -2,7 +2,7 @@
  * Watchers and entry builders — the Laravel Telescope `Watchers\*Watcher` equivalents, headless.
  *
  * In Laravel, a watcher subscribes to a framework event (a request handled, a query run, an
- * exception reported) and translates it into a Telescope entry. Mason is a library, so wiring a
+ * exception reported) and translates it into a Telescope entry. Plinth is a library, so wiring a
  * watcher to a live framework signal is the **application's** job — here we provide the two halves a
  * watcher is built from:
  *
@@ -37,7 +37,7 @@ export interface EntryDraft {
  * An application-supplied watcher — the Laravel Telescope `Watchers\Watcher` equivalent. A watcher
  * observes some framework signal and records entries in response; {@link register} is its one-time
  * wiring hook, handed whatever the application uses to subscribe (an event dispatcher, the recorder,
- * a router, …). Mason ships no concrete watchers because the signals to subscribe to live in the
+ * a router, …). Plinth ships no concrete watchers because the signals to subscribe to live in the
  * host application, not this package.
  *
  * @typeParam TContext The wiring context passed to {@link register} — for example an event

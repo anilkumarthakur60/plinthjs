@@ -1,5 +1,5 @@
 /**
- * @mason/authorization — the Laravel `Illuminate\Auth\Access` equivalent.
+ * @plinthjs/authorization — the Laravel `Illuminate\Auth\Access` equivalent.
  *
  * A {@link Gate} that registers named abilities and resource {@link Policy} objects, then answers
  * authorization questions: `allows`/`denies`/`check` booleans, `inspect` for the raw {@link Response},
@@ -11,10 +11,10 @@
  * `before` hook allows them. {@link Response} carries an allow/deny verdict plus an optional message,
  * code, and (via `denyWithStatus`/`denyAsNotFound`) an HTTP status for the denial, and its
  * `authorize` throws when denied. {@link AuthorizationError} carries a structural `status` (the
- * response's, defaulting to `403`) so `@mason/http`'s handler renders it correctly.
+ * response's, defaulting to `403`) so `@plinthjs/http`'s handler renders it correctly.
  */
 
-/** The Mason version this build of `authorization` ships with. */
+/** The Plinth version this build of `authorization` ships with. */
 export const VERSION = '0.1.0'
 
 export { AuthorizationError } from './authorization-error'

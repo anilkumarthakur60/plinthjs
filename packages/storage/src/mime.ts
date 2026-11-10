@@ -1,7 +1,7 @@
 /**
  * A small extension → MIME-type map covering the common web/document/media types, backing
  * {@link import('./contract').Disk.mimeType}. Laravel detects MIME types via the Flysystem
- * MIME-type detector; Mason stays dependency-free with a curated lookup table keyed on the file
+ * MIME-type detector; Plinth stays dependency-free with a curated lookup table keyed on the file
  * extension, falling back to `application/octet-stream` for anything unknown.
  */
 

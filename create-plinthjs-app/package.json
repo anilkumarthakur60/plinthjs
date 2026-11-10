@@ -1,29 +1,30 @@
 {
-  "name": "create-mason-app",
+  "name": "create-plinthjs-app",
   "version": "0.1.0",
-  "description": "Scaffold a new Mason application (the `laravel new` equivalent).",
+  "description": "Scaffold a new Plinth application (the `laravel new` equivalent).",
   "keywords": [
-    "mason",
+    "plinth",
     "laravel",
     "framework",
     "typescript",
     "scaffold",
-    "create"
+    "create",
+    "plinthjs"
   ],
-  "homepage": "https://github.com/anilkumarthakur60/js-framework/tree/main/create-mason-app#readme",
+  "homepage": "https://github.com/anilkumarthakur60/js-framework/tree/main/create-plinthjs-app#readme",
   "bugs": {
     "url": "https://github.com/anilkumarthakur60/js-framework/issues"
   },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/anilkumarthakur60/js-framework.git",
-    "directory": "create-mason-app"
+    "directory": "create-plinthjs-app"
   },
   "license": "MIT",
   "author": "Er. Anil Kumar Thakur",
   "type": "module",
   "bin": {
-    "create-mason-app": "./dist/index.js"
+    "create-plinthjs-app": "./dist/index.js"
   },
   "files": [
     "dist"
@@ -42,8 +43,8 @@
     "clean": "rm -rf dist .turbo *.tsbuildinfo"
   },
   "dependencies": {
-    "@mason/console": "workspace:^",
-    "@mason/support": "workspace:^"
+    "@plinthjs/console": "workspace:^",
+    "@plinthjs/support": "workspace:^"
   },
   "devDependencies": {
     "tsup": "^8.3.5",

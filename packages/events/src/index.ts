@@ -1,13 +1,13 @@
 /**
- * @mason/events — the event dispatcher.
+ * @plinthjs/events — the event dispatcher.
  *
  * Listeners, one-shot listeners, wildcard event names, propagation halting, self-registering
  * subscribers, deferred (`push`/`flush`) events, queued (`ShouldQueue`) listeners over an injectable
  * queue seam, and a recording fake for tests. The Laravel `Illuminate\Events` equivalent. Depends
- * only on `@mason/support`.
+ * only on `@plinthjs/support`.
  */
 
-/** The Mason version this build of `events` ships with. */
+/** The Plinth version this build of `events` ships with. */
 export const VERSION = '0.1.0'
 
 export {

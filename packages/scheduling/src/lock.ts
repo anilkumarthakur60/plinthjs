@@ -1,5 +1,5 @@
 /**
- * The mutex behind {@link Event.withoutOverlapping} — the Mason equivalent of Laravel's scheduling
+ * The mutex behind {@link Event.withoutOverlapping} — the Plinth equivalent of Laravel's scheduling
  * `EventMutex` (`Illuminate\Console\Scheduling\EventMutex`, whose default is `CacheEventMutex`). A
  * {@link LockStore} is the narrow contract the scheduler needs to stop a still-running task from
  * starting a second time: try to {@link LockStore.acquire} a named lock before running and
@@ -20,7 +20,7 @@ export interface LockStore {
    * @param ttlSeconds Optional time-to-live, in seconds, after which a still-held lock is treated as
    *                   stale and may be re-acquired. Backs {@link Event.withoutOverlapping}'s
    *                   `expiresMinutes` (and {@link Event.onOneServer}), so a crashed run cannot wedge
-   *                   the lock forever — the Mason analogue of Laravel's mutex expiry. A store that
+   *                   the lock forever — the Plinth analogue of Laravel's mutex expiry. A store that
    *                   does not honour expiry may ignore it (the lock then lives until released).
    */
   acquire(key: string, ttlSeconds?: number): boolean

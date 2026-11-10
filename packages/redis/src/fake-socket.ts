@@ -1,5 +1,5 @@
 /**
- * The shared test harness for the `@mason/redis` suites — a deterministic, in-process stand-in for
+ * The shared test harness for the `@plinthjs/redis` suites — a deterministic, in-process stand-in for
  * `node:net.Socket` so the whole client is exercisable without a live Redis. {@link FakeSocket}
  * records every write (so assertions can inspect the exact bytes sent) and pushes inbound RESP
  * bytes by firing the `'data'` listener exactly as the kernel would. {@link FakeSocket.respondWith}

@@ -1,6 +1,6 @@
-# @mason/telescope
+# @plinthjs/telescope
 
-Mason's debug recorder, the headless Laravel Telescope equivalent: the recorder, entry builders,
+Plinth's debug recorder, the headless Laravel Telescope equivalent: the recorder, entry builders,
 watcher hook and entry store, with no UI. Watchers and application code call a `Telescope` recorder
 to capture requests, queries, exceptions, events, jobs, cache operations, mail and logs. Each
 observation becomes a typed `Entry` persisted to an injectable `EntryStore`.
@@ -11,13 +11,13 @@ builders and a `registerWatcher` hook.
 ## Install
 
 ```sh
-npm install @mason/telescope
+npm install @plinthjs/telescope
 ```
 
 ## Usage
 
 ```ts
-import { Telescope } from '@mason/telescope'
+import { Telescope } from '@plinthjs/telescope'
 
 const telescope = new Telescope() // in-memory ArrayEntryStore, Date.now, counter ids
 
@@ -78,7 +78,7 @@ The builders (`requestEntry`, `queryEntry`, `exceptionEntry`, `eventEntry`, `job
 (`type`, `content`, `tags`). A `Watcher` is any object with a `name` and a `register(context)` hook:
 
 ```ts
-import { registerWatcher, type Watcher } from '@mason/telescope'
+import { registerWatcher, type Watcher } from '@plinthjs/telescope'
 
 const queryWatcher: Watcher<Database> = {
   name: 'queries',
@@ -94,7 +94,7 @@ Every seam is injectable: `store` (any `EntryStore`, `ArrayEntryStore` by defaul
 (an epoch-millisecond clock), `ids` and `batchIds`.
 
 ```ts
-import { ArrayEntryStore, Telescope } from '@mason/telescope'
+import { ArrayEntryStore, Telescope } from '@plinthjs/telescope'
 
 let n = 0
 const telescope = new Telescope({

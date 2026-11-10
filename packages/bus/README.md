@@ -1,13 +1,13 @@
-# @mason/bus
+# @plinthjs/bus
 
-Mason's command bus — the Laravel `Illuminate\Bus` equivalent. Dispatch command objects to
+Plinth's command bus — the Laravel `Illuminate\Bus` equivalent. Dispatch command objects to
 handlers resolved by the command's constructor, optionally passing every command through a
 middleware pipeline first.
 
 ## Usage
 
 ```ts
-import { Bus } from '@mason/bus'
+import { Bus } from '@plinthjs/bus'
 
 class SendWelcomeEmail {
   constructor(public readonly userId: number) {}

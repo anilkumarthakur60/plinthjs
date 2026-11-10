@@ -1,9 +1,9 @@
 /**
- * `create-mason-app` — the Mason application scaffolder (the `laravel new` equivalent), run as
- * `npm create mason-app <name>` / `npx create-mason-app <name>`.
+ * `create-plinthjs-app` — the Plinth application scaffolder (the `laravel new` equivalent), run as
+ * `npm create plinthjs-app <name>` / `npx create-plinthjs-app <name>`.
  *
  * Flow: parse `process.argv` (a project name plus flags), prompt for anything missing through the
- * dogfooded `@mason/console` prompts (falling back to defaults when not attached to a TTY), generate
+ * dogfooded `@plinthjs/console` prompts (falling back to defaults when not attached to a TTY), generate
  * the project via the pure {@link scaffold}, then best-effort `git init` and a package-manager
  * install. Each side effect is guarded so a failure (no git, offline install) degrades to a printed
  * hint rather than aborting.
@@ -11,7 +11,7 @@
  * The CLI is only executed when this module is the process entry point (see the bottom guard), so
  * importing it from tests exercises {@link parseArgs} / {@link scaffold} without running anything.
  *
- * Note: the generated app's `@mason/*` dependencies default to `^0.1.0` and require those packages to
+ * Note: the generated app's `@plinthjs/*` dependencies default to `^0.1.0` and require those packages to
  * be published. Pass `--link` to emit `workspace:*` ranges for in-monorepo dogfooding instead.
  */
 import { execFileSync } from 'node:child_process'
@@ -20,7 +20,16 @@ import path from 'node:path'
 import process from 'node:process'
 import { fileURLToPath } from 'node:url'
 
-import { intro, noteWith, outro, promptConfirm, select, text, Input, Output } from '@mason/console'
+import {
+  intro,
+  noteWith,
+  outro,
+  promptConfirm,
+  select,
+  text,
+  Input,
+  Output,
+} from '@plinthjs/console'
 
 import { assertValidName, scaffold, ScaffoldError } from './scaffold.js'
 
@@ -46,7 +55,7 @@ export interface ParsedArgs {
   readonly git: boolean
   /** Whether to install dependencies after scaffolding. */
   readonly install: boolean
-  /** Whether to emit `workspace:*` ranges for `@mason/*` (in-monorepo dogfooding). */
+  /** Whether to emit `workspace:*` ranges for `@plinthjs/*` (in-monorepo dogfooding). */
   readonly link: boolean
   /** Whether `--dry-run` was requested: print the file plan without writing anything. */
   readonly dryRun: boolean
@@ -72,7 +81,7 @@ function toStack(value: string): Stack | undefined {
 
 /** Coerce a `--frontend=` value to a {@link Frontend}, or `undefined` when unrecognised. */
 function toFrontend(value: string): Frontend | undefined {
-  if (value === 'mason' || value === 'vue' || value === 'react') return value
+  if (value === 'plinth' || value === 'vue' || value === 'react') return value
   return undefined
 }
 
@@ -141,8 +150,8 @@ export function parseArgs(argv: readonly string[]): ParsedArgs {
         stack = 'api'
         break
       }
-      case '--mason': {
-        frontend = 'mason'
+      case '--plinth': {
+        frontend = 'plinth'
         break
       }
       case '--vue': {
@@ -177,37 +186,37 @@ export function detectPackageManager(userAgent?: string): PackageManager {
 /** The `--help` text. */
 export function helpText(): string {
   return [
-    'create-mason-app — scaffold a new Mason application',
+    'create-plinthjs-app — scaffold a new Plinth application',
     '',
     'Usage:',
-    '  npm create mason-app <name> [options]',
-    '  npx create-mason-app <name> [options]',
+    '  npm create plinthjs-app <name> [options]',
+    '  npx create-plinthjs-app <name> [options]',
     '',
     'Options:',
     '  --stack=<web|api>   Which starter to generate (or use --web / --api)',
     '  --web               Shorthand for --stack=web',
     '  --api               Shorthand for --stack=api',
-    '  --frontend=<mason|vue|react>  Web frontend (or use --mason / --vue / --react)',
-    '  --mason             Web stack with server-rendered .mason templates (default)',
+    '  --frontend=<plinth|vue|react>  Web frontend (or use --plinth / --vue / --react)',
+    '  --plinth             Web stack with server-rendered .plinth templates (default)',
     '  --vue               Web stack with a Vite + Vue SPA',
     '  --react             Web stack with a Vite + React SPA',
     '  --no-git            Skip initialising a git repository',
     '  --no-install        Skip installing dependencies',
     '  --dry-run           Print the files that would be created, without writing anything',
-    '  --link              Use workspace:* for @mason/* deps (in-monorepo dogfooding)',
+    '  --link              Use workspace:* for @plinthjs/* deps (in-monorepo dogfooding)',
     '  -h, --help          Show this help',
     '  -v, --version       Show the version',
     '',
     'Examples:',
-    '  npm create mason-app blog              # interactive, web + .mason auth starter',
-    '  npx create-mason-app blog --react      # web stack with a Vite + React SPA',
-    '  npx create-mason-app api --api         # lean JSON API stack',
-    '  npx create-mason-app blog --dry-run    # preview the generated file tree',
+    '  npm create plinthjs-app blog              # interactive, web + .plinth auth starter',
+    '  npx create-plinthjs-app blog --react      # web stack with a Vite + React SPA',
+    '  npx create-plinthjs-app api --api         # lean JSON API stack',
+    '  npx create-plinthjs-app blog --dry-run    # preview the generated file tree',
   ].join('\n')
 }
 
 /**
- * A synchronous stdin line reader for interactive prompts. The `@mason/console` prompts are
+ * A synchronous stdin line reader for interactive prompts. The `@plinthjs/console` prompts are
  * line-based and synchronous, so this reads bytes from fd 0 up to the next newline. Returns the line
  * (without the trailing newline) or `undefined` at EOF, which the prompts treat as "use the default".
  */
@@ -251,11 +260,11 @@ interface Answers {
 }
 
 /** The default project name used when none is supplied and prompting is unavailable. */
-const DEFAULT_NAME = 'my-mason-app'
+const DEFAULT_NAME = 'my-plinthjs-app'
 
 /**
  * Resolve the final {@link Answers} from parsed args: when attached to a TTY, prompt for any missing
- * value through `@mason/console`; otherwise fall back to defaults and note that it did so. The
+ * value through `@plinthjs/console`; otherwise fall back to defaults and note that it did so. The
  * `input`/`output` seams are injected so this is unit-testable, though the CLI itself wires stdin.
  */
 function resolveAnswers(
@@ -267,7 +276,7 @@ function resolveAnswers(
   if (!interactive) {
     const name = args.name ?? DEFAULT_NAME
     const stack = args.stack ?? 'web'
-    const frontend = stack === 'web' ? (args.frontend ?? 'mason') : 'mason'
+    const frontend = stack === 'web' ? (args.frontend ?? 'plinth') : 'plinth'
     if (args.name === undefined || (args.stack === undefined && args.frontend === undefined)) {
       const suffix = stack === 'web' ? ` with the "${frontend}" frontend` : ''
       noteWith(output, `Non-interactive: defaulting to "${name}", the "${stack}" stack${suffix}.`)
@@ -303,7 +312,7 @@ function resolveAnswers(
       : 'web') ??
     'web'
 
-  let frontend: Frontend = 'mason'
+  let frontend: Frontend = 'plinth'
   if (stack === 'web') {
     frontend =
       args.frontend ??
@@ -311,16 +320,16 @@ function resolveAnswers(
         select({
           label: 'Which frontend would you like?',
           options: {
-            mason: 'mason — server-rendered .mason templates',
+            plinth: 'plinth — server-rendered .plinth templates',
             vue: 'vue — Vite + Vue SPA',
             react: 'react — Vite + React SPA',
           },
-          default: 'mason',
+          default: 'plinth',
           input,
           output,
         }),
       ) ??
-      'mason'
+      'plinth'
   }
 
   const git =
@@ -366,14 +375,14 @@ function validateName(value: string): string | undefined {
 
 /** The post-scaffold next steps, tailored to the chosen stack/frontend. */
 function nextSteps(answers: Answers, pm: PackageManager): string[] {
-  const isMason = answers.stack === 'web' && answers.frontend === 'mason'
-  const isSpa = answers.stack === 'web' && answers.frontend !== 'mason'
+  const isPlinth = answers.stack === 'web' && answers.frontend === 'plinth'
+  const isSpa = answers.stack === 'web' && answers.frontend !== 'plinth'
   return [
     `cd ${answers.name}`,
     ...(answers.install ? [] : [`${pm.name} ${pm.install}`]),
     // .env (with a fresh APP_KEY) is generated at scaffold time — no cp/key:generate needed.
     'npx tsx artisan migrate',
-    ...(isMason ? ['npx tsx artisan db:seed'] : []),
+    ...(isPlinth ? ['npx tsx artisan db:seed'] : []),
     ...(isSpa ? [`${pm.name} run frontend:dev   # in a second terminal`] : []),
     `${pm.name} run dev`,
   ]
@@ -417,7 +426,7 @@ export function run(argv?: readonly string[]): void {
     return
   }
 
-  intro('create-mason-app', output)
+  intro('create-plinthjs-app', output)
 
   const interactive = process.stdin.isTTY
   const input = makeStdinInput()
@@ -489,7 +498,7 @@ export function run(argv?: readonly string[]): void {
   output.line('')
   output.line('Next steps:')
   for (const step of nextSteps(answers, pm)) output.line(`  ${step}`)
-  if (answers.stack === 'web' && answers.frontend === 'mason') {
+  if (answers.stack === 'web' && answers.frontend === 'plinth') {
     output.line('')
     output.line('Then open http://localhost:3000 and sign in with the demo account:')
     output.line('  test@example.com / password')
@@ -501,7 +510,7 @@ export function run(argv?: readonly string[]): void {
  * Whether this module is the process entry point. Resolves both this module's path and
  * `process.argv[1]` through {@link realpathSync} before comparing, so a symlinked `bin` — how a global
  * install, `npm link`, and `npx` all invoke the CLI — still matches. Importing it (in tests) does not
- * run the CLI; executing `node dist/index.js`, `create-mason-app`, or `npx create-mason-app` does.
+ * run the CLI; executing `node dist/index.js`, `create-plinthjs-app`, or `npx create-plinthjs-app` does.
  */
 function isEntryPoint(): boolean {
   const entry = process.argv[1]

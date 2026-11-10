@@ -1,5 +1,5 @@
 /**
- * @mason/process — the Laravel `Illuminate\Process` equivalent: a dependency-free OS process runner
+ * @plinthjs/process — the Laravel `Illuminate\Process` equivalent: a dependency-free OS process runner
  * built on Node's `child_process`.
  *
  * The {@link Process} factory (the Laravel `Process` facade) starts a {@link PendingProcess} — a
@@ -14,7 +14,7 @@
  * interpolation).
  */
 
-/** The Mason version this build of `process` ships with. */
+/** The Plinth version this build of `process` ships with. */
 export const VERSION = '0.1.0'
 
 export { Process, type PoolCallback } from './factory'

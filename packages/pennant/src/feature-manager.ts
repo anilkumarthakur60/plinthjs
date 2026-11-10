@@ -44,7 +44,7 @@ export interface FeatureManagerOptions {
 }
 
 /** Sentinel used by the default serializer for an absent (`undefined`) scope — the "global" scope. */
-const NULL_SCOPE_KEY = '__mason_null_scope__'
+const NULL_SCOPE_KEY = '__plinth_null_scope__'
 
 /**
  * The default scope serializer — the `Feature::resolveScope` equivalent. Handles:

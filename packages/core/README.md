@@ -1,7 +1,7 @@
-# @mason/core
+# @plinthjs/core
 
-The kernel of [Mason](../../README.md): the service container, configuration, service providers,
-the application lifecycle, and facades. Depends only on [`@mason/support`](../support).
+The kernel of [Plinth](../../README.md): the service container, configuration, service providers,
+the application lifecycle, and facades. Depends only on [`@plinthjs/support`](../support).
 
 > **Phased container (see [ADR-0001](../../docs/adr/0001-nestjs-as-runtime.md)).** This package
 > ships the container _surface_ — the Laravel-shaped API — as a standalone IoC. It is backed by /
@@ -25,7 +25,7 @@ autowiring, so dependencies are wired through factory functions (or `build` with
 ## Usage
 
 ```ts
-import { Application, ServiceProvider, Facade, createFacade } from '@mason/core'
+import { Application, ServiceProvider, Facade, createFacade } from '@plinthjs/core'
 
 class CacheProvider extends ServiceProvider {
   register() {
@@ -33,7 +33,7 @@ class CacheProvider extends ServiceProvider {
   }
 }
 
-const app = new Application({ config: { app: { name: 'Mason' } } })
+const app = new Application({ config: { app: { name: 'Plinth' } } })
 await app.bootstrapWith([CacheProvider])
 
 // DI (recommended):

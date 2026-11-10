@@ -1,10 +1,10 @@
 /**
- * @mason/orm — the Eloquent-equivalent ORM (Tier-2 flagship).
+ * @plinthjs/orm — the Eloquent-equivalent ORM (Tier-2 flagship).
  *
  * **Current scope:** the async relationship layer (ADR-0003) — the explicit `with`/`load`/
  * `related` API and batched eager loading — running over a pluggable {@link DataSource}. The
  * in-memory `ArrayDataSource` backs unit tests; `ConnectionDataSource` runs it against real SQL
- * via `@mason/database`. The rest of the ORM (models/casts/scopes/events/factories/serialization,
+ * via `@plinthjs/database`. The rest of the ORM (models/casts/scopes/events/factories/serialization,
  * `belongsToMany`, morphs) builds out from here in Tier 2.
  */
 

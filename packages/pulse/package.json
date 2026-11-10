@@ -1,9 +1,9 @@
 {
-  "name": "@mason/pulse",
+  "name": "@plinthjs/pulse",
   "version": "0.1.0",
-  "description": "Mason application performance recorder (the Laravel Pulse equivalent, headless).",
+  "description": "Plinth application performance recorder (the Laravel Pulse equivalent, headless).",
   "keywords": [
-    "mason",
+    "plinth",
     "laravel",
     "framework",
     "typescript",
@@ -50,7 +50,7 @@
     "clean": "rm -rf dist .turbo *.tsbuildinfo"
   },
   "dependencies": {
-    "@mason/support": "workspace:^"
+    "@plinthjs/support": "workspace:^"
   },
   "devDependencies": {
     "tsup": "^8.3.5",

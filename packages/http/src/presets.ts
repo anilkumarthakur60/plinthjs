@@ -119,7 +119,7 @@ export function cors(options: CorsOptions = {}): Middleware {
   }
 }
 
-/** The rate-limiter surface {@link throttle} needs — `@mason/rate-limiter`'s `RateLimiter` fits by shape. */
+/** The rate-limiter surface {@link throttle} needs — `@plinthjs/rate-limiter`'s `RateLimiter` fits by shape. */
 export interface RateLimiterSeam {
   /** Record one hit against `key`, expiring after `decaySeconds`; returns the new count. */
   hit(key: string, decaySeconds?: number): number
@@ -131,7 +131,7 @@ export interface RateLimiterSeam {
 
 /** Options for {@link throttle}. */
 export interface ThrottleOptions {
-  /** The shared limiter (inject `@mason/rate-limiter`'s `RateLimiter`). */
+  /** The shared limiter (inject `@plinthjs/rate-limiter`'s `RateLimiter`). */
   limiter: RateLimiterSeam
   /** Max requests allowed per window. Default `60`. */
   max?: number
@@ -154,7 +154,7 @@ export function throttle(options: ThrottleOptions): Middleware {
     ((req: Request): string => `${req.ip() ?? 'unknown'}|${req.method()}|${req.path()}`)
 
   return async (req, next) => {
-    const key = `mason-throttle:${keyFor(req)}`
+    const key = `plinth-throttle:${keyFor(req)}`
     if (options.limiter.tooManyAttempts(key, max)) {
       const retryAfter = options.limiter.availableIn(key)
       return Response.json({ message: 'Too Many Attempts.' }, 429).withHeaders({

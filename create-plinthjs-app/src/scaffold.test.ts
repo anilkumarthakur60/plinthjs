@@ -42,7 +42,7 @@ describe('scaffold', () => {
     expect(written).toContain('src/app/Http/Controllers/HomeController.ts')
     expect(written).toContain('src/app/Providers/AppServiceProvider.ts')
     expect(written).toContain('src/database/migrations/0001_01_01_000000_create_users_table.ts')
-    expect(written).toContain('resources/views/welcome.mason')
+    expect(written).toContain('resources/views/welcome.plinth')
     expect(written).toContain('storage/logs/.gitignore')
     expect(written).toContain('public/robots.txt')
     expect(written).toContain('tests/Feature/ExampleTest.ts')
@@ -53,26 +53,26 @@ describe('scaffold', () => {
     expect(env).toMatch(/^APP_KEY=base64:[A-Za-z0-9+/]+=*$/m)
     expect(env).not.toContain('change-me-to-a-random-secret')
 
-    // package.json carries the name and the published @mason range (not workspace).
+    // package.json carries the name and the published @plinthjs range (not workspace).
     const pkg = JSON.parse(fs.files.get('/out/package.json') ?? '{}') as {
       name: string
       dependencies: Record<string, string>
     }
     expect(pkg.name).toBe('my-blog')
-    expect(pkg.dependencies['@mason/view']).toBe('^0.1.0')
-    expect(pkg.dependencies['@mason/database']).toBe('^0.1.0')
+    expect(pkg.dependencies['@plinthjs/view']).toBe('^0.1.0')
+    expect(pkg.dependencies['@plinthjs/database']).toBe('^0.1.0')
 
     // No template placeholders survive anywhere.
     expect(allContents(fs)).not.toContain('{{name}}')
-    expect(allContents(fs)).not.toContain('{{masonVersion}}')
+    expect(allContents(fs)).not.toContain('{{plinthVersion}}')
   })
 
-  it('scaffolds the mason stack with the auth + landing + dashboard starter', () => {
+  it('scaffolds the plinth stack with the auth + landing + dashboard starter', () => {
     const fs = new MemoryFs()
     const written = scaffold({
       name: 'my-blog',
       stack: 'web',
-      frontend: 'mason',
+      frontend: 'plinth',
       targetDir: '/out',
       fs,
     })
@@ -90,11 +90,11 @@ describe('scaffold', () => {
     expect(written).toContain('src/app/Support/container.ts')
 
     // Views: a shared layout, the landing page, the auth forms, and the dashboard.
-    expect(written).toContain('resources/views/layouts/app.mason')
-    expect(written).toContain('resources/views/welcome.mason')
-    expect(written).toContain('resources/views/auth/login.mason')
-    expect(written).toContain('resources/views/auth/register.mason')
-    expect(written).toContain('resources/views/dashboard.mason')
+    expect(written).toContain('resources/views/layouts/app.plinth')
+    expect(written).toContain('resources/views/welcome.plinth')
+    expect(written).toContain('resources/views/auth/login.plinth')
+    expect(written).toContain('resources/views/auth/register.plinth')
+    expect(written).toContain('resources/views/dashboard.plinth')
 
     // The auth provider is registered in bootstrap/providers.ts.
     expect(fs.files.get('/out/src/bootstrap/providers.ts')).toContain('AuthServiceProvider')
@@ -109,10 +109,10 @@ describe('scaffold', () => {
     const pkg = JSON.parse(fs.files.get('/out/package.json') ?? '{}') as {
       dependencies: Record<string, string>
     }
-    expect(pkg.dependencies['@mason/auth']).toBe('^0.1.0')
-    expect(pkg.dependencies['@mason/session']).toBe('^0.1.0')
-    expect(pkg.dependencies['@mason/encryption']).toBe('^0.1.0')
-    expect(pkg.dependencies['@mason/validation']).toBe('^0.1.0')
+    expect(pkg.dependencies['@plinthjs/auth']).toBe('^0.1.0')
+    expect(pkg.dependencies['@plinthjs/session']).toBe('^0.1.0')
+    expect(pkg.dependencies['@plinthjs/encryption']).toBe('^0.1.0')
+    expect(pkg.dependencies['@plinthjs/validation']).toBe('^0.1.0')
   })
 
   it('scaffolds the full Laravel config tree and a MySQL driver (SQLite stays the default)', () => {
@@ -257,10 +257,10 @@ describe('scaffold', () => {
       expect(fs.files.get(`/p/${dir}/.gitignore`)).toBe('*\n!.gitignore\n')
     }
 
-    // .gitattributes is enriched (line endings, .mason as Blade, lockfiles undiffed).
+    // .gitattributes is enriched (line endings, .plinth as Blade, lockfiles undiffed).
     const attributes = fs.files.get('/p/.gitattributes') ?? ''
     expect(attributes).toContain('* text=auto eol=lf')
-    expect(attributes).toContain('*.mason linguist-language=Blade diff=html')
+    expect(attributes).toContain('*.plinth linguist-language=Blade diff=html')
     expect(attributes).toContain('pnpm-lock.yaml -diff')
 
     // The SPA web routes and the api routes expose /up too.
@@ -314,14 +314,14 @@ describe('scaffold', () => {
       expect(written).toContain(`src/app/Console/Commands/${command}.ts`)
     }
 
-    // routes/console.ts registers them, and @mason/support is a declared dependency (Str helpers).
+    // routes/console.ts registers them, and @plinthjs/support is a declared dependency (Str helpers).
     const routes = fs.files.get('/cli/src/routes/console.ts') ?? ''
     expect(routes).toContain('MakeControllerCommand')
     expect(routes).toContain('RouteListCommand')
     const pkg = JSON.parse(fs.files.get('/cli/package.json') ?? '{}') as {
       dependencies: Record<string, string>
     }
-    expect(pkg.dependencies['@mason/support']).toBe('^0.1.0')
+    expect(pkg.dependencies['@plinthjs/support']).toBe('^0.1.0')
 
     // The api stack gets the api router builder instead of the web one.
     const apiFs = new MemoryFs()
@@ -336,7 +336,7 @@ describe('scaffold', () => {
     expect(written).toContain('src/app/Http/Controllers/HealthController.ts')
     expect(written).toContain('src/routes/api.ts')
     // API stack has no views and no view dependency.
-    expect(written).not.toContain('resources/views/welcome.mason')
+    expect(written).not.toContain('resources/views/welcome.plinth')
 
     const controller = fs.files.get('/api/src/app/Http/Controllers/HealthController.ts') ?? ''
     expect(controller).toContain('Response.json')
@@ -344,15 +344,15 @@ describe('scaffold', () => {
     const pkg = JSON.parse(fs.files.get('/api/package.json') ?? '{}') as {
       dependencies: Record<string, string>
     }
-    expect(pkg.dependencies['@mason/validation']).toBe('^0.1.0')
-    expect(pkg.dependencies['@mason/view']).toBeUndefined()
+    expect(pkg.dependencies['@plinthjs/validation']).toBe('^0.1.0')
+    expect(pkg.dependencies['@plinthjs/view']).toBeUndefined()
     expect(allContents(fs)).not.toContain('{{name}}')
   })
 
-  it('defaults the web stack to the mason frontend (server-rendered views)', () => {
+  it('defaults the web stack to the plinth frontend (server-rendered views)', () => {
     const fs = new MemoryFs()
     const written = scaffold({ name: 'srv', stack: 'web', targetDir: '/s', fs })
-    expect(written).toContain('resources/views/welcome.mason')
+    expect(written).toContain('resources/views/welcome.plinth')
     expect(written).not.toContain('vite.config.ts')
   })
 
@@ -362,21 +362,21 @@ describe('scaffold', () => {
 
     expect(written).toContain('vite.config.ts')
     expect(written).toContain('resources/js/app.tsx')
-    expect(written).not.toContain('resources/views/welcome.mason')
+    expect(written).not.toContain('resources/views/welcome.plinth')
 
     const pkg = JSON.parse(fs.files.get('/r/package.json') ?? '{}') as {
       dependencies: Record<string, string>
       devDependencies: Record<string, string>
     }
     expect(pkg.dependencies['react']).toBeDefined()
-    expect(pkg.dependencies['@mason/vite']).toBe('^0.1.0')
+    expect(pkg.dependencies['@plinthjs/vite']).toBe('^0.1.0')
     expect(pkg.devDependencies['@vitejs/plugin-react']).toBeDefined()
 
-    // The Vite build plugin is Mason's own, not laravel-vite-plugin.
-    expect(pkg.devDependencies['@mason/vite-plugin']).toBe('^0.1.0')
+    // The Vite build plugin is Plinth's own, not laravel-vite-plugin.
+    expect(pkg.devDependencies['@plinthjs/vite-plugin']).toBe('^0.1.0')
     expect(pkg.devDependencies['laravel-vite-plugin']).toBeUndefined()
     const viteConfig = fs.files.get('/r/vite.config.ts') ?? ''
-    expect(viteConfig).toContain("import mason from '@mason/vite-plugin'")
+    expect(viteConfig).toContain("import plinth from '@plinthjs/vite-plugin'")
     expect(viteConfig).not.toContain('laravel-vite-plugin')
 
     // The React controller emits the Fast Refresh preamble; the Vue one does not.
@@ -392,7 +392,7 @@ describe('scaffold', () => {
     expect(written).toContain('vite.config.ts')
     expect(written).toContain('resources/js/app.ts')
     expect(written).toContain('resources/js/App.vue')
-    expect(written).not.toContain('resources/views/welcome.mason')
+    expect(written).not.toContain('resources/views/welcome.plinth')
 
     const pkg = JSON.parse(fs.files.get('/v/package.json') ?? '{}') as {
       dependencies: Record<string, string>
@@ -424,8 +424,8 @@ describe('scaffold', () => {
     const pkg = JSON.parse(fs.files.get('/l/package.json') ?? '{}') as {
       dependencies: Record<string, string>
     }
-    expect(pkg.dependencies['@mason/core']).toBe('workspace:*')
-    expect(pkg.dependencies['@mason/http']).toBe('workspace:*')
+    expect(pkg.dependencies['@plinthjs/core']).toBe('workspace:*')
+    expect(pkg.dependencies['@plinthjs/http']).toBe('workspace:*')
   })
 
   it('throws a ScaffoldError when the target directory is non-empty', () => {

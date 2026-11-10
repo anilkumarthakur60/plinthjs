@@ -57,7 +57,7 @@ describe('Uri', () => {
     const original = Uri.of('http://example.com/a')
     const changed = original
       .withScheme('HTTPS')
-      .withHost('mason.dev')
+      .withHost('plinth.dev')
       .withPort(9000)
       .withPath('b/c')
       .withFragment('#section')
@@ -65,12 +65,12 @@ describe('Uri', () => {
 
     expect(original.toString()).toBe('http://example.com/a')
     expect(changed.scheme()).toBe('https')
-    expect(changed.host()).toBe('mason.dev')
+    expect(changed.host()).toBe('plinth.dev')
     expect(changed.port()).toBe(9000)
     expect(changed.path()).toBe('b/c')
     expect(changed.fragment()).toBe('section')
     expect(changed.user(true)).toBe('anil:secret')
-    expect(changed.toString()).toBe('https://anil:secret@mason.dev:9000/b/c#section')
+    expect(changed.toString()).toBe('https://anil:secret@plinth.dev:9000/b/c#section')
   })
 
   it('clears components with withUser(null) and withoutFragment()', () => {

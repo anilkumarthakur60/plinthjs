@@ -1,9 +1,9 @@
 {
-  "name": "@mason/pennant",
+  "name": "@plinthjs/pennant",
   "version": "0.1.0",
-  "description": "Mason feature flags (the Laravel Pennant equivalent).",
+  "description": "Plinth feature flags (the Laravel Pennant equivalent).",
   "keywords": [
-    "mason",
+    "plinth",
     "laravel",
     "framework",
     "typescript",
@@ -50,7 +50,7 @@
     "clean": "rm -rf dist .turbo *.tsbuildinfo"
   },
   "dependencies": {
-    "@mason/support": "workspace:^"
+    "@plinthjs/support": "workspace:^"
   },
   "devDependencies": {
     "tsup": "^8.3.5",

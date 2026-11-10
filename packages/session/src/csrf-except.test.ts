@@ -1,4 +1,4 @@
-import { HttpKernel, Request, Response, Router } from '@mason/http'
+import { HttpKernel, Request, Response, Router } from '@plinthjs/http'
 import { describe, expect, it } from 'vitest'
 
 import { SessionManager } from './manager'
@@ -19,10 +19,10 @@ async function kernelWith(options: CsrfOptions): Promise<HttpKernel> {
 }
 
 const post = (url: string): Request =>
-  new Request({ method: 'POST', url, headers: { cookie: 'mason_session=known' } })
+  new Request({ method: 'POST', url, headers: { cookie: 'plinth_session=known' } })
 
 const get = (url: string): Request =>
-  new Request({ method: 'GET', url, headers: { cookie: 'mason_session=known' } })
+  new Request({ method: 'GET', url, headers: { cookie: 'plinth_session=known' } })
 
 const xsrfCookie = (res: Response): string | undefined =>
   res.cookies().find((c) => c.startsWith('XSRF-TOKEN='))

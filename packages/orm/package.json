@@ -1,9 +1,9 @@
 {
-  "name": "@mason/orm",
+  "name": "@plinthjs/orm",
   "version": "0.1.0",
-  "description": "Mason ORM (Eloquent equivalent). Tier-2 flagship: async relationship layer (ADR-0003) running over @mason/database.",
+  "description": "Plinth ORM (Eloquent equivalent). Tier-2 flagship: async relationship layer (ADR-0003) running over @plinthjs/database.",
   "keywords": [
-    "mason",
+    "plinth",
     "laravel",
     "framework",
     "typescript",
@@ -50,8 +50,8 @@
     "clean": "rm -rf dist .turbo *.tsbuildinfo"
   },
   "dependencies": {
-    "@mason/database": "workspace:^",
-    "@mason/support": "workspace:^"
+    "@plinthjs/database": "workspace:^",
+    "@plinthjs/support": "workspace:^"
   },
   "devDependencies": {
     "tsup": "^8.3.5",

@@ -1,4 +1,4 @@
-import { FakeHttp, HttpClient } from '@mason/http-client'
+import { FakeHttp, HttpClient } from '@plinthjs/http-client'
 import { describe, expect, it } from 'vitest'
 
 import { Socialite } from './manager'

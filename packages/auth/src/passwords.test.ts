@@ -1,4 +1,4 @@
-import { Hasher } from '@mason/encryption'
+import { Hasher } from '@plinthjs/encryption'
 import { beforeEach, describe, expect, it } from 'vitest'
 
 import { ArrayTokenRepository, PasswordBroker, PasswordStatus } from './passwords'

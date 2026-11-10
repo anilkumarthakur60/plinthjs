@@ -19,7 +19,7 @@ import {
   value,
 } from '.'
 
-describe('@mason/support barrel', () => {
+describe('@plinthjs/support barrel', () => {
   it('exposes a version string', () => {
     expect(VERSION).toBeTypeOf('string')
   })

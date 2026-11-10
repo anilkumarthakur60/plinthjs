@@ -1,9 +1,9 @@
 {
-  "name": "@mason/socialite",
+  "name": "@plinthjs/socialite",
   "version": "0.1.0",
-  "description": "Mason OAuth client (the Laravel Socialite equivalent).",
+  "description": "Plinth OAuth client (the Laravel Socialite equivalent).",
   "keywords": [
-    "mason",
+    "plinth",
     "laravel",
     "framework",
     "typescript",
@@ -50,8 +50,8 @@
     "clean": "rm -rf dist .turbo *.tsbuildinfo"
   },
   "dependencies": {
-    "@mason/support": "workspace:^",
-    "@mason/http-client": "workspace:^"
+    "@plinthjs/support": "workspace:^",
+    "@plinthjs/http-client": "workspace:^"
   },
   "devDependencies": {
     "tsup": "^8.3.5",

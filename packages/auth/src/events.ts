@@ -122,7 +122,7 @@ export class PasswordReset {
 
 /**
  * Fired when login attempts are rate-limited — the Laravel `Lockout` event. Laravel carries the
- * HTTP request; Mason carries the credentials that triggered the lockout (dispatched by whatever
+ * HTTP request; Plinth carries the credentials that triggered the lockout (dispatched by whatever
  * rate-limiting layer the application wires up).
  */
 export class Lockout {

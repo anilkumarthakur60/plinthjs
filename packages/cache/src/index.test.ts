@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { ArrayStore, arrayCache, Repository, TaggedCache, TagSet, VERSION } from '.'
 
-describe('@mason/cache barrel', () => {
+describe('@plinthjs/cache barrel', () => {
   it('exposes a VERSION string', () => {
     expect(typeof VERSION).toBe('string')
   })

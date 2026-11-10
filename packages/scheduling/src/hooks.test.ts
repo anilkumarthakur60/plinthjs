@@ -53,7 +53,7 @@ describe('Event withoutOverlapping with expiry', () => {
 
     void event.run()
     expect(calls).toHaveLength(1)
-    expect(calls[0]!.key).toBe('mason/schedule-digest')
+    expect(calls[0]!.key).toBe('plinth/schedule-digest')
     // 30 minutes -> 1800 seconds.
     expect(calls[0]!.ttl).toBe(1800)
   })
@@ -135,8 +135,8 @@ describe('Event onOneServer', () => {
 
   it('derives a stable, minute-stamped one-server key', () => {
     const event = new Event(() => {}).named('digest')
-    expect(event.oneServerKey(at(2026, 6, 4, 9, 5))).toBe('mason/schedule-digest-202606040905')
-    expect(event.oneServerKey(at(2026, 1, 1, 0, 0))).toBe('mason/schedule-digest-202601010000')
+    expect(event.oneServerKey(at(2026, 6, 4, 9, 5))).toBe('plinth/schedule-digest-202606040905')
+    expect(event.oneServerKey(at(2026, 1, 1, 0, 0))).toBe('plinth/schedule-digest-202601010000')
   })
 })
 

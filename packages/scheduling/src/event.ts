@@ -1,5 +1,5 @@
 /**
- * A single scheduled task — the Mason equivalent of `Illuminate\Console\Scheduling\Event`. An
+ * A single scheduled task — the Plinth equivalent of `Illuminate\Console\Scheduling\Event`. An
  * {@link Event} pairs a {@link CronExpression} (its cadence) with a callback to run and a
  * descriptive name. The fluent cadence helpers (`dailyAt`, `weeklyOn`, `everyFiveMinutes`, …) each
  * *replace* the underlying expression, mirroring Laravel's `$schedule->command(...)->dailyAt(...)`.
@@ -30,7 +30,7 @@ export type EventCondition = () => boolean | Promise<boolean>
 
 /**
  * An output sink for {@link Event.sendOutputTo} / {@link Event.appendOutputTo}: a dependency-free
- * seam that receives whatever string the event's callback returns. Mason keeps this a callback
+ * seam that receives whatever string the event's callback returns. Plinth keeps this a callback
  * (rather than a file path) so output routing stays testable without touching the filesystem — the
  * analogue of Laravel's `sendOutputTo($path)`, with the sink standing in for the file. May be sync
  * or async; its result is awaited.
@@ -39,7 +39,7 @@ export type OutputSink = (output: string) => unknown
 
 /**
  * A ping seam for {@link Event.pingBefore} / {@link Event.thenPing}: a dependency-free callback fired
- * before/after a run. Mason injects a callback instead of performing a real HTTP request (Laravel's
+ * before/after a run. Plinth injects a callback instead of performing a real HTTP request (Laravel's
  * `pingBefore($url)` / `thenPing($url)`), so health-check pings stay testable and free of deps. May
  * be sync or async; its result is awaited.
  */
@@ -135,7 +135,7 @@ export class Event {
 
   /**
    * Whether the event is flagged to run detached/in the background, the `->runInBackground()` marker.
-   * Mason exposes the flag (read via {@link Event.runsInBackground}) as a seam; the runner decides
+   * Plinth exposes the flag (read via {@link Event.runsInBackground}) as a seam; the runner decides
    * what "background" means for its host, exactly as Laravel hands the decision to its process layer.
    */
   private background = false
@@ -418,11 +418,11 @@ export class Event {
 
   /**
    * The lock key for this event's overlap mutex. Derived from the description (or, failing that, the
-   * cron expression) so the *same logical task* shares one lock across runs. The Mason analogue of
+   * cron expression) so the *same logical task* shares one lock across runs. The Plinth analogue of
    * `Event::mutexName()`.
    */
   mutexName(): string {
-    return `mason/schedule-${this.description ?? this.expression}`
+    return `plinth/schedule-${this.description ?? this.expression}`
   }
 
   /**
@@ -538,7 +538,7 @@ export class Event {
   /**
    * Route the event's output to `sink`, a `(output: string) => void` seam that receives whatever
    * string the callback returns (a non-string result is ignored). Replaces any previously configured
-   * sinks. Mason keeps this a callback rather than a file path so output routing stays testable
+   * sinks. Plinth keeps this a callback rather than a file path so output routing stays testable
    * without the filesystem — the `->sendOutputTo()` equivalent. See {@link Event.appendOutputTo} to
    * add a sink without clearing the others.
    */

@@ -1,12 +1,12 @@
-import { sqliteConnection } from '@mason/database'
+import { sqliteConnection } from '@plinthjs/database'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import { ConnectionDataSource } from './connection-data-source'
 import { Model } from './model'
 
-import type { Connection } from '@mason/database'
+import type { Connection } from '@plinthjs/database'
 
-// The relationship API (ADR-0003), now running against real SQL via @mason/database.
+// The relationship API (ADR-0003), now running against real SQL via @plinthjs/database.
 
 class User extends Model {
   static override table = 'users'
@@ -52,7 +52,7 @@ afterEach(async () => {
   await connection.close()
 })
 
-describe('ORM relationships over real SQL (@mason/database)', () => {
+describe('ORM relationships over real SQL (@plinthjs/database)', () => {
   it('eager-loads hasMany from the database', async () => {
     const users = await User.query().with('posts').get()
     expect(users).toHaveLength(2)

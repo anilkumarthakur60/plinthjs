@@ -3,7 +3,7 @@
  *
  * Every observation Telescope makes (a request, a query, a thrown exception, …) is normalised into a
  * single {@link Entry} shape: a typed envelope carrying a free-form `content` bag plus searchable
- * `tags`. The {@link EntryType} union enumerates the kinds Mason records, mirroring Laravel
+ * `tags`. The {@link EntryType} union enumerates the kinds Plinth records, mirroring Laravel
  * Telescope's `EntryType` constants. The recorder ({@link Telescope}) produces entries; an
  * {@link EntryStore} persists and queries them.
  */

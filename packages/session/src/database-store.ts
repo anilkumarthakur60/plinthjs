@@ -5,23 +5,23 @@
  * serializes the attribute bag to JSON, then base64-encodes it into `payload` exactly as Laravel
  * does, with `last_activity` carrying the epoch-second instant of the last write for expiry checks
  * and {@link DatabaseSessionStore.gc}. The store talks to a minimal structural
- * {@link SessionDatabase} seam instead of importing `@mason/database`, so any connection exposing
+ * {@link SessionDatabase} seam instead of importing `@plinthjs/database`, so any connection exposing
  * `select`/`statement` slots in unchanged.
  */
 
 import type { Clock, SessionStore } from './store'
 
-/** A value bindable into the session SQL — the portable subset of `@mason/database`'s `Binding`. */
+/** A value bindable into the session SQL — the portable subset of `@plinthjs/database`'s `Binding`. */
 export type SessionDatabaseBinding = string | number | null
 
 /**
  * The structural database seam a {@link DatabaseSessionStore} persists through — the
  * `Illuminate\Database\ConnectionInterface` sliver the Laravel handler actually uses. A
- * `@mason/database` `Connection` matches this shape as-is (its `select`/`statement` methods take
+ * `@plinthjs/database` `Connection` matches this shape as-is (its `select`/`statement` methods take
  * `(sql, bindings)` and return rows / a statement result), so wiring it up needs no adapter:
  *
  * ```ts
- * import { Connection } from '@mason/database'
+ * import { Connection } from '@plinthjs/database'
  * const connection = new Connection(new SqliteDriver('app.db'))
  * const store = new DatabaseSessionStore(connection, { lifetimeSeconds: 7200 })
  * const manager = new SessionManager(store)
@@ -84,7 +84,7 @@ export class DatabaseSessionStore implements SessionStore {
   private readonly context: () => SessionRowContext
 
   /**
-   * @param database The database seam (e.g. a `@mason/database` `Connection`) holding the table.
+   * @param database The database seam (e.g. a `@plinthjs/database` `Connection`) holding the table.
    * @param options  Table name, lifetime, injected clock, and the per-write row context supplier.
    */
   constructor(

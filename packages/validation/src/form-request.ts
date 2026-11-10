@@ -14,12 +14,12 @@ import { Validator } from './validator'
 import type { ErrorBag } from './error-bag'
 import type { ValidatedInput } from './validated-input'
 import type { MessagesMap, RulesMap } from './validator'
-import type { Request } from '@mason/http'
+import type { Request } from '@plinthjs/http'
 
 /**
  * Validate a request's input in one call — the inline `$request->validate([...])` equivalent. Builds
  * a {@link Validator} from the merged request input and returns the validated subset, or throws
- * {@link ValidationError} (a structural 422) on failure. `@mason/http`'s exception handler turns that
+ * {@link ValidationError} (a structural 422) on failure. `@plinthjs/http`'s exception handler turns that
  * throw into a redirect-back-with-errors for browsers or a 422 JSON body for API clients, so one call
  * serves both. For reusable rule sets and authorization, subclass {@link FormRequest} instead.
  */
@@ -33,7 +33,7 @@ export async function validate(
 
 /** Thrown when {@link FormRequest.authorize} returns `false` — the Laravel authorization 403. */
 export class AuthorizationError extends Error {
-  /** The HTTP status this renders as — read structurally by `@mason/http`'s handler (a 403). */
+  /** The HTTP status this renders as — read structurally by `@plinthjs/http`'s handler (a 403). */
   readonly status = 403
 
   constructor(message = 'This action is unauthorized.') {

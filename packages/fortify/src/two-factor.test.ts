@@ -91,11 +91,11 @@ describe('TwoFactorAuthenticationProvider', () => {
 
   it('qrCodeUrl produces a valid otpauth provisioning URI', () => {
     const provider = new TwoFactorAuthenticationProvider()
-    const url = provider.qrCodeUrl('Mason App', 'ada@example.com', FIXED_SECRET)
-    expect(url).toMatch(/^otpauth:\/\/totp\/Mason%20App:ada%40example\.com\?/)
+    const url = provider.qrCodeUrl('Plinth App', 'ada@example.com', FIXED_SECRET)
+    expect(url).toMatch(/^otpauth:\/\/totp\/Plinth%20App:ada%40example\.com\?/)
     const query = new URL(url).searchParams
     expect(query.get('secret')).toBe(FIXED_SECRET)
-    expect(query.get('issuer')).toBe('Mason App')
+    expect(query.get('issuer')).toBe('Plinth App')
     expect(query.get('algorithm')).toBe('SHA1')
     expect(query.get('digits')).toBe('6')
     expect(query.get('period')).toBe('30')

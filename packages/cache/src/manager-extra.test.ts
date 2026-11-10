@@ -12,7 +12,7 @@ describe('CacheManager', () => {
   let directory: string
 
   beforeEach(async () => {
-    directory = await mkdtemp(path.join(tmpdir(), 'mason-cache-mgr-'))
+    directory = await mkdtemp(path.join(tmpdir(), 'plinth-cache-mgr-'))
   })
 
   afterEach(async () => {

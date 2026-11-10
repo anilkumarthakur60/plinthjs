@@ -16,7 +16,7 @@ describe('FileSessionStore', () => {
   let dir: string
 
   beforeEach(async () => {
-    dir = await mkdtemp(path.join(tmpdir(), 'mason-session-'))
+    dir = await mkdtemp(path.join(tmpdir(), 'plinth-session-'))
   })
 
   afterEach(async () => {

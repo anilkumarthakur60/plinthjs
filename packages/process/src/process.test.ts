@@ -1,5 +1,5 @@
 /**
- * Real-process tests for `@mason/process`. Every spawned process uses the Node binary
+ * Real-process tests for `@plinthjs/process`. Every spawned process uses the Node binary
  * (`process.execPath`) with a tiny inline `-e` script, so the tests are deterministic and
  * cross-platform — no reliance on shell builtins like `echo`/`cat`. All async work is awaited.
  */
@@ -77,10 +77,10 @@ describe('PendingProcess.run', () => {
   })
 
   it('passes environment variables through env()', async () => {
-    const result = await Process.env({ MASON_GREETING: 'hi-there' }).run([
+    const result = await Process.env({ PLINTH_GREETING: 'hi-there' }).run([
       node,
       '-e',
-      'process.stdout.write(process.env.MASON_GREETING ?? "missing")',
+      'process.stdout.write(process.env.PLINTH_GREETING ?? "missing")',
     ])
 
     expect(result.exitCode()).toBe(0)

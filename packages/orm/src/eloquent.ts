@@ -1,6 +1,6 @@
 /**
  * `EloquentBuilder` — the persistence/read builder (the Laravel `Illuminate\Database\Eloquent\
- * Builder`). It wraps a `@mason/database` {@link DbQueryBuilder} so the full fluent surface
+ * Builder`). It wraps a `@plinthjs/database` {@link DbQueryBuilder} so the full fluent surface
  * (`where`/`orderBy`/`limit`/…) is available, while its terminal reads (`get`/`first`) **hydrate
  * model instances** — applying the model's global scopes (soft-delete excluded by default), any
  * registered local scopes, and eager `with()` loads.
@@ -13,7 +13,7 @@ import { eagerLoad } from './query-builder'
 
 import type { Model, ModelStatic } from './model'
 import type { EagerLoadSpec } from './query-builder'
-import type { Binding, QueryBuilder as DbQueryBuilder, Row } from '@mason/database'
+import type { Binding, QueryBuilder as DbQueryBuilder, Row } from '@plinthjs/database'
 
 /** A global scope: mutates every {@link EloquentBuilder} for the model (the Laravel global scope). */
 export type GlobalScope = (builder: EloquentBuilder<Model>) => void
@@ -31,7 +31,7 @@ export class EloquentBuilder<M extends Model> {
     private readonly query: DbQueryBuilder,
   ) {}
 
-  /** The underlying `@mason/database` query builder (the Laravel `getQuery()` equivalent). */
+  /** The underlying `@plinthjs/database` query builder (the Laravel `getQuery()` equivalent). */
   getQuery(): DbQueryBuilder {
     return this.query
   }

@@ -1,9 +1,9 @@
 {
-  "name": "@mason/queue",
+  "name": "@plinthjs/queue",
   "version": "0.1.0",
-  "description": "Mason queue: jobs, sync + array drivers, chains, batches, retries (the Illuminate\\Queue equivalent).",
+  "description": "Plinth queue: jobs, sync + array drivers, chains, batches, retries (the Illuminate\\Queue equivalent).",
   "keywords": [
-    "mason",
+    "plinth",
     "laravel",
     "framework",
     "typescript",
@@ -50,7 +50,7 @@
     "clean": "rm -rf dist .turbo *.tsbuildinfo"
   },
   "dependencies": {
-    "@mason/support": "workspace:^"
+    "@plinthjs/support": "workspace:^"
   },
   "devDependencies": {
     "tsup": "^8.3.5",

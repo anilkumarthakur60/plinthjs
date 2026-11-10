@@ -40,12 +40,12 @@ export interface ChainResult {
 /**
  * The database-transactions seam {@link Dispatcher.dispatch} consults for {@link Job.afterCommit}
  * jobs — the `Illuminate\Database\DatabaseTransactionsManager` surface reduced to what queueing
- * needs. Structural on purpose: `@mason/database`'s `Connection` exposes `afterCommit(cb)` and
+ * needs. Structural on purpose: `@plinthjs/database`'s `Connection` exposes `afterCommit(cb)` and
  * transaction tracking, so an app adapter wires the two by shape without this package importing it:
  *
  * @example
  * ```ts
- * // app wiring — adapt a @mason/database Connection to the seam:
+ * // app wiring — adapt a @plinthjs/database Connection to the seam:
  * const transactions: TransactionsAware = {
  *   inTransaction: () => connection.transactionLevel() > 0,
  *   addAfterCommitCallback: (cb) => connection.afterCommit(cb),

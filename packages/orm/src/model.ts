@@ -13,7 +13,7 @@
  *    - access:      `user.posts` — populated only after loading; **throws if not loaded**.
  *
  * 2. **Active record (Tier 2).** Mass assignment, attribute casting, timestamps, soft deletes,
- *    dirty-tracked CRUD, scopes, and serialization, persisting through a `@mason/database`
+ *    dirty-tracked CRUD, scopes, and serialization, persisting through a `@plinthjs/database`
  *    {@link Connection} via the {@link EloquentBuilder}.
  *
  * The two layers are kept independent on purpose: `Model.query()` still returns the relationship
@@ -43,7 +43,7 @@ import type { DataSource } from './data-source'
 import type { GlobalScope, LocalScope } from './eloquent'
 import type { EagerLoadSpec } from './query-builder'
 import type { Relation } from './relations'
-import type { Binding, Connection, Row } from '@mason/database'
+import type { Binding, Connection, Row } from '@plinthjs/database'
 
 /** Static shape of a concrete model class (covers both the relationship and active-record APIs). */
 export type ModelStatic<M extends Model = Model> = (new (attributes?: Row) => M) & {
@@ -166,7 +166,7 @@ export abstract class Model {
   static primaryKey = 'id'
   // Set globally for the relationship prototype; swapped per-test in CRUD specs.
   static dataSource: DataSource
-  /** The `@mason/database` connection CRUD persists through (the Laravel default connection). */
+  /** The `@plinthjs/database` connection CRUD persists through (the Laravel default connection). */
   static connection: Connection | undefined
   /** Relation factories, keyed by name. The bare name (`posts`) is the loaded-data property. */
   static relations: Record<string, (model: Model) => Relation> = {}
@@ -1032,7 +1032,7 @@ export abstract class Model {
 function requireConnection(klass: ModelStatic): Connection {
   if (!klass.connection) {
     throw new Error(
-      `Model [${klass.name}] has no connection. Set \`static connection\` to a @mason/database Connection before using CRUD.`,
+      `Model [${klass.name}] has no connection. Set \`static connection\` to a @plinthjs/database Connection before using CRUD.`,
     )
   }
   return klass.connection

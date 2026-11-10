@@ -1,5 +1,5 @@
 /**
- * @mason/mail — the Laravel `Illuminate\Mail` equivalent.
+ * @plinthjs/mail — the Laravel `Illuminate\Mail` equivalent.
  *
  * Mailables (fluent, or subclass-and-override-`build()`) with a full envelope, attachments
  * (in-memory data or a path), and an in-house Markdown body renderer; a swappable
@@ -11,7 +11,7 @@
  * {@link Mailer.later}), and {@link FakeMailer} records sent/queued mailables for assertions.
  */
 
-/** The Mason version this build of `mail` ships with. */
+/** The Plinth version this build of `mail` ships with. */
 export const VERSION = '0.1.0'
 
 export { type MailEventDispatcher, MessageSending, MessageSent } from './events'

@@ -144,7 +144,7 @@ export class QueryBuilder<M extends Model> {
     if (models.length === 0) return
     for (const spec of this.aggregates) {
       const relation = resolveRelation(models[0]!, spec.name)
-      const tempName = `__mason_aggregate__${spec.alias}`
+      const tempName = `__plinth_aggregate__${spec.alias}`
       await relation.eagerLoad(models, tempName, [], spec.constrain)
       for (const model of models) {
         const loaded = model.getRelation(tempName)

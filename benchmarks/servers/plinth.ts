@@ -1,9 +1,9 @@
-/** The Mason contender — kernel + router over @mason/http, scenarios from shared.ts. */
-import { HttpKernel, Response, Router, serve } from '@mason/http'
+/** The Plinth contender — kernel + router over @plinthjs/http, scenarios from shared.ts. */
+import { HttpKernel, Response, Router, serve } from '@plinthjs/http'
 
 import { PORTS, ROUTE_COUNT } from './shared.js'
 
-import type { Middleware } from '@mason/http'
+import type { Middleware } from '@plinthjs/http'
 
 const router = new Router()
 
@@ -23,5 +23,5 @@ router
 router.post('/echo', (req) => Response.json(req.all()))
 
 const kernel = new HttpKernel(router)
-await serve(kernel, PORTS.mason, '127.0.0.1')
-console.log(`mason ready on ${String(PORTS.mason)}`)
+await serve(kernel, PORTS.plinth, '127.0.0.1')
+console.log(`plinth ready on ${String(PORTS.plinth)}`)

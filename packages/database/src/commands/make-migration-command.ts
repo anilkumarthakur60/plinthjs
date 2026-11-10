@@ -5,12 +5,12 @@
  * explicit `--table`/`--create` option, or else from the migration name itself
  * (`create_users_table` → create `users`; `add_email_to_users_table` → alter `users`).
  */
-import { GeneratorCommand } from '@mason/console'
-import { Str } from '@mason/support'
+import { GeneratorCommand } from '@plinthjs/console'
+import { Str } from '@plinthjs/support'
 
-const MIGRATION_STUB = `import { Migration } from '@mason/database'
+const MIGRATION_STUB = `import { Migration } from '@plinthjs/database'
 
-import type { Schema } from '@mason/database'
+import type { Schema } from '@plinthjs/database'
 
 export default class extends Migration {
   async up(schema: Schema): Promise<void> {
@@ -23,9 +23,9 @@ export default class extends Migration {
 }
 `
 
-const MIGRATION_CREATE_STUB = `import { Migration } from '@mason/database'
+const MIGRATION_CREATE_STUB = `import { Migration } from '@plinthjs/database'
 
-import type { Schema } from '@mason/database'
+import type { Schema } from '@plinthjs/database'
 
 export default class extends Migration {
   async up(schema: Schema): Promise<void> {
@@ -41,9 +41,9 @@ export default class extends Migration {
 }
 `
 
-const MIGRATION_UPDATE_STUB = `import { Migration } from '@mason/database'
+const MIGRATION_UPDATE_STUB = `import { Migration } from '@plinthjs/database'
 
-import type { Schema } from '@mason/database'
+import type { Schema } from '@plinthjs/database'
 
 export default class extends Migration {
   async up(schema: Schema): Promise<void> {

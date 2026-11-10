@@ -7,7 +7,7 @@
  * rethrown.
  *
  * Time is injected: each driver takes `{ now?: () => number }` returning epoch milliseconds (the same
- * {@link Clock} seam as `@mason/cache`/`@mason/rate-limiter`), so delayed jobs are deterministic in
+ * {@link Clock} seam as `@plinthjs/cache`/`@plinthjs/rate-limiter`), so delayed jobs are deterministic in
  * tests. `later(delaySeconds, job)` records an absolute `availableAt` on the {@link QueuedJob}
  * envelope; the {@link ArrayQueue} only releases a job to {@link ArrayQueue.work} once that instant
  * has passed, while the {@link SyncQueue} still runs inline (matching Laravel's sync connection).
@@ -19,7 +19,7 @@ import { runThroughMiddleware } from './job'
 import type { EventsDispatcher } from './events'
 import type { FailedJobStore, Job, QueuedJob } from './job'
 
-/** Epoch-millisecond clock — the seam Mason injects everywhere time is observed. */
+/** Epoch-millisecond clock — the seam Plinth injects everywhere time is observed. */
 export type Clock = () => number
 
 /**

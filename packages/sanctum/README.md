@@ -1,6 +1,6 @@
-# @mason/sanctum
+# @plinthjs/sanctum
 
-Lightweight API token authentication for Mason, the Laravel Sanctum equivalent. Issue personal
+Lightweight API token authentication for Plinth, the Laravel Sanctum equivalent. Issue personal
 access tokens with abilities and optional expiry, store only a SHA-256 hash of each secret, and
 authenticate `id|secret` bearer tokens with a constant-time `TokenGuard`. Persistence sits behind a
 small `TokenStore` interface with an in-memory `ArrayTokenStore` default, and the clock and id/secret
@@ -9,13 +9,13 @@ generators are injectable for deterministic tests.
 ## Install
 
 ```sh
-npm install @mason/sanctum
+npm install @plinthjs/sanctum
 ```
 
 ## Usage
 
 ```ts
-import { ArrayTokenStore, hasApiTokens, TokenGuard } from '@mason/sanctum'
+import { ArrayTokenStore, hasApiTokens, TokenGuard } from '@plinthjs/sanctum'
 
 const store = new ArrayTokenStore()
 
@@ -61,7 +61,7 @@ user.tokenCan('servers:deploy') // true if any of the owner's tokens grants it
 ## Issuing tokens directly
 
 ```ts
-import { createToken, parseToken } from '@mason/sanctum'
+import { createToken, parseToken } from '@plinthjs/sanctum'
 
 const { plainTextToken } = createToken(store, {
   name: 'deploy-bot',

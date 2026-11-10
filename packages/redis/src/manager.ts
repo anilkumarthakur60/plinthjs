@@ -7,7 +7,7 @@
  * Connections are described by a registry of configs (`name -> { host, port, … }`), the
  * `config/database.php` `redis` array equivalent. {@link RedisManager.extend} swaps in a bespoke
  * factory for a name (the `Redis::extend` hook), and resolving an unknown name throws — matching the
- * other Mason managers (`CacheManager`, etc.).
+ * other Plinth managers (`CacheManager`, etc.).
  */
 
 import { RedisConnection } from './connection'

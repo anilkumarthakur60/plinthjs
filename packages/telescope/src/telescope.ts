@@ -1,5 +1,5 @@
 /**
- * `Telescope` — the Mason debug recorder, the headless Laravel `Laravel\Telescope\Telescope`
+ * `Telescope` — the Plinth debug recorder, the headless Laravel `Laravel\Telescope\Telescope`
  * equivalent. It is the front door watchers and application code call to record observations: each
  * call builds an {@link Entry} (stamping a unique id, the current batch id, and the clock's instant)
  * and hands it to the injected {@link EntryStore}.
@@ -36,7 +36,7 @@ import type { Entry, EntryFilter, EntryType } from './entry'
 import type { EntryStore } from './store'
 import type { EntryDraft, JobInput, MailInput, RequestInput } from './watchers'
 
-/** Epoch-millisecond clock — the seam Mason injects everywhere time is observed. */
+/** Epoch-millisecond clock — the seam Plinth injects everywhere time is observed. */
 export type Clock = () => number
 
 /** Produces a unique entry id — the seam the recorder stamps each {@link Entry} with. */
@@ -81,7 +81,7 @@ function counterIds(prefix: string): IdGenerator {
 const DEFAULT_BATCH_ID = 'default'
 
 /**
- * The Mason debug recorder — the headless Laravel `Telescope` facade equivalent. Construct one per
+ * The Plinth debug recorder — the headless Laravel `Telescope` facade equivalent. Construct one per
  * application (sharing it via the container) with the store and seams it should use, then have
  * watchers and application code call {@link record} (or the typed `record*` helpers) to capture
  * observations.

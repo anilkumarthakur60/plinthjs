@@ -3,16 +3,16 @@
  * user model" boundary. {@link UserRepository} is the four-method storage seam every action talks to
  * ({@link UserRepository.findByEmail | findByEmail}, {@link UserRepository.findById | findById},
  * {@link UserRepository.create | create}, {@link UserRepository.update | update}); {@link Hasher} is
- * the password-hashing seam (structurally the `@mason/encryption` `Hasher`, kept local so this
+ * the password-hashing seam (structurally the `@plinthjs/encryption` `Hasher`, kept local so this
  * package stays dependency-free). {@link FortifyUser} is the record-backed user the in-memory
- * {@link ArrayUserRepository} returns — it implements the `@mason/auth` `Authenticatable` contract so
+ * {@link ArrayUserRepository} returns — it implements the `@plinthjs/auth` `Authenticatable` contract so
  * the same users flow straight into auth's guards and {@link PasswordBroker} without adaptation.
  */
-import type { Authenticatable } from '@mason/auth'
+import type { Authenticatable } from '@plinthjs/auth'
 
 /**
- * Password hashing seam — the subset of the `@mason/encryption` `Hasher` the actions need. Declared
- * locally (not imported) so `@mason/fortify` adds no dependency on `@mason/encryption`; the real
+ * Password hashing seam — the subset of the `@plinthjs/encryption` `Hasher` the actions need. Declared
+ * locally (not imported) so `@plinthjs/fortify` adds no dependency on `@plinthjs/encryption`; the real
  * `Hasher` satisfies this shape, and tests can inject a trivial reversible stand-in.
  */
 export interface Hasher {
@@ -36,7 +36,7 @@ export interface TwoFactorState {
 }
 
 /**
- * A record-backed user returned by {@link ArrayUserRepository}. Implements the `@mason/auth`
+ * A record-backed user returned by {@link ArrayUserRepository}. Implements the `@plinthjs/auth`
  * `Authenticatable` contract so it can be handed to auth's guards / {@link PasswordBroker} directly.
  */
 export class FortifyUser implements Authenticatable {

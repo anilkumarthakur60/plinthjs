@@ -1,5 +1,5 @@
 /**
- * @mason/http — the Laravel `Illuminate\Http` + `Illuminate\Routing` layer (Tier 3).
+ * @plinthjs/http — the Laravel `Illuminate\Http` + `Illuminate\Routing` layer (Tier 3).
  *
  * The {@link Request} / {@link Response} value objects — including response macros
  * ({@link Response.macro}), redirect helpers with flash intent ({@link Response.redirectTo} /
@@ -8,11 +8,11 @@
  * {@link runMiddleware}, with {@link TerminableMiddleware} support), the HTTP exception hierarchy
  * ({@link HttpException} and friends) and its {@link ExceptionHandler}, the {@link Router} (params,
  * optional params, groups, named routes + URL generation, signed URLs via {@link Router.signedUrl},
- * fallback), the {@link HttpKernel} that drives the request lifecycle over the `@mason/core`
+ * fallback), the {@link HttpKernel} that drives the request lifecycle over the `@plinthjs/core`
  * container, and a {@link createServer}/{@link serve} adapter over Node's built-in `node:http`.
  */
 
-/** The Mason version this build of `http` ships with. */
+/** The Plinth version this build of `http` ships with. */
 export const VERSION = '0.1.0'
 
 export { Controller } from './controller'

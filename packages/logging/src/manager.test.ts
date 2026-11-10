@@ -199,9 +199,9 @@ describe('LogManager', () => {
     it('applies shared context to a built logger', () => {
       const handler = new ArrayHandler()
       const manager = new LogManager()
-      manager.shareContext({ app: 'mason' })
+      manager.shareContext({ app: 'plinth' })
       manager.build('adhoc', [handler]).info('built')
-      expect(handler.records[0]!.context).toEqual({ app: 'mason' })
+      expect(handler.records[0]!.context).toEqual({ app: 'plinth' })
     })
 
     it('merges successive calls and returns the manager for chaining', () => {

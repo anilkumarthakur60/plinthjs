@@ -1,13 +1,13 @@
-# Mason throughput benchmarks
+# Plinth throughput benchmarks
 
-The harness behind Mason's performance-first mandate: every hot-path change must be justified
+The harness behind Plinth's performance-first mandate: every hot-path change must be justified
 here, measured against the same scenarios on the same machine in the same run. Contenders boot
 sequentially in child processes so they never compete for cores; each gets a 2-second warm-up
 before measurement (autocannon, 100 connections).
 
 ```sh
-pnpm --filter @mason/benchmarks bench          # mason vs fastify vs express
-pnpm --filter @mason/benchmarks bench mason    # one contender
+pnpm --filter @plinthjs/benchmarks bench          # plinth vs fastify vs express
+pnpm --filter @plinthjs/benchmarks bench plinth    # one contender
 BENCH_DURATION=10 BENCH_CONNECTIONS=200 ...    # knobs
 ```
 
@@ -25,17 +25,17 @@ BENCH_DURATION=10 BENCH_CONNECTIONS=200 ...    # knobs
 After the profile-driven hot-path pass (dispatch-indexed router, per-route precomposed
 middleware pipelines, lazy request parsing + bodyless GET fast path + 1 MiB body cap):
 
-| scenario          |   mason | fastify | express | mason vs fastify |
+| scenario          |   plinth | fastify | express | plinth vs fastify |
 | ----------------- | ------: | ------: | ------: | ---------------: |
 | hello             | 102,688 |  87,083 |  23,221 |             +18% |
 | params(50 routes) |  99,573 |  86,400 |  21,453 |             +15% |
 | middleware(5)     | 102,155 |  85,888 |  21,101 |             +19% |
 | post-echo         |  84,704 |  59,771 |  18,275 |             +42% |
 
-Mason's own same-run baseline before the pass: hello 63.4k, params 40.3k, middleware 34.3k,
+Plinth's own same-run baseline before the pass: hello 63.4k, params 40.3k, middleware 34.3k,
 post-echo 30.6k — i.e. +62% to +198% per scenario.
 
-What the pass changed (all behavior pinned by the 289 `@mason/http` tests, which stayed green):
+What the pass changed (all behavior pinned by the 289 `@plinthjs/http` tests, which stayed green):
 
 - **Router** (`router.ts`): a lazily-built dispatch index — exact-match map for static routes
   (O(1)), parametric routes bucketed by method + segment count + first literal segment, matched

@@ -1,9 +1,9 @@
 {
-  "name": "@mason/horizon",
+  "name": "@plinthjs/horizon",
   "version": "0.1.0",
-  "description": "Mason queue supervisor and metrics (the Laravel Horizon equivalent, headless).",
+  "description": "Plinth queue supervisor and metrics (the Laravel Horizon equivalent, headless).",
   "keywords": [
-    "mason",
+    "plinth",
     "laravel",
     "framework",
     "typescript",
@@ -50,8 +50,8 @@
     "clean": "rm -rf dist .turbo *.tsbuildinfo"
   },
   "dependencies": {
-    "@mason/support": "workspace:^",
-    "@mason/queue": "workspace:^"
+    "@plinthjs/support": "workspace:^",
+    "@plinthjs/queue": "workspace:^"
   },
   "devDependencies": {
     "tsup": "^8.3.5",

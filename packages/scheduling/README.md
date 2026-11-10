@@ -1,6 +1,6 @@
-# @mason/scheduling
+# @plinthjs/scheduling
 
-Mason's task scheduler — the `Illuminate\Console\Scheduling` equivalent. A five-field cron
+Plinth's task scheduler — the `Illuminate\Console\Scheduling` equivalent. A five-field cron
 expression parser/matcher, a fluent scheduled `Event` (with lifecycle hooks, run-time gates, and
 overlap prevention), and the `Schedule` registry that runs the events due at a given instant.
 
@@ -10,7 +10,7 @@ tests: there is no hidden wall-clock read.
 ## Usage
 
 ```ts
-import { Schedule, Weekday } from '@mason/scheduling'
+import { Schedule, Weekday } from '@plinthjs/scheduling'
 
 const schedule = new Schedule()
 
@@ -52,7 +52,7 @@ error; prefer `runDueEvents(now)` for the full kernel tick.
 ### Cron expressions directly
 
 ```ts
-import { CronExpression } from '@mason/scheduling'
+import { CronExpression } from '@plinthjs/scheduling'
 
 const cron = new CronExpression('*/15 9-17 * * 1-5') // every 15 min, 9-5, weekdays
 cron.isDue(new Date(Date.UTC(2026, 5, 4, 9, 15))) // true

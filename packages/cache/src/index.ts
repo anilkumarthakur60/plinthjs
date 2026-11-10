@@ -1,5 +1,5 @@
 /**
- * @mason/cache — the Laravel `Illuminate\Cache` equivalent.
+ * @plinthjs/cache — the Laravel `Illuminate\Cache` equivalent.
  *
  * A swappable {@link Store} contract (with the in-memory {@link ArrayStore}), the user-facing
  * {@link Repository} that adds `remember`/`pull`/locks, and atomic {@link Lock}s ({@link ArrayLock})
@@ -13,7 +13,7 @@ import { ArrayStore, FileStore } from './store'
 import type { RepositoryOptions } from './repository'
 import type { FileStoreOptions, StoreOptions } from './store'
 
-/** The Mason version this build of `cache` ships with. */
+/** The Plinth version this build of `cache` ships with. */
 export const VERSION = '0.1.0'
 
 /**

@@ -1,5 +1,5 @@
 /**
- * `Bus` — the Mason command/message bus, the Laravel `Illuminate\Bus\Dispatcher` equivalent.
+ * `Bus` — the Plinth command/message bus, the Laravel `Illuminate\Bus\Dispatcher` equivalent.
  *
  * A command is any object; its constructor identifies which handler runs it. Register handlers
  * with {@link Bus.register} / {@link Bus.map}, then {@link Bus.dispatch} the command: it resolves
@@ -14,11 +14,11 @@
  * commands with {@link Bus.chain}.
  */
 
-import { Batch } from '@mason/queue'
+import { Batch } from '@plinthjs/queue'
 
 import { PendingChain } from './chain'
 
-import type { Job as QueueableJob } from '@mason/queue'
+import type { Job as QueueableJob } from '@plinthjs/queue'
 
 /**
  * A command class — anything `new`-able. The class object is the key handlers are registered under,
@@ -64,7 +64,7 @@ export interface HasMiddleware {
 /**
  * The queue seam {@link Bus.dispatchToQueue} pushes onto — the `Illuminate\Contracts\Queue\Queue`
  * `push` surface, narrowed to what the bus needs. Inject any `{ push(command) }` (e.g. a real
- * `@mason/queue` driver); the default seam records onto {@link Bus.queued}.
+ * `@plinthjs/queue` driver); the default seam records onto {@link Bus.queued}.
  */
 export interface CommandQueue {
   /** Accept a command for later processing. May resolve asynchronously. */
@@ -149,7 +149,7 @@ export class Bus {
   async dispatch<R = unknown>(command: object): Promise<R> {
     // Compose the middleware around the handler, innermost (the handler) first. Each layer can call
     // `next(command)` to continue — returning the inner result — or return a value to short-circuit.
-    // This is the `Pipeline`-around-destination shape from @mason/support, specialised so the value
+    // This is the `Pipeline`-around-destination shape from @plinthjs/support, specialised so the value
     // flowing back out is the *result* (which need not be the command) rather than the passable.
     const run = this.pipesFor(command).reduceRight<(c: object) => Promise<unknown>>(
       (next, m) => async (c: object) => m(c, next),
@@ -213,10 +213,10 @@ export class Bus {
   }
 
   /**
-   * Begin a job batch — the `Bus::batch([...])` equivalent. Batches live in `@mason/queue` (its
+   * Begin a job batch — the `Bus::batch([...])` equivalent. Batches live in `@plinthjs/queue` (its
    * {@link Batch} tracks counters, cancellation, progress and `onSuccess`/`onFailure`/`onFinally`
    * callbacks); this method only delegates so the two packages share one implementation. The jobs
-   * must therefore be `@mason/queue` {@link QueueableJob | Job}s — plain bus commands are not
+   * must therefore be `@plinthjs/queue` {@link QueueableJob | Job}s — plain bus commands are not
    * batchable, mirroring how Laravel batches require queueable jobs. Configure the returned batch
    * fluently, then run it with `batch.dispatch()`.
    */

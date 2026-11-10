@@ -1,6 +1,6 @@
 /**
- * `@mason/database`'s console commands — `make:migration` plus the `migrate:*` family. Built on
- * `@mason/console`'s `Command`/`GeneratorCommand`; register them on a `Kernel` and call
+ * `@plinthjs/database`'s console commands — `make:migration` plus the `migrate:*` family. Built on
+ * `@plinthjs/console`'s `Command`/`GeneratorCommand`; register them on a `Kernel` and call
  * `usingConnection()` (and, for `make:migration`, nothing extra — it only touches the filesystem)
  * before running one.
  */

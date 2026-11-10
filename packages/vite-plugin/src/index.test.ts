@@ -4,7 +4,7 @@ import path from 'node:path'
 
 import { afterEach, describe, expect, it } from 'vitest'
 
-import mason from '.'
+import plinth from '.'
 
 import type { ConfigEnv, Plugin, ResolvedConfig, UserConfig, ViteDevServer } from 'vite'
 
@@ -14,16 +14,16 @@ type ServerHook = (s: ViteDevServer) => void
 type ResolvedHook = (c: ResolvedConfig) => void
 type CloseHook = () => void
 
-/** The core `mason` plugin from the returned plugin list. */
+/** The core `plinth` plugin from the returned plugin list. */
 function core(plugins: Plugin[]): Plugin {
-  const plugin = plugins.find((p) => p.name === 'mason')
-  if (plugin === undefined) throw new Error('mason plugin missing')
+  const plugin = plugins.find((p) => p.name === 'plinth')
+  if (plugin === undefined) throw new Error('plinth plugin missing')
   return plugin
 }
 
 const tempDirs: string[] = []
 function makeTempDir(): string {
-  const dir = mkdtempSync(path.join(tmpdir(), 'mason-vite-'))
+  const dir = mkdtempSync(path.join(tmpdir(), 'plinth-vite-'))
   tempDirs.push(dir)
   return dir
 }
@@ -46,10 +46,10 @@ function httpStub(address: unknown): {
 }
 
 function runConfig(
-  options: Parameters<typeof mason>[0],
+  options: Parameters<typeof plinth>[0],
   command: ConfigEnv['command'],
 ): UserConfig {
-  const fn = core(mason(options)).config as unknown as ConfigHook
+  const fn = core(plinth(options)).config as unknown as ConfigHook
   return fn({}, { command, mode: command === 'build' ? 'production' : 'development' })
 }
 
@@ -57,14 +57,14 @@ afterEach(() => {
   for (const dir of tempDirs.splice(0)) rmSync(dir, { recursive: true, force: true })
 })
 
-describe('mason() plugin list', () => {
+describe('plinth() plugin list', () => {
   it('returns the core plugin and, with refresh, a refresh plugin', () => {
-    expect(mason({ input: 'resources/js/app.ts', refresh: true }).map((p) => p.name)).toEqual([
-      'mason',
-      'mason:refresh',
+    expect(plinth({ input: 'resources/js/app.ts', refresh: true }).map((p) => p.name)).toEqual([
+      'plinth',
+      'plinth:refresh',
     ])
-    expect(mason({ input: 'resources/js/app.ts' }).map((p) => p.name)).toEqual(['mason'])
-    expect(mason('resources/js/app.ts').map((p) => p.name)).toEqual(['mason'])
+    expect(plinth({ input: 'resources/js/app.ts' }).map((p) => p.name)).toEqual(['plinth'])
+    expect(plinth('resources/js/app.ts').map((p) => p.name)).toEqual(['plinth'])
   })
 })
 
@@ -98,7 +98,7 @@ describe('dev hot file', () => {
       config: { root: dir, server: {} },
     } as unknown as ViteDevServer
 
-    const configureServer = core(mason({ input: 'a.ts', hotFile }))
+    const configureServer = core(plinth({ input: 'a.ts', hotFile }))
       .configureServer as unknown as ServerHook
     configureServer(server)
     expect(existsSync(hotFile)).toBe(false)
@@ -116,7 +116,7 @@ describe('dev hot file', () => {
         config: { root: dir, server: {} },
       } as unknown as ViteDevServer
 
-      const configureServer = core(mason({ input: 'a.ts', hotFile }))
+      const configureServer = core(plinth({ input: 'a.ts', hotFile }))
         .configureServer as unknown as ServerHook
       configureServer(server)
       httpServer.emit('listening')
@@ -131,7 +131,7 @@ describe('manifest relocation', () => {
     mkdirSync(path.join(outDir, '.vite'), { recursive: true })
     writeFileSync(path.join(outDir, '.vite', 'manifest.json'), '{"a.ts":{"file":"x.js"}}')
 
-    const plugin = core(mason({ input: 'a.ts' }))
+    const plugin = core(plinth({ input: 'a.ts' }))
     const configResolved = plugin.configResolved as unknown as ResolvedHook
     configResolved({ build: { outDir } } as unknown as ResolvedConfig)
     const closeBundle = plugin.closeBundle as unknown as CloseHook

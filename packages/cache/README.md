@@ -1,6 +1,6 @@
-# @mason/cache
+# @plinthjs/cache
 
-The Mason cache layer — the `Illuminate\Cache` equivalent. A swappable store contract, an
+The Plinth cache layer — the `Illuminate\Cache` equivalent. A swappable store contract, an
 in-memory store, the user-facing repository (with `remember`), and atomic locks.
 
 Everything that observes time takes an injected `now` clock (epoch milliseconds), so expiry and
@@ -9,7 +9,7 @@ lock timeouts are deterministic. The default reads the system clock.
 ## Usage
 
 ```ts
-import { arrayCache } from '@mason/cache'
+import { arrayCache } from '@plinthjs/cache'
 
 const cache = arrayCache()
 
@@ -32,7 +32,7 @@ await cache.decrement('hits') // 0
 ## Building blocks
 
 ```ts
-import { ArrayStore, Repository } from '@mason/cache'
+import { ArrayStore, Repository } from '@plinthjs/cache'
 
 const store = new ArrayStore() // implements the Store contract
 const cache = new Repository(store)

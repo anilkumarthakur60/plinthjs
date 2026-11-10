@@ -23,7 +23,7 @@ export type ResponseMacro = (...args: never[]) => Response
 /**
  * A bag of flash data queued onto a {@link Response} by {@link Response.with}. The session layer
  * reads {@link Response.flashes} after the response is built and flashes each key for the next
- * request; this keeps `@mason/http` free of any session dependency.
+ * request; this keeps `@plinthjs/http` free of any session dependency.
  */
 export type FlashBag = Record<string, unknown>
 
@@ -446,7 +446,7 @@ export class Response {
    * `redirect()->with('status', 'Saved!')` equivalent: a single `key`/`value` flashes that pair,
    * while passing an object as the sole argument merges every entry. Returns `this` to chain.
    *
-   * `@mason/http` has no session, so the data is held as response state ({@link Response.flashes});
+   * `@plinthjs/http` has no session, so the data is held as response state ({@link Response.flashes});
    * the session middleware reads and flashes it after the response is built.
    */
   with(key: string, value: unknown): this

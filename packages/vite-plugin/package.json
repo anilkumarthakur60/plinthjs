@@ -1,9 +1,9 @@
 {
-  "name": "@mason/vite-plugin",
+  "name": "@plinthjs/vite-plugin",
   "version": "0.1.0",
-  "description": "Mason Vite plugin: the laravel-vite-plugin equivalent: input entries, build manifest, dev hot file, and full-reload refresh. Pairs with @mason/vite.",
+  "description": "Plinth Vite plugin: the laravel-vite-plugin equivalent: input entries, build manifest, dev hot file, and full-reload refresh. Pairs with @plinthjs/vite.",
   "keywords": [
-    "mason",
+    "plinth",
     "laravel",
     "framework",
     "typescript",

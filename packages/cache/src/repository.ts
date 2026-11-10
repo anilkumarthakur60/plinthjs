@@ -24,7 +24,7 @@ import type { TaggedCache } from './tagged'
  * Mints a {@link TaggedCache} over `store` scoped to `names`. Installed by `./tagged` at load to
  * break the runtime import cycle between this module and the {@link TaggedCache} that extends it —
  * the type-only `TaggedCache` import above is elided, so only `tagged → repository` survives at
- * runtime. Mirrors how `@mason/orm` registers relation factories rather than importing back.
+ * runtime. Mirrors how `@plinthjs/orm` registers relation factories rather than importing back.
  */
 type TaggedCacheFactory = (store: Store, names: string[]) => TaggedCache
 
@@ -246,7 +246,7 @@ export class Repository {
     callback: () => T | Promise<T>,
   ): Promise<T> {
     const [fresh, stale] = ttl
-    const createdKey = `mason:cache:flexible:created:${key}`
+    const createdKey = `plinth:cache:flexible:created:${key}`
     const value = await this.get<T>(key)
     const created = await this.get<number>(createdKey)
 
@@ -263,7 +263,7 @@ export class Repository {
     // Stale but alive: serve immediately and refresh in the background. The lock makes one stale
     // reader the refresher; the created-at recheck inside drops refreshes another caller beat us to.
     const refresh = async (): Promise<void> => {
-      await this.lock(`mason:cache:flexible:lock:${key}`).get(async () => {
+      await this.lock(`plinth:cache:flexible:lock:${key}`).get(async () => {
         if ((await this.get<number>(createdKey)) !== created) return
         const computed = await callback()
         await this.putMany({ [key]: computed, [createdKey]: this.now() }, stale)
@@ -367,7 +367,7 @@ export class Repository {
    */
   tags(names: string[]): TaggedCache {
     if (taggedCacheFactory === undefined) {
-      throw new Error('Tagged cache support is unavailable; import it from "@mason/cache".')
+      throw new Error('Tagged cache support is unavailable; import it from "@plinthjs/cache".')
     }
     return taggedCacheFactory(this.store, names)
   }

@@ -2,11 +2,11 @@
  * The headless authentication actions — the Laravel Fortify `Actions\*` classes (`CreateNewUser`,
  * `AttemptToAuthenticate`, `UpdateUserPassword`, …). Each is a small single-method class
  * (`handle`/`run`) that operates over the {@link UserRepository} and {@link Hasher} seams (and, for
- * password resets, the `@mason/auth` `PasswordBroker`), so an app wires them to HTTP however it likes.
+ * password resets, the `@plinthjs/auth` `PasswordBroker`), so an app wires them to HTTP however it likes.
  *
  * VALIDATION: these actions do only minimal *required-field* checks (throwing {@link ValidationError}
  * for missing inputs). Full validation — formats, uniqueness, password policy, confirmation matching —
- * is the application's responsibility via `@mason/validation`, exactly as Laravel Fortify delegates to
+ * is the application's responsibility via `@plinthjs/validation`, exactly as Laravel Fortify delegates to
  * Form Requests / validators. Inputs are plain objects so any validation layer can pre-process them.
  */
 import type { FortifyUser, Hasher, UserAttributes, UserRepository } from './repository'
@@ -16,7 +16,7 @@ import type {
   PasswordResetCallback,
   PasswordStatus,
   StatefulGuard,
-} from '@mason/auth'
+} from '@plinthjs/auth'
 
 /** A minimal validation failure — a map of field name to the messages for that field. */
 export class ValidationError extends Error {
@@ -99,7 +99,7 @@ export class AttemptToAuthenticate {
 }
 
 /**
- * Log the current user out — the Laravel Fortify `LogoutUser`. Delegates to a `@mason/auth`
+ * Log the current user out — the Laravel Fortify `LogoutUser`. Delegates to a `@plinthjs/auth`
  * `StatefulGuard` (the auth package owns session/token teardown).
  */
 export class LogoutUser {
@@ -117,7 +117,7 @@ export type ResetPasswordInput = Record<string, unknown> & {
 
 /**
  * Reset a password from a reset token — the Laravel Fortify `ResetUserPassword`. Delegates the whole
- * token-verification flow to the `@mason/auth` `PasswordBroker`; the persist callback hashes the new
+ * token-verification flow to the `@plinthjs/auth` `PasswordBroker`; the persist callback hashes the new
  * password and writes it through the {@link UserRepository}. Returns the broker's `PasswordStatus`.
  */
 export class ResetUserPassword {

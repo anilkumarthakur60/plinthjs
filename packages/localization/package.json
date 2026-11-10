@@ -1,9 +1,9 @@
 {
-  "name": "@mason/localization",
+  "name": "@plinthjs/localization",
   "version": "0.1.0",
-  "description": "Mason i18n: translator, replacements, pluralization (the Illuminate\\Translation equivalent).",
+  "description": "Plinth i18n: translator, replacements, pluralization (the Illuminate\\Translation equivalent).",
   "keywords": [
-    "mason",
+    "plinth",
     "laravel",
     "framework",
     "typescript",
@@ -50,7 +50,7 @@
     "clean": "rm -rf dist .turbo *.tsbuildinfo"
   },
   "dependencies": {
-    "@mason/support": "workspace:^"
+    "@plinthjs/support": "workspace:^"
   },
   "devDependencies": {
     "tsup": "^8.3.5",

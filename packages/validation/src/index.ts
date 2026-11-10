@@ -1,5 +1,5 @@
 /**
- * @mason/validation — a rule-based validator with error bags, the `Illuminate\Validation`
+ * @plinthjs/validation — a rule-based validator with error bags, the `Illuminate\Validation`
  * equivalent.
  *
  * Build a {@link Validator} with `Validator.make(data, rules, messages?)`, then ask whether it
@@ -10,7 +10,7 @@
  * (`['required', ['min', 3], Rule.unique('users', 'email'), Password.min(10), (v) => …]`).
  */
 
-/** The Mason version this build of `validation` ships with. */
+/** The Plinth version this build of `validation` ships with. */
 export const VERSION = '0.1.0'
 
 export type {

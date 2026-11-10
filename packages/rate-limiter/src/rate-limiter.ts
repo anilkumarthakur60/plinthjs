@@ -11,7 +11,7 @@
 
 import type { Limit } from './limit'
 
-/** Epoch-millisecond clock — the seam Mason injects everywhere time is observed. */
+/** Epoch-millisecond clock — the seam Plinth injects everywhere time is observed. */
 export type Clock = () => number
 
 /** Number of milliseconds in one second — the unit gap between the clock (ms) and decay (seconds). */
@@ -169,7 +169,7 @@ export class RateLimiter {
   availableAt(key: string): number
   /**
    * The absolute epoch-ms instant reached `delaySeconds` from now — the `InteractsWithTime::availableAt`
-   * equivalent (Laravel returns a UNIX timestamp in seconds; Mason keeps everything in the injected
+   * equivalent (Laravel returns a UNIX timestamp in seconds; Plinth keeps everything in the injected
    * clock's epoch-ms). With no argument (or `0`) this is simply "now", the instant a freshly opened
    * window would reset against. Selected over the key form by passing a `number`.
    *

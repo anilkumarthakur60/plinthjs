@@ -1,6 +1,6 @@
 /**
  * HTTP-renderable error contracts — the structural seams the HTTP `ExceptionHandler` reads to
- * render a thrown error without coupling `@mason/http` to the package that threw it. An error may
+ * render a thrown error without coupling `@plinthjs/http` to the package that threw it. An error may
  * carry an HTTP status ({@link HasHttpStatus}), a field/messages bag ({@link HasErrorBag}), or
  * both; the two are kept separate so each can be implemented independently.
  */

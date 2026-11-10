@@ -23,7 +23,7 @@ export type BatchFinallyCallback = (batch: Batch) => void | Promise<void>
 
 /**
  * Where batches are persisted so they outlive a single dispatcher — the
- * `Illuminate\Bus\BatchRepository` equivalent, kept to the surface Mason needs. Inject one (shared)
+ * `Illuminate\Bus\BatchRepository` equivalent, kept to the surface Plinth needs. Inject one (shared)
  * instance into every `Dispatcher` that should see the same batches; {@link ArrayBatchRepository} is
  * the in-memory default.
  */
@@ -64,7 +64,7 @@ export class ArrayBatchRepository implements BatchRepository {
   }
 }
 
-/** Monotonic source for generated batch ids — deterministic (no UUIDs) like Mason's other ids. */
+/** Monotonic source for generated batch ids — deterministic (no UUIDs) like Plinth's other ids. */
 let batchSequence = 0
 
 /**

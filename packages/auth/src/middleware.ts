@@ -1,5 +1,5 @@
 /**
- * Authentication middleware bridging `@mason/auth` to `@mason/http` — the Laravel `Authenticate`
+ * Authentication middleware bridging `@plinthjs/auth` to `@plinthjs/http` — the Laravel `Authenticate`
  * (`auth`) middleware family. {@link authenticateSession} resolves the user from the session
  * (requires the session middleware) and {@link authenticateToken} from a request token; both attach
  * the user to the request (readable via {@link getUser}) or render a `401` via
@@ -9,17 +9,17 @@
  * `guest` middleware, and {@link requirePassword} / {@link confirmPassword} implement the Laravel
  * `password.confirm` flow over an `auth.password_confirmed_at` session timestamp.
  */
-import { HttpException, Response } from '@mason/http'
-import { getSession } from '@mason/session'
+import { HttpException, Response } from '@plinthjs/http'
+import { getSession } from '@plinthjs/session'
 
 import { PASSWORD_HASH_SESSION_KEY, SessionGuard, TokenGuard } from './guards'
 
 import type { Authenticatable, Credentials, UserProvider } from './contracts'
-import type { Middleware, Request } from '@mason/http'
-import type { Session } from '@mason/session'
+import type { Middleware, Request } from '@plinthjs/http'
+import type { Session } from '@plinthjs/session'
 
 /** Request-attribute key under which the authenticated user is stored. */
-const USER_ATTRIBUTE = 'mason.user'
+const USER_ATTRIBUTE = 'plinth.user'
 
 /** Session key holding the epoch-seconds timestamp of the last password confirmation. */
 export const PASSWORD_CONFIRMED_AT_SESSION_KEY = 'auth.password_confirmed_at'

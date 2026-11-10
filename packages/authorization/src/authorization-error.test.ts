@@ -11,7 +11,7 @@ describe('AuthorizationError', () => {
     expect(error.name).toBe('AuthorizationError')
   })
 
-  it('renders as a 403 for @mason/http', () => {
+  it('renders as a 403 for @plinthjs/http', () => {
     const error = new AuthorizationError(Response.deny())
     expect(error.status).toBe(403)
   })

@@ -343,7 +343,7 @@ describe('Gate', () => {
       expect(() => gate.authorize('edit', null)).toThrow(AuthorizationError)
     })
 
-    it('carries a 403 status so @mason/http renders a Forbidden', () => {
+    it('carries a 403 status so @plinthjs/http renders a Forbidden', () => {
       const gate = new Gate<User>()
       gate.define('edit', () => false)
       try {

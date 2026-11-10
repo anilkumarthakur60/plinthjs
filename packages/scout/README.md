@@ -1,19 +1,19 @@
-# @mason/scout
+# @plinthjs/scout
 
-Mason's full-text search abstraction, the Laravel Scout equivalent. A `Builder` describes a
+Plinth's full-text search abstraction, the Laravel Scout equivalent. A `Builder` describes a
 search, an `Engine` executes it, and a `ScoutManager` resolves named engines. The package ships a
 dependency-free, in-memory `CollectionEngine` as the default `collection` driver.
 
 ## Install
 
 ```sh
-npm install @mason/scout
+npm install @plinthjs/scout
 ```
 
 ## Usage
 
 ```ts
-import { ScoutManager, makeSearchable, search } from '@mason/scout'
+import { ScoutManager, makeSearchable, search } from '@plinthjs/scout'
 
 const scout = new ScoutManager() // default engine: 'collection'
 
@@ -77,7 +77,7 @@ const page = builder.paginate(15, 2)
 ## Engines and the manager
 
 ```ts
-import { CollectionEngine, ScoutManager, type Engine } from '@mason/scout'
+import { CollectionEngine, ScoutManager, type Engine } from '@plinthjs/scout'
 
 const scout = new ScoutManager({
   default: 'memory',

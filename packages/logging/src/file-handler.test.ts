@@ -30,7 +30,7 @@ let root: string
 
 beforeEach(() => {
   // A unique temp directory per test under the OS temp dir — local only, never the network.
-  root = mkdtempSync(nodePath.join(tmpdir(), 'mason-logging-'))
+  root = mkdtempSync(nodePath.join(tmpdir(), 'plinth-logging-'))
 })
 
 afterEach(() => {

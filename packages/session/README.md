@@ -1,6 +1,6 @@
-# @mason/session
+# @plinthjs/session
 
-Mason's session layer — the `Illuminate\Session` equivalent. A swappable store contract with an
+Plinth's session layer — the `Illuminate\Session` equivalent. A swappable store contract with an
 in-memory implementation, a `Session` value object (attribute bag + flash + CSRF token), a manager
 that loads/ages/saves sessions, and cookie + CSRF helpers. Everything that observes time or entropy
 is injected, so flash lifetimes, garbage collection, and id rotation are deterministic in tests.
@@ -8,7 +8,7 @@ is injected, so flash lifetimes, garbage collection, and id rotation are determi
 ## Usage
 
 ```ts
-import { arraySession, parseCookies, serializeCookie, verifyToken } from '@mason/session'
+import { arraySession, parseCookies, serializeCookie, verifyToken } from '@plinthjs/session'
 
 // A manager + array store sharing one injected clock (production omits `now`).
 let at = Date.now()
@@ -43,7 +43,7 @@ sweeping away keys that have already lived their two requests.
 
 ```ts
 const cookies = parseCookies(req.headers.cookie ?? '')
-const header = serializeCookie('mason_session', session.getId(), {
+const header = serializeCookie('plinth_session', session.getId(), {
   path: '/',
   httpOnly: true,
   sameSite: 'Lax',

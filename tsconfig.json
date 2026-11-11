@@ -6,6 +6,7 @@
   "files": [],
   "references": [
     { "path": "./packages/support" },
+    { "path": "./packages/cli" },
     { "path": "./packages/core" },
     { "path": "./packages/orm" },
     { "path": "./packages/database" },

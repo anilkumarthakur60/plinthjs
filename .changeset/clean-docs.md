@@ -2,6 +2,7 @@
 "@plinthjs/accounts": patch
 "@plinthjs/api-tokens": patch
 "@plinthjs/auth": patch
+"@plinthjs/cli": patch
 "@plinthjs/authorization": patch
 "@plinthjs/broadcasting": patch
 "@plinthjs/bus": patch

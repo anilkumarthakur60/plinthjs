@@ -34,9 +34,9 @@ describe('scaffold', () => {
     const fs = new MemoryFs()
     const written = scaffold({ name: 'my-blog', stack: 'web', targetDir: '/out', fs })
 
-    //
     expect(written).toContain('public/index.ts')
-    expect(written).toContain('plinth')
+    expect(written).toContain('src/console.ts')
+    expect(written).not.toContain('plinth')
     expect(written).toContain('src/bootstrap/app.ts')
     expect(written).toContain('src/app/Http/Controllers/Controller.ts')
     expect(written).toContain('src/app/Http/Controllers/HomeController.ts')
@@ -443,6 +443,36 @@ describe('scaffold', () => {
       ScaffoldError,
     )
   })
+})
+
+describe('the plinth command', () => {
+  const stacks = [
+    { label: 'web (plinth views)', stack: 'web', frontend: 'plinth' },
+    { label: 'web (vue)', stack: 'web', frontend: 'vue' },
+    { label: 'web (react)', stack: 'web', frontend: 'react' },
+    { label: 'api', stack: 'api', frontend: undefined },
+  ] as const
+
+  for (const { label, stack, frontend } of stacks) {
+    it(`${label}: depends on @plinthjs/cli, runs it as the plinth script, and writes no launcher file`, () => {
+      const fs = new MemoryFs()
+      const written =
+        frontend === undefined
+          ? scaffold({ name: 'cli-app', stack, targetDir: '/cli', fs })
+          : scaffold({ name: 'cli-app', stack, frontend, targetDir: '/cli', fs })
+
+      const pkg = JSON.parse(fs.files.get('/cli/package.json') ?? '{}') as {
+        scripts?: Record<string, string>
+        devDependencies?: Record<string, string>
+      }
+      expect(pkg.scripts?.['plinth']).toBe('plinth')
+      expect(pkg.devDependencies?.['@plinthjs/cli']).toBeDefined()
+      expect(pkg.devDependencies?.['tsx']).toBeDefined()
+      expect(written).not.toContain('plinth')
+      expect(written).toContain('src/console.ts')
+      expect(allContents(fs)).not.toContain('tsx plinth')
+    })
+  }
 })
 
 describe('assertValidName', () => {

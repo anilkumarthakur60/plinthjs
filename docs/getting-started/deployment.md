@@ -16,7 +16,7 @@ npm run build
 
 This writes a single ES module, `dist/index.js`, targeting ES2022. Your own code (controllers, providers, config) is bundled into that file, while the `@plinthjs` packages and your other dependencies stay external, so `node_modules` must be present where you run it.
 
-The bundle covers only `public/index.ts`. The console (`artisan`), the migrations, and the seeders are not part of it. Those still run through `tsx`.
+The bundle covers only `public/index.ts`. The console (`plinth`), the migrations, and the seeders are not part of it. Those still run through `tsx`.
 
 ## Starting the server
 
@@ -51,7 +51,7 @@ PORT=8080 node dist/index.js
 Run migrations as part of your deploy, before the new version starts taking traffic:
 
 ```bash
-npx tsx artisan migrate
+npx plinth migrate
 ```
 
 This needs `tsx` and your source files, so run it in a build or release step that has your dev dependencies, or install `tsx` as a regular dependency.
@@ -80,7 +80,7 @@ LOG_LEVEL=warning
 The application key is a 32-byte secret used by the encryption services, written as `base64:` followed by the key. The scaffolder generates one into `.env` when it creates the project. That value belongs to your development machine, so generate a separate key for each environment and never commit it:
 
 ```bash
-npx tsx artisan key:generate
+npx plinth key:generate
 ```
 
 This command rewrites the `APP_KEY` line of the local `.env` file. On a platform that sets variables for you, generate a key once and store it as a secret.
@@ -88,7 +88,7 @@ This command rewrites the `APP_KEY` line of the local `.env` file. On a platform
 The app fails closed: when `APP_ENV` is `production` and `APP_KEY` is empty, startup stops with this error:
 
 ```
-APP_KEY is not set. Run `node artisan key:generate` (or set APP_KEY in .env) before serving in production.
+APP_KEY is not set. Run `npx plinth key:generate` (or set APP_KEY in .env) before serving in production.
 ```
 
 Changing the key invalidates anything encrypted with the old one. To rotate keys without breaking existing data, put the retired keys in `APP_PREVIOUS_KEYS` as a comma-separated list, which the config exposes as `app.previousKeys`, and build your `Encrypter` with them. See [Encryption](/security/encryption).
@@ -240,7 +240,7 @@ The persistent server does not install the signal handlers that `gracefulShutdow
 
 - Build with `npm run build` and start with `node dist/index.js`, from the project root.
 - Set `APP_ENV=production`, `APP_DEBUG=false`, a unique `APP_KEY`, `APP_URL`, and `SESSION_SECURE_COOKIE=true`.
-- Run `npx tsx artisan migrate` before starting the new version.
+- Run `npx plinth migrate` before starting the new version.
 - Make `storage/` writable and persistent, or move sessions, cache, and logs to shared services.
 - Put a proxy in front that overwrites the `X-Forwarded-*` headers, and probe `GET /up`.
 - Give the process enough time to drain on `SIGTERM`.

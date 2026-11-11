@@ -116,8 +116,8 @@ The default is `once: false`: every call runs.
 A scaffolded app includes a root seeder, `src/database/seeders/DatabaseSeeder.ts`, and a `db:seed` command. The seeder creates a demo account (`test@example.com` with the password `password`) and is written to be safe to run repeatedly. Run it with the console entry at the project root:
 
 ```bash
-npx tsx artisan db:seed
-npx tsx artisan db:seed --class=UserSeeder
+npx plinth db:seed
+npx plinth db:seed --class=UserSeeder
 ```
 
 Without `--class` it runs `DatabaseSeeder`. With `--class=Name` it loads `src/database/seeders/Name.ts` and runs the exported class of that name (or its default export). The command prints a confirmation once the seeder finishes.
@@ -125,13 +125,13 @@ Without `--class` it runs `DatabaseSeeder`. With `--class=Name` it loads `src/da
 To seed straight after rebuilding the schema, add `--seed` to the refresh command:
 
 ```bash
-npx tsx artisan migrate:refresh --seed
+npx plinth migrate:refresh --seed
 ```
 
 Generate a new seeder with `make:seeder`, which writes a class stub to `src/database/seeders/`:
 
 ```bash
-npx tsx artisan make:seeder UserSeeder
+npx plinth make:seeder UserSeeder
 ```
 
 ### Writing your own command

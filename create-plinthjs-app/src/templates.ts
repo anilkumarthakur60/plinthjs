@@ -92,7 +92,7 @@ LOG_LEVEL=debug
 # Database.
 # The default is SQLite (zero-config, via node:sqlite). To use MySQL, set
 # DB_CONNECTION=mysql and fill in the connection details below (the app ships a
-# mysql2-backed driver), then run: npx tsx plinth migrate
+# mysql2-backed driver), then run: npx plinth migrate
 DB_CONNECTION=sqlite
 DB_DATABASE=storage/database.sqlite
 
@@ -238,7 +238,7 @@ export function ensureAppKey(app: Application): void {
     app.config.string('app.key', '') === ''
   ) {
     throw new Error(
-      'APP_KEY is not set. Run \`node plinth key:generate\` (or set APP_KEY in .env) before serving in production.',
+      'APP_KEY is not set. Run \`npx plinth key:generate\` (or set APP_KEY in .env) before serving in production.',
     )
   }
 }
@@ -1008,7 +1008,7 @@ const databaseSeederPlinth = `/**
  *   Email:    test@example.com
  *   Password: password
  *
- * The login page is pre-filled with these credentials. Run it with: npx tsx plinth db:seed
+ * The login page is pre-filled with these credentials. Run it with: npx plinth db:seed
  */
 import { Seeder } from '@plinthjs/database'
 import { Hasher } from '@plinthjs/encryption'
@@ -1660,33 +1660,9 @@ export function registerConsole(kernel: Kernel): void {
 }
 `
 
-const plinthBin = `#!/usr/bin/env node
-/**
- * The Plinth console entry point. A tiny plain-JavaScript launcher
- * that registers tsx (so the TypeScript console + application transpile on the fly), then runs the
- * real entry at src/console.ts. Keeping this file free of TypeScript syntax lets Node execute it
- * directly. Run a command with:
- *   npx tsx plinth <command>      (e.g. npx tsx plinth migrate)
- *   node plinth <command>         (tsx must be installed)
- *   npm run plinth -- <command>
- */
-import { register } from 'node:module'
-
-try {
-  // Activate the tsx ESM loader so the imported \`.ts\` files transpile. Harmless (and caught) when
-  // already running under tsx, or when tsx is not installed.
-  register('tsx/esm', import.meta.url)
-} catch {
-  // already active or unavailable - fall through to the import below
-}
-
-await import('./src/console.ts')
-`
-
 const consoleEntry = `/**
  * The console application entry. Boots the application, wires
- * the command kernel (from routes/console.ts), and dispatches the argv command. Invoked by the root
- * \`plinth\` launcher, which registers tsx first so this TypeScript file transpiles.
+ * the command kernel (from routes/console.ts), and dispatches the argv command. Invoked by the \`plinth\` command (@plinthjs/cli), which runs it with tsx.
  */
 import { createKernel, Output } from '@plinthjs/console'
 
@@ -1917,7 +1893,7 @@ const welcomePlinth = `@extends('layouts.app')
     <article class="feature">
       <div class="feature-icon">⚡</div>
       <h3>Plinth console</h3>
-      <p>Run <code>npx tsx plinth migrate</code>, scaffold commands, and automate tasks with a familiar console kernel.</p>
+      <p>Run <code>npx plinth migrate</code>, scaffold commands, and automate tasks with a familiar console kernel.</p>
     </article>
   </section>
 @endsection
@@ -2077,7 +2053,7 @@ const loginPlinth = `@extends('layouts.app')
       <h1>Welcome back</h1>
       <p class="sub">Sign in to your {{ appName }} account.</p>
       <div class="demo-note">
-        <strong>Demo account</strong> - pre-filled below. Run <code>npx tsx plinth db:seed</code> once to create it.<br />
+        <strong>Demo account</strong> - pre-filled below. Run <code>npx plinth db:seed</code> once to create it.<br />
         <code>{{ demoEmail }}</code> / <code>{{ demoPassword }}</code>
       </div>
       <form method="POST" action="/login">
@@ -3121,7 +3097,7 @@ const plinthPackageJson = `{
     "dev": "tsx watch public/index.ts",
     "start": "tsx public/index.ts",
     "build": "tsup public/index.ts --format esm --target es2022",
-    "plinth": "tsx plinth",
+    "plinth": "plinth",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"
   },
@@ -3143,6 +3119,7 @@ const plinthPackageJson = `{
   "devDependencies": {
     "@types/node": "^22.10.0",
     "tsup": "^8.3.5",
+    "@plinthjs/cli": "{{plinthVersion}}",
     "tsx": "^4.19.2",
     "typescript": "^5.7.2",
     "vitest": "^3.0.0"
@@ -3159,7 +3136,7 @@ const apiPackageJson = `{
     "dev": "tsx watch public/index.ts",
     "start": "tsx public/index.ts",
     "build": "tsup public/index.ts --format esm --target es2022",
-    "plinth": "tsx plinth",
+    "plinth": "plinth",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"
   },
@@ -3177,6 +3154,7 @@ const apiPackageJson = `{
   "devDependencies": {
     "@types/node": "^22.10.0",
     "tsup": "^8.3.5",
+    "@plinthjs/cli": "{{plinthVersion}}",
     "tsx": "^4.19.2",
     "typescript": "^5.7.2",
     "vitest": "^3.0.0"
@@ -3193,7 +3171,7 @@ const reactPackageJson = `{
     "dev": "tsx watch public/index.ts",
     "start": "tsx public/index.ts",
     "build": "tsup public/index.ts --format esm --target es2022",
-    "plinth": "tsx plinth",
+    "plinth": "plinth",
     "frontend:dev": "vite",
     "frontend:build": "vite build",
     "test": "vitest run",
@@ -3219,6 +3197,7 @@ const reactPackageJson = `{
     "@vitejs/plugin-react": "^4.3.4",
     "@plinthjs/vite-plugin": "{{plinthVersion}}",
     "tsup": "^8.3.5",
+    "@plinthjs/cli": "{{plinthVersion}}",
     "tsx": "^4.19.2",
     "typescript": "^5.7.2",
     "vite": "^6.0.0",
@@ -3236,7 +3215,7 @@ const vuePackageJson = `{
     "dev": "tsx watch public/index.ts",
     "start": "tsx public/index.ts",
     "build": "tsup public/index.ts --format esm --target es2022",
-    "plinth": "tsx plinth",
+    "plinth": "plinth",
     "frontend:dev": "vite",
     "frontend:build": "vite build",
     "test": "vitest run",
@@ -3259,6 +3238,7 @@ const vuePackageJson = `{
     "@vitejs/plugin-vue": "^5.2.1",
     "@plinthjs/vite-plugin": "{{plinthVersion}}",
     "tsup": "^8.3.5",
+    "@plinthjs/cli": "{{plinthVersion}}",
     "tsx": "^4.19.2",
     "typescript": "^5.7.2",
     "vite": "^6.0.0",
@@ -3283,7 +3263,6 @@ const structureBlurb = `## Structure
 ├── public/index.ts              # HTTP entry (the public/index.php equivalent)
 ├── storage/{app, framework, logs}/
 ├── tests/{Feature, Unit}/
-└── plinth                      # console entry - npx tsx plinth <command>
 \`\`\`
 `
 
@@ -3297,8 +3276,8 @@ A [Plinth](https://github.com/) web application (server-rendered \`.plinth\` vie
 \`\`\`bash
 cp .env.example .env
 npm install
-npx tsx plinth migrate   # create the SQLite schema (storage/database.sqlite)
-npx tsx plinth db:seed   # create the demo account (test@example.com / password)
+npx plinth migrate   # create the SQLite schema (storage/database.sqlite)
+npx plinth db:seed   # create the demo account (test@example.com / password)
 npm run dev               # serve on http://localhost:3000
 \`\`\`
 
@@ -3308,10 +3287,10 @@ you can sign in with one click.
 ## Plinth
 
 \`\`\`bash
-npx tsx plinth list      # list commands
-npx tsx plinth migrate   # run database migrations
-npx tsx plinth db:seed   # seed the database
-npx tsx plinth inspire   # a closure command example
+npx plinth list      # list commands
+npx plinth migrate   # run database migrations
+npx plinth db:seed   # seed the database
+npx plinth inspire   # a closure command example
 \`\`\`
 
 ${structureBlurb}
@@ -3333,7 +3312,7 @@ mirrors a default app, rooted under \`src/\`.
 \`\`\`bash
 cp .env.example .env
 npm install
-npx tsx plinth migrate
+npx plinth migrate
 npm run dev               # serve on http://localhost:3000
 \`\`\`
 
@@ -3347,7 +3326,7 @@ npm run dev               # serve on http://localhost:3000
 ## Plinth
 
 \`\`\`bash
-npx tsx plinth list      # migrate, db:seed, inspire, …
+npx plinth list      # migrate, db:seed, inspire, …
 \`\`\`
 
 ${structureBlurb}
@@ -3371,7 +3350,7 @@ Run the Vite dev server and the Plinth server side by side:
 \`\`\`bash
 cp .env.example .env
 npm install
-npx tsx plinth migrate    # create the SQLite schema
+npx plinth migrate    # create the SQLite schema
 npm run frontend:dev       # Vite - HMR for resources/js/* on :5173
 npm run dev                # Plinth - serves the shell + /api/message on :3000
 \`\`\`
@@ -3383,7 +3362,7 @@ client-side from \`resources/js/app.tsx\` and fetches \`GET /api/message\`. Buil
 ## Plinth
 
 \`\`\`bash
-npx tsx plinth list       # migrate, db:seed, inspire, …
+npx plinth list       # migrate, db:seed, inspire, …
 \`\`\`
 
 ${structureBlurb}
@@ -3407,7 +3386,7 @@ Run the Vite dev server and the Plinth server side by side:
 \`\`\`bash
 cp .env.example .env
 npm install
-npx tsx plinth migrate    # create the SQLite schema
+npx plinth migrate    # create the SQLite schema
 npm run frontend:dev       # Vite - HMR for resources/js/* on :5173
 npm run dev                # Plinth - serves the shell + /api/message on :3000
 \`\`\`
@@ -3419,7 +3398,7 @@ client-side from \`resources/js/app.ts\` (mounting \`resources/js/App.vue\`) and
 ## Plinth
 
 \`\`\`bash
-npx tsx plinth list       # migrate, db:seed, inspire, …
+npx plinth list       # migrate, db:seed, inspire, …
 \`\`\`
 
 ${structureBlurb}
@@ -3439,7 +3418,6 @@ const sharedCore: readonly TemplateFile[] = [
   { path: '.gitattributes', contents: gitattributes },
   { path: '.env.example', contents: envExample },
   { path: 'tsconfig.json', contents: tsconfigJson },
-  { path: 'plinth', contents: plinthBin },
   { path: 'src/console.ts', contents: consoleEntry },
   { path: 'src/bootstrap/env.ts', contents: bootstrapEnv },
   { path: 'src/bootstrap/app.ts', contents: bootstrapApp },

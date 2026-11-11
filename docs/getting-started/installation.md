@@ -114,8 +114,8 @@ For the default web stack, the next steps are:
 
 ```bash
 cd blog
-npx tsx artisan migrate
-npx tsx artisan db:seed
+npx plinth migrate
+npx plinth db:seed
 npm run dev
 ```
 
@@ -137,7 +137,7 @@ npm run dev
 
 `npm run dev` uses `tsx watch`, so the server restarts when you change a source file. Restart it yourself after editing `.env`, because the environment file is read once at startup.
 
-`npx tsx artisan` is the launcher for the application's console. Run `npx tsx artisan list` to see every command, including the generators such as `make:controller` and `make:migration`. See [Console](/digging-deeper/console) for writing your own commands.
+`npx plinth` runs the application's console. Run `npx plinth list` to see every command, including the generators such as `make:controller` and `make:migration`. See [The plinth command](/getting-started/cli) for how it works and [Console](/digging-deeper/console) for writing your own commands.
 
 ### Using MySQL instead of SQLite
 
@@ -156,7 +156,7 @@ DB_USERNAME=root
 DB_PASSWORD=secret
 ```
 
-Then run `npx tsx artisan migrate` again. Note that `DB_DATABASE` is the file path for SQLite and the database name for MySQL, so change it when you switch. See [Database](/database/getting-started) for details.
+Then run `npx plinth migrate` again. Note that `DB_DATABASE` is the file path for SQLite and the database name for MySQL, so change it when you switch. See [Database](/database/getting-started) for details.
 
 ## Installing packages individually
 

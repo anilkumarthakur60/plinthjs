@@ -47,8 +47,8 @@ Name files with a sortable timestamp prefix, such as `2024_01_05_090307_create_u
 `make:migration` writes a timestamped file from a stub. The stub depends on the name: `create_widgets_table` produces a `schema.create('widgets', ...)` stub, `add_email_to_users_table` produces a `schema.table('users', ...)` stub, and any other name produces an empty one. `--create=widgets` or `--table=widgets` set the table explicitly.
 
 ```bash
-npx tsx artisan make:migration create_posts_table
-npx tsx artisan make:migration add_slug_to_posts_table
+npx plinth make:migration create_posts_table
+npx plinth make:migration add_slug_to_posts_table
 ```
 
 In a generated application the file lands in `src/database/migrations/`, and `make:migration create_posts_table --create=posts` (using `--create` to name the table) writes a create stub for `posts`. The command in `@plinthjs/database` writes to `database/migrations` by default and accepts a `--path` option. See [Running migrations](#running-migrations) for how the commands are wired.
@@ -579,13 +579,13 @@ See [Console](/digging-deeper/console) for the kernel and how commands are built
 A scaffolded app does not use the classes above. It ships its own commands in `src/app/Console/Commands`, registered in `src/routes/console.ts`, which resolve the connection from the container and load migrations from `src/database/migrations`. Run them through the console entry at the project root:
 
 ```bash
-npx tsx artisan migrate
-npx tsx artisan migrate:status
-npx tsx artisan migrate:rollback          # undoes one migration
-npx tsx artisan migrate:rollback --step=3 # undoes the last three migrations
-npx tsx artisan migrate:refresh           # roll everything back, then migrate again
-npx tsx artisan migrate:refresh --seed    # ...and then run the database seeder
-npx tsx artisan make:migration create_posts_table --create=posts
+npx plinth migrate
+npx plinth migrate:status
+npx plinth migrate:rollback          # undoes one migration
+npx plinth migrate:rollback --step=3 # undoes the last three migrations
+npx plinth migrate:refresh           # roll everything back, then migrate again
+npx plinth migrate:refresh --seed    # ...and then run the database seeder
+npx plinth make:migration create_posts_table --create=posts
 ```
 
 Note that in the generated app `migrate:rollback` takes a number of migrations (`--step`, default `1`), whereas `Migrator.rollback()` and the packaged command default to the whole last batch. The generated app has no `migrate:reset` or `migrate:fresh` command; add the packaged ones, or call `Migrator.reset()` and `Migrator.fresh()` from your own command.

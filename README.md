@@ -7,7 +7,7 @@
 
 ## Status
 
-✅ **The scope contract is 100% shipped.** Every tracked component is built - **43 packages,
+✅ **The scope contract is 100% shipped.** Every tracked component is built - **44 packages,
 3,400+ tests**, all green (build · typecheck · lint · format), with **zero runtime dependencies**.
 That's the full core, the dependency-free ecosystem (API tokens, OAuth client and server, accounts, search, a persistent app server, queue supervisor, monitor, inspector, WebSockets and broadcasting, REPL), and
 even Redis - a from-scratch RESP client over `node:net`, no external client. First-party products
@@ -38,7 +38,7 @@ and validated, scrypt-hashed passwords), and a protected dashboard, all baked in
 app mirrors a conventional full-stack layout
 with the source under `src/` (`app/Http/Controllers`, `app/Models`, `app/Providers`, `bootstrap/`,
 `config/`, `database/{migrations,seeders,factories}`, `routes/`, plus top-level `public/`,
-`storage/`, `tests/`) and a `plinth` console (`npx tsx plinth migrate`), the full default
+`storage/`, `tests/`) and a `plinth` console (`npx plinth migrate`), the full default
 config tree (`config/app`, `auth`, `cache`, `database`, `filesystems`, `hashing`, `logging`, `mail`,
 `queue`, `services`, `session`) loaded from `.env`. The default database is **SQLite** (zero-config,
 via `node:sqlite`), with **MySQL/MariaDB** configured and ready - flip `DB_CONNECTION=mysql` in `.env`

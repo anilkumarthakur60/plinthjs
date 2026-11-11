@@ -381,8 +381,8 @@ function nextSteps(answers: Answers, pm: PackageManager): string[] {
     `cd ${answers.name}`,
     ...(answers.install ? [] : [`${pm.name} ${pm.install}`]),
     // .env (with a fresh APP_KEY) is generated at scaffold time - no cp/key:generate needed.
-    'npx tsx plinth migrate',
-    ...(isPlinth ? ['npx tsx plinth db:seed'] : []),
+    'npx plinth migrate',
+    ...(isPlinth ? ['npx plinth db:seed'] : []),
     ...(isSpa ? [`${pm.name} run frontend:dev   # in a second terminal`] : []),
     `${pm.name} run dev`,
   ]

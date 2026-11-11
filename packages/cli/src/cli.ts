@@ -1,0 +1,145 @@
+import { spawn } from 'node:child_process'
+import path from 'node:path'
+
+import { declaredPlinthPackages, findProject, readJson } from './project.js'
+import { chooseRunner, hasTsx } from './runner.js'
+
+/** The CLI's own version, kept in step with the package. */
+export const CLI_VERSION = '0.1.1'
+
+/** Where the CLI writes text. Injected so the whole thing is testable. */
+export interface Io {
+  out(line: string): void
+  err(line: string): void
+}
+
+/** Process launching, injected so tests can observe it without spawning anything. */
+export interface Spawner {
+  /** Run `command` with `args`, inherit stdio, and resolve with its exit code. */
+  run(command: string, args: readonly string[], cwd: string): Promise<number>
+}
+
+/** Everything the CLI needs from its environment. */
+export interface CliContext {
+  readonly cwd: string
+  readonly io: Io
+  readonly spawner: Spawner
+  readonly nodeVersion: string
+  readonly nodePath: string
+  /** Override how "is tsx installed in this project" is decided (defaults to resolving it). */
+  readonly hasTsx?: (root: string) => boolean
+}
+
+/** The default spawner: real child processes with inherited stdio and forwarded signals. */
+export const processSpawner: Spawner = {
+  run(command, args, cwd) {
+    return new Promise((resolveExit) => {
+      const child = spawn(command, [...args], { cwd, stdio: 'inherit' })
+      const forward = (signal: NodeJS.Signals): void => {
+        child.kill(signal)
+      }
+      process.on('SIGINT', forward)
+      process.on('SIGTERM', forward)
+      child.on('error', (error) => {
+        process.stderr.write(`plinth: could not start ${command}: ${error.message}\n`)
+        resolveExit(1)
+      })
+      child.on('close', (code, signal) => {
+        process.off('SIGINT', forward)
+        process.off('SIGTERM', forward)
+        resolveExit(code ?? (signal === null ? 1 : 130))
+      })
+    })
+  },
+}
+
+const HELP = `Plinth command line tool
+
+Usage:
+  plinth <command> [arguments] [options]
+
+Built-in commands:
+  new <name> [options]   Create a new application (runs create-plinthjs-app)
+  about                  Show the project, Node and package details
+  help                   Show this help
+
+Options:
+  -v, --version          Print the CLI version
+  -h, --help             Print this help
+
+Inside a Plinth project every other command is handed to the application's console.
+Run "plinth list" to see what is available (migrate, route:list, make:controller, ...).`
+
+/** Run the CLI and resolve with the process exit code. */
+export async function runCli(argv: readonly string[], context: CliContext): Promise<number> {
+  const [first, ...rest] = argv
+  const { io } = context
+
+  if (first === '--version' || first === '-v') {
+    io.out(`plinth ${CLI_VERSION}`)
+    return 0
+  }
+  if (first === undefined || first === 'help' || first === '--help' || first === '-h') {
+    if (first === undefined && findProject(context.cwd) !== null) {
+      return runApplication(['list'], context)
+    }
+    io.out(HELP)
+    return 0
+  }
+  if (first === 'new') {
+    return context.spawner.run(
+      'npm',
+      ['exec', '--yes', '--', 'create-plinthjs-app', ...rest],
+      context.cwd,
+    )
+  }
+  if (first === 'about') return about(context)
+  return runApplication(argv, context)
+}
+
+async function runApplication(args: readonly string[], context: CliContext): Promise<number> {
+  const { io } = context
+  const project = findProject(context.cwd)
+  if (project === null) {
+    io.err(`plinth: no Plinth project found from ${context.cwd}.`)
+    io.err(
+      'Run this inside an application (it has src/console.ts), or create one with: plinth new <name>',
+    )
+    return 1
+  }
+  const runner = chooseRunner(project.root, project.entry, (context.hasTsx ?? hasTsx)(project.root))
+  if (runner.kind === 'missing-tsx') {
+    io.err(
+      `plinth: ${path.basename(project.entry)} is TypeScript and "tsx" is not installed in ${project.root}.`,
+    )
+    io.err('Install it with: npm install --save-dev tsx')
+    return 1
+  }
+  return context.spawner.run(context.nodePath, [...runner.args, ...args], project.root)
+}
+
+function about(context: CliContext): number {
+  const { io } = context
+  const project = findProject(context.cwd)
+  io.out(`Plinth CLI   ${CLI_VERSION}`)
+  io.out(`Node         ${context.nodeVersion}`)
+  if (project === null) {
+    io.out('Project      none found from the current folder')
+    return 0
+  }
+  const pkg = readJson(path.join(project.root, 'package.json'))
+  const name = pkg?.['name']
+  io.out(`Project      ${typeof name === 'string' ? name : path.basename(project.root)}`)
+  io.out(`Root         ${project.root}`)
+  io.out(`Console      ${project.entry}`)
+  io.out(`tsx          ${(context.hasTsx ?? hasTsx)(project.root) ? 'installed' : 'not installed'}`)
+  const packages = [...Object.entries(declaredPlinthPackages(project.root))]
+  if (packages.length > 0) {
+    io.out('Packages')
+    // eslint-disable-next-line unicorn/no-array-sort -- toSorted is not in the ES2022 lib target; `packages` is a fresh copy
+    for (const [pkgName, range] of packages.sort(([a], [b]) => a.localeCompare(b))) {
+      io.out(`  ${pkgName}  ${range}`)
+    }
+  }
+  return 0
+}

@@ -83,7 +83,7 @@ npx tsx src/console.ts migrate
 npx tsx src/console.ts route:list
 ```
 
-The generated project also has a small launcher script at its root and a matching script in `package.json` that load `tsx` and run the same entry, so use whichever is more convenient.
+The generated project also depends on `@plinthjs/cli`, which provides the `plinth` command: `npx plinth migrate` runs the same entry from any folder inside the project. See [The plinth command](/getting-started/cli).
 
 ## Defining the signature
 

@@ -27,7 +27,6 @@ blog/
 ├── tests/
 │   ├── Feature/
 │   └── Unit/
-├── artisan
 ├── .env
 ├── .env.example
 ├── .gitignore
@@ -41,20 +40,20 @@ blog/
 
 The scripts are the commands you will run most:
 
-| Script                         | What it runs                                                                     |
-| ------------------------------ | -------------------------------------------------------------------------------- |
-| `npm run dev`                  | `tsx watch public/index.ts`: the server, restarting when source files change     |
-| `npm start`                    | `tsx public/index.ts`: the server once, without watching                         |
-| `npm run build`                | `tsup public/index.ts --format esm --target es2022`: bundles the entry to `dist` |
-| `npm run artisan -- <command>` | The console launcher (see below)                                                 |
-| `npm test`                     | `vitest run`                                                                     |
-| `npm run typecheck`            | `tsc --noEmit`                                                                   |
+| Script                        | What it runs                                                                     |
+| ----------------------------- | -------------------------------------------------------------------------------- |
+| `npm run dev`                 | `tsx watch public/index.ts`: the server, restarting when source files change     |
+| `npm start`                   | `tsx public/index.ts`: the server once, without watching                         |
+| `npm run build`               | `tsup public/index.ts --format esm --target es2022`: bundles the entry to `dist` |
+| `npm run plinth -- <command>` | The `plinth` command line tool (see below)                                       |
+| `npm test`                    | `vitest run`                                                                     |
+| `npm run typecheck`           | `tsc --noEmit`                                                                   |
 
 The Vue and React stacks add `frontend:dev` (`vite`) and `frontend:build` (`vite build`).
 
-### The console launcher
+### The plinth command
 
-`artisan` is the launcher for the application's console. It is a tiny JavaScript file that registers `tsx` so TypeScript transpiles on the fly, and then runs `src/console.ts`. You use it as `npx tsx artisan <command>`, for example `npx tsx artisan migrate`. See [Console](/digging-deeper/console).
+The `plinth` command comes from the `@plinthjs/cli` package in `devDependencies`. It finds the project from any folder, runs `src/console.ts` with `tsx`, and passes the command along, for example `npx plinth migrate`. There is no launcher file in the project. See [The plinth command](/getting-started/cli) and [Console](/digging-deeper/console).
 
 ### .env and .env.example
 

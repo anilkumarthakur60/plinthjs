@@ -15,6 +15,7 @@ const manual: Sidebar = [
       { text: 'Configuration', link: '/getting-started/configuration' },
       { text: 'Directory Structure', link: '/getting-started/structure' },
       { text: 'Deployment', link: '/getting-started/deployment' },
+      { text: 'The plinth Command', link: '/getting-started/cli' },
       { text: 'Using Packages on Their Own', link: '/getting-started/standalone-packages' },
     ],
   },

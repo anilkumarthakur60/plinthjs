@@ -46,6 +46,26 @@ Relations supported in the prototype: **`hasMany`**, **`belongsTo`**, **`hasOne`
 eager loading** (`with('posts.comments')`). `belongsToMany` (pivot) and the morph relations land
 in the Tier-2 build.
 
+## Connecting to a database
+
+The ORM reads and writes through `@plinthjs/database`. Bind it once at startup. Model methods
+use two entry points, so set both:
+
+```ts
+import { sqliteConnection } from '@plinthjs/database'
+import { ConnectionDataSource, Model } from '@plinthjs/orm'
+
+const db = sqliteConnection({ filename: 'app.db' })
+
+Model.connection = db // Model.where(...), create(), save(), delete()
+Model.dataSource = new ConnectionDataSource(db) // Model.query().with(...), load(), related()
+```
+
+Without `Model.dataSource`, `User.query().with('posts').get()` fails with
+"Cannot read properties of undefined (reading 'select')". The ORM has no dependency on Plinth's
+HTTP layer or container, so it works unchanged inside other frameworks (for example as a NestJS
+provider).
+
 ## What the prototype proves
 
 - The explicit `with`/`load`/`related` triad is ergonomic and type-safe.

@@ -1,6 +1,6 @@
 # @plinthjs/repl
 
-The Plinth REPL, the Tinker equivalent. It is split into a testable engine and a thin
+The Plinth REPL. It is split into a testable engine and a thin
 interactive wrapper:
 
 - `Tinker` runs snippets in a persistent `node:vm` context, returning the value of the last

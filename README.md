@@ -3,16 +3,13 @@
 > **"A batteries-included framework for JavaScript."** A faithful recreation of the conventional full-stack web framework experience in TypeScript,
 > built from scratch, with **zero runtime dependencies**.
 
-**Packages publish under the `@plinthjs/*` npm scope.** The codename `plinth` stays for now (the
-`npm` scope `@plinth` belongs to another account). Switched from the earlier `Forge` codename
-because Forge is itself one of the ecosystem products covered.
+**Packages publish under the `@plinthjs/*` npm scope.**
 
 ## Status
 
 ✅ **The scope contract is 100% shipped.** Every tracked component is built - **43 packages,
 3,400+ tests**, all green (build · typecheck · lint · format), with **zero runtime dependencies**.
-That's the full core, the dependency-free ecosystem (Sanctum, Passport,
-Fortify, Socialite, Scout, Octane, Horizon, Pulse, Telescope, Reverb/broadcasting, Tinker), and
+That's the full core, the dependency-free ecosystem (API tokens, OAuth client and server, accounts, search, a persistent app server, queue supervisor, monitor, inspector, WebSockets and broadcasting, REPL), and
 even Redis - a from-scratch RESP client over `node:net`, no external client. First-party products
 that fall outside a dependency-free, backend-only framework (admin panels, billing, and
 browser/dev-environment tooling) are intentionally out of scope.
@@ -22,7 +19,7 @@ status and [`docs/adr/`](docs/adr/) for the decisions that anchor the design.
 
 ## Create a new app
 
-The `the framework new` equivalent - scaffold a project with the npm-ecosystem `create` convention:
+Scaffold a project with the npm-ecosystem `create` convention:
 
 ```bash
 npm  create plinthjs-app blog       # or: pnpm create plinthjs-app blog

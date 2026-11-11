@@ -23,7 +23,11 @@
     "version-packages": "changeset version",
     "release": "turbo run build && node scripts/publish-packages.mjs",
     "release:dry": "node scripts/publish-packages.mjs --dry-run",
-    "release:trust": "node scripts/trust-publishers.mjs"
+    "release:trust": "node scripts/trust-publishers.mjs",
+    "docs:gen": "node scripts/gen-docs.mjs",
+    "docs:dev": "pnpm docs:gen && vitepress dev docs",
+    "docs:build": "pnpm docs:gen && vitepress build docs",
+    "docs:preview": "vitepress preview docs"
   },
   "pnpm": {
     "onlyBuiltDependencies": [
@@ -46,6 +50,7 @@
     "turbo": "^2.3.3",
     "typescript": "^5.7.2",
     "typescript-eslint": "^8.60.1",
+    "vitepress": "^1.6.4",
     "vitest": "^3.0.0"
   }
 }

@@ -1,5 +1,5 @@
 /**
- * @plinthjs/accounts - headless authentication backend, the Fortify equivalent.
+ * @plinthjs/accounts - headless authentication backend.
  *
  * A set of framework-agnostic auth *actions* - {@link CreateNewUser}, {@link AttemptToAuthenticate},
  * {@link LogoutUser}, {@link ResetUserPassword}, {@link UpdateUserPassword},

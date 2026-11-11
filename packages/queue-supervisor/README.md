@@ -1,6 +1,6 @@
 # @plinthjs/queue-supervisor
 
-Plinth's queue supervisor and metrics, a headless Horizon equivalent built on
+Plinth's queue supervisor and metrics built on
 `@plinthjs/queue` (there is no dashboard UI). A `Supervisor` manages a pool of worker slots draining one
 or more queues, a `MasterSupervisor` coordinates several supervisors, and a `MetricsRecorder` reports
 throughput, runtimes, wait times and processed/failed counts.

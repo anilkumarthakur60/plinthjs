@@ -26,6 +26,8 @@ export default tseslint.config(
       'benchmarks/**',
       // Plain-Node release tooling, outside every TS project.
       'scripts/**',
+      // VitePress site config and generated pages.
+      'docs/**',
       '**/*.tsbuildinfo',
       '.changeset/**',
       // Build/tool config files sit outside the per-package `src` TS projects, so

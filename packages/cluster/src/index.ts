@@ -1,9 +1,9 @@
 /**
- * @plinthjs/cluster - a persistent, high-throughput application server: the Octane equivalent
+ * @plinthjs/cluster - a persistent, high-throughput application server
  * for Plinth, built only on Node built-ins (`node:http`, `node:cluster`) and the `@plinthjs/support` +
  * `@plinthjs/core` + `@plinthjs/http` packages.
  *
- * A conventional runtime boots the framework on **every** request and discards it; Octane boots the
+ * A conventional runtime boots the framework on **every** request and discards it; the persistent server boots the
  * {@link import('@plinthjs/core').Application} **once** and reuses that warm instance across many
  * requests. The {@link OctaneWorker} is the testable core of that model - it runs each request
  * through the warm {@link import('@plinthjs/http').HttpKernel} without re-bootstrapping and then flushes

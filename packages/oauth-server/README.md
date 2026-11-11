@@ -1,6 +1,6 @@
 # @plinthjs/oauth-server
 
-A dependency-free OAuth2 authorization server for Plinth, the Passport equivalent. It ships
+A dependency-free OAuth2 authorization server for Plinth. It ships
 client registration, the four core grants (authorization code with PKCE S256, client credentials,
 refresh token, password), a scope registry, an `AuthorizationServer` that drives the authorize,
 token and revoke endpoints, and a `ResourceServer` that protects APIs. Persistence sits behind store

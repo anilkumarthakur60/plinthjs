@@ -12,3 +12,9 @@ coverage/
 .idea/
 .vscode/*
 !.vscode/extensions.json
+
+# VitePress
+docs/packages/
+docs/.vitepress/packages.json
+docs/.vitepress/cache/
+docs/.vitepress/dist/

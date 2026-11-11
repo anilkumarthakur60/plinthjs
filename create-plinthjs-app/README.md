@@ -1,7 +1,6 @@
 # create-plinthjs-app
 
-> Scaffold a new [Plinth](../README.md) application - the `the framework new` equivalent for the
-> JavaScript ecosystem.
+> Scaffold a new [Plinth](../README.md) application with the npm `create` convention.
 
 Plinth is a faithful, **dependency-free** TypeScript recreation of a batteries-included full-stack web framework. This is
 its project scaffolder: one command spins up a ready-to-run app wired to the `@plinthjs/*` packages.

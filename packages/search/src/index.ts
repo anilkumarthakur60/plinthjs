@@ -1,5 +1,5 @@
 /**
- * `@plinthjs/search` - Plinth's full-text search abstraction, the Scout equivalent. A {@link Builder}
+ * `@plinthjs/search` - Plinth's full-text search abstraction. A {@link Builder}
  * describes a search; an {@link Engine} executes it; a {@link ScoutManager} resolves named engines.
  * Ships a deps-free in-memory {@link CollectionEngine} as the default `collection` driver.
  */

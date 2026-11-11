@@ -1,6 +1,6 @@
 # @plinthjs/api-tokens
 
-Lightweight API token authentication for Plinth, the Sanctum equivalent. Issue personal
+Lightweight API token authentication for Plinth. Issue personal
 access tokens with abilities and optional expiry, store only a SHA-256 hash of each secret, and
 authenticate `id|secret` bearer tokens with a constant-time `TokenGuard`. Persistence sits behind a
 small `TokenStore` interface with an in-memory `ArrayTokenStore` default, and the clock and id/secret

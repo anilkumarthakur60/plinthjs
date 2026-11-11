@@ -1,5 +1,5 @@
 /**
- * The console kernel - the `Artisan` application (the conventional API) equivalent. Commands are registered by class, resolved
+ * The console kernel - the console application. Commands are registered by class, resolved
  * by name, then parsed and dispatched. A built-in `list` command prints the registered commands.
  */
 
@@ -44,7 +44,7 @@ export class Kernel {
     return this.registry.has(name)
   }
 
-  /** The registered command names, in registration order. The `Artisan::all()` keys equivalent. */
+  /** The registered command names, in registration order. */
   names(): string[] {
     return [...this.registry.keys()]
   }
@@ -71,7 +71,7 @@ export class Kernel {
     const command = new registration.commandClass()
     command.bind(bound, output, input)
     // Let the command re-enter the kernel via this.call()/callSilently() - the runner mirrors
-    // The usual step of attaching the Artisan application to a dispatched command.
+    // Attach the console application to the dispatched command.
     command.setRunner((subName, subArgv, subOutput, subInput) =>
       this.call(subName, subArgv, subOutput, subInput),
     )

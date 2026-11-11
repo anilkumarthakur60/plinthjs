@@ -17,7 +17,7 @@ npx  create-plinthjs-app blog            # equivalent, explicit
 
 cd blog
 npm install
-npx tsx artisan migrate               # create the SQLite schema (storage/database.sqlite)
+npx tsx plinth migrate               # create the SQLite schema (storage/database.sqlite)
 npm run dev                           # boots an HTTP server on node:http (default :3000)
 ```
 
@@ -98,7 +98,7 @@ blog/
 │   ├── bootstrap/{env.ts, app.ts, providers.ts}   # loads .env, then boots the app
 │   ├── config/                      # app, auth, cache, database, filesystems, hashing,
 │   │                                # logging, mail, queue, services, session
-│   ├── console.ts                   # console entry (run by ./artisan)
+│   ├── console.ts                   # console entry (run by ./plinth)
 │   ├── database/
 │   │   ├── migrations/              # the default trio (see below)
 │   │   ├── seeders/DatabaseSeeder.ts
@@ -108,7 +108,7 @@ blog/
 ├── resources/views/welcome.plinth    # (plinth) - or resources/js + css (vue/react)
 ├── storage/{app, framework, logs}/  # each runtime dir carries a framework-style .gitignore
 ├── tests/{Feature, Unit}/
-├── artisan                          # console launcher - npx tsx artisan <command>
+├── plinth                          # console launcher - npx tsx plinth <command>
 └── package.json  tsconfig.json  .editorconfig  .env.example  .gitattributes  .gitignore
 ```
 
@@ -151,7 +151,7 @@ npm install mysql2          # the driver lives in your app (the framework stays 
 #   DB_DATABASE=your_db
 #   DB_USERNAME=root
 #   DB_PASSWORD=secret
-npx tsx artisan migrate     # builds the schema with MySQL's SQL grammar
+npx tsx plinth migrate     # builds the schema with MySQL's SQL grammar
 ```
 
 `AppServiceProvider` reads `config/database.ts` and builds the connection for the selected driver:
@@ -160,9 +160,9 @@ SQLite uses the built-in driver, while MySQL/MariaDB uses the app's `src/app/Dat
 `ON DUPLICATE KEY UPDATE` - is supplied by `@plinthjs/database`, so migrations and queries Just Work on
 either engine.
 
-## Artisan
+## Plinth
 
-Every app ships an `artisan` console. `npx tsx artisan list` shows everything; the commands follow
+Every app ships an `plinth` console. `npx tsx plinth list` shows everything; the commands follow
 familiar full-stack framework conventions:
 
 | Command                                  | What it does                                       |
@@ -182,10 +182,10 @@ familiar full-stack framework conventions:
 | `inspire`                                | The closure-command example                        |
 
 ```bash
-npx tsx artisan make:controller PostController --resource
-npx tsx artisan make:migration create_posts_table --create=posts
-npx tsx artisan migrate
-npx tsx artisan route:list
+npx tsx plinth make:controller PostController --resource
+npx tsx plinth make:migration create_posts_table --create=posts
+npx tsx plinth migrate
+npx tsx plinth route:list
 ```
 
 The commands live in `src/app/Console/Commands/` and are registered in `src/routes/console.ts` - add

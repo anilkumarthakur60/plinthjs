@@ -1,0 +1,144 @@
+# Directory Structure
+
+## Introduction
+
+A generated Plinth application has a conventional layout, so you always know where a thing lives. Source code sits under `src/`, the HTTP entry point and static files under `public/`, views and frontend code under `resources/`, and runtime files under `storage/`.
+
+This page walks through the tree of the default web stack (server-rendered `.plinth` views with the authentication starter) folder by folder, and notes where the API, Vue, and React stacks differ. It describes what `create-plinthjs-app` actually generates; see [Installation](/getting-started/installation) for how to create one.
+
+```
+blog/
+├── public/
+│   ├── index.ts
+│   └── robots.txt
+├── resources/
+│   └── views/
+├── src/
+│   ├── app/
+│   ├── bootstrap/
+│   ├── config/
+│   ├── console.ts
+│   ├── database/
+│   └── routes/
+├── storage/
+│   ├── app/
+│   ├── framework/
+│   └── logs/
+├── tests/
+│   ├── Feature/
+│   └── Unit/
+├── artisan
+├── .env
+├── .env.example
+├── .gitignore
+├── package.json
+└── tsconfig.json
+```
+
+## The root directory
+
+### package.json
+
+The scripts are the commands you will run most:
+
+| Script                         | What it runs                                                                     |
+| ------------------------------ | -------------------------------------------------------------------------------- |
+| `npm run dev`                  | `tsx watch public/index.ts`: the server, restarting when source files change     |
+| `npm start`                    | `tsx public/index.ts`: the server once, without watching                         |
+| `npm run build`                | `tsup public/index.ts --format esm --target es2022`: bundles the entry to `dist` |
+| `npm run artisan -- <command>` | The console launcher (see below)                                                 |
+| `npm test`                     | `vitest run`                                                                     |
+| `npm run typecheck`            | `tsc --noEmit`                                                                   |
+
+The Vue and React stacks add `frontend:dev` (`vite`) and `frontend:build` (`vite build`).
+
+### The console launcher
+
+`artisan` is the launcher for the application's console. It is a tiny JavaScript file that registers `tsx` so TypeScript transpiles on the fly, and then runs `src/console.ts`. You use it as `npx tsx artisan <command>`, for example `npx tsx artisan migrate`. See [Console](/digging-deeper/console).
+
+### .env and .env.example
+
+`.env` holds the settings for this machine, including the generated `APP_KEY`. It is ignored by git. `.env.example` documents every key and is committed. See [Configuration](/getting-started/configuration).
+
+### Other files
+
+`tsconfig.json` enables strict TypeScript with ES modules. `.editorconfig` and `.gitattributes` set editor and line-ending defaults. `.gitignore` excludes `node_modules`, `dist`, `.env`, log files, and the SQLite database. `README.md` is a short readme for the new project.
+
+## public
+
+`public/index.ts` is the HTTP entry point: the file you run to serve the app. It boots the application, builds the router, registers the global middleware, creates an `HttpKernel`, and starts listening with `serve`. It also installs graceful shutdown. If you want to add a global middleware, change the port handling, or swap the server, this is the file to edit. [The Request Lifecycle](/concepts/lifecycle) explains what it does.
+
+`robots.txt` is the only static file the scaffold includes. Plinth's kernel routes requests; it does not serve static files by itself. In the Vue and React stacks a fallback route in `src/routes/web.ts` serves built assets from `public/build`, and the `public/build` and `public/hot` paths are ignored by git.
+
+## resources
+
+`resources/views` holds the `.plinth` templates. A template at `resources/views/auth/login.plinth` is rendered with the dotted name `auth.login`. The web stack includes a shared layout and a few pages:
+
+```
+resources/views/
+├── layouts/app.plinth
+├── auth/login.plinth
+├── auth/register.plinth
+├── dashboard.plinth
+└── welcome.plinth
+```
+
+See [Views](/basics/views). The Vue and React stacks have no `.plinth` views. They have `resources/js` (the entry `app.ts` and `App.vue`, or `app.tsx`), `resources/css`, and a `resources/tsconfig.json` for the frontend code; `vite.config.ts` at the project root points the build at the entry file. See [Vite](/basics/vite). The API stack has no `resources` directory.
+
+## src
+
+Everything that is application code lives in `src/`.
+
+### src/app
+
+The `app` directory holds the classes that make up your application.
+
+- `Http/Controllers` contains a base `Controller` that all your controllers extend, plus the controllers for each stack: `HomeController` and `DashboardController` in the web stack, `Auth/AuthenticatedSessionController` and `Auth/RegisteredUserController` for login and registration, and `HealthController` in the API stack. See [Controllers](/basics/controllers).
+- `Http/Middleware` contains the web stack's middleware: `Authenticate` (redirects guests to `/login`), `RedirectIfAuthenticated` (keeps signed-in users away from the login and register pages), and `ShareCurrentUser` (looks up the signed-in user once per request). See [Middleware](/basics/middleware).
+- `Providers` contains the service providers. `AppServiceProvider` binds the database connection, the logger, and the exception handler. The web stack adds `AuthServiceProvider`, which binds the password hasher, the session manager, and the user provider. See [Service Providers](/concepts/providers).
+- `Auth` (web stack) holds `DatabaseUserProvider`, which looks users up in the `users` table for the authentication guards. See [Authentication](/security/authentication).
+- `Models` holds `User.ts`, a typed helper over the query builder for the `users` table.
+- `Database` holds `MySqlDriver.ts`, the `mysql2`-backed driver used when `DB_CONNECTION` is `mysql` or `mariadb`.
+- `Console/Commands` holds the console commands: the migration and seed commands, `route:list`, `key:generate`, the `make:*` generators, and `inspire`. `Console/migrations.ts` discovers the migration files.
+- `Support` holds small helpers: `container.ts` (the `app()` and `db()` accessors), `http.ts` (`redirect`, `back`, a login throttle, and `forceJson`, which the API stack uses to make every error render as JSON), and in the web stack `view.ts` (the view renderer) and `auth.ts` (the session guard and `currentUser`).
+
+### src/bootstrap
+
+`bootstrap/app.ts` creates the `Application`, merges the config files, and boots the service providers. Both `public/index.ts` and `console.ts` call it, so the web server and the console start from the same place. `bootstrap/env.ts` loads `.env` into the process environment before any config file is read. `bootstrap/providers.ts` is the list of service providers: add yours here. `bootstrap/router.ts` (web stack) builds a router for tools such as `route:list`.
+
+### src/config
+
+One file per area of configuration: `app`, `auth`, `cache`, `database`, `filesystems`, `hashing`, `logging`, `mail`, `queue`, `services`, and `session`. See [Configuration](/getting-started/configuration).
+
+### src/routes
+
+`routes/web.ts` registers the routes of the web stacks, and `routes/api.ts` registers the API stack's routes. Each file exports a function that receives the `Router`. Every stack defines a `GET /up` health route, covered in [Deployment](/getting-started/deployment). `routes/console.ts` registers the console commands on the console kernel; add your own command classes there. See [Routing](/basics/routing).
+
+### src/database
+
+- `migrations` contains the default migrations: `create_users_table` (which also creates `password_reset_tokens` and `sessions`), `create_cache_table` (`cache` and `cache_locks`), and `create_jobs_table` (`jobs`, `job_batches`, and `failed_jobs`). File names start with a timestamp and run in order. See [Migrations](/database/migrations).
+- `seeders` contains `DatabaseSeeder.ts`. In the web stack it creates the demo account `test@example.com`. See [Seeding](/database/seeding).
+- `factories` contains `UserFactory.ts`, a small function that builds user rows for tests and seeders.
+
+### src/console.ts
+
+The console entry point. It boots the application, builds the command kernel from `routes/console.ts`, runs the command you typed, and closes the database connection so the process can exit.
+
+## storage
+
+`storage` holds files the application writes at runtime. Each directory has a `.gitignore` that excludes its contents but keeps the directory itself.
+
+- `storage/app` is for files your application stores.
+- `storage/framework` holds framework-generated files: `cache`, `sessions`, and `views`.
+- `storage/logs` holds the log file written by the logger.
+- `storage/database.sqlite` is created the first time you run `migrate` with the default SQLite connection.
+
+The directory must be writable by the user that runs the application.
+
+## tests
+
+`tests/Feature` and `tests/Unit` contain an example test each, run with Vitest. The feature example boots the application through `createApplication()` and checks the config; the unit example tests the user factory. See [Testing](/testing/overview).
+
+## Where to go next
+
+To learn how a request travels through `public/index.ts`, `routes/web.ts` and a controller, read [The Request Lifecycle](/concepts/lifecycle).

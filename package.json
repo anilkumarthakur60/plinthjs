@@ -24,9 +24,9 @@
     "release": "turbo run build && node scripts/publish-packages.mjs",
     "release:dry": "node scripts/publish-packages.mjs --dry-run",
     "release:trust": "node scripts/trust-publishers.mjs",
-    "docs:gen": "node scripts/gen-docs.mjs",
-    "docs:dev": "pnpm docs:gen && vitepress dev docs",
-    "docs:build": "pnpm docs:gen && vitepress build docs",
+    "docs:api": "typedoc",
+    "docs:dev": "pnpm docs:api && vitepress dev docs",
+    "docs:build": "pnpm docs:api && vitepress build docs",
     "docs:preview": "vitepress preview docs"
   },
   "pnpm": {
@@ -48,6 +48,9 @@
     "prettier": "^3.8.3",
     "tsup": "^8.3.5",
     "turbo": "^2.3.3",
+    "typedoc": "^0.28.20",
+    "typedoc-plugin-markdown": "^4.14.1",
+    "typedoc-vitepress-theme": "^1.1.4",
     "typescript": "^5.7.2",
     "typescript-eslint": "^8.60.1",
     "vitepress": "^1.6.4",

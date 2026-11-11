@@ -5,9 +5,8 @@
  * `collection` driver (the deps-free {@link CollectionEngine}) is registered up front; an application
  * adds its own with {@link ScoutManager.extend}.
  *
- * It also exposes the two artisan-command equivalents as methods: {@link ScoutManager.import} (the
- * `scout:import` / `make:searchable` flow - push {@link Searchable} records into their index) and
- * {@link ScoutManager.flush} (`scout:flush` - empty an index).
+ * It also exposes two indexing helpers as methods: {@link ScoutManager.import} (push {@link Searchable} records into their index) and
+ * {@link ScoutManager.flush} (empty an index).
  */
 
 import { CollectionEngine } from './engine'

@@ -3,21 +3,24 @@ layout: home
 hero:
   name: Plinth
   text: A full-stack framework for TypeScript
-  tagline: Batteries included, zero runtime dependencies, and every piece installs on its own.
+  tagline: Routing, an ORM, queues, mail, auth and more. Zero runtime dependencies.
   actions:
     - theme: brand
-      text: Get started
-      link: /guide/getting-started
+      text: Read the documentation
+      link: /introduction
     - theme: alt
-      text: Browse packages
-      link: /packages/
+      text: Installation
+      link: /getting-started/installation
+    - theme: alt
+      text: API reference
+      link: /api/
 features:
-  - title: Use the whole thing
-    details: Scaffold an app with create-plinthjs-app and get routing, sessions, auth, validation, an ORM, queues, mail and views wired together.
-  - title: Or just the parts you need
-    details: Most packages depend only on @plinthjs/support, so you can drop a cache, a queue or an ORM into an Express, Fastify or NestJS app.
-  - title: Dependency-free
-    details: Built on Node built-ins (node:http, node:crypto, node:sqlite, node:net). No native add-ons to compile.
-  - title: Typed end to end
-    details: Strict TypeScript, ESM and CJS builds, and generated type declarations for every package.
+  - title: Batteries included
+    details: Routing, middleware, sessions, validation, an ORM, queues, mail, notifications, authentication and authorization, all designed to work together.
+  - title: Use only what you need
+    details: Every piece is its own package. Drop a cache, a queue or the ORM into an existing Express, Fastify or NestJS app.
+  - title: No runtime dependencies
+    details: Built on Node built-ins such as node:http, node:crypto and node:sqlite. Nothing native to compile.
+  - title: Strictly typed
+    details: Written in strict TypeScript with ESM and CJS builds and generated type declarations.
 ---

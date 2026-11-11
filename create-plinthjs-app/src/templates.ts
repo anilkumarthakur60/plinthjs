@@ -5,10 +5,10 @@
  *
  * The generated tree mirrors a default application's directory structure - `app/Http/Controllers`,
  * `app/Models`, `app/Providers`, `bootstrap/`, `config/`, `database/{migrations,seeders,factories}`,
- * `routes/`, plus top-level `public/`, `resources/`, `storage/`, `tests/`, and an `artisan` console -
+ * `routes/`, plus top-level `public/`, `resources/`, `storage/`, `tests/`, and an `plinth` console -
  * with the source rooted under `src/` (the TypeScript compilation root) the way. It targets the
  * real public APIs of `@plinthjs/core`, `@plinthjs/http`, `@plinthjs/console`, `@plinthjs/database`, `@plinthjs/view`,
- * `@plinthjs/vite`, and `@plinthjs/validation`, so a freshly scaffolded app boots, migrates, and runs `artisan`.
+ * `@plinthjs/vite`, and `@plinthjs/validation`, so a freshly scaffolded app boots, migrates, and runs `plinth`.
  */
 
 /** A single file to write during scaffolding: a project-relative `path` and its `contents`. */
@@ -92,7 +92,7 @@ LOG_LEVEL=debug
 # Database.
 # The default is SQLite (zero-config, via node:sqlite). To use MySQL, set
 # DB_CONNECTION=mysql and fill in the connection details below (the app ships a
-# mysql2-backed driver), then run: npx tsx artisan migrate
+# mysql2-backed driver), then run: npx tsx plinth migrate
 DB_CONNECTION=sqlite
 DB_DATABASE=storage/database.sqlite
 
@@ -184,7 +184,7 @@ const bootstrapApp = `/**
  * Create and bootstrap the application - the bootstrap/app.php equivalent. Merges the config tree,
  * constructs the Application (container + config + provider lifecycle), registers and boots the
  * service providers, and returns the ready application. Shared by the HTTP entry (public/index.ts)
- * and the console entry (artisan).
+ * and the console entry (plinth).
  */
 import './env.js'
 
@@ -230,7 +230,7 @@ export async function createApplication(): Promise<Application> {
 /**
  * Fail closed when serving in production without an APP_KEY - the conventional "No application encryption
  * key has been specified" guard. The HTTP entries call this (the console does not, so
- * \`artisan key:generate\` can still run on a keyless app).
+ * \`plinth key:generate\` can still run on a keyless app).
  */
 export function ensureAppKey(app: Application): void {
   if (
@@ -238,7 +238,7 @@ export function ensureAppKey(app: Application): void {
     app.config.string('app.key', '') === ''
   ) {
     throw new Error(
-      'APP_KEY is not set. Run \`node artisan key:generate\` (or set APP_KEY in .env) before serving in production.',
+      'APP_KEY is not set. Run \`node plinth key:generate\` (or set APP_KEY in .env) before serving in production.',
     )
   }
 }
@@ -1008,7 +1008,7 @@ const databaseSeederPlinth = `/**
  *   Email:    test@example.com
  *   Password: password
  *
- * The login page is pre-filled with these credentials. Run it with: npx tsx artisan db:seed
+ * The login page is pre-filled with these credentials. Run it with: npx tsx plinth db:seed
  */
 import { Seeder } from '@plinthjs/database'
 import { Hasher } from '@plinthjs/encryption'
@@ -1061,7 +1061,7 @@ export function makeUser(overrides: Partial<Row> = {}): Row {
 }
 `
 
-// ── src/routes/console + artisan (shared) ───────────────────────────────────────
+// ── src/routes/console + plinth (shared) ───────────────────────────────────────
 
 const consoleMigrationsHelper = `/**
  * Discover the application's migrations - the loader shared by the migrate / rollback / status
@@ -1101,7 +1101,7 @@ import { loadMigrations } from '../migrations.js'
 
 import type { Connection } from '@plinthjs/database'
 
-/** \`artisan migrate\` - run any pending database migrations. */
+/** \`plinth migrate\` - run any pending database migrations. */
 export class MigrateCommand extends Command {
   static override signature = 'migrate'
   static override description = 'Run the database migrations'
@@ -1128,7 +1128,7 @@ import { loadMigrations } from '../migrations.js'
 
 import type { Connection } from '@plinthjs/database'
 
-/** \`artisan migrate:rollback\` - reverse the most recent migration batch(es). */
+/** \`plinth migrate:rollback\` - reverse the most recent migration batch(es). */
 export class MigrateRollbackCommand extends Command {
   static override signature = 'migrate:rollback {--step=1}'
   static override description = 'Rollback the last database migration batch'
@@ -1156,7 +1156,7 @@ import { loadMigrations } from '../migrations.js'
 
 import type { Connection } from '@plinthjs/database'
 
-/** \`artisan migrate:status\` - show which migrations have run. */
+/** \`plinth migrate:status\` - show which migrations have run. */
 export class MigrateStatusCommand extends Command {
   static override signature = 'migrate:status'
   static override description = 'Show the status of each migration'
@@ -1187,7 +1187,7 @@ import { loadMigrations } from '../migrations.js'
 
 import type { Connection } from '@plinthjs/database'
 
-/** \`artisan migrate:refresh\` - roll back every migration, then run them all again. */
+/** \`plinth migrate:refresh\` - roll back every migration, then run them all again. */
 export class MigrateRefreshCommand extends Command {
   static override signature = 'migrate:refresh {--seed}'
   static override description = 'Reset and re-run all migrations'
@@ -1223,7 +1223,7 @@ import { DatabaseSeeder } from '../../../database/seeders/DatabaseSeeder.js'
 
 import type { Connection, Seeder } from '@plinthjs/database'
 
-/** \`artisan db:seed\` - run the DatabaseSeeder, or a specific seeder via --class. */
+/** \`plinth db:seed\` - run the DatabaseSeeder, or a specific seeder via --class. */
 export class DbSeedCommand extends Command {
   static override signature = 'db:seed {--class=}'
   static override description = 'Seed the database with records'
@@ -1258,7 +1258,7 @@ import { randomBytes } from 'node:crypto'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-/** \`artisan key:generate\` - set a fresh random APP_KEY in the .env file. */
+/** \`plinth key:generate\` - set a fresh random APP_KEY in the .env file. */
 export class KeyGenerateCommand extends Command {
   static override signature = 'key:generate'
   static override description = 'Set the application key in the .env file'
@@ -1290,7 +1290,7 @@ import { buildRouter } from '../../../bootstrap/router.js'
 
 import type { RouteHandler } from '@plinthjs/http'
 
-/** \`artisan route:list\` - list the application's registered routes. */
+/** \`plinth route:list\` - list the application's registered routes. */
 export class RouteListCommand extends Command {
   static override signature = 'route:list'
   static override description = 'List all registered routes'
@@ -1327,7 +1327,7 @@ function actionLabel(handler: RouteHandler): string {
 
 const inspireCommand = `import { Command } from '@plinthjs/console'
 
-/** \`artisan inspire\` - display an inspiring quote (the closure-command example). */
+/** \`plinth inspire\` - display an inspiring quote (the closure-command example). */
 export class InspireCommand extends Command {
   static override signature = 'inspire'
   static override description = 'Display an inspiring quote'
@@ -1386,7 +1386,7 @@ export class {{ class }} extends Controller {
 }
 \`
 
-/** \`artisan make:controller {name} {--resource}\` - generate a controller class. */
+/** \`plinth make:controller {name} {--resource}\` - generate a controller class. */
 export class MakeControllerCommand extends GeneratorCommand {
   static override signature = 'make:controller {name} {--resource} {--force}'
   static override description = 'Create a new controller class'
@@ -1430,7 +1430,7 @@ export function {{ plural }}(db: Connection): QueryBuilder {
 }
 \`
 
-/** \`artisan make:model {name}\` - generate a typed query-builder model helper. */
+/** \`plinth make:model {name}\` - generate a typed query-builder model helper. */
 export class MakeModelCommand extends GeneratorCommand {
   static override signature = 'make:model {name} {--force}'
   static override description = 'Create a new model'
@@ -1496,7 +1496,7 @@ export default class extends Migration {
 }
 \`
 
-/** \`artisan make:migration {name} {--create=table}\` - generate a timestamped migration. */
+/** \`plinth make:migration {name} {--create=table}\` - generate a timestamped migration. */
 export class MakeMigrationCommand extends GeneratorCommand {
   static override signature = 'make:migration {name} {--create=} {--table=} {--force}'
   static override description = 'Create a new migration file'
@@ -1558,7 +1558,7 @@ export class {{ class }} extends Seeder {
 }
 \`
 
-/** \`artisan make:seeder {name}\` - generate a database seeder. */
+/** \`plinth make:seeder {name}\` - generate a database seeder. */
 export class MakeSeederCommand extends GeneratorCommand {
   static override signature = 'make:seeder {name} {--force}'
   static override description = 'Create a new seeder class'
@@ -1597,7 +1597,7 @@ export function {{ camel }}(): Middleware {
 }
 \`
 
-/** \`artisan make:middleware {name}\` - generate an HTTP middleware. */
+/** \`plinth make:middleware {name}\` - generate an HTTP middleware. */
 export class MakeMiddlewareCommand extends GeneratorCommand {
   static override signature = 'make:middleware {name} {--force}'
   static override description = 'Create a new middleware'
@@ -1660,15 +1660,15 @@ export function registerConsole(kernel: Kernel): void {
 }
 `
 
-const artisanBin = `#!/usr/bin/env node
+const plinthBin = `#!/usr/bin/env node
 /**
  * The Plinth console entry point. A tiny plain-JavaScript launcher
  * that registers tsx (so the TypeScript console + application transpile on the fly), then runs the
  * real entry at src/console.ts. Keeping this file free of TypeScript syntax lets Node execute it
  * directly. Run a command with:
- *   npx tsx artisan <command>      (e.g. npx tsx artisan migrate)
- *   node artisan <command>         (tsx must be installed)
- *   npm run artisan -- <command>
+ *   npx tsx plinth <command>      (e.g. npx tsx plinth migrate)
+ *   node plinth <command>         (tsx must be installed)
+ *   npm run plinth -- <command>
  */
 import { register } from 'node:module'
 
@@ -1684,9 +1684,9 @@ await import('./src/console.ts')
 `
 
 const consoleEntry = `/**
- * The console application entry - the Artisan console kernel equivalent. Boots the application, wires
+ * The console application entry. Boots the application, wires
  * the command kernel (from routes/console.ts), and dispatches the argv command. Invoked by the root
- * \`artisan\` launcher, which registers tsx first so this TypeScript file transpiles.
+ * \`plinth\` launcher, which registers tsx first so this TypeScript file transpiles.
  */
 import { createKernel, Output } from '@plinthjs/console'
 
@@ -1916,8 +1916,8 @@ const welcomePlinth = `@extends('layouts.app')
     </article>
     <article class="feature">
       <div class="feature-icon">⚡</div>
-      <h3>Artisan console</h3>
-      <p>Run <code>npx tsx artisan migrate</code>, scaffold commands, and automate tasks with a familiar console kernel.</p>
+      <h3>Plinth console</h3>
+      <p>Run <code>npx tsx plinth migrate</code>, scaffold commands, and automate tasks with a familiar console kernel.</p>
     </article>
   </section>
 @endsection
@@ -2077,7 +2077,7 @@ const loginPlinth = `@extends('layouts.app')
       <h1>Welcome back</h1>
       <p class="sub">Sign in to your {{ appName }} account.</p>
       <div class="demo-note">
-        <strong>Demo account</strong> - pre-filled below. Run <code>npx tsx artisan db:seed</code> once to create it.<br />
+        <strong>Demo account</strong> - pre-filled below. Run <code>npx tsx plinth db:seed</code> once to create it.<br />
         <code>{{ demoEmail }}</code> / <code>{{ demoPassword }}</code>
       </div>
       <form method="POST" action="/login">
@@ -3121,7 +3121,7 @@ const plinthPackageJson = `{
     "dev": "tsx watch public/index.ts",
     "start": "tsx public/index.ts",
     "build": "tsup public/index.ts --format esm --target es2022",
-    "artisan": "tsx artisan",
+    "plinth": "tsx plinth",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"
   },
@@ -3159,7 +3159,7 @@ const apiPackageJson = `{
     "dev": "tsx watch public/index.ts",
     "start": "tsx public/index.ts",
     "build": "tsup public/index.ts --format esm --target es2022",
-    "artisan": "tsx artisan",
+    "plinth": "tsx plinth",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"
   },
@@ -3193,7 +3193,7 @@ const reactPackageJson = `{
     "dev": "tsx watch public/index.ts",
     "start": "tsx public/index.ts",
     "build": "tsup public/index.ts --format esm --target es2022",
-    "artisan": "tsx artisan",
+    "plinth": "tsx plinth",
     "frontend:dev": "vite",
     "frontend:build": "vite build",
     "test": "vitest run",
@@ -3236,7 +3236,7 @@ const vuePackageJson = `{
     "dev": "tsx watch public/index.ts",
     "start": "tsx public/index.ts",
     "build": "tsup public/index.ts --format esm --target es2022",
-    "artisan": "tsx artisan",
+    "plinth": "tsx plinth",
     "frontend:dev": "vite",
     "frontend:build": "vite build",
     "test": "vitest run",
@@ -3283,7 +3283,7 @@ const structureBlurb = `## Structure
 ├── public/index.ts              # HTTP entry (the public/index.php equivalent)
 ├── storage/{app, framework, logs}/
 ├── tests/{Feature, Unit}/
-└── artisan                      # console entry - npx tsx artisan <command>
+└── plinth                      # console entry - npx tsx plinth <command>
 \`\`\`
 `
 
@@ -3297,21 +3297,21 @@ A [Plinth](https://github.com/) web application (server-rendered \`.plinth\` vie
 \`\`\`bash
 cp .env.example .env
 npm install
-npx tsx artisan migrate   # create the SQLite schema (storage/database.sqlite)
-npx tsx artisan db:seed   # create the demo account (test@example.com / password)
+npx tsx plinth migrate   # create the SQLite schema (storage/database.sqlite)
+npx tsx plinth db:seed   # create the demo account (test@example.com / password)
 npm run dev               # serve on http://localhost:3000
 \`\`\`
 
 The login page is pre-filled with the seeded demo account - **test@example.com** / **password** - so
 you can sign in with one click.
 
-## Artisan
+## Plinth
 
 \`\`\`bash
-npx tsx artisan list      # list commands
-npx tsx artisan migrate   # run database migrations
-npx tsx artisan db:seed   # seed the database
-npx tsx artisan inspire   # a closure command example
+npx tsx plinth list      # list commands
+npx tsx plinth migrate   # run database migrations
+npx tsx plinth db:seed   # seed the database
+npx tsx plinth inspire   # a closure command example
 \`\`\`
 
 ${structureBlurb}
@@ -3333,7 +3333,7 @@ mirrors a default app, rooted under \`src/\`.
 \`\`\`bash
 cp .env.example .env
 npm install
-npx tsx artisan migrate
+npx tsx plinth migrate
 npm run dev               # serve on http://localhost:3000
 \`\`\`
 
@@ -3344,10 +3344,10 @@ npm run dev               # serve on http://localhost:3000
 | GET    | \`/api/health\` | Liveness probe; returns \`{ status }\`.  |
 | POST   | \`/api/greet\`  | Validates \`{ name }\`, echoes a hello.  |
 
-## Artisan
+## Plinth
 
 \`\`\`bash
-npx tsx artisan list      # migrate, db:seed, inspire, …
+npx tsx plinth list      # migrate, db:seed, inspire, …
 \`\`\`
 
 ${structureBlurb}
@@ -3371,7 +3371,7 @@ Run the Vite dev server and the Plinth server side by side:
 \`\`\`bash
 cp .env.example .env
 npm install
-npx tsx artisan migrate    # create the SQLite schema
+npx tsx plinth migrate    # create the SQLite schema
 npm run frontend:dev       # Vite - HMR for resources/js/* on :5173
 npm run dev                # Plinth - serves the shell + /api/message on :3000
 \`\`\`
@@ -3380,10 +3380,10 @@ Plinth serves an HTML shell with an empty \`<div id="app">\` plus the \`@plinthj
 client-side from \`resources/js/app.tsx\` and fetches \`GET /api/message\`. Build for production with
 \`npm run frontend:build\`.
 
-## Artisan
+## Plinth
 
 \`\`\`bash
-npx tsx artisan list       # migrate, db:seed, inspire, …
+npx tsx plinth list       # migrate, db:seed, inspire, …
 \`\`\`
 
 ${structureBlurb}
@@ -3407,7 +3407,7 @@ Run the Vite dev server and the Plinth server side by side:
 \`\`\`bash
 cp .env.example .env
 npm install
-npx tsx artisan migrate    # create the SQLite schema
+npx tsx plinth migrate    # create the SQLite schema
 npm run frontend:dev       # Vite - HMR for resources/js/* on :5173
 npm run dev                # Plinth - serves the shell + /api/message on :3000
 \`\`\`
@@ -3416,10 +3416,10 @@ Plinth serves an HTML shell with an empty \`<div id="app">\` plus the \`@plinthj
 client-side from \`resources/js/app.ts\` (mounting \`resources/js/App.vue\`) and fetches
 \`GET /api/message\`. Build for production with \`npm run frontend:build\`.
 
-## Artisan
+## Plinth
 
 \`\`\`bash
-npx tsx artisan list       # migrate, db:seed, inspire, …
+npx tsx plinth list       # migrate, db:seed, inspire, …
 \`\`\`
 
 ${structureBlurb}
@@ -3439,7 +3439,7 @@ const sharedCore: readonly TemplateFile[] = [
   { path: '.gitattributes', contents: gitattributes },
   { path: '.env.example', contents: envExample },
   { path: 'tsconfig.json', contents: tsconfigJson },
-  { path: 'artisan', contents: artisanBin },
+  { path: 'plinth', contents: plinthBin },
   { path: 'src/console.ts', contents: consoleEntry },
   { path: 'src/bootstrap/env.ts', contents: bootstrapEnv },
   { path: 'src/bootstrap/app.ts', contents: bootstrapApp },
@@ -3472,7 +3472,7 @@ const sharedCore: readonly TemplateFile[] = [
   },
   { path: 'src/database/factories/UserFactory.ts', contents: userFactory },
   { path: 'src/routes/console.ts', contents: routesConsole },
-  // The app() accessor + the artisan console commands, shared by every stack.
+  // The app() accessor + the plinth console commands, shared by every stack.
   { path: 'src/app/Support/container.ts', contents: supportContainer },
   { path: 'src/app/Support/http.ts', contents: supportHttp },
   { path: 'src/app/Console/migrations.ts', contents: consoleMigrationsHelper },

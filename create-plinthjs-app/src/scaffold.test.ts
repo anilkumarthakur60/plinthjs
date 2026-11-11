@@ -36,7 +36,7 @@ describe('scaffold', () => {
 
     //
     expect(written).toContain('public/index.ts')
-    expect(written).toContain('artisan')
+    expect(written).toContain('plinth')
     expect(written).toContain('src/bootstrap/app.ts')
     expect(written).toContain('src/app/Http/Controllers/Controller.ts')
     expect(written).toContain('src/app/Http/Controllers/HomeController.ts')
@@ -286,7 +286,7 @@ describe('scaffold', () => {
     expect(pkg.dependencies['mysql2']).toBeDefined()
   })
 
-  it('scaffolds the artisan console commands (shared across stacks)', () => {
+  it('scaffolds the plinth console commands (shared across stacks)', () => {
     const fs = new MemoryFs()
     const written = scaffold({ name: 'cli', stack: 'web', targetDir: '/cli', fs })
 

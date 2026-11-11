@@ -38,7 +38,7 @@ and validated, scrypt-hashed passwords), and a protected dashboard, all baked in
 app mirrors a conventional full-stack layout
 with the source under `src/` (`app/Http/Controllers`, `app/Models`, `app/Providers`, `bootstrap/`,
 `config/`, `database/{migrations,seeders,factories}`, `routes/`, plus top-level `public/`,
-`storage/`, `tests/`) and an `artisan` console (`npx tsx artisan migrate`), the full default
+`storage/`, `tests/`) and a `plinth` console (`npx tsx plinth migrate`), the full default
 config tree (`config/app`, `auth`, `cache`, `database`, `filesystems`, `hashing`, `logging`, `mail`,
 `queue`, `services`, `session`) loaded from `.env`. The default database is **SQLite** (zero-config,
 via `node:sqlite`), with **MySQL/MariaDB** configured and ready - flip `DB_CONNECTION=mysql` in `.env`

@@ -1,4 +1,4 @@
-# Use with another framework
+# Using packages on their own
 
 Most Plinth packages are ordinary libraries. They do not need Plinth's HTTP layer or container, so you can use them in Express, Fastify, Hono or NestJS.
 

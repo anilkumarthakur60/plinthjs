@@ -4,7 +4,7 @@ import path from 'node:path'
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
-import { CLI_VERSION, runCli } from './cli.js'
+import { CLI_VERSION, resolveLaunch, runCli } from './cli.js'
 import { declaredPlinthPackages, findProject } from './project.js'
 import { chooseRunner } from './runner.js'
 
@@ -208,5 +208,23 @@ describe('runCli', () => {
     const { context, out } = makeContext(root)
     await runCli(['about'], context)
     expect(out.join('\n')).toContain('none found')
+  })
+})
+
+describe('resolveLaunch', () => {
+  it('starts npm through its .cmd shim and a shell on Windows', () => {
+    expect(resolveLaunch('npm', 'win32')).toEqual({ command: 'npm.cmd', shell: true })
+  })
+
+  it('starts npm directly on macOS and Linux', () => {
+    expect(resolveLaunch('npm', 'darwin')).toEqual({ command: 'npm', shell: false })
+    expect(resolveLaunch('npm', 'linux')).toEqual({ command: 'npm', shell: false })
+  })
+
+  it('always starts node directly, even on Windows', () => {
+    expect(resolveLaunch(String.raw`C:\Program Files\nodejs\node.exe`, 'win32')).toEqual({
+      command: String.raw`C:\Program Files\nodejs\node.exe`,
+      shell: false,
+    })
   })
 })

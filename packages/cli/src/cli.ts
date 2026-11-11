@@ -30,11 +30,27 @@ export interface CliContext {
   readonly hasTsx?: (root: string) => boolean
 }
 
+/** How a command is started on a given platform. */
+export interface Launch {
+  readonly command: string
+  readonly shell: boolean
+}
+
+/**
+ * On Windows `npm` is a `.cmd` shim, which Node can only start through a shell; everything else
+ * (notably `node`) starts directly.
+ */
+export function resolveLaunch(command: string, platform: string = process.platform): Launch {
+  if (platform === 'win32' && command === 'npm') return { command: 'npm.cmd', shell: true }
+  return { command, shell: false }
+}
+
 /** The default spawner: real child processes with inherited stdio and forwarded signals. */
 export const processSpawner: Spawner = {
   run(command, args, cwd) {
     return new Promise((resolveExit) => {
-      const child = spawn(command, [...args], { cwd, stdio: 'inherit' })
+      const launch = resolveLaunch(command)
+      const child = spawn(launch.command, [...args], { cwd, stdio: 'inherit', shell: launch.shell })
       const forward = (signal: NodeJS.Signals): void => {
         child.kill(signal)
       }

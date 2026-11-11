@@ -29,6 +29,12 @@ npm install -g @plinthjs/cli
 plinth new blog
 ```
 
+## Requirements
+
+- **Node.js 20.6 or newer.** Application commands start with `node --import tsx`.
+- **The project's dependencies must be installed.** `plinth` itself only finds the project and launches it. The project's own `node_modules`, including `tsx`, are used, not global ones. A freshly cloned project needs `pnpm install` first.
+- **`npm` on your PATH for `plinth new`.** It runs `npm exec create-plinthjs-app`, which also needs network access to the registry. On Windows it starts `npm.cmd` through a shell.
+
 ## Commands
 
 | Command                  | What it does                                                               |

@@ -1,6 +1,6 @@
 /**
  * A raw SQL fragment that the grammar emits verbatim (never quoted). The escape hatch the ORM
- * bet (ADR-0002) requires — `raw('count(*) as aggregate')`, `where(raw('lower(email)'), '=', x)`.
+ * bet (ADR-0002) requires - `raw('count(*) as aggregate')`, `where(raw('lower(email)'), '=', x)`.
  */
 export class Expression {
   constructor(readonly value: string) {}

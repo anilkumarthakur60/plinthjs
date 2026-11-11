@@ -1,7 +1,7 @@
 /**
  * Real-process tests for `@plinthjs/process`. Every spawned process uses the Node binary
  * (`process.execPath`) with a tiny inline `-e` script, so the tests are deterministic and
- * cross-platform — no reliance on shell builtins like `echo`/`cat`. All async work is awaited.
+ * cross-platform - no reliance on shell builtins like `echo`/`cat`. All async work is awaited.
  */
 
 import process from 'node:process'

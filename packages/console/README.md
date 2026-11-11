@@ -52,7 +52,7 @@ const output = new BufferedOutput()
 const exitCode = await kernel.call('mail:send', ['taylor', '--queue', '--times=2'], output)
 console.log(output.lines)
 
-// Or drive from a full argv list — the first token is the command name.
+// Or drive from a full argv list - the first token is the command name.
 await kernel.run(['mail:send', 'taylor'], output)
 
 // With no tokens, the built-in `list` command prints the registry.

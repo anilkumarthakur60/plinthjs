@@ -1,5 +1,5 @@
 /**
- * `LocalDisk` — the local-filesystem driver (the `local` driver), rooted at a base directory and implemented over `node:fs/promises`. Every public
+ * `LocalDisk` - the local-filesystem driver (the `local` driver), rooted at a base directory and implemented over `node:fs/promises`. Every public
  * path is confined under the root: a relative path is normalized and any `..` that would escape
  * the root is rejected with {@link PathTraversalError}, so a `Disk` consumer can never read or
  * write outside the configured directory.
@@ -39,13 +39,13 @@ import type {
 import type { Stats } from 'node:fs'
 import type { Readable } from 'node:stream'
 
-/** Permission bits a {@link Visibility} maps to for files — the `local` driver's `0644`/`0600`. */
+/** Permission bits a {@link Visibility} maps to for files - the `local` driver's `0644`/`0600`. */
 const FILE_MODES: Record<Visibility, number> = { public: 0o644, private: 0o600 }
 
-/** Permission bits a {@link Visibility} maps to for directories — `0755`/`0700`. */
+/** Permission bits a {@link Visibility} maps to for directories - `0755`/`0700`. */
 const DIRECTORY_MODES: Record<Visibility, number> = { public: 0o755, private: 0o700 }
 
-/** Options for constructing a {@link LocalDisk} — the `config('filesystems.disks.local')` equivalent. */
+/** Options for constructing a {@link LocalDisk} - the `config('filesystems.disks.local')` equivalent. */
 export interface LocalDiskOptions {
   /** Absolute base directory every path is resolved under (the disk root). */
   root: string
@@ -146,7 +146,7 @@ export class LocalDisk implements Disk {
   /** {@inheritDoc Disk.getVisibility} */
   async getVisibility(path: string): Promise<Visibility> {
     const stats = await this.statOrThrow(path)
-    // Public when "others" can read the entry — the bit both 0644 and 0755 set and 0600/0700 clear.
+    // Public when "others" can read the entry - the bit both 0644 and 0755 set and 0600/0700 clear.
     return (stats.mode & 0o004) === 0 ? 'private' : 'public'
   }
 
@@ -312,7 +312,7 @@ export class LocalDisk implements Disk {
   async replace(path: string, contents: string | Buffer): Promise<boolean> {
     const absolute = this.resolvePath(path)
     await mkdir(nodePath.dirname(absolute), { recursive: true })
-    // Write to a sibling temp file then rename over the target — atomic on POSIX filesystems.
+    // Write to a sibling temp file then rename over the target - atomic on POSIX filesystems.
     const temp = `${absolute}.${randomBytes(8).toString('hex')}.tmp`
     try {
       await writeFile(temp, contents)

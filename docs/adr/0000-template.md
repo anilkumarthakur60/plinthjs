@@ -1,8 +1,8 @@
-# ADR NNNN — Title
+# ADR NNNN - Title
 
 - **Status:** Proposed | Accepted | Superseded by [ADR-XXXX](xxxx-....md)
 - **Date:** YYYY-MM-DD
-- **Deciders:** —
+- **Deciders:** -
 - **Tier:** which build tier this affects
 
 ## Context

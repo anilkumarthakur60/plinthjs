@@ -4,7 +4,7 @@ import { Vite } from './vite'
 
 import type { ViteFileSystem } from './vite'
 
-/** An in-memory {@link ViteFileSystem} for tests — a path exists iff it has content. */
+/** An in-memory {@link ViteFileSystem} for tests - a path exists iff it has content. */
 function fakeFs(files: Record<string, string>): ViteFileSystem {
   return {
     exists: (path) => Object.hasOwn(files, path),
@@ -38,7 +38,7 @@ const buildFs = (): ViteFileSystem => fakeFs({ 'public/build/manifest.json': MAN
 const hotFs = (): ViteFileSystem =>
   fakeFs({ 'public/hot': 'http://localhost:5173\n', 'public/build/manifest.json': MANIFEST })
 
-describe('Vite — build mode', () => {
+describe('Vite - build mode', () => {
   it('is not running hot without a hot file', () => {
     expect(new Vite({ fileSystem: buildFs() }).isRunningHot()).toBe(false)
   })
@@ -97,7 +97,7 @@ describe('Vite — build mode', () => {
   })
 })
 
-describe('Vite — hot mode', () => {
+describe('Vite - hot mode', () => {
   it('detects the running dev server', () => {
     expect(new Vite({ fileSystem: hotFs() }).isRunningHot()).toBe(true)
   })

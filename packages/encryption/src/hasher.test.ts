@@ -5,7 +5,7 @@ import { Hasher, InvalidHashError } from './hasher'
 // Use small cost parameters so the suite stays fast and deterministic in CI.
 const FAST = { cost: 1024, blockSize: 8, parallelism: 1 }
 
-describe('Hasher — make/check round-trip', () => {
+describe('Hasher - make/check round-trip', () => {
   const hasher = new Hasher(FAST)
 
   it('make produces a self-describing scrypt string', () => {
@@ -48,7 +48,7 @@ describe('Hasher — make/check round-trip', () => {
   })
 })
 
-describe('Hasher — salting', () => {
+describe('Hasher - salting', () => {
   const hasher = new Hasher(FAST)
 
   it('produces a different hash each call for the same password (random salt)', () => {
@@ -67,7 +67,7 @@ describe('Hasher — salting', () => {
   })
 })
 
-describe('Hasher — check on malformed input', () => {
+describe('Hasher - check on malformed input', () => {
   const hasher = new Hasher(FAST)
 
   it('returns false for a non-hash string', () => {
@@ -91,7 +91,7 @@ describe('Hasher — check on malformed input', () => {
   })
 })
 
-describe('Hasher — needsRehash', () => {
+describe('Hasher - needsRehash', () => {
   const hasher = new Hasher(FAST)
 
   it('is false when parameters match the hasher defaults', () => {
@@ -126,7 +126,7 @@ describe('Hasher — needsRehash', () => {
   })
 })
 
-describe('Hasher — info', () => {
+describe('Hasher - info', () => {
   const hasher = new Hasher(FAST)
 
   it('extracts the algorithm and cost parameters', () => {
@@ -142,7 +142,7 @@ describe('Hasher — info', () => {
   })
 })
 
-describe('Hasher — isHashed', () => {
+describe('Hasher - isHashed', () => {
   const hasher = new Hasher(FAST)
 
   it('is true for a hash produced by make', () => {
@@ -181,7 +181,7 @@ describe('Hasher — isHashed', () => {
   })
 })
 
-describe('Hasher — verifyConfiguration', () => {
+describe('Hasher - verifyConfiguration', () => {
   const hasher = new Hasher(FAST)
 
   it('accepts the instance defaults', () => {

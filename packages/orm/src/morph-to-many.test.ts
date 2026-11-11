@@ -97,7 +97,7 @@ describe('morphToMany / morphedByMany', () => {
     const tag = Tag.hydrate({ id: 100 })
     await tag.load('posts')
 
-    // Only the Post-typed pivot row resolves — the Video row sharing tag 100 is excluded.
+    // Only the Post-typed pivot row resolves - the Video row sharing tag 100 is excluded.
     expect(ids(tag.getRelation('posts'))).toEqual([1])
   })
 })

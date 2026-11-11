@@ -1,5 +1,5 @@
 /**
- * A single scheduled task — the Plinth equivalent of a conventional task scheduler. An
+ * A single scheduled task - the Plinth equivalent of a conventional task scheduler. An
  * {@link Event} pairs a {@link CronExpression} (its cadence) with a callback to run and a
  * descriptive name. The fluent cadence helpers (`dailyAt`, `weeklyOn`, `everyFiveMinutes`, …) each
  * *replace* the underlying expression, mirroring the usual `$schedule->command(...)->dailyAt(...)`.
@@ -31,7 +31,7 @@ export type EventCondition = () => boolean | Promise<boolean>
 /**
  * An output sink for {@link Event.sendOutputTo} / {@link Event.appendOutputTo}: a dependency-free
  * seam that receives whatever string the event's callback returns. Plinth keeps this a callback
- * (rather than a file path) so output routing stays testable without touching the filesystem — the
+ * (rather than a file path) so output routing stays testable without touching the filesystem - the
  * analogue of the usual `sendOutputTo($path)`, with the sink standing in for the file. May be sync
  * or async; its result is awaited.
  */
@@ -76,7 +76,7 @@ function parseTime(time: string): { hour: number; minute: number } {
   return { hour, minute }
 }
 
-/** Minutes since UTC midnight for `date` — the comparable unit behind the time-of-day windows. */
+/** Minutes since UTC midnight for `date` - the comparable unit behind the time-of-day windows. */
 function minutesOfDay(date: Date): number {
   return date.getUTCHours() * 60 + date.getUTCMinutes()
 }
@@ -108,7 +108,7 @@ function inTimeWindow(minute: number, start: number, end: number): boolean {
 }
 
 /**
- * `Event` — one scheduled task. Construct it with a callback (and optionally a starting cron
+ * `Event` - one scheduled task. Construct it with a callback (and optionally a starting cron
  * expression, defaulting to every minute), then shape its cadence fluently. The cadence helpers
  * return `this`, so calls chain: `event.dailyAt('13:30')`.
  */
@@ -328,7 +328,7 @@ export class Event {
   /**
    * Replace a single field of the current cron expression in place, leaving the others untouched.
    * The shared primitive behind {@link Event.at}, {@link Event.days}, {@link Event.weekdays} and
-   * {@link Event.weekends} — the analogue of the usual `Event::spliceIntoPosition()`.
+   * {@link Event.weekends} - the analogue of the usual `Event::spliceIntoPosition()`.
    *
    * @param position Field index: 0 = minute, 1 = hour, 2 = day-of-month, 3 = month, 4 = day-of-week.
    * @param value    The new value for that field.
@@ -396,7 +396,7 @@ export class Event {
   /**
    * Restrict the event to a single runner: across machines sharing the {@link LockStore}, only the
    * one that wins the lock executes; the rest skip. The lock is *not* released after the run and
-   * carries a TTL keyed to the due minute, so exactly one server runs the task per due window — the
+   * carries a TTL keyed to the due minute, so exactly one server runs the task per due window - the
    * `->onOneServer()` equivalent.
    */
   onOneServer(): this {
@@ -536,7 +536,7 @@ export class Event {
    * Route the event's output to `sink`, a `(output: string) => void` seam that receives whatever
    * string the callback returns (a non-string result is ignored). Replaces any previously configured
    * sinks. Plinth keeps this a callback rather than a file path so output routing stays testable
-   * without the filesystem — the `->sendOutputTo()` equivalent. See {@link Event.appendOutputTo} to
+   * without the filesystem - the `->sendOutputTo()` equivalent. See {@link Event.appendOutputTo} to
    * add a sink without clearing the others.
    */
   sendOutputTo(sink: OutputSink): this {
@@ -565,7 +565,7 @@ export class Event {
 
   /**
    * Register `ping` to fire before the callback runs, but only when `condition` is true at
-   * registration time. The `->pingBeforeIf($value, $url)` equivalent — a false condition registers
+   * registration time. The `->pingBeforeIf($value, $url)` equivalent - a false condition registers
    * nothing. Returns `this`.
    */
   pingBeforeIf(condition: boolean, ping: EventPing): this {
@@ -574,7 +574,7 @@ export class Event {
 
   /**
    * Register `ping` to fire after the callback completes, but only when `condition` is true at
-   * registration time. The `->thenPingIf($value, $url)` equivalent — a false condition registers
+   * registration time. The `->thenPingIf($value, $url)` equivalent - a false condition registers
    * nothing. Returns `this`.
    */
   thenPingIf(condition: boolean, ping: EventPing): this {
@@ -582,7 +582,7 @@ export class Event {
   }
 
   /**
-   * Register `ping` to fire only when the callback completes without throwing — the
+   * Register `ping` to fire only when the callback completes without throwing - the
    * `->pingOnSuccess($url)` equivalent, built on {@link Event.onSuccess} exactly as most frameworks build
    * its success ping on the success hooks. Returns `this`.
    */
@@ -591,7 +591,7 @@ export class Event {
   }
 
   /**
-   * Register `ping` to fire only when the callback throws — the `->pingOnFailure($url)` equivalent,
+   * Register `ping` to fire only when the callback throws - the `->pingOnFailure($url)` equivalent,
    * built on {@link Event.onFailure}. Returns `this`.
    */
   pingOnFailure(ping: EventPing): this {
@@ -642,7 +642,7 @@ export class Event {
    *    lock, in `finally`.
    *
    * Returns the callback's result. Run-time gates ({@link Event.when} / {@link Event.skip}, and the
-   * {@link Event.between} / {@link Event.environments} gates built on them) are *not* checked here —
+   * {@link Event.between} / {@link Event.environments} gates built on them) are *not* checked here -
    * callers gate with {@link Event.filtersPass}, mirroring the usual scheduler. The `Event::run()` /
    * `CallbackEvent::run()` equivalent.
    *

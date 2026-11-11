@@ -5,7 +5,7 @@
  * {@link Batch.allowFailures} was chained), reports {@link Batch.progress}, accepts more work via
  * {@link Batch.add}, and fires `onSuccess`/`onFailure`/`onFinally` callbacks once settled. Batches
  * are persisted through a {@link BatchRepository} seam (the in-memory {@link ArrayBatchRepository}
- * by default) so they can be found by id across dispatcher instances — the `Bus::findBatch`
+ * by default) so they can be found by id across dispatcher instances - the `Bus::findBatch`
  * equivalent. Each grouped job is linked back via {@link Job.withBatch}, so `handle()` (and the
  * `skipIfBatchCancelled` middleware) can consult `job.batch()`.
  */
@@ -22,22 +22,22 @@ export type BatchCatchCallback = (batch: Batch, error: unknown) => void | Promis
 export type BatchFinallyCallback = (batch: Batch) => void | Promise<void>
 
 /**
- * Where batches are persisted so they outlive a single dispatcher — the
+ * Where batches are persisted so they outlive a single dispatcher - the
  *, kept to the surface Plinth needs. Inject one (shared)
  * instance into every `Dispatcher` that should see the same batches; {@link ArrayBatchRepository} is
  * the in-memory default.
  */
 export interface BatchRepository {
-  /** Persist a batch under its {@link Batch.id} — the `store` equivalent. */
+  /** Persist a batch under its {@link Batch.id} - the `store` equivalent. */
   store(batch: Batch): void
-  /** Retrieve a batch by id, or `undefined` when unknown — the `find` equivalent. */
+  /** Retrieve a batch by id, or `undefined` when unknown - the `find` equivalent. */
   find(id: string): Batch | undefined
-  /** Remove a batch from the repository — the `delete` equivalent. */
+  /** Remove a batch from the repository - the `delete` equivalent. */
   delete(id: string): void
 }
 
 /**
- * The in-memory {@link BatchRepository} — a `Map` keyed by {@link Batch.id}. Share one instance
+ * The in-memory {@link BatchRepository} - a `Map` keyed by {@link Batch.id}. Share one instance
  * across dispatchers (or tests) so `findBatch` resolves batches dispatched elsewhere.
  */
 export class ArrayBatchRepository implements BatchRepository {
@@ -58,13 +58,13 @@ export class ArrayBatchRepository implements BatchRepository {
     this.batches.delete(id)
   }
 
-  /** Every stored batch, in insertion order — handy for assertions and dashboards. */
+  /** Every stored batch, in insertion order - handy for assertions and dashboards. */
   all(): Batch[] {
     return [...this.batches.values()]
   }
 }
 
-/** Monotonic source for generated batch ids — deterministic (no UUIDs) like Plinth's other ids. */
+/** Monotonic source for generated batch ids - deterministic (no UUIDs) like Plinth's other ids. */
 let batchSequence = 0
 
 /**
@@ -74,7 +74,7 @@ let batchSequence = 0
  * {@link Batch.onSuccess}, {@link Batch.onFailure} and {@link Batch.onFinally} before dispatching.
  *
  *
- * Semantics follow convention: every job is attempted (the batch does not stop on the first failure —
+ * Semantics follow convention: every job is attempted (the batch does not stop on the first failure -
  * jobs opt out of a cancelled batch with the `skipIfBatchCancelled` middleware), a failure cancels
  * the batch unless {@link Batch.allowFailures} was chained, `onSuccess` runs only when no job failed,
  * `onFailure` runs once with the first failure's error, and `onFinally` always runs after the batch
@@ -82,14 +82,14 @@ let batchSequence = 0
  * and is linked back to the batch via {@link Job.withBatch} so `job.batch()` resolves.
  */
 export class Batch {
-  /** Stable identifier the batch is stored under in a {@link BatchRepository} — the `id` property. */
+  /** Stable identifier the batch is stored under in a {@link BatchRepository} - the `id` property. */
   readonly id: string
 
-  /** Jobs not yet run; counts down as the batch processes — the `pendingJobs` property. */
+  /** Jobs not yet run; counts down as the batch processes - the `pendingJobs` property. */
   pendingJobs: number
-  /** Jobs that completed successfully — the `processedJobs()` equivalent. */
+  /** Jobs that completed successfully - the `processedJobs()` equivalent. */
   processedJobs = 0
-  /** Jobs that threw while running — the `failedJobs` property. */
+  /** Jobs that threw while running - the `failedJobs` property. */
   failedJobs = 0
 
   private readonly jobs: Job[]
@@ -118,23 +118,23 @@ export class Batch {
     for (const job of this.jobs) job.withBatch(this)
   }
 
-  /** Total number of jobs in the batch (grows with {@link Batch.add}) — the `totalJobs` property. */
+  /** Total number of jobs in the batch (grows with {@link Batch.add}) - the `totalJobs` property. */
   get totalJobs(): number {
     return this.jobs.length
   }
 
-  /** Whether the batch finished with no failed jobs — the `finished()`-with-no-failures check. */
+  /** Whether the batch finished with no failed jobs - the `finished()`-with-no-failures check. */
   get successful(): boolean {
     return this.dispatched && this.failedJobs === 0
   }
 
-  /** Whether the batch may keep going after failures — set by {@link Batch.allowFailures}. */
+  /** Whether the batch may keep going after failures - set by {@link Batch.allowFailures}. */
   get allowsFailures(): boolean {
     return this.allowsFailuresFlag
   }
 
   /**
-   * Mark the batch as cancelled — the `Batch::cancel()` equivalent. Cancelling does not abort jobs
+   * Mark the batch as cancelled - the `Batch::cancel()` equivalent. Cancelling does not abort jobs
    * already running and does not by itself skip the rest: jobs opt in by carrying the
    * `skipIfBatchCancelled` middleware (or by checking `job.batch()?.cancelled()` themselves).
    */
@@ -143,7 +143,7 @@ export class Batch {
   }
 
   /**
-   * Whether the batch has been cancelled — the `Batch::cancelled()` equivalent. True after an
+   * Whether the batch has been cancelled - the `Batch::cancelled()` equivalent. True after an
    * explicit {@link Batch.cancel}, or once any job has failed when the batch does not
    * {@link Batch.allowFailures}.
    */
@@ -152,7 +152,7 @@ export class Batch {
   }
 
   /**
-   * Percentage of jobs that have finished (success or failure), `0`–`100` — the `progress()`
+   * Percentage of jobs that have finished (success or failure), `0`–`100` - the `progress()`
    * equivalent. An empty batch reports `0`, matching the usual guard against dividing by zero.
    */
   progress(): number {
@@ -160,13 +160,13 @@ export class Batch {
     return Math.round(((this.totalJobs - this.pendingJobs) / this.totalJobs) * 100)
   }
 
-  /** Whether {@link Batch.dispatch} has run every job to completion — the `finished()` equivalent. */
+  /** Whether {@link Batch.dispatch} has run every job to completion - the `finished()` equivalent. */
   finished(): boolean {
     return this.finishedFlag
   }
 
   /**
-   * Let the batch keep its `cancelled()` state clean when jobs fail — the
+   * Let the batch keep its `cancelled()` state clean when jobs fail - the
    * `Bus::batch()->allowFailures()` equivalent. Failures still count in {@link Batch.failedJobs}
    * (and still fire {@link Batch.onFailure}), but no longer cancel the batch. Chainable.
    */
@@ -176,7 +176,7 @@ export class Batch {
   }
 
   /**
-   * Append more jobs to the batch — the `Batch::add()` equivalent. Works before dispatch and even
+   * Append more jobs to the batch - the `Batch::add()` equivalent. Works before dispatch and even
    * mid-dispatch (a running job may `job.batch()?.add(...)` follow-up work, which the ongoing drain
    * picks up). Each added job is linked back via {@link Job.withBatch}; counters grow accordingly.
    * Chainable.
@@ -192,7 +192,7 @@ export class Batch {
   }
 
   /**
-   * Register the success callback (runs only if no job fails) — the `Bus::batch()->then()`
+   * Register the success callback (runs only if no job fails) - the `Bus::batch()->then()`
    * equivalent. Named `onSuccess` rather than `then` so the {@link Batch} is not a thenable, which
    * would otherwise hang any `await batch.dispatch()`. Chainable.
    */
@@ -202,7 +202,7 @@ export class Batch {
   }
 
   /**
-   * Register the failure callback (runs once, with the first error) — the
+   * Register the failure callback (runs once, with the first error) - the
    * `Bus::batch()->catch()` equivalent. Chainable.
    */
   onFailure(callback: BatchCatchCallback): this {
@@ -211,7 +211,7 @@ export class Batch {
   }
 
   /**
-   * Register the always-runs callback — the `Bus::batch()->finally()` equivalent. Chainable.
+   * Register the always-runs callback - the `Bus::batch()->finally()` equivalent. Chainable.
    */
   onFinally(callback: BatchFinallyCallback): this {
     this.finallyCallback = callback
@@ -219,7 +219,7 @@ export class Batch {
   }
 
   /**
-   * Run every job in the batch, updating the counters and firing the registered callbacks — the
+   * Run every job in the batch, updating the counters and firing the registered callbacks - the
    * `PendingBatch::dispatch()` equivalent. Resolves with this {@link Batch} so callers can read the
    * final counters. Jobs run in order, each through its own {@link Job.middleware} pipeline; a
    * failure does not stop later jobs, matching the usual behaviour. Pair jobs with `skipIfBatchCancelled` to

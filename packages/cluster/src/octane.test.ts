@@ -15,7 +15,7 @@ interface Ticket {
  * Build a tiny warm app + kernel: a router with a couple of routes, the application used as the
  * kernel's container so `scoped()`/`singleton()` bindings and controller resolution share it.
  * `request-id` is a **scoped** binding that mints a fresh {@link Ticket} each time it is rebuilt;
- * `app-id` is a plain **singleton** minted once — the control that must survive a per-request flush.
+ * `app-id` is a plain **singleton** minted once - the control that must survive a per-request flush.
  */
 function makeContext(): OctaneContext {
   const app = new Application({ runningInConsole: false })
@@ -43,7 +43,7 @@ function makeContext(): OctaneContext {
 
 const get = (url: string): Request => new Request({ method: 'GET', url })
 
-describe('OctaneWorker — warm boot', () => {
+describe('OctaneWorker - warm boot', () => {
   it('fires onBoot exactly once across a boot and many requests', async () => {
     const apps: Application[] = []
     const worker = new OctaneWorker(makeContext()).onBoot((app) => {
@@ -94,7 +94,7 @@ describe('OctaneWorker — warm boot', () => {
   })
 })
 
-describe('OctaneWorker — per-request hooks', () => {
+describe('OctaneWorker - per-request hooks', () => {
   it('fires onRequest and onRequestHandled once per request', async () => {
     const requested: string[] = []
     const handled: number[] = []
@@ -127,7 +127,7 @@ describe('OctaneWorker — per-request hooks', () => {
   })
 })
 
-describe('OctaneWorker — per-request state isolation', () => {
+describe('OctaneWorker - per-request state isolation', () => {
   it('does NOT leak scoped container state across requests', async () => {
     const worker = new OctaneWorker(makeContext())
 
@@ -166,7 +166,7 @@ describe('OctaneWorker — per-request state isolation', () => {
   })
 })
 
-describe('OctaneWorker — stats', () => {
+describe('OctaneWorker - stats', () => {
   it('increments requestsHandled per request, including failed ones', async () => {
     let calls = 0
     const worker = new OctaneWorker(makeContext()).onRequest(() => {
@@ -183,7 +183,7 @@ describe('OctaneWorker — stats', () => {
   })
 })
 
-describe('OctaneWorker — ticks', () => {
+describe('OctaneWorker - ticks', () => {
   it('fires every registered tick task on tick()', async () => {
     const fired: string[] = []
     const worker = new OctaneWorker(makeContext())
@@ -215,7 +215,7 @@ describe('OctaneWorker — ticks', () => {
   })
 })
 
-describe('OctaneWorker — termination', () => {
+describe('OctaneWorker - termination', () => {
   it('runs terminate hooks and the application terminating callbacks', async () => {
     const order: string[] = []
     const context = makeContext()

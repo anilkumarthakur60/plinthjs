@@ -1,9 +1,9 @@
 /**
- * Unique identifier generators — the `Str::uuid()` / `Str::orderedUuid()` / `Str::ulid()`
+ * Unique identifier generators - the `Str::uuid()` / `Str::orderedUuid()` / `Str::ulid()`
  * equivalents, built on `node:crypto` (no external dependencies).
  *
  * {@link uuid} is a random RFC 4122 v4 UUID. {@link uuid7} (aliased {@link orderedUuid}) is a
- * time-ordered RFC 9562 v7 UUID — lexically sortable by creation time and monotonic within the
+ * time-ordered RFC 9562 v7 UUID - lexically sortable by creation time and monotonic within the
  * process even for calls landing in the same millisecond. {@link ulid} is a Crockford-Base32 ULID
  * with the same monotonic guarantee. {@link isUuid} / {@link isUlid} validate the respective formats.
  */
@@ -60,7 +60,7 @@ function formatUuid(buf: Uint8Array): string {
 }
 
 /**
- * A time-ordered RFC 9562 version 7 UUID. Successive calls are strictly increasing — within a single
+ * A time-ordered RFC 9562 version 7 UUID. Successive calls are strictly increasing - within a single
  * millisecond the 56-bit tail counter is incremented rather than re-randomized, so the output stays
  * monotonic (and therefore lexically sortable) under bursts.
  */
@@ -72,7 +72,7 @@ export function uuid7(): string {
     writeTime48(v7Buffer, now)
     stampVersionVariant(v7Buffer)
   } else if (!incrementRange(v7Buffer, 9)) {
-    // exhausted the 56-bit same-millisecond counter — advance virtual time and re-seed the tail
+    // exhausted the 56-bit same-millisecond counter - advance virtual time and re-seed the tail
     lastV7Ms += 1
     writeTime48(v7Buffer, lastV7Ms)
     randomFillSync(v7Buffer.subarray(6))
@@ -81,7 +81,7 @@ export function uuid7(): string {
   return formatUuid(v7Buffer)
 }
 
-/** Alias of {@link uuid7} — a time-ordered, lexically sortable UUID. */
+/** Alias of {@link uuid7} - a time-ordered, lexically sortable UUID. */
 export function orderedUuid(): string {
   return uuid7()
 }

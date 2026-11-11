@@ -6,7 +6,7 @@ import { sqliteConnection } from '.'
 
 import type { Connection } from './connection'
 
-describe('SchemaGrammar (SQLite) — long-tail column types', () => {
+describe('SchemaGrammar (SQLite) - long-tail column types', () => {
   const grammar = new SchemaGrammar()
 
   it('maps the new types onto SQLite affinities', () => {
@@ -182,7 +182,7 @@ describe('SchemaGrammar (SQLite) — long-tail column types', () => {
   })
 })
 
-describe('Schema long tail — execution against node:sqlite', () => {
+describe('Schema long tail - execution against node:sqlite', () => {
   let db: Connection
   let schema: Schema
 

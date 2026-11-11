@@ -1,5 +1,5 @@
 /**
- * Tests for the schema "escape hatches" — the things people reach for when the fluent API doesn't
+ * Tests for the schema "escape hatches" - the things people reach for when the fluent API doesn't
  * cover their case: raw/expression defaults, `rawColumn()`, `rawIndex()`, `computed()`, table
  * comments, named column-level index modifiers, and `Blueprint.toSql()`.
  */
@@ -20,7 +20,7 @@ import { sqliteConnection } from '.'
 
 import type { Connection } from './connection'
 
-describe('DefaultValue — raw Expression defaults', () => {
+describe('DefaultValue - raw Expression defaults', () => {
   it('SQLite emits a raw default unquoted, alongside an ordinary quoted string default', () => {
     const grammar = new SqliteSchemaGrammar()
     const blueprint = new Blueprint('events')
@@ -89,7 +89,7 @@ describe('Blueprint.rawColumn()', () => {
 })
 
 describe('Blueprint.computed()', () => {
-  it('compiles to a bare AS (expr) on SQL Server — no PERSISTED, no modifiers', () => {
+  it('compiles to a bare AS (expr) on SQL Server - no PERSISTED, no modifiers', () => {
     const grammar = new SqlServerSchemaGrammar()
     const blueprint = new Blueprint('people')
     blueprint.computed('full_name', "first_name + ' ' + last_name")
@@ -98,7 +98,7 @@ describe('Blueprint.computed()', () => {
     expect(sql).not.toContain('PERSISTED')
   })
 
-  it('throws on MySQL, Postgres, and SQLite — computed() with no declared type is SQL Server only', () => {
+  it('throws on MySQL, Postgres, and SQLite - computed() with no declared type is SQL Server only', () => {
     const expression = 'a + b'
     for (const grammar of [
       new MySqlSchemaGrammar(),
@@ -113,7 +113,7 @@ describe('Blueprint.computed()', () => {
 })
 
 describe('Blueprint.rawIndex()', () => {
-  it('compiles a functional index — the expression is inlined, not quoted as an identifier', () => {
+  it('compiles a functional index - the expression is inlined, not quoted as an identifier', () => {
     const grammar = new SqliteSchemaGrammar()
     const blueprint = new Blueprint('users')
     blueprint.string('email')
@@ -122,7 +122,7 @@ describe('Blueprint.rawIndex()', () => {
     expect(statements).toEqual(['CREATE INDEX "users_lower_email_index" ON "users" (lower(email))'])
   })
 
-  it('still wraps the table/index name normally on MySQL — only the expression itself is raw', () => {
+  it('still wraps the table/index name normally on MySQL - only the expression itself is raw', () => {
     const grammar = new MySqlSchemaGrammar()
     const blueprint = new Blueprint('users')
     blueprint.string('email')
@@ -140,14 +140,14 @@ describe('Blueprint.comment() / SchemaGrammar.compileTableComment()', () => {
     )
   })
 
-  it('compiles COMMENT ON TABLE ... IS ... on Postgres — a separate statement, not an inline clause', () => {
+  it('compiles COMMENT ON TABLE ... IS ... on Postgres - a separate statement, not an inline clause', () => {
     const grammar = new PostgresSchemaGrammar()
     expect(grammar.compileTableComment('users', 'Registered users')).toBe(
       `COMMENT ON TABLE "users" IS 'Registered users'`,
     )
   })
 
-  it('throws on SQLite and SQL Server — neither dialect has table-comment DDL', () => {
+  it('throws on SQLite and SQL Server - neither dialect has table-comment DDL', () => {
     expect(() => new SqliteSchemaGrammar().compileTableComment('users', 'x')).toThrow(
       /table-comment/,
     )
@@ -176,7 +176,7 @@ describe('Blueprint.comment() / SchemaGrammar.compileTableComment()', () => {
 })
 
 describe('Blueprint.toSql()', () => {
-  it("mode 'create' returns exactly what Schema.create would run — CREATE, then indexes", () => {
+  it("mode 'create' returns exactly what Schema.create would run - CREATE, then indexes", () => {
     const grammar = new SqliteSchemaGrammar()
     const blueprint = new Blueprint('users')
     blueprint.id()
@@ -189,7 +189,7 @@ describe('Blueprint.toSql()', () => {
     ])
   })
 
-  it("mode 'table' returns exactly what Schema.table would run — added columns, then indexes/commands", () => {
+  it("mode 'table' returns exactly what Schema.table would run - added columns, then indexes/commands", () => {
     const grammar = new SqliteSchemaGrammar()
     const blueprint = new Blueprint('users')
     blueprint.string('nickname').nullable()
@@ -201,7 +201,7 @@ describe('Blueprint.toSql()', () => {
     ])
   })
 
-  it('never executes anything — no Connection is involved at all', () => {
+  it('never executes anything - no Connection is involved at all', () => {
     const grammar = new SqliteSchemaGrammar()
     const blueprint = new Blueprint('t')
     blueprint.id()
@@ -210,13 +210,13 @@ describe('Blueprint.toSql()', () => {
   })
 })
 
-describe('Named column-level index modifiers — unique()/fullText()/spatialIndex()', () => {
-  it('a bare, unnamed unique() stays the existing inline UNIQUE constraint — unchanged', () => {
+describe('Named column-level index modifiers - unique()/fullText()/spatialIndex()', () => {
+  it('a bare, unnamed unique() stays the existing inline UNIQUE constraint - unchanged', () => {
     const grammar = new SqliteSchemaGrammar()
     const blueprint = new Blueprint('users')
     blueprint.string('email').unique()
     expect(grammar.compileColumn(blueprint.columns[0]!)).toBe('"email" VARCHAR NOT NULL UNIQUE')
-    // Nothing named was requested, so there is nothing here for dropUnique() to ever find later —
+    // Nothing named was requested, so there is nothing here for dropUnique() to ever find later -
     // this is the exact gap a named unique() closes below.
     expect(blueprint.collectIndexes()).toEqual([])
   })
@@ -242,7 +242,7 @@ describe('Named column-level index modifiers — unique()/fullText()/spatialInde
       ])
 
       // the conventional default naming convention (`{table}_{column}_unique`) names it identically, so
-      // dropping by columns alone — without remembering the explicit name — also agrees.
+      // dropping by columns alone - without remembering the explicit name - also agrees.
       const dropByColumns = new Blueprint('users')
       dropByColumns.dropUnique(['email'])
       expect(grammar.compileCommands('users', dropByColumns)).toEqual([

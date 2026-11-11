@@ -78,7 +78,7 @@ describe('Factory.state', () => {
     expect(attributes['team']).toBe('blue-shifted')
   })
 
-  it('is immutable — the base factory keeps its original definition', () => {
+  it('is immutable - the base factory keeps its original definition', () => {
     const base = userFactory()
     const stated = base.state({ team: 'green' })
     expect(base.rawOne()['team']).toBe('red')
@@ -175,7 +175,7 @@ describe('Factory.afterMaking / afterCreating', () => {
     expect(order[0]).toBeLessThan(order[1] ?? 0)
   })
 
-  it('is immutable — hooks on a derived factory do not fire on the base', async () => {
+  it('is immutable - hooks on a derived factory do not fire on the base', async () => {
     let baseFired = 0
     const base = userFactory()
     const withHook = base.afterMaking(() => {

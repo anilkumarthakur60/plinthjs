@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import { Response } from './response'
 
-describe('Response — redirect helpers', () => {
+describe('Response - redirect helpers', () => {
   it('redirectTo sets a Location header and 302 by default', () => {
     const res = Response.redirectTo('/dashboard')
     expect(res.status).toBe(302)
@@ -31,7 +31,7 @@ describe('Response — redirect helpers', () => {
   })
 })
 
-describe('Response — flash intent (with/withInput/withErrors)', () => {
+describe('Response - flash intent (with/withInput/withErrors)', () => {
   it('queues a single key/value pair', () => {
     const res = Response.redirectTo('/profile').with('status', 'Saved!')
     expect(res.flashes()).toEqual({ status: 'Saved!' })
@@ -65,7 +65,7 @@ describe('Response — flash intent (with/withInput/withErrors)', () => {
   })
 })
 
-describe('Response — macros', () => {
+describe('Response - macros', () => {
   it('registers and invokes a macro by name', () => {
     Response.macro('caps', (text: string) => Response.text(text.toUpperCase()))
     expect(Response.hasMacro('caps')).toBe(true)
@@ -92,7 +92,7 @@ describe('Response — macros', () => {
   })
 })
 
-describe('Response — file & download', () => {
+describe('Response - file & download', () => {
   let dir: string
   let textFile: string
   let pngFile: string

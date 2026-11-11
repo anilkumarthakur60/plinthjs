@@ -13,14 +13,14 @@
  *   `@plinthjs/vite` switches to dev mode and points tags at the dev server; the file is removed on
  *   exit. Optional `refresh` triggers a full page reload when server-rendered views/routes change.
  *
- * Zero runtime dependencies — `vite` is a peer dependency and everything else is `node:` built-ins.
+ * Zero runtime dependencies - `vite` is a peer dependency and everything else is `node:` built-ins.
  */
 import { copyFileSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 
 import type { ConfigEnv, Plugin, ResolvedConfig, UserConfig, ViteDevServer } from 'vite'
 
-/** Configuration for the Plinth Vite plugin — the conventional first-party Vite plugin options equivalent. */
+/** Configuration for the Plinth Vite plugin - the conventional first-party Vite plugin options equivalent. */
 export interface PlinthViteOptions {
   /** The entrypoint(s) Vite bundles, e.g. `'resources/js/app.tsx'` or a list. */
   input: string | string[]

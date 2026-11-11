@@ -1,5 +1,5 @@
 /**
- * User providers — the conventional API and array/database providers.
+ * User providers - the conventional API and array/database providers.
  * {@link GenericUser} is a record-backed {@link Authenticatable}; {@link ArrayUserProvider} resolves
  * users from an in-memory list, validating passwords through an injected {@link Hasher}. A
  * database/Eloquent provider implements the same {@link UserProvider} seam against `@plinthjs/orm`.
@@ -60,7 +60,7 @@ export class GenericUser implements Authenticatable, Rememberable, PasswordUpdat
   }
 }
 
-/** An in-memory {@link UserProvider} over a fixed list of users — ideal for tests and small apps. */
+/** An in-memory {@link UserProvider} over a fixed list of users - ideal for tests and small apps. */
 export class ArrayUserProvider implements UserProvider {
   constructor(
     private readonly users: GenericUser[],
@@ -106,7 +106,7 @@ export class ArrayUserProvider implements UserProvider {
 
   /**
    * Re-hash and persist the user's password when its cost parameters no longer match the hasher's
-   * (or always, when `force` is set) — the `rehashPasswordIfRequired`. Persists through the
+   * (or always, when `force` is set) - the `rehashPasswordIfRequired`. Persists through the
    * {@link PasswordUpdatable} seam, mirroring how remember tokens are persisted.
    */
   rehashPasswordIfRequired(

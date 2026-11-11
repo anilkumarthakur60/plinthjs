@@ -1,5 +1,5 @@
 /**
- * `Model` — the Eloquent-equivalent active record.
+ * `Model` - the Eloquent-equivalent active record.
  *
  * Two layers coexist on the one class:
  *
@@ -10,7 +10,7 @@
  *    - eager:       `User.query().with('posts').get()`
  *    - lazy-eager:  `await user.load('posts')`
  *    - relation:    `await user.related('posts').where('published', true).get()`
- *    - access:      `user.posts` — populated only after loading; **throws if not loaded**.
+ *    - access:      `user.posts` - populated only after loading; **throws if not loaded**.
  *
  * 2. **Active record (Tier 2).** Mass assignment, attribute casting, timestamps, soft deletes,
  *    dirty-tracked CRUD, scopes, and serialization, persisting through a `@plinthjs/database`
@@ -344,7 +344,7 @@ export abstract class Model {
     return new QueryBuilder<M>(this as unknown as ModelStatic<M>, this.dataSource)
   }
 
-  /** The active-record builder over the {@link Connection} — hydrates models. */
+  /** The active-record builder over the {@link Connection} - hydrates models. */
   static newQuery<M extends Model>(this: ModelStatic<M>): EloquentBuilder<M> {
     return new EloquentBuilder<M>(this, requireConnection(this).table(this.table))
   }
@@ -520,8 +520,8 @@ export abstract class Model {
 
   /**
    * A query for the records eligible for pruning. The base
-   * implementation matches nothing; override it on a model — e.g. return
-   * `this.newQuery().where('expires_at', '<', cutoff)` — to make `pruneAll` remove stale rows.
+   * implementation matches nothing; override it on a model - e.g. return
+   * `this.newQuery().where('expires_at', '<', cutoff)` - to make `pruneAll` remove stale rows.
    * The return type is `EloquentBuilder<Model>` (not `<M>`) so subclasses can
    * `static override prunable(): EloquentBuilder<Model>` cleanly.
    */
@@ -747,7 +747,7 @@ export abstract class Model {
   }
 
   /**
-   * A new, unsaved copy of this model — every attribute except the primary key, the timestamps, and
+   * A new, unsaved copy of this model - every attribute except the primary key, the timestamps, and
    * anything in `except`. The clone does not exist yet, so a `save()`
    * inserts a fresh row.
    */
@@ -917,7 +917,7 @@ export abstract class Model {
 
   // --- Relation access -----------------------------------------------------
 
-  /** A constrained query for this model's relation — `user.related('posts').where(...).get()`. */
+  /** A constrained query for this model's relation - `user.related('posts').where(...).get()`. */
   related(name: string): QueryBuilder<Model> {
     return resolveRelation(this, name).toQuery()
   }

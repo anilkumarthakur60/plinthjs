@@ -1,28 +1,28 @@
 /**
- * Authentication events — the conventional API classes. Guards and brokers dispatch
+ * Authentication events - the conventional API classes. Guards and brokers dispatch
  * these through the optional {@link AuthEvents} seam at the same moments conventional implementations fire them:
  * {@link Attempting} before a credential attempt, {@link Validated} once credentials check out,
  * {@link Login} + {@link Authenticated} when a user is logged in / set on the guard, {@link Failed}
  * on a bad attempt, {@link Logout} / {@link CurrentDeviceLogout} / {@link OtherDeviceLogout} on the
  * logout variants, and {@link Registered} / {@link Verified} / {@link PasswordReset} /
- * {@link Lockout} around the account lifecycle. Plain classes with readonly data — dispatchable
+ * {@link Lockout} around the account lifecycle. Plain classes with readonly data - dispatchable
  * through any dispatcher that takes an object.
  */
 import type { Authenticatable, Credentials } from './contracts'
 
-/** Fired before every credential attempt — the `Attempting` event. */
+/** Fired before every credential attempt - the `Attempting` event. */
 export class Attempting {
   constructor(
     /** The guard name the attempt runs on. */
     readonly guard: string,
-    /** The credentials being attempted (includes the plaintext password — handle with care). */
+    /** The credentials being attempted (includes the plaintext password - handle with care). */
     readonly credentials: Credentials,
     /** Whether the attempt asked for "remember me" persistence. */
     readonly remember = false,
   ) {}
 }
 
-/** Fired when credentials validate against a user — the `Validated` event. */
+/** Fired when credentials validate against a user - the `Validated` event. */
 export class Validated {
   constructor(
     /** The guard name the validation ran on. */
@@ -32,7 +32,7 @@ export class Validated {
   ) {}
 }
 
-/** Fired when a user is logged in for the session — the `Login` event. */
+/** Fired when a user is logged in for the session - the `Login` event. */
 export class Login {
   constructor(
     /** The guard name the login happened on. */
@@ -44,7 +44,7 @@ export class Login {
   ) {}
 }
 
-/** Fired whenever a user is set on a guard — the `Authenticated` event. */
+/** Fired whenever a user is set on a guard - the `Authenticated` event. */
 export class Authenticated {
   constructor(
     /** The guard name the user was set on. */
@@ -54,7 +54,7 @@ export class Authenticated {
   ) {}
 }
 
-/** Fired when a credential attempt fails — the `Failed` event. */
+/** Fired when a credential attempt fails - the `Failed` event. */
 export class Failed {
   constructor(
     /** The guard name the attempt ran on. */
@@ -66,7 +66,7 @@ export class Failed {
   ) {}
 }
 
-/** Fired when the user logs out (remember token cycled) — the `Logout` event. */
+/** Fired when the user logs out (remember token cycled) - the `Logout` event. */
 export class Logout {
   constructor(
     /** The guard name the logout happened on. */
@@ -76,7 +76,7 @@ export class Logout {
   ) {}
 }
 
-/** Fired on a current-device-only logout — the `CurrentDeviceLogout` event. */
+/** Fired on a current-device-only logout - the `CurrentDeviceLogout` event. */
 export class CurrentDeviceLogout {
   constructor(
     /** The guard name the logout happened on. */
@@ -86,7 +86,7 @@ export class CurrentDeviceLogout {
   ) {}
 }
 
-/** Fired when the user's other devices are logged out — the `OtherDeviceLogout` event. */
+/** Fired when the user's other devices are logged out - the `OtherDeviceLogout` event. */
 export class OtherDeviceLogout {
   constructor(
     /** The guard name the logout happened on. */
@@ -96,7 +96,7 @@ export class OtherDeviceLogout {
   ) {}
 }
 
-/** Fired when a new account is registered (dispatched by application code) — the `Registered` event. */
+/** Fired when a new account is registered (dispatched by application code) - the `Registered` event. */
 export class Registered {
   constructor(
     /** The freshly registered user. */
@@ -104,7 +104,7 @@ export class Registered {
   ) {}
 }
 
-/** Fired when a user's email address is verified — the `Verified` event. */
+/** Fired when a user's email address is verified - the `Verified` event. */
 export class Verified {
   constructor(
     /** The user whose email was just verified. */
@@ -112,7 +112,7 @@ export class Verified {
   ) {}
 }
 
-/** Fired when a password is reset through the broker — the `PasswordReset` event. */
+/** Fired when a password is reset through the broker - the `PasswordReset` event. */
 export class PasswordReset {
   constructor(
     /** The user whose password was reset. */
@@ -121,7 +121,7 @@ export class PasswordReset {
 }
 
 /**
- * Fired when login attempts are rate-limited — the `Lockout` event. Conventional implementations carry the
+ * Fired when login attempts are rate-limited - the `Lockout` event. Conventional implementations carry the
  * HTTP request; Plinth carries the credentials that triggered the lockout (dispatched by whatever
  * rate-limiting layer the application wires up).
  */

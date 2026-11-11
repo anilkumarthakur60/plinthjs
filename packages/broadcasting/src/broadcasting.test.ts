@@ -143,7 +143,7 @@ describe('NullBroadcaster', () => {
   it('discards broadcasts and returns nothing', () => {
     const nul = new NullBroadcaster()
     expect(nul.broadcast([new Channel('a')], 'e', {})).toBeUndefined()
-    // No throw, nothing observable — a second call is equally inert.
+    // No throw, nothing observable - a second call is equally inert.
     expect(() => nul.broadcast([new Channel('b')], 'e2', { x: 1 })).not.toThrow()
   })
 })

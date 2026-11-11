@@ -69,7 +69,7 @@ class CreateComments extends Migration {
 }
 
 // A deliberate foreign-key cycle: `a` references `b` and `b` references `a`. Neither can be
-// created after the other in a "parents first" order — proving `fresh()` really does need the
+// created after the other in a "parents first" order - proving `fresh()` really does need the
 // foreign-key-checks-disabled wrapping `dropAllTables` gives it, not just a lucky drop order.
 class CreateA extends Migration {
   async up(schema: Schema): Promise<void> {
@@ -100,7 +100,7 @@ const users: MigrationEntry = { name: 'create_users', migration: new CreateUsers
 const posts: MigrationEntry = { name: 'create_posts', migration: new CreatePosts() }
 const comments: MigrationEntry = { name: 'create_comments', migration: new CreateComments() }
 
-describe('Migrator — rollback batch/step targeting', () => {
+describe('Migrator - rollback batch/step targeting', () => {
   let db: Connection
   let schema: Schema
   let migrator: Migrator
@@ -148,7 +148,7 @@ describe('Migrator — rollback batch/step targeting', () => {
   })
 })
 
-describe('Migrator — status', () => {
+describe('Migrator - status', () => {
   let db: Connection
   let migrator: Migrator
 
@@ -169,7 +169,7 @@ describe('Migrator — status', () => {
   })
 })
 
-describe('Migrator — refresh', () => {
+describe('Migrator - refresh', () => {
   let db: Connection
   let schema: Schema
   let migrator: Migrator
@@ -201,7 +201,7 @@ describe('Migrator — refresh', () => {
   })
 })
 
-describe('Migrator — fresh', () => {
+describe('Migrator - fresh', () => {
   let db: Connection
   let schema: Schema
   let migrator: Migrator
@@ -229,7 +229,7 @@ describe('Migrator — fresh', () => {
 
   it('handles a genuine foreign-key cycle between two tables', async () => {
     // Enforcement off by default on a fresh connection (matching every other test in this
-    // package) — turn it on so the cycle can actually fail without the disable/enable wrapping.
+    // package) - turn it on so the cycle can actually fail without the disable/enable wrapping.
     await db.statement('PRAGMA foreign_keys = ON')
     const a: MigrationEntry = { name: 'create_a', migration: new CreateA() }
     const b: MigrationEntry = { name: 'create_b', migration: new CreateB() }
@@ -253,7 +253,7 @@ describe('Migrator — fresh', () => {
   })
 })
 
-describe('Migrator — pretend (run/rollback)', () => {
+describe('Migrator - pretend (run/rollback)', () => {
   let db: Connection
   let schema: Schema
   let migrator: Migrator
@@ -333,7 +333,7 @@ describe('loadMigrations', () => {
   })
 })
 
-describe('make:migration — table guessing', () => {
+describe('make:migration - table guessing', () => {
   it('create_<table>_table implies a create stub for <table>', () => {
     expect(guessTable('create_users_table')).toEqual({ table: 'users', create: true })
   })
@@ -358,7 +358,7 @@ function makeCommand(
   return { command, files }
 }
 
-describe('make:migration — file generation', () => {
+describe('make:migration - file generation', () => {
   it('create_<table>_table writes a timestamped file from the create stub', () => {
     const { command, files } = makeCommand(['create_widgets_table'], new Date(2024, 0, 5, 9, 3, 7))
     expect(command.handle()).toBe(0)

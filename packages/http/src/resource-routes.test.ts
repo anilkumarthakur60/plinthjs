@@ -126,7 +126,7 @@ describe('Router.apiResource', () => {
   })
 })
 
-describe('ResourceRegistration — only/except', () => {
+describe('ResourceRegistration - only/except', () => {
   it('only(...) registers just the named subset (chained)', () => {
     const router = new Router()
     router.resource('photos', PhotoController).only(['index', 'show'])
@@ -153,7 +153,7 @@ describe('ResourceRegistration — only/except', () => {
   })
 })
 
-describe('ResourceRegistration — names/parameters', () => {
+describe('ResourceRegistration - names/parameters', () => {
   it('names(...) overrides the generated route names (chained)', () => {
     const router = new Router()
     router
@@ -178,7 +178,7 @@ describe('ResourceRegistration — names/parameters', () => {
   })
 })
 
-describe('Router.resource — dispatch through the kernel', () => {
+describe('Router.resource - dispatch through the kernel', () => {
   it('dispatches a matched resource route to the right controller method', async () => {
     const router = new Router()
     router.resource('photos', PhotoController)

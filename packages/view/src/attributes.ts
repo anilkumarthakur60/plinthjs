@@ -1,5 +1,5 @@
 /**
- * `AttributeBag` — the component `$attributes` object. A component receives every attribute the caller passed
+ * `AttributeBag` - the component `$attributes` object. A component receives every attribute the caller passed
  * but did not declare as a prop in this bag, then spreads/merges it onto its root element:
  * `<div {{ attributes.merge({ class: 'p-4' }) }}>`. It renders to a string of HTML-escaped
  * `key="value"` pairs; `merge` supplies defaults (appending `class`/`style`), and `class` folds a

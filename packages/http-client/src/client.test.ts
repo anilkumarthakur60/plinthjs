@@ -7,7 +7,7 @@ import { HttpRequestError } from './response'
 /** A no-op sleep so retry delays are instant and deterministic in tests. */
 const instantSleep = async (): Promise<void> => {}
 
-describe('HttpClient — GET', () => {
+describe('HttpClient - GET', () => {
   it('issues a GET and decodes the JSON body', async () => {
     const fake = new FakeHttp().respond({ status: 200, body: { id: 1 } })
     const res = await Http({ fetch: fake.fetch }).get('https://example.com/users/1')
@@ -55,7 +55,7 @@ describe('HttpClient — GET', () => {
   })
 })
 
-describe('HttpClient — POST/PUT/PATCH/DELETE bodies', () => {
+describe('HttpClient - POST/PUT/PATCH/DELETE bodies', () => {
   it('encodes a JSON body and sets Content-Type by default', async () => {
     const fake = new FakeHttp()
     await Http({ fetch: fake.fetch }).post('https://example.com/users', { name: 'Ada' })
@@ -109,7 +109,7 @@ describe('HttpClient — POST/PUT/PATCH/DELETE bodies', () => {
   })
 })
 
-describe('HttpClient — headers and auth', () => {
+describe('HttpClient - headers and auth', () => {
   it('sends default and per-call merged headers', async () => {
     const fake = new FakeHttp()
     await Http({ fetch: fake.fetch, headers: { 'X-Default': 'd' } })
@@ -140,7 +140,7 @@ describe('HttpClient — headers and auth', () => {
   })
 })
 
-describe('HttpClient — baseUrl joining', () => {
+describe('HttpClient - baseUrl joining', () => {
   it('joins the base url with a relative path', async () => {
     const fake = new FakeHttp()
     await Http({ fetch: fake.fetch, baseUrl: 'https://api.example.com' }).get('/users')
@@ -170,7 +170,7 @@ describe('HttpClient — baseUrl joining', () => {
   })
 })
 
-describe('HttpClient — response helpers via the client', () => {
+describe('HttpClient - response helpers via the client', () => {
   it('surfaces a 4xx response that can be thrown', async () => {
     const fake = new FakeHttp().respond({ status: 404, body: 'missing' })
     const res = await Http({ fetch: fake.fetch }).get('https://example.com')
@@ -186,7 +186,7 @@ describe('HttpClient — response helpers via the client', () => {
   })
 })
 
-describe('HttpClient — retries', () => {
+describe('HttpClient - retries', () => {
   it('retries on 5xx then succeeds, counting attempts, instantly via injected sleep', async () => {
     const fake = new FakeHttp().sequence([
       { status: 503 },
@@ -256,7 +256,7 @@ describe('HttpClient — retries', () => {
   })
 })
 
-describe('HttpClient — timeout', () => {
+describe('HttpClient - timeout', () => {
   it('aborts the request when it exceeds the timeout', async () => {
     // A fetch that never resolves until aborted via the signal.
     const fetchImpl = ((_url: string, init?: RequestInit) =>
@@ -295,7 +295,7 @@ describe('HttpClient — timeout', () => {
   })
 })
 
-describe('HttpClient — withBasicAuth', () => {
+describe('HttpClient - withBasicAuth', () => {
   it('sets a base64-encoded Basic Authorization header', async () => {
     const fake = new FakeHttp()
     await Http({ fetch: fake.fetch }).withBasicAuth('aladdin', 'opensesame').get('https://x.test')
@@ -316,7 +316,7 @@ describe('HttpClient — withBasicAuth', () => {
   })
 })
 
-describe('HttpClient — acceptJson', () => {
+describe('HttpClient - acceptJson', () => {
   it('sets the Accept header to application/json', async () => {
     const fake = new FakeHttp()
     await Http({ fetch: fake.fetch }).acceptJson().get('https://x.test')
@@ -324,7 +324,7 @@ describe('HttpClient — acceptJson', () => {
   })
 })
 
-describe('HttpClient — withQuery default parameters', () => {
+describe('HttpClient - withQuery default parameters', () => {
   it('merges default query parameters into every request', async () => {
     const fake = new FakeHttp()
     const client = Http({ fetch: fake.fetch }).withQuery({ api_key: 'k' })
@@ -357,7 +357,7 @@ describe('HttpClient — withQuery default parameters', () => {
   })
 })
 
-describe('HttpClient — beforeSending middleware', () => {
+describe('HttpClient - beforeSending middleware', () => {
   it('runs the hook with the outgoing request before dispatch', async () => {
     const fake = new FakeHttp()
     let seenMethod: string | undefined
@@ -435,7 +435,7 @@ describe('HttpClient — beforeSending middleware', () => {
   })
 })
 
-describe('HttpClient — retry backoff', () => {
+describe('HttpClient - retry backoff', () => {
   it('computes the delay from a backoff function of the attempt number', async () => {
     const sleep = vi.fn(async () => {})
     const fake = new FakeHttp().sequence([{ status: 500 }, { status: 500 }, { status: 200 }])

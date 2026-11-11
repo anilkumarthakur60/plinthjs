@@ -6,7 +6,7 @@ import { sqliteConnection } from '.'
 
 import type { Connection } from './connection'
 
-describe('SchemaGrammar — DDL compilation', () => {
+describe('SchemaGrammar - DDL compilation', () => {
   const grammar = new SchemaGrammar()
 
   it('compiles a create table with a primary key and columns', () => {
@@ -53,7 +53,7 @@ describe('SchemaGrammar — DDL compilation', () => {
   })
 })
 
-describe('Schema — execution against node:sqlite', () => {
+describe('Schema - execution against node:sqlite', () => {
   let db: Connection
   let schema: Schema
 

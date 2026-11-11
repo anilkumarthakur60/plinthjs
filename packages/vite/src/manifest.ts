@@ -1,7 +1,7 @@
 /**
  * Types and parsing for the Vite build manifest (`manifest.json`). Vite writes this file when it
  * builds for production; it maps each source entry to its hashed output chunk, that chunk's CSS, and
- * the chunks it statically imports — everything {@link import('./vite').Vite} needs to emit the right
+ * the chunks it statically imports - everything {@link import('./vite').Vite} needs to emit the right
  * `<script>`, `<link rel="stylesheet">`, and `<link rel="modulepreload">` tags.
  */
 

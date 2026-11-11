@@ -1,5 +1,5 @@
 /**
- * WebSocket frame codec (RFC 6455 §5) — the wire format every message rides on after the
+ * WebSocket frame codec (RFC 6455 §5) - the wire format every message rides on after the
  * {@link "./handshake" | handshake}. This is the byte-level layer beneath Reverb's Pusher-style JSON
  * protocol. Dependency-free: Node `Buffer` only.
  *
@@ -54,7 +54,7 @@ export interface EncodeOptions {
   /** Whether to set the FIN bit. Defaults to `true` (a complete, unfragmented message). */
   fin?: boolean
   /**
-   * Whether to mask the payload. Defaults to `false` — server→client frames are unmasked per the
+   * Whether to mask the payload. Defaults to `false` - server→client frames are unmasked per the
    * spec. Provided mainly so tests (and a hypothetical client mode) can produce masked frames.
    */
   mask?: boolean
@@ -69,7 +69,7 @@ const LEN_64BIT_FLAG = 0x7f
 /** Largest payload expressible with the 16-bit extended length (next is the 64-bit form). */
 const LEN_16BIT_MAX = 0xff_ff
 
-/** Generate a fresh 4-byte masking key. Uses `Math.random` — masking is anti-cache-poisoning, not security. */
+/** Generate a fresh 4-byte masking key. Uses `Math.random` - masking is anti-cache-poisoning, not security. */
 function makeMaskingKey(): Buffer {
   const key = Buffer.allocUnsafe(4)
   for (let i = 0; i < 4; i++) key[i] = Math.floor(Math.random() * 256)
@@ -97,7 +97,7 @@ export function encodeFrame(
   const mask = opts?.mask ?? false
   const length = body.length
 
-  // Byte 0: FIN flag + opcode. (RSV1-3 stay zero — no extensions.)
+  // Byte 0: FIN flag + opcode. (RSV1-3 stay zero - no extensions.)
   const firstByte = (fin ? 0x80 : 0x00) | opcode
 
   // Determine how the length is encoded and size the header accordingly.
@@ -210,7 +210,7 @@ export function decodeFrames(buffer: Buffer): DecodeResult {
     if (masked) offset += 4
 
     if (offset + length > buffer.length) {
-      // Header is complete but the payload hasn't fully arrived — leave the whole frame in `rest`.
+      // Header is complete but the payload hasn't fully arrived - leave the whole frame in `rest`.
       offset = start
       break
     }

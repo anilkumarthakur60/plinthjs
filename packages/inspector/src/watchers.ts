@@ -1,16 +1,16 @@
 /**
- * Watchers and entry builders — the Telescope `Watchers\*Watcher` equivalents, headless.
+ * Watchers and entry builders - the Telescope `Watchers\*Watcher` equivalents, headless.
  *
  * Typically, a watcher subscribes to a framework event (a request handled, a query run, an
  * exception reported) and translates it into a Telescope entry. Plinth is a library, so wiring a
- * watcher to a live framework signal is the **application's** job — here we provide the two halves a
+ * watcher to a live framework signal is the **application's** job - here we provide the two halves a
  * watcher is built from:
  *
- * 1. **Entry builders** — pure functions ({@link requestEntry}, {@link queryEntry}, …) that turn a
+ * 1. **Entry builders** - pure functions ({@link requestEntry}, {@link queryEntry}, …) that turn a
  *    domain input into an {@link EntryDraft}: the `type`, `content`, and `tags` of the entry to
- *    record. They hold no state, perform no I/O, and never touch the clock — given the same input
+ *    record. They hold no state, perform no I/O, and never touch the clock - given the same input
  *    they produce the same draft, so they are trivially testable.
- * 2. **A {@link Watcher} contract + {@link registerWatcher} hook** — a tiny seam an application uses
+ * 2. **A {@link Watcher} contract + {@link registerWatcher} hook** - a tiny seam an application uses
  *    to register its own watchers (each of which observes some signal and calls the recorder).
  *
  * To record, hand a draft to {@link Telescope.record} (or use the recorder's typed `record*`
@@ -20,7 +20,7 @@
 import type { EntryType } from './entry'
 
 /**
- * The `content` + `tags` half of an {@link Entry} — everything an entry builder can determine from
+ * The `content` + `tags` half of an {@link Entry} - everything an entry builder can determine from
  * its domain input, before the recorder stamps the `id`, `batchId`, and `createdAt`.
  */
 export interface EntryDraft {
@@ -39,7 +39,7 @@ export interface EntryDraft {
  * a router, …). Plinth ships no concrete watchers because the signals to subscribe to live in the
  * host application, not this package.
  *
- * @typeParam TContext The wiring context passed to {@link register} — for example an event
+ * @typeParam TContext The wiring context passed to {@link register} - for example an event
  * dispatcher the watcher subscribes to. Defaults to `unknown` so any context type satisfies it.
  */
 export interface Watcher<TContext = unknown> {
@@ -63,7 +63,7 @@ export function registerWatcher<TContext>(
 
 // --- entry builders -------------------------------------------------------------------------------
 
-/** A minimal view of an incoming HTTP request — the input to {@link requestEntry}. */
+/** A minimal view of an incoming HTTP request - the input to {@link requestEntry}. */
 export interface RequestInput {
   /** The HTTP method (`GET`, `POST`, …). */
   readonly method: string
@@ -80,7 +80,7 @@ export interface RequestInput {
 }
 
 /**
- * Build a `request` entry draft from a handled HTTP request — the Telescope
+ * Build a `request` entry draft from a handled HTTP request - the Telescope
  * `RequestWatcher` equivalent. Tags the entry with its method and status (when known) so requests
  * can be filtered by either.
  */
@@ -102,7 +102,7 @@ export function requestEntry(request: RequestInput): EntryDraft {
 }
 
 /**
- * Build a `query` entry draft from an executed database query — the Telescope `QueryWatcher`
+ * Build a `query` entry draft from an executed database query - the Telescope `QueryWatcher`
  * equivalent. The elapsed `timeMs` is recorded for slow-query analysis; when it exceeds `slowMs`
  * (default 100ms) the entry is tagged `slow` so slow queries can be filtered out.
  *
@@ -124,7 +124,7 @@ export function queryEntry(
 }
 
 /**
- * Build an `exception` entry draft from a thrown error — the Telescope `ExceptionWatcher`
+ * Build an `exception` entry draft from a thrown error - the Telescope `ExceptionWatcher`
  * equivalent. Captures the error class, message, and stack, and tags the entry with the class name
  * so failures of one kind can be grouped.
  */
@@ -142,7 +142,7 @@ export function exceptionEntry(error: Error): EntryDraft {
 }
 
 /**
- * Build an `event` entry draft from a dispatched event — the Telescope `EventWatcher`
+ * Build an `event` entry draft from a dispatched event - the Telescope `EventWatcher`
  * equivalent. Records the event name and its payload, tagging the entry with the name so all
  * dispatches of one event can be filtered.
  */
@@ -155,7 +155,7 @@ export function eventEntry(name: string, payload?: unknown): EntryDraft {
 }
 
 /**
- * Build a `cache` entry draft from a cache operation — the Telescope `CacheWatcher`
+ * Build a `cache` entry draft from a cache operation - the Telescope `CacheWatcher`
  * equivalent. `action` is the operation (`hit`, `miss`, `set`, `forget`, …); the entry is tagged
  * with both the action and the affected key.
  */
@@ -167,7 +167,7 @@ export function cacheEntry(action: string, key: string, value?: unknown): EntryD
   }
 }
 
-/** A minimal view of a queued/processed job — the input to {@link jobEntry}. */
+/** A minimal view of a queued/processed job - the input to {@link jobEntry}. */
 export interface JobInput {
   /** The job class/name. */
   readonly name: string
@@ -199,7 +199,7 @@ export function jobEntry(job: JobInput): EntryDraft {
   }
 }
 
-/** A minimal view of a sent mail message — the input to {@link mailEntry}. */
+/** A minimal view of a sent mail message - the input to {@link mailEntry}. */
 export interface MailInput {
   /** The recipient address(es). */
   readonly to: string | string[]
@@ -227,7 +227,7 @@ export function mailEntry(mail: MailInput): EntryDraft {
 }
 
 /**
- * Build a `log` entry draft from a written log record — the Telescope `LogWatcher`
+ * Build a `log` entry draft from a written log record - the Telescope `LogWatcher`
  * equivalent. `level` is the PSR-3 severity (`debug`…`emergency`); the entry is tagged with the
  * level so records of one severity can be filtered.
  */

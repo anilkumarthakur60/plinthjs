@@ -73,7 +73,7 @@ export class LengthAwarePaginator<T> {
     return this.page
   }
 
-  /** The last page number — `ceil(total / perPage)`, never below 1. */
+  /** The last page number - `ceil(total / perPage)`, never below 1. */
   lastPage(): number {
     return Math.max(1, Math.ceil(this.totalCount / this.perPageCount))
   }
@@ -116,7 +116,7 @@ export class LengthAwarePaginator<T> {
 }
 
 /**
- * `Paginator` — the lightweight. It never counts the
+ * `Paginator` - the lightweight. It never counts the
  * full result set; it only knows the current page's items and whether more pages follow (typically
  * derived by fetching one extra row).
  */
@@ -170,7 +170,7 @@ export class Paginator<T> {
 }
 
 /**
- * `Cursor` — an opaque, position-based pagination pointer. It carries the ordering-column values of a boundary
+ * `Cursor` - an opaque, position-based pagination pointer. It carries the ordering-column values of a boundary
  * row plus a direction flag, and serialises to/from a URL-safe base64 string so it can travel in a
  * query parameter without exposing offsets.
  */
@@ -197,7 +197,7 @@ export class Cursor {
     return this.pointsToNextItems
   }
 
-  /** Encode to a URL-safe base64 string — the `Cursor::encode` equivalent. */
+  /** Encode to a URL-safe base64 string - the `Cursor::encode` equivalent. */
   encode(): string {
     const payload = { ...this.parameters, _pointsToNextItems: this.pointsToNextItems }
     return Buffer.from(JSON.stringify(payload), 'utf8')
@@ -229,7 +229,7 @@ export class Cursor {
 
 /**
  * The serialized JSON shape of a {@link CursorPaginator}, matching the reference framework's
- * `CursorPaginator::toArray()` — it carries opaque next/previous cursor strings rather than page
+ * `CursorPaginator::toArray()` - it carries opaque next/previous cursor strings rather than page
  * numbers, and (like the simple paginator) never counts the full result set.
  */
 export interface CursorPaginatorJson<T> {
@@ -295,7 +295,7 @@ export class CursorPaginator<T> {
 }
 
 /**
- * Paginate a {@link QueryBuilder} into a {@link LengthAwarePaginator} — the conventional `paginate()`
+ * Paginate a {@link QueryBuilder} into a {@link LengthAwarePaginator} - the conventional `paginate()`
  * helper. Runs a `count()` for the grand total and a windowed `forPage().get()` for the page's
  * rows, each against an independent {@link QueryBuilder.clone} so the source query is untouched.
  */
@@ -310,7 +310,7 @@ export async function paginate(
 }
 
 /**
- * Paginate a {@link QueryBuilder} into a {@link Paginator} — the `Builder::simplePaginate()`
+ * Paginate a {@link QueryBuilder} into a {@link Paginator} - the `Builder::simplePaginate()`
  * equivalent. Fetches `perPage + 1` rows so the presence of a next page can be detected without a
  * separate `count()`, then trims the result back down to `perPage` rows.
  */

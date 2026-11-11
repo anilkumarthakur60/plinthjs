@@ -1,5 +1,5 @@
 /**
- * Testing helpers — a fake bus that records dispatched commands instead of running them, plus the
+ * Testing helpers - a fake bus that records dispatched commands instead of running them, plus the
  * assertions to verify what was dispatched.
  *
  * Substitute a {@link FakeBus} (via {@link fake}) for a real {@link Bus} in tests: every dispatch
@@ -16,7 +16,7 @@ import type { CommandClass, CommandQueue } from './bus'
 export type CommandPredicate<T> = (command: T) => boolean
 
 /**
- * `FakeBus` — records dispatched commands without running their handlers, the `BusFake`
+ * `FakeBus` - records dispatched commands without running their handlers, the `BusFake`
  * equivalent. Every `dispatch*` method appends to {@link FakeBus.dispatched} and returns a neutral
  * value (`undefined`), so no handler, middleware, or queue runs. Use the `assert*` methods to make
  * test expectations about what was dispatched.
@@ -26,7 +26,7 @@ export class FakeBus {
   readonly dispatched: object[] = []
 
   /**
-   * Record `command` as dispatched and resolve without running a handler — the faked
+   * Record `command` as dispatched and resolve without running a handler - the faked
    * `Bus::dispatch` / `dispatchNow`.
    */
   async dispatch<R = unknown>(command: object): Promise<R> {
@@ -34,13 +34,13 @@ export class FakeBus {
     return undefined as R
   }
 
-  /** Record `command` as dispatched and resolve — the faked `Bus::dispatchNow`. */
+  /** Record `command` as dispatched and resolve - the faked `Bus::dispatchNow`. */
   dispatchNow<R = unknown>(command: object): Promise<R> {
     return this.dispatch<R>(command)
   }
 
   /**
-   * Record `command` as dispatched and return without running a handler — the faked
+   * Record `command` as dispatched and return without running a handler - the faked
    * `Bus::dispatchSync`.
    */
   // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters -- R mirrors Bus.dispatchSync so the fake stays a drop-in replacement
@@ -49,13 +49,13 @@ export class FakeBus {
     return undefined as R
   }
 
-  /** Record `command` as dispatched-to-queue and resolve — the faked `Bus::dispatchToQueue`. */
+  /** Record `command` as dispatched-to-queue and resolve - the faked `Bus::dispatchToQueue`. */
   async dispatchToQueue(command: object): Promise<void> {
     this.dispatched.push(command)
   }
 
   /**
-   * Begin a command chain that, when dispatched, records each command through this fake in order —
+   * Begin a command chain that, when dispatched, records each command through this fake in order -
    * the faked `Bus::chain([...])`. Lets chains be asserted with the same `assert*` methods.
    */
   chain(commands: readonly object[]): PendingChain {
@@ -74,7 +74,7 @@ export class FakeBus {
   }
 
   /**
-   * Assert at least one command of `type` (optionally matching `predicate`) was dispatched — the
+   * Assert at least one command of `type` (optionally matching `predicate`) was dispatched - the
    * `Bus::assertDispatched` equivalent. Throws when none matched.
    */
   assertDispatched<T extends object>(type: CommandClass<T>, predicate?: CommandPredicate<T>): void {
@@ -86,7 +86,7 @@ export class FakeBus {
   }
 
   /**
-   * Assert no command of `type` (optionally matching `predicate`) was dispatched — the
+   * Assert no command of `type` (optionally matching `predicate`) was dispatched - the
    * `Bus::assertNotDispatched` equivalent. Throws when one or more matched.
    */
   assertNotDispatched<T extends object>(
@@ -103,7 +103,7 @@ export class FakeBus {
   }
 
   /**
-   * Assert exactly `times` commands of `type` were dispatched — the `Bus::assertDispatchedTimes`
+   * Assert exactly `times` commands of `type` were dispatched - the `Bus::assertDispatchedTimes`
    * equivalent. Throws when the count differs.
    */
   assertDispatchedTimes<T extends object>(type: CommandClass<T>, times: number): void {
@@ -116,7 +116,7 @@ export class FakeBus {
   }
 
   /**
-   * Assert no commands at all were dispatched — the `Bus::assertNothingDispatched` equivalent.
+   * Assert no commands at all were dispatched - the `Bus::assertNothingDispatched` equivalent.
    * Throws when any command was recorded.
    */
   assertNothingDispatched(): void {
@@ -129,7 +129,7 @@ export class FakeBus {
   }
 }
 
-/** Create a {@link FakeBus} — the `Bus::fake()` convenience factory equivalent. */
+/** Create a {@link FakeBus} - the `Bus::fake()` convenience factory equivalent. */
 export function fake(): FakeBus {
   return new FakeBus()
 }

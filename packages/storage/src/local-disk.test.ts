@@ -22,7 +22,7 @@ let root: string
 let disk: LocalDisk
 
 beforeEach(async () => {
-  // A unique temp directory per test under the OS temp dir — local only, never the network.
+  // A unique temp directory per test under the OS temp dir - local only, never the network.
   root = await mkdtemp(nodePath.join(tmpdir(), 'plinth-storage-'))
   disk = new LocalDisk({ root })
 })

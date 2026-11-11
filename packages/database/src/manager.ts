@@ -1,5 +1,5 @@
 /**
- * `DatabaseManager` — resolves, caches, and tears down named {@link Connection}s.
+ * `DatabaseManager` - resolves, caches, and tears down named {@link Connection}s.
  *connection('sqlite')`,
  * lazy creation, a configurable default, `extend` for custom drivers, read/write splits, and
  * `purge`/`disconnect` lifecycle helpers.
@@ -12,7 +12,7 @@ import type { SqliteDriverOptions } from './sqlite-driver'
 
 /**
  * Per-connection configuration. A discriminated union keyed on `driver` so additional drivers
- * (e.g. `postgres`, `mysql`) can be added as new members without breaking existing ones — the
+ * (e.g. `postgres`, `mysql`) can be added as new members without breaking existing ones - the
  * `config('database.connections.*')` entry equivalent.
  *
  * Supply {@link read} and {@link write} to configure a read/write split: SELECTs run against the
@@ -32,13 +32,13 @@ export interface ConnectionConfig {
 }
 
 /**
- * Builds a {@link Connection} for a named connection on demand — the `Connection` resolver
+ * Builds a {@link Connection} for a named connection on demand - the `Connection` resolver
  * registered via `DB::extend`. Receives the connection's {@link ConnectionConfig} when one is
  * registered, or `undefined` for a purely factory-defined connection.
  */
 export type ConnectionFactory = (config: ConnectionConfig | undefined) => Connection
 
-/** Options for constructing a {@link DatabaseManager} — the `database.php` config equivalent. */
+/** Options for constructing a {@link DatabaseManager} - the `database.php` config equivalent. */
 export interface DatabaseManagerConfig {
   /** Name of the connection used when {@link DatabaseManager.connection} is called without one. */
   default?: string

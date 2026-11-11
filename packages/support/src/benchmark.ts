@@ -1,5 +1,5 @@
 /**
- * `Benchmark` — measure callback execution time in milliseconds, modelled on the
+ * `Benchmark` - measure callback execution time in milliseconds, modelled on the
  * Follows the usual conventions. Built on `performance.now()`; async callbacks are awaited so the
  * measured window covers their full settlement.
  */

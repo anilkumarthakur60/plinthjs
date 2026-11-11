@@ -1,5 +1,5 @@
 /**
- * @plinthjs/oauth-server — an OAuth2 authorization server, the Passport equivalent.
+ * @plinthjs/oauth-server - an OAuth2 authorization server, the Passport equivalent.
  *
  * A full OAuth2 server with zero dependencies beyond `node:crypto` and `@plinthjs/support`:
  * {@link Client} registration, the four core grants ({@link AuthorizationCodeGrant} with PKCE S256,
@@ -9,11 +9,11 @@
  * with in-memory `Array*` defaults; all time math uses an injected clock; all id/secret generation
  * uses injected seams.
  *
- * TOKEN SCHEME — IMPORTANT: tokens and authorization codes are OPAQUE, not JWTs. Each is a
+ * TOKEN SCHEME - IMPORTANT: tokens and authorization codes are OPAQUE, not JWTs. Each is a
  * high-entropy random secret whose plaintext (`id.secret`) is returned EXACTLY ONCE; only
  * `sha256(secret)` is stored. The id locates the record and the secret is verified against the hash
  * in constant time. This avoids any JWT/signing dependency, at the cost that tokens are only
- * verifiable by THIS server (no stateless/offline verification) — the deliberate trade-off for being
+ * verifiable by THIS server (no stateless/offline verification) - the deliberate trade-off for being
  * dependency-free. Client secrets are stored and verified the same way.
  *
  * Errors are OAuth-shaped: every failure throws an {@link OAuthError} carrying `{ error,

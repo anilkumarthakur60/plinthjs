@@ -2,7 +2,7 @@
  * Migrations. A {@link Migration} declares its
  * forward (`up`) and reverse (`down`) schema changes; the {@link Migrator} runs pending migrations
  * in order (each in a transaction), records them in a `migrations` table with a batch number, and
- * rolls back the most recent batch(es) — plus the `migrate:refresh`/`migrate:fresh`/`migrate:status`
+ * rolls back the most recent batch(es) - plus the `migrate:refresh`/`migrate:fresh`/`migrate:status`
  * verbs and a `pretend` dry-run shared by every mutating one.
  */
 import { readdir } from 'node:fs/promises'
@@ -32,7 +32,7 @@ export interface MigrationEntry {
 /** Options shared by every verb that can dry-run instead of executing. */
 export interface PretendOption {
   /**
-   * Capture the SQL each affected migration would issue instead of running it — no row is written
+   * Capture the SQL each affected migration would issue instead of running it - no row is written
    * or removed from the `migrations` ledger either. Backed by {@link Connection.pretend}; a caller
    * that wants the captured SQL text itself subscribes with {@link Connection.listen} before
    * calling, since every pretended statement still fires the usual query-executed event.
@@ -43,10 +43,10 @@ export interface PretendOption {
 /** {@link Migrator.run} options. */
 export type RunOptions = PretendOption
 
-/** {@link Migrator.rollback} options — the `migrate:rollback` command's `--step`/`--batch`. */
+/** {@link Migrator.rollback} options - the `migrate:rollback` command's `--step`/`--batch`. */
 export interface RollbackOptions extends PretendOption {
   /**
-   * Roll back this many individual migrations, most recent first across batch boundaries — the
+   * Roll back this many individual migrations, most recent first across batch boundaries - the
    * `--step` equivalent. Takes priority over {@link batch} when both are set.
    */
   step?: number
@@ -57,7 +57,7 @@ export interface RollbackOptions extends PretendOption {
 /** {@link Migrator.reset} options. */
 export type ResetOptions = PretendOption
 
-/** {@link Migrator.refresh} options — the `migrate:refresh` command's `--step`. */
+/** {@link Migrator.refresh} options - the `migrate:refresh` command's `--step`. */
 export interface RefreshOptions extends PretendOption {
   /** Roll back only this many migrations then re-run them; `0` (the default) resets everything. */
   step?: number
@@ -66,7 +66,7 @@ export interface RefreshOptions extends PretendOption {
 /** {@link Migrator.fresh} options. */
 export type FreshOptions = PretendOption
 
-/** One migration's row in {@link Migrator.status} — the `migrate:status` table's equivalent. */
+/** One migration's row in {@link Migrator.status} - the `migrate:status` table's equivalent. */
 export interface MigrationStatusEntry {
   name: string
   /** The batch it ran under, or `null` when it has not run. */
@@ -75,7 +75,7 @@ export interface MigrationStatusEntry {
 }
 
 /**
- * `Migrator` — runs and rolls back {@link Migration}s, tracking applied migrations in a
+ * `Migrator` - runs and rolls back {@link Migration}s, tracking applied migrations in a
  * `migrations` table.
  */
 export class Migrator {
@@ -106,7 +106,7 @@ export class Migrator {
   }
 
   /**
-   * Every migration's status: its recorded batch and whether it has run — the `migrate:status`
+   * Every migration's status: its recorded batch and whether it has run - the `migrate:status`
    * equivalent. Ordered exactly as `migrations` is given (the caller sorts by filename, i.e.
    * chronologically), not by ledger order, so an unrun migration still shows up in place.
    */
@@ -121,7 +121,7 @@ export class Migrator {
     }))
   }
 
-  /** The next batch number — one greater than the highest recorded batch (1 when empty). */
+  /** The next batch number - one greater than the highest recorded batch (1 when empty). */
   private async nextBatchNumber(): Promise<number> {
     const max = await this.connection.table('migrations').max('batch')
     return max + 1
@@ -154,7 +154,7 @@ export class Migrator {
   }
 
   /**
-   * The migration names to roll back, most-recent-first — the `Migrator::getMigrationsForRollback`
+   * The migration names to roll back, most-recent-first - the `Migrator::getMigrationsForRollback`
    * equivalent. `options.step` wins when set (a row-count cut across batch boundaries); otherwise
    * an explicit `options.batch` rolls back that whole batch; with neither, only the single most
    * recent batch is returned (an empty ledger yields `[]`).
@@ -190,8 +190,8 @@ export class Migrator {
    * migration's `down` in reverse order and removing its record. Returns the names rolled back.
    * The `migrate:rollback` equivalent.
    *
-   * The second parameter also accepts a plain number — kept for the original `rollback(m, steps)`
-   * call shape — meaning "roll back this many individual migrations", equivalent to
+   * The second parameter also accepts a plain number - kept for the original `rollback(m, steps)`
+   * call shape - meaning "roll back this many individual migrations", equivalent to
    * `{ step: steps }`.
    */
   async rollback(
@@ -273,13 +273,13 @@ export class Migrator {
    * ledger, which is itself among the dropped tables). Returns the names run. The `migrate:fresh`
    * equivalent.
    *
-   * The table list is read once, for real, before any dropping — even under `pretend` — so a dry
+   * The table list is read once, for real, before any dropping - even under `pretend` - so a dry
    * run reports the tables that actually exist rather than nothing (a `pretend`-wrapped read would
    * otherwise come back empty, since {@link Connection.pretend} fakes every query inside it).
    *
    * Caveat for `pretend`: since the drop itself is faked, the real `migrations` ledger survives
    * untouched, so the trailing {@link run} still sees whatever had already run and only reports the
-   * *incremental* migrations as pending — not literally every migration, the way a real `fresh`
+   * *incremental* migrations as pending - not literally every migration, the way a real `fresh`
    * would produce. Previewing the drop's SQL is exact; previewing the full post-fresh migration
    * list is not, and there is no honest way to get both without a real drop.
    */
@@ -298,15 +298,15 @@ export class Migrator {
 }
 
 /**
- * Load every migration file in `directory`, sorted by filename — the
+ * Load every migration file in `directory`, sorted by filename - the
  * `Migrator::getMigrationFiles` equivalent. Each migration's conventional filename is prefixed
  * with a sortable `Y_MM_DD_HHmmss` timestamp (see `make:migration`), so filename order is
  * chronological; the name recorded in the `migrations` ledger is the filename without its
  * extension.
  *
  * Each file must `export default` a concrete {@link Migration} subclass (a constructor, not an
- * instance — the loader does `new`); this is a plain dynamic `import()`, so a `.ts` file only
- * loads under a TypeScript-aware runtime (e.g. `tsx`, `ts-node`, or Vitest's own transform) — a
+ * instance - the loader does `new`); this is a plain dynamic `import()`, so a `.ts` file only
+ * loads under a TypeScript-aware runtime (e.g. `tsx`, `ts-node`, or Vitest's own transform) - a
  * compiled `.js` migration always works under plain Node. Missing `directory` yields `[]` rather
  * than throwing, matching a project with no migrations yet.
  */

@@ -1,11 +1,11 @@
 /**
- * `Dispatcher` — the Plinth event dispatcher. Supports: register listeners (`listen`), fire events to every matching listener
+ * `Dispatcher` - the Plinth event dispatcher. Supports: register listeners (`listen`), fire events to every matching listener
  * (`dispatch`), short-circuit on the first non-null result (`until`), one-shot listeners
  * (`once`), wildcard event names (`user.*`), and self-registering subscribers (`subscribe`).
  *
  * Listeners may be synchronous or asynchronous; `dispatch`/`until` always return a Promise so
- * callers never have to care which. The dispatcher is deterministic — it holds no clock, no
- * randomness, and no I/O — so its behaviour is fully reproducible in tests.
+ * callers never have to care which. The dispatcher is deterministic - it holds no clock, no
+ * randomness, and no I/O - so its behaviour is fully reproducible in tests.
  */
 
 import { FakeDispatcher } from './fake'
@@ -20,7 +20,7 @@ export type Listener<TPayload = unknown> = (payload: TPayload, eventName: string
 /**
  * A wildcard listener registered against a pattern such as `user.*`. To match the reference framework's
  * `Dispatcher::dispatch` behaviour, wildcard listeners receive the matched `eventName` first and
- * the `payload` second — the inverse of a concrete {@link Listener}.
+ * the `payload` second - the inverse of a concrete {@link Listener}.
  */
 export type WildcardListener = (eventName: string, payload: unknown) => unknown
 
@@ -29,7 +29,7 @@ export type WildcardListener = (eventName: string, payload: unknown) => unknown
  * {@link Listener} and {@link WildcardListener} are assignable to it, and because both arguments
  * are `unknown` an inline callback's parameters infer cleanly without an explicit `any`. The two
  * positional arguments are `(payload, eventName)` for concrete events and `(eventName, payload)`
- * for wildcard patterns — see {@link Dispatcher.listen} for which applies.
+ * for wildcard patterns - see {@link Dispatcher.listen} for which applies.
  */
 export type EventListener = (arg1: unknown, arg2: unknown) => unknown
 
@@ -43,7 +43,7 @@ export interface Subscriber {
 }
 
 /**
- * A queued unit of work as seen by a {@link QueueSeam} — the `CallQueuedListener` envelope
+ * A queued unit of work as seen by a {@link QueueSeam} - the `CallQueuedListener` envelope
  * equivalent. The dispatcher wraps a {@link ShouldQueue} listener in one of these and pushes it onto
  * the configured seam; calling {@link QueuedListenerJob.handle} runs the deferred listener.
  */
@@ -57,7 +57,7 @@ export interface QueuedListenerJob {
 }
 
 /**
- * The seam a dispatcher hands {@link ShouldQueue} listeners to instead of running them inline — the
+ * The seam a dispatcher hands {@link ShouldQueue} listeners to instead of running them inline - the
  * the connection the framework dispatches queued listeners
  * onto. Intentionally a single method so an in-memory array, the real queue, or a test spy all
  * satisfy it. The default ({@link runInlineQueue}) runs each job immediately.
@@ -158,7 +158,7 @@ export class Dispatcher {
 
   /**
    * @param queue The {@link QueueSeam} that queued listeners are dispatched onto. Defaults to
-   * {@link runInlineQueue}, which runs them immediately — so an unconfigured dispatcher treats
+   * {@link runInlineQueue}, which runs them immediately - so an unconfigured dispatcher treats
    * queued listeners as ordinary inline listeners.
    */
   constructor(queue: QueueSeam = runInlineQueue) {
@@ -199,8 +199,8 @@ export class Dispatcher {
   }
 
   /**
-   * Fire `event`, invoking every matching listener — concrete listeners first (in registration
-   * order), then wildcard listeners — awaiting async ones and collecting their return values.
+   * Fire `event`, invoking every matching listener - concrete listeners first (in registration
+   * order), then wildcard listeners - awaiting async ones and collecting their return values.
    *
    * If any listener returns `false`, propagation stops and the results collected so far are
    * returned.
@@ -233,7 +233,7 @@ export class Dispatcher {
   }
 
   /**
-   * Remove every listener — concrete and wildcard — registered for the exact event name (or
+   * Remove every listener - concrete and wildcard - registered for the exact event name (or
    * wildcard pattern) `event`.
    */
   forget(event: string): this {
@@ -247,7 +247,7 @@ export class Dispatcher {
   }
 
   /**
-   * Whether any listener would fire for `event` — including wildcard listeners whose pattern
+   * Whether any listener would fire for `event` - including wildcard listeners whose pattern
    * matches.
    */
   hasListeners(event: string): boolean {
@@ -292,7 +292,7 @@ export class Dispatcher {
   }
 
   /**
-   * Dispatch every event previously {@link push}ed under `event`, in push order, then discard them —
+   * Dispatch every event previously {@link push}ed under `event`, in push order, then discard them -
    * the `Event::flush($event)` equivalent. Returns the concatenated listener results from all
    * flushed dispatches. Flushing an event with nothing pushed is a no-op returning `[]`.
    */
@@ -404,7 +404,7 @@ export class Dispatcher {
 
   /**
    * Hand a {@link ShouldQueue} listener to the configured {@link QueueSeam} instead of running it
-   * inline — the usual "queue the listener" path. A queued listener is fire-and-forget: the
+   * inline - the usual "queue the listener" path. A queued listener is fire-and-forget: the
    * invoker discards whatever the seam does and yields `undefined` to the dispatch loop, so a queued
    * listener contributes only a `null`/`undefined` placeholder to {@link dispatch}'s results and can never return `false` to halt propagation. The default seam runs `run` at once.
    */

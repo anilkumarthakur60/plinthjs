@@ -1,5 +1,5 @@
 /**
- * `Router` — registration and matching of HTTP routes, the conventional API
+ * `Router` - registration and matching of HTTP routes, the conventional API
  * equivalent. Routes carry a method set, a path pattern (`/users/{id}`, optional `{id?}`), an
  * optional name, and per-route middleware. {@link Router.group} applies a shared prefix and
  * middleware to everything registered inside it; {@link Router.match} resolves an inbound
@@ -48,7 +48,7 @@ export type RouteHandlerClosure = (req: Request) => RouteResult | Promise<RouteR
 export type ControllerAction = readonly [controller: Newable, method: string]
 
 /**
- * A single-action ("invokable") controller reference — a controller class on its own, or a
+ * A single-action ("invokable") controller reference - a controller class on its own, or a
  * one-element `[Controller]` tuple. The kernel resolves the instance via the container and calls its
  * `__invoke` method.
  */
@@ -56,12 +56,12 @@ export type InvokableAction = Newable | readonly [controller: Newable]
 
 /**
  * Either supported handler form: a closure, a `[Controller, method]` pair, or an
- * {@link InvokableAction} (a controller class — or `[Controller]` — whose `__invoke` is called).
+ * {@link InvokableAction} (a controller class - or `[Controller]` - whose `__invoke` is called).
  */
 export type RouteHandler = RouteHandlerClosure | ControllerAction | InvokableAction
 
 /**
- * Resolves a route-bound parameter to a value (typically a model) — the `Route::bind`
+ * Resolves a route-bound parameter to a value (typically a model) - the `Route::bind`
  * resolver. May return synchronously or as a `Promise` (both covered by `unknown`); returning
  * `null`/`undefined` makes the route a 404 (implicit-binding "not found").
  */
@@ -77,7 +77,7 @@ export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | 'OPTIONS'
 export type WherePattern = string | RegExp
 
 /**
- * A renderer the {@link Router} defers {@link Router.view} routes to — given the view name, the
+ * A renderer the {@link Router} defers {@link Router.view} routes to - given the view name, the
  * data bag, and the request, it produces the HTML string. The usual view-factory seam: `@plinthjs/http`
  * has no templating, so the app (or `@plinthjs/view`-style package) installs one via
  * {@link Router.renderViewsUsing} or the `viewRenderer` {@link RouterOptions construction option}.
@@ -92,7 +92,7 @@ export type ViewRenderer = (
 export interface RouteGroupOptions {
   prefix?: string
   /**
-   * Parameter constraints applied to every route registered inside the group — the conventional
+   * Parameter constraints applied to every route registered inside the group - the conventional
    * `Route::group(['where' => [...]])` / group-level `pattern` equivalent. A route's own
    * {@link Route.where} for the same parameter overrides the group's.
    */
@@ -117,7 +117,7 @@ export type RouteMatch =
   | { readonly type: 'not-found' }
 
 /**
- * A single route in a {@link RouteCache} snapshot — a plain, JSON-serializable description of a
+ * A single route in a {@link RouteCache} snapshot - a plain, JSON-serializable description of a
  * registered route. The handler is recorded as a `[controllerName, method]` pair (closures cannot
  * be serialized; see {@link Router.toCache}), and middleware are recorded by name only.
  */
@@ -126,13 +126,13 @@ export interface CachedRoute {
   readonly path: string
   readonly name: string | undefined
   readonly domain: string | undefined
-  /** Middleware names (function/class names) — recorded for inspection and optional rehydration. */
+  /** Middleware names (function/class names) - recorded for inspection and optional rehydration. */
   readonly middleware: readonly string[]
   /** The controller class name and method invoked for this route. */
   readonly action: readonly [controller: string, method: string]
 }
 
-/** A JSON-serializable snapshot of a {@link Router}'s routes — the `route:cache` artifact. */
+/** A JSON-serializable snapshot of a {@link Router}'s routes - the `route:cache` artifact. */
 export interface RouteCache {
   readonly routes: readonly CachedRoute[]
 }
@@ -255,7 +255,7 @@ function compilePath(path: string): CompiledPath {
 
 /**
  * Count the segments of an already-normalized path (`/` → 0, `/a/b` → 2). Parameter captures are
- * `[^/]+`, so a route can only match paths whose segment count falls in its required..total range —
+ * `[^/]+`, so a route can only match paths whose segment count falls in its required..total range -
  * the invariant the dispatch index's length buckets rely on.
  */
 function countSegments(path: string): number {
@@ -304,7 +304,7 @@ function toUnixSeconds(expiresAt: Date | number): number {
   return expiresAt instanceof Date ? Math.floor(expiresAt.getTime() / 1000) : Math.floor(expiresAt)
 }
 
-/** Why a signature failed to validate, or `'valid'` — surfaced by {@link Router.validateSignature}. */
+/** Why a signature failed to validate, or `'valid'` - surfaced by {@link Router.validateSignature}. */
 export type SignatureResult = 'valid' | 'missing' | 'invalid' | 'expired'
 
 /**
@@ -324,7 +324,7 @@ function isControllerAction(handler: RouteHandler): handler is ControllerAction 
 }
 
 /**
- * Type guard: is a route handler an {@link InvokableAction} — a controller class on its own, or a
+ * Type guard: is a route handler an {@link InvokableAction} - a controller class on its own, or a
  * one-element `[Controller]` tuple (whose `__invoke` the kernel calls)? A plain function is a
  * closure, never an invokable; classes are distinguished from closures by the kernel at dispatch.
  */
@@ -512,7 +512,7 @@ export class Route {
   }
 
   /**
-   * The middleware stack for this route (a copy), as registered — so `string` alias/group names are
+   * The middleware stack for this route (a copy), as registered - so `string` alias/group names are
    * returned verbatim. The {@link Router} resolves these to concrete entries via
    * {@link Router.resolveMiddleware} when dispatching a matched route.
    */
@@ -615,7 +615,7 @@ interface ResourceMethodSpec {
   readonly member: boolean
 }
 
-/** The canonical resource method table — the `ResourceRegistrar` route map. */
+/** The canonical resource method table - the `ResourceRegistrar` route map. */
 const RESOURCE_SPECS: readonly ResourceMethodSpec[] = [
   { method: 'index', verbs: ['GET'], suffix: undefined, member: false },
   { method: 'create', verbs: ['GET'], suffix: 'create', member: false },
@@ -638,12 +638,12 @@ interface ResourceContext {
 }
 
 /**
- * A pending resource-route registration — the builder returned by {@link Router.resource} /
+ * A pending resource-route registration - the builder returned by {@link Router.resource} /
  * {@link Router.apiResource}, the `PendingResourceRegistration` equivalent. Routes are not
  * created when this is returned; instead the registration is **deferred** and finalized (built into
  * real {@link Route}s) the first time the owning {@link Router} is matched, enumerated, has a named
  * URL generated, or is cached. This lets `.only()` / `.except()` / `.names()` / `.parameters()` /
- * `.shallow()` be chained after the call and still take effect — each just narrows/renames config,
+ * `.shallow()` be chained after the call and still take effect - each just narrows/renames config,
  * then returns `this`. The group prefix/middleware/domain in force when {@link Router.resource} was
  * called are captured up-front, so deferred building still honors the enclosing group.
  *
@@ -775,7 +775,7 @@ interface SingletonMethodSpec {
   readonly api: boolean
 }
 
-/** The canonical singleton method table — the singleton `ResourceRegistrar` route map. */
+/** The canonical singleton method table - the singleton `ResourceRegistrar` route map. */
 const SINGLETON_SPECS: readonly SingletonMethodSpec[] = [
   { method: 'show', verbs: ['GET'], suffix: undefined, api: true },
   { method: 'edit', verbs: ['GET'], suffix: 'edit', api: false },
@@ -783,7 +783,7 @@ const SINGLETON_SPECS: readonly SingletonMethodSpec[] = [
 ]
 
 /**
- * A pending singleton-resource registration — the builder returned by {@link Router.singleton} /
+ * A pending singleton-resource registration - the builder returned by {@link Router.singleton} /
  * {@link Router.apiSingleton}, the `PendingSingletonResourceRegistration` equivalent. A
  * singleton resource has exactly one instance per context (a profile, a thumbnail), so no `index`,
  * `create`/`store`, or `{param}` segment is registered:
@@ -855,7 +855,7 @@ interface PendingRegistration {
   resolve(): Route[]
 }
 
-/** A route plus its registration position — the merge key that preserves precedence. */
+/** A route plus its registration position - the merge key that preserves precedence. */
 interface DispatchEntry {
   readonly route: Route
   readonly order: number
@@ -864,7 +864,7 @@ interface DispatchEntry {
 /**
  * Parametric routes that can match a given segment count, split by their first segment: routes
  * opening with a literal are findable by that literal (`byFirst`), while routes opening with a
- * parameter — or an optional, which may vanish and shift a later segment into first position —
+ * parameter - or an optional, which may vanish and shift a later segment into first position -
  * must be tried against every path of this length (`wildcard`).
  */
 interface DynamicBucket {
@@ -876,7 +876,7 @@ interface DynamicBucket {
  * The lazily built dispatch index behind {@link Router.match}. `staticPaths` maps each fully
  * literal route's exact path to its routes (O(1) lookup, no regex). `dynamicByLength` buckets
  * parametric routes under every segment count they can span (required..total, optionals widening
- * the range), discriminated further by first literal segment — so only same-shape candidates are
+ * the range), discriminated further by first literal segment - so only same-shape candidates are
  * regex-tested. All entry lists keep registration order; match merges the streams by `order` so
  * precedence, where()-fallthrough, and 405 allowed-method collection behave exactly like the
  * original full scan. Any route registration drops the index ({@link Router.registerRoute});
@@ -948,7 +948,7 @@ export class Router {
   // --- Convenience routes (the `Route::view` / `Route::redirect` family) -----
 
   /**
-   * Install the renderer {@link Router.view} routes defer to — the seam an app (or a view package)
+   * Install the renderer {@link Router.view} routes defer to - the seam an app (or a view package)
    * plugs its template engine into. Chains.
    */
   renderViewsUsing(renderer: ViewRenderer): this {
@@ -1044,7 +1044,7 @@ export class Router {
   }
 
   /**
-   * Register a singleton resource — routes for a resource with exactly one instance (a profile, a
+   * Register a singleton resource - routes for a resource with exactly one instance (a profile, a
    * settings page), mapping `GET name` → `show`, `GET name/edit` → `edit`, and `PUT|PATCH name` →
    * `update` (no `{param}` segment, no `index`/`create`/`store`). Chain {@link SingletonRegistration.destroyable} to add `DELETE name` → `destroy`.
    * Registration is deferred exactly like {@link Router.resource}.
@@ -1148,7 +1148,7 @@ export class Router {
   // --- Middleware groups + aliases (the `$middlewareGroups` / `$middlewareAliases` family) ------
 
   /**
-   * Register a named middleware *group* — a list of references (concrete entries and/or other
+   * Register a named middleware *group* - a list of references (concrete entries and/or other
    * alias/group names) that expand in place wherever the group name is used on a route or group. The
    * `Route::middlewareGroup('web', [...])` equivalent. Re-registering a name replaces it.
    * Names are resolved (recursively) at match time by {@link Router.resolveMiddleware}.
@@ -1159,7 +1159,7 @@ export class Router {
   }
 
   /**
-   * Register a middleware *alias* — a short `string` name for a single concrete {@link MiddlewareEntry}.
+   * Register a middleware *alias* - a short `string` name for a single concrete {@link MiddlewareEntry}.
    *
    * Re-registering a name replaces it.
    */
@@ -1201,7 +1201,7 @@ export class Router {
    * Recursive worker for {@link Router.resolveMiddleware}. `groupPath` is the stack of group names
    * currently being expanded; revisiting a name already on the path is a cycle (a group that
    * directly or transitively contains itself) and throws. The same group may still appear in
-   * sibling branches — only re-entrancy along a single path is rejected.
+   * sibling branches - only re-entrancy along a single path is rejected.
    */
   private expandMiddleware(
     references: readonly MiddlewareReference[],
@@ -1249,8 +1249,8 @@ export class Router {
    * Serialize the registered routes to a plain, JSON-serializable {@link RouteCache} snapshot
    * (methods, path, name, domain, middleware names, and the `[controller, method]` action).
    *
-   * Closures cannot be serialized. Mirroring the conventional `route:cache` — which aborts with
-   * "Unable to prepare route … for serialization. Uses Closure." — this **throws** when any route
+   * Closures cannot be serialized. Mirroring the conventional `route:cache` - which aborts with
+   * "Unable to prepare route … for serialization. Uses Closure." - this **throws** when any route
    * uses a closure handler, rather than silently dropping it, so a cache is always complete or
    * absent. Rehydrate with {@link Router.loadCache} or {@link Router.fromCache}.
    */
@@ -1377,7 +1377,7 @@ export class Router {
         if (domainParams === undefined) continue
       }
       // A static entry was selected by exact-path key equality, which is exactly what its regex
-      // would prove — and a parameter-less route has no values for where() to constrain.
+      // would prove - and a parameter-less route has no values for where() to constrain.
       const params = fromStatic ? {} : route.match(normalized)
       if (params === undefined) continue
       if (route.methods.includes(verb) || (verb === 'HEAD' && route.methods.includes('GET'))) {

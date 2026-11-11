@@ -4,7 +4,7 @@ import { Vite } from './vite'
 
 import type { ViteFileSystem } from './vite'
 
-/** An in-memory {@link ViteFileSystem} for tests — a path exists iff it has content. */
+/** An in-memory {@link ViteFileSystem} for tests - a path exists iff it has content. */
 function fakeFs(files: Record<string, string>): ViteFileSystem {
   return {
     exists: (path) => Object.hasOwn(files, path),
@@ -47,7 +47,7 @@ const buildFs = (): ViteFileSystem =>
 const hotFs = (): ViteFileSystem =>
   fakeFs({ 'public/hot': 'http://localhost:5173\n', 'public/build/manifest.json': MANIFEST })
 
-describe('Vite — asset()', () => {
+describe('Vite - asset()', () => {
   it('resolves a hashed manifest file in build mode', () => {
     const vite = new Vite({ fileSystem: buildFs() })
     expect(vite.asset('resources/js/app.ts')).toBe('/build/assets/app.4f3a.js')
@@ -61,7 +61,7 @@ describe('Vite — asset()', () => {
   })
 })
 
-describe('Vite — content()', () => {
+describe('Vite - content()', () => {
   it('reads a built asset through the filesystem seam', () => {
     const vite = new Vite({ fileSystem: buildFs() })
     expect(vite.content('resources/js/app.ts')).toBe(APP_JS)
@@ -75,7 +75,7 @@ describe('Vite — content()', () => {
   })
 })
 
-describe('Vite — CSP nonce', () => {
+describe('Vite - CSP nonce', () => {
   it('uses a supplied nonce verbatim and exposes it via cspNonce()', () => {
     const vite = new Vite({ fileSystem: buildFs() })
     expect(vite.useCspNonce('abc123')).toBe('abc123')
@@ -118,7 +118,7 @@ describe('Vite — CSP nonce', () => {
   })
 })
 
-describe('Vite — subresource integrity', () => {
+describe('Vite - subresource integrity', () => {
   it('emits integrity from the default manifest key for every tag type', () => {
     const html = new Vite({ fileSystem: buildFs() }).tags('resources/js/app.ts')
     expect(html).toContain('integrity="sha384-app"')
@@ -145,7 +145,7 @@ describe('Vite — subresource integrity', () => {
   })
 })
 
-describe('Vite — custom tag attributes', () => {
+describe('Vite - custom tag attributes', () => {
   it('merges static script and style attributes', () => {
     const vite = new Vite({ fileSystem: buildFs() })
     vite.useScriptTagAttributes({ 'data-turbo-track': 'reload', defer: true, async: false })
@@ -177,7 +177,7 @@ describe('Vite — custom tag attributes', () => {
   })
 })
 
-describe('Vite — fluent configuration', () => {
+describe('Vite - fluent configuration', () => {
   it('honours useBuildDirectory and useManifestFilename', () => {
     const fs = fakeFs({ 'public/dist/.vite/manifest.json': MANIFEST })
     const vite = new Vite({ fileSystem: fs })

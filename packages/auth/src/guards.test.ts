@@ -239,7 +239,7 @@ describe('SessionGuard HTTP Basic', () => {
 
   it('basic() short-circuits when already authenticated', async () => {
     const session = new Session('s', { 'auth.id': 1 })
-    // No request set at all — check() succeeding means it is never consulted.
+    // No request set at all - check() succeeding means it is never consulted.
     const guard = new SessionGuard(provider(), session)
     expect(await guard.basic()).toBeUndefined()
   })

@@ -1,11 +1,11 @@
 /**
- * The headless authentication actions — the Fortify `Actions\*` classes (`CreateNewUser`,
+ * The headless authentication actions - the Fortify `Actions\*` classes (`CreateNewUser`,
  * `AttemptToAuthenticate`, `UpdateUserPassword`, …). Each is a small single-method class
  * (`handle`/`run`) that operates over the {@link UserRepository} and {@link Hasher} seams (and, for
  * password resets, the `@plinthjs/auth` `PasswordBroker`), so an app wires them to HTTP however it likes.
  *
  * VALIDATION: these actions do only minimal *required-field* checks (throwing {@link ValidationError}
- * for missing inputs). Full validation — formats, uniqueness, password policy, confirmation matching —
+ * for missing inputs). Full validation - formats, uniqueness, password policy, confirmation matching -
  * is the application's responsibility via `@plinthjs/validation`, exactly as Fortify delegates to
  * Form Requests / validators. Inputs are plain objects so any validation layer can pre-process them.
  */
@@ -18,7 +18,7 @@ import type {
   StatefulGuard,
 } from '@plinthjs/auth'
 
-/** A minimal validation failure — a map of field name to the messages for that field. */
+/** A minimal validation failure - a map of field name to the messages for that field. */
 export class ValidationError extends Error {
   override readonly name = 'ValidationError'
 
@@ -52,7 +52,7 @@ export type CreateNewUserInput = UserAttributes & {
 }
 
 /**
- * Register a new user — the Fortify `CreateNewUser` action. Requires `name`, `email`, and
+ * Register a new user - the Fortify `CreateNewUser` action. Requires `name`, `email`, and
  * `password`; hashes the password (the plaintext is never persisted) and stores the user. Any other
  * supplied attributes are carried through.
  */
@@ -72,14 +72,14 @@ export class CreateNewUser {
   }
 }
 
-/** Credentials for {@link AttemptToAuthenticate} — the lookup `email` and plaintext `password`. */
+/** Credentials for {@link AttemptToAuthenticate} - the lookup `email` and plaintext `password`. */
 export type LoginInput = Record<string, unknown> & {
   email?: unknown
   password?: unknown
 }
 
 /**
- * Attempt to authenticate a login — the Fortify `AttemptToAuthenticate` action. Looks the
+ * Attempt to authenticate a login - the Fortify `AttemptToAuthenticate` action. Looks the
  * user up by email and verifies the password in constant time, returning the user on success or
  * `null` on an unknown email or wrong password (callers map `null` to a 422, mirroring Fortify's
  * failed-login response). Returning a value rather than throwing keeps it composable.
@@ -99,7 +99,7 @@ export class AttemptToAuthenticate {
 }
 
 /**
- * Log the current user out — the Fortify `LogoutUser`. Delegates to a `@plinthjs/auth`
+ * Log the current user out - the Fortify `LogoutUser`. Delegates to a `@plinthjs/auth`
  * `StatefulGuard` (the auth package owns session/token teardown).
  */
 export class LogoutUser {
@@ -108,7 +108,7 @@ export class LogoutUser {
   }
 }
 
-/** Input for {@link ResetUserPassword} — the lookup `email`, the reset `token`, and new `password`. */
+/** Input for {@link ResetUserPassword} - the lookup `email`, the reset `token`, and new `password`. */
 export type ResetPasswordInput = Record<string, unknown> & {
   email?: unknown
   token?: unknown
@@ -116,7 +116,7 @@ export type ResetPasswordInput = Record<string, unknown> & {
 }
 
 /**
- * Reset a password from a reset token — the Fortify `ResetUserPassword`. Delegates the whole
+ * Reset a password from a reset token - the Fortify `ResetUserPassword`. Delegates the whole
  * token-verification flow to the `@plinthjs/auth` `PasswordBroker`; the persist callback hashes the new
  * password and writes it through the {@link UserRepository}. Returns the broker's `PasswordStatus`.
  */
@@ -141,14 +141,14 @@ export class ResetUserPassword {
   }
 }
 
-/** Input for {@link UpdateUserPassword} — the authenticated user's `current_password` and `password`. */
+/** Input for {@link UpdateUserPassword} - the authenticated user's `current_password` and `password`. */
 export type UpdatePasswordInput = Record<string, unknown> & {
   current_password?: unknown
   password?: unknown
 }
 
 /**
- * Update the authenticated user's password — the Fortify `UpdateUserPassword`. Verifies the
+ * Update the authenticated user's password - the Fortify `UpdateUserPassword`. Verifies the
  * `current_password` against the stored hash before hashing and persisting the new `password`. Throws
  * {@link ValidationError} (`current_password`) if the current password is wrong.
  */
@@ -170,13 +170,13 @@ export class UpdateUserPassword {
   }
 }
 
-/** Input for {@link UpdateUserProfileInformation} — typically `name` and `email`. */
+/** Input for {@link UpdateUserProfileInformation} - typically `name` and `email`. */
 export type UpdateProfileInput = UserAttributes & { name?: unknown; email?: unknown }
 
 /**
- * Update the authenticated user's profile — the Fortify `UpdateUserProfileInformation`.
+ * Update the authenticated user's profile - the Fortify `UpdateUserProfileInformation`.
  * Requires `name` and `email` and merges all supplied attributes onto the user. (Password fields, if
- * any slip in, are not hashed here — use {@link UpdateUserPassword} for credentials.)
+ * any slip in, are not hashed here - use {@link UpdateUserPassword} for credentials.)
  */
 export class UpdateUserProfileInformation {
   constructor(private readonly repository: UserRepository) {}
@@ -188,13 +188,13 @@ export class UpdateUserProfileInformation {
   }
 }
 
-/** Input for {@link ConfirmPassword} — the `password` to re-confirm. */
+/** Input for {@link ConfirmPassword} - the `password` to re-confirm. */
 export type ConfirmPasswordInput = Record<string, unknown> & {
   password?: unknown
 }
 
 /**
- * Confirm a user's password for the password-confirmation timeout flow — the Fortify
+ * Confirm a user's password for the password-confirmation timeout flow - the Fortify
  * `ConfirmPassword` / `RedirectIfTwoFactorAuthenticatable` re-auth gate. Returns whether the supplied
  * `password` matches the user's stored hash; the caller records the confirmation timestamp (e.g. in
  * the session) on `true`.

@@ -1,10 +1,10 @@
 /**
- * Testing helpers — a {@link FakeMailer} that records sent and queued mailables instead of
+ * Testing helpers - a {@link FakeMailer} that records sent and queued mailables instead of
  * delivering them, plus the assertions to verify what a unit of code mailed.
  *
  * Substitute a {@link FakeMailer} (via {@link fake}) for a real {@link Mailer} in tests: `send` and
  * the fluent `to(...).send(...)` record the mailable on {@link FakeMailer.sent}, while `queue`/
- * `later` (and `to(...).queue(...)`) record it on {@link FakeMailer.queued} — nothing reaches a
+ * `later` (and `to(...).queue(...)`) record it on {@link FakeMailer.queued} - nothing reaches a
  * transport. Recorded mailables are kept untouched (no `build()` is run), mirroring how
  * `@plinthjs/bus` and `@plinthjs/events` fakes record the dispatched object. Make expectations with the
  * `assert*` methods, filtering by a {@link Mailable} subclass and/or a predicate.
@@ -17,7 +17,7 @@ import type { Recipients } from './mailable'
 import type { SentMessage } from './transport'
 
 /**
- * A mailable class — anything `new`-able producing a {@link Mailable}. Passed to the `assert*`
+ * A mailable class - anything `new`-able producing a {@link Mailable}. Passed to the `assert*`
  * methods to filter recorded mailables by type, the way most frameworks take `OrderShipped::class`.
  */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- a mailable class may take any constructor arguments
@@ -30,7 +30,7 @@ export type MailablePredicate<T extends Mailable> = (mailable: T) => boolean
 type Kind = 'sent' | 'queued'
 
 /**
- * `FakeMailer` — records mailables without delivering them, the `MailFake` equivalent and a
+ * `FakeMailer` - records mailables without delivering them, the `MailFake` equivalent and a
  * drop-in for {@link Mailer}. `send`/`to(...).send(...)` append to {@link FakeMailer.sent}; `queue`/
  * `later`/`to(...).queue(...)` append to {@link FakeMailer.queued}. Use the `assert*` methods to make
  * test expectations, optionally narrowed by a {@link Mailable} subclass and/or a predicate.
@@ -43,7 +43,7 @@ export class FakeMailer {
   private seq = 0
 
   /**
-   * Record `mailable` as sent and resolve with a fake receipt — the faked `Mailer::send()`. No
+   * Record `mailable` as sent and resolve with a fake receipt - the faked `Mailer::send()`. No
    * transport runs; the receipt's `message` is a snapshot of the mailable's current state.
    */
   async send(mailable: Mailable): Promise<SentMessage> {
@@ -52,18 +52,18 @@ export class FakeMailer {
     return { id: `fake-${String(this.seq)}`, message: mailable.toMessage() }
   }
 
-  /** Record `mailable` as queued and resolve — the faked `Mailer::queue()`. */
+  /** Record `mailable` as queued and resolve - the faked `Mailer::queue()`. */
   async queue(mailable: Mailable): Promise<void> {
     this.queued.push(mailable)
   }
 
-  /** Record `mailable` as queued and resolve — the faked `Mailer::later()`. The delay is ignored. */
+  /** Record `mailable` as queued and resolve - the faked `Mailer::later()`. The delay is ignored. */
   async later(_delaySeconds: number, mailable: Mailable): Promise<void> {
     this.queued.push(mailable)
   }
 
   /**
-   * Begin a fluent record bound to `recipients` — the faked `Mail::to(...)`. Chaining
+   * Begin a fluent record bound to `recipients` - the faked `Mail::to(...)`. Chaining
    * {@link PendingMail.send} records as sent; {@link PendingMail.queue}/{@link PendingMail.later}
    * record as queued. Recipients are layered onto the mailable before it is recorded.
    */
@@ -72,7 +72,7 @@ export class FakeMailer {
   }
 
   /**
-   * Record a one-off plain-text message as sent — the faked `Mailer::raw()`. The `configure`
+   * Record a one-off plain-text message as sent - the faked `Mailer::raw()`. The `configure`
    * callback receives a fresh {@link Mailable} pre-seeded with the text body.
    */
   raw(text: string, configure: (mailable: Mailable) => void): Promise<SentMessage> {
@@ -93,13 +93,13 @@ export class FakeMailer {
     return predicate ? found.filter((mailable) => predicate(mailable)) : found
   }
 
-  /** A human label for `type` in assertion messages — the class name, or `Mailable` when omitted. */
+  /** A human label for `type` in assertion messages - the class name, or `Mailable` when omitted. */
   private static label(type?: MailableClass): string {
     return type?.name ?? Mailable.name
   }
 
   /**
-   * Assert at least one mailable was sent — optionally an instance of `type`, optionally matching
+   * Assert at least one mailable was sent - optionally an instance of `type`, optionally matching
    * `predicate`. Throws when none matched.
    */
   assertSent<T extends Mailable>(type?: MailableClass<T>, predicate?: MailablePredicate<T>): void {
@@ -112,7 +112,7 @@ export class FakeMailer {
   }
 
   /**
-   * Assert no mailable was sent — optionally only those of `type`/matching `predicate`. Throws when one or more matched.
+   * Assert no mailable was sent - optionally only those of `type`/matching `predicate`. Throws when one or more matched.
    */
   assertNotSent<T extends Mailable>(
     type?: MailableClass<T>,
@@ -138,7 +138,7 @@ export class FakeMailer {
   }
 
   /**
-   * Assert exactly `count` mailables were sent — optionally only those of `type`. Throws when the count differs.
+   * Assert exactly `count` mailables were sent - optionally only those of `type`. Throws when the count differs.
    */
   assertSentCount(count: number, type?: MailableClass): void {
     const actual = this.matching('sent', type).length
@@ -150,7 +150,7 @@ export class FakeMailer {
   }
 
   /**
-   * Assert at least one mailable was queued — optionally an instance of `type`, optionally matching
+   * Assert at least one mailable was queued - optionally an instance of `type`, optionally matching
    * `predicate`. Throws when none matched.
    */
   assertQueued<T extends Mailable>(
@@ -166,7 +166,7 @@ export class FakeMailer {
   }
 
   /**
-   * Assert no mailable was queued — optionally only those of `type`/matching `predicate` — the
+   * Assert no mailable was queued - optionally only those of `type`/matching `predicate` - the
    * `Mail::assertNotQueued()` equivalent. Throws when one or more matched.
    */
   assertNotQueued<T extends Mailable>(
@@ -193,7 +193,7 @@ export class FakeMailer {
   }
 }
 
-/** Create a {@link FakeMailer} — the `Mail::fake()` convenience factory equivalent. */
+/** Create a {@link FakeMailer} - the `Mail::fake()` convenience factory equivalent. */
 export function fake(): FakeMailer {
   return new FakeMailer()
 }

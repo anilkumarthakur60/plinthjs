@@ -1,5 +1,5 @@
 /**
- * `Uri` — a fluent, immutable URL builder, following the conventional design (which
+ * `Uri` - a fluent, immutable URL builder, following the conventional design (which
  * wraps League\Uri; here the components are parsed and re-assembled directly so relative
  * references work too). Every `with*` method returns a new instance.
  *
@@ -130,7 +130,7 @@ function normalizeScalar(val: string | number | boolean): string {
 }
 
 /**
- * The query-string helper returned by {@link Uri.query} — the conventional `UriQueryString`, with typed
+ * The query-string helper returned by {@link Uri.query} - the conventional `UriQueryString`, with typed
  * accessors over the decoded parameters.
  */
 export class UriQueryString {
@@ -213,7 +213,7 @@ export class Uri {
     return this.parts.scheme
   }
 
-  /** The user component — with `:password` appended when `withPassword` is true. */
+  /** The user component - with `:password` appended when `withPassword` is true. */
   user(withPassword = false): string | null {
     const { user, password } = this.parts
     if (user === null) return null
@@ -285,8 +285,8 @@ export class Uri {
   }
 
   /**
-   * A new instance with `query` merged into the existing parameters (pass `merge: false` — or use
-   * {@link replaceQuery} — to start from scratch). `null`/`undefined` values remove the key.
+   * A new instance with `query` merged into the existing parameters (pass `merge: false` - or use
+   * {@link replaceQuery} - to start from scratch). `null`/`undefined` values remove the key.
    */
   withQuery(query: Record<string, UriQueryValue>, merge = true): Uri {
     const params: Record<string, string | string[]> = merge ? this.query().all() : {}
@@ -379,7 +379,7 @@ export class Uri {
     return !this.isEmpty()
   }
 
-  /** JSON representation — the string form (`JSON.stringify` calls this). */
+  /** JSON representation - the string form (`JSON.stringify` calls this). */
   toJSON(): string {
     return this.toString()
   }

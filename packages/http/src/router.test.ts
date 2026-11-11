@@ -8,7 +8,7 @@ import type { Middleware } from './middleware'
 const ok: () => Response = () => Response.make('ok')
 const noop: Middleware = (req, next) => next(req)
 
-describe('Router — matching', () => {
+describe('Router - matching', () => {
   it('matches a static route by method and path', () => {
     const router = new Router()
     router.get('/users', ok)
@@ -95,7 +95,7 @@ describe('Router — matching', () => {
   })
 })
 
-describe('Router — groups', () => {
+describe('Router - groups', () => {
   it('applies a shared prefix', () => {
     const router = new Router()
     router.group({ prefix: '/api' }, (r) => {
@@ -130,7 +130,7 @@ describe('Router — groups', () => {
   })
 })
 
-describe('Router — named routes & URL generation', () => {
+describe('Router - named routes & URL generation', () => {
   it('builds a URL for a named route with parameters', () => {
     const router = new Router()
     router.get('/users/{id}', ok).name('users.show')
@@ -168,7 +168,7 @@ describe('Router — named routes & URL generation', () => {
   })
 })
 
-describe('Router — fallback', () => {
+describe('Router - fallback', () => {
   it('uses the fallback handler when nothing matches', () => {
     const router = new Router()
     router.get('/known', ok)

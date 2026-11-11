@@ -1,5 +1,5 @@
 /**
- * Middleware — the conventional, API-driven HTTP middleware stack. A
+ * Middleware - the conventional, API-driven HTTP middleware stack. A
  * {@link Middleware} receives the {@link Request} and a `next` continuation, and either calls
  * `next` (passing control inward) or returns a {@link Response} directly to short-circuit.
  * {@link runMiddleware} composes a stack around a final handler; {@link isTerminable} /
@@ -49,7 +49,7 @@ function toHandle(entry: MiddlewareEntry): Middleware {
 /**
  * Compose `stack` around `destination` into a single {@link Next}, outermost first. Each layer's
  * `next` is a fixed function (not per-request state), so the composed pipeline is re-entrant: it
- * can be built once, cached, and invoked for many concurrent requests — including a middleware
+ * can be built once, cached, and invoked for many concurrent requests - including a middleware
  * that calls `next` twice, which re-runs the inner chain exactly as an uncached stack would.
  */
 export function composeMiddleware(stack: readonly MiddlewareEntry[], destination: Next): Next {

@@ -1,6 +1,6 @@
 # create-plinthjs-app
 
-> Scaffold a new [Plinth](../README.md) application — the `the framework new` equivalent for the
+> Scaffold a new [Plinth](../README.md) application - the `the framework new` equivalent for the
 > JavaScript ecosystem.
 
 Plinth is a faithful, **dependency-free** TypeScript recreation of a batteries-included full-stack web framework. This is
@@ -46,27 +46,27 @@ For the **web** stack you also pick a frontend (or pass a flag):
 The Vue/React stacks serve an HTML shell carrying the `@plinthjs/vite` tags and an empty `#app`; the
 SPA boots client-side and calls a small JSON route to prove the round-trip. `@plinthjs/vite` switches
 between the Vite dev server (HMR) and the built manifest automatically. The build is configured by
-**`@plinthjs/vite-plugin`** — Plinth's own Vite build plugin (input entries, the dev
-`hot` file, the build manifest, and full-reload refresh) — so a Plinth app pulls in no extra npm
+**`@plinthjs/vite-plugin`** - Plinth's own Vite build plugin (input entries, the dev
+`hot` file, the build manifest, and full-reload refresh) - so a Plinth app pulls in no extra npm
 packages. A frontend flag implies `--web`, so `create-plinthjs-app blog --react` is all you need.
 
 ### The plinth auth starter (default)
 
-The default **plinth** stack is more than a hello-world — it ships a working app, the way
+The default **plinth** stack is more than a hello-world - it ships a working app, the way
 a typical starter kit does, but baked in:
 
-- **A beautiful landing page** — a gradient hero + feature cards (`resources/views/welcome.plinth`),
+- **A beautiful landing page** - a gradient hero + feature cards (`resources/views/welcome.plinth`),
   with a shared layout (`resources/views/layouts/app.plinth`) whose nav reflects the auth state.
-- **Complete authentication** — register, login, and logout, built on `@plinthjs/auth`'s
+- **Complete authentication** - register, login, and logout, built on `@plinthjs/auth`'s
   `SessionGuard`, `@plinthjs/session` (file-backed sessions), and scrypt password hashing via
   `@plinthjs/encryption`. Forms are CSRF-protected and validated with `@plinthjs/validation`, with
   errors and old input flashed back on failure.
-- **A protected dashboard** — guarded by an `authenticate` middleware (guests are redirected to
+- **A protected dashboard** - guarded by an `authenticate` middleware (guests are redirected to
   `/login`); login/register are guarded by a `guest` middleware.
 
 It's wired through an `AuthServiceProvider` (binding the hasher, session manager, and a
 database-backed `DatabaseUserProvider`), a `ShareCurrentUser` global middleware, and an `app()`
-helper — all type-checked, lint-clean, and ready to extend.
+helper - all type-checked, lint-clean, and ready to extend.
 
 ## Options
 
@@ -106,10 +106,10 @@ blog/
 │   │   └── factories/UserFactory.ts
 │   └── routes/                      # web.ts | api.ts + console.ts (each wires GET /up)
 ├── public/{index.ts, robots.txt}    # HTTP entry (the public/index.php equivalent)
-├── resources/views/welcome.plinth    # (plinth) — or resources/js + css (vue/react)
+├── resources/views/welcome.plinth    # (plinth) - or resources/js + css (vue/react)
 ├── storage/{app, framework, logs}/  # each runtime dir carries a framework-style .gitignore
 ├── tests/{Feature, Unit}/
-├── artisan                          # console launcher — npx tsx artisan <command>
+├── artisan                          # console launcher - npx tsx artisan <command>
 └── package.json  tsconfig.json  .editorconfig  .env.example  .gitattributes  .gitignore
 ```
 
@@ -121,16 +121,16 @@ Like most scaffolders, every app ships the **three default migrations**:
 | `0001_01_01_000001_create_cache_table` | `cache`, `cache_locks`                       |
 | `0001_01_01_000002_create_jobs_table`  | `jobs`, `job_batches`, `failed_jobs`         |
 
-…plus a **`GET /up` health route** on every stack — HTML `OK` for
-the web stacks, `{ "status": "ok" }` JSON for the api stack — and the default `.env.example`
+…plus a **`GET /up` health route** on every stack - HTML `OK` for
+the web stacks, `{ "status": "ok" }` JSON for the api stack - and the default `.env.example`
 key set (`APP_MAINTENANCE_DRIVER`, `LOG_STACK`, `SESSION_ENCRYPT`/`SESSION_PATH`/`SESSION_DOMAIN`,
 `BROADCAST_CONNECTION`, `FILESYSTEM_DISK`, `QUEUE_CONNECTION`, `CACHE_STORE`, `REDIS_*`, `MAIL_*`).
 `config/app.ts` carries the matching `cipher`, `previousKeys` (from `APP_PREVIOUS_KEYS`), and
 `maintenance.driver` keys.
 
-- **plinth** (default): the auth starter — a landing page, a shared layout, register/login/dashboard
+- **plinth** (default): the auth starter - a landing page, a shared layout, register/login/dashboard
   views under `resources/views/`, plus the controllers, middleware, and providers that power them.
-- **vue / react**: a Vite SPA (`resources/js`, `vite.config.ts`) served through `@plinthjs/vite` — run
+- **vue / react**: a Vite SPA (`resources/js`, `vite.config.ts`) served through `@plinthjs/vite` - run
   `npm run frontend:dev` alongside `npm run dev`, then `npm run frontend:build` for production.
 - **api**: a JSON `HealthController` with `@plinthjs/validation`; no `resources/`.
 
@@ -140,7 +140,7 @@ It also ships the full **default config tree** (`config/app.ts`, `auth`, `cache`
 
 ### Database (SQLite by default, MySQL ready)
 
-The default database is **SQLite** at `storage/database.sqlite` (Node's built-in `node:sqlite` — no
+The default database is **SQLite** at `storage/database.sqlite` (Node's built-in `node:sqlite` - no
 native deps), so a fresh app runs with zero setup. **MySQL/MariaDB is configured and ready to go:**
 
 ```bash
@@ -157,8 +157,8 @@ npx tsx artisan migrate     # builds the schema with MySQL's SQL grammar
 
 `AppServiceProvider` reads `config/database.ts` and builds the connection for the selected driver:
 SQLite uses the built-in driver, while MySQL/MariaDB uses the app's `src/app/Database/MySqlDriver.ts`
-(backed by `mysql2`). The MySQL SQL dialect — backtick quoting, `AUTO_INCREMENT`, real column types,
-`ON DUPLICATE KEY UPDATE` — is supplied by `@plinthjs/database`, so migrations and queries Just Work on
+(backed by `mysql2`). The MySQL SQL dialect - backtick quoting, `AUTO_INCREMENT`, real column types,
+`ON DUPLICATE KEY UPDATE` - is supplied by `@plinthjs/database`, so migrations and queries Just Work on
 either engine.
 
 ## Artisan
@@ -189,7 +189,7 @@ npx tsx artisan migrate
 npx tsx artisan route:list
 ```
 
-The commands live in `src/app/Console/Commands/` and are registered in `src/routes/console.ts` — add
+The commands live in `src/app/Console/Commands/` and are registered in `src/routes/console.ts` - add
 your own command classes there. Database-aware commands resolve services through the `app()` helper
 (`src/app/Support/container.ts`).
 

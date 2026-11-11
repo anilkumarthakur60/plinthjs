@@ -1,7 +1,7 @@
 /**
- * `MigrateRollbackCommand` — the `migrate:rollback` equivalent. Rolls back the last batch by
+ * `MigrateRollbackCommand` - the `migrate:rollback` equivalent. Rolls back the last batch by
  * default; `--step` counts individual migrations back instead (across batch boundaries), and
- * `--batch` targets one specific batch number — mirroring `Migrator::getMigrationsForRollback`.
+ * `--batch` targets one specific batch number - mirroring `Migrator::getMigrationsForRollback`.
  */
 import { MigrationCommand } from './migration-command'
 

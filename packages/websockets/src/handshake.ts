@@ -1,5 +1,5 @@
 /**
- * WebSocket opening handshake (RFC 6455 §4.2.2) — the part of Reverb's connection setup
+ * WebSocket opening handshake (RFC 6455 §4.2.2) - the part of Reverb's connection setup
  * that upgrades a plain HTTP request to a WebSocket. Built on `node:crypto` only.
  *
  * A client sends `GET … Upgrade: websocket` with a random `Sec-WebSocket-Key`. The server proves it
@@ -22,7 +22,7 @@ const WEBSOCKET_GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11'
 
 /**
  * Compute the `Sec-WebSocket-Accept` response value for a given `Sec-WebSocket-Key`:
- * `base64(sha1(key + GUID))`. This is the canonical RFC 6455 derivation — for the spec's example
+ * `base64(sha1(key + GUID))`. This is the canonical RFC 6455 derivation - for the spec's example
  * key `dGhlIHNhbXBsZSBub25jZQ==` it yields `s3pPLMBiTxaQ9kYGzzhZRbK+xOo=`.
  */
 export function computeAcceptKey(secWebSocketKey: string): string {

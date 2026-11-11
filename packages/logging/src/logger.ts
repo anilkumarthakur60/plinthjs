@@ -1,5 +1,5 @@
 /**
- * The `Logger` — the PSR-3 `LoggerInterface` equivalent. A logger owns a
+ * The `Logger` - the PSR-3 `LoggerInterface` equivalent. A logger owns a
  * channel name, a list of {@link Handler}s, and an injected clock; each level method builds a
  * {@link LogRecord} and fans it out to every handler (which then applies its own threshold).
  *
@@ -15,7 +15,7 @@ import type { MessageLoggedDispatcher } from './events'
 import type { Handler, LogContext, LogRecord } from './handler'
 import type { LogLevel } from './level'
 
-/** Epoch-millisecond clock — the seam Plinth injects everywhere time is observed. */
+/** Epoch-millisecond clock - the seam Plinth injects everywhere time is observed. */
 export type Clock = () => number
 
 /** Options for a {@link Logger}. Injects the clock so record timestamps are deterministic. */
@@ -30,14 +30,14 @@ export interface LoggerOptions {
    */
   contextRepository?: Context
   /**
-   * Receives a {@link MessageLogged} per emitted record, fired after the handlers ran — the
+   * Receives a {@link MessageLogged} per emitted record, fired after the handlers ran - the
    * `MessageLogged` event seam. When unset, nothing is constructed or dispatched.
    */
   dispatcher?: MessageLoggedDispatcher
 }
 
 /**
- * `Logger` — a single logging channel. Wraps a list of
+ * `Logger` - a single logging channel. Wraps a list of
  * {@link Handler}s and exposes the eight PSR-3 level methods plus the generic {@link Logger.log}.
  * Every record is stamped with the injected clock and the channel name, then offered to each
  * handler in registration order.
@@ -68,14 +68,14 @@ export class Logger {
     this.dispatcher = options.dispatcher
   }
 
-  /** Append a handler to this logger's fan-out list — the `pushHandler` equivalent. Returns `this`. */
+  /** Append a handler to this logger's fan-out list - the `pushHandler` equivalent. Returns `this`. */
   pushHandler(handler: Handler): this {
     this.handlers.push(handler)
     return this
   }
 
   /**
-   * A snapshot copy of this logger's handlers — the `getHandlers` equivalent. Returned as a fresh
+   * A snapshot copy of this logger's handlers - the `getHandlers` equivalent. Returned as a fresh
    * array so callers (e.g. {@link LogManager.stack}) can combine handlers without mutating ours.
    */
   getHandlers(): Handler[] {
@@ -83,7 +83,7 @@ export class Logger {
   }
 
   /**
-   * Attach a {@link Context} repository whose visible data rides on every later record — the
+   * Attach a {@link Context} repository whose visible data rides on every later record - the
    * "push the `ContextLogProcessor` onto the handler" moment in most frameworks. Replaces any previously
    * attached repository; the repository itself stays live (later `add`s are observed). Returns `this`.
    */
@@ -94,7 +94,7 @@ export class Logger {
 
   /**
    * Return a new {@link Logger} that shares this logger's handlers, clock, context repository, and
-   * dispatcher but merges `context` into the shared base context — the `Log::withContext`
+   * dispatcher but merges `context` into the shared base context - the `Log::withContext`
    * equivalent. The original is untouched; the clone's shared context layers on top of this one
    * (clone keys win on collision).
    */
@@ -119,14 +119,14 @@ export class Logger {
     return this
   }
 
-  /** Drop this logger's shared context, returning `this` — the `Logger::withoutContext` equivalent. */
+  /** Drop this logger's shared context, returning `this` - the `Logger::withoutContext` equivalent. */
   flushSharedContext(): this {
     this.sharedContext = {}
     return this
   }
 
   /**
-   * Build a {@link LogRecord} for `level`/`message`/`context` and offer it to every handler — the
+   * Build a {@link LogRecord} for `level`/`message`/`context` and offer it to every handler - the
    * PSR-3 `log()` equivalent. The attached {@link Context} repository's visible data sits lowest,
    * the shared context layers over it, and per-call `context` wins on any collision; `time` is
    * taken from the injected clock. When a dispatcher is configured, a {@link MessageLogged} event
@@ -146,7 +146,7 @@ export class Logger {
     this.dispatcher?.dispatch(new MessageLogged(level, message, record.context))
   }
 
-  /** Log at `debug` — the chattiest level. The `Log::debug` equivalent. */
+  /** Log at `debug` - the chattiest level. The `Log::debug` equivalent. */
   debug(message: string, context?: LogContext): void {
     this.log('debug', message, context)
   }
@@ -181,7 +181,7 @@ export class Logger {
     this.log('alert', message, context)
   }
 
-  /** Log at `emergency` — the most urgent level. The `Log::emergency` equivalent. */
+  /** Log at `emergency` - the most urgent level. The `Log::emergency` equivalent. */
   emergency(message: string, context?: LogContext): void {
     this.log('emergency', message, context)
   }

@@ -1,5 +1,5 @@
 /**
- * Token issuance and the plaintext/hash scheme — the Sanctum `HasApiTokens::createToken`
+ * Token issuance and the plaintext/hash scheme - the Sanctum `HasApiTokens::createToken`
  * equivalent.
  *
  * TOKEN FORMAT (Sanctum parity):
@@ -8,7 +8,7 @@
  * hex. The two are joined by a single `|`. On authentication the client sends the whole plaintext
  * as the bearer token; the id locates the row and the secret is verified against the hash.
  *
- * HASHING (Sanctum parity): Sanctum hashes ONLY the secret — the part AFTER the `|` — with SHA-256
+ * HASHING (Sanctum parity): Sanctum hashes ONLY the secret - the part AFTER the `|` - with SHA-256
  * and stores the lowercase hex digest. It does NOT hash the `id|` prefix. {@link hashSecret} is the
  * single definition of that rule and is used by both issuance and verification so they can never
  * drift. SHA-256 (not a slow KDF) is appropriate here because the secret is high-entropy random,
@@ -22,7 +22,7 @@ import { PersonalAccessToken } from './token'
 
 import type { TokenStore } from './store'
 
-/** The default abilities granted when none are specified — full access, as in Sanctum. */
+/** The default abilities granted when none are specified - full access, as in Sanctum. */
 const DEFAULT_ABILITIES: readonly string[] = ['*']
 
 /** Number of random bytes in the secret; 40 bytes → an 80-char hex secret (Sanctum uses ~40). */
@@ -33,7 +33,7 @@ export const TOKEN_SEPARATOR = '|'
 
 /**
  * Hash the secret portion of a token with SHA-256, returning the lowercase hex digest. This is the
- * canonical hashing rule — it takes the SECRET ONLY (never the `id|` prefix), matching Sanctum, and
+ * canonical hashing rule - it takes the SECRET ONLY (never the `id|` prefix), matching Sanctum, and
  * is shared by issuance and verification so the two stay in lockstep.
  */
 export function hashSecret(secret: string): string {
@@ -59,7 +59,7 @@ function generateSecret(): string {
   return randomBytes(SECRET_BYTES).toString('hex')
 }
 
-/** Options for {@link createToken} — the named parameters of Sanctum's `createToken`. */
+/** Options for {@link createToken} - the named parameters of Sanctum's `createToken`. */
 export interface CreateTokenOptions {
   /** A human-readable name for the token. */
   name: string
@@ -85,11 +85,11 @@ export interface CreateTokenSeams {
 
 /**
  * The result of issuing a token. {@link plainTextToken} is the full `id|secret` string and is
- * returned EXACTLY ONCE — it is never recoverable from {@link accessToken}, which holds only the
+ * returned EXACTLY ONCE - it is never recoverable from {@link accessToken}, which holds only the
  * hash.
  */
 export interface NewAccessToken {
-  /** The persisted record (hash only — no plaintext). */
+  /** The persisted record (hash only - no plaintext). */
   accessToken: PersonalAccessToken
   /** The full plaintext token to hand to the client this one time. */
   plainTextToken: string

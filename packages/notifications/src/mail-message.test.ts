@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { MailMessage } from './mail-message'
 
-/** Render an action mail at the given level — hoisted for the level-tinting assertions. */
+/** Render an action mail at the given level - hoisted for the level-tinting assertions. */
 const renderAtLevel = (level: 'info' | 'success' | 'error'): string =>
   new MailMessage().level(level).action('Go', 'https://x.test').render().html
 

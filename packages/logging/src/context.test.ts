@@ -5,7 +5,7 @@ import { ArrayHandler, LineFormatter } from './handler'
 import { Logger } from './logger'
 import { LogManager } from './manager'
 
-describe('Context — visible data', () => {
+describe('Context - visible data', () => {
   it('add/get/has round-trips a single key', () => {
     const ctx = new Context()
     ctx.add('requestId', 'r-1')
@@ -48,7 +48,7 @@ describe('Context — visible data', () => {
   })
 })
 
-describe('Context — hidden data', () => {
+describe('Context - hidden data', () => {
   it('hidden values live in their own compartment', () => {
     const ctx = new Context()
     ctx.addHidden('token', 'secret')
@@ -68,7 +68,7 @@ describe('Context — hidden data', () => {
   })
 })
 
-describe('Context — stacks, when, flush', () => {
+describe('Context - stacks, when, flush', () => {
   it('push creates a stack and appends across calls', () => {
     const ctx = new Context()
     ctx.push('breadcrumbs', 'first').push('breadcrumbs', 'second', 'third')
@@ -120,7 +120,7 @@ describe('Context — stacks, when, flush', () => {
   })
 })
 
-describe('Context — dehydrate / hydrate', () => {
+describe('Context - dehydrate / hydrate', () => {
   it('round-trips visible and hidden data through a snapshot', () => {
     const source = new Context()
     source.add({ requestId: 'r-1', user: 7 })
@@ -163,7 +163,7 @@ describe('Context — dehydrate / hydrate', () => {
   })
 })
 
-describe('Context — Logger integration', () => {
+describe('Context - Logger integration', () => {
   it('merges visible data into every record when attached via attachContext', () => {
     const handler = new ArrayHandler()
     const logger = new Logger('app', [handler])
@@ -222,7 +222,7 @@ describe('Context — Logger integration', () => {
   })
 })
 
-describe('Context — LogManager integration', () => {
+describe('Context - LogManager integration', () => {
   it('forwards the repository to resolved channels, builds, and stacks', () => {
     const a = new ArrayHandler()
     const b = new ArrayHandler()

@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { defaultScopeSerializer, FeatureManager, ScopedFeatures } from './feature-manager'
 
-describe('FeatureManager — define + active/inactive/value', () => {
+describe('FeatureManager - define + active/inactive/value', () => {
   it('define registers a feature and returns the manager for chaining', () => {
     const feature = new FeatureManager()
     expect(feature.define('a', () => true)).toBe(feature)
@@ -76,7 +76,7 @@ describe('FeatureManager — define + active/inactive/value', () => {
   })
 })
 
-describe('FeatureManager — richer (variant) values', () => {
+describe('FeatureManager - richer (variant) values', () => {
   it('value surfaces a variant string while active reports truthiness', async () => {
     const feature = new FeatureManager()
     feature.define('button', () => 'green')
@@ -100,7 +100,7 @@ describe('FeatureManager — richer (variant) values', () => {
   })
 })
 
-describe('FeatureManager — per-scope resolution + caching', () => {
+describe('FeatureManager - per-scope resolution + caching', () => {
   it('runs the resolver once per scope and caches the result', async () => {
     const feature = new FeatureManager()
     const resolver = vi.fn((scope: unknown) => (scope as { id: number }).id > 0)
@@ -184,7 +184,7 @@ describe('FeatureManager — per-scope resolution + caching', () => {
   })
 })
 
-describe('FeatureManager — activate/deactivate overrides', () => {
+describe('FeatureManager - activate/deactivate overrides', () => {
   it('activate forces a feature on for a scope, bypassing the resolver', async () => {
     const feature = new FeatureManager()
     const resolver = vi.fn(() => false)
@@ -248,7 +248,7 @@ describe('FeatureManager — activate/deactivate overrides', () => {
   })
 })
 
-describe('FeatureManager — forget / flushCache', () => {
+describe('FeatureManager - forget / flushCache', () => {
   it('forget clears one scope so the resolver re-runs', async () => {
     const feature = new FeatureManager()
     const resolver = vi.fn(() => true)
@@ -328,7 +328,7 @@ describe('FeatureManager — forget / flushCache', () => {
   })
 })
 
-describe('FeatureManager — for(scope) accessor', () => {
+describe('FeatureManager - for(scope) accessor', () => {
   it('for returns a ScopedFeatures bound to the scope', () => {
     const feature = new FeatureManager()
     expect(feature.for({ id: 1 })).toBeInstanceOf(ScopedFeatures)
@@ -390,7 +390,7 @@ describe('FeatureManager — for(scope) accessor', () => {
   })
 })
 
-describe('FeatureManager — allAreActive / someAreActive', () => {
+describe('FeatureManager - allAreActive / someAreActive', () => {
   it('allAreActive is true only when every feature is active', async () => {
     const feature = new FeatureManager()
     feature.define('a', () => true)

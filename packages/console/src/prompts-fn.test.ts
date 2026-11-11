@@ -41,7 +41,7 @@ const minLength3 = (value: string): string | undefined =>
 /** A validator that rejects values shorter than four characters. */
 const minLength4 = (value: string): string | undefined => (value.length < 4 ? 'Weak.' : undefined)
 
-describe('prompts — text()', () => {
+describe('prompts - text()', () => {
   it('writes the label and returns the typed value', () => {
     const output = new BufferedOutput()
     const value = text({ label: 'Your name?', input: scripted('Taylor'), output })
@@ -95,7 +95,7 @@ describe('prompts — text()', () => {
   })
 })
 
-describe('prompts — password()', () => {
+describe('prompts - password()', () => {
   it('reads a value through the input seam', () => {
     const output = new BufferedOutput()
     const value = password({ label: 'Password?', input: scripted('hunter2'), output })
@@ -116,7 +116,7 @@ describe('prompts — password()', () => {
   })
 })
 
-describe('prompts — confirm()', () => {
+describe('prompts - confirm()', () => {
   it('parses yes-like answers as true and renders the hint', () => {
     const output = new BufferedOutput()
     expect(confirm({ label: 'Proceed?', input: scripted('yes'), output })).toBe(true)
@@ -143,7 +143,7 @@ describe('prompts — confirm()', () => {
   })
 })
 
-describe('prompts — select()', () => {
+describe('prompts - select()', () => {
   it('lists numbered options and returns the chosen value by value', () => {
     const output = new BufferedOutput()
     const value = select({
@@ -187,7 +187,7 @@ describe('prompts — select()', () => {
   })
 })
 
-describe('prompts — multiselect()', () => {
+describe('prompts - multiselect()', () => {
   it('returns values chosen by comma/space-separated indices, in option order', () => {
     const output = new BufferedOutput()
     const value = multiselect({
@@ -229,7 +229,7 @@ describe('prompts — multiselect()', () => {
   })
 })
 
-describe('prompts — suggest()', () => {
+describe('prompts - suggest()', () => {
   it('shows non-binding suggestions and returns the typed value', () => {
     const output = new BufferedOutput()
     const value = suggest({
@@ -248,7 +248,7 @@ describe('prompts — suggest()', () => {
   })
 })
 
-describe('prompts — search()', () => {
+describe('prompts - search()', () => {
   it('queries, lists filtered matches, and returns the picked value', () => {
     const output = new BufferedOutput()
     const fruits = ['apple', 'apricot', 'banana']
@@ -270,7 +270,7 @@ describe('prompts — search()', () => {
   })
 })
 
-describe('prompts — spin()', () => {
+describe('prompts - spin()', () => {
   it('runs the callback and returns its result while emitting start/done lines', async () => {
     const output = new BufferedOutput()
     const result = await spinWith(output, () => 42, 'Crunching')
@@ -290,7 +290,7 @@ describe('prompts — spin()', () => {
   })
 })
 
-describe('prompts — progress()', () => {
+describe('prompts - progress()', () => {
   it('iterates steps with a callback, returning mapped results', () => {
     const output = new BufferedOutput()
     const results = progress({
@@ -313,7 +313,7 @@ describe('prompts — progress()', () => {
   })
 })
 
-describe('prompts — note family', () => {
+describe('prompts - note family', () => {
   it('note() writes a plain line by default and a banner when typed', () => {
     const output = new BufferedOutput()
     noteWith(output, 'Plain')
@@ -344,7 +344,7 @@ describe('prompts — note family', () => {
   })
 })
 
-describe('prompts — textarea()', () => {
+describe('prompts - textarea()', () => {
   it('collects lines until a lone "." sentinel and joins them with newlines', () => {
     const output = new BufferedOutput()
     const value = textarea('Bio?', { input: scripted('line one', 'line two', '.'), output })
@@ -407,7 +407,7 @@ describe('prompts — textarea()', () => {
   })
 })
 
-describe('prompts — pause()', () => {
+describe('prompts - pause()', () => {
   it('writes the default message and returns true once enter is pressed', () => {
     const output = new BufferedOutput()
     expect(pause(undefined, { input: scripted(''), output })).toBe(true)

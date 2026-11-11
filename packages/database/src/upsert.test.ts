@@ -4,7 +4,7 @@ import { sqliteConnection } from '.'
 
 import type { Connection } from './connection'
 
-describe('upsert — SQL compilation', () => {
+describe('upsert - SQL compilation', () => {
   const db = sqliteConnection()
   const grammar = db.grammar
 
@@ -51,7 +51,7 @@ describe('upsert — SQL compilation', () => {
   })
 })
 
-describe('upsert — execution against node:sqlite', () => {
+describe('upsert - execution against node:sqlite', () => {
   let db: Connection
 
   beforeEach(async () => {

@@ -8,9 +8,9 @@
  *
  * Horizon supervises real `queue:work` *processes*. Spawning OS processes is heavy and
  * non-deterministic, so Plinth models a "worker" as a **logical concurrency slot** over an injected
- * {@link WorkLoop} — a function `(queue) => Promise<WorkSummary>`. Each "process" is one allotment in
+ * {@link WorkLoop} - a function `(queue) => Promise<WorkSummary>`. Each "process" is one allotment in
  * the per-queue allocation; one {@link Supervisor.tick} fans out exactly that many concurrent
- * work-loop calls. This keeps the whole supervisor — scaling, balancing, lifecycle — fully testable
+ * work-loop calls. This keeps the whole supervisor - scaling, balancing, lifecycle - fully testable
  * with a fake work loop and no real processes, while preserving Horizon's semantics. The default
  * {@link workLoopFor} wraps a real `@plinthjs/queue` {@link Queue.work}.
  *
@@ -39,7 +39,7 @@ export interface WorkableQueue {
 }
 
 /**
- * The worker loop seam — one drain of a single queue, the `queue:work --once` equivalent. A
+ * The worker loop seam - one drain of a single queue, the `queue:work --once` equivalent. A
  * {@link Supervisor} calls this once per allocated slot per {@link Supervisor.tick}; the default
  * implementation ({@link workLoopFor}) delegates to a real {@link Queue.work}, but tests inject a fake
  * to drive the supervisor deterministically without a queue or processes.
@@ -47,54 +47,54 @@ export interface WorkableQueue {
 export type WorkLoop = (queue: string) => Promise<WorkSummary>
 
 /**
- * Reports the number of jobs currently pending on a queue — the seam the auto-balancer reads load
+ * Reports the number of jobs currently pending on a queue - the seam the auto-balancer reads load
  * from (the Horizon `AutoScaler` "size" probe). The default ({@link pendingSizeFor}) reads a real
  * {@link Queue.size}; tests inject a fake to script load and assert the resulting allocation.
  */
 export type PendingSize = (queue: string) => number
 
-/** How a {@link Supervisor} distributes its process pool across its queues — Horizon's `balance`. */
+/** How a {@link Supervisor} distributes its process pool across its queues - Horizon's `balance`. */
 export type BalanceStrategy = 'simple' | 'auto' | 'off'
 
-/** Lifecycle phase of a {@link Supervisor} — the `running`/`paused`/`terminated` state machine. */
+/** Lifecycle phase of a {@link Supervisor} - the `running`/`paused`/`terminated` state machine. */
 export type SupervisorState = 'running' | 'paused' | 'terminated'
 
-/** Construction options for a {@link Supervisor} — the Horizon `SupervisorOptions` equivalent. */
+/** Construction options for a {@link Supervisor} - the Horizon `SupervisorOptions` equivalent. */
 export interface SupervisorOptions {
-  /** Queues this supervisor drains, in priority order — the `--queue` list. Must be non-empty. */
+  /** Queues this supervisor drains, in priority order - the `--queue` list. Must be non-empty. */
   queues: string[]
-  /** Hard ceiling on total worker slots across all queues — the `maxProcesses` equivalent. */
+  /** Hard ceiling on total worker slots across all queues - the `maxProcesses` equivalent. */
   maxProcesses: number
   /**
-   * Floor on total worker slots when balancing — the `minProcesses` equivalent. Defaults to `1`.
+   * Floor on total worker slots when balancing - the `minProcesses` equivalent. Defaults to `1`.
    * The auto-balancer keeps at least this many slots per queue so an idle queue is not starved.
    */
   minProcesses?: number
   /**
-   * How to spread {@link SupervisorOptions.maxProcesses} across the queues — Horizon's `balance`:
+   * How to spread {@link SupervisorOptions.maxProcesses} across the queues - Horizon's `balance`:
    * `'off'` puts the whole pool on the first queue; `'simple'` splits it evenly; `'auto'` shifts
    * slots toward busier queues each rebalance. Defaults to `'off'`.
    */
   balance?: BalanceStrategy
   /**
-   * Most slots the `'auto'` balancer may move *in or out of any single queue* per rebalance — the
+   * Most slots the `'auto'` balancer may move *in or out of any single queue* per rebalance - the
    * `balanceMaxShift` equivalent, damping oscillation. Defaults to `1`. Ignored unless `balance` is
    * `'auto'`.
    */
   balanceMaxShift?: number
   /**
-   * Minimum milliseconds between `'auto'` rebalances — the `balanceCooldown` equivalent (seconds in
+   * Minimum milliseconds between `'auto'` rebalances - the `balanceCooldown` equivalent (seconds in
    * Horizon, milliseconds here to match the injected {@link Clock}). A {@link Supervisor.tick} within
    * the cooldown of the last rebalance leaves the allocation untouched. Defaults to `0` (rebalance
    * every tick). Ignored unless `balance` is `'auto'`.
    */
   balanceCooldownMs?: number
-  /** Returns the current time in epoch milliseconds — drives the balance cooldown. Defaults to `Date.now`. */
+  /** Returns the current time in epoch milliseconds - drives the balance cooldown. Defaults to `Date.now`. */
   now?: Clock
 }
 
 /**
- * Wrap a real `@plinthjs/queue` driver as a {@link WorkLoop} — the default worker loop. Each call drains
+ * Wrap a real `@plinthjs/queue` driver as a {@link WorkLoop} - the default worker loop. Each call drains
  * the queue once via {@link WorkableQueue.work}; the supervisor handles concurrency and cadence. The
  * queue name is accepted for signature parity (one driver already targets a single connection).
  */
@@ -103,19 +103,19 @@ export function workLoopFor(queue: WorkableQueue): WorkLoop {
 }
 
 /**
- * Wrap a real `@plinthjs/queue` {@link Queue} as a {@link PendingSize} probe — the default load probe.
+ * Wrap a real `@plinthjs/queue` {@link Queue} as a {@link PendingSize} probe - the default load probe.
  * Reads {@link Queue.size} so the auto-balancer can weight allocation by real pending depth.
  */
 export function pendingSizeFor(queue: Queue): PendingSize {
   return (_name: string): number => queue.size()
 }
 
-/** A {@link WorkSummary} with both counters zeroed — returned for idle/paused slots. */
+/** A {@link WorkSummary} with both counters zeroed - returned for idle/paused slots. */
 function emptySummary(): WorkSummary {
   return { processed: 0, failed: 0 }
 }
 
-/** Sum the `processed`/`failed` counters of many summaries into one — used to fold a tick's results. */
+/** Sum the `processed`/`failed` counters of many summaries into one - used to fold a tick's results. */
 function sumSummaries(summaries: readonly WorkSummary[]): WorkSummary {
   let processed = 0
   let failed = 0
@@ -127,7 +127,7 @@ function sumSummaries(summaries: readonly WorkSummary[]): WorkSummary {
 }
 
 /**
- * `Supervisor` — manages a pool of logical worker slots draining one or more queues through an
+ * `Supervisor` - manages a pool of logical worker slots draining one or more queues through an
  * injected {@link WorkLoop}, the Horizon `Supervisor` equivalent (headless). It tracks a per-queue
  * allocation ({@link Supervisor.processes}), supports manual {@link Supervisor.scale} and an automatic
  * {@link SupervisorOptions.balance | balancer} that shifts slots toward busier queues, and exposes a
@@ -149,7 +149,7 @@ export class Supervisor {
   private readonly cooldownMs: number
   private readonly now: Clock
 
-  /** Current per-queue slot allocation, keyed by queue name — the live {@link Supervisor.processes}. */
+  /** Current per-queue slot allocation, keyed by queue name - the live {@link Supervisor.processes}. */
   private readonly allocation = new Map<string, number>()
   private phase: SupervisorState = 'paused'
   private totalProcesses: number
@@ -157,11 +157,11 @@ export class Supervisor {
   private lastBalanceAt: number | undefined
 
   /**
-   * @param workLoop The per-slot drain seam — wrap a real queue with {@link workLoopFor}, or inject a
+   * @param workLoop The per-slot drain seam - wrap a real queue with {@link workLoopFor}, or inject a
    *                 fake in tests.
    * @param options  The {@link SupervisorOptions}. `maxProcesses` is the pool size; `balance` and the
    *                 `balance*` knobs govern how it spreads across `queues`.
-   * @param pendingSize The load probe the `'auto'` balancer reads — wrap a real queue with
+   * @param pendingSize The load probe the `'auto'` balancer reads - wrap a real queue with
    *                    {@link pendingSizeFor}, or inject a fake. Defaults to reporting `0` (no load),
    *                    which keeps the `'auto'` balancer at the even baseline.
    */
@@ -185,7 +185,7 @@ export class Supervisor {
     this.seedAllocation()
   }
 
-  /** The lifecycle phase — `'running'`, `'paused'`, or `'terminated'`. The `status` equivalent. */
+  /** The lifecycle phase - `'running'`, `'paused'`, or `'terminated'`. The `status` equivalent. */
   state(): SupervisorState {
     return this.phase
   }
@@ -196,7 +196,7 @@ export class Supervisor {
   }
 
   /**
-   * Begin (or resume) dispatching work — the `start` equivalent. Moves the supervisor to `'running'`.
+   * Begin (or resume) dispatching work - the `start` equivalent. Moves the supervisor to `'running'`.
    * A terminated supervisor cannot be restarted; calling `start()` on one throws. Idempotent while
    * already running. Returns `this`.
    */
@@ -209,7 +209,7 @@ export class Supervisor {
   }
 
   /**
-   * Pause dispatching — the `pause` equivalent. The supervisor stays alive but {@link Supervisor.tick}
+   * Pause dispatching - the `pause` equivalent. The supervisor stays alive but {@link Supervisor.tick}
    * becomes a no-op until {@link Supervisor.continue}; in-flight work-loop calls are not interrupted.
    * No-op (stays paused) if already paused; throws if terminated. Returns `this`.
    */
@@ -222,7 +222,7 @@ export class Supervisor {
   }
 
   /**
-   * Resume dispatching after a {@link Supervisor.pause} — the `continue` equivalent. Moves the
+   * Resume dispatching after a {@link Supervisor.pause} - the `continue` equivalent. Moves the
    * supervisor back to `'running'`. No-op if already running; throws if terminated. Returns `this`.
    */
   continue(): this {
@@ -234,7 +234,7 @@ export class Supervisor {
   }
 
   /**
-   * Stop the supervisor permanently — the `terminate` equivalent. Moves it to `'terminated'`; further
+   * Stop the supervisor permanently - the `terminate` equivalent. Moves it to `'terminated'`; further
    * {@link Supervisor.tick}s are no-ops and the lifecycle verbs throw. Idempotent. Returns `this`.
    */
   terminate(): this {
@@ -242,18 +242,18 @@ export class Supervisor {
     return this
   }
 
-  /** The queues this supervisor drains, in priority order — a defensive copy. */
+  /** The queues this supervisor drains, in priority order - a defensive copy. */
   watching(): string[] {
     return [...this.queues]
   }
 
-  /** Total worker slots currently allocated across all queues — the sum of {@link Supervisor.processes}. */
+  /** Total worker slots currently allocated across all queues - the sum of {@link Supervisor.processes}. */
   processCount(): number {
     return this.totalProcesses
   }
 
   /**
-   * The current per-queue slot allocation as a plain map (queue name → slot count) — the Horizon
+   * The current per-queue slot allocation as a plain map (queue name → slot count) - the Horizon
    * "processes per queue" view. A defensive copy: mutating it does not affect the supervisor.
    */
   processes(): Record<string, number> {
@@ -270,7 +270,7 @@ export class Supervisor {
   }
 
   /**
-   * Resize the worker pool to `n` total slots — the `scale` equivalent — clamped to
+   * Resize the worker pool to `n` total slots - the `scale` equivalent - clamped to
    * `[1, maxProcesses]`, then re-spread across the queues using the configured balance strategy. Use
    * this to grow or shrink capacity at runtime. Returns `this`.
    */
@@ -281,7 +281,7 @@ export class Supervisor {
   }
 
   /**
-   * Run one round of work — the heart of the supervisor. When `'running'`, this first applies the
+   * Run one round of work - the heart of the supervisor. When `'running'`, this first applies the
    * `'auto'` balancer (subject to the cooldown), then issues one concurrent {@link WorkLoop} call per
    * allocated slot across all queues and folds every result into a single {@link WorkSummary}. When
    * paused or terminated it does no work and returns a zeroed summary. Awaiting the returned promise
@@ -302,7 +302,7 @@ export class Supervisor {
   }
 
   /**
-   * Tick repeatedly until the supervisor leaves the `'running'` state — a convenience driver for the
+   * Tick repeatedly until the supervisor leaves the `'running'` state - a convenience driver for the
    * `queue:work` loop. Folds every tick's {@link WorkSummary} into a running total. The supervisor must
    * already be {@link Supervisor.start | started}; if it is not running this returns immediately with a
    * zeroed summary. A `shouldContinue` predicate (checked after each tick) lets tests bound the loop;
@@ -321,7 +321,7 @@ export class Supervisor {
   }
 
   /**
-   * Force one `'auto'` rebalance immediately, ignoring the cooldown — exposed for tests and manual
+   * Force one `'auto'` rebalance immediately, ignoring the cooldown - exposed for tests and manual
    * control. Re-spreads the current pool across the queues weighted by {@link PendingSize}. Returns
    * the resulting per-queue allocation. A no-op for non-`'auto'` strategies (returns the current map).
    */

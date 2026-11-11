@@ -7,7 +7,7 @@
  */
 
 /**
- * The dispatcher seam a {@link Repository} announces cache events through — the, reduced to the single method caching needs.
+ * The dispatcher seam a {@link Repository} announces cache events through - the, reduced to the single method caching needs.
  * `@plinthjs/events` satisfies it structurally; so does any `{ dispatch }` object.
  */
 export interface CacheEventDispatcher {
@@ -47,10 +47,10 @@ export class CacheHit extends CacheEvent {
   }
 }
 
-/** Fired when a `get` misses (absent or expired) — the `CacheMissed` equivalent. */
+/** Fired when a `get` misses (absent or expired) - the `CacheMissed` equivalent. */
 export class CacheMissed extends CacheEvent {}
 
-/** Fired when a value is stored successfully — the `KeyWritten` equivalent. */
+/** Fired when a value is stored successfully - the `KeyWritten` equivalent. */
 export class KeyWritten extends CacheEvent {
   /**
    * @param storeName {@inheritDoc CacheEvent}
@@ -68,7 +68,7 @@ export class KeyWritten extends CacheEvent {
   }
 }
 
-/** Fired when a store rejects a write — the `KeyWriteFailed` equivalent. */
+/** Fired when a store rejects a write - the `KeyWriteFailed` equivalent. */
 export class KeyWriteFailed extends CacheEvent {
   /**
    * @param storeName {@inheritDoc CacheEvent}
@@ -86,10 +86,10 @@ export class KeyWriteFailed extends CacheEvent {
   }
 }
 
-/** Fired when a key is removed — the `KeyForgotten` equivalent. */
+/** Fired when a key is removed - the `KeyForgotten` equivalent. */
 export class KeyForgotten extends CacheEvent {}
 
-/** Fired when the whole store is flushed — the `CacheFlushed` equivalent (no key applies). */
+/** Fired when the whole store is flushed - the `CacheFlushed` equivalent (no key applies). */
 export class CacheFlushed {
   /** @param storeName The configured name of the store that was flushed, when known. */
   constructor(readonly storeName: string | undefined) {}

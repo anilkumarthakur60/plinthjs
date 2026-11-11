@@ -8,7 +8,7 @@ import { ChannelManager, ReverbServer, WebSocketServer } from './server'
 import type { SocketLike } from './connection'
 import type { Frame } from './frame'
 
-/** A fake socket that records every buffer written to it — no real network involved. */
+/** A fake socket that records every buffer written to it - no real network involved. */
 class FakeSocket implements SocketLike {
   readonly written: Buffer[] = []
   ended = false

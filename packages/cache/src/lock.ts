@@ -3,7 +3,7 @@
  * is acquired by atomically writing a sentinel key into a {@link Store} only if it is absent
  * (`store.add`), so two competing callers cannot both win. {@link ArrayLock} is the in-memory
  * implementation built over {@link ArrayStore}. Blocking acquisition retries against the injected
- * clock and throws {@link LockTimeoutError} on timeout — never the wall clock, so tests stay
+ * clock and throws {@link LockTimeoutError} on timeout - never the wall clock, so tests stay
  * deterministic.
  */
 
@@ -29,13 +29,13 @@ export interface Lock {
   /** Release the lock so another caller may acquire it. */
   release(): Promise<void>
   /**
-   * Acquire, run `callback` (when given), then release in a `finally` — the `Lock::get` equivalent.
+   * Acquire, run `callback` (when given), then release in a `finally` - the `Lock::get` equivalent.
    * Returns the callback's result when acquired, the bare `true` when acquired without a callback,
    * or `false` when the lock could not be taken (in which case `callback` never runs).
    */
   get<T>(callback?: () => T | Promise<T>): Promise<T | boolean>
   /**
-   * Block until the lock is acquired or `seconds` elapse, retrying against the injected clock — the
+   * Block until the lock is acquired or `seconds` elapse, retrying against the injected clock - the
    * `Lock::block` equivalent. Runs `callback` (when given) once acquired and always releases.
    *
    * @throws {LockTimeoutError} when the lock cannot be acquired within `seconds`.
@@ -57,7 +57,7 @@ export interface ArrayLockOptions {
 const HELD = 1
 
 /**
- * `ArrayLock` — the lock over an array/store backend. Acquisition writes the
+ * `ArrayLock` - the lock over an array/store backend. Acquisition writes the
  * lock key via {@link Store.add} (set-only-if-absent), so contention is resolved atomically: only
  * the first writer for a given key succeeds until it releases.
  */
@@ -122,7 +122,7 @@ export class ArrayLock implements Lock {
   }
 }
 
-/** Real-clock sleep used when no `sleep` is injected — never exercised by deterministic tests. */
+/** Real-clock sleep used when no `sleep` is injected - never exercised by deterministic tests. */
 function defaultSleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms))
 }

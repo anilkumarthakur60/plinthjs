@@ -1,5 +1,5 @@
 /**
- * The error bag — that a {@link Validator}
+ * The error bag - that a {@link Validator}
  * accumulates failures into. Messages are grouped per field, preserving the order in which
  * they were added, so `first()` returns the earliest failure for a field just.
  */
@@ -8,7 +8,7 @@ export class ErrorBag {
   private readonly messages = new Map<string, string[]>()
 
   /**
-   * Record a failure message for a field. Mirrors `MessageBag::add()` — appends to the field's
+   * Record a failure message for a field. Mirrors `MessageBag::add()` - appends to the field's
    * existing messages rather than replacing them.
    */
   add(field: string, message: string): this {
@@ -30,7 +30,7 @@ export class ErrorBag {
   }
 
   /**
-   * The first message for `field`, or — when `field` is omitted — the first message of the
+   * The first message for `field`, or - when `field` is omitted - the first message of the
    * first field that has any. Returns `''` when nothing matches, like `MessageBag::first()`.
    */
   first(field?: string): string {

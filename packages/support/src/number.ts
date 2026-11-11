@@ -1,5 +1,5 @@
 /**
- * `Num` — number formatting helpers.
+ * `Num` - number formatting helpers.
  * Named `Num` to avoid shadowing the global `Number`.
  */
 
@@ -80,7 +80,7 @@ export const Num = {
   },
 
   /**
-   * Spell an integer in English words (US style — no "and"), e.g. `1234` →
+   * Spell an integer in English words (US style - no "and"), e.g. `1234` →
    * "one thousand two hundred thirty-four". English-only.
    *
    * Non-integer input is truncated toward zero and only the integer part is spelled.
@@ -158,7 +158,7 @@ export const Num = {
   /**
    * Best-effort parse of an integer from a string: strips grouping separators, currency
    * symbols, spaces, and any other non `[0-9+-]` characters, then {@link Number.parseInt}.
-   * Returns `NaN` when unparseable. English-only best effort — there is no `Intl` reverse
+   * Returns `NaN` when unparseable. English-only best effort - there is no `Intl` reverse
    * parser, so `locale` is accepted but unused.
    */
   parseInt(value: string, locale?: string): number {
@@ -242,7 +242,7 @@ const SPELL_TENS: readonly string[] = [
   'ninety',
 ]
 
-/** Spell a number in `[0, 999]` (no leading "zero" for 0 — callers skip empty chunks). */
+/** Spell a number in `[0, 999]` (no leading "zero" for 0 - callers skip empty chunks). */
 function spellChunk(value: number): string {
   const parts: string[] = []
   const hundreds = Math.floor(value / 100)

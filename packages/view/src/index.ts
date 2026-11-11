@@ -1,7 +1,7 @@
 /**
- * @plinthjs/view — a template view layer.
+ * @plinthjs/view - a template view layer.
  *
- * {@link compile} turns a template string into a render function — `{{ }}` HTML-escaped interpolation,
+ * {@link compile} turns a template string into a render function - `{{ }}` HTML-escaped interpolation,
  * `{!! !!}` raw, `{{-- --}}` comments, and `@if`/`@elseif`/`@else`/`@unless`/`@isset`/`@empty`/
  * `@switch`/`@once`/`@error`/`@session`/`@foreach`/
  * `@forelse`/`@for`/`@while`/`@continue`/`@break` control flow, `@auth`/`@guest` (keyed on the

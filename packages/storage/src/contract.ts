@@ -1,6 +1,6 @@
 /**
  * The filesystem seam. A
- * {@link Disk} is a single named storage location (local directory, in-memory tree, and — later —
+ * {@link Disk} is a single named storage location (local directory, in-memory tree, and - later -
  * cloud buckets) exposed as a uniform async API so the layer above (`Storage::disk(...)`) never
  * cares which driver backs it. {@link import('./disk').MemoryDisk} is the fully deterministic
  * in-memory disk used by tests and ephemeral work; {@link import('./local-disk').LocalDisk} lives
@@ -14,7 +14,7 @@ import type { Readable } from 'node:stream'
 /** File visibility, public or private. */
 export type Visibility = 'public' | 'private'
 
-/** Options accepted by {@link Disk.put} and the `putFile*` helpers — the `$options` array equivalent. */
+/** Options accepted by {@link Disk.put} and the `putFile*` helpers - the `$options` array equivalent. */
 export interface PutOptions {
   /** Visibility to apply to the written file. */
   visibility?: Visibility
@@ -26,26 +26,26 @@ export interface ChecksumOptions {
   algo?: string
 }
 
-/** Options for {@link Disk.temporaryUrl} — the signing secret for the HMAC signature. */
+/** Options for {@link Disk.temporaryUrl} - the signing secret for the HMAC signature. */
 export interface TemporaryUrlOptions {
   /** The shared secret used to sign (and later verify) the URL. */
   key: string
 }
 
 /**
- * The structural shape of an uploaded file a disk can store — matches `@plinthjs/http`'s
+ * The structural shape of an uploaded file a disk can store - matches `@plinthjs/http`'s
  * `UploadedFile` without importing it (every member is optional, so any richer upload object
  * satisfies it). `buffer()`/`get()` expose the raw bytes; `hashName()` supplies framework-style
  * unique naming; `getClientOriginalName()` contributes the extension for generated names.
  */
 export interface UploadedFileLike {
-  /** A unique storage filename preserving the original extension — `$file->hashName()`. */
+  /** A unique storage filename preserving the original extension - `$file->hashName()`. */
   hashName?(): string
-  /** The client-supplied original filename — `$file->getClientOriginalName()`. */
+  /** The client-supplied original filename - `$file->getClientOriginalName()`. */
   getClientOriginalName?(): string
   /** The raw uploaded bytes. */
   buffer?(): Buffer
-  /** The raw uploaded bytes — `$file->get()`. */
+  /** The raw uploaded bytes - `$file->get()`. */
   get?(): Buffer
 }
 
@@ -71,8 +71,8 @@ export interface Disk {
    */
   put(path: string, contents: string | Buffer, options?: PutOptions): Promise<boolean>
   /**
-   * Store `file` in `dir` under `name` — or a generated unique name (the file's `hashName()`, else
-   * a random 40-hex name) when omitted — returning the stored relative path. The `putFile`
+   * Store `file` in `dir` under `name` - or a generated unique name (the file's `hashName()`, else
+   * a random 40-hex name) when omitted - returning the stored relative path. The `putFile`
    * equivalent.
    */
   putFile(dir: string, file: PutableFile, name?: string): Promise<string>
@@ -103,7 +103,7 @@ export interface Disk {
    */
   mimeType(path: string): Promise<string>
   /**
-   * The public URL for a file — the disk's configured `urlBase` joined with the path. Throws when
+   * The public URL for a file - the disk's configured `urlBase` joined with the path. Throws when
    * the disk has no `urlBase` configured. The `url` equivalent.
    */
   url(path: string): string
@@ -148,7 +148,7 @@ export interface Disk {
   /** Relative paths of every file under `dir`, recursively. The `allFiles` equivalent. */
   allFiles(dir?: string): Promise<string[]>
   /**
-   * Relative paths of every file matching the glob `pattern` (`*`, `**`, `?` — see
+   * Relative paths of every file matching the glob `pattern` (`*`, `**`, `?` - see
    * {@link import('./glob').globToRegExp}), sorted. The `glob` equivalent over relative keys.
    */
   glob(pattern: string): Promise<string[]>

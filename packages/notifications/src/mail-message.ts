@@ -6,15 +6,15 @@
  *
  * Every builder is fluent (returns `this`) so a `toMail` reads:
  * `new MailMessage().subject('Hi').greeting('Hello!').line('Welcome.').action('Go', url)`.
- * {@link MailMessage.render} flattens the accumulated state into a transport-agnostic shape — the
- * structured fields, a plain-text rendering, **and** a clean inline-styled HTML rendering — so a {@link MailChannel}
+ * {@link MailMessage.render} flattens the accumulated state into a transport-agnostic shape - the
+ * structured fields, a plain-text rendering, **and** a clean inline-styled HTML rendering - so a {@link MailChannel}
  * transport can deliver whichever part it prefers.
  */
 
-/** The severity of a {@link MailMessage} — the `$level` (`info`/`success`/`error`). */
+/** The severity of a {@link MailMessage} - the `$level` (`info`/`success`/`error`). */
 export type MailMessageLevel = 'info' | 'success' | 'error'
 
-/** The action-button background per {@link MailMessageLevel} — the usual button color classes. */
+/** The action-button background per {@link MailMessageLevel} - the usual button color classes. */
 const BUTTON_COLORS: Record<MailMessageLevel, string> = {
   info: '#2d3748',
   success: '#48bb78',
@@ -31,7 +31,7 @@ function escapeHtml(value: string): string {
     .replaceAll("'", '&#39;')
 }
 
-/** The rendered shape of a {@link MailMessage} — what {@link MailMessage.render} returns. */
+/** The rendered shape of a {@link MailMessage} - what {@link MailMessage.render} returns. */
 export interface RenderedMailMessage {
   /** The email subject line, or `undefined` when none was set. */
   subject: string | undefined
@@ -45,7 +45,7 @@ export interface RenderedMailMessage {
   actionUrl: string | undefined
   /** The closing salutation (e.g. `Regards, Plinth`), or `undefined` when none was set. */
   salutation: string | undefined
-  /** The message level — `info` unless {@link MailMessage.level} (or `success`/`error`) was used. */
+  /** The message level - `info` unless {@link MailMessage.level} (or `success`/`error`) was used. */
   level: MailMessageLevel
   /** A plain-text rendering of the whole message, ready to drop into a text/plain part. */
   text: string
@@ -54,7 +54,7 @@ export interface RenderedMailMessage {
 }
 
 /**
- * `MailMessage` — a fluent, transport-agnostic email body.
+ * `MailMessage` - a fluent, transport-agnostic email body.
  * Accumulate a subject, greeting,
  * body lines, one action, a salutation, and a level via the chainable builders, then
  * {@link MailMessage.render} it for a {@link MailChannel} transport.
@@ -76,7 +76,7 @@ export class MailMessage {
   private levelValue: MailMessageLevel = 'info'
 
   /**
-   * Set the email subject — the `MailMessage::subject` equivalent. Returns `this` for chaining.
+   * Set the email subject - the `MailMessage::subject` equivalent. Returns `this` for chaining.
    *
    * @param subject The subject line.
    */
@@ -86,7 +86,7 @@ export class MailMessage {
   }
 
   /**
-   * Set the opening greeting (e.g. `Hello!`) — the `MailMessage::greeting` equivalent. Returns
+   * Set the opening greeting (e.g. `Hello!`) - the `MailMessage::greeting` equivalent. Returns
    * `this` for chaining.
    *
    * @param greeting The greeting line.
@@ -97,7 +97,7 @@ export class MailMessage {
   }
 
   /**
-   * Append a body paragraph — the `MailMessage::line` equivalent. Lines render in the order added.
+   * Append a body paragraph - the `MailMessage::line` equivalent. Lines render in the order added.
    * Returns `this` for chaining.
    *
    * @param line A single paragraph of body text.
@@ -108,7 +108,7 @@ export class MailMessage {
   }
 
   /**
-   * Append several body paragraphs at once — the `MailMessage::lines` equivalent. Order is
+   * Append several body paragraphs at once - the `MailMessage::lines` equivalent. Order is
    * preserved. Returns `this` for chaining.
    *
    * @param lines The paragraphs to append, in order.
@@ -119,7 +119,7 @@ export class MailMessage {
   }
 
   /**
-   * Set the single call-to-action button — the `MailMessage::action` equivalent. A message carries
+   * Set the single call-to-action button - the `MailMessage::action` equivalent. A message carries
    * at most one action; calling this again overwrites the previous one. Returns `this` for chaining.
    *
    * @param text The button label (e.g. `Verify Email`).
@@ -132,7 +132,7 @@ export class MailMessage {
   }
 
   /**
-   * Set the closing salutation (e.g. `Regards, Plinth`) — the `MailMessage::salutation` equivalent.
+   * Set the closing salutation (e.g. `Regards, Plinth`) - the `MailMessage::salutation` equivalent.
    * Returns `this` for chaining.
    *
    * @param salutation The salutation line.
@@ -143,7 +143,7 @@ export class MailMessage {
   }
 
   /**
-   * Set the message level — the `MailMessage::level` equivalent. The level tints the action
+   * Set the message level - the `MailMessage::level` equivalent. The level tints the action
    * button in the HTML rendering (`info` slate, `success` green, `error` red). Returns `this`.
    *
    * @param level One of `info`, `success`, or `error`.
@@ -153,19 +153,19 @@ export class MailMessage {
     return this
   }
 
-  /** Mark the message as reporting a successful operation — the `MailMessage::success` equivalent. */
+  /** Mark the message as reporting a successful operation - the `MailMessage::success` equivalent. */
   success(): this {
     return this.level('success')
   }
 
-  /** Mark the message as reporting an error — the `MailMessage::error` equivalent. */
+  /** Mark the message as reporting an error - the `MailMessage::error` equivalent. */
   error(): this {
     return this.level('error')
   }
 
   /**
-   * Flatten the accumulated state into a {@link RenderedMailMessage} — the structured fields plus
-   * matching plain-text and HTML renderings — ready for a {@link MailChannel} transport. Many frameworks render HTML from a
+   * Flatten the accumulated state into a {@link RenderedMailMessage} - the structured fields plus
+   * matching plain-text and HTML renderings - ready for a {@link MailChannel} transport. Many frameworks render HTML from a
    * template; here the HTML is assembled in-house with
    * inline styles (and every literal HTML-escaped), so it needs no template engine or stylesheet.
    */
@@ -195,7 +195,7 @@ export class MailMessage {
     return parts.join('\n\n')
   }
 
-  /** Assemble the inline-styled HTML body — greeting, lines, action button, salutation, in order. */
+  /** Assemble the inline-styled HTML body - greeting, lines, action button, salutation, in order. */
   private toHtml(): string {
     const parts: string[] = []
     if (this.greetingLine !== undefined) {

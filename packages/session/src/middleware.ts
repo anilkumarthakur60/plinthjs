@@ -26,7 +26,7 @@ export function getSession(req: Request): Session | undefined {
 }
 
 /**
- * The active session, or a thrown error when {@link startSession} did not run — the guaranteed-present
+ * The active session, or a thrown error when {@link startSession} did not run - the guaranteed-present
  * accessor for controllers behind the session middleware. Use
  * {@link getSession} when absence is a normal case.
  */

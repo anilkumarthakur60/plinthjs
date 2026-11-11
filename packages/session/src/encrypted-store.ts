@@ -2,15 +2,15 @@
  * The encrypting session decorator.
  * {@link EncryptedSessionStore} wraps any {@link SessionStore} and runs the JSON-serialized
  * attribute bag through a structural {@link SessionEncrypter} seam (the `@plinthjs/encryption`
- * `Encrypter` shape — `encryptString`/`decryptString`) before/after delegating, so the inner store
+ * `Encrypter` shape - `encryptString`/`decryptString`) before/after delegating, so the inner store
  * only ever sees ciphertext. A payload that fails to decrypt (tampered, wrong key, corrupt) reads
- * as `null`, starting a fresh session instead of throwing — the conventional `DecryptException` fallback.
+ * as `null`, starting a fresh session instead of throwing - the conventional `DecryptException` fallback.
  */
 
 import type { SessionStore } from './store'
 
 /**
- * The structural encrypter seam — the raw-string half of `@plinthjs/encryption`'s `Encrypter`, which
+ * The structural encrypter seam - the raw-string half of `@plinthjs/encryption`'s `Encrypter`, which
  * is assignable as-is. `decryptString` must throw on a tampered or otherwise undecryptable
  * payload; the store converts that throw into a fresh-session `null`.
  */
@@ -25,15 +25,15 @@ export interface SessionEncrypter {
 const PAYLOAD_KEY = 'payload'
 
 /**
- * `EncryptedSessionStore` — as a decorator. On
+ * `EncryptedSessionStore` - as a decorator. On
  * write the bag is JSON-serialized, encrypted, and handed to the inner store as the one-key bag
  * `{ payload: <ciphertext> }`; on read the ciphertext is decrypted and parsed back. Any failure
- * along that path — missing payload, decryption throw, corrupt JSON, non-record shape — resolves
+ * along that path - missing payload, decryption throw, corrupt JSON, non-record shape - resolves
  * to `null` so the manager simply starts a fresh session. `destroy` and `gc` delegate untouched,
  * so lifetime/garbage-collection semantics are exactly those of the wrapped store:
  *
  * ```ts
- * const encrypter = new Encrypter(key) // @plinthjs/encryption — matches the seam structurally
+ * const encrypter = new Encrypter(key) // @plinthjs/encryption - matches the seam structurally
  * const store = new EncryptedSessionStore(new FileSessionStore('/tmp/sessions'), encrypter)
  * const manager = new SessionManager(store)
  * ```
@@ -58,7 +58,7 @@ export class EncryptedSessionStore implements SessionStore {
     try {
       json = this.encrypter.decryptString(ciphertext)
     } catch {
-      // Tampered/undecryptable payload — start a fresh session rather than throwing.
+      // Tampered/undecryptable payload - start a fresh session rather than throwing.
       return null
     }
     let parsed: unknown

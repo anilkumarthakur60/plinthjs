@@ -93,7 +93,7 @@ describe('authenticateSession middleware', () => {
   })
 })
 
-describe('authenticateSession — password-hash check (AuthenticateSession)', () => {
+describe('authenticateSession - password-hash check (AuthenticateSession)', () => {
   it('stamps the password hash into the session on first sight', async () => {
     const store = new ArraySessionStore()
     await store.write('known', { 'auth.id': 1 })

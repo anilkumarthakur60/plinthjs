@@ -1,5 +1,5 @@
 /**
- * `ValidatedInput` — the immutable wrapper around a validator's validated data, following the
+ * `ValidatedInput` - the immutable wrapper around a validator's validated data, following the
  * conventional design. Dot-paths work throughout (`input('user.name')`,
  * `only(['user.name'])`, …) and the instance iterates as `[key, value]` entries.
  */
@@ -105,7 +105,7 @@ export class ValidatedInput implements Iterable<[string, unknown]> {
     return Object.entries(this.inputData)[Symbol.iterator]()
   }
 
-  /** JSON representation — the raw input record (`JSON.stringify` calls this). */
+  /** JSON representation - the raw input record (`JSON.stringify` calls this). */
   toJSON(): Record<string, unknown> {
     return this.all()
   }

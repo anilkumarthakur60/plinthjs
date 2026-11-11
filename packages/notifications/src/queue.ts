@@ -1,5 +1,5 @@
 /**
- * The queued-notification seam — the `SendQueuedNotifications` equivalent. A notification can opt in to being *queued*
+ * The queued-notification seam - the `SendQueuedNotifications` equivalent. A notification can opt in to being *queued*
  * (handed to a background worker) rather than sent inline. Because Plinth notifications are plain
  * classes rather than container-resolved jobs, the opt-in is expressed as a branded {@link SHOULD_QUEUE}
  * flag the {@link NotificationSender} reads, mirroring how `@plinthjs/events` marks queued listeners.
@@ -7,7 +7,7 @@
  * When a notification is queued, the sender wraps the deferred send in a {@link QueuedNotificationJob}
  * and pushes it onto an injectable {@link NotificationQueue}. The default ({@link runInlineQueue})
  * runs each job the moment it is pushed, so an unconfigured sender treats queued notifications exactly
- * like synchronous ones — the usual `sync` connection behaviour. Everything here is dependency-free:
+ * like synchronous ones - the usual `sync` connection behaviour. Everything here is dependency-free:
  * inject any `{ push(job) }` (a real queue driver, an in-memory array, a test spy) to defer for real.
  */
 
@@ -25,13 +25,13 @@ export interface QueuedNotificationJob {
    * ignores it (runs immediately); a real queue driver honours it.
    */
   readonly delay: number | undefined
-  /** Perform the deferred delivery — runs the underlying {@link NotificationSender.sendNow}. */
+  /** Perform the deferred delivery - runs the underlying {@link NotificationSender.sendNow}. */
   handle(): Promise<void>
 }
 
 /**
  * The seam a {@link NotificationSender} hands queued notifications to instead of delivering them
- * inline — the usual connection notifications are dispatched
+ * inline - the usual connection notifications are dispatched
  * onto. Intentionally a single method so an in-memory array, a real queue driver, or a test spy all
  * satisfy it. The default ({@link runInlineQueue}) runs each job immediately.
  */
@@ -79,7 +79,7 @@ export function delayOf(notification: object): number | undefined {
 
 /**
  * Mark `notification` as queued so {@link NotificationSender.send} defers it onto its
- * {@link NotificationQueue} instead of delivering inline — the `implements ShouldQueue`
+ * {@link NotificationQueue} instead of delivering inline - the `implements ShouldQueue`
  * equivalent applied to an instance. Optionally hold the job for `delay` milliseconds (the
  * `->delay(...)` equivalent). Mutates and returns `notification` so it reads fluently at the call
  * site: `sender.send(user, queueable(new Welcome(), 5000))`.
@@ -97,7 +97,7 @@ export function queueable<T extends object>(notification: T, delay?: number): T 
 /**
  * The default {@link NotificationQueue}: runs every job inline the moment it is pushed, so a sender
  * with no configured queue behaves exactly as if its queued notifications were sent synchronously.
- * Mirrors the usual `sync` queue connection — the delay is ignored (no real worker to hold the job).
+ * Mirrors the usual `sync` queue connection - the delay is ignored (no real worker to hold the job).
  */
 export const runInlineQueue: NotificationQueue = {
   async push(job: QueuedNotificationJob): Promise<void> {

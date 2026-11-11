@@ -1,4 +1,4 @@
-/** The Express contender — same scenarios as plinth.ts. */
+/** The Express contender - same scenarios as plinth.ts. */
 import express from 'express'
 
 import { PORTS, ROUTE_COUNT } from './shared.js'

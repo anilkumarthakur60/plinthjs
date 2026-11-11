@@ -1,5 +1,5 @@
 /**
- * `ValidatedInput` — returned by
+ * `ValidatedInput` - returned by
  * `Validator.safe()`. Wraps the validated data and offers `all()`/`only()`/`except()`/`merge()`
  * with dot-path support. Implemented locally (not imported from `@plinthjs/support`) to keep the
  * validation package decoupled.
@@ -10,12 +10,12 @@ import { dataGet } from '@plinthjs/support'
 export class ValidatedInput {
   constructor(private readonly data: Record<string, unknown>) {}
 
-  /** Every validated value — `$validated->all()`. */
+  /** Every validated value - `$validated->all()`. */
   all(): Record<string, unknown> {
     return { ...this.data }
   }
 
-  /** Only the given (dot-path) keys — `$validated->only('name', 'profile.age')`. */
+  /** Only the given (dot-path) keys - `$validated->only('name', 'profile.age')`. */
   only(...keys: (string | readonly string[])[]): Record<string, unknown> {
     const out: Record<string, unknown> = {}
     for (const key of keys.flat()) {
@@ -28,7 +28,7 @@ export class ValidatedInput {
     return out
   }
 
-  /** Everything except the given (dot-path) keys — `$validated->except('password')`. */
+  /** Everything except the given (dot-path) keys - `$validated->except('password')`. */
   except(...keys: (string | readonly string[])[]): Record<string, unknown> {
     const out = structuredClone(this.data)
     for (const key of keys.flat()) {
@@ -37,7 +37,7 @@ export class ValidatedInput {
     return out
   }
 
-  /** The validated data merged with `items` (items win) — `$validated->merge([...])`. */
+  /** The validated data merged with `items` (items win) - `$validated->merge([...])`. */
   merge(items: Record<string, unknown>): Record<string, unknown> {
     return { ...this.data, ...items }
   }

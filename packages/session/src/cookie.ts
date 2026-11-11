@@ -1,9 +1,9 @@
 /**
- * Cookie parsing, serialization, and optional signing — the conventional API /
+ * Cookie parsing, serialization, and optional signing - the conventional API /
  * `Symfony\HttpFoundation\Cookie` plus `CookieValuePrefix` HMAC layer. {@link parseCookies} turns a
  * request `Cookie:` header into a record; {@link serializeCookie} builds a `Set-Cookie:` value with
  * the usual attributes. Signed cookies ({@link sign} / {@link unsign}) prepend an HMAC-SHA256 tag so
- * tampering is detected via a timing-safe compare — the `EncryptCookies`/`hash_equals` equivalent.
+ * tampering is detected via a timing-safe compare - the `EncryptCookies`/`hash_equals` equivalent.
  */
 
 import { createHmac, timingSafeEqual } from 'node:crypto'
@@ -11,7 +11,7 @@ import { createHmac, timingSafeEqual } from 'node:crypto'
 /** `SameSite` cookie policy values. */
 export type SameSite = 'Strict' | 'Lax' | 'None'
 
-/** Attributes for {@link serializeCookie} — mirrors the `Symfony\HttpFoundation\Cookie` options. */
+/** Attributes for {@link serializeCookie} - mirrors the `Symfony\HttpFoundation\Cookie` options. */
 export interface CookieOptions {
   /** URL path the cookie is scoped to. Emits `Path=`. */
   path?: string
@@ -30,7 +30,7 @@ export interface CookieOptions {
 }
 
 /**
- * Parse a request `Cookie:` header into a name/value record — the `$_COOKIE` populate equivalent.
+ * Parse a request `Cookie:` header into a name/value record - the `$_COOKIE` populate equivalent.
  * Splits on `;`, trims surrounding whitespace, URL-decodes each value, and ignores malformed pairs
  * (no `=`). On duplicate names the first occurrence wins, matching browser/PHP behaviour.
  */
@@ -49,7 +49,7 @@ export function parseCookies(header: string): Record<string, string> {
 }
 
 /**
- * Build a `Set-Cookie:` header value — the `Symfony\HttpFoundation\Cookie::__toString` equivalent.
+ * Build a `Set-Cookie:` header value - the `Symfony\HttpFoundation\Cookie::__toString` equivalent.
  * The value is URL-encoded; attributes are appended in a stable order. `maxAge`/`expires` are only
  * emitted when supplied, so an omitted lifetime yields a session cookie.
  */
@@ -68,11 +68,11 @@ export function serializeCookie(name: string, value: string, options: CookieOpti
   return segments.join('; ')
 }
 
-/** Separator between a signed cookie's HMAC tag and its payload — chosen to never appear in base64url. */
+/** Separator between a signed cookie's HMAC tag and its payload - chosen to never appear in base64url. */
 const SIGNATURE_SEPARATOR = '|'
 
 /**
- * Sign a cookie value with an HMAC-SHA256 tag — the `CookieValuePrefix`/`EncryptCookies` integrity
+ * Sign a cookie value with an HMAC-SHA256 tag - the `CookieValuePrefix`/`EncryptCookies` integrity
  * layer. Returns `"<tag>|<value>"` where `tag` is the URL-safe base64 HMAC of `value` under
  * `secret`. The payload itself is not encrypted, only authenticated; pair with {@link unsign}.
  */
@@ -81,7 +81,7 @@ export function sign(value: string, secret: string): string {
 }
 
 /**
- * Verify and strip a signed cookie produced by {@link sign} — returns the original value, or `null`
+ * Verify and strip a signed cookie produced by {@link sign} - returns the original value, or `null`
  * when the format is wrong or the tag does not match (tamper). The comparison is timing-safe so it
  * leaks nothing about how far a forged tag matched.
  */

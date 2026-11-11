@@ -4,7 +4,7 @@ The kernel of [Plinth](../../README.md): the service container, configuration, s
 the application lifecycle, and facades. Depends only on [`@plinthjs/support`](../support).
 
 > **Phased container (see [ADR-0001](../../docs/adr/0001-nestjs-as-runtime.md)).** This package
-> ships the container _surface_ — a conventional API — as a standalone IoC. It is backed by /
+> ships the container _surface_ - a conventional API - as a standalone IoC. It is backed by /
 > bridged to NestJS's DI at the Tier-3 HTTP integration point. Nest remains the runtime bet; this
 > only sequences when it's adopted.
 

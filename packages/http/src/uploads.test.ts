@@ -63,7 +63,7 @@ function sampleRequest(): Request {
   return multipartRequest(body)
 }
 
-describe('Request — file()', () => {
+describe('Request - file()', () => {
   it('returns a single UploadedFile for a singly-uploaded key', () => {
     const file = sampleRequest().file('document')
     expect(file).toBeInstanceOf(UploadedFile)
@@ -87,7 +87,7 @@ describe('Request — file()', () => {
   })
 })
 
-describe('Request — files()', () => {
+describe('Request - files()', () => {
   it('returns every file under a key as an array', () => {
     const body = buildMultipart([
       { name: 'docs', filename: '1.txt', contentType: 'text/plain', body: Buffer.from('one') },
@@ -105,7 +105,7 @@ describe('Request — files()', () => {
   })
 })
 
-describe('Request — hasFile()', () => {
+describe('Request - hasFile()', () => {
   it('is true for an uploaded file key', () => {
     const req = sampleRequest()
     expect(req.hasFile('document')).toBe(true)
@@ -119,7 +119,7 @@ describe('Request — hasFile()', () => {
   })
 })
 
-describe('Request — allFiles()', () => {
+describe('Request - allFiles()', () => {
   it('keys every uploaded file by its form field name', () => {
     const all = sampleRequest().allFiles()
     expect(Object.keys(all)).toEqual(expect.arrayContaining(['document', 'avatar']))
@@ -139,7 +139,7 @@ describe('Request — allFiles()', () => {
   })
 })
 
-describe('UploadedFile — metadata & bytes round-trip', () => {
+describe('UploadedFile - metadata & bytes round-trip', () => {
   it('exposes the original name, mime type, and size', () => {
     const file = sampleRequest().file('avatar') as UploadedFile
     expect(file.getClientOriginalName()).toBe('pixel.png')
@@ -169,7 +169,7 @@ describe('UploadedFile — metadata & bytes round-trip', () => {
   })
 })
 
-describe('UploadedFile — store/storeAs/move to disk', () => {
+describe('UploadedFile - store/storeAs/move to disk', () => {
   it('move() writes the exact bytes to a destination path', () => {
     const dir = mkdtempSync(path.join(tmpdir(), 'plinth-upload-'))
     try {
@@ -201,7 +201,7 @@ describe('UploadedFile — store/storeAs/move to disk', () => {
   })
 })
 
-describe('Request — multipart text fields merge into input', () => {
+describe('Request - multipart text fields merge into input', () => {
   it('exposes text fields via all() and input()', () => {
     const req = sampleRequest()
     expect(req.all()['title']).toBe('My Upload')
@@ -218,7 +218,7 @@ describe('Request — multipart text fields merge into input', () => {
   })
 })
 
-describe('Request — non-multipart requests are unaffected', () => {
+describe('Request - non-multipart requests are unaffected', () => {
   it('JSON bodies still parse with no files', () => {
     const req = new Request({
       method: 'POST',

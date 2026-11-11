@@ -1,17 +1,17 @@
 /**
- * The persistence seams the Fortify actions operate over — the Fortify "you bring your own
+ * The persistence seams the Fortify actions operate over - the Fortify "you bring your own
  * user model" boundary. {@link UserRepository} is the four-method storage seam every action talks to
  * ({@link UserRepository.findByEmail | findByEmail}, {@link UserRepository.findById | findById},
  * {@link UserRepository.create | create}, {@link UserRepository.update | update}); {@link Hasher} is
  * the password-hashing seam (structurally the `@plinthjs/encryption` `Hasher`, kept local so this
  * package stays dependency-free). {@link FortifyUser} is the record-backed user the in-memory
- * {@link ArrayUserRepository} returns — it implements the `@plinthjs/auth` `Authenticatable` contract so
+ * {@link ArrayUserRepository} returns - it implements the `@plinthjs/auth` `Authenticatable` contract so
  * the same users flow straight into auth's guards and {@link PasswordBroker} without adaptation.
  */
 import type { Authenticatable } from '@plinthjs/auth'
 
 /**
- * Password hashing seam — the subset of the `@plinthjs/encryption` `Hasher` the actions need. Declared
+ * Password hashing seam - the subset of the `@plinthjs/encryption` `Hasher` the actions need. Declared
  * locally (not imported) so `@plinthjs/accounts` adds no dependency on `@plinthjs/encryption`; the real
  * `Hasher` satisfies this shape, and tests can inject a trivial reversible stand-in.
  */
@@ -22,7 +22,7 @@ export interface Hasher {
   check(value: string, hashed: string): boolean
 }
 
-/** A user's stored attributes — an open record, since the app owns the real schema. */
+/** A user's stored attributes - an open record, since the app owns the real schema. */
 export type UserAttributes = Record<string, unknown>
 
 /** Two-factor state persisted alongside a user once they begin enrolling. */
@@ -71,7 +71,7 @@ export class FortifyUser implements Authenticatable {
 }
 
 /**
- * The storage seam every Fortify action reads and writes through — the Fortify user
+ * The storage seam every Fortify action reads and writes through - the Fortify user
  * repository boundary. Implementations may be backed by an ORM, an external service, or memory.
  */
 export interface UserRepository {
@@ -96,7 +96,7 @@ export interface ArrayUserRepositoryOptions {
 }
 
 /**
- * In-memory {@link UserRepository} keyed by auth identifier — the testing/small-app implementation.
+ * In-memory {@link UserRepository} keyed by auth identifier - the testing/small-app implementation.
  * Lookups are case-insensitive on email, matching the usual database collation.
  */
 export class ArrayUserRepository implements UserRepository {
@@ -141,7 +141,7 @@ export class ArrayUserRepository implements UserRepository {
     return Promise.resolve(user)
   }
 
-  /** Every stored user, in insertion order — convenience for assertions and seeding. */
+  /** Every stored user, in insertion order - convenience for assertions and seeding. */
   all(): FortifyUser[] {
     return [...this.store.values()]
   }

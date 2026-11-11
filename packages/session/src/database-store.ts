@@ -1,5 +1,5 @@
 /**
- * The database-backed session handler — the conventional API
+ * The database-backed session handler - the conventional API
  * equivalent, persisting each session as one row of the canonical `sessions` table
  * (`id`, `user_id`, `ip_address`, `user_agent`, `payload`, `last_activity`). Like the file store it
  * serializes the attribute bag to JSON, then base64-encodes it into `payload` exactly as the conventional
@@ -11,11 +11,11 @@
 
 import type { Clock, SessionStore } from './store'
 
-/** A value bindable into the session SQL — the portable subset of `@plinthjs/database`'s `Binding`. */
+/** A value bindable into the session SQL - the portable subset of `@plinthjs/database`'s `Binding`. */
 export type SessionDatabaseBinding = string | number | null
 
 /**
- * The structural database seam a {@link DatabaseSessionStore} persists through — the
+ * The structural database seam a {@link DatabaseSessionStore} persists through - the
  * the conventional API sliver the handler actually uses. A
  * `@plinthjs/database` `Connection` matches this shape as-is (its `select`/`statement` methods take
  * `(sql, bindings)` and return rows / a statement result), so wiring it up needs no adapter:
@@ -38,7 +38,7 @@ export interface SessionDatabase {
 }
 
 /**
- * Per-request context recorded onto the session row — the `user_id` / `ip_address` / `user_agent`
+ * Per-request context recorded onto the session row - the `user_id` / `ip_address` / `user_agent`
  * columns the usual handler fills from the container. Absent fields are written as SQL `NULL`.
  */
 export interface SessionRowContext {
@@ -50,12 +50,12 @@ export interface SessionRowContext {
   userAgent?: string
 }
 
-/** Options for a {@link DatabaseSessionStore} — table name, lifetime, clock, and row context. */
+/** Options for a {@link DatabaseSessionStore} - table name, lifetime, clock, and row context. */
 export interface DatabaseSessionStoreOptions {
   /** The sessions table name (identifier characters only). Defaults to `'sessions'`. */
   table?: string
   /**
-   * Seconds a session stays valid after its last write — the `minutes * 60` the usual implementation hands its
+   * Seconds a session stays valid after its last write - the `minutes * 60` the usual implementation hands its
    * database handler. Reads of older rows resolve to `null`. Defaults to 7200 (120 minutes).
    */
   lifetimeSeconds?: number
@@ -74,7 +74,7 @@ const DEFAULT_LIFETIME_SECONDS = 7200
  * `payload` and `last_activity` is set to the injected clock's
  * epoch-second reading, refreshing the row's lifetime. Reads decode the payload back into the bag
  * and resolve `null` for a missing, expired (`last_activity` older than the lifetime), or corrupt
- * row — the shared "absent -> null" contract. {@link DatabaseSessionStore.gc} deletes every row
+ * row - the shared "absent -> null" contract. {@link DatabaseSessionStore.gc} deletes every row
  * whose `last_activity` is at or beyond the supplied lifetime, following the usual `gc`.
  */
 export class DatabaseSessionStore implements SessionStore {
@@ -109,7 +109,7 @@ export class DatabaseSessionStore implements SessionStore {
     try {
       parsed = JSON.parse(Buffer.from(payload, 'base64').toString('utf8'))
     } catch {
-      // Corrupt payload — treat as a missing session rather than throwing.
+      // Corrupt payload - treat as a missing session rather than throwing.
       return null
     }
     if (!isBag(parsed)) return null
@@ -137,7 +137,7 @@ export class DatabaseSessionStore implements SessionStore {
         [id, ...bindings],
       )
     } catch {
-      // Lost an insert race (duplicate id) — fall back to an update, like the usual handler.
+      // Lost an insert race (duplicate id) - fall back to an update, like the usual handler.
       await this.performUpdate(id, bindings)
     }
   }
@@ -175,7 +175,7 @@ export class DatabaseSessionStore implements SessionStore {
     return lastActivitySeconds < this.currentEpochSeconds() - this.lifetimeSeconds
   }
 
-  /** The injected clock's reading as whole epoch seconds — the `last_activity` column unit. */
+  /** The injected clock's reading as whole epoch seconds - the `last_activity` column unit. */
   private currentEpochSeconds(): number {
     return Math.floor(this.now() / 1000)
   }

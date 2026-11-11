@@ -1,5 +1,5 @@
 /**
- * `Bus` — the Plinth command/message bus.
+ * `Bus` - the Plinth command/message bus.
  *
  * A command is any object; its constructor identifies which handler runs it. Register handlers
  * with {@link Bus.register} / {@link Bus.map}, then {@link Bus.dispatch} the command: it resolves
@@ -21,27 +21,27 @@ import { PendingChain } from './chain'
 import type { Job as QueueableJob } from '@plinthjs/queue'
 
 /**
- * A command class — anything `new`-able. The class object is the key handlers are registered under,
+ * A command class - anything `new`-able. The class object is the key handlers are registered under,
  * matched against a dispatched instance's `constructor`. Mirrors passing `MyCommand::class` in
  */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- a command class may take any constructor arguments
 export type CommandClass<T = object> = new (...args: any[]) => T
 
 /**
- * A command handler — receives the resolved command instance and returns its result, sync or async.
+ * A command handler - receives the resolved command instance and returns its result, sync or async.
  * Invokes `handle($command)`.
  */
 export type Handler<T = object, R = unknown> = (command: T) => R | Promise<R>
 
 /**
- * Bus middleware — wraps the handler, receiving the command and a `next` continuation. Call
+ * Bus middleware - wraps the handler, receiving the command and a `next` continuation. Call
  * `next(command)` to continue the pipeline (returning its result), or return a value directly to
  * short-circuit.
  */
 export type Middleware = (command: object, next: (command: object) => Promise<unknown>) => unknown
 
 /**
- * A self-handling command — carries its own `handle()` so the bus can run it without a registered
+ * A self-handling command - carries its own `handle()` so the bus can run it without a registered
  * handler. Used as a structural check, not a base class.
  */
 export interface SelfHandling {
@@ -50,7 +50,7 @@ export interface SelfHandling {
 }
 
 /**
- * A command that contributes its own middleware — a conventional design /
+ * A command that contributes its own middleware - a conventional design /
  * `$command->middleware()` convention. Its pipes run *inside* the bus-wide ones (closest to the
  * handler), matching the conventional `array_merge($this->pipes, $command->middleware)`. A structural
  * check, not a base class.
@@ -61,7 +61,7 @@ export interface HasMiddleware {
 }
 
 /**
- * The queue seam {@link Bus.dispatchToQueue} pushes onto — following the conventional design
+ * The queue seam {@link Bus.dispatchToQueue} pushes onto - following the conventional design
  * `push` surface, narrowed to what the bus needs. Inject any `{ push(command) }` (e.g. a real
  * `@plinthjs/queue` driver); the default seam records onto {@link Bus.queued}.
  */
@@ -74,7 +74,7 @@ export interface CommandQueue {
 type MaybeHandled = object & { handle?: () => unknown; middleware?: () => Middleware[] }
 
 /**
- * `Bus` — dispatches commands to their handlers through a middleware pipeline.
+ * `Bus` - dispatches commands to their handlers through a middleware pipeline.
  */
 export class Bus {
   /** Registered handlers, keyed by the command class they run. */
@@ -89,7 +89,7 @@ export class Bus {
    */
   readonly queued: object[] = []
 
-  /** The queue seam {@link Bus.dispatchToQueue} hands commands to — defaults to {@link Bus.queued}. */
+  /** The queue seam {@link Bus.dispatchToQueue} hands commands to - defaults to {@link Bus.queued}. */
   private queue: CommandQueue
 
   /**
@@ -111,7 +111,7 @@ export class Bus {
   }
 
   /**
-   * Register many command/handler pairs at once — the `Bus::map` equivalent. Each entry is a
+   * Register many command/handler pairs at once - the `Bus::map` equivalent. Each entry is a
    * `[CommandClass, handler]` tuple; later entries win on duplicate classes.
    */
   map(entries: [CommandClass, Handler][]): this {
@@ -128,7 +128,7 @@ export class Bus {
   }
 
   /**
-   * Set the middleware run around every dispatch, replacing any existing list — the
+   * Set the middleware run around every dispatch, replacing any existing list - the
    * `Bus::pipeThrough` equivalent. Each middleware receives `(command, next)`; calling `next`
    * continues the pipeline, returning a value short-circuits it.
    */
@@ -147,7 +147,7 @@ export class Bus {
    */
   async dispatch<R = unknown>(command: object): Promise<R> {
     // Compose the middleware around the handler, innermost (the handler) first. Each layer can call
-    // `next(command)` to continue — returning the inner result — or return a value to short-circuit.
+    // `next(command)` to continue - returning the inner result - or return a value to short-circuit.
     // This is the `Pipeline`-around-destination shape from @plinthjs/support, specialised so the value
     // flowing back out is the *result* (which need not be the command) rather than the passable.
     const run = this.pipesFor(command).reduceRight<(c: object) => Promise<unknown>>(
@@ -159,7 +159,7 @@ export class Bus {
   }
 
   /**
-   * Dispatch `command` to its handler inline, awaiting the result — the `Bus::dispatchNow`
+   * Dispatch `command` to its handler inline, awaiting the result - the `Bus::dispatchNow`
    * equivalent and an alias of {@link Bus.dispatch}. Provided so call sites reading like the reference framework's
    * `dispatch_now()` stay literal.
    */
@@ -176,7 +176,7 @@ export class Bus {
   dispatchSync<R = unknown>(command: object): R {
     // Same composition as dispatch, but `next` hands back the raw (synchronous) value. We cast it to
     // the Promise-typed continuation so the shared Middleware type still applies, then assert the
-    // final result is not a Promise — i.e. no step actually did async work.
+    // final result is not a Promise - i.e. no step actually did async work.
     const run = this.pipesFor(command).reduceRight<(c: object) => unknown>(
       (next, m) => (c: object) => m(c, next as (c: object) => Promise<unknown>),
       (c: object) => this.callHandler(c),
@@ -185,7 +185,7 @@ export class Bus {
   }
 
   /**
-   * Hand `command` to the {@link CommandQueue} seam for later processing instead of running it now —
+   * Hand `command` to the {@link CommandQueue} seam for later processing instead of running it now -
    * the `Bus::dispatchToQueue` / queued-job equivalent. With the default seam this records onto
    * {@link Bus.queued}; with an injected queue it pushes there. No handler runs here.
    */
@@ -194,7 +194,7 @@ export class Bus {
   }
 
   /**
-   * Swap the {@link CommandQueue} seam {@link Bus.dispatchToQueue} pushes onto — the equivalent of
+   * Swap the {@link CommandQueue} seam {@link Bus.dispatchToQueue} pushes onto - the equivalent of
    * rebinding the queue connection in the container. Chainable.
    */
   useQueue(queue: CommandQueue): this {
@@ -203,7 +203,7 @@ export class Bus {
   }
 
   /**
-   * Begin a command chain — the `Bus::chain([...])` equivalent. The returned {@link PendingChain}
+   * Begin a command chain - the `Bus::chain([...])` equivalent. The returned {@link PendingChain}
    * runs each command through this bus in order when `.dispatch()` is called, stopping at the first
    * throw.
    */
@@ -212,10 +212,10 @@ export class Bus {
   }
 
   /**
-   * Begin a job batch — the `Bus::batch([...])` equivalent. Batches live in `@plinthjs/queue` (its
+   * Begin a job batch - the `Bus::batch([...])` equivalent. Batches live in `@plinthjs/queue` (its
    * {@link Batch} tracks counters, cancellation, progress and `onSuccess`/`onFailure`/`onFinally`
    * callbacks); this method only delegates so the two packages share one implementation. The jobs
-   * must therefore be `@plinthjs/queue` {@link QueueableJob | Job}s — plain bus commands are not
+   * must therefore be `@plinthjs/queue` {@link QueueableJob | Job}s - plain bus commands are not
    * batchable, mirroring how the reference framework batches require queueable jobs. Configure the returned batch
    * fluently, then run it with `batch.dispatch()`.
    */

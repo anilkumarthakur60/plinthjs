@@ -18,7 +18,7 @@ const boomRouter = (message = 'boom'): Router => {
   return router
 }
 
-describe('HttpKernel — exception handler resolution', () => {
+describe('HttpKernel - exception handler resolution', () => {
   it('resolves a container-bound handler under EXCEPTION_HANDLER', async () => {
     const reported: unknown[] = []
     const handler = new ExceptionHandler().reportUsing((error) => {
@@ -63,7 +63,7 @@ describe('HttpKernel — exception handler resolution', () => {
   })
 })
 
-describe('HttpKernel — report before render', () => {
+describe('HttpKernel - report before render', () => {
   it('reports a thrown error (via reportable callback) and still renders it', async () => {
     const seen: string[] = []
     const handler = new ExceptionHandler()
@@ -109,7 +109,7 @@ describe('HttpKernel — report before render', () => {
   })
 })
 
-describe('HttpKernel — report failures cannot break rendering', () => {
+describe('HttpKernel - report failures cannot break rendering', () => {
   it('still renders the response when report() throws', async () => {
     const handler = new ExceptionHandler().reportUsing(() => {
       throw new Error('sink-exploded')

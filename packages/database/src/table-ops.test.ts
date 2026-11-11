@@ -1,6 +1,6 @@
 /**
  * Table-level schema operations: adding a foreign key to an existing table (the port's worst
- * silent-failure gap — see the regression test below), table rename, composite primary keys, and
+ * silent-failure gap - see the regression test below), table rename, composite primary keys, and
  * the composite/named foreign-key + full eight-shorthand widening of `ForeignKeyDefinition`.
  *
  * Compile-only assertions go straight through a grammar instance or a `RecordingDriver`-backed
@@ -46,7 +46,7 @@ class RecordingDriver implements Driver {
   }
 }
 
-describe('Blueprint — collected data for the new table-level operations', () => {
+describe('Blueprint - collected data for the new table-level operations', () => {
   it('foreign() accepts a single column (unchanged) and a composite array, plus an explicit name', () => {
     const single = new Blueprint('posts')
     single.foreign('user_id').references('id').on('users')
@@ -76,7 +76,7 @@ describe('Blueprint — collected data for the new table-level operations', () =
     expect(blueprint.foreignKeys[0]?.name).toBe('role_user_role_id_user_id_foreign')
   })
 
-  it('all eight ON DELETE/ON UPDATE shorthands set the right action — the port used to have only four', () => {
+  it('all eight ON DELETE/ON UPDATE shorthands set the right action - the port used to have only four', () => {
     const blueprint = new Blueprint('posts')
     blueprint.foreign('a').references('id').on('x').restrictOnUpdate()
     blueprint.foreign('b').references('id').on('x').nullOnUpdate()
@@ -112,7 +112,7 @@ describe('Blueprint — collected data for the new table-level operations', () =
   })
 })
 
-describe('compileAddForeignKey — the ALTER TABLE ... ADD CONSTRAINT this port was missing', () => {
+describe('compileAddForeignKey - the ALTER TABLE ... ADD CONSTRAINT this port was missing', () => {
   const foreign = {
     columns: ['user_id'],
     referencesColumns: ['id'],
@@ -155,7 +155,7 @@ describe('compileAddForeignKey — the ALTER TABLE ... ADD CONSTRAINT this port 
     )
   })
 
-  it('SQLite refuses — it can only declare a foreign key inline at CREATE TABLE time', () => {
+  it('SQLite refuses - it can only declare a foreign key inline at CREATE TABLE time', () => {
     const grammar = new SqliteSchemaGrammar()
     expect(() => grammar.compileAddForeignKey('posts', foreign)).toThrow(
       /SQLite cannot add a foreign key to an existing table/,
@@ -166,7 +166,7 @@ describe('compileAddForeignKey — the ALTER TABLE ... ADD CONSTRAINT this port 
   })
 })
 
-describe('compileAddPrimaryKey — the ALTER TABLE ... ADD PRIMARY KEY counterpart', () => {
+describe('compileAddPrimaryKey - the ALTER TABLE ... ADD PRIMARY KEY counterpart', () => {
   const index = {
     type: 'primary' as const,
     columns: ['role_id', 'user_id'],
@@ -189,7 +189,7 @@ describe('compileAddPrimaryKey — the ALTER TABLE ... ADD PRIMARY KEY counterpa
     )
   })
 
-  it('SQLite refuses — a primary key is part of the table’s declared shape, never ALTERed on', () => {
+  it('SQLite refuses - a primary key is part of the table’s declared shape, never ALTERed on', () => {
     const grammar = new SqliteSchemaGrammar()
     expect(() => grammar.compileAddPrimaryKey('role_user', index)).toThrow(
       /SQLite cannot add a primary key to an existing table/,
@@ -197,7 +197,7 @@ describe('compileAddPrimaryKey — the ALTER TABLE ... ADD PRIMARY KEY counterpa
   })
 })
 
-describe('compileRename — table rename, bread-and-butter DDL with no workaround before this', () => {
+describe('compileRename - table rename, bread-and-butter DDL with no workaround before this', () => {
   it('MySQL uses RENAME TABLE ... TO ..., not ALTER TABLE', () => {
     expect(new MySqlSchemaGrammar().compileRename('posts', 'articles')).toBe(
       'RENAME TABLE `posts` TO `articles`',
@@ -228,8 +228,8 @@ function pivotBlueprint(): Blueprint {
   return blueprint
 }
 
-describe('Blueprint.primary() — one table-level PRIMARY KEY clause per dialect, the pivot-table fix', () => {
-  it('SQLite inlines it into CREATE TABLE — there is no ALTER form to add one later', () => {
+describe('Blueprint.primary() - one table-level PRIMARY KEY clause per dialect, the pivot-table fix', () => {
+  it('SQLite inlines it into CREATE TABLE - there is no ALTER form to add one later', () => {
     const sql = new SqliteSchemaGrammar().compileCreate('role_user', pivotBlueprint())
     expect(sql).toBe(
       'CREATE TABLE "role_user" (' +
@@ -280,10 +280,10 @@ describe('Blueprint.primary() — one table-level PRIMARY KEY clause per dialect
   })
 })
 
-describe('Schema.table() wiring — foreignKeys and primaryKeys are no longer dropped on the floor', () => {
+describe('Schema.table() wiring - foreignKeys and primaryKeys are no longer dropped on the floor', () => {
   it(
     'THE REGRESSION TEST: a constrained foreignId added via Schema.table() actually emits ' +
-      'ALTER TABLE ... ADD CONSTRAINT ... FOREIGN KEY (MySQL) — it used to add the column and ' +
+      'ALTER TABLE ... ADD CONSTRAINT ... FOREIGN KEY (MySQL) - it used to add the column and ' +
       'throw nothing, creating no constraint at all',
     async () => {
       const driver = new RecordingDriver('mysql')
@@ -321,7 +321,7 @@ describe('Schema.table() wiring — foreignKeys and primaryKeys are no longer dr
     )
   })
 
-  it("SQLite's refusal surfaces through Schema.table() instead of being swallowed — the same bug, SQLite side", async () => {
+  it("SQLite's refusal surfaces through Schema.table() instead of being swallowed - the same bug, SQLite side", async () => {
     const db = sqliteConnection()
     const schema = new Schema(db)
     await schema.create('users', (t) => t.id())
@@ -331,7 +331,7 @@ describe('Schema.table() wiring — foreignKeys and primaryKeys are no longer dr
       schema.table('posts', (t) => t.foreignId('user_id').constrained()),
     ).rejects.toThrow(/SQLite cannot add a foreign key to an existing table/)
 
-    // And NOTHING was applied — not even the column. `compileTableStatements` builds the whole
+    // And NOTHING was applied - not even the column. `compileTableStatements` builds the whole
     // statement list before `table()` executes any of it, so SQLite's refusal happens at compile
     // time and the loop never starts. That is the better of the two behaviours: adding the column
     // and then refusing the constraint would leave the table in a shape the migration never
@@ -359,7 +359,7 @@ describe('Schema.table() wiring — foreignKeys and primaryKeys are no longer dr
   })
 })
 
-describe('Schema.rename() — round trip against node:sqlite', () => {
+describe('Schema.rename() - round trip against node:sqlite', () => {
   let db: Connection
   let schema: Schema
 
@@ -386,7 +386,7 @@ describe('Schema.rename() — round trip against node:sqlite', () => {
   })
 })
 
-describe('composite primary key — round trip against node:sqlite', () => {
+describe('composite primary key - round trip against node:sqlite', () => {
   let db: Connection
   let schema: Schema
 
@@ -414,7 +414,7 @@ describe('composite primary key — round trip against node:sqlite', () => {
     expect(await db.table('role_user').count()).toBe(2)
   })
 
-  it('Schema.table() refuses to retrofit one onto a live table — there is no ALTER form', async () => {
+  it('Schema.table() refuses to retrofit one onto a live table - there is no ALTER form', async () => {
     await schema.create('role_user', (t) => {
       t.unsignedBigInteger('role_id')
       t.unsignedBigInteger('user_id')
@@ -455,7 +455,7 @@ describe('defects the second verifier pass caught', () => {
     })
 
     // It used to run CREATE and the table comment and nothing else, so the table came out with
-    // none of its indexes — and looked perfectly fine until someone queried it.
+    // none of its indexes - and looked perfectly fine until someone queried it.
     expect(await schema.hasIndex('users', ['email'])).toBe(true)
     await db.close()
   })

@@ -31,7 +31,7 @@ const tag =
     return next(req)
   }
 
-describe('Router — middleware aliases', () => {
+describe('Router - middleware aliases', () => {
   it('resolves a string alias on a route to its concrete entry', () => {
     const router = new Router()
     router.aliasMiddleware('auth', pass)
@@ -63,7 +63,7 @@ describe('Router — middleware aliases', () => {
   })
 })
 
-describe('Router — middleware groups', () => {
+describe('Router - middleware groups', () => {
   it('expands a group name to its member entries in order', () => {
     const router = new Router()
     const log: string[] = []
@@ -123,7 +123,7 @@ describe('Router — middleware groups', () => {
   })
 })
 
-describe('Router — middleware resolution errors', () => {
+describe('Router - middleware resolution errors', () => {
   it('throws on an unknown middleware name', () => {
     const router = new Router()
     expect(() => router.resolveMiddleware(['ghost'])).toThrow(/\[ghost]/)
@@ -146,7 +146,7 @@ describe('Router — middleware resolution errors', () => {
   })
 })
 
-describe('Router — group() with named middleware', () => {
+describe('Router - group() with named middleware', () => {
   it('accepts string references in group options and resolves them per route', () => {
     const router = new Router()
     const log: string[] = []
@@ -162,7 +162,7 @@ describe('Router — group() with named middleware', () => {
   })
 })
 
-describe('Router — caching records middleware by name', () => {
+describe('Router - caching records middleware by name', () => {
   class AccountController {
     show(): Response {
       return Response.make('ok')
@@ -197,7 +197,7 @@ describe('Router — caching records middleware by name', () => {
   })
 })
 
-describe('HttpKernel — named middleware end to end', () => {
+describe('HttpKernel - named middleware end to end', () => {
   it('runs an expanded middleware group around the handler in order', async () => {
     const log: string[] = []
     const router = new Router()

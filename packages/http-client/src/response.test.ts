@@ -9,7 +9,7 @@ function make(
   return HttpResponse.fromResponse(new Response(body, init))
 }
 
-describe('HttpResponse — status predicates', () => {
+describe('HttpResponse - status predicates', () => {
   it('reports 2xx as ok/successful and not failed', async () => {
     const res = await make('{}', { status: 200 })
     expect(res.status()).toBe(200)
@@ -36,7 +36,7 @@ describe('HttpResponse — status predicates', () => {
   })
 })
 
-describe('HttpResponse — body decoding', () => {
+describe('HttpResponse - body decoding', () => {
   it('decodes JSON with a typed shape', async () => {
     const res = await make(JSON.stringify({ id: 7, name: 'Ada' }), { status: 200 })
     expect(res.json<{ id: number; name: string }>()).toEqual({ id: 7, name: 'Ada' })
@@ -59,7 +59,7 @@ describe('HttpResponse — body decoding', () => {
   })
 })
 
-describe('HttpResponse — headers', () => {
+describe('HttpResponse - headers', () => {
   it('reads a single header case-insensitively', async () => {
     const res = await make('{}', { headers: { 'Content-Type': 'application/json' } })
     expect(res.header('content-type')).toBe('application/json')
@@ -74,7 +74,7 @@ describe('HttpResponse — headers', () => {
   })
 })
 
-describe('HttpResponse — throw()', () => {
+describe('HttpResponse - throw()', () => {
   it('returns this on a successful response', async () => {
     const res = await make('{}', { status: 201 })
     expect(res.throw()).toBe(res)

@@ -1,5 +1,5 @@
 /**
- * The schedule registry — the Plinth equivalent of a conventional task scheduler. A
+ * The schedule registry - the Plinth equivalent of a conventional task scheduler. A
  * {@link Schedule} collects {@link Event}s registered via {@link Schedule.call} / {@link
  * Schedule.command}, reports which are due at a given moment, and runs them. Application code wires
  * its cadence here, exactly as a conventional app does inside `App\Console\Kernel::schedule()`.
@@ -16,7 +16,7 @@ import type { EventCallback } from './event'
 import type { LockStore } from './lock'
 
 /**
- * `Schedule` — the container every scheduled {@link Event} registers against. Register tasks with
+ * `Schedule` - the container every scheduled {@link Event} registers against. Register tasks with
  * {@link Schedule.call} or {@link Schedule.command}, then drive them with {@link Schedule.dueEvents}
  * / {@link Schedule.run}, passing the reference time explicitly so behaviour stays deterministic.
  */
@@ -78,7 +78,7 @@ export class Schedule {
   /**
    * Register a shell command as a scheduled {@link Event} and return it for fluent cadence chaining.
    * The `Schedule::exec` equivalent. The command line (with `args` appended, space-separated) is
-   * spawned through a shell via `node:child_process` *at run time* — registration spawns nothing.
+   * spawned through a shell via `node:child_process` *at run time* - registration spawns nothing.
    * The captured stdout is the callback's string result, so it flows to any
    * {@link Event.sendOutputTo} / {@link Event.appendOutputTo} sinks; a non-zero exit (or spawn
    * failure) rejects with a descriptive error, firing the event's {@link Event.onFailure} hooks.
@@ -125,7 +125,7 @@ export class Schedule {
 
   /**
    * Run every event due at `now`, awaiting each callback in registration order, propagating the
-   * first error. The bare `Schedule::run` analogue — it ignores run-time gates and overlap locks;
+   * first error. The bare `Schedule::run` analogue - it ignores run-time gates and overlap locks;
    * reach for {@link Schedule.runDueEvents} for the full kernel tick.
    */
   async run(now: Date): Promise<void> {
@@ -138,7 +138,7 @@ export class Schedule {
    * The kernel tick: run every event due at `now`, in registration order, honouring each event's
    * run-time gates ({@link Event.when} / {@link Event.skip}) and overlap lock
    * ({@link Event.withoutOverlapping}). A failure in one event is routed to its
-   * {@link Event.onFailure} hooks and then swallowed so the remaining events still run — matching how
+   * {@link Event.onFailure} hooks and then swallowed so the remaining events still run - matching how
    * the usual `ScheduleRunCommand` reports a failed task and carries on.
    */
   async runDueEvents(now: Date): Promise<void> {

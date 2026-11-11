@@ -8,7 +8,7 @@ const jsonReq = (): Request => new Request({ headers: { accept: 'application/jso
 
 class DomainError extends Error {}
 
-describe('ExceptionHandler — reportable callbacks', () => {
+describe('ExceptionHandler - reportable callbacks', () => {
   it('runs reportable callbacks in order and reaches the sink', () => {
     const seen: string[] = []
     const handler = new ExceptionHandler()
@@ -44,7 +44,7 @@ describe('ExceptionHandler — reportable callbacks', () => {
   })
 })
 
-describe('ExceptionHandler — ignore list', () => {
+describe('ExceptionHandler - ignore list', () => {
   it('does not report ignored error classes (and covers subclasses by default)', () => {
     const reported: unknown[] = []
     const handler = new ExceptionHandler()
@@ -87,7 +87,7 @@ describe('ExceptionHandler — ignore list', () => {
   })
 })
 
-describe('ExceptionHandler — withoutDuplicates', () => {
+describe('ExceptionHandler - withoutDuplicates', () => {
   it('reports the same instance only once', () => {
     const reported: unknown[] = []
     const handler = new ExceptionHandler().withoutDuplicates()
@@ -114,7 +114,7 @@ describe('ExceptionHandler — withoutDuplicates', () => {
   })
 })
 
-describe('ExceptionHandler — renderable callbacks', () => {
+describe('ExceptionHandler - renderable callbacks', () => {
   it('uses a renderable callback response instead of the default', () => {
     const handler = new ExceptionHandler()
     handler.renderable((error) => {
@@ -151,7 +151,7 @@ describe('ExceptionHandler — renderable callbacks', () => {
   })
 })
 
-describe('ExceptionHandler — context hook', () => {
+describe('ExceptionHandler - context hook', () => {
   it('merges the overridable context into the report sink', () => {
     let captured: Record<string, unknown> = {}
     class ContextHandler extends ExceptionHandler {

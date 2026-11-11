@@ -18,7 +18,7 @@ import type { Job, JobMiddleware } from './job'
 import type { Clock } from './queue'
 
 /**
- * The lock seam {@link withoutOverlapping} acquires — compatible with a cache lock by shape
+ * The lock seam {@link withoutOverlapping} acquires - compatible with a cache lock by shape
  * (`@plinthjs/cache`'s locks satisfy it via a thin adapter), so this package needs no cache import.
  * `acquire` returns whether the lock was obtained; `ttlSeconds` is the auto-expiry requested via
  * `expireAfter` (`0` means hold until released).
@@ -32,7 +32,7 @@ export interface LockProvider {
 
 /** Options for {@link withoutOverlapping}. */
 export interface WithoutOverlappingOptions {
-  /** The lock seam overlapping is detected through. Required — locks are external state. */
+  /** The lock seam overlapping is detected through. Required - locks are external state. */
   lock: LockProvider
   /** Seconds an overlapping job is released for before retrying. Defaults to `0` (immediately due). */
   releaseAfter?: number
@@ -44,11 +44,11 @@ export interface WithoutOverlappingOptions {
 export interface WithoutOverlappingMiddleware {
   /** The {@link JobMiddleware} call surface. */
   (job: Job, next: () => Promise<void>): Promise<void>
-  /** Drop an overlapping job instead of releasing it — the `dontRelease()` equivalent. Chainable. */
+  /** Drop an overlapping job instead of releasing it - the `dontRelease()` equivalent. Chainable. */
   dontRelease(): WithoutOverlappingMiddleware
-  /** Seconds an overlapping job is released for — the `releaseAfter()` equivalent. Chainable. */
+  /** Seconds an overlapping job is released for - the `releaseAfter()` equivalent. Chainable. */
   releaseAfter(seconds: number): WithoutOverlappingMiddleware
-  /** Auto-expire the lock after this many seconds — the `expireAfter()` equivalent. Chainable. */
+  /** Auto-expire the lock after this many seconds - the `expireAfter()` equivalent. Chainable. */
   expireAfter(seconds: number): WithoutOverlappingMiddleware
 }
 
@@ -58,7 +58,7 @@ export interface WithoutOverlappingMiddleware {
  * name with the optional `key`, so two `SendInvoice` jobs for the same order share a lock while
  * different orders do not. When the lock is held elsewhere the job is released back onto the queue
  * after `releaseAfter` seconds (or dropped entirely after `dontRelease()`); when acquired, the lock
- * is always released again once the job finishes — success or throw.
+ * is always released again once the job finishes - success or throw.
  */
 export function withoutOverlapping(options: WithoutOverlappingOptions): WithoutOverlappingMiddleware
 export function withoutOverlapping(
@@ -109,7 +109,7 @@ export function withoutOverlapping(
 }
 
 /**
- * The rate-limiter seam {@link rateLimited} and {@link throttlesExceptions} consult — the
+ * The rate-limiter seam {@link rateLimited} and {@link throttlesExceptions} consult - the
  * the rate-limiter surface this package needs, satisfiable by `@plinthjs/rate-limiter`
  * by shape. `hit` may return anything; it is awaited so async
  * limiters work too.
@@ -121,12 +121,12 @@ export interface RateLimiterLike {
   hit(key: string, decaySeconds: number): unknown
   /** Seconds until `key` may be attempted again (`0` when available now). */
   availableIn(key: string): number
-  /** Forget every hit against `key` — optional; used to reset state. */
+  /** Forget every hit against `key` - optional; used to reset state. */
   clear?(key: string): void
 }
 
 /**
- * The deterministic in-memory {@link RateLimiterLike} the factories fall back to — hit timestamps
+ * The deterministic in-memory {@link RateLimiterLike} the factories fall back to - hit timestamps
  * pruned against an injectable {@link Clock}, so tests can freeze and advance time.
  */
 class InMemoryRateLimiter implements RateLimiterLike {
@@ -173,7 +173,7 @@ class InMemoryRateLimiter implements RateLimiterLike {
 }
 
 /**
- * Named in-memory limiters shared across {@link rateLimited} instances — the `RateLimiter::for`
+ * Named in-memory limiters shared across {@link rateLimited} instances - the `RateLimiter::for`
  * registry analogue, so two jobs naming the same limiter share its hit window.
  */
 const namedLimiters = new Map<string, InMemoryRateLimiter>()
@@ -194,7 +194,7 @@ export interface RateLimitedOptions {
 export interface RateLimitedMiddleware {
   /** The {@link JobMiddleware} call surface. */
   (job: Job, next: () => Promise<void>): Promise<void>
-  /** Drop a rate-limited job instead of releasing it — the `dontRelease()` equivalent. Chainable. */
+  /** Drop a rate-limited job instead of releasing it - the `dontRelease()` equivalent. Chainable. */
   dontRelease(): RateLimitedMiddleware
 }
 
@@ -203,7 +203,7 @@ export interface RateLimitedMiddleware {
  * Pass a limiter *name* to use a shared in-memory limiter under that name (the `RateLimited('backups')`
  * style), or inject any {@link RateLimiterLike} seam (`@plinthjs/rate-limiter` fits by shape). While
  * `tooManyAttempts` reports the window is full, the job is released back onto the queue for
- * `availableIn(key)` seconds — the usual release-with-delay behaviour — or dropped after
+ * `availableIn(key)` seconds - the usual release-with-delay behaviour - or dropped after
  * `dontRelease()`. Otherwise the window is `hit` and the job runs.
  */
 export function rateLimited(
@@ -250,7 +250,7 @@ export interface ThrottlesExceptionsOptions {
   key?: string
   /**
    * Shared-state seam tracking exceptions across jobs and processes. Defaults to a private
-   * in-memory {@link RateLimiterLike} over `now` — share the *middleware instance* (or inject one
+   * in-memory {@link RateLimiterLike} over `now` - share the *middleware instance* (or inject one
    * seam everywhere) so the circuit spans all jobs it should.
    */
   state?: RateLimiterLike
@@ -262,13 +262,13 @@ export interface ThrottlesExceptionsOptions {
 export interface ThrottlesExceptionsMiddleware {
   /** The {@link JobMiddleware} call surface. */
   (job: Job, next: () => Promise<void>): Promise<void>
-  /** Only count exceptions the filter matches; others rethrow — the `when()` equivalent. Chainable. */
+  /** Only count exceptions the filter matches; others rethrow - the `when()` equivalent. Chainable. */
   when(filter: (error: unknown) => boolean): ThrottlesExceptionsMiddleware
-  /** Report each counted exception to the callback — the `report()` equivalent. Chainable. */
+  /** Report each counted exception to the callback - the `report()` equivalent. Chainable. */
   report(reporter: (error: unknown) => void): ThrottlesExceptionsMiddleware
-  /** Seconds a throwing job is released for before retrying — the `backoff()` equivalent. Chainable. */
+  /** Seconds a throwing job is released for before retrying - the `backoff()` equivalent. Chainable. */
   backoff(seconds: number): ThrottlesExceptionsMiddleware
-  /** Override the throttle key — the `by()` equivalent. Chainable. */
+  /** Override the throttle key - the `by()` equivalent. Chainable. */
   by(key: string): ThrottlesExceptionsMiddleware
 }
 

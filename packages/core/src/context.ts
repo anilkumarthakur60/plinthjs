@@ -1,10 +1,10 @@
 /**
- * `Context` — contextual data that flows along an async request/job chain. Values stashed inside a {@link Context.run} scope are
+ * `Context` - contextual data that flows along an async request/job chain. Values stashed inside a {@link Context.run} scope are
  * visible to every nested async call in that scope and isolated from other concurrent scopes,
  * built over a single {@link AsyncLocalStorage} keyed `Map`.
  *
  * Outside any `run` scope the store is absent: getters return empty/`undefined` and setters are
- * safe no-ops (a value set with no active scope has nowhere to live, so it is silently dropped —
+ * safe no-ops (a value set with no active scope has nowhere to live, so it is silently dropped -
  * call {@link Context.run} to open a scope first).
  */
 import { AsyncLocalStorage } from 'node:async_hooks'

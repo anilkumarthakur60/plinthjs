@@ -1,12 +1,12 @@
 /**
- * Tokens and authorization codes — the Passport `Token`, `RefreshToken`, and `AuthCode`
+ * Tokens and authorization codes - the Passport `Token`, `RefreshToken`, and `AuthCode`
  * model and repository equivalents.
  *
- * TOKEN SCHEME (deliberately OPAQUE, not JWT — to stay dependency-free): every issued credential is
+ * TOKEN SCHEME (deliberately OPAQUE, not JWT - to stay dependency-free): every issued credential is
  * a high-entropy random secret. Its PLAINTEXT is `${id}.${secret}` and is returned EXACTLY ONCE; at
  * rest only `sha256(secret)` is stored ({@link hashTokenSecret}). On presentation the id locates the
  * record and the secret is verified against the hash in constant time. This mirrors how Sanctum
- * stores personal access tokens, and unlike a JWT it requires no signing library — but it also means
+ * stores personal access tokens, and unlike a JWT it requires no signing library - but it also means
  * tokens are only meaningful to THIS server (no offline verification), which is the documented
  * trade-off for zero dependencies.
  *
@@ -56,7 +56,7 @@ export function formatTokenValue(id: string, secret: string): string {
 
 // ── Access tokens ─────────────────────────────────────────────────────────────
 
-/** The persisted shape of an access token — the columns of Passport's `oauth_access_tokens` table. */
+/** The persisted shape of an access token - the columns of Passport's `oauth_access_tokens` table. */
 export interface AccessTokenAttributes {
   /** The token id (the part before the `.` in the plaintext, used to look the record up). */
   id: string
@@ -77,7 +77,7 @@ export interface AccessTokenAttributes {
 }
 
 /**
- * An access token record — bearer credential for a protected API. Behaviour
+ * An access token record - bearer credential for a protected API. Behaviour
  * ({@link can}/{@link cant}/{@link isExpired}/{@link isActive}) lives here; persistence lives behind
  * a {@link TokenStore}.
  */
@@ -94,7 +94,7 @@ export class AccessToken implements AccessTokenAttributes {
   readonly scopes: string[]
   /** @see AccessTokenAttributes.expiresAt */
   readonly expiresAt: number
-  /** @see AccessTokenAttributes.revoked — mutable: set when the token is revoked. */
+  /** @see AccessTokenAttributes.revoked - mutable: set when the token is revoked. */
   revoked: boolean
   /** @see AccessTokenAttributes.createdAt */
   readonly createdAt: number
@@ -156,7 +156,7 @@ export class AccessToken implements AccessTokenAttributes {
 
 // ── Refresh tokens ────────────────────────────────────────────────────────────
 
-/** The persisted shape of a refresh token — the columns of Passport's `oauth_refresh_tokens`. */
+/** The persisted shape of a refresh token - the columns of Passport's `oauth_refresh_tokens`. */
 export interface RefreshTokenAttributes {
   /** The refresh token id (the part before the `.` in the plaintext). */
   id: string
@@ -173,7 +173,7 @@ export interface RefreshTokenAttributes {
 }
 
 /**
- * A refresh token record — exchanged for a fresh access/refresh pair. Persistence lives behind a
+ * A refresh token record - exchanged for a fresh access/refresh pair. Persistence lives behind a
  * {@link RefreshTokenStore}.
  */
 export class RefreshToken implements RefreshTokenAttributes {
@@ -185,7 +185,7 @@ export class RefreshToken implements RefreshTokenAttributes {
   readonly accessTokenId: string
   /** @see RefreshTokenAttributes.expiresAt */
   readonly expiresAt: number
-  /** @see RefreshTokenAttributes.revoked — mutable: set when rotated or revoked. */
+  /** @see RefreshTokenAttributes.revoked - mutable: set when rotated or revoked. */
   revoked: boolean
   /** @see RefreshTokenAttributes.createdAt */
   readonly createdAt: number
@@ -229,7 +229,7 @@ export class RefreshToken implements RefreshTokenAttributes {
 
 // ── Authorization codes ───────────────────────────────────────────────────────
 
-/** The persisted shape of an authorization code — the columns of Passport's `oauth_auth_codes`. */
+/** The persisted shape of an authorization code - the columns of Passport's `oauth_auth_codes`. */
 export interface AuthCodeAttributes {
   /** The auth code id (the part before the `.` in the plaintext). */
   id: string
@@ -245,7 +245,7 @@ export interface AuthCodeAttributes {
   scopes: string[]
   /**
    * The PKCE code challenge (RFC 7636), or omitted when the request used no PKCE. Always the S256
-   * transform — the base64url SHA-256 of the verifier.
+   * transform - the base64url SHA-256 of the verifier.
    */
   codeChallenge?: string
   /** Epoch milliseconds when the code expires (codes are short-lived). */
@@ -257,7 +257,7 @@ export interface AuthCodeAttributes {
 }
 
 /**
- * An authorization code record — the single-use, short-lived code issued by the authorize step and
+ * An authorization code record - the single-use, short-lived code issued by the authorize step and
  * exchanged for tokens by the `authorization_code` grant. Persistence lives behind an
  * {@link AuthCodeStore}.
  */
@@ -278,7 +278,7 @@ export class AuthCode implements AuthCodeAttributes {
   readonly codeChallenge?: string
   /** @see AuthCodeAttributes.expiresAt */
   readonly expiresAt: number
-  /** @see AuthCodeAttributes.revoked — mutable: set when the code is consumed. */
+  /** @see AuthCodeAttributes.revoked - mutable: set when the code is consumed. */
   revoked: boolean
   /** @see AuthCodeAttributes.createdAt */
   readonly createdAt: number
@@ -331,7 +331,7 @@ export class AuthCode implements AuthCodeAttributes {
 
 // ── Stores ────────────────────────────────────────────────────────────────────
 
-/** The persistence seam for access tokens — the Passport `TokenRepository` equivalent. */
+/** The persistence seam for access tokens - the Passport `TokenRepository` equivalent. */
 export interface TokenStore {
   /** Find an access token by id, or `undefined`. */
   find(id: string): AccessToken | undefined

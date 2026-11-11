@@ -11,27 +11,27 @@
 
 import type { Limit } from './limit'
 
-/** Epoch-millisecond clock — the seam Plinth injects everywhere time is observed. */
+/** Epoch-millisecond clock - the seam Plinth injects everywhere time is observed. */
 export type Clock = () => number
 
-/** Number of milliseconds in one second — the unit gap between the clock (ms) and decay (seconds). */
+/** Number of milliseconds in one second - the unit gap between the clock (ms) and decay (seconds). */
 const MILLISECONDS_PER_SECOND = 1000
 
-/** Options for a {@link RateLimiter} — injects the clock so window expiry is testable. */
+/** Options for a {@link RateLimiter} - injects the clock so window expiry is testable. */
 export interface RateLimiterOptions {
   /** Returns the current time in epoch milliseconds. Defaults to `Date.now`. */
   now?: Clock
 }
 
 /**
- * A named-limiter resolver — the callback registered with {@link RateLimiter.for}. Given the request
+ * A named-limiter resolver - the callback registered with {@link RateLimiter.for}. Given the request
  * payload, it returns the {@link Limit} that
  * applies, mirroring `RateLimiter::for('login', fn ($request) => Limit::perMinute(5))`.
  */
 export type LimiterResolver<TPayload = unknown> = (payload?: TPayload) => Limit
 
 /**
- * A named-limiter resolver that may return several {@link Limit}s — the full `RateLimiter::for`
+ * A named-limiter resolver that may return several {@link Limit}s - the full `RateLimiter::for`
  * shape, where a limiter can layer rules (e.g. per-minute *and* per-day) by returning an array. A
  * plain {@link LimiterResolver} (single {@link Limit}) is assignable here.
  */
@@ -46,7 +46,7 @@ interface Bucket {
 }
 
 /**
- * `RateLimiter` — an in-memory rate limiter. Each key owns a {@link Bucket}
+ * `RateLimiter` - an in-memory rate limiter. Each key owns a {@link Bucket}
  * holding its attempt count and the absolute instant its decay window resets. Reads prune an
  * elapsed window first, so a stale key reports zero attempts and is available immediately.
  */
@@ -65,7 +65,7 @@ export class RateLimiter {
 
   /**
    * Increment the attempt count for `key`, opening (or extending past an elapsed) decay window of
-   * `decaySeconds`, and return the new count — the `RateLimiter::hit` equivalent. An existing live
+   * `decaySeconds`, and return the new count - the `RateLimiter::hit` equivalent. An existing live
    * window keeps its expiry; a missing or elapsed window starts fresh at `decaySeconds` from now.
    *
    * @param key          The throttle key (e.g. `login|127.0.0.1`).
@@ -86,7 +86,7 @@ export class RateLimiter {
   }
 
   /**
-   * The number of attempts recorded for `key` in the current window, or `0` once it has elapsed —
+   * The number of attempts recorded for `key` in the current window, or `0` once it has elapsed -
    * the `RateLimiter::attempts` equivalent.
    *
    * @param key The throttle key.
@@ -96,7 +96,7 @@ export class RateLimiter {
   }
 
   /**
-   * Whether `key` has reached or exceeded `maxAttempts` within the current window — the
+   * Whether `key` has reached or exceeded `maxAttempts` within the current window - the
    * `RateLimiter::tooManyAttempts` equivalent. Always `false` once the window has elapsed.
    *
    * @param key         The throttle key.
@@ -107,7 +107,7 @@ export class RateLimiter {
   }
 
   /**
-   * How many attempts remain for `key` before hitting `maxAttempts` — the `RateLimiter::remaining`
+   * How many attempts remain for `key` before hitting `maxAttempts` - the `RateLimiter::remaining`
    * / `retriesLeft` equivalent. Never negative; the full allowance once the window has elapsed.
    *
    * @param key         The throttle key.
@@ -118,7 +118,7 @@ export class RateLimiter {
   }
 
   /**
-   * How many attempts remain for `key` — an alias of {@link RateLimiter.remaining}, mirroring
+   * How many attempts remain for `key` - an alias of {@link RateLimiter.remaining}, mirroring
    * the usual `RateLimiter::retriesLeft`.
    *
    * @param key         The throttle key.
@@ -129,7 +129,7 @@ export class RateLimiter {
   }
 
   /**
-   * Clear the attempt count for `key`, removing its window entirely — the
+   * Clear the attempt count for `key`, removing its window entirely - the
    * `RateLimiter::resetAttempts` equivalent. Subsequent reads report zero attempts.
    *
    * @param key The throttle key.
@@ -139,7 +139,7 @@ export class RateLimiter {
   }
 
   /**
-   * Clear both the attempts and any lockout window for `key` — the `RateLimiter::clear` equivalent.
+   * Clear both the attempts and any lockout window for `key` - the `RateLimiter::clear` equivalent.
    * Equivalent to {@link RateLimiter.resetAttempts} for this in-memory store.
    *
    * @param key The throttle key.
@@ -149,7 +149,7 @@ export class RateLimiter {
   }
 
   /**
-   * The number of whole seconds until `key`'s window resets, or `0` when there is no live window —
+   * The number of whole seconds until `key`'s window resets, or `0` when there is no live window -
    * the `RateLimiter::availableIn` equivalent. Rounds up so a partial second still counts as one.
    *
    * @param key The throttle key.
@@ -162,13 +162,13 @@ export class RateLimiter {
 
   /**
    * The absolute epoch-ms instant `key`'s window resets at, or the current time when there is no
-   * live window — the timestamp companion to {@link RateLimiter.availableIn}.
+   * live window - the timestamp companion to {@link RateLimiter.availableIn}.
    *
    * @param key The throttle key.
    */
   availableAt(key: string): number
   /**
-   * The absolute epoch-ms instant reached `delaySeconds` from now — the `InteractsWithTime::availableAt`
+   * The absolute epoch-ms instant reached `delaySeconds` from now - the `InteractsWithTime::availableAt`
    * equivalent. With no argument (or `0`) this is simply "now", the instant a freshly opened
    * window would reset against. Selected over the key form by passing a `number`.
    *
@@ -183,7 +183,7 @@ export class RateLimiter {
   }
 
   /**
-   * Run `callback` only when `key` is under `maxAttempts` — the `RateLimiter::attempt` equivalent.
+   * Run `callback` only when `key` is under `maxAttempts` - the `RateLimiter::attempt` equivalent.
    * When allowed, records a {@link RateLimiter.hit} and resolves the callback's result; when already
    * over the limit, resolves `false` without running the callback or recording an attempt.
    *
@@ -204,7 +204,7 @@ export class RateLimiter {
   }
 
   /**
-   * Register a named limiter resolver — the `RateLimiter::for` equivalent. The resolver returns the
+   * Register a named limiter resolver - the `RateLimiter::for` equivalent. The resolver returns the
    * {@link Limit} (or an array of {@link Limit}s, to layer rules) that applies for a request,
    * retrievable later via {@link RateLimiter.limiter} / {@link RateLimiter.limiters}. Returns `this`
    * for chaining.
@@ -219,7 +219,7 @@ export class RateLimiter {
 
   /**
    * Resolve a registered named limiter to its {@link Limit}, or `undefined` when none is registered
-   * under `name` — the `RateLimiter::limiter` equivalent. When the resolver yields several limits, the first is
+   * under `name` - the `RateLimiter::limiter` equivalent. When the resolver yields several limits, the first is
    * returned; use {@link RateLimiter.limiters} for the full set.
    *
    * @param name    The limiter name passed to {@link RateLimiter.for}.
@@ -230,7 +230,7 @@ export class RateLimiter {
   }
 
   /**
-   * Resolve a registered named limiter to the full list of {@link Limit}s it applies — the array
+   * Resolve a registered named limiter to the full list of {@link Limit}s it applies - the array
    * form of {@link RateLimiter.limiter} that mirrors the usual folding a `Limit`-or-`Limit[]` resolver
    * into an array. An unregistered `name` yields an empty array; a single-{@link Limit} resolver
    * yields a one-element array.

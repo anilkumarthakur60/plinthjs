@@ -1,5 +1,5 @@
 /**
- * `MigrateStatusCommand` — the `migrate:status` equivalent. Lists every migration with its batch
+ * `MigrateStatusCommand` - the `migrate:status` equivalent. Lists every migration with its batch
  * and whether it has run. Read-only: no confirmation gate.
  */
 import { MigrationCommand } from './migration-command'

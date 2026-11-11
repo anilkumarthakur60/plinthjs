@@ -15,13 +15,13 @@ import { getPluralIndex } from './message-selector'
 
 import type { Loader } from './loader'
 
-/** A nested message bag — values are strings or further nested objects. */
+/** A nested message bag - values are strings or further nested objects. */
 export interface MessageBag {
   [key: string]: string | MessageBag
 }
 
 /**
- * A flat string-keyed map where the key IS the source sentence — the usual JSON translation files
+ * A flat string-keyed map where the key IS the source sentence - the usual JSON translation files
  * (`lang/fr.json`). Looked up literally (never split on dots) by {@link Translator.get}, so a key
  * like `'I agree to the :attribute'` or `'Mr. Smith'` resolves as a whole.
  */
@@ -30,7 +30,7 @@ export type StringBag = Record<string, string>
 /** Placeholder replacements for `:name`-style tokens. Values are stringified before injection. */
 export type Replacements = Record<string, string | number>
 
-/** Options for constructing a {@link Translator} — the `app.locale` / `app.fallback_locale` pair. */
+/** Options for constructing a {@link Translator} - the `app.locale` / `app.fallback_locale` pair. */
 export interface TranslatorOptions {
   /** The active locale, e.g. `'en'`. Resolved first by {@link Translator.get}. */
   locale: string
@@ -89,7 +89,7 @@ function parseSegment(segment: string): PluralSegment {
 }
 
 /**
- * `Translator` — resolves translation keys to strings with replacements and pluralization.
+ * `Translator` - resolves translation keys to strings with replacements and pluralization.
  * The; holds an in-memory bag of locales.
  */
 export class Translator {
@@ -135,7 +135,7 @@ export class Translator {
   }
 
   /**
-   * Register a flat string-keyed map for `locale`, where each key is the source sentence — the
+   * Register a flat string-keyed map for `locale`, where each key is the source sentence - the
    * the usual JSON translation files (`lang/fr.json`) consumed by `__('Some sentence')`. Keys are
    * matched literally, so they may contain dots or punctuation. Successive calls merge, with later
    * values overriding earlier ones for the same key.
@@ -147,7 +147,7 @@ export class Translator {
   }
 
   /**
-   * Install the {@link Loader} consulted on a cache-miss — the `Translator` constructor's loader
+   * Install the {@link Loader} consulted on a cache-miss - the `Translator` constructor's loader
    * argument in most frameworks. Replaces any previously installed (or lazily created) loader. Pass it once
    * up front, or rely on {@link Translator.addPath} / {@link Translator.addNamespace} /
    * {@link Translator.addJsonPath} to build a {@link FileLoader} on demand.
@@ -164,7 +164,7 @@ export class Translator {
 
   /**
    * Point the translator at a base `directory` of grouped (`<dir>/<locale>/<group>.json`) and flat
-   * JSON (`<dir>/<locale>.json`) files — a convenience that lazily creates a {@link FileLoader}.
+   * JSON (`<dir>/<locale>.json`) files - a convenience that lazily creates a {@link FileLoader}.
    * Files are only read on a cache-miss, never eagerly scanned. Calling this when a custom
    * {@link Loader} (non-{@link FileLoader}) is installed throws, since it cannot be configured.
    */
@@ -174,7 +174,7 @@ export class Translator {
   }
 
   /**
-   * Register a vendor `namespace` served from `directory` — the `Lang::addNamespace()` equivalent.
+   * Register a vendor `namespace` served from `directory` - the `Lang::addNamespace()` equivalent.
    * Resolves `namespace::group.key` by reading `<directory>/<locale>/<group>.json` on a cache-miss.
    * Lazily creates a backing {@link FileLoader}.
    */
@@ -184,7 +184,7 @@ export class Translator {
   }
 
   /**
-   * Register a `directory` of flat JSON (string-key) files (`<directory>/<locale>.json`) — the
+   * Register a `directory` of flat JSON (string-key) files (`<directory>/<locale>.json`) - the
    * `Lang::addJsonPath()` equivalent. The message IS the key when no translation is found. Lazily
    * creates a backing {@link FileLoader}; multiple paths merge in registration order.
    */
@@ -193,19 +193,19 @@ export class Translator {
     return this
   }
 
-  /** The currently active locale — the `App::getLocale()` equivalent. */
+  /** The currently active locale - the `App::getLocale()` equivalent. */
   getLocale(): string {
     return this.locale
   }
 
-  /** Set the active locale — the `App::setLocale()` equivalent. */
+  /** Set the active locale - the `App::setLocale()` equivalent. */
   setLocale(locale: string): this {
     this.locale = locale
     return this
   }
 
   /**
-   * The fallback locale — the `App::getFallbackLocale()` equivalent. Returns the first locale of
+   * The fallback locale - the `App::getFallbackLocale()` equivalent. Returns the first locale of
    * the configured chain (the empty string when no fallback is set).
    */
   getFallback(): string {
@@ -218,7 +218,7 @@ export class Translator {
   }
 
   /**
-   * Set the fallback locale, or an ordered chain of them — the `App::setFallbackLocale()`
+   * Set the fallback locale, or an ordered chain of them - the `App::setFallbackLocale()`
    * equivalent. Each is consulted in turn by {@link Translator.get} before the key is returned.
    */
   setFallback(fallback: string | readonly string[]): this {
@@ -227,7 +227,7 @@ export class Translator {
   }
 
   /**
-   * Whether `key` resolves to a string in `locale` — the `Lang::hasForLocale()` equivalent. Checks
+   * Whether `key` resolves to a string in `locale` - the `Lang::hasForLocale()` equivalent. Checks
    * the JSON-string map then the nested bag; does not consult the fallback chain.
    */
   hasForLocale(key: string, locale?: string): boolean {
@@ -235,7 +235,7 @@ export class Translator {
   }
 
   /**
-   * Whether `key` resolves to a string in the given (or current) locale — the `Lang::has()`
+   * Whether `key` resolves to a string in the given (or current) locale - the `Lang::has()`
    * equivalent. Does not consult the fallback chain.
    */
   has(key: string, locale?: string): boolean {
@@ -364,7 +364,7 @@ function normaliseFallback(fallback: string | readonly string[]): string[] {
 interface ParsedKey {
   /** The vendor namespace before `::`, or `'*'` (the default app namespace) when absent. */
   namespace: string
-  /** The first dot-segment — the file/group to load — or `undefined` for an empty key. */
+  /** The first dot-segment - the file/group to load - or `undefined` for an empty key. */
   group: string | undefined
   /** The full dot-path within the group's bag, or `undefined` for an empty key. */
   item: string | undefined
@@ -440,8 +440,8 @@ function selectPluralForm(line: string, count: number, locale: string): string {
 }
 
 /**
- * Interpolate placeholders in `line`. The `:name` form honours the token's casing —
- * `:NAME` upper-cases the value, `:Name` capitalizes it, `:name` injects it verbatim — and the
+ * Interpolate placeholders in `line`. The `:name` form honours the token's casing -
+ * `:NAME` upper-cases the value, `:Name` capitalizes it, `:name` injects it verbatim - and the
  * brace form `{name}` injects the value verbatim (used by the message-format style `{count}`).
  * The replacement key is matched case-insensitively. Longer keys are substituted first so
  * `:name_full` is not clobbered by `:name`.

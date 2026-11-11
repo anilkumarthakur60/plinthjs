@@ -266,7 +266,7 @@ describe('throttlesExceptions', () => {
     const middleware = throttlesExceptions(5, 60).when(
       (error) => error instanceof Error && error.message.includes('throttle me'),
     )
-    const job = new PipelineJob([middleware], true) // throws 'job failed' — unmatched
+    const job = new PipelineJob([middleware], true) // throws 'job failed' - unmatched
     const queue = new ArrayQueue()
     const summary = await queue.work().then(async () => {
       await queue.push(job)
@@ -277,7 +277,7 @@ describe('throttlesExceptions', () => {
   })
 
   it('report(cb) observes each throttled exception', async () => {
-    // maxAttempts 1 so the circuit opens after the single throw — the drain re-pops a
+    // maxAttempts 1 so the circuit opens after the single throw - the drain re-pops a
     // zero-backoff release, so a wider window would re-run (and re-report) the job.
     const reported = vi.fn()
     const job = new PipelineJob([throttlesExceptions(1, 60).report(reported)], true)

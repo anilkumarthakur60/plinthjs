@@ -7,7 +7,7 @@
  *
  * Compile-only assertions (no dialect but SQLite has a real driver here) go straight through a
  * grammar instance, matching `mariadb-schema.test.ts`'s style. The guards and
- * `withoutForeignKeyConstraints` run against the real `node:sqlite` driver — a round trip proves
+ * `withoutForeignKeyConstraints` run against the real `node:sqlite` driver - a round trip proves
  * far more than an asserted string, and `withoutForeignKeyConstraints`'s whole reason to exist
  * (deferring via `PRAGMA defer_foreign_keys` instead of the no-op `PRAGMA foreign_keys` mid
  * transaction) is only provable by actually running inside one.
@@ -28,7 +28,7 @@ import { sqliteConnection } from '.'
 
 import type { Connection } from './connection'
 
-describe('Blueprint composite drop helpers — commands queued', () => {
+describe('Blueprint composite drop helpers - commands queued', () => {
   it('dropTimestamps/dropTimestampsTz queue a single dropColumn for both columns', () => {
     const a = new Blueprint('posts')
     a.dropTimestamps()
@@ -100,7 +100,7 @@ describe('Blueprint composite drop helpers — commands queued', () => {
   })
 })
 
-describe('compileCommands — exact SQL per dialect for the new composite drops', () => {
+describe('compileCommands - exact SQL per dialect for the new composite drops', () => {
   it('SQLite: dropColumn-backed drops emit one ALTER TABLE ... DROP COLUMN per column', () => {
     const grammar = new SqliteSchemaGrammar()
     const blueprint = new Blueprint('posts')
@@ -131,7 +131,7 @@ describe('compileCommands — exact SQL per dialect for the new composite drops'
     expect(() => grammar.compileCommands('posts', blueprint)).toThrow(/compileRebuild/)
   })
 
-  it('SQLite: dropFullText/dropSpatialIndex both throw — neither index kind can exist there', () => {
+  it('SQLite: dropFullText/dropSpatialIndex both throw - neither index kind can exist there', () => {
     const grammar = new SqliteSchemaGrammar()
     expect(() => grammar.compileCommand('articles', { type: 'dropFullText', name: 'x' })).toThrow(
       /FULLTEXT/,
@@ -226,7 +226,7 @@ describe('compileCommands — exact SQL per dialect for the new composite drops'
   })
 })
 
-describe('Schema builder-level helpers — round trip against node:sqlite', () => {
+describe('Schema builder-level helpers - round trip against node:sqlite', () => {
   let db: Connection
   let schema: Schema
 
@@ -244,7 +244,7 @@ describe('Schema builder-level helpers — round trip against node:sqlite', () =
       t.string('name')
       t.string('email')
       // A table-level unique() (unlike the column-modifier `.unique()`, an inline constraint with
-      // no tracked name) registers a real named index — the one this test reads back.
+      // no tracked name) registers a real named index - the one this test reads back.
       t.unique('email')
     })
 
@@ -339,7 +339,7 @@ describe('Schema builder-level helpers — round trip against node:sqlite', () =
   })
 })
 
-describe('Schema.withoutForeignKeyConstraints — round trip against node:sqlite', () => {
+describe('Schema.withoutForeignKeyConstraints - round trip against node:sqlite', () => {
   let db: Connection
   let schema: Schema
 
@@ -380,7 +380,7 @@ describe('Schema.withoutForeignKeyConstraints — round trip against node:sqlite
     await expect(db.table('posts').insert({ user_id: 1001 })).rejects.toThrow(/FOREIGN KEY/i)
   })
 
-  it('inside an open transaction, defers via PRAGMA defer_foreign_keys — the plain pragma is a documented no-op there', async () => {
+  it('inside an open transaction, defers via PRAGMA defer_foreign_keys - the plain pragma is a documented no-op there', async () => {
     // If this used the plain enable/disable pragma pair instead, the insert below would still
     // throw: `PRAGMA foreign_keys` is a no-op once a transaction is already open (see the comment
     // on SqliteSchemaGrammar.compileRebuild), so enforcement would never actually lift.
@@ -395,7 +395,7 @@ describe('Schema.withoutForeignKeyConstraints — round trip against node:sqlite
   })
 })
 
-describe('Schema conditional guards — round trip against node:sqlite', () => {
+describe('Schema conditional guards - round trip against node:sqlite', () => {
   let db: Connection
   let schema: Schema
 

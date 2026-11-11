@@ -11,8 +11,8 @@
  * - `@can`/`@cannot`/`@canany` call a `can(ability, ...args)` function from the view data when one
  *   is present (its boolean result decides the block) and deny everything otherwise;
  * - `@csrf` reads the `csrf` view variable for the token value;
- * - `@session('key')` reads from the `session` view value — a `session(key)` function, a `Map` (or
- *   any object with `get`), or a plain object of flashed data — and exposes the value as `$value`;
+ * - `@session('key')` reads from the `session` view value - a `session(key)` function, a `Map` (or
+ *   any object with `get`), or a plain object of flashed data - and exposes the value as `$value`;
  * - `@env`/`@production` test the engine's configured environment
  *   ({@link ViewEngineOptions.env}, default `process.env['APP_ENV'] ?? 'production'`).
  *
@@ -76,7 +76,7 @@ export class ViewEngine {
   /**
    * Register a compile-time custom directive. The handler
    * receives the raw expression between the directive's parentheses (trimmed; `''` when absent)
-   * and returns JavaScript statements spliced into the compiled template — call `__append(html)`
+   * and returns JavaScript statements spliced into the compiled template - call `__append(html)`
    * to emit output and `__escape(value)` to HTML-escape it. Custom directives take precedence
    * over built-ins and over the unknown-`@word` passthrough; register them before the templates
    * that use them.

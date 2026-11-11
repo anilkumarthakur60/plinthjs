@@ -11,7 +11,7 @@
 import type { Job } from './job'
 
 /**
- * The events seam queue drivers dispatch lifecycle events through — a structural slice of an event
+ * The events seam queue drivers dispatch lifecycle events through - a structural slice of an event
  * dispatcher (`@plinthjs/events`' `dispatch(event)` satisfies it, as does any `{ dispatch }` recorder in
  * tests). Optional everywhere: when omitted, drivers stay silent.
  */
@@ -60,7 +60,7 @@ export class JobProcessed {
 }
 
 /**
- * A job was put back on the queue to run again later — fired for a {@link Job.backoff} retry and for
+ * A job was put back on the queue to run again later - fired for a {@link Job.backoff} retry and for
  * a middleware {@link Job.release}. The usual analogue.
  */
 export class JobReleased {

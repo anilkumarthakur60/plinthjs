@@ -15,7 +15,7 @@ const withJson = (body: Record<string, unknown>): Request =>
     body: JSON.stringify(body),
   })
 
-describe('Request — boolean()', () => {
+describe('Request - boolean()', () => {
   it('reads truthy spellings as true', () => {
     const req = withQuery('a=1&b=true&c=on&d=yes')
     expect(req.boolean('a')).toBe(true)
@@ -41,7 +41,7 @@ describe('Request — boolean()', () => {
   })
 })
 
-describe('Request — integer()', () => {
+describe('Request - integer()', () => {
   it('coerces numeric strings, truncating fractions', () => {
     const req = withQuery('a=42&b=3.9')
     expect(req.integer('a')).toBe(42)
@@ -57,7 +57,7 @@ describe('Request — integer()', () => {
   })
 })
 
-describe('Request — float()', () => {
+describe('Request - float()', () => {
   it('coerces numeric strings to floats', () => {
     const req = withQuery('a=3.5&b=10')
     expect(req.float('a')).toBe(3.5)
@@ -71,7 +71,7 @@ describe('Request — float()', () => {
   })
 })
 
-describe('Request — string()', () => {
+describe('Request - string()', () => {
   it('coerces values to a primitive string', () => {
     const req = withJson({ name: 'Ada', age: 36 })
     expect(req.string('name')).toBe('Ada')
@@ -86,7 +86,7 @@ describe('Request — string()', () => {
   })
 })
 
-describe('Request — enum()', () => {
+describe('Request - enum()', () => {
   const roles = ['admin', 'editor', 'viewer'] as const
 
   it('returns the value when it is a member', () => {
@@ -101,7 +101,7 @@ describe('Request — enum()', () => {
   })
 })
 
-describe('Request — collect()', () => {
+describe('Request - collect()', () => {
   it('wraps all input values when no key is given', () => {
     const req = withQuery('a=1&b=2')
     const all = req.collect()
@@ -117,7 +117,7 @@ describe('Request — collect()', () => {
   })
 })
 
-describe('Request — filled() / isNotFilled() / missing()', () => {
+describe('Request - filled() / isNotFilled() / missing()', () => {
   it('filled is true only when present and non-blank', () => {
     const req = withQuery('a=1&b=')
     expect(req.filled('a')).toBe(true)
@@ -134,7 +134,7 @@ describe('Request — filled() / isNotFilled() / missing()', () => {
   })
 })
 
-describe('Request — hasAny()', () => {
+describe('Request - hasAny()', () => {
   it('is true when at least one key is present', () => {
     const req = withQuery('a=1')
     expect(req.hasAny(['x', 'a'])).toBe(true)
@@ -148,7 +148,7 @@ describe('Request — hasAny()', () => {
   })
 })
 
-describe('Request — whenHas() / whenFilled()', () => {
+describe('Request - whenHas() / whenFilled()', () => {
   it('whenHas runs the callback only when present', () => {
     const req = withQuery('a=1&b=')
     expect(req.whenHas('a', (v) => `got:${String(v)}`)).toBe('got:1')
@@ -164,7 +164,7 @@ describe('Request — whenHas() / whenFilled()', () => {
   })
 })
 
-describe('Request — merge() / mergeIfMissing()', () => {
+describe('Request - merge() / mergeIfMissing()', () => {
   it('merge overrides existing keys and is immutable', () => {
     const req = withQuery('a=1&b=2')
     const merged = req.merge({ b: 'changed', c: 'new' })
@@ -183,7 +183,7 @@ describe('Request — merge() / mergeIfMissing()', () => {
   })
 })
 
-describe('Request — keys()', () => {
+describe('Request - keys()', () => {
   it('lists merged-input keys', () => {
     const req = withQuery('a=1&b=2')
     expect(req.keys()).toEqual(expect.arrayContaining(['a', 'b']))

@@ -1,5 +1,5 @@
 /**
- * `Timebox` — guarantee a callback takes *at least* a fixed duration, modelled on the
+ * `Timebox` - guarantee a callback takes *at least* a fixed duration, modelled on the
  * Follows the usual conventions. Useful for making code constant-time-ish (e.g. padding
  * authentication failures so timing side-channels don't leak whether a user exists).
  *
@@ -14,7 +14,7 @@ export class Timebox {
 
   /**
    * Invoke `callback` and pad the total duration to at least `microseconds`. Exceptions thrown by
-   * the callback are re-thrown — but only after the padding, so failures take just as long as
+   * the callback are re-thrown - but only after the padding, so failures take just as long as
    * successes.
    */
   async call<T>(callback: (timebox: Timebox) => T | Promise<T>, microseconds: number): Promise<T> {

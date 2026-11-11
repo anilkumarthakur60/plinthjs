@@ -1,5 +1,5 @@
 /**
- * @plinthjs/events — the event dispatcher.
+ * @plinthjs/events - the event dispatcher.
  *
  * Listeners, one-shot listeners, wildcard event names, propagation halting, self-registering
  * subscribers, deferred (`push`/`flush`) events, queued (`ShouldQueue`) listeners over an injectable

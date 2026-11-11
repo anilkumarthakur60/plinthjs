@@ -1,5 +1,5 @@
 /**
- * Email verification — the `MustVerifyEmail` flow. {@link EmailVerifier} mints a signed,
+ * Email verification - the `MustVerifyEmail` flow. {@link EmailVerifier} mints a signed,
  * expiring proof that a verification link was issued for a user's current email, and verifies it
  * before marking the user verified. The proof is an HMAC over the user id, a hash of the email, and
  * an expiry, so it cannot be forged and is invalidated if the email changes. Signing/clock are
@@ -21,10 +21,10 @@ export interface MustVerifyEmail {
   markEmailAsVerified(): void | Promise<void>
 }
 
-/** A verifiable user — an {@link Authenticatable} that also implements {@link MustVerifyEmail}. */
+/** A verifiable user - an {@link Authenticatable} that also implements {@link MustVerifyEmail}. */
 export type VerifiableUser = Authenticatable & MustVerifyEmail
 
-/** A signed, expiring verification payload — what a verification link carries. */
+/** A signed, expiring verification payload - what a verification link carries. */
 export interface VerificationSignature {
   /** Expiry as epoch milliseconds. */
   expires: number
@@ -58,7 +58,7 @@ export class EmailVerifier {
     this.events = options.events
   }
 
-  /** A stable hash of the user's email — proves the link was issued for this exact address. */
+  /** A stable hash of the user's email - proves the link was issued for this exact address. */
   hashFor(user: VerifiableUser): string {
     return createHash('sha256').update(user.getEmailForVerification()).digest('hex')
   }
@@ -77,7 +77,7 @@ export class EmailVerifier {
 
   /**
    * Verify a payload and mark the user verified. Returns `false` on a bad or expired signature;
-   * idempotent — an already-verified user returns `true` without re-marking.
+   * idempotent - an already-verified user returns `true` without re-marking.
    */
   async verify(user: VerifiableUser, payload: VerificationSignature): Promise<boolean> {
     if (!this.isValid(user, payload)) return false

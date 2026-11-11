@@ -18,7 +18,7 @@ import { runThroughMiddleware } from './job'
 import type { EventsDispatcher } from './events'
 import type { FailedJobStore, Job, QueuedJob } from './job'
 
-/** Epoch-millisecond clock — the seam Plinth injects everywhere time is observed. */
+/** Epoch-millisecond clock - the seam Plinth injects everywhere time is observed. */
 export type Clock = () => number
 
 /**
@@ -27,17 +27,17 @@ export type Clock = () => number
  * and {@link Queue.pop} removes and returns the next {@link QueuedJob} (FIFO) or `undefined` when empty.
  */
 export interface Queue {
-  /** Enqueue a job for processing — the `push` equivalent. */
+  /** Enqueue a job for processing - the `push` equivalent. */
   push(job: Job): Promise<void>
-  /** Enqueue a job to become available after a delay in seconds — the `later` equivalent. */
+  /** Enqueue a job to become available after a delay in seconds - the `later` equivalent. */
   later(delaySeconds: number, job: Job): Promise<void>
-  /** Number of jobs currently waiting in the queue — the `size` equivalent. */
+  /** Number of jobs currently waiting in the queue - the `size` equivalent. */
   size(): number
-  /** Remove and return the next queued job (FIFO), or `undefined` when empty — the `pop` equivalent. */
+  /** Remove and return the next queued job (FIFO), or `undefined` when empty - the `pop` equivalent. */
   pop(): QueuedJob | undefined
 }
 
-/** A failed job together with the error that exhausted its attempts — the `failed_jobs` row equivalent. */
+/** A failed job together with the error that exhausted its attempts - the `failed_jobs` row equivalent. */
 export interface FailedJob {
   /** The job whose attempts were exhausted. */
   job: Job
@@ -48,7 +48,7 @@ export interface FailedJob {
 }
 
 /**
- * The default {@link FailedJobStore} — an in-memory `failed_jobs` table, the
+ * The default {@link FailedJobStore} - an in-memory `failed_jobs` table, the
  * an array-store equivalent for tests. Records each
  * exhausted job into {@link ArrayFailedJobStore.jobs} so callers (and assertions) can inspect them.
  * A driver always tracks attempt counts itself, so {@link FailedJobStore.log} here only needs the job
@@ -63,13 +63,13 @@ export class ArrayFailedJobStore implements FailedJobStore {
     this.jobs.push({ job, error })
   }
 
-  /** Forget every recorded failure — the `flush` equivalent. */
+  /** Forget every recorded failure - the `flush` equivalent. */
   flush(): void {
     this.jobs.length = 0
   }
 }
 
-/** The outcome of draining an {@link ArrayQueue} — the worker run summary. */
+/** The outcome of draining an {@link ArrayQueue} - the worker run summary. */
 export interface WorkSummary {
   /** Jobs that completed successfully (possibly after one or more retries). */
   processed: number
@@ -78,7 +78,7 @@ export interface WorkSummary {
 }
 
 /**
- * The most attempts a job may make before it is failed — the lower of {@link Job.tries} and
+ * The most attempts a job may make before it is failed - the lower of {@link Job.tries} and
  * {@link Job.maxExceptions} (every attempt here throws, so a "distinct exception" is just an attempt),
  * floored at `1` so a job is always tried at least once even if `tries` is mis-set to 0 or below.
  */
@@ -90,7 +90,7 @@ function maxAttemptsFor(job: Job): number {
 
 /**
  * Resolve the backoff (in seconds) to wait before re-attempting a job whose attempt number just
- * failed — the `backoff()` resolution. `attemptJustMade` is 1-based. A scalar backoff applies to every
+ * failed - the `backoff()` resolution. `attemptJustMade` is 1-based. A scalar backoff applies to every
  * retry; an array indexes per-attempt (the last entry repeating once exhausted). Returns `0` when the
  * job declares no backoff (or a non-positive one), signalling the driver to retry inline rather than
  * re-queue with a delay.
@@ -113,7 +113,7 @@ type InlineOutcome =
  * Run a single job applying retry-up-to-`tries` semantics, with each attempt routed through the job's
  * {@link Job.middleware}. Resolves with a `processed` outcome carrying the attempt count, or a
  * `released` outcome when a middleware asked to {@link Job.release} (a release does not consume an
- * attempt — `attempts` reports only the failed ones); on exhaustion it throws an
+ * attempt - `attempts` reports only the failed ones); on exhaustion it throws an
  * {@link AttemptsExhausted} carrier pairing the final error with the attempt count. Shared by both
  * drivers so their semantics never drift.
  *
@@ -162,8 +162,8 @@ type AttemptOutcome =
 /**
  * Run exactly one attempt of a job (through its {@link Job.middleware}), reporting whether it should be
  * re-queued with a backoff delay, was {@link Job.release}d by a middleware (which does not consume an
- * attempt — the outcome's `attempt` stays at `priorAttempts`), has exhausted its attempts, or
- * succeeded — the per-attempt half of the `backoff()` re-queue path. `priorAttempts` is how many
+ * attempt - the outcome's `attempt` stays at `priorAttempts`), has exhausted its attempts, or
+ * succeeded - the per-attempt half of the `backoff()` re-queue path. `priorAttempts` is how many
  * attempts earlier envelopes already made. A `retry` outcome carries the seconds to defer the next
  * attempt; the caller re-queues accordingly.
  */
@@ -229,17 +229,17 @@ async function recordFailure(
   events?.dispatch(new JobFailed(job, cause, attempts))
 }
 
-/** Options shared by both drivers — injects the clock and an optional failed-jobs store. */
+/** Options shared by both drivers - injects the clock and an optional failed-jobs store. */
 interface DriverOptions {
   /** Returns the current time in epoch milliseconds. Defaults to `Date.now`. */
   now?: Clock
   /**
-   * Where to record jobs that exhaust their attempts — the `failed_jobs` provider. When omitted, a
+   * Where to record jobs that exhaust their attempts - the `failed_jobs` provider. When omitted, a
    * fresh {@link ArrayFailedJobStore} is created so failures are always inspectable.
    */
   failer?: FailedJobStore
   /**
-   * Lifecycle events seam — when set, the driver dispatches `JobQueued`/`JobProcessing`/
+   * Lifecycle events seam - when set, the driver dispatches `JobQueued`/`JobProcessing`/
    * `JobProcessed`/`JobReleased`/`JobFailed` event objects as jobs move through it. Omit for silence.
    */
   events?: EventsDispatcher
@@ -286,7 +286,7 @@ export class SyncQueue implements Queue {
   }
 
   /**
-   * Run the job right now — the recorded delay is ignored because the sync driver never defers.
+   * Run the job right now - the recorded delay is ignored because the sync driver never defers.
    * Provided for contract parity. The `later` equivalent.
    */
   async later(_delaySeconds: number, job: Job): Promise<void> {
@@ -332,16 +332,16 @@ export interface ArrayQueueOptions extends DriverOptions {
 }
 
 /**
- * `ArrayQueue` — the in-memory array driver for tests.
+ * `ArrayQueue` - the in-memory array driver for tests.
  * {@link ArrayQueue.push} stores a job immediately (honouring a job-level {@link Job.delay}) and
  * {@link ArrayQueue.later} stores it with an absolute `availableAt` computed from the injected
  * {@link Clock}. {@link ArrayQueue.work} (alias {@link ArrayQueue.process}) drains the *due* jobs FIFO
- * — a delayed job stays put until the clock reaches its `availableAt`.
+ * - a delayed job stays put until the clock reaches its `availableAt`.
  *
  * Retries: a job with no {@link Job.backoff} is retried inline up to {@link Job.tries} within a single
  * drain (the original behaviour). A job that declares a positive backoff is instead **re-queued** with
- * that delay after a failed attempt — it becomes due later, its attempt count carried on the
- * {@link QueuedJob} envelope — until it succeeds or its attempts (bounded by {@link Job.tries} and
+ * that delay after a failed attempt - it becomes due later, its attempt count carried on the
+ * {@link QueuedJob} envelope - until it succeeds or its attempts (bounded by {@link Job.tries} and
  * {@link Job.maxExceptions}) are exhausted, at which point it fires {@link Job.failed} and is recorded.
  *
  * Jobs carrying a {@link Job.uniqueId} are deduplicated: enqueuing one whose id is still active (a
@@ -401,7 +401,7 @@ export class ArrayQueue implements Queue {
   }
 
   /**
-   * Drain every *due* queued job FIFO, running each through its {@link Job.middleware} — the
+   * Drain every *due* queued job FIFO, running each through its {@link Job.middleware} - the
    * `queue:work` equivalent. A job is due once the injected clock has reached its `availableAt`;
    * not-yet-due (delayed) and backoff-re-queued jobs are left in place and reported by
    * {@link ArrayQueue.size}. Successes increment {@link WorkSummary.processed}; jobs that exhaust their
@@ -411,7 +411,7 @@ export class ArrayQueue implements Queue {
    * again once its backoff elapses. Due-ness is measured against the instant the drain *started*:
    * jobs added or zero-delay-released mid-drain are worked in the same drain only while the clock
    * still reads that instant (always, under a frozen test clock), so a job that re-releases itself
-   * forever — say an overlap lock held by another worker — cannot spin the drain indefinitely.
+   * forever - say an overlap lock held by another worker - cannot spin the drain indefinitely.
    */
   async work(): Promise<WorkSummary> {
     let processed = 0
@@ -428,7 +428,7 @@ export class ArrayQueue implements Queue {
     return { processed, failed }
   }
 
-  /** Alias for {@link ArrayQueue.work} — the `process` naming some call sites prefer. */
+  /** Alias for {@link ArrayQueue.work} - the `process` naming some call sites prefer. */
   process(): Promise<WorkSummary> {
     return this.work()
   }
@@ -481,7 +481,7 @@ export class ArrayQueue implements Queue {
 
   /**
    * Re-queue a job a middleware {@link Job.release}d, keeping its attempt count (a release does not
-   * consume an attempt) and bypassing dedup — the envelope's unique lock is still held.
+   * consume an attempt) and bypassing dedup - the envelope's unique lock is still held.
    */
   private requeueReleased(job: Job, delaySeconds: number, attempts: number): 'retry' {
     this.store(job, delaySeconds, attempts)

@@ -1,5 +1,5 @@
 /**
- * The console kernel — the `Artisan` application (the conventional API) equivalent. Commands are registered by class, resolved
+ * The console kernel - the `Artisan` application (the conventional API) equivalent. Commands are registered by class, resolved
  * by name, then parsed and dispatched. A built-in `list` command prints the registered commands.
  */
 
@@ -18,13 +18,13 @@ interface Registration {
 }
 
 /**
- * `Kernel` — registers and dispatches console commands. Output is injectable per call so the kernel never touches `process` on its own.
+ * `Kernel` - registers and dispatches console commands. Output is injectable per call so the kernel never touches `process` on its own.
  */
 export class Kernel {
   private readonly registry = new Map<string, Registration>()
 
   constructor() {
-    // The framework ships a `list` command that introspects the kernel — registered eagerly so it
+    // The framework ships a `list` command that introspects the kernel - registered eagerly so it
     // is always available, following the usual default `list` command.
     this.register(makeListCommand(this))
   }
@@ -70,7 +70,7 @@ export class Kernel {
     const bound = parseInput(argv, registration.parsed)
     const command = new registration.commandClass()
     command.bind(bound, output, input)
-    // Let the command re-enter the kernel via this.call()/callSilently() — the runner mirrors
+    // Let the command re-enter the kernel via this.call()/callSilently() - the runner mirrors
     // The usual step of attaching the Artisan application to a dispatched command.
     command.setRunner((subName, subArgv, subOutput, subInput) =>
       this.call(subName, subArgv, subOutput, subInput),
@@ -99,7 +99,7 @@ export class Kernel {
     return this.call(name, rest, output, input)
   }
 
-  /** The parsed signatures of every registered command — used by the `list` command. */
+  /** The parsed signatures of every registered command - used by the `list` command. */
   registrations(): { name: string; description: string }[] {
     return [...this.registry.values()].map((r) => ({
       name: r.parsed.name,
@@ -116,7 +116,7 @@ export class Kernel {
 
 /**
  * Build the built-in `list` command bound to a specific kernel. The conventional
- * the conventional API default `list` command equivalent — it prints each registered
+ * the conventional API default `list` command equivalent - it prints each registered
  * command's name and description.
  */
 function makeListCommand(kernel: Kernel): CommandClass {

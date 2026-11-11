@@ -17,7 +17,7 @@ class AccountController {
   }
 }
 
-describe('Router — domain routing', () => {
+describe('Router - domain routing', () => {
   it('extracts a subdomain parameter and merges it ahead of path params', () => {
     const router = new Router()
     router.group({ domain: '{account}.myapp.com' }, (r) => {
@@ -98,7 +98,7 @@ describe('Router — domain routing', () => {
   })
 })
 
-describe('Router — route caching', () => {
+describe('Router - route caching', () => {
   it('round-trips a controller-action route through a cache snapshot', async () => {
     const router = new Router()
     router.group({ domain: '{account}.myapp.com', middleware: noop }, (r) => {
@@ -162,7 +162,7 @@ describe('Router — route caching', () => {
   })
 })
 
-describe('Router — dispatch behavior under interleaved registration and matching', () => {
+describe('Router - dispatch behavior under interleaved registration and matching', () => {
   it('matches routes registered after a previous match resolved', () => {
     const router = new Router()
     router.get('/first', ok)

@@ -3,9 +3,9 @@
  * (`increments`/`integerIncrements`/`tinyIncrements`/`smallIncrements`/`mediumIncrements`/
  * `bigIncrements`, and `id()` as `bigIncrements('id')`), precision arguments on the date/time
  * types plus `float()`/`binary()`, the timezone-aware date/time twins (and the real Postgres bug
- * they used to carry — see the dedicated `describe` below), and the morphs variants
+ * they used to carry - see the dedicated `describe` below), and the morphs variants
  * (`numericMorphs`/`nullableNumericMorphs`/`nullableUuidMorphs`/`nullableUlidMorphs`, plus the
- * `after` parameter on all eight morphs methods). Exact type strings per dialect throughout —
+ * `after` parameter on all eight morphs methods). Exact type strings per dialect throughout -
  * this file's whole reason to exist is what concrete SQL each logical type compiles to.
  */
 import { describe, expect, it } from 'vitest'
@@ -18,13 +18,13 @@ import {
   SqliteSchemaGrammar,
 } from './schema'
 
-describe('The increments family — every size increments() alone could not express', () => {
+describe('The increments family - every size increments() alone could not express', () => {
   const mysql = new MySqlSchemaGrammar()
   const pg = new PostgresSchemaGrammar()
   const sqlserver = new SqlServerSchemaGrammar()
   const sqlite = new SqliteSchemaGrammar()
 
-  it('increments()/integerIncrements() are the 4-byte size the reference framework documents — INT, not BIGINT', () => {
+  it('increments()/integerIncrements() are the 4-byte size the reference framework documents - INT, not BIGINT', () => {
     const b = new Blueprint('t')
     const a = b.increments('a')
     const c = b.integerIncrements('c')
@@ -146,7 +146,7 @@ describe('Precision arguments', () => {
     expect(sqlserver.compileCreate('t', c)).toContain('[b] DATETIME2(4) NOT NULL')
   })
 
-  it('SQLite ignores precision entirely — no SQL-level representation for it, matching the reference framework', () => {
+  it('SQLite ignores precision entirely - no SQL-level representation for it, matching the reference framework', () => {
     const b = new Blueprint('t')
     b.dateTime('a', 3)
     expect(sqlite.compileCreate('t', b)).toBe('CREATE TABLE "t" ("a" DATETIME NOT NULL)')
@@ -228,7 +228,7 @@ describe('timestamps()/softDeletes()/datetimes() composites carry precision thro
 describe('The Postgres timezone bug: Tz forms used to alias their plain twin and lose the offset', () => {
   const pg = new PostgresSchemaGrammar()
 
-  it('timestampTz() emits WITH TIME ZONE — not silently TIMESTAMP WITHOUT TIME ZONE like timestamp()', () => {
+  it('timestampTz() emits WITH TIME ZONE - not silently TIMESTAMP WITHOUT TIME ZONE like timestamp()', () => {
     const b = new Blueprint('t')
     b.timestamp('plain')
     b.timestampTz('aware')
@@ -270,7 +270,7 @@ describe('The Postgres timezone bug: Tz forms used to alias their plain twin and
   })
 })
 
-describe('The Tz forms on the other three dialects — real distinct types, matching the reference framework exactly', () => {
+describe('The Tz forms on the other three dialects - real distinct types, matching the reference framework exactly', () => {
   it('MySQL has no tz-aware date/time type, so Tz forms fall back to the same keyword as their plain twin (documented no-op)', () => {
     const mysql = new MySqlSchemaGrammar()
     const b = new Blueprint('t')
@@ -337,7 +337,7 @@ describe('Morphs variants', () => {
     expect(sql).toContain('`taggable_id` CHAR(26) NULL')
   })
 
-  it('the third `after` param positions {name}_type after the given column and {name}_id right after {name}_type — on all eight morphs methods', () => {
+  it('the third `after` param positions {name}_type after the given column and {name}_id right after {name}_type - on all eight morphs methods', () => {
     const variants: ((b: Blueprint) => void)[] = [
       (b) => b.morphs('taggable', undefined, 'title'),
       (b) => b.nullableMorphs('taggable', undefined, 'title'),
@@ -358,7 +358,7 @@ describe('Morphs variants', () => {
     }
   })
 
-  it('omitting `after` leaves no AFTER clause at all — unchanged from before the parameter existed', () => {
+  it('omitting `after` leaves no AFTER clause at all - unchanged from before the parameter existed', () => {
     const b = new Blueprint('taggables')
     b.morphs('taggable')
     expect(mysql.compileCreate('taggables', b)).not.toContain('AFTER')

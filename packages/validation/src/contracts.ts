@@ -1,12 +1,12 @@
 /**
- * Shared validation contracts — the rule-definition shapes plus the injectable seams
+ * Shared validation contracts - the rule-definition shapes plus the injectable seams
  * (the hasher behind `current_password`).
  * Kept in their own module so the {@link Validator}, the rule registry, and the fluent
  * `Rule`/`Password` builders can all reference them without import cycles.
  */
 
 /**
- * A closure rule — the `function ($attribute, $value, $fail)` form, simplified to return `true`
+ * A closure rule - the `function ($attribute, $value, $fail)` form, simplified to return `true`
  * when the value passes or a string message when it fails (optionally async). Receives the value
  * and the full data.
  */
@@ -16,7 +16,7 @@ export type ClosureRule = (value: unknown, data: unknown) => string | true | Pro
 export type RuleObjectResult = true | string | string[]
 
 /**
- * A custom rule object — (the
+ * A custom rule object - (the
  * `Password` and `Rule.enum()` builders implement it). `validate` returns `true` to pass or the
  * failure message(s), optionally async.
  */
@@ -32,7 +32,7 @@ export interface RuleObject {
 }
 
 /**
- * A composable builder that expands into ordinary rules at validation time — how
+ * A composable builder that expands into ordinary rules at validation time - how
  * `Rule.when()`/`Rule.requiredIf()`/`Rule.dimensions()` mix into a rules array alongside pipe
  * strings.
  */
@@ -42,7 +42,7 @@ export interface RuleConvertible {
 }
 
 /**
- * The data behind a database rule — what `Rule.exists()`/`Rule.unique()` build and the validator
+ * The data behind a database rule - what `Rule.exists()`/`Rule.unique()` build and the validator
  * hands to the {@link PresenceVerifier}. Mirrors the conventional API/`Unique`.
  */
 export interface DatabaseRuleDefinition {
@@ -54,7 +54,7 @@ export interface DatabaseRuleDefinition {
   readonly column: string | null
   /** Extra `where(column, value)` constraints, forwarded to the verifier as `extra`. */
   readonly wheres: readonly (readonly [string, unknown])[]
-  /** (`unique` only) the id to ignore — `Rule.unique(...).ignore(id)`. */
+  /** (`unique` only) the id to ignore - `Rule.unique(...).ignore(id)`. */
   readonly ignoreId?: unknown
   /** (`unique` only) the id column to ignore by; defaults to `id`. */
   readonly ignoreColumn?: string | undefined
@@ -86,7 +86,7 @@ export type RulesMap = Record<string, FieldRules>
 export type MessagesMap = Record<string, string>
 
 /**
- * The database seam behind `exists`/`unique` — the
+ * The database seam behind `exists`/`unique` - the
  *. Implementations count matching
  * rows; the validator never touches a database driver directly.
  */
@@ -106,7 +106,7 @@ export interface PresenceVerifier {
 }
 
 /**
- * The hashing seam behind `current_password` — the conventional API
+ * The hashing seam behind `current_password` - the conventional API
  * slice the rule needs. Inject via `Validator.setHasher()` together with a user resolver.
  */
 export interface HasherSeam {

@@ -6,7 +6,7 @@ import { Translator } from './translator'
 /** One expectation row: `count` in `locale` selects plural segment `index`. */
 type Row = readonly [locale: string, count: number, index: number]
 
-/** Rows whose actual plural index differs from the expectation — assert this is empty. */
+/** Rows whose actual plural index differs from the expectation - assert this is empty. */
 function mismatches(rows: readonly Row[]): string[] {
   return rows
     .filter(([locale, count, index]) => getPluralIndex(locale, count) !== index)
@@ -21,7 +21,7 @@ function withLine(locale: string, line: string): Translator {
   return new Translator({ locale, fallback: locale }).addMessages(locale, { key: line })
 }
 
-describe('getPluralIndex — locale plural rule families', () => {
+describe('getPluralIndex - locale plural rule families', () => {
   it('one-form languages always use index 0 (ja, ko, tr, zh, az, id, th, vi)', () => {
     expect(
       mismatches([
@@ -307,7 +307,7 @@ describe('getPluralIndex — locale plural rule families', () => {
   })
 })
 
-describe('choice — locale-aware plural selection', () => {
+describe('choice - locale-aware plural selection', () => {
   it('picks the Russian few/many forms by trailing digits (1/2/5 -> 0/1/2)', () => {
     const t = withLine('ru', ':count яблоко|:count яблока|:count яблок')
     expect(t.choice('key', 1)).toBe('1 яблоко')

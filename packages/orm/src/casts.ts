@@ -1,5 +1,5 @@
 /**
- * Attribute casting — the cast machinery.
+ * Attribute casting - the cast machinery.
  *
  * A model's `static casts` maps attribute names to a {@link CastType}. On read (`getAttribute`)
  * the stored DB-shaped value is run through {@link castGet}; on write (`setAttribute`) the inbound

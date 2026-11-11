@@ -11,43 +11,43 @@ import { PendingProcess, ProcessPool, ProcessPoolResults } from './process'
 import type { FakeProcessResult, FakeStubs, ProcessFake } from './fake'
 import type { InvokedProcess, OutputHandler, ProcessCommand, ProcessResult } from './process'
 
-/** A {@link Process.pool} callback — receives the {@link ProcessPool} builder to add processes to. */
+/** A {@link Process.pool} callback - receives the {@link ProcessPool} builder to add processes to. */
 export type PoolCallback = (pool: ProcessPool) => void
 
 /**
- * The `Process` facade — every method that configures a process returns a fresh {@link PendingProcess},
+ * The `Process` facade - every method that configures a process returns a fresh {@link PendingProcess},
  * so each call starts clean.
  */
 export const Process: {
-  /** Start a {@link PendingProcess} with `command` set — the `Process::command()`. */
+  /** Start a {@link PendingProcess} with `command` set - the `Process::command()`. */
   command(command: ProcessCommand): PendingProcess
-  /** Start a {@link PendingProcess} with the working directory set — the `Process::path()`. */
+  /** Start a {@link PendingProcess} with the working directory set - the `Process::path()`. */
   path(cwd: string): PendingProcess
-  /** Start a {@link PendingProcess} with environment variables set — the `Process::env()`. */
+  /** Start a {@link PendingProcess} with environment variables set - the `Process::env()`. */
   env(vars: Record<string, string>): PendingProcess
-  /** Start a {@link PendingProcess} with the timeout (seconds) set — the `Process::timeout()`. */
+  /** Start a {@link PendingProcess} with the timeout (seconds) set - the `Process::timeout()`. */
   timeout(seconds: number): PendingProcess
-  /** Start a {@link PendingProcess} with stdin set — the `Process::input()`. */
+  /** Start a {@link PendingProcess} with stdin set - the `Process::input()`. */
   input(stdin: string): PendingProcess
-  /** Start a {@link PendingProcess} with live output suppressed — the `Process::quietly()`. */
+  /** Start a {@link PendingProcess} with live output suppressed - the `Process::quietly()`. */
   quietly(): PendingProcess
-  /** Spawn `command` and resolve its {@link ProcessResult} — the `Process::run()` shortcut. */
+  /** Spawn `command` and resolve its {@link ProcessResult} - the `Process::run()` shortcut. */
   run(command: ProcessCommand, onOutput?: OutputHandler): Promise<ProcessResult>
-  /** Start `command` without awaiting, returning the {@link InvokedProcess} — the `Process::start()`. */
+  /** Start `command` without awaiting, returning the {@link InvokedProcess} - the `Process::start()`. */
   start(command: ProcessCommand, onOutput?: OutputHandler): InvokedProcess
-  /** Build several processes via `callback` and run them concurrently — the `Process::pool()`. */
+  /** Build several processes via `callback` and run them concurrently - the `Process::pool()`. */
   pool(callback: PoolCallback): Promise<ProcessPoolResults>
-  /** Alias of {@link Process.pool} for readability — the `Process::concurrently()`. */
+  /** Alias of {@link Process.pool} for readability - the `Process::concurrently()`. */
   concurrently(callback: PoolCallback): Promise<ProcessPoolResults>
   /**
    * Run `commands` sequentially, piping each step's stdout into the next step's stdin, resolving the
-   * final {@link ProcessResult} — the `Process::pipe()`. A failing step short-circuits the
+   * final {@link ProcessResult} - the `Process::pipe()`. A failing step short-circuits the
    * chain and its result is returned, mirroring the usual pipe bailing on the first failure.
    */
   pipe(commands: ProcessCommand[]): Promise<ProcessResult>
-  /** Swap in a recording fake runner and return it for assertions — the `Process::fake()`. */
+  /** Swap in a recording fake runner and return it for assertions - the `Process::fake()`. */
   fake(stubs?: FakeStubs): ProcessFake
-  /** Build a {@link FakeProcessResult} from partial fields — the `Process::result()` helper. */
+  /** Build a {@link FakeProcessResult} from partial fields - the `Process::result()` helper. */
   fakeResult(result?: FakeProcessResult): FakeProcessResult
 } = {
   command(command: ProcessCommand): PendingProcess {

@@ -8,7 +8,7 @@ function makeTranslator(locale = 'en', fallback = 'en'): Translator {
 }
 
 describe('Translator', () => {
-  describe('get — basic resolution', () => {
+  describe('get - basic resolution', () => {
     it('returns a registered top-level line', () => {
       const t = makeTranslator()
       t.addMessages('en', { greeting: 'Hello' })
@@ -46,7 +46,7 @@ describe('Translator', () => {
     })
   })
 
-  describe('addLines — flat dot-keyed records', () => {
+  describe('addLines - flat dot-keyed records', () => {
     it('expands flat keys into the nested bag', () => {
       const t = makeTranslator()
       t.addLines('en', { 'mail.greeting': 'Hello :name' })
@@ -68,7 +68,7 @@ describe('Translator', () => {
     })
   })
 
-  describe('addMessages — merging', () => {
+  describe('addMessages - merging', () => {
     it('deep-merges successive calls for the same locale', () => {
       const t = makeTranslator()
       t.addMessages('en', { auth: { failed: 'a' } })
@@ -91,7 +91,7 @@ describe('Translator', () => {
     })
   })
 
-  describe('replacements — placeholders and casing', () => {
+  describe('replacements - placeholders and casing', () => {
     it('substitutes a lower-case :name verbatim', () => {
       const t = makeTranslator()
       t.addMessages('en', { hello: 'Hello :name' })
@@ -423,7 +423,7 @@ describe('Translator', () => {
     })
   })
 
-  describe('choice — pipe form', () => {
+  describe('choice - pipe form', () => {
     it('picks the singular for count === 1', () => {
       const t = makeTranslator()
       t.addLines('en', { apples: 'one apple|many apples' })
@@ -455,7 +455,7 @@ describe('Translator', () => {
     })
   })
 
-  describe('choice — explicit ranges', () => {
+  describe('choice - explicit ranges', () => {
     const ranges = '{0} No notifications|[1,19] :count notifications|[20,*] Lots of notifications'
 
     it('matches the exact {0} segment', () => {

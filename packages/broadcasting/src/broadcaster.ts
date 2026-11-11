@@ -18,11 +18,11 @@ import type { Channel } from './channel'
  * constructor name and an empty payload via {@link eventName} / {@link eventPayload}.
  */
 export interface ShouldBroadcast {
-  /** The channel or channels the event is broadcast on — the `broadcastOn()` method. */
+  /** The channel or channels the event is broadcast on - the `broadcastOn()` method. */
   broadcastOn(): Channel | Channel[]
-  /** Optional wire event name; defaults to the constructor name — the `broadcastAs()` method. */
+  /** Optional wire event name; defaults to the constructor name - the `broadcastAs()` method. */
   broadcastAs?(): string
-  /** Optional broadcast payload; defaults to `{}` — the `broadcastWith()` method. */
+  /** Optional broadcast payload; defaults to `{}` - the `broadcastWith()` method. */
   broadcastWith?(): Record<string, unknown>
 }
 
@@ -37,14 +37,14 @@ export interface ShouldBroadcastNow extends ShouldBroadcast {
 }
 
 /**
- * Property key marking an event as "broadcast now" — the `ShouldBroadcastNow` interface equivalent,
+ * Property key marking an event as "broadcast now" - the `ShouldBroadcastNow` interface equivalent,
  * a branded flag because Plinth events are plain objects rather than marker-interface classes. Set it
  * to `true` (most simply via {@link broadcastNow}) so Plinth broadcasts the event inline.
  */
 export const SHOULD_BROADCAST_NOW: unique symbol = Symbol('plinth.broadcasting.shouldBroadcastNow')
 
 /**
- * Brand `event` as {@link ShouldBroadcastNow} so it broadcasts inline rather than via the queue — the
+ * Brand `event` as {@link ShouldBroadcastNow} so it broadcasts inline rather than via the queue - the
  * `implements ShouldBroadcastNow` equivalent for a plain event object. Returns the same object,
  * narrowed, with the {@link SHOULD_BROADCAST_NOW} flag set.
  */
@@ -58,7 +58,7 @@ export function isShouldBroadcastNow(event: ShouldBroadcast): event is ShouldBro
 }
 
 /**
- * Whether `value` looks like a {@link ShouldBroadcast} — an object exposing a `broadcastOn` method.
+ * Whether `value` looks like a {@link ShouldBroadcast} - an object exposing a `broadcastOn` method.
  * The runtime guard for `instanceof ShouldBroadcast`, which has no analogue for a structural type.
  */
 export function isShouldBroadcast(value: unknown): value is ShouldBroadcast {
@@ -70,7 +70,7 @@ export function isShouldBroadcast(value: unknown): value is ShouldBroadcast {
 }
 
 /**
- * The wire event name for `event` — its {@link ShouldBroadcast.broadcastAs} when defined, otherwise
+ * The wire event name for `event` - its {@link ShouldBroadcast.broadcastAs} when defined, otherwise
  * the constructor name. Mirrors the usual `broadcastAs() ?: get_class($event)` default (Plinth uses
  * the short constructor name rather than the fully-qualified class name).
  */
@@ -81,21 +81,21 @@ export function eventName(event: ShouldBroadcast): string {
 }
 
 /**
- * The broadcast payload for `event` — its {@link ShouldBroadcast.broadcastWith} when defined,
+ * The broadcast payload for `event` - its {@link ShouldBroadcast.broadcastWith} when defined,
  * otherwise an empty object. Mirrors the usual `broadcastWith() ?: []` default.
  */
 export function eventPayload(event: ShouldBroadcast): Record<string, unknown> {
   return event.broadcastWith?.() ?? {}
 }
 
-/** The channels `event` broadcasts on, always as an array — {@link ShouldBroadcast.broadcastOn}. */
+/** The channels `event` broadcasts on, always as an array - {@link ShouldBroadcast.broadcastOn}. */
 export function eventChannels(event: ShouldBroadcast): Channel[] {
   const channels = event.broadcastOn()
   return Array.isArray(channels) ? channels : [channels]
 }
 
 /**
- * A broadcaster — (publish side). It
+ * A broadcaster - (publish side). It
  * takes the resolved `channels`, the wire `event` name, and the `payload`, and publishes the event.
  * May be synchronous or asynchronous; callers await the result so they need not care which.
  */
@@ -108,7 +108,7 @@ export interface Broadcaster {
   ): void | Promise<void>
 }
 
-/** One broadcast captured by a {@link BroadcastFake} — the channels, event name, and payload. */
+/** One broadcast captured by a {@link BroadcastFake} - the channels, event name, and payload. */
 export interface RecordedBroadcast {
   /** The wire names of the channels the event went out on. */
   readonly channels: string[]
@@ -121,22 +121,22 @@ export interface RecordedBroadcast {
 /** A predicate refining a {@link BroadcastFake} assertion by inspecting the recorded broadcast. */
 export type BroadcastPredicate = (broadcast: RecordedBroadcast) => boolean
 
-/** Either a wire event name or a {@link BroadcastPredicate} — what the `assert*` helpers accept. */
+/** Either a wire event name or a {@link BroadcastPredicate} - what the `assert*` helpers accept. */
 export type EventOrPredicate = string | BroadcastPredicate
 
-/** The line a {@link LogBroadcaster} writes per broadcast — the injected sink's input. */
+/** The line a {@link LogBroadcaster} writes per broadcast - the injected sink's input. */
 export type BroadcastSink = (line: string) => void
 
 /**
- * `LogBroadcaster` — writes a formatted line per broadcast through an injected sink.
+ * `LogBroadcaster` - writes a formatted line per broadcast through an injected sink.
  * Publishes nothing over the wire;
  * it records that a broadcast would have happened. The sink defaults to nothing being written only
- * when one is supplied — pass `console.log` to see lines on stdout.
+ * when one is supplied - pass `console.log` to see lines on stdout.
  */
 export class LogBroadcaster implements Broadcaster {
   private readonly sink: BroadcastSink
 
-  /** @param sink Receives one formatted line per broadcast — e.g. `console.log`. */
+  /** @param sink Receives one formatted line per broadcast - e.g. `console.log`. */
   constructor(sink: BroadcastSink) {
     this.sink = sink
   }
@@ -151,18 +151,18 @@ export class LogBroadcaster implements Broadcaster {
 }
 
 /**
- * `NullBroadcaster` — discards every broadcast. The no-op driver: events resolve their channels/name/payload as usual
+ * `NullBroadcaster` - discards every broadcast. The no-op driver: events resolve their channels/name/payload as usual
  * but nothing is published. Useful as the default when broadcasting is disabled.
  */
 export class NullBroadcaster implements Broadcaster {
   /** Accept and discard the broadcast. No-op. */
   broadcast(_channels: Channel[], _event: string, _payload: Record<string, unknown>): void {
-    // Intentionally empty — the null driver publishes nothing.
+    // Intentionally empty - the null driver publishes nothing.
   }
 }
 
 /**
- * `BroadcastFake` — records broadcasts instead of publishing them, the testing double for a
+ * `BroadcastFake` - records broadcasts instead of publishing them, the testing double for a
  * {@link Broadcaster} (the `Broadcast::fake()` / `BroadcastEvent` recording equivalent). Substitute
  * it for a real broadcaster in tests, then verify what was broadcast with the `assert*` helpers
  * (each throws on failure) or inspect {@link BroadcastFake.broadcasts} directly. Also exported as
@@ -172,7 +172,7 @@ export class BroadcastFake implements Broadcaster {
   /** Every broadcast captured by {@link BroadcastFake.broadcast}, in order. */
   private readonly recorded: RecordedBroadcast[] = []
 
-  /** Record the broadcast instead of publishing it — channels are stored as their wire names. */
+  /** Record the broadcast instead of publishing it - channels are stored as their wire names. */
   broadcast(channels: Channel[], event: string, payload: Record<string, unknown>): void {
     this.recorded.push({
       channels: channels.map((channel) => channel.name()),
@@ -181,7 +181,7 @@ export class BroadcastFake implements Broadcaster {
     })
   }
 
-  /** A snapshot copy of every recorded broadcast, in order — the `broadcasts()` accessor. */
+  /** A snapshot copy of every recorded broadcast, in order - the `broadcasts()` accessor. */
   broadcasts(): RecordedBroadcast[] {
     return [...this.recorded]
   }
@@ -193,13 +193,13 @@ export class BroadcastFake implements Broadcaster {
     return this.recorded.filter((broadcast) => predicate(broadcast))
   }
 
-  /** A human label for `matcher` in assertion messages — the event name, or `the given predicate`. */
+  /** A human label for `matcher` in assertion messages - the event name, or `the given predicate`. */
   private static label(matcher: EventOrPredicate): string {
     return typeof matcher === 'string' ? `[${matcher}]` : 'the given predicate'
   }
 
   /**
-   * Assert at least one broadcast matched `matcher` (a wire event name or predicate) — the
+   * Assert at least one broadcast matched `matcher` (a wire event name or predicate) - the
    * `assertBroadcasted` equivalent. Throws when none matched. Returns `this` for chaining.
    */
   assertBroadcasted(matcher: EventOrPredicate): this {
@@ -212,7 +212,7 @@ export class BroadcastFake implements Broadcaster {
   }
 
   /**
-   * Assert no broadcast matched `matcher` (a wire event name or predicate) — the
+   * Assert no broadcast matched `matcher` (a wire event name or predicate) - the
    * `assertNotBroadcasted` equivalent. Throws when one or more matched. Returns `this`.
    */
   assertNotBroadcasted(matcher: EventOrPredicate): this {
@@ -225,7 +225,7 @@ export class BroadcastFake implements Broadcaster {
     return this
   }
 
-  /** Assert nothing at all was broadcast — the `assertNothingBroadcasted` equivalent. Throws if any. */
+  /** Assert nothing at all was broadcast - the `assertNothingBroadcasted` equivalent. Throws if any. */
   assertNothingBroadcasted(): this {
     if (this.recorded.length > 0) {
       const names = [...new Set(this.recorded.map((broadcast) => broadcast.event))].join(', ')
@@ -237,7 +237,7 @@ export class BroadcastFake implements Broadcaster {
   }
 
   /**
-   * Assert at least one broadcast went out on the channel named `channelName` — optionally also
+   * Assert at least one broadcast went out on the channel named `channelName` - optionally also
    * matching `matcher` (a wire event name or predicate). The `assertBroadcastedOn` equivalent.
    * Throws when none matched. Returns `this`.
    */
@@ -260,7 +260,7 @@ export class BroadcastFake implements Broadcaster {
 }
 
 /**
- * `ArrayBroadcaster` — alias of {@link BroadcastFake}, the in-memory recording driver registered as
+ * `ArrayBroadcaster` - alias of {@link BroadcastFake}, the in-memory recording driver registered as
  * the `array` driver on the {@link BroadcastManager}. Same recording behaviour and assertions.
  */
 export { BroadcastFake as ArrayBroadcaster }

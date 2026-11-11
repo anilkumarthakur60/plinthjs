@@ -14,7 +14,7 @@ function parseMultipart(contentType: string, body: string): string[] {
   return parts.slice(1, -1).map((part) => part.replace(/^\r\n/, '').replace(/\r\n$/, ''))
 }
 
-describe('HttpClient.attach — multipart bodies', () => {
+describe('HttpClient.attach - multipart bodies', () => {
   it('builds a multipart body with a generated boundary and the attached file', async () => {
     const fake = new FakeHttp()
     await Http({ fetch: fake.fetch })
@@ -164,7 +164,7 @@ const make = async (body?: unknown, status = 200): Promise<HttpResponse> => {
   return Http({ fetch: fake.fetch }).get('https://api.test/x')
 }
 
-describe('HttpResponse — object/collect/throw helpers', () => {
+describe('HttpResponse - object/collect/throw helpers', () => {
   it('object returns the decoded JSON object (and {} for non-objects)', async () => {
     const object = await make({ a: 1 })
     expect(object.object()).toEqual({ a: 1 })

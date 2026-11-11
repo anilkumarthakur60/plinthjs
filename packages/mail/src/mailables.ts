@@ -38,7 +38,7 @@ function toAddressList(recipients: Recipients | undefined): Address[] {
 }
 
 /**
- * Constructor options for {@link Envelope} — every field of the `Envelope(from:, to:, cc:, bcc:, replyTo:, subject:, tags:, metadata:)` named arguments.
+ * Constructor options for {@link Envelope} - every field of the `Envelope(from:, to:, cc:, bcc:, replyTo:, subject:, tags:, metadata:)` named arguments.
  */
 export interface EnvelopeOptions {
   /** The sender address. */
@@ -60,7 +60,7 @@ export interface EnvelopeOptions {
 }
 
 /**
- * `Envelope` — the message's addressing and identity. Returned from a mailable's `envelope()` hook;
+ * `Envelope` - the message's addressing and identity. Returned from a mailable's `envelope()` hook;
  * every recipient field is normalized to a concrete {@link Address} list at construction so the
  * envelope is a stable, immutable snapshot.
  */
@@ -98,7 +98,7 @@ export class Envelope {
 }
 
 /**
- * Constructor options for {@link Content} — the `Content(view:, html:, text:, markdown:, with:)` named arguments. `markdown` is a list of
+ * Constructor options for {@link Content} - the `Content(view:, html:, text:, markdown:, with:)` named arguments. `markdown` is a list of
  * Markdown lines rendered by the in-house renderer (see `renderMarkdown`), standing in for
  * the usual Markdown template name.
  */
@@ -111,12 +111,12 @@ export interface ContentOptions {
   text?: string
   /** Markdown lines rendered into both the HTML and plain-text bodies. */
   markdown?: readonly string[]
-  /** The view "props" merged into the mailable's view data — the `with:` argument. */
+  /** The view "props" merged into the mailable's view data - the `with:` argument. */
   with?: ViewData
 }
 
 /**
- * `Content` — the message's body definition.  Returned from a mailable's `content()` hook. Immutable: every field is snapshotted
+ * `Content` - the message's body definition.  Returned from a mailable's `content()` hook. Immutable: every field is snapshotted
  * at construction.
  */
 export class Content {

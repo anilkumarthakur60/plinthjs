@@ -81,7 +81,7 @@ function echoRouter(): Router {
 /**
  * Issue a raw `node:http` POST (fetch refuses to fabricate `Content-Length` or stream past a
  * server's early refusal) and resolve with the response status. `write` may send less than the
- * declared length — the server is expected to answer from the headers alone in that case.
+ * declared length - the server is expected to answer from the headers alone in that case.
  */
 function rawPost(
   port: number,

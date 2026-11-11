@@ -1,5 +1,5 @@
 /**
- * Shared helpers behind {@link import('./contract').Disk.putFile}/`putFileAs` — resolving the
+ * Shared helpers behind {@link import('./contract').Disk.putFile}/`putFileAs` - resolving the
  * bytes and the storage filename for a {@link PutableFile}. The conventional
  * `FilesystemAdapter::putFile()` naming convention is mirrored: an upload's own `hashName()` wins;
  * otherwise a random 40-hex name is generated (like `Str::random(40)`), preserving the original

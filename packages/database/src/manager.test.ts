@@ -258,7 +258,7 @@ describe('DatabaseManager.extend', () => {
   })
 })
 
-describe('DatabaseManager — read/write split config', () => {
+describe('DatabaseManager - read/write split config', () => {
   it('builds a split connection when read and write are configured', async () => {
     const manager = track(
       new DatabaseManager({

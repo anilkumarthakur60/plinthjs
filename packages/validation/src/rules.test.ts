@@ -24,7 +24,7 @@ const nullable = rule('nullable')
 const sometimes = rule('sometimes')
 const confirmed = rule('confirmed')
 
-describe('rules — individual predicates (pass + fail)', () => {
+describe('rules - individual predicates (pass + fail)', () => {
   it('required', () => {
     expect(required('Ada', [], {})).toBe(true)
     expect(required(0, [], {})).toBe(true)
@@ -87,7 +87,7 @@ describe('rules — individual predicates (pass + fail)', () => {
     expect(url('example.com', [], {})).toBe(false)
   })
 
-  it('min — string length, numeric value, array length', () => {
+  it('min - string length, numeric value, array length', () => {
     expect(min('abc', ['3'], {})).toBe(true)
     expect(min('ab', ['3'], {})).toBe(false)
     expect(min(10, ['5'], {})).toBe(true)
@@ -96,7 +96,7 @@ describe('rules — individual predicates (pass + fail)', () => {
     expect(min([1], ['2'], {})).toBe(false)
   })
 
-  it('max — string length, numeric value, array length', () => {
+  it('max - string length, numeric value, array length', () => {
     expect(max('ab', ['3'], {})).toBe(true)
     expect(max('abcd', ['3'], {})).toBe(false)
     expect(max(4, ['5'], {})).toBe(true)
@@ -121,7 +121,7 @@ describe('rules — individual predicates (pass + fail)', () => {
     expect(inRule(2, ['1', '2', '3'], {})).toBe(true)
   })
 
-  it('regex — bare body and delimited literal', () => {
+  it('regex - bare body and delimited literal', () => {
     expect(regex('abc', ['^[a-z]+$'], {})).toBe(true)
     expect(regex('AB1', ['^[a-z]+$'], {})).toBe(false)
     expect(regex('ABC', ['/^[a-z]+$/i'], {})).toBe(true)
@@ -144,7 +144,7 @@ describe('rules — individual predicates (pass + fail)', () => {
   })
 })
 
-describe('rules — registry lookup', () => {
+describe('rules - registry lookup', () => {
   it('rule() returns a predicate for a known name', () => {
     expect(typeof rule('required')).toBe('function')
   })
@@ -160,7 +160,7 @@ describe('rules — registry lookup', () => {
   })
 })
 
-describe('rules — helpers', () => {
+describe('rules - helpers', () => {
   it('isEmpty', () => {
     expect(isEmpty(null)).toBe(true)
     expect(isEmpty()).toBe(true)

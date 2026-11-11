@@ -4,11 +4,11 @@
  * `undefined` when nothing is on disk). The {@link FileLoader} reads those slices from disk via
  * `node:fs`, mirroring the usual three file conventions:
  *
- * - **Grouped files** — `<dir>/<locale>/<group>.json` resolve under the default app namespace
+ * - **Grouped files** - `<dir>/<locale>/<group>.json` resolve under the default app namespace
  *   (`'*'`), so `auth.failed` reads `<dir>/en/auth.json` and walks to `failed`.
- * - **Namespaced (vendor) files** — `<path>/<locale>/<group>.json` for a registered namespace,
+ * - **Namespaced (vendor) files** - `<path>/<locale>/<group>.json` for a registered namespace,
  *   resolving `package::group.key`.
- * - **JSON (string-key) files** — `<path>/<locale>.json`, a flat map whose keys are the source
+ * - **JSON (string-key) files** - `<path>/<locale>.json`, a flat map whose keys are the source
  *   sentences. Loaded under the reserved group/namespace `'*'`.
  *
  * Reads are synchronous so the {@link Translator}'s `get`/`choice` stay synchronous; disk is only
@@ -26,7 +26,7 @@ import type { MessageBag } from './translator'
 export const JSON_GROUP = '*'
 
 /**
- * A translation loader — the seam the {@link Translator} consults on a cache-miss. Implementations
+ * A translation loader - the seam the {@link Translator} consults on a cache-miss. Implementations
  * resolve a `locale`/`group`/`namespace` triple to a nested message bag, returning `undefined` when
  * the slice does not exist. The reserved group {@link JSON_GROUP} (`'*'`) requests the flat JSON
  * string-key bag for a locale.
@@ -40,7 +40,7 @@ export interface Loader {
   load(locale: string, group: string, namespace?: string): MessageBag | undefined
 }
 
-/** Options for a {@link FileLoader} — the base directory holding the app's grouped translations. */
+/** Options for a {@link FileLoader} - the base directory holding the app's grouped translations. */
 export interface FileLoaderOptions {
   /**
    * The base directory holding the default-namespace grouped files (`<directory>/<locale>/…`) and,
@@ -70,7 +70,7 @@ export class FileLoader implements Loader {
   }
 
   /**
-   * Register a vendor `namespace` served from `directory` — the `FileLoader::addNamespace()`
+   * Register a vendor `namespace` served from `directory` - the `FileLoader::addNamespace()`
    * equivalent. Files resolve as `<directory>/<locale>/<group>.json` for `namespace::group.key`.
    */
   addNamespace(namespace: string, directory: string): this {
@@ -79,7 +79,7 @@ export class FileLoader implements Loader {
   }
 
   /**
-   * Register a `directory` holding flat JSON (string-key) files (`<directory>/<locale>.json`) — the
+   * Register a `directory` holding flat JSON (string-key) files (`<directory>/<locale>.json`) - the
    * `FileLoader::addJsonPath()` equivalent. Multiple paths are consulted in registration order and
    * merged, with later paths overriding earlier ones for the same key.
    */

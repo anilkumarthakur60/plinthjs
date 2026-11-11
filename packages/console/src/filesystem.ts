@@ -1,5 +1,5 @@
 /**
- * The generator filesystem seam — the slice of the conventional API that
+ * The generator filesystem seam - the slice of the conventional API that
  * {@link GeneratorCommand} needs. Generators check whether a target {@link Filesystem.exists} and
  * {@link Filesystem.write} the rendered stub. {@link NodeFilesystem} is the default, backed by
  * `node:fs`; {@link InMemoryFilesystem} captures writes in a `Map` so generation is testable without
@@ -11,7 +11,7 @@ import path from 'node:path'
 
 /**
  * The filesystem operations a {@link GeneratorCommand} performs. Kept deliberately tiny so it is
- * trivial to fake in tests — the `Filesystem` contract narrowed to generation.
+ * trivial to fake in tests - the `Filesystem` contract narrowed to generation.
  */
 export interface Filesystem {
   /** Whether a file already exists at `path`. The `File::exists()` equivalent. */
@@ -21,7 +21,7 @@ export interface Filesystem {
 }
 
 /**
- * `NodeFilesystem` — the default {@link Filesystem}, backed by `node:fs`. Writes create any missing
+ * `NodeFilesystem` - the default {@link Filesystem}, backed by `node:fs`. Writes create any missing
  * parent directories first, following the usual `makeDirectory` step before `File::put`.
  */
 export class NodeFilesystem implements Filesystem {
@@ -38,7 +38,7 @@ export class NodeFilesystem implements Filesystem {
 }
 
 /**
- * `InMemoryFilesystem` — a {@link Filesystem} that records every write in an internal `Map` instead
+ * `InMemoryFilesystem` - a {@link Filesystem} that records every write in an internal `Map` instead
  * of touching disk. The test double used to assert on generated file paths and contents without I/O.
  */
 export class InMemoryFilesystem implements Filesystem {
@@ -69,7 +69,7 @@ export class InMemoryFilesystem implements Filesystem {
     return this.files.get(path)
   }
 
-  /** Every written path, in insertion order — convenient for assertions. */
+  /** Every written path, in insertion order - convenient for assertions. */
   paths(): string[] {
     return [...this.files.keys()]
   }

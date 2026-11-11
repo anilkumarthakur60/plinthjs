@@ -6,7 +6,7 @@ import { sqliteConnection } from '.'
 
 import type { Connection } from './connection'
 
-describe('Cursor — opaque codec', () => {
+describe('Cursor - opaque codec', () => {
   it('round-trips parameters and direction through base64', () => {
     const cursor = new Cursor({ id: 7, created_at: '2026-01-01' }, true)
     const restored = Cursor.fromEncoded(cursor.encode())
@@ -37,7 +37,7 @@ describe('Cursor — opaque codec', () => {
   })
 })
 
-describe('CursorPaginator — accessors', () => {
+describe('CursorPaginator - accessors', () => {
   it('serializes to opaque cursor strings', () => {
     const next = new Cursor({ id: 10 }, true)
     const prev = new Cursor({ id: 1 }, false)
@@ -62,7 +62,7 @@ describe('CursorPaginator — accessors', () => {
   })
 })
 
-describe('cursorPaginate — execution against node:sqlite', () => {
+describe('cursorPaginate - execution against node:sqlite', () => {
   let db: Connection
   const N = 23
 

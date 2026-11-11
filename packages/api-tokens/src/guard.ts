@@ -1,5 +1,5 @@
 /**
- * `TokenGuard` — authenticate a bearer token against a {@link TokenStore}.
+ * `TokenGuard` - authenticate a bearer token against a {@link TokenStore}.
  *
  * Given a plaintext `id|secret` bearer token it locates the
  * record by id, verifies the presented secret against the stored SHA-256 hash in CONSTANT TIME

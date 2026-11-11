@@ -30,7 +30,7 @@ describe('VERSION', () => {
   })
 })
 
-describe('PersonalAccessToken — can / cant', () => {
+describe('PersonalAccessToken - can / cant', () => {
   it('wildcard ability grants everything', () => {
     const token = PersonalAccessToken.from({
       id: 'a',
@@ -71,7 +71,7 @@ describe('PersonalAccessToken — can / cant', () => {
   })
 })
 
-describe('PersonalAccessToken — isExpired / toAttributes', () => {
+describe('PersonalAccessToken - isExpired / toAttributes', () => {
   it('isExpired honours expiresAt and never-expiring tokens', () => {
     const expiring = PersonalAccessToken.from({
       id: 'a',
@@ -276,7 +276,7 @@ describe('ArrayTokenStore', () => {
   })
 })
 
-describe('hashesMatch — constant-time compare', () => {
+describe('hashesMatch - constant-time compare', () => {
   it('returns true for equal strings and false for wrong same-length strings', () => {
     const h = hashSecret('x')
     expect(hashesMatch(h, h)).toBe(true)
@@ -292,7 +292,7 @@ describe('hashesMatch — constant-time compare', () => {
   })
 })
 
-describe('TokenGuard — authenticate', () => {
+describe('TokenGuard - authenticate', () => {
   it('resolves a valid bearer token to its record', () => {
     const store = new ArrayTokenStore()
     const guard = new TokenGuard(store, fixedClock(1000))
@@ -308,7 +308,7 @@ describe('TokenGuard — authenticate', () => {
     const guard = new TokenGuard(store, fixedClock(1000))
     const { plainTextToken, accessToken } = createToken(store, { name: 'cli' })
 
-    // Tamper with the secret — same id, wrong secret.
+    // Tamper with the secret - same id, wrong secret.
     const tampered = `${accessToken.id}|deadbeef`
     expect(guard.authenticate(tampered)).toBe(null)
 
@@ -362,7 +362,7 @@ describe('TokenGuard — authenticate', () => {
   })
 })
 
-describe('TokenGuard — authenticateToken / check', () => {
+describe('TokenGuard - authenticateToken / check', () => {
   it('authenticateToken returns the owner id or null', () => {
     const store = new ArrayTokenStore()
     const guard = new TokenGuard(store)

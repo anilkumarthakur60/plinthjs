@@ -2,7 +2,7 @@
  * The feature manager.
  *
  * A {@link FeatureManager} holds named feature definitions whose value is computed by a resolver
- * that may depend on a *scope* (a user, a team, a request — anything). Resolved values are cached
+ * that may depend on a *scope* (a user, a team, a request - anything). Resolved values are cached
  * per (feature, scope) so a resolver runs **once per scope**, mirroring Pennant's in-request
  * resolved-value store. Overrides ({@link FeatureManager.activate}/{@link FeatureManager.deactivate})
  * force a stored value regardless of the resolver, and {@link FeatureManager.for} mints a scoped
@@ -15,7 +15,7 @@
 import { createHash } from 'node:crypto'
 
 /**
- * A feature resolver — the callback passed to `Feature::define`. Receives the optional scope and
+ * A feature resolver - the callback passed to `Feature::define`. Receives the optional scope and
  * returns the feature's value: a boolean for a simple on/off flag, or any richer value (e.g. a
  * variant string) that {@link FeatureManager.value} surfaces while {@link FeatureManager.active}
  * coerces to truthiness. May be synchronous or async.
@@ -23,7 +23,7 @@ import { createHash } from 'node:crypto'
 export type FeatureResolver = (scope?: unknown) => unknown
 
 /**
- * Serializes a scope to a stable cache key — the `FeatureScopeable`/`Feature::resolveScope`
+ * Serializes a scope to a stable cache key - the `FeatureScopeable`/`Feature::resolveScope`
  * equivalent. Two scopes that serialize to the same string share a resolved value.
  */
 export type ScopeSerializer = (scope: unknown) => string
@@ -42,11 +42,11 @@ export interface FeatureManagerOptions {
   serializer?: ScopeSerializer
 }
 
-/** Sentinel used by the default serializer for an absent (`undefined`) scope — the "global" scope. */
+/** Sentinel used by the default serializer for an absent (`undefined`) scope - the "global" scope. */
 const NULL_SCOPE_KEY = '__plinth_null_scope__'
 
 /**
- * The default scope serializer — the `Feature::resolveScope` equivalent. Handles:
+ * The default scope serializer - the `Feature::resolveScope` equivalent. Handles:
  *  - `undefined`/`null`: the global/null scope (a shared sentinel key).
  *  - primitives (`string`/`number`/`boolean`/`bigint`): keyed by `type:value` so `1` and `"1"`
  *    never collide.
@@ -112,7 +112,7 @@ export class FeatureManager {
   private readonly serializer: ScopeSerializer
 
   /**
-   * The default-scope resolver — set via {@link FeatureManager.resolveScopeUsing}. While `undefined`
+   * The default-scope resolver - set via {@link FeatureManager.resolveScopeUsing}. While `undefined`
    * the default scope is the global/null scope, preserving the no-argument behaviour of every query.
    */
   private scopeResolver: ScopeResolver | undefined
@@ -123,7 +123,7 @@ export class FeatureManager {
   }
 
   /**
-   * Register a feature `name` resolved by `resolver` — the `Feature::define` equivalent. The
+   * Register a feature `name` resolved by `resolver` - the `Feature::define` equivalent. The
    * resolver runs lazily on first access per scope; redefining a feature replaces its resolver but
    * does not clear already-cached values (call {@link FeatureManager.forget} to recompute).
    */
@@ -133,7 +133,7 @@ export class FeatureManager {
   }
 
   /**
-   * Set the resolver that supplies the *default* scope for any query made without an explicit one —
+   * Set the resolver that supplies the *default* scope for any query made without an explicit one -
    * the `Feature::resolveScopeUsing` equivalent. Until set, the default scope is the global/null
    * scope (so `value('x')` behaves exactly as before). Pass `undefined` to clear it.
    */
@@ -143,7 +143,7 @@ export class FeatureManager {
   }
 
   /**
-   * The default scope currently in effect — the result of the {@link FeatureManager.resolveScopeUsing}
+   * The default scope currently in effect - the result of the {@link FeatureManager.resolveScopeUsing}
    * resolver, or `undefined` (the global/null scope) when none is set. This is the scope a query
    * uses when called without an explicit one.
    */
@@ -152,7 +152,7 @@ export class FeatureManager {
   }
 
   /**
-   * Serialize `scope` to the stable string key under which its values are stored — the seam the conventional
+   * Serialize `scope` to the stable string key under which its values are stored - the seam the conventional
    * exposes as `Feature::serializeScope`. The default scope is substituted first (so `scopeKey()`
    * keys the default scope), then the configured {@link ScopeSerializer} runs. Two scopes producing
    * the same key share storage; the default serializer keys by `featureScopeIdentifier()`/
@@ -174,7 +174,7 @@ export class FeatureManager {
   }
 
   /**
-   * Resolve the value of `name` for `scope`, caching it so the resolver runs once per scope — the
+   * Resolve the value of `name` for `scope`, caching it so the resolver runs once per scope - the
    * `Feature::value` equivalent. A forced override (see {@link FeatureManager.activate}) takes
    * precedence over the resolver. Resolving an undefined feature yields `false`.
    */
@@ -192,20 +192,20 @@ export class FeatureManager {
   }
 
   /**
-   * Whether `name` resolves to a truthy value for `scope` — the `Feature::active` equivalent. Uses
+   * Whether `name` resolves to a truthy value for `scope` - the `Feature::active` equivalent. Uses
    * the cached resolution, so it never re-runs a resolver already evaluated for this scope.
    */
   async active(name: string, scope?: unknown): Promise<boolean> {
     return Boolean(await this.value(name, scope))
   }
 
-  /** The negation of {@link FeatureManager.active} — the `Feature::inactive` equivalent. */
+  /** The negation of {@link FeatureManager.active} - the `Feature::inactive` equivalent. */
   async inactive(name: string, scope?: unknown): Promise<boolean> {
     return !(await this.active(name, scope))
   }
 
   /**
-   * Whether **every** named feature is active for `scope` — the `Feature::allAreActive` equivalent.
+   * Whether **every** named feature is active for `scope` - the `Feature::allAreActive` equivalent.
    * Short-circuits on the first inactive feature.
    */
   async allAreActive(names: readonly string[], scope?: unknown): Promise<boolean> {
@@ -216,7 +216,7 @@ export class FeatureManager {
   }
 
   /**
-   * Whether **at least one** named feature is active for `scope` — the `Feature::someAreActive`
+   * Whether **at least one** named feature is active for `scope` - the `Feature::someAreActive`
    * equivalent. Short-circuits on the first active feature.
    */
   async someAreActive(names: readonly string[], scope?: unknown): Promise<boolean> {
@@ -227,7 +227,7 @@ export class FeatureManager {
   }
 
   /**
-   * Force `name` to `value` (default `true`) for `scope`, bypassing the resolver — the
+   * Force `name` to `value` (default `true`) for `scope`, bypassing the resolver - the
    * `Feature::activate` equivalent. The forced value is stored in the resolved-value cache, so
    * subsequent {@link FeatureManager.value}/{@link FeatureManager.active} reads return it directly.
    */
@@ -237,7 +237,7 @@ export class FeatureManager {
   }
 
   /**
-   * Force `name` to `false` for `scope`, bypassing the resolver — the `Feature::deactivate`
+   * Force `name` to `false` for `scope`, bypassing the resolver - the `Feature::deactivate`
    * equivalent. Shorthand for {@link FeatureManager.activate} with `false`.
    */
   deactivate(name: string, scope?: unknown): this {
@@ -245,7 +245,7 @@ export class FeatureManager {
   }
 
   /**
-   * Clear the cached resolution (or forced override) of `name` for a single `scope` — the
+   * Clear the cached resolution (or forced override) of `name` for a single `scope` - the
    * `Feature::forget` equivalent. The next read re-runs the resolver. With no `scope` this targets
    * only the global/null scope; use {@link FeatureManager.forgetAll} to drop every scope of a
    * feature, or {@link FeatureManager.flushCache} to drop everything.
@@ -262,7 +262,7 @@ export class FeatureManager {
   }
 
   /**
-   * Drop the entire resolved-value cache for every feature and scope — the `Feature::flushCache`
+   * Drop the entire resolved-value cache for every feature and scope - the `Feature::flushCache`
    * equivalent. Definitions and overrides registered via {@link FeatureManager.define} survive;
    * forced values (which live in the cache) do not.
    */
@@ -272,7 +272,7 @@ export class FeatureManager {
   }
 
   /**
-   * Resolve **every** defined feature for `scope` and return a name→value record — the
+   * Resolve **every** defined feature for `scope` and return a name→value record - the
    * `Feature::all` equivalent. Each value is resolved through {@link FeatureManager.value}, so this
    * also warms (and reuses) the per-scope cache. Features whose value was forced via
    * {@link FeatureManager.activate} report that forced value.
@@ -286,7 +286,7 @@ export class FeatureManager {
   }
 
   /**
-   * Eagerly resolve and cache `names` (default: every defined feature) for `scope` — the
+   * Eagerly resolve and cache `names` (default: every defined feature) for `scope` - the
    * `Feature::load` equivalent. Re-resolves and overwrites any value already cached for those
    * features, mirroring Pennant's bulk hydration; use {@link FeatureManager.loadMissing} to skip
    * ones already resolved. Returns the resolved name→value record for convenience.
@@ -303,7 +303,7 @@ export class FeatureManager {
 
   /**
    * Like {@link FeatureManager.load}, but only resolves `names` (default: every defined feature) that
-   * are **not** already cached for `scope` — the `Feature::loadMissing` equivalent. Already-resolved
+   * are **not** already cached for `scope` - the `Feature::loadMissing` equivalent. Already-resolved
    * (or forced) values are left untouched. Returns the resolved name→value record.
    */
   async loadMissing(names?: readonly string[], scope?: unknown): Promise<Record<string, unknown>> {
@@ -317,7 +317,7 @@ export class FeatureManager {
 
   /**
    * Clear stored values for `names` (default: every feature with stored values) across **all**
-   * scopes — the `Feature::purge` equivalent. Differs from {@link FeatureManager.flushCache} only in
+   * scopes - the `Feature::purge` equivalent. Differs from {@link FeatureManager.flushCache} only in
    * being selectable per feature; definitions survive and the next read re-resolves.
    */
   purge(names?: readonly string[]): this {
@@ -332,7 +332,7 @@ export class FeatureManager {
   }
 
   /**
-   * Return a {@link ScopedFeatures} accessor bound to `scope` — the `Feature::for` equivalent. Every
+   * Return a {@link ScopedFeatures} accessor bound to `scope` - the `Feature::for` equivalent. Every
    * call on it implicitly carries this scope, so callers need not repeat it.
    */
   for(scope: unknown): ScopedFeatures {
@@ -359,7 +359,7 @@ export class FeatureManager {
 }
 
 /**
- * A scope-bound view over a {@link FeatureManager} — the `Feature::for($scope)` accessor. Forwards
+ * A scope-bound view over a {@link FeatureManager} - the `Feature::for($scope)` accessor. Forwards
  * to the manager with the captured scope already applied, so application code reads as
  * `feature.for(user).active('new-api')`.
  */
@@ -435,7 +435,7 @@ export class ScopedFeatures {
 /**
  * Hash an arbitrary `seed` string to a deterministic fraction in the half-open range `[0, 1)`. The
  * first 48 bits of a SHA-256 digest are read as an unsigned integer and divided by `2 ** 48`; SHA-256
- * spreads its input evenly, so fractions are well-distributed and — crucially — the same seed always
+ * spreads its input evenly, so fractions are well-distributed and - crucially - the same seed always
  * yields the same fraction. 48 bits sits safely inside `Number.MAX_SAFE_INTEGER` (53 bits), so no
  * precision is lost. This is the deterministic core both {@link variant} and {@link Lottery} share.
  */
@@ -446,7 +446,7 @@ export function seedFraction(seed: string): number {
 }
 
 /**
- * Deterministically pick one of `values` for a given `seed` (typically a serialized scope key) — a
+ * Deterministically pick one of `values` for a given `seed` (typically a serialized scope key) - a
  * dependency-free, `Lottery`-style weighted selector. The same `seed` always returns the same
  * element, so a feature resolver can assign a stable variant per scope:
  *
@@ -458,7 +458,7 @@ export function seedFraction(seed: string): number {
  *
  * `weights` (optional) biases the selection: each entry is the relative weight of the value at the
  * same index, so `[8, 1, 1]` gives the first value an 80% share. Weights need not sum to one (they
- * are normalised) but must be non-negative with a positive total, and — when given — must match
+ * are normalised) but must be non-negative with a positive total, and - when given - must match
  * `values` in length. With no `weights`, selection is uniform. Different seeds may land on different
  * values; identical seeds never do.
  *
@@ -504,10 +504,10 @@ export function variant<T>(values: readonly T[], seed: string, weights?: readonl
 }
 
 /**
- * A deterministic two-outcome lottery — the conventional API analogue, minus the
+ * A deterministic two-outcome lottery - the conventional API analogue, minus the
  * randomness. Constructed from odds (e.g. `Lottery.odds(1, 100)` for a 1-in-100 chance), it reports
  * whether a given `seed` *wins*. Because the verdict comes from {@link seedFraction}, the same seed
- * always wins or always loses — ideal for a stable per-scope rollout inside a feature resolver:
+ * always wins or always loses - ideal for a stable per-scope rollout inside a feature resolver:
  *
  * ```ts
  * const rollout = Lottery.odds(1, 10) // 10% of scopes
@@ -522,7 +522,7 @@ export class Lottery {
   private constructor(private readonly chance: number) {}
 
   /**
-   * Build a lottery from integer-ish odds — `Lottery.odds(1, 100)` is a 1-in-100 (1%) chance, the
+   * Build a lottery from integer-ish odds - `Lottery.odds(1, 100)` is a 1-in-100 (1%) chance, the
    * `Lottery::odds` equivalent. `outOf` defaults to `100`, so `Lottery.odds(25)` is 25%.
    *
    * @throws RangeError if `outOf` is not positive or `wins` is negative/greater than `outOf`.

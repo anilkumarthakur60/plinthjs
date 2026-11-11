@@ -9,7 +9,7 @@ import type { Binding, Driver, Row, StatementResult } from './driver'
 
 /**
  * A {@link Driver} stub for the three dialects this package cannot execute in tests. It records
- * every `select`/`statement` call and returns a queued row set per `select` call, in order — one
+ * every `select`/`statement` call and returns a queued row set per `select` call, in order - one
  * entry per query the code under test is expected to issue.
  */
 class FakeDriver implements Driver {
@@ -58,7 +58,7 @@ describe('Schema.createDatabase / dropDatabaseIfExists', () => {
     expect(sqlsrv.statements[1]?.sql).toBe("IF DB_ID(N'shop') IS NOT NULL DROP DATABASE [shop]")
   })
 
-  it('SQLite has no CREATE/DROP DATABASE statement — both throw a clear, dialect-specific error', async () => {
+  it('SQLite has no CREATE/DROP DATABASE statement - both throw a clear, dialect-specific error', async () => {
     const db = sqliteConnection()
     const schema = new Schema(db)
     await expect(schema.createDatabase('shop')).rejects.toThrow(/CREATE DATABASE/)
@@ -113,7 +113,7 @@ describe('Schema.getSchemas', () => {
 })
 
 describe('Schema.getCurrentSchemaName / getCurrentSchemaListing', () => {
-  it('MySQL/MariaDB and SQLite have no such concept — both null', async () => {
+  it('MySQL/MariaDB and SQLite have no such concept - both null', async () => {
     const mysqlSchema = new Schema(new Connection(new FakeDriver('mysql')))
     expect(await mysqlSchema.getCurrentSchemaName()).toBeNull()
     expect(await mysqlSchema.getCurrentSchemaListing()).toBeNull()
@@ -234,14 +234,14 @@ describe('Schema.getTables / getViews with an explicit schema filter', () => {
     expect(driver.selects[0]?.sql).not.toContain('schema_name(t.schema_id) =')
   })
 
-  it('MySQL/MariaDB: filters by table_schema — a plain database-server query, not exotic here', async () => {
+  it('MySQL/MariaDB: filters by table_schema - a plain database-server query, not exotic here', async () => {
     const driver = new FakeDriver('mysql', [])
     const schema = new Schema(new Connection(driver))
     await schema.getTables('other_db')
     expect(driver.selects[0]?.sql).toContain("table_schema = 'other_db'")
   })
 
-  it('SQLite: rejects an array schema — it can only query one attached database at a time', async () => {
+  it('SQLite: rejects an array schema - it can only query one attached database at a time', async () => {
     const db = sqliteConnection()
     const schema = new Schema(db)
     await expect(schema.getTables(['a', 'b'])).rejects.toThrow(/one attached schema at a time/)

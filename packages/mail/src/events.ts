@@ -2,7 +2,7 @@
  * Mail lifecycle events, plus the structural dispatcher seam the
  * {@link Mailer} fires them through.
  *
- * The seam is intentionally minimal — any `{ dispatch(event: object): void }` satisfies it, so a
+ * The seam is intentionally minimal - any `{ dispatch(event: object): void }` satisfies it, so a
  * real event bus (`@plinthjs/events`), a logging shim, or a plain recording array all plug in without
  * this package depending on one. A mailer constructed without the seam dispatches nothing.
  */
@@ -11,7 +11,7 @@ import type { EmailMessage } from './mailable'
 import type { SentMessage } from './transport'
 
 /**
- * The dispatcher seam mail events are fired through — a structural slice of an event bus. Provide
+ * The dispatcher seam mail events are fired through - a structural slice of an event bus. Provide
  * any object with a synchronous `dispatch(event)`; the {@link Mailer} fires {@link MessageSending}
  * and {@link MessageSent} instances into it.
  */
@@ -21,7 +21,7 @@ export interface MailEventDispatcher {
 }
 
 /**
- * `MessageSending` — fired immediately before a message is handed to the transport. Carries the fully resolved message (global
+ * `MessageSending` - fired immediately before a message is handed to the transport. Carries the fully resolved message (global
  * "from"/"to" overrides already applied), so a listener observes exactly what will be dispatched.
  */
 export class MessageSending {
@@ -32,7 +32,7 @@ export class MessageSending {
 }
 
 /**
- * `MessageSent` — fired after the transport accepted a message. Carries the transport receipt, which includes
+ * `MessageSent` - fired after the transport accepted a message. Carries the transport receipt, which includes
  * both the assigned id and the message that was sent.
  */
 export class MessageSent {

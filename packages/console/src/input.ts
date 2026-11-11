@@ -1,5 +1,5 @@
 /**
- * Console input — the conventional API question side / Symfony
+ * Console input - the conventional API question side / Symfony
  * `QuestionHelper` equivalent. An {@link Input} answers prompts by pulling a line from an injectable
  * `source`, so production reads from stdin while tests dequeue scripted answers without touching
  * `process`. {@link ArrayInput} is the in-memory queue used throughout the test suite, and
@@ -8,7 +8,7 @@
  */
 
 /**
- * Where an {@link Input} pulls each answer from — the injection seam for I/O. Returns the next line
+ * Where an {@link Input} pulls each answer from - the injection seam for I/O. Returns the next line
  * of input, or `undefined` once the source is exhausted (the end-of-input / EOF signal).
  */
 export type InputSource = () => string | undefined
@@ -20,7 +20,7 @@ export interface InputOptions {
 }
 
 /**
- * `Input` — reads answer lines through an injected `source`. The default source is empty (every read is EOF); tests pass {@link ArrayInput} instead
+ * `Input` - reads answer lines through an injected `source`. The default source is empty (every read is EOF); tests pass {@link ArrayInput} instead
  * so no read ever reaches real stdin.
  */
 export class Input {
@@ -36,7 +36,7 @@ export class Input {
 
   /**
    * Read the next line of input, or `undefined` when the source is exhausted. The Symfony
-   * `QuestionHelper::ask` read step equivalent — the one place input reaches in from the outside.
+   * `QuestionHelper::ask` read step equivalent - the one place input reaches in from the outside.
    */
   readLine(): string | undefined {
     return this.source()
@@ -44,7 +44,7 @@ export class Input {
 }
 
 /**
- * `ArrayInput` — answers prompts from a fixed queue of `answers` supplied up front, in order. The
+ * `ArrayInput` - answers prompts from a fixed queue of `answers` supplied up front, in order. The
  * Symfony `ArrayInput` / `QuestionHelper` test-double equivalent, used to drive interactive commands
  * deterministically in tests. Once the queue is drained every further read is EOF (`undefined`), so
  * the command falls back to prompt defaults.
@@ -65,7 +65,7 @@ export class ArrayInput extends Input {
     this.queue = queue
   }
 
-  /** The number of answers still queued — convenient for asserting a command consumed them all. */
+  /** The number of answers still queued - convenient for asserting a command consumed them all. */
   remaining(): number {
     return this.queue.length
   }

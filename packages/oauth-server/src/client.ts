@@ -1,11 +1,11 @@
 /**
- * OAuth clients — the Passport `Client` model and repository equivalents.
+ * OAuth clients - the Passport `Client` model and repository equivalents.
  *
  * A {@link Client} is a registered consumer of the authorization server: a first-party SPA, a
  * mobile app, a third-party integration, or a machine. Confidential clients ({@link Client.confidential})
  * hold a secret and must authenticate it; public clients (e.g. SPAs/native apps using PKCE) do not.
  *
- * SECRET STORAGE: the plaintext secret is NEVER stored — only its SHA-256 hash
+ * SECRET STORAGE: the plaintext secret is NEVER stored - only its SHA-256 hash
  * ({@link Client.secretHash}). {@link Client.verifySecret} compares a presented secret against that
  * hash in CONSTANT TIME ({@link timingSafeEqual}, length-guarded so unequal lengths neither throw
  * nor leak timing). SHA-256 (not a slow KDF) is appropriate because client secrets are issued as
@@ -30,7 +30,7 @@ export function hashesMatch(a: string, b: string): boolean {
   return timingSafeEqual(left, right)
 }
 
-/** The persisted shape of an OAuth client — the columns of Passport's `oauth_clients` table. */
+/** The persisted shape of an OAuth client - the columns of Passport's `oauth_clients` table. */
 export interface ClientAttributes {
   /** The client id (the public `client_id`). */
   id: string
@@ -93,7 +93,7 @@ export class Client implements ClientAttributes {
 
   /**
    * Whether `secret` matches this client's stored hash, compared in CONSTANT TIME. Always `false`
-   * for a public client (one with no stored secret) — such a client authenticates via PKCE, not a
+   * for a public client (one with no stored secret) - such a client authenticates via PKCE, not a
    * secret. The Passport secret-verification equivalent.
    */
   verifySecret(secret: string): boolean {
@@ -136,7 +136,7 @@ export class Client implements ClientAttributes {
 }
 
 /**
- * The persistence seam for clients — the Passport `ClientRepository` equivalent. Lookups are by
+ * The persistence seam for clients - the Passport `ClientRepository` equivalent. Lookups are by
  * `client_id`. {@link ArrayClientStore} ships an in-memory implementation.
  */
 export interface ClientStore {
@@ -161,7 +161,7 @@ export function findClient(store: ClientStore, id: string): Client | undefined {
 }
 
 /**
- * An in-memory {@link ClientStore} backed by a `Map`. Not persistent across processes — intended for
+ * An in-memory {@link ClientStore} backed by a `Map`. Not persistent across processes - intended for
  * tests, fixtures, and short-lived use. Real persistence is implemented by the application.
  */
 export class ArrayClientStore implements ClientStore {

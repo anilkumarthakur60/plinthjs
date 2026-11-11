@@ -1,5 +1,5 @@
 /**
- * `FilesystemManager` — resolves and caches named {@link Disk}s with a configurable default. The
+ * `FilesystemManager` - resolves and caches named {@link Disk}s with a configurable default. The
  * a conventional equivalent: `Storage::disk('local')`, a default
  * disk for `Storage::put(...)`, and {@link FilesystemManager.addDisk} for registering driver
  * instances. Unlike the database manager, disks are supplied as ready instances (the storage
@@ -12,7 +12,7 @@ import type { Disk } from './disk'
 /** The default disk name used when none is configured. */
 const DEFAULT_DISK_NAME = 'local'
 
-/** Options for constructing a {@link FilesystemManager} — the `filesystems.php` config equivalent. */
+/** Options for constructing a {@link FilesystemManager} - the `filesystems.php` config equivalent. */
 export interface FilesystemManagerConfig {
   /** Name of the disk used when {@link FilesystemManager.disk} is called without one. */
   default?: string

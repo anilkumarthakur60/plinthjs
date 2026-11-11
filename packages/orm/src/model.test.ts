@@ -94,7 +94,7 @@ class VisiblePerson extends Model {
   static override timestamps = false
 }
 
-// A model with NO casts/hidden/visible — must behave like the relationship prototype.
+// A model with NO casts/hidden/visible - must behave like the relationship prototype.
 class Plain extends Model {
   static override table = 'plains'
   static override connection: Connection | undefined

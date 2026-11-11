@@ -2,7 +2,7 @@
  * The authorization failure.
  * Thrown by {@link Gate.authorize}/{@link Response.authorize} when an ability is denied. It carries a
  * structural `status` (read by `@plinthjs/http`'s exception handler so the response renders with the
- * right code — `403` by default, or whatever the denying {@link Response} set via `denyWithStatus`/
+ * right code - `403` by default, or whatever the denying {@link Response} set via `denyWithStatus`/
  * `denyAsNotFound`) alongside the response and its error code, so callers can inspect why.
  */
 
@@ -15,7 +15,7 @@ import type { Response } from './response'
  * the response's own (e.g. `404` from `denyAsNotFound`), falling back to the `403`.
  */
 export class AuthorizationError extends Error {
-  /** The HTTP status this renders as — the denying response's status, or the default `403`. */
+  /** The HTTP status this renders as - the denying response's status, or the default `403`. */
   readonly status: number
   /** The error code attached to the denying {@link Response}, when any. */
   readonly code: string | number | null

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { FakeDispatcher } from './fake'
 
-describe('FakeDispatcher — recording', () => {
+describe('FakeDispatcher - recording', () => {
   it('records a dispatched event instead of invoking listeners', async () => {
     const fake = new FakeDispatcher()
     let called = false
@@ -54,7 +54,7 @@ describe('FakeDispatcher — recording', () => {
   })
 })
 
-describe('FakeDispatcher — dispatched predicate', () => {
+describe('FakeDispatcher - dispatched predicate', () => {
   it('filters recorded payloads by a predicate', async () => {
     const fake = new FakeDispatcher()
     await fake.dispatch('order', { total: 10 })
@@ -89,7 +89,7 @@ describe('FakeDispatcher — dispatched predicate', () => {
   })
 })
 
-describe('FakeDispatcher — assertDispatched', () => {
+describe('FakeDispatcher - assertDispatched', () => {
   it('passes when the event was dispatched', async () => {
     const fake = new FakeDispatcher()
     await fake.dispatch('e')
@@ -122,7 +122,7 @@ describe('FakeDispatcher — assertDispatched', () => {
   })
 })
 
-describe('FakeDispatcher — assertNotDispatched', () => {
+describe('FakeDispatcher - assertNotDispatched', () => {
   it('passes when the event was never dispatched', () => {
     const fake = new FakeDispatcher()
     expect(() => fake.assertNotDispatched('e')).not.toThrow()
@@ -142,7 +142,7 @@ describe('FakeDispatcher — assertNotDispatched', () => {
   })
 })
 
-describe('FakeDispatcher — assertDispatchedTimes', () => {
+describe('FakeDispatcher - assertDispatchedTimes', () => {
   it('passes on the exact count', async () => {
     const fake = new FakeDispatcher()
     await fake.dispatch('e')
@@ -162,7 +162,7 @@ describe('FakeDispatcher — assertDispatchedTimes', () => {
   })
 })
 
-describe('FakeDispatcher — assertNothingDispatched', () => {
+describe('FakeDispatcher - assertNothingDispatched', () => {
   it('passes when no events were dispatched', () => {
     const fake = new FakeDispatcher()
     expect(() => fake.assertNothingDispatched()).not.toThrow()
@@ -176,7 +176,7 @@ describe('FakeDispatcher — assertNothingDispatched', () => {
   })
 })
 
-describe('FakeDispatcher — push / flush', () => {
+describe('FakeDispatcher - push / flush', () => {
   it('does not record a pushed event until flush', async () => {
     const fake = new FakeDispatcher()
     fake.push('e', 1)

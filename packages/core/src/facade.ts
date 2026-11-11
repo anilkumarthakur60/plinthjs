@@ -1,5 +1,5 @@
 /**
- * Facades — the `Proxy`-based static-call layer (ADR-0005). A facade resolves its underlying
+ * Facades - the `Proxy`-based static-call layer (ADR-0005). A facade resolves its underlying
  * service from the application container on every access, so `Cache.get(...)` reads like
  * the conventional API while staying backed by the container.
  *

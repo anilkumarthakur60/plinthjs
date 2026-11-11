@@ -1,5 +1,5 @@
 /**
- * Service providers — the convention layer over the container.
+ * Service providers - the convention layer over the container.
  * A provider registers bindings in {@link ServiceProvider.register} and performs post-registration
  * wiring in {@link ServiceProvider.boot}. Both may be async.
  */
@@ -9,7 +9,7 @@ import type { Application } from './application'
 
 /**
  * A single source → destination path mapping recorded by {@link ServiceProvider.publishes}.
- * Both paths are opaque strings; the framework records the publish *intent* only — copying the
+ * Both paths are opaque strings; the framework records the publish *intent* only - copying the
  * files is a CLI concern (Plinth performs no filesystem access here).
  */
 export interface PublishableEntry {
@@ -70,7 +70,7 @@ export abstract class ServiceProvider {
    * overriding values already present.
    *
    * Deviation: the reference framework reads the defaults from a config *file* path; core has no
-   * file loader (and nothing to load views/routes/translations from either — those helpers are
+   * file loader (and nothing to load views/routes/translations from either - those helpers are
    * intentionally out of scope), so this takes the defaults object directly.
    */
   mergeConfigFrom(defaults: Record<string, unknown>, key: string): void {

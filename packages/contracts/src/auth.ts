@@ -1,5 +1,5 @@
 /**
- * Authentication contracts — the interfaces.
+ * Authentication contracts - the interfaces.
  * {@link Authenticatable} is a user that can be authenticated; {@link UserProvider} retrieves and
  * validates users from storage; {@link Guard} reads who the current user is; {@link StatefulGuard}
  * also logs them in and out across requests; {@link Rememberable} adds "remember me" persistence.
@@ -15,11 +15,11 @@ export interface Authenticatable {
   getAuthPassword(): string
 }
 
-/** Login credentials — typically `{ email, password }`. */
+/** Login credentials - typically `{ email, password }`. */
 export type Credentials = Record<string, unknown>
 
 /**
- * A user that supports "remember me" persistence — the remember-token methods on
+ * A user that supports "remember me" persistence - the remember-token methods on
  * `Authenticatable`. Kept separate so a user can opt into it independently.
  */
 export interface Rememberable {
@@ -30,7 +30,7 @@ export interface Rememberable {
 }
 
 /**
- * Retrieves and validates users from storage — following the conventional design
+ * Retrieves and validates users from storage - following the conventional design
  * equivalent. The seam between a guard and however users are persisted.
  */
 export interface UserProvider {

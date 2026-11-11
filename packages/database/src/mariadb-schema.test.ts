@@ -26,10 +26,10 @@ class RecordingDriver implements Driver {
   }
 }
 
-// `MariaDbSchemaGrammar` is a thin subclass of `MySqlSchemaGrammar` — these tests assert only on
+// `MariaDbSchemaGrammar` is a thin subclass of `MySqlSchemaGrammar` - these tests assert only on
 // what actually differs between the two, per the brief: a subclass that just repeats its parent's
 // output earns nothing.
-describe('MariaDbSchemaGrammar — only the divergence from MySQL', () => {
+describe('MariaDbSchemaGrammar - only the divergence from MySQL', () => {
   const maria = new MariaDbSchemaGrammar()
   const mysql = new MySqlSchemaGrammar()
 

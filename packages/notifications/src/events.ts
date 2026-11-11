@@ -3,20 +3,20 @@
  * ({@link NotificationSending}, {@link NotificationSent}, {@link NotificationFailed}), plus the
  * structural dispatcher seam the `NotificationSender` fires them through.
  *
- * The seam is intentionally minimal — any `{ dispatch(event: object): void }` satisfies it, so a
+ * The seam is intentionally minimal - any `{ dispatch(event: object): void }` satisfies it, so a
  * real event bus, a logging shim, or a plain recording array all plug in without this package
  * depending on one. A sender constructed without the seam dispatches nothing.
  *
  * Per recipient and channel, the order is: {@link NotificationSending} before the channel runs,
  * then {@link NotificationSent} on success or {@link NotificationFailed} (with the thrown error)
- * on failure — after which the failure is rethrown, so observing never swallows it.
+ * on failure - after which the failure is rethrown, so observing never swallows it.
  */
 
 import type { Notifiable } from './notifiable'
 import type { Notification } from './notification'
 
 /**
- * The dispatcher seam notification events are fired through — a structural slice of an event bus.
+ * The dispatcher seam notification events are fired through - a structural slice of an event bus.
  * Provide any object with a synchronous `dispatch(event)`.
  */
 export interface NotificationEventDispatcher {
@@ -25,7 +25,7 @@ export interface NotificationEventDispatcher {
 }
 
 /**
- * `NotificationSending` — fired immediately before a channel delivers.
+ * `NotificationSending` - fired immediately before a channel delivers.
  */
 export class NotificationSending {
   /**
@@ -41,7 +41,7 @@ export class NotificationSending {
 }
 
 /**
- * `NotificationSent` — fired after a channel delivered successfully.
+ * `NotificationSent` - fired after a channel delivered successfully.
  */
 export class NotificationSent {
   /**
@@ -57,7 +57,7 @@ export class NotificationSent {
 }
 
 /**
- * `NotificationFailed` — fired when a channel throws. The sender rethrows the error
+ * `NotificationFailed` - fired when a channel throws. The sender rethrows the error
  * after dispatching, so this event observes failures without swallowing them.
  */
 export class NotificationFailed {

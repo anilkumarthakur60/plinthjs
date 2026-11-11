@@ -1,4 +1,4 @@
-# ADR 0004 — Build the full-stack rendering layer (no scope cuts)
+# ADR 0004 - Build the full-stack rendering layer (no scope cuts)
 
 - **Status:** Accepted
 - **Date:** 2026-06-04
@@ -20,12 +20,12 @@ experience is incomplete: the reactive full-stack promise is a core part of the 
 
 Build the full-stack rendering layer **completely**, in scope:
 
-- **`@plinthjs/view`** — a template compiler (template → compiled JS render function),
+- **`@plinthjs/view`** - a template compiler (template → compiled JS render function),
   with the engine-vs-build decision deferred to [its own ADR](0000-template.md) at Tier 7.
-- **`@plinthjs/inertia`** — the Inertia server adapter (clients exist for Vue/React).
-- **`@plinthjs/reactive` + `@plinthjs/reactive-client`** — the Livewire-equivalent: server component
+- **`@plinthjs/inertia`** - the Inertia server adapter (clients exist for Vue/React).
+- **`@plinthjs/reactive` + `@plinthjs/reactive-client`** - the Livewire-equivalent: server component
   runtime, wire protocol, and DOM morphing. **Budgeted as a multi-month sub-project.**
-- **`@plinthjs/volt`** and **`@plinthjs/folio`** — functional single-file components and page-based
+- **`@plinthjs/volt`** and **`@plinthjs/folio`** - functional single-file components and page-based
   file routing on top.
 - **Alpine.js** is adopted directly (it is already JS).
 
@@ -35,13 +35,13 @@ Build the full-stack rendering layer **completely**, in scope:
   scaffold → authenticated, reactive CRUD app in minutes).
 - The reactive layer carries the most schedule risk; it gets its own design ADRs and a
   continuous performance budget (Part V).
-- We commit to maintaining a browser runtime, not just server code — a different testing and
+- We commit to maintaining a browser runtime, not just server code - a different testing and
   release discipline (the `reactive-client` package + Playwright via `@plinthjs/dusk`).
 
 ## Alternatives considered
 
 - **Ship Inertia only, skip the Livewire-equivalent.** Much cheaper, but abandons a defining
-  part of the experience. Rejected — it is explicitly in scope ("no scope cuts").
+  part of the experience. Rejected - it is explicitly in scope ("no scope cuts").
 - **Adopt an existing JS reactive framework wholesale.** None reproduce Livewire's
   server-state + wire-protocol model; adopting one would change the programming model rather
   than port it.

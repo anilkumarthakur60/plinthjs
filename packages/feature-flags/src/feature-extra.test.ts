@@ -8,7 +8,7 @@ import {
   variant,
 } from './feature-manager'
 
-describe('FeatureManager — per-scope active/inactive differ by scope', () => {
+describe('FeatureManager - per-scope active/inactive differ by scope', () => {
   it('active/inactive resolve independently per scope', async () => {
     const feature = new FeatureManager()
     feature.define('beta', (scope) => (scope as { id: number }).id === 1)
@@ -27,7 +27,7 @@ describe('FeatureManager — per-scope active/inactive differ by scope', () => {
   })
 })
 
-describe('FeatureManager — rich values coerce to active by truthiness', () => {
+describe('FeatureManager - rich values coerce to active by truthiness', () => {
   it('a non-empty rich value (variant string / object) is active', async () => {
     const feature = new FeatureManager()
     feature.define('variant', () => 'treatment')
@@ -47,7 +47,7 @@ describe('FeatureManager — rich values coerce to active by truthiness', () => 
   })
 })
 
-describe('FeatureManager — rich (non-boolean) values', () => {
+describe('FeatureManager - rich (non-boolean) values', () => {
   it('value surfaces strings, numbers, and objects unchanged', async () => {
     const feature = new FeatureManager()
     feature.define('color', () => 'green')
@@ -67,7 +67,7 @@ describe('FeatureManager — rich (non-boolean) values', () => {
   })
 })
 
-describe('FeatureManager — resolve-once caching', () => {
+describe('FeatureManager - resolve-once caching', () => {
   it('caches a rich value so the resolver runs once per scope', async () => {
     const feature = new FeatureManager()
     const resolver = vi.fn(() => ({ tier: 'gold' }))
@@ -89,7 +89,7 @@ describe('FeatureManager — resolve-once caching', () => {
   })
 })
 
-describe('FeatureManager — value() precedence of stored over resolver', () => {
+describe('FeatureManager - value() precedence of stored over resolver', () => {
   it('a stored value wins over the resolver and the resolver never runs', async () => {
     const feature = new FeatureManager()
     const resolver = vi.fn(() => 'control')
@@ -108,7 +108,7 @@ describe('FeatureManager — value() precedence of stored over resolver', () => 
   })
 })
 
-describe('FeatureManager — activate / deactivate / forget / purge', () => {
+describe('FeatureManager - activate / deactivate / forget / purge', () => {
   it('activate stores true by default and an explicit value when given', async () => {
     const feature = new FeatureManager()
     feature.activate('a', { id: 1 })
@@ -164,7 +164,7 @@ describe('FeatureManager — activate / deactivate / forget / purge', () => {
   })
 })
 
-describe('FeatureManager — values() aggregation', () => {
+describe('FeatureManager - values() aggregation', () => {
   it('returns every defined feature mapped to its resolved value for the scope', async () => {
     const feature = new FeatureManager()
     feature.define('a', () => true)
@@ -183,7 +183,7 @@ describe('FeatureManager — values() aggregation', () => {
   })
 })
 
-describe('FeatureManager — load / loadMissing', () => {
+describe('FeatureManager - load / loadMissing', () => {
   it('load eagerly resolves and caches the named features', async () => {
     const feature = new FeatureManager()
     const a = vi.fn(() => 'a')
@@ -217,7 +217,7 @@ describe('FeatureManager — load / loadMissing', () => {
   })
 })
 
-describe('FeatureManager — resolveScopeUsing default scope', () => {
+describe('FeatureManager - resolveScopeUsing default scope', () => {
   it('uses the default-scope resolver when no explicit scope is given', async () => {
     const feature = new FeatureManager()
     feature.resolveScopeUsing(() => ({ id: 7 }))
@@ -253,7 +253,7 @@ describe('FeatureManager — resolveScopeUsing default scope', () => {
   })
 })
 
-describe('FeatureManager — scopeKey seam', () => {
+describe('FeatureManager - scopeKey seam', () => {
   it('keys an object by featureScopeIdentifier() in preference to id', () => {
     const feature = new FeatureManager()
     const scope = { id: 1, featureScopeIdentifier: () => 'team:9' }
@@ -273,7 +273,7 @@ describe('FeatureManager — scopeKey seam', () => {
   })
 })
 
-describe('FeatureManager — scoped handle values/load/loadMissing', () => {
+describe('FeatureManager - scoped handle values/load/loadMissing', () => {
   it('scoped values aggregates against the bound scope', async () => {
     const feature = new FeatureManager()
     feature.define('owner', (scope) => (scope as { id: number }).id === 1)
@@ -293,7 +293,7 @@ describe('FeatureManager — scoped handle values/load/loadMissing', () => {
   })
 })
 
-describe('defaultScopeSerializer — featureScopeIdentifier()', () => {
+describe('defaultScopeSerializer - featureScopeIdentifier()', () => {
   it('prefers a featureScopeIdentifier() method over id', () => {
     expect(defaultScopeSerializer({ id: 1, featureScopeIdentifier: () => 'tenant:acme' })).toBe(
       'id:tenant:acme',
@@ -319,7 +319,7 @@ describe('seedFraction', () => {
   })
 })
 
-describe('variant — deterministic weighted selection', () => {
+describe('variant - deterministic weighted selection', () => {
   it('returns the same pick for the same seed and a member of values', () => {
     const values = ['control', 'red', 'green'] as const
     const first = variant(values, 'user:1')
@@ -333,7 +333,7 @@ describe('variant — deterministic weighted selection', () => {
     expect(picks.size).toBeGreaterThan(1)
   })
 
-  it('honours weights — a zero-weight value is never chosen', () => {
+  it('honours weights - a zero-weight value is never chosen', () => {
     const seeds = Array.from({ length: 50 }, (_, index) => `seed:${index}`)
     const picks = seeds.map((seed) => variant(['keep', 'never'], seed, [1, 0]))
     expect(picks.every((pick) => pick === 'keep')).toBe(true)
@@ -364,7 +364,7 @@ describe('variant — deterministic weighted selection', () => {
   })
 })
 
-describe('Lottery — deterministic odds', () => {
+describe('Lottery - deterministic odds', () => {
   it('odds(1, 1) always wins and odds(0, 1) never wins', () => {
     expect(Lottery.odds(1, 1).wins('anyone')).toBe(true)
     expect(Lottery.odds(0, 1).wins('anyone')).toBe(false)

@@ -63,7 +63,7 @@ async function* asyncIdRows(): AsyncGenerator {
   yield { id: 2 }
 }
 
-describe('Response.stream — unit', () => {
+describe('Response.stream - unit', () => {
   it('writes each chunk from a generator factory as it yields, then ends', async () => {
     const response = Response.stream(function* () {
       yield 'one'
@@ -114,7 +114,7 @@ describe('Response.stream — unit', () => {
   })
 })
 
-describe('Response.streamJson — unit', () => {
+describe('Response.streamJson - unit', () => {
   it('streams an iterable of rows as one JSON array', async () => {
     const response = Response.streamJson(idRows())
     const fake = fakeServerResponse()
@@ -141,7 +141,7 @@ describe('Response.streamJson — unit', () => {
   })
 })
 
-describe('streaming — end-to-end over node:http', () => {
+describe('streaming - end-to-end over node:http', () => {
   let server: Server | undefined
 
   afterEach(async () => {

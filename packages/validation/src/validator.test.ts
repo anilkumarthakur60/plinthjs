@@ -11,7 +11,7 @@ const asyncRule = async (value: unknown) => {
   return value === 'ok' ? true : 'Async said no.'
 }
 
-/** `errors().first(field)` once `v` has settled — hoisted so assertions stay one-liners. */
+/** `errors().first(field)` once `v` has settled - hoisted so assertions stay one-liners. */
 const firstError = async (v: Validator, field: string): Promise<string> => {
   const errors = await v.errors()
   return errors.first(field)
@@ -29,7 +29,7 @@ const hasError = async (v: Validator, field: string): Promise<boolean> => {
   return errors.has(field)
 }
 
-describe('Validator — basics', () => {
+describe('Validator - basics', () => {
   it('passes when all rules are satisfied', async () => {
     const v = Validator.make({ name: 'Ada' }, { name: 'required|string|min:3' })
     expect(await v.passes()).toBe(true)
@@ -49,7 +49,7 @@ describe('Validator — basics', () => {
     expect(await v.errors()).toBeInstanceOf(ErrorBag)
   })
 
-  it('is idempotent — running twice does not duplicate messages', async () => {
+  it('is idempotent - running twice does not duplicate messages', async () => {
     const v = Validator.make({ name: '' }, { name: 'required' })
     await v.passes()
     await v.passes()
@@ -57,7 +57,7 @@ describe('Validator — basics', () => {
   })
 })
 
-describe('Validator — rule string forms', () => {
+describe('Validator - rule string forms', () => {
   it('accepts a pipe string', async () => {
     const v = Validator.make({ age: 5 }, { age: 'required|integer|between:1,10' })
     expect(await v.passes()).toBe(true)
@@ -101,7 +101,7 @@ describe('Validator — rule string forms', () => {
   })
 })
 
-describe('Validator — nullable', () => {
+describe('Validator - nullable', () => {
   it('skips other rules when the value is null/undefined/empty', async () => {
     expect(await Validator.make({ bio: null }, { bio: 'nullable|string|min:5' }).passes()).toBe(
       true,
@@ -122,7 +122,7 @@ describe('Validator — nullable', () => {
   })
 })
 
-describe('Validator — sometimes', () => {
+describe('Validator - sometimes', () => {
   it('skips the field entirely when the key is absent', async () => {
     expect(await Validator.make({}, { nickname: 'sometimes|string|min:3' }).passes()).toBe(true)
   })
@@ -138,7 +138,7 @@ describe('Validator — sometimes', () => {
   })
 })
 
-describe('Validator — optional (no required, key absent)', () => {
+describe('Validator - optional (no required, key absent)', () => {
   it('does not fail format rules for an absent optional field', async () => {
     // Conventional implementations only run format rules on present values; an absent un-required field passes.
     expect(await Validator.make({}, { age: 'integer' }).passes()).toBe(true)
@@ -151,7 +151,7 @@ describe('Validator — optional (no required, key absent)', () => {
   })
 })
 
-describe('Validator — confirmed', () => {
+describe('Validator - confirmed', () => {
   it('passes when <field>_confirmation matches', async () => {
     const v = Validator.make(
       { password: 'secret', password_confirmation: 'secret' },
@@ -173,7 +173,7 @@ describe('Validator — confirmed', () => {
   })
 })
 
-describe('Validator — same / different', () => {
+describe('Validator - same / different', () => {
   it('same passes/fails against another field', async () => {
     expect(await Validator.make({ a: 'x', b: 'x' }, { a: 'same:b' }).passes()).toBe(true)
     const v = Validator.make({ a: 'x', b: 'y' }, { a: 'same:b' })
@@ -187,7 +187,7 @@ describe('Validator — same / different', () => {
   })
 })
 
-describe('Validator — nested dot-path fields', () => {
+describe('Validator - nested dot-path fields', () => {
   it('reads nested values via dot-notation', async () => {
     const data = { user: { profile: { age: 25 }, contact: { email: 'a@b.com' } } }
     const v = Validator.make(data, {
@@ -212,7 +212,7 @@ describe('Validator — nested dot-path fields', () => {
   })
 })
 
-describe('Validator — validate() / validated()', () => {
+describe('Validator - validate() / validated()', () => {
   it('returns only fields that had rules and passed', async () => {
     const v = Validator.make(
       { name: 'Ada', email: 'a@b.com', extra: 'ignored' },
@@ -245,7 +245,7 @@ describe('Validator — validate() / validated()', () => {
   })
 })
 
-describe('Validator — custom messages', () => {
+describe('Validator - custom messages', () => {
   it('honours a field.rule specific override', async () => {
     const v = Validator.make(
       { name: '' },
@@ -284,7 +284,7 @@ describe('Validator — custom messages', () => {
   })
 })
 
-describe('Validator — multiple failures per field', () => {
+describe('Validator - multiple failures per field', () => {
   it('records every failing rule for a field, in order', async () => {
     const v = Validator.make({ value: 'x' }, { value: 'integer|min:5' })
     expect(await v.fails()).toBe(true)
@@ -303,7 +303,7 @@ describe('Validator — multiple failures per field', () => {
   })
 })
 
-describe('Validator — combined real-world example', () => {
+describe('Validator - combined real-world example', () => {
   it('validates a registration payload end to end', async () => {
     const v = Validator.make(
       {

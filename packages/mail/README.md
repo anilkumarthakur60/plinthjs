@@ -30,7 +30,7 @@ await mailer.to('taylor@example.com').cc('manager@app.com').send(new Mailable().
 // Quick one-off plain-text mail.
 await mailer.raw('Heads up', (m) => m.to('ops@app.com').subject('Notice'))
 
-// Assert on what was sent — no network involved.
+// Assert on what was sent - no network involved.
 transport.sent[0].subject // 'Welcome'
 ```
 

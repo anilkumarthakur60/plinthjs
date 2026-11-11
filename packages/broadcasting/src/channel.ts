@@ -5,7 +5,7 @@
  * prefix that wire name with `private-` / `presence-` as is conventional, which is also how the
  * authorization layer decides whether a channel needs an auth check.
  *
- * Channels are deterministic value objects — no clock, no I/O — so they are trivially comparable in
+ * Channels are deterministic value objects - no clock, no I/O - so they are trivially comparable in
  * tests by their {@link Channel.name}.
  */
 
@@ -22,14 +22,14 @@ export class Channel {
   constructor(private readonly baseName: string) {}
 
   /**
-   * The wire name — the string broadcast to and matched against authorization patterns. For a public
+   * The wire name - the string broadcast to and matched against authorization patterns. For a public
    * channel this is the {@link Channel.baseName} unchanged; subclasses prepend their prefix.
    */
   name(): string {
     return this.baseName
   }
 
-  /** The logical channel name without any visibility prefix — the `private-`/`presence-`-free name. */
+  /** The logical channel name without any visibility prefix - the `private-`/`presence-`-free name. */
   base(): string {
     return this.baseName
   }
@@ -46,7 +46,7 @@ export class Channel {
  * authorization check (see the channel registry) before subscribing.
  */
 export class PrivateChannel extends Channel {
-  /** The wire name prefixed with `private-` — e.g. base `orders.1` becomes `private-orders.1`. */
+  /** The wire name prefixed with `private-` - e.g. base `orders.1` becomes `private-orders.1`. */
   override name(): string {
     return `private-${this.base()}`
   }
@@ -58,14 +58,14 @@ export class PrivateChannel extends Channel {
  * requires authorization, and the auth callback's returned object becomes the member's presence data.
  */
 export class PresenceChannel extends Channel {
-  /** The wire name prefixed with `presence-` — e.g. base `room.1` becomes `presence-room.1`. */
+  /** The wire name prefixed with `presence-` - e.g. base `room.1` becomes `presence-room.1`. */
   override name(): string {
     return `presence-${this.base()}`
   }
 }
 
 /**
- * Build a {@link Channel} of the given `visibility` for `baseName` — the convenience mirroring how
+ * Build a {@link Channel} of the given `visibility` for `baseName` - the convenience mirroring how
  * most frameworks offer `new Channel`, `new PrivateChannel`, `new PresenceChannel`. Defaults to a public
  * channel.
  */
@@ -83,17 +83,17 @@ export function channel(baseName: string, visibility?: 'public' | 'private' | 'p
   }
 }
 
-/** Build a {@link PrivateChannel} for `baseName` — the `new PrivateChannel($name)` shorthand. */
+/** Build a {@link PrivateChannel} for `baseName` - the `new PrivateChannel($name)` shorthand. */
 export function privateChannel(baseName: string): PrivateChannel {
   return new PrivateChannel(baseName)
 }
 
-/** Build a {@link PresenceChannel} for `baseName` — the `new PresenceChannel($name)` shorthand. */
+/** Build a {@link PresenceChannel} for `baseName` - the `new PresenceChannel($name)` shorthand. */
 export function presenceChannel(baseName: string): PresenceChannel {
   return new PresenceChannel(baseName)
 }
 
-/** Normalise a single channel or a list of them into an array — the `broadcastOn` return shape. */
+/** Normalise a single channel or a list of them into an array - the `broadcastOn` return shape. */
 export function toChannelArray(channels: Channel | Channel[]): Channel[] {
   return Array.isArray(channels) ? channels : [channels]
 }

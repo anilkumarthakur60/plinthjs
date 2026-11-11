@@ -1,5 +1,5 @@
 /**
- * The {@link WorkerDriver} — a {@link ConcurrencyDriver} that runs each task on its own
+ * The {@link WorkerDriver} - a {@link ConcurrencyDriver} that runs each task on its own
  * `node:worker_threads` worker for *true* parallelism, the CPU-bound counterpart to the
  * {@link AsyncDriver}. Loosely the usual "process" driver, but using threads
  * rather than forked PHP CLI processes.
@@ -7,11 +7,11 @@
  * ## Hard limitation: tasks must be self-contained
  *
  * A worker runs in a separate JS realm with no access to the caller's scope, so a normal closure
- * *cannot* cross the boundary — its captured variables would be lost. A worker task is therefore a
+ * *cannot* cross the boundary - its captured variables would be lost. A worker task is therefore a
  * {@link WorkerTask}: a plain function (no closed-over variables, no `this`) whose source is captured
  * with `Function.prototype.toString`, shipped to the worker, and re-evaluated there. It receives one
  * **structured-cloneable** argument (the `payload`) and must return a structured-cloneable value
- * (anything `postMessage` can clone — primitives, plain objects/arrays, `Map`/`Set`, etc.; not
+ * (anything `postMessage` can clone - primitives, plain objects/arrays, `Map`/`Set`, etc.; not
  * functions, class instances, or DOM/Node handles).
  *
  * Everything the task needs must arrive via `payload` or be created inside the function body (it may
@@ -66,7 +66,7 @@ export function workerJob<P, R>(task: WorkerTask<P, R>, payload: P): WorkerJob<P
  * source. It receives `{ source, payload }` through `workerData`, reconstructs the task function from
  * its source, invokes it with the payload, and posts back `{ ok, value }` or `{ ok: false, error }`.
  *
- * Reconstruction uses `(0, eval)(...)` on the captured source — unavoidable for re-hydrating a
+ * Reconstruction uses `(0, eval)(...)` on the captured source - unavoidable for re-hydrating a
  * function across the thread boundary, and confined here to the worker realm.
  */
 const WORKER_BOOTSTRAP = `

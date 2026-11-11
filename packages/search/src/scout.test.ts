@@ -50,7 +50,7 @@ function emptyQuery(overrides: Partial<SearchQuery> = {}): SearchQuery {
   }
 }
 
-/** Ascending numeric sort of a copy — `toSorted` is ES2023, so sort a fresh array. */
+/** Ascending numeric sort of a copy - `toSorted` is ES2023, so sort a fresh array. */
 function ascending(values: readonly (string | number)[]): number[] {
   // eslint-disable-next-line unicorn/no-array-sort -- toSorted is ES2023; sorting a fresh copy
   return values.map(Number).sort((a, b) => a - b)
@@ -90,7 +90,7 @@ describe('makeSearchable', () => {
   })
 })
 
-describe('CollectionEngine.search — matching', () => {
+describe('CollectionEngine.search - matching', () => {
   it('matches documents containing all query tokens (token + substring)', () => {
     const engine = seed()
     const results = engine.search('posts', emptyQuery({ query: 'hello world' }))
@@ -140,7 +140,7 @@ describe('CollectionEngine.search — matching', () => {
   })
 })
 
-describe('CollectionEngine.search — constraints and ordering', () => {
+describe('CollectionEngine.search - constraints and ordering', () => {
   it('filters by a where equality constraint', () => {
     const engine = seed()
     const results = engine.search(

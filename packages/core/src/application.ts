@@ -1,5 +1,5 @@
 /**
- * `Application` — the kernel. A {@link Container} that also owns configuration and the service
+ * `Application` - the kernel. A {@link Container} that also owns configuration and the service
  * provider lifecycle (register-all, then boot-all).
  */
 import path from 'node:path'
@@ -34,7 +34,7 @@ export interface ApplicationOptions {
 }
 
 /**
- * The Plinth framework version this build ships with — matching the package version, the constant
+ * The Plinth framework version this build ships with - matching the package version, the constant
  * behind {@link Application.version}.
  */
 export const VERSION = '0.1.0'
@@ -87,7 +87,7 @@ export class Application extends Container {
 
   /**
    * Instantiate (if needed), record, and `register()` a provider. Registering a provider
-   * explicitly always registers it eagerly — deferral applies only to the {@link bootstrapWith}
+   * explicitly always registers it eagerly - deferral applies only to the {@link bootstrapWith}
    * provider list. A provider already registered (by identity) is returned without re-registering.
    */
   async register(provider: ServiceProviderClass | ServiceProvider): Promise<ServiceProvider> {
@@ -166,7 +166,7 @@ export class Application extends Container {
   }
 
   /**
-   * Register a callback to run just after the application boots — fired immediately if the app
+   * Register a callback to run just after the application boots - fired immediately if the app
    * has already booted.
    */
   booted(callback: BootCallback): this {
@@ -190,7 +190,7 @@ export class Application extends Container {
    *
    * Deviation: the container's `make` is synchronous, so a deferred provider's
    * `register()` (and its `boot()`, when the app has already booted) is invoked synchronously here
-   * — any promise it returns is not awaited on this path. Deferred providers resolved lazily via
+   * - any promise it returns is not awaited on this path. Deferred providers resolved lazily via
    * `make` must therefore establish their bindings synchronously (the common case). Use
    * {@link registerDeferredProvider} directly when async registration must be awaited.
    */
@@ -227,7 +227,7 @@ export class Application extends Container {
   /**
    * Record `from → to` publishable path mappings for `provider`, optionally tagged under one or
    * more groups (the backing store for {@link ServiceProvider.publishes}). Plinth records the
-   * publish *intent* only — copying files is a CLI concern, so no filesystem access happens here.
+   * publish *intent* only - copying files is a CLI concern, so no filesystem access happens here.
    */
   registerPublishable(
     provider: ServiceProviderClass,
@@ -295,7 +295,7 @@ export class Application extends Container {
   // --- Termination ---------------------------------------------------------
 
   /**
-   * Register a callback to run when the application {@link terminate}s — the terminable
+   * Register a callback to run when the application {@link terminate}s - the terminable
    * lifecycle, used to flush buffers, close connections, etc. after a response is sent.
    */
   terminating(callback: TerminatingCallback): this {
@@ -362,7 +362,7 @@ export class Application extends Container {
 
   /**
    * Join `segments` onto the application root. The root is the `basePath` option when set, else
-   * `process.cwd()`. Pure/derivable — no filesystem access.
+   * `process.cwd()`. Pure/derivable - no filesystem access.
    */
   path(...segments: string[]): string {
     return path.join(this.resolveBasePath(), ...segments)
@@ -408,7 +408,7 @@ export class Application extends Container {
   /**
    * With no arguments, return the current environment name (`config('app.env')`, falling back to
    * the `APP_ENV` variable, then `'production'`). With one or more names, return whether the
-   * current environment matches any of them — the `App::environment()` dual signature.
+   * current environment matches any of them - the `App::environment()` dual signature.
    */
   environment(): string
   environment(...names: string[]): boolean
@@ -447,7 +447,7 @@ export class Application extends Container {
 /**
  * Discard a provider lifecycle result on the synchronous deferred-resolution path: a `void` return
  * is a no-op, while a stray promise gets a no-op rejection handler so it never surfaces as an
- * unhandled rejection (it is intentionally not awaited — `make` is synchronous). Passing the value
+ * unhandled rejection (it is intentionally not awaited - `make` is synchronous). Passing the value
  * to this function also satisfies the no-floating-promises rule.
  */
 function settle(result: void | Promise<void>): void {

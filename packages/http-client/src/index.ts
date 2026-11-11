@@ -1,10 +1,10 @@
 /**
- * @plinthjs/http-client — a fluent HTTP client over the global `fetch`, with retries, timeouts,
+ * @plinthjs/http-client - a fluent HTTP client over the global `fetch`, with retries, timeouts,
  * JSON/form encoding, and an injectable fake for tests.
  *
  *
  * The `fetch` implementation is always injectable, so tests run entirely offline against a
- * {@link FakeHttp} recorder — they never touch the network.
+ * {@link FakeHttp} recorder - they never touch the network.
  */
 
 /** The Plinth version this build of `http-client` ships with. */

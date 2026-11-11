@@ -7,7 +7,7 @@ import type { Connection } from './connection'
 const db = sqliteConnection()
 const table = (name = 'users'): ReturnType<Connection['table']> => db.table(name)
 
-describe('union — SQL compilation', () => {
+describe('union - SQL compilation', () => {
   // The SQLite grammar wraps each compound operand as `select * from (...)` (SQLite rejects a bare
   // `(select ...) union (select ...)`); the resulting query combines the two as expected.
   it('wraps both sides and merges bindings', () => {
@@ -54,7 +54,7 @@ describe('union — SQL compilation', () => {
   })
 })
 
-describe('union — execution against node:sqlite', () => {
+describe('union - execution against node:sqlite', () => {
   let conn: Connection
 
   beforeEach(async () => {

@@ -16,7 +16,7 @@
  *   - `{--name=default}` an option that takes a value with a default
  */
 
-/** A parsed positional argument definition — the `InputArgument` equivalent. */
+/** A parsed positional argument definition - the `InputArgument` equivalent. */
 export interface ArgumentDefinition {
   /** The argument name as referenced in `handle()`. */
   name: string
@@ -28,19 +28,19 @@ export interface ArgumentDefinition {
   default: string | string[] | undefined
 }
 
-/** A parsed option definition — the `InputOption` equivalent. */
+/** A parsed option definition - the `InputOption` equivalent. */
 export interface OptionDefinition {
   /** The option name (without the leading `--`). */
   name: string
   /** Whether the option consumes a value (`{--name=}`); `false` for a boolean flag (`{--flag}`). */
   takesValue: boolean
-  /** Whether the option is a boolean flag — the inverse of {@link OptionDefinition.takesValue}. */
+  /** Whether the option is a boolean flag - the inverse of {@link OptionDefinition.takesValue}. */
   isBoolean: boolean
   /** The default value when the option is omitted: `false` for flags, or the configured string. */
   default: string | boolean | undefined
 }
 
-/** A fully parsed signature — the command name plus its argument and option definitions. */
+/** A fully parsed signature - the command name plus its argument and option definitions. */
 export interface ParsedSignature {
   /** The command name (the part before the first `{` token), e.g. `mail:send`. */
   name: string
@@ -84,7 +84,7 @@ export function parseSignature(signature: string): ParsedSignature {
   return { name, arguments: args, options }
 }
 
-/** Pull the command name — everything up to the first `{` token — off the front of a signature. */
+/** Pull the command name - everything up to the first `{` token - off the front of a signature. */
 function extractName(signature: string): string {
   const brace = signature.indexOf('{')
   const name = (brace === -1 ? signature : signature.slice(0, brace)).trim()
@@ -140,7 +140,7 @@ function parseOptionToken(body: string): OptionDefinition {
   const eq = head.indexOf('=')
 
   if (eq === -1) {
-    // `{--flag}` — a boolean flag, absent by default.
+    // `{--flag}` - a boolean flag, absent by default.
     return { name: head, takesValue: false, isBoolean: true, default: false }
   }
 
@@ -157,7 +157,7 @@ function splitDescription(token: string): string {
   return (idx === -1 ? token : token.slice(0, idx)).trim()
 }
 
-/** The argv tokens bound to a command's declared arguments and options — the `InputInterface` data. */
+/** The argv tokens bound to a command's declared arguments and options - the `InputInterface` data. */
 export interface BoundInput {
   /** Positional arguments by name; variadic arguments hold a `string[]`. */
   arguments: Record<string, string | string[]>

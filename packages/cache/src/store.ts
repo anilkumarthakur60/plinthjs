@@ -13,10 +13,10 @@ import { createHash } from 'node:crypto'
 import { mkdir, readFile, rm, unlink, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 
-/** Epoch-millisecond clock — the seam Plinth injects everywhere time is observed. */
+/** Epoch-millisecond clock - the seam Plinth injects everywhere time is observed. */
 export type Clock = () => number
 
-/** Options shared by every {@link Store} — injects the clock so expiry is testable. */
+/** Options shared by every {@link Store} - injects the clock so expiry is testable. */
 export interface StoreOptions {
   /** Returns the current time in epoch milliseconds. Defaults to `Date.now`. */
   now?: Clock
@@ -26,7 +26,7 @@ export interface StoreOptions {
  * The cache store contract. Every method is
  * async so a store may be backed by I/O. TTLs are expressed in **seconds**; a
  * `null`/omitted TTL on {@link Store.put}/{@link Store.add} means "store, but with no expiry yet"
- * is not implied — callers wanting permanence use {@link Store.forever}.
+ * is not implied - callers wanting permanence use {@link Store.forever}.
  */
 export interface Store {
   /** Fetch a value by key, or `null` when it is missing or expired. The `get` equivalent. */
@@ -36,7 +36,7 @@ export interface Store {
   put<T>(key: string, value: T, ttlSeconds?: number): Promise<boolean>
   /**
    * Store a value only if the key is absent (or expired), returning `true` when it was written.
-   * The `add` equivalent — the atomic building block locks are built on.
+   * The `add` equivalent - the atomic building block locks are built on.
    */
   // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters -- T constrains value at call site; removing it loses type-safe writes
   add<T>(key: string, value: T, ttlSeconds?: number): Promise<boolean>
@@ -55,7 +55,7 @@ export interface Store {
   decrement(key: string, by?: number): Promise<number>
   /**
    * Refresh a live key's expiry to `ttlSeconds` from now (forever when omitted) without rewriting
-   * its value, returning `false` when the key is absent/expired — the `touch` equivalent. Optional:
+   * its value, returning `false` when the key is absent/expired - the `touch` equivalent. Optional:
    * stores that cannot reset expiry in place omit it and {@link Repository.touch} falls back to a
    * read-then-rewrite.
    */
@@ -70,7 +70,7 @@ interface Entry {
 }
 
 /**
- * `ArrayStore` — the in-memory. Holds entries in a `Map`
+ * `ArrayStore` - the in-memory. Holds entries in a `Map`
  * with per-key absolute expiry computed from the injected clock; an entry whose `expiresAt` has
  * passed is treated as a miss (and pruned on access). Purely in-process and non-persistent, it is
  * the workhorse for tests and the array cache driver.
@@ -162,7 +162,7 @@ export class ArrayStore implements Store {
     return this.increment(key, -by)
   }
 
-  /** {@inheritDoc Store.touch} — resets the entry's expiry in place, leaving its value untouched. */
+  /** {@inheritDoc Store.touch} - resets the entry's expiry in place, leaving its value untouched. */
   async touch(key: string, ttlSeconds?: number): Promise<boolean> {
     const entry = this.entries.get(key)
     if (entry === undefined || this.isExpired(entry)) return false
@@ -182,7 +182,7 @@ export class ArrayStore implements Store {
   }
 }
 
-/** Options for a {@link FileStore} — injects the clock and the directory entries are written under. */
+/** Options for a {@link FileStore} - injects the clock and the directory entries are written under. */
 export interface FileStoreOptions extends StoreOptions {
   /** Absolute (or process-relative) directory the cache files live in; created lazily on first write. */
   directory: string
@@ -294,7 +294,7 @@ export class FileStore implements Store {
   }
 
   /**
-   * {@inheritDoc Store.touch} — rewrites the envelope with a new expiry while carrying the stored
+   * {@inheritDoc Store.touch} - rewrites the envelope with a new expiry while carrying the stored
    * value across verbatim.
    */
   async touch(key: string, ttlSeconds?: number): Promise<boolean> {
@@ -346,7 +346,7 @@ export class FileStore implements Store {
     return this.now() + ttlSeconds * 1000
   }
 
-  /** The absolute file path a key's envelope lives at — its sha1 hash keeps arbitrary keys safe. */
+  /** The absolute file path a key's envelope lives at - its sha1 hash keeps arbitrary keys safe. */
   private pathFor(key: string): string {
     const hashed = createHash('sha1').update(key).digest('hex')
     return path.join(this.directory, `${hashed}.json`)

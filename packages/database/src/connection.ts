@@ -1,5 +1,5 @@
 /**
- * `Connection` — wires a {@link Driver} to a {@link Grammar} and hands out {@link QueryBuilder}s.
+ * `Connection` - wires a {@link Driver} to a {@link Grammar} and hands out {@link QueryBuilder}s.
  *table('users')`, raw
  * select/statement, transactions (with savepoint nesting and deadlock retry), and an optional
  * read/write driver split.
@@ -7,7 +7,7 @@
  * ## Driver seam requirement
  * Transactions are expressed as ordinary statements through the existing {@link Driver.statement}
  * path (`begin` / `commit` / `rollback` / `savepoint` / `release` / `rollback to`). The driver
- * therefore only has to run these as plain SQL — no dedicated transaction methods are added to the
+ * therefore only has to run these as plain SQL - no dedicated transaction methods are added to the
  * {@link Driver} interface, so every existing driver keeps working unchanged. A driver whose
  * underlying engine cannot run `begin`/`commit` as statements (rare) would need to special-case
  * them, but `node:sqlite` and standard SQL drivers handle them natively.
@@ -89,12 +89,12 @@ function isThenable(value: unknown): value is PromiseLike<unknown> {
 export interface ConnectionOptions {
   /**
    * A separate read driver. When supplied, {@link Connection.select} routes to it while writes and
-   * transactions stay on the write driver — the read/write connection split. Omit it for a
+   * transactions stay on the write driver - the read/write connection split. Omit it for a
    * single-driver connection where reads and writes share one driver (the default, unchanged).
    */
   read?: Driver
   /**
-   * When `true`, the first write on this connection makes subsequent reads "sticky" — they run on
+   * When `true`, the first write on this connection makes subsequent reads "sticky" - they run on
    * the write driver for the rest of the connection's life so they observe just-written rows. The
    * `'sticky' => true` option. Defaults to `false`.
    */
@@ -118,7 +118,7 @@ export class Connection implements QueryExecutor, TransactionsAware {
   private transactionLevel = 0
   /** Once `true` (a write happened on a sticky connection), reads run on the write driver. */
   private readOnWriteDriver = false
-  /** When `true`, the *next* read uses the write driver, then this clears — the no-callback override. */
+  /** When `true`, the *next* read uses the write driver, then this clears - the no-callback override. */
   private writeOverrideOnce = false
   /** Nesting depth of scoped `useWritePdo(callback)` overrides; while `> 0`, every read uses write. */
   private writeOverrideDepth = 0
@@ -161,14 +161,14 @@ export class Connection implements QueryExecutor, TransactionsAware {
     return rows
   }
 
-  /** The first row of a raw select, or `null` — the `Connection::selectOne` equivalent. */
+  /** The first row of a raw select, or `null` - the `Connection::selectOne` equivalent. */
   async selectOne(sql: string, bindings: readonly Binding[] = []): Promise<Row | null> {
     const rows = await this.select(sql, bindings)
     return rows[0] ?? null
   }
 
   /**
-   * The first column of the first row of a raw select — the `Connection::scalar` equivalent.
+   * The first column of the first row of a raw select - the `Connection::scalar` equivalent.
    * Returns `undefined` when the query yields no rows.
    */
   async scalar<T = unknown>(
@@ -196,7 +196,7 @@ export class Connection implements QueryExecutor, TransactionsAware {
   // --- Query log events / pretending ----------------------------------------
 
   /**
-   * Subscribe to every executed query (`{sql, bindings, durationMs}`) — the
+   * Subscribe to every executed query (`{sql, bindings, durationMs}`) - the
    * `Connection::listen` / `QueryExecuted` event equivalent.
    */
   listen(callback: (event: QueryExecutedEvent) => void): void {
@@ -205,7 +205,7 @@ export class Connection implements QueryExecutor, TransactionsAware {
 
   /**
    * Dry-run `callback`: every query it issues is recorded and *not* executed (selects resolve to
-   * `[]`, statements to zero changes). Returns the recorded queries — the `Connection::pretend`
+   * `[]`, statements to zero changes). Returns the recorded queries - the `Connection::pretend`
    * equivalent.
    */
   async pretend(
@@ -236,7 +236,7 @@ export class Connection implements QueryExecutor, TransactionsAware {
    * Force the *next* read (or every read produced by `callback`) onto the write driver, the reference framework's
    * `useWritePdo` / `usingWritePdo` equivalent. With no `callback`, the very next {@link select}
    * uses the write driver and the flag then clears. With a `callback`, the override is held for its
-   * whole duration — including an async callback's awaited reads — and restored afterwards; the
+   * whole duration - including an async callback's awaited reads - and restored afterwards; the
    * callback's result is returned.
    */
   useWritePdo(): this
@@ -369,7 +369,7 @@ export class Connection implements QueryExecutor, TransactionsAware {
   /**
    * Roll the current transaction back, or roll back to the innermost savepoint when nested. The
    * outermost rollback emits `rollback`; a nested rollback emits `rollback to savepoint` (and keeps
-   * the level — the savepoint still exists).
+   * the level - the savepoint still exists).
    *
    * @throws if no transaction is active.
    */
@@ -439,7 +439,7 @@ export class Connection implements QueryExecutor, TransactionsAware {
     }
   }
 
-  /** The savepoint identifier for a given nesting level — the `trans{N}` naming. */
+  /** The savepoint identifier for a given nesting level - the `trans{N}` naming. */
   private savepointName(level: number): string {
     return `trans${String(level)}`
   }

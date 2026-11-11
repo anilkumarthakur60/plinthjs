@@ -1,6 +1,6 @@
 /**
- * Tests for the `@plinthjs/process` fake. Once `Process.fake()` is installed, no OS process is spawned —
- * `run`/`start` return stubbed results — so these tests are fast and deterministic. Each test clears
+ * Tests for the `@plinthjs/process` fake. Once `Process.fake()` is installed, no OS process is spawned -
+ * `run`/`start` return stubbed results - so these tests are fast and deterministic. Each test clears
  * the fake afterwards so the real runner is restored for other suites.
  */
 

@@ -1,5 +1,5 @@
 /**
- * `Collection` — the fluent, chainable wrapper over an array, modelled on the
+ * `Collection` - the fluent, chainable wrapper over an array, modelled on the
  * Follows the usual conventions. List-backed (the common case in JS); keyed operations like
  * {@link Collection.keyBy}/{@link Collection.groupBy} return plain objects.
  *
@@ -374,7 +374,7 @@ export class Collection<T> implements Iterable<T> {
     )
   }
 
-  /** Count occurrences keyed by value (or by a selector) — the `countBy`. */
+  /** Count occurrences keyed by value (or by a selector) - the `countBy`. */
   countBy(key?: KeySelector<T>): Record<string, number> {
     const counts: Record<string, number> = {}
     for (const [i, item] of this.items.entries()) {
@@ -958,7 +958,7 @@ function sortObjectKeysUsing(item: unknown, compare: (a: string, b: string) => n
 export type LazySource<T> = Iterable<T> | (() => Iterable<T>)
 
 /**
- * `LazyCollection` — the generator-backed, lazily-evaluated cousin of {@link Collection}. Operations (`map`/`filter`/`take`/…) build a new lazy chain
+ * `LazyCollection` - the generator-backed, lazily-evaluated cousin of {@link Collection}. Operations (`map`/`filter`/`take`/…) build a new lazy chain
  * without materialising; terminal operations (`toArray`/`each`/`reduce`/`first`/`count`/`sum`/
  * `collect`) consume it. Backed by a re-iterable source factory, so a chain can be iterated more than
  * once and can model infinite sequences (`LazyCollection.range`, `times`) consumed by `take`.

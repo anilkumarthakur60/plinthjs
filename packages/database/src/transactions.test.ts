@@ -64,7 +64,7 @@ describe('causedByConcurrencyError', () => {
   })
 })
 
-describe('Connection.transaction — commit / rollback (real sqlite)', () => {
+describe('Connection.transaction - commit / rollback (real sqlite)', () => {
   let db: Connection
 
   beforeEach(async () => {
@@ -98,7 +98,7 @@ describe('Connection.transaction — commit / rollback (real sqlite)', () => {
   })
 })
 
-describe('Connection transactions — control SQL via the driver seam', () => {
+describe('Connection transactions - control SQL via the driver seam', () => {
   it('emits begin then commit on success', async () => {
     const driver = new FakeDriver()
     const db = new Connection(driver)
@@ -138,7 +138,7 @@ describe('Connection transactions — control SQL via the driver seam', () => {
   })
 })
 
-describe('Connection transactions — savepoint nesting', () => {
+describe('Connection transactions - savepoint nesting', () => {
   it('uses savepoints for nested begin/commit', async () => {
     const driver = new FakeDriver()
     const db = new Connection(driver)
@@ -178,7 +178,7 @@ describe('Connection transactions — savepoint nesting', () => {
   })
 })
 
-describe('Connection.transaction — deadlock retry', () => {
+describe('Connection.transaction - deadlock retry', () => {
   it('retries the callback up to `attempts` times on a deadlock, then commits', async () => {
     const driver = new FakeDriver()
     driver.failWritesTimes = 2 // first two write attempts deadlock, the third succeeds
@@ -238,7 +238,7 @@ describe('Connection.transaction — deadlock retry', () => {
   })
 })
 
-describe('Connection — read/write split routing', () => {
+describe('Connection - read/write split routing', () => {
   it('routes selects to the read driver and writes to the write driver', async () => {
     const write = new FakeDriver()
     const read = new FakeDriver()

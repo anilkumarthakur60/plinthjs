@@ -4,7 +4,7 @@
  * it to an {@link EmailMessage}, and hands that to the transport. It also exposes the fluent
  * `Mail::to(...)->send(...)` entry point and a `raw()` shortcut for one-off plain-text mail.
  *
- * The mailer performs no I/O of its own — all delivery is delegated to the injected transport, so
+ * The mailer performs no I/O of its own - all delivery is delegated to the injected transport, so
  * a test injects {@link ArrayTransport} and asserts on what was captured.
  */
 
@@ -15,7 +15,7 @@ import type { MailEventDispatcher } from './events'
 import type { Address, Attachment, EmailMessage, Recipients } from './mailable'
 import type { SentMessage, Transport } from './transport'
 
-/** A subclassable mailable, or an already-constructed instance — what {@link Mailer.send} accepts. */
+/** A subclassable mailable, or an already-constructed instance - what {@link Mailer.send} accepts. */
 export type Sendable = Mailable
 
 /**
@@ -31,13 +31,13 @@ export interface QueuedMail {
 }
 
 /**
- * The queue hand-off — the usual "connection/queue" seam, dependency-free. A {@link Mailer}
+ * The queue hand-off - the usual "connection/queue" seam, dependency-free. A {@link Mailer}
  * configured with one calls it from {@link Mailer.queue}/{@link Mailer.later} instead of sending
  * immediately; the callback owns when (and whether) the mailable is actually dispatched.
  */
 export type MailQueueSeam = (job: QueuedMail) => void | Promise<void>
 
-/** Construction options for {@link Mailer} — injects the optional queue and event seams. */
+/** Construction options for {@link Mailer} - injects the optional queue and event seams. */
 export interface MailerOptions {
   /** Where {@link Mailer.queue}/{@link Mailer.later} hand off. When omitted, they send immediately. */
   queue?: MailQueueSeam
@@ -46,7 +46,7 @@ export interface MailerOptions {
 }
 
 /**
- * The slice of {@link Mailer} a {@link PendingMail} dispatches through — send plus the queue seam.
+ * The slice of {@link Mailer} a {@link PendingMail} dispatches through - send plus the queue seam.
  * Keeping this structural lets `PendingMail` accept the real {@link Mailer} or the recording
  * `FakeMailer` interchangeably, without `mailer.ts` value-importing the fake (and the cycle that
  * would create). Mirrors how `@plinthjs/bus` decouples `PendingChain` from `Bus`.
@@ -108,7 +108,7 @@ export class PendingMail {
   }
 
   /**
-   * Apply the captured recipients to the mailable and queue it — the `Mail::to(...)->queue(...)` equivalent. Recipients are layered on before any later `build()`.
+   * Apply the captured recipients to the mailable and queue it - the `Mail::to(...)->queue(...)` equivalent. Recipients are layered on before any later `build()`.
    */
   queue(mailable: Sendable): Promise<void> {
     this.apply(mailable)
@@ -116,7 +116,7 @@ export class PendingMail {
   }
 
   /**
-   * Apply the captured recipients to the mailable and queue it for delayed delivery — the `Mail::to(...)->later($delay, ...)` equivalent.
+   * Apply the captured recipients to the mailable and queue it for delayed delivery - the `Mail::to(...)->later($delay, ...)` equivalent.
    */
   later(delaySeconds: number, mailable: Sendable): Promise<void> {
     this.apply(mailable)
@@ -133,13 +133,13 @@ export class Mailer {
   private readonly queueSeam: MailQueueSeam | null
   /** The event seam, or `null` when no {@link MessageSending}/{@link MessageSent} should fire. */
   private readonly events: MailEventDispatcher | null
-  /** The global "from" applied to messages that set none — see {@link Mailer.alwaysFrom}. */
+  /** The global "from" applied to messages that set none - see {@link Mailer.alwaysFrom}. */
   private globalFrom: Address | null = null
-  /** The global reply-to added to every message — see {@link Mailer.alwaysReplyTo}. */
+  /** The global reply-to added to every message - see {@link Mailer.alwaysReplyTo}. */
   private globalReplyTo: Address | null = null
-  /** The test-mode recipient trap — see {@link Mailer.alwaysTo}. */
+  /** The test-mode recipient trap - see {@link Mailer.alwaysTo}. */
   private globalTo: Address | null = null
-  /** The global return-path address — see {@link Mailer.alwaysReturnPath}. */
+  /** The global return-path address - see {@link Mailer.alwaysReturnPath}. */
   private globalReturnPath: string | null = null
 
   /**
@@ -164,7 +164,7 @@ export class Mailer {
   }
 
   /**
-   * Set a global reply-to added to every message — the `Mailer::alwaysReplyTo()`
+   * Set a global reply-to added to every message - the `Mailer::alwaysReplyTo()`
    * equivalent. Appended alongside any reply-to addresses the mailable sets (deduplicated by
    * email, so a mailable that already replies to the same address is left untouched).
    */
@@ -184,7 +184,7 @@ export class Mailer {
   }
 
   /**
-   * Trap every message to a single recipient — the `Mailer::alwaysTo()` development/test
+   * Trap every message to a single recipient - the `Mailer::alwaysTo()` development/test
    * equivalent. When set, each sent message has its `to` replaced by this address and its `cc`/
    * `bcc` cleared, with the original recipients recorded in `X-To`/`X-Cc`/`X-Bcc` headers
    * so nothing real is ever mailed but the intended
@@ -199,7 +199,7 @@ export class Mailer {
    * Run a mailable's lifecycle and dispatch it: run {@link Mailable.prepareForDelivery} (the
    * `build()` hook plus the declarative `envelope()`/`content()`/`attachments()` hooks), flatten
    * to an {@link EmailMessage}, resolve any URL-backed attachments via the global `fetch`, apply
-   * the mailer-level `always*` defaults, then hand it to the transport — firing
+   * the mailer-level `always*` defaults, then hand it to the transport - firing
    * {@link MessageSending}/{@link MessageSent} around the hand-off when an event seam was
    * injected. Resolves to the transport's receipt.
    */
@@ -303,7 +303,7 @@ function formatAddressList(addresses: readonly Address[]): string {
 
 /**
  * Resolve every URL-backed attachment (built by `Attachment.fromUrl`) in place: fetch each URL via
- * the global `fetch` (a Node builtin — no dependency), replace the attachment's content with the
+ * the global `fetch` (a Node builtin - no dependency), replace the attachment's content with the
  * downloaded bytes, and fill in the content type from the response when none was set. Throws a
  * descriptive {@link Error} on a non-2xx response so a broken URL fails the send loudly.
  */

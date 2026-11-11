@@ -5,7 +5,7 @@ import { FakeDispatcher } from './fake'
 
 import type { QueuedListenerJob, QueueSeam, Subscriber } from './dispatcher'
 
-describe('Dispatcher — listen / dispatch', () => {
+describe('Dispatcher - listen / dispatch', () => {
   it('invokes a single listener with payload and event name', async () => {
     const events = new Dispatcher()
     const seen: [unknown, unknown][] = []
@@ -51,7 +51,7 @@ describe('Dispatcher — listen / dispatch', () => {
   })
 })
 
-describe('Dispatcher — multiple listeners and order', () => {
+describe('Dispatcher - multiple listeners and order', () => {
   it('invokes multiple listeners in registration order', async () => {
     const events = new Dispatcher()
     const order: number[] = []
@@ -100,7 +100,7 @@ describe('Dispatcher — multiple listeners and order', () => {
   })
 })
 
-describe('Dispatcher — async listeners', () => {
+describe('Dispatcher - async listeners', () => {
   it('awaits async listeners and collects resolved values', async () => {
     const events = new Dispatcher()
     events.listen('async', async () => {
@@ -143,7 +143,7 @@ describe('Dispatcher — async listeners', () => {
   })
 })
 
-describe('Dispatcher — wildcards', () => {
+describe('Dispatcher - wildcards', () => {
   it('matches a trailing-segment wildcard', async () => {
     const events = new Dispatcher()
     const hits: [unknown, unknown][] = []
@@ -251,7 +251,7 @@ describe('Dispatcher — wildcards', () => {
   })
 })
 
-describe('Dispatcher — once', () => {
+describe('Dispatcher - once', () => {
   it('invokes a once listener exactly one time', async () => {
     const events = new Dispatcher()
     let count = 0
@@ -307,7 +307,7 @@ describe('Dispatcher — once', () => {
   })
 })
 
-describe('Dispatcher — until', () => {
+describe('Dispatcher - until', () => {
   it('returns the first non-null result and stops', async () => {
     const events = new Dispatcher()
     const order: number[] = []
@@ -374,7 +374,7 @@ describe('Dispatcher — until', () => {
   })
 })
 
-describe('Dispatcher — false stops propagation', () => {
+describe('Dispatcher - false stops propagation', () => {
   it('halts when a listener returns false and returns results so far', async () => {
     const events = new Dispatcher()
     const order: number[] = []
@@ -422,7 +422,7 @@ describe('Dispatcher — false stops propagation', () => {
   })
 })
 
-describe('Dispatcher — forget / hasListeners / listenerCount', () => {
+describe('Dispatcher - forget / hasListeners / listenerCount', () => {
   it('forget removes all concrete listeners for an event', async () => {
     const events = new Dispatcher()
     events.listen('e', () => {})
@@ -470,7 +470,7 @@ describe('Dispatcher — forget / hasListeners / listenerCount', () => {
   })
 })
 
-describe('Dispatcher — subscribers', () => {
+describe('Dispatcher - subscribers', () => {
   it('lets a subscriber register its own listeners', async () => {
     const events = new Dispatcher()
     const hits: string[] = []
@@ -530,7 +530,7 @@ function spyQueue(): QueueSeam & { jobs: QueuedListenerJob[] } {
   }
 }
 
-describe('Dispatcher — queued listeners', () => {
+describe('Dispatcher - queued listeners', () => {
   it('queued() tags a listener with the SHOULD_QUEUE flag', () => {
     const listener = queued(() => {})
     expect(listener[SHOULD_QUEUE]).toBe(true)
@@ -560,7 +560,7 @@ describe('Dispatcher — queued listeners', () => {
 
     const results = await events.dispatch('user.created', { id: 7 })
 
-    // The listener did not run inline — it was deferred onto the seam.
+    // The listener did not run inline - it was deferred onto the seam.
     expect(called).toBe(0)
     expect(queue.jobs).toHaveLength(1)
     expect(queue.jobs[0]?.event).toBe('user.created')
@@ -681,7 +681,7 @@ describe('Dispatcher — queued listeners', () => {
   })
 })
 
-describe('Dispatcher — deferred push / flush', () => {
+describe('Dispatcher - deferred push / flush', () => {
   it('does not dispatch a pushed event until flush', async () => {
     const events = new Dispatcher()
     const hits: unknown[] = []
@@ -786,7 +786,7 @@ describe('Dispatcher — deferred push / flush', () => {
   })
 })
 
-describe('Dispatcher — fake()', () => {
+describe('Dispatcher - fake()', () => {
   it('returns a FakeDispatcher', () => {
     const events = new Dispatcher()
     expect(events.fake()).toBeInstanceOf(FakeDispatcher)

@@ -1,10 +1,10 @@
 /**
- * Testing helpers — a fake `fetch` implementation that records requests and returns canned
+ * Testing helpers - a fake `fetch` implementation that records requests and returns canned
  * responses. Lets tests
  * drive {@link HttpClient} without touching the network: `Http({ fetch: fake.fetch })`.
  */
 
-/** The first argument accepted by `fetch` — derived from its signature so no DOM lib is required. */
+/** The first argument accepted by `fetch` - derived from its signature so no DOM lib is required. */
 type FetchInput = Parameters<typeof fetch>[0]
 
 /** A captured outgoing request, normalised for assertions. */
@@ -23,7 +23,7 @@ export interface RecordedRequest {
 export interface FakeResponseSpec {
   /** HTTP status code. Defaults to `200`. */
   status?: number
-  /** Response body — an object is JSON-encoded; a string is sent verbatim. */
+  /** Response body - an object is JSON-encoded; a string is sent verbatim. */
   body?: unknown
   /** Response headers. A JSON body auto-sets `Content-Type` unless overridden here. */
   headers?: Record<string, string>
@@ -71,7 +71,7 @@ async function record(input: FetchInput, init?: RequestInit): Promise<RecordedRe
     body = init.body.toString()
   } else if (init?.body instanceof Uint8Array) {
     // Byte bodies (e.g. multipart) decode latin1 so every byte round-trips into the recorded
-    // string — boundary/shape assertions can parse it without corruption. Decoded by hand:
+    // string - boundary/shape assertions can parse it without corruption. Decoded by hand:
     // TextDecoder('latin1') is actually windows-1252 per the WHATWG spec and corrupts 0x80–0x9F.
     let decoded = ''
     for (const byte of init.body) decoded += String.fromCodePoint(byte)
@@ -117,7 +117,7 @@ export class FakeHttp {
       }
     }
 
-    // No handler matched — behave like the conventional fake default and return an empty 200.
+    // No handler matched - behave like the conventional fake default and return an empty 200.
     return toResponse({ status: 200 })
   }
 
@@ -221,7 +221,7 @@ function asAbortError(reason: unknown): Error {
 }
 
 /**
- * Build a standalone fake `fetch` from a list of handlers — a lightweight alternative to
+ * Build a standalone fake `fetch` from a list of handlers - a lightweight alternative to
  * {@link FakeHttp} when recording isn't needed.
  */
 export function fakeFetch(...handlers: FakeHandler[]): typeof fetch {

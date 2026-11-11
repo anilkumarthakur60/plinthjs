@@ -1,5 +1,5 @@
 /**
- * `ViewErrorBag` — the named-bag container handed to views, modelled on the
+ * `ViewErrorBag` - the named-bag container handed to views, modelled on the
  * Follows the usual conventions. Holds one {@link MessageBag} per name; {@link getBag} never
  * returns `undefined` (an absent name yields a fresh empty bag), and the message helpers
  * (`count`, `any`, `first`, `has`, `all`) proxy to the `default` bag.
@@ -15,7 +15,7 @@ export class ViewErrorBag {
     return Object.hasOwn(this.bags, key)
   }
 
-  /** The bag registered under `key` — or a fresh empty bag, never `undefined`. */
+  /** The bag registered under `key` - or a fresh empty bag, never `undefined`. */
   getBag(key: string): MessageBag {
     return this.bags[key] ?? new MessageBag()
   }

@@ -1,10 +1,10 @@
 /**
- * A single client connection — the Reverb `Connection` equivalent. Wraps the upgraded socket and
+ * A single client connection - the Reverb `Connection` equivalent. Wraps the upgraded socket and
  * speaks frames (via the {@link "./frame" | codec}) on top of it, while tracking which channels the
  * client is subscribed to.
  *
  * The socket is accepted structurally ({@link SocketLike}) rather than as a concrete `net.Socket`, so
- * tests can substitute a fake that merely records the buffers written to it — no real network needed.
+ * tests can substitute a fake that merely records the buffers written to it - no real network needed.
  */
 
 import { randomBytes } from 'node:crypto'
@@ -37,7 +37,7 @@ export function generateSocketId(): string {
 
 /** A client connection over an upgraded WebSocket. */
 export class Connection {
-  /** A stable identifier for this connection — the Pusher "socket id". */
+  /** A stable identifier for this connection - the Pusher "socket id". */
   readonly id: string
 
   /** The channels this connection is currently subscribed to. */
@@ -61,7 +61,7 @@ export class Connection {
     this.socket.write(encodeFrame(OPCODES.text, text))
   }
 
-  /** JSON-encode `payload` and send it as a text frame — the workhorse for the channel protocol. */
+  /** JSON-encode `payload` and send it as a text frame - the workhorse for the channel protocol. */
   sendJson(payload: unknown): void {
     this.send(JSON.stringify(payload))
   }
@@ -85,7 +85,7 @@ export class Connection {
   }
 
   /**
-   * Send a close control frame and end the transport. Idempotent — subsequent sends become no-ops.
+   * Send a close control frame and end the transport. Idempotent - subsequent sends become no-ops.
    * @param code   Optional WebSocket close status code (RFC 6455 §7.4); defaults to 1000 (normal).
    * @param reason Optional human-readable close reason.
    */

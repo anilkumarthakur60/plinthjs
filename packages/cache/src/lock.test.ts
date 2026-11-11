@@ -11,7 +11,7 @@ function fakeClock(start = 1_000_000): { now: () => number; at: number } {
 
 /**
  * An injected `sleep` that, instead of waiting, advances the supplied fake clock by the requested
- * milliseconds. This makes blocking-lock retries deterministic — no wall-clock time passes.
+ * milliseconds. This makes blocking-lock retries deterministic - no wall-clock time passes.
  */
 function advancingSleep(clock: { at: number }): (ms: number) => Promise<void> {
   return async (ms: number) => {
@@ -146,7 +146,7 @@ describe('ArrayLock', () => {
     it('throws LockTimeoutError when the deadline passes (injected clock + sleep)', async () => {
       const clock = fakeClock()
       const store = new ArrayStore({ now: clock.now })
-      // Permanent holder — never frees.
+      // Permanent holder - never frees.
       await new ArrayLock(store, 'l', undefined, { now: clock.now }).acquire()
 
       const sleep = vi.fn(advancingSleep(clock))

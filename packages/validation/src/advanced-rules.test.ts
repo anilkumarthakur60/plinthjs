@@ -7,7 +7,7 @@ import type { RulesMap } from './validator'
 const passes = (data: Record<string, unknown>, rules: RulesMap): Promise<boolean> =>
   Validator.make(data, rules).passes()
 
-/** `errors().has(field)` once `v` has settled — hoisted so assertions stay one-liners. */
+/** `errors().has(field)` once `v` has settled - hoisted so assertions stay one-liners. */
 const hasError = async (v: Validator, field: string): Promise<boolean> => {
   const errors = await v.errors()
   return errors.has(field)

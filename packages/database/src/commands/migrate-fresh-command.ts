@@ -1,5 +1,5 @@
 /**
- * `MigrateFreshCommand` — the `migrate:fresh` equivalent. Drops every table, then runs every
+ * `MigrateFreshCommand` - the `migrate:fresh` equivalent. Drops every table, then runs every
  * migration from scratch. The most destructive verb here: gated by
  * {@link MigrationCommand.confirmToProceed}.
  */

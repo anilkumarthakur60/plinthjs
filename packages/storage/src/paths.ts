@@ -1,5 +1,5 @@
 /**
- * Shared path primitives for the storage drivers — the disk-root boundary guard and POSIX-style
+ * Shared path primitives for the storage drivers - the disk-root boundary guard and POSIX-style
  * key normalization that {@link import('./disk').MemoryDisk}, {@link import('./local-disk').LocalDisk},
  * and {@link import('./scoped-disk').ScopedDisk} all route their inputs through. Kept in a
  * dependency-free leaf module so every driver can share them without forming an import cycle.
@@ -26,7 +26,7 @@ export class FileNotFoundError extends Error {
 
 /**
  * Normalize a POSIX-style relative path: split on `/`, resolve `.`/`..`, and drop empty segments.
- * A `..` that pops above the root yields `null`, signalling traversal that escapes the disk — the
+ * A `..` that pops above the root yields `null`, signalling traversal that escapes the disk - the
  * shared guard both {@link import('./disk').MemoryDisk} and `LocalDisk` route their inputs through.
  */
 export function normalizeSegments(path: string): string[] | null {

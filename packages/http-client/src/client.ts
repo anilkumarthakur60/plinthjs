@@ -1,5 +1,5 @@
 /**
- * `HttpClient` — a fluent, immutable-ish "pending request" builder over the global `fetch`.
+ * `HttpClient` - a fluent, immutable-ish "pending request" builder over the global `fetch`.
  * The conventional equivalent: configure headers/auth/body
  * encoding/timeout/retries fluently, then dispatch with `get`/`post`/`put`/`patch`/`delete`/`head`
  * or the generic `send`. The `fetch` implementation is injectable so tests never hit the network.
@@ -9,7 +9,7 @@ import { HttpResponse } from './response'
 /** A plain header bag. */
 export type HeaderBag = Record<string, string>
 
-/** A query string source — values are coerced to strings; arrays repeat the key. */
+/** A query string source - values are coerced to strings; arrays repeat the key. */
 export type QueryParams = Record<
   string,
   string | number | boolean | null | undefined | readonly (string | number | boolean)[]
@@ -18,7 +18,7 @@ export type QueryParams = Record<
 /** How the request body should be encoded. Follows the usual `asJson()`/`asForm()`/`asMultipart()`. */
 export type BodyFormat = 'json' | 'form' | 'multipart'
 
-/** A request body — an object (encoded per {@link BodyFormat}) or a raw string. */
+/** A request body - an object (encoded per {@link BodyFormat}) or a raw string. */
 export type RequestBody = Record<string, unknown> | readonly unknown[] | string
 
 /** The contents accepted by {@link HttpClient.attach}: text or raw bytes (`Buffer` included). */
@@ -307,7 +307,7 @@ export class HttpClient {
 
   /**
    * Install a raw request body with an explicit `Content-Type`, sent whenever a request method
-   * carries a body and no per-call body is supplied — the `withBody($content, $contentType)`
+   * carries a body and no per-call body is supplied - the `withBody($content, $contentType)`
    * equivalent. Accepts text or raw bytes.
    */
   withBody(raw: string | Uint8Array, contentType: string): this {
@@ -318,7 +318,7 @@ export class HttpClient {
   /**
    * Set a connection timeout in **seconds**.
    * Best-effort: `fetch` exposes no connect-phase hook, so the timeout is enforced via an
-   * `AbortSignal` that fires when no response (headers) has arrived within the window — it bounds
+   * `AbortSignal` that fires when no response (headers) has arrived within the window - it bounds
    * time-to-first-response rather than the TCP connect alone. The overall
    * {@link HttpClient.timeout} still applies independently.
    */
@@ -334,7 +334,7 @@ export class HttpClient {
   }
 
   /**
-   * Merge cookies sent with every request via the `Cookie` header (values URI-encoded) — the
+   * Merge cookies sent with every request via the `Cookie` header (values URI-encoded) - the
    * `withCookies($cookies, $domain)` equivalent, minus the domain (a single header has no
    * domain scoping). An explicit `Cookie` header set by the caller wins.
    */
@@ -427,7 +427,7 @@ export class HttpClient {
         const response = await this.dispatch(request.url, init)
         const wrapped = await HttpResponse.fromResponse(response)
 
-        // Retry on 5xx (server error) only — 4xx is the caller's problem and won't change.
+        // Retry on 5xx (server error) only - 4xx is the caller's problem and won't change.
         if (wrapped.serverError() && attempt < attempts - 1) {
           lastError = undefined
           lastResponse = wrapped
@@ -435,7 +435,7 @@ export class HttpClient {
         }
         return wrapped
       } catch (error) {
-        // Network/timeout failure — retry if attempts remain, otherwise rethrow.
+        // Network/timeout failure - retry if attempts remain, otherwise rethrow.
         lastError = error
         if (attempt < attempts - 1) {
           continue

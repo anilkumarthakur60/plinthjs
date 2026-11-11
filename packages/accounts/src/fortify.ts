@@ -1,5 +1,5 @@
 /**
- * `Fortify` — the registry that wires the headless auth actions and the two-factor manager to a single
+ * `Fortify` - the registry that wires the headless auth actions and the two-factor manager to a single
  * set of injected seams (a {@link UserRepository}, a {@link Hasher}, an optional `@plinthjs/auth`
  * `PasswordBroker`, and a clock). The Fortify service-provider equivalent: build it once, then
  * resolve ready-to-run actions ({@link Fortify.createNewUser | createNewUser},

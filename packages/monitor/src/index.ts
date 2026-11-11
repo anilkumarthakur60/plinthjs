@@ -1,9 +1,9 @@
 /**
- * @plinthjs/monitor — the performance recorder, recorders, and metric store.
+ * @plinthjs/monitor - the performance recorder, recorders, and metric store.
  *
  * Recorders and application code call a {@link Pulse} recorder to capture high-volume numeric
- * measurements — slow queries, slow requests, exceptions, cache hits/misses, user requests, queue
- * timings — each normalised into a typed {@link PulseEntry} and persisted to an injectable
+ * measurements - slow queries, slow requests, exceptions, cache hits/misses, user requests, queue
+ * timings - each normalised into a typed {@link PulseEntry} and persisted to an injectable
  * {@link PulseStore} (the in-memory {@link ArrayPulseStore} ships here). The store rolls entries up
  * into {@link AggregateRow}s (`count`/`min`/`max`/`sum`/`avg`/`p95`, optionally bucketed by a time
  * window), and the recorder adds buffering ({@link Pulse.flush}/{@link Pulse.ingest}, with a `lazy`

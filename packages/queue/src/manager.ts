@@ -6,7 +6,7 @@
  * (`name -> () => Queue`), with the built-in `sync` and `array` drivers registered up front and the
  * injected clock + failed-jobs store forwarded to every connection it builds.
  *
- * Convenience dispatch helpers — {@link QueueManager.push} and {@link QueueManager.later} — forward to
+ * Convenience dispatch helpers - {@link QueueManager.push} and {@link QueueManager.later} - forward to
  * the resolved connection, so application code can enqueue without first resolving it by hand.
  */
 
@@ -16,7 +16,7 @@ import type { EventsDispatcher } from './events'
 import type { FailedJobStore, Job } from './job'
 import type { Clock, Queue } from './queue'
 
-/** Builds a {@link Queue} for a named connection on demand — the `config/queue.php` driver closure. */
+/** Builds a {@link Queue} for a named connection on demand - the `config/queue.php` driver closure. */
 export type QueueFactory = () => Queue
 
 /**
@@ -38,7 +38,7 @@ export interface QueueManagerOptions {
 }
 
 /**
- * `QueueManager` — resolves and caches named queue connections,
+ * `QueueManager` - resolves and caches named queue connections,
  * equivalent. Application code asks for `connection(name)`; the manager builds the backing {@link Queue}
  * from the registered factory once and reuses it thereafter.
  */
@@ -71,7 +71,7 @@ export class QueueManager {
   }
 
   /**
-   * Register (or replace) a connection factory under `name` — the `Queue::extend` equivalent. Drops
+   * Register (or replace) a connection factory under `name` - the `Queue::extend` equivalent. Drops
    * any previously resolved connection for that name so the next resolution rebuilds it. Returns `this`.
    */
   extend(name: string, factory: QueueFactory): this {
@@ -82,7 +82,7 @@ export class QueueManager {
 
   /**
    * Resolve the connection `name` (or the default connection) to a {@link Queue}, building it from the
-   * registered factory on first use and caching it — the `Queue::connection` equivalent. Throws when no
+   * registered factory on first use and caching it - the `Queue::connection` equivalent. Throws when no
    * factory is registered for the name.
    */
   connection(name?: string): Queue {
@@ -99,13 +99,13 @@ export class QueueManager {
     return queue
   }
 
-  /** Push a job onto a connection (the default when omitted) — the `Queue::push` facade equivalent. */
+  /** Push a job onto a connection (the default when omitted) - the `Queue::push` facade equivalent. */
   async push(job: Job, connection?: string): Promise<void> {
     await this.connection(connection).push(job)
   }
 
   /**
-   * Push a job onto a connection to become available after `delaySeconds` — the `Queue::later`
+   * Push a job onto a connection to become available after `delaySeconds` - the `Queue::later`
    * facade equivalent. Resolves the default connection unless one is named.
    */
   async later(delaySeconds: number, job: Job, connection?: string): Promise<void> {

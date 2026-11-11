@@ -1,5 +1,5 @@
 /**
- * The authorization and resource servers — the Passport `AuthorizationServer` and
+ * The authorization and resource servers - the Passport `AuthorizationServer` and
  * token-guard equivalents, tying the clients, scopes, grants, and stores together.
  *
  * {@link AuthorizationServer} drives the OAuth2 endpoints: it validates an authorize request, turns
@@ -305,7 +305,7 @@ export class AuthorizationServer {
    * Revoke a token by its plaintext value. Accepts either an access token or a refresh token: the
    * matching record is marked revoked, and revoking a refresh token also revokes its paired access
    * token (and vice versa). Returns whether anything was revoked. Per RFC 7009, an unknown token is
-   * not an error — this returns `false` rather than throwing.
+   * not an error - this returns `false` rather than throwing.
    *
    * @param token The plaintext access- or refresh-token value.
    * @param hint Optional `token_type_hint` (`access_token` | `refresh_token`) to check first.
@@ -404,7 +404,7 @@ export interface ResourceServerConfig {
 }
 
 /**
- * The resource server — protects APIs by resolving a bearer token to its live record. The Passport
+ * The resource server - protects APIs by resolving a bearer token to its live record. The Passport
  * token-guard equivalent: it parses the `id.secret` bearer, looks the record up by id, verifies the
  * secret against the stored hash in CONSTANT TIME, and rejects revoked or expired tokens.
  */

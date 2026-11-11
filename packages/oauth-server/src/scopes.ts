@@ -1,5 +1,5 @@
 /**
- * Scopes and OAuth error shapes — the Passport `Scope` registry and OAuth error equivalents.
+ * Scopes and OAuth error shapes - the Passport `Scope` registry and OAuth error equivalents.
  *
  * A {@link ScopeRegistry} is the server-wide catalogue of scopes an application understands (the
  * Passport `Passport::tokensCan()` equivalent). Requested scopes are validated against BOTH this
@@ -15,8 +15,8 @@
 export const WILDCARD_SCOPE = '*'
 
 /**
- * The RFC 6749 / RFC 7636 error codes this server emits. A subset of the spec — the codes the
- * implemented grants can actually produce — kept as a union so callers can switch on them
+ * The RFC 6749 / RFC 7636 error codes this server emits. A subset of the spec - the codes the
+ * implemented grants can actually produce - kept as a union so callers can switch on them
  * exhaustively.
  */
 export type OAuthErrorCode =
@@ -30,7 +30,7 @@ export type OAuthErrorCode =
   | 'access_denied'
   | 'server_error'
 
-/** The serialised shape of an {@link OAuthError} — the RFC 6749 §5.2 error response body. */
+/** The serialised shape of an {@link OAuthError} - the RFC 6749 §5.2 error response body. */
 export interface OAuthErrorBody {
   /** The machine-readable error code. */
   error: OAuthErrorCode
@@ -57,7 +57,7 @@ export class OAuthError extends Error {
     this.code = code
   }
 
-  /** The `error_description` field — an alias of {@link Error.message} for symmetry with the body. */
+  /** The `error_description` field - an alias of {@link Error.message} for symmetry with the body. */
   get description(): string {
     return this.message
   }
@@ -67,48 +67,48 @@ export class OAuthError extends Error {
     return { error: this.code, error_description: this.message }
   }
 
-  /** `invalid_request` — the request is malformed or missing a required parameter. */
+  /** `invalid_request` - the request is malformed or missing a required parameter. */
   static invalidRequest(description: string): OAuthError {
     return new OAuthError('invalid_request', description)
   }
 
-  /** `invalid_client` — client authentication failed (unknown client or bad secret). */
+  /** `invalid_client` - client authentication failed (unknown client or bad secret). */
   static invalidClient(description: string): OAuthError {
     return new OAuthError('invalid_client', description)
   }
 
-  /** `invalid_grant` — the auth code / refresh token / credentials are invalid or expired. */
+  /** `invalid_grant` - the auth code / refresh token / credentials are invalid or expired. */
   static invalidGrant(description: string): OAuthError {
     return new OAuthError('invalid_grant', description)
   }
 
-  /** `unauthorized_client` — the client may not use this grant type. */
+  /** `unauthorized_client` - the client may not use this grant type. */
   static unauthorizedClient(description: string): OAuthError {
     return new OAuthError('unauthorized_client', description)
   }
 
-  /** `unsupported_grant_type` — the server does not implement the requested grant. */
+  /** `unsupported_grant_type` - the server does not implement the requested grant. */
   static unsupportedGrantType(description: string): OAuthError {
     return new OAuthError('unsupported_grant_type', description)
   }
 
-  /** `unsupported_response_type` — the authorize endpoint does not support this response type. */
+  /** `unsupported_response_type` - the authorize endpoint does not support this response type. */
   static unsupportedResponseType(description: string): OAuthError {
     return new OAuthError('unsupported_response_type', description)
   }
 
-  /** `invalid_scope` — a requested scope is unknown or not allowed for the client. */
+  /** `invalid_scope` - a requested scope is unknown or not allowed for the client. */
   static invalidScope(description: string): OAuthError {
     return new OAuthError('invalid_scope', description)
   }
 
-  /** `access_denied` — the resource owner refused the authorization request. */
+  /** `access_denied` - the resource owner refused the authorization request. */
   static accessDenied(description: string): OAuthError {
     return new OAuthError('access_denied', description)
   }
 }
 
-/** A single scope definition — its id and a human-readable description, as in Passport. */
+/** A single scope definition - its id and a human-readable description, as in Passport. */
 export interface ScopeDefinition {
   /** The scope identifier requested by clients (e.g. `users:read`). */
   id: string
@@ -117,7 +117,7 @@ export interface ScopeDefinition {
 }
 
 /**
- * The catalogue of scopes the server understands — the Passport `Passport::tokensCan()`
+ * The catalogue of scopes the server understands - the Passport `Passport::tokensCan()`
  * store. Scopes are registered with {@link define}, listed with {@link all}, and checked with
  * {@link has}. The wildcard `'*'` is implicitly known and need not be defined.
  */
@@ -140,7 +140,7 @@ export class ScopeRegistry {
     return this
   }
 
-  /** Whether `scope` is known — always true for the wildcard `'*'`. */
+  /** Whether `scope` is known - always true for the wildcard `'*'`. */
   has(scope: string): boolean {
     return scope === WILDCARD_SCOPE || this.scopes.has(scope)
   }

@@ -5,7 +5,7 @@ import { ArrayFailedJobStore, ArrayQueue, SyncQueue } from './queue'
 
 import type { FailedJobStore, JobMiddleware } from './job'
 
-/** A controllable epoch-ms clock for deterministic delay tests — the injected-clock test seam. */
+/** A controllable epoch-ms clock for deterministic delay tests - the injected-clock test seam. */
 function fakeClock(start = 1_000_000): { now: () => number; advance: (seconds: number) => void } {
   let current = start
   return {

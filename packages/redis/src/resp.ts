@@ -1,5 +1,5 @@
 /**
- * The RESP (REdis Serialization Protocol) codec — the wire layer beneath {@link RedisConnection},
+ * The RESP (REdis Serialization Protocol) codec - the wire layer beneath {@link RedisConnection},
  * mirroring the framing that PHP clients delegate to phpredis/predis. It is deliberately
  * socket-free: {@link encodeCommand} turns a command into the bytes Redis expects, and
  * {@link RespParser} reassembles inbound bytes into JavaScript replies. Because neither touches a
@@ -11,12 +11,12 @@
  * verbatim and big-number scalars) is decoded too, since those frames are cheap to recognise.
  */
 
-/** The CRLF terminator every RESP frame ends with — bytes 13 (`\r`) then 10 (`\n`). */
+/** The CRLF terminator every RESP frame ends with - bytes 13 (`\r`) then 10 (`\n`). */
 const CR = 13
 const LF = 10
 
 /**
- * A RESP map (`%`) decodes to a plain record keyed by its (stringified) keys — the RESP3 hash. Modelled
+ * A RESP map (`%`) decodes to a plain record keyed by its (stringified) keys - the RESP3 hash. Modelled
  * as an interface so it can co-recurse with {@link RedisReply} without tripping TS's circular-alias check.
  */
 export interface RespMap {
@@ -31,7 +31,7 @@ export interface RespMap {
 export type RedisReply = string | number | boolean | null | RedisReply[] | RespMap
 
 /**
- * A Redis error reply (`-ERR ...`) — the error equivalent. Carries the server's
+ * A Redis error reply (`-ERR ...`) - the error equivalent. Carries the server's
  * raw message and its leading `prefix` token (e.g. `WRONGTYPE`, `ERR`, `NOSCRIPT`) so callers can
  * branch on the failure kind without string-matching the whole message.
  */
@@ -53,7 +53,7 @@ export class RedisError extends Error {
 }
 
 /**
- * Encode a command as a RESP array of bulk strings — the exact framing Redis expects on the wire.
+ * Encode a command as a RESP array of bulk strings - the exact framing Redis expects on the wire.
  * For example `['SET', 'k', 'v']` becomes `*3\r\n$3\r\nSET\r\n$1\r\nk\r\n$1\r\nv\r\n`. Numbers are
  * stringified; {@link Buffer} arguments are written verbatim so binary-safe values survive intact.
  *
@@ -96,21 +96,21 @@ function isParsedError(result: ParseStep | ParsedError): result is ParsedError {
 }
 
 /**
- * An incremental RESP reply parser — the inbound half of the codec. Bytes arrive in arbitrary
+ * An incremental RESP reply parser - the inbound half of the codec. Bytes arrive in arbitrary
  * chunks off the socket (`'data'` events), so {@link RespParser.feed} buffers whatever it is given,
  * decodes every *complete* reply it can, retains any trailing partial frame, and resumes once the
  * remaining bytes arrive. A reply split across two chunks therefore parses exactly once, when its
  * last byte lands, and bytes belonging to the next reply are never lost.
  */
 export class RespParser {
-  /** Bytes received but not yet consumed by a complete reply — the resume buffer. */
+  /** Bytes received but not yet consumed by a complete reply - the resume buffer. */
   private buffer: Buffer = Buffer.alloc(0)
 
   /**
    * Append `chunk` to the internal buffer and return every reply now fully available, in order.
    * Each element is either a decoded {@link RedisReply} or a {@link RedisError} (error frames are
    * returned, not thrown, so the caller can map them onto the right pending command). Leftover
-   * bytes — an incomplete trailing frame, or the start of the next reply — stay buffered.
+   * bytes - an incomplete trailing frame, or the start of the next reply - stay buffered.
    *
    * @param chunk The freshly-received bytes.
    * @returns The replies completed by this chunk; empty when the chunk only extends a partial frame.
@@ -129,12 +129,12 @@ export class RespParser {
     return replies
   }
 
-  /** The number of bytes currently buffered awaiting more data — `0` when fully drained. */
+  /** The number of bytes currently buffered awaiting more data - `0` when fully drained. */
   get pending(): number {
     return this.buffer.length
   }
 
-  /** Discard any buffered partial frame — used when a connection resets mid-reply. */
+  /** Discard any buffered partial frame - used when a connection resets mid-reply. */
   reset(): void {
     this.buffer = Buffer.alloc(0)
   }
@@ -176,7 +176,7 @@ function parseValue(buffer: Buffer, offset: number): ParseResult {
       return parseLine(buffer, offset, Number)
     }
     case 0x28: {
-      // '(' RESP3 big number — kept as a string to avoid precision loss.
+      // '(' RESP3 big number - kept as a string to avoid precision loss.
       return parseLine(buffer, offset, (line) => line)
     }
     case 0x2c: {
@@ -201,11 +201,11 @@ function parseValue(buffer: Buffer, offset: number): ParseResult {
     case 0x2a:
     case 0x7e:
     case 0x3e: {
-      // '*' array / '~' RESP3 set / '>' RESP3 push — all decode to an array.
+      // '*' array / '~' RESP3 set / '>' RESP3 push - all decode to an array.
       return parseAggregate(buffer, offset, 1)
     }
     case 0x25: {
-      // '%' RESP3 map — two child values per entry, folded into a record.
+      // '%' RESP3 map - two child values per entry, folded into a record.
       return parseMap(buffer, offset)
     }
     default: {

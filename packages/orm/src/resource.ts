@@ -24,7 +24,7 @@ import type {
 /** The union of the three paginators' serialized JSON shapes (each carries a `data` array). */
 type AnyPaginatorJson<T> = LengthAwarePaginatorJson<T> | PaginatorJson<T> | CursorPaginatorJson<T>
 
-/** A value that exposes the underlying records and a conventional `toJSON()` — i.e. a paginator. */
+/** A value that exposes the underlying records and a conventional `toJSON()` - i.e. a paginator. */
 type AnyPaginator<T> = LengthAwarePaginator<T> | Paginator<T> | CursorPaginator<T>
 
 /** Whether `value` is one of the `@plinthjs/database` paginators (carries items + a `data` JSON shape). */
@@ -95,7 +95,7 @@ export abstract class JsonResource<T = unknown> {
    * items in the `data` envelope. Given one of the `@plinthjs/database` paginators
    * ({@link LengthAwarePaginator}/{@link Paginator}/{@link CursorPaginator}), returns a
    * {@link PaginatedResourceCollection} whose `toJSON()` emits the paginated-resource shape
-   * `{ data, links, meta }` — each page item is mapped through this resource, and the paginator's
+   * `{ data, links, meta }` - each page item is mapped through this resource, and the paginator's
    * own `meta`/`links` keys are carried through.
    */
   static collection<T, R extends JsonResource<T>>(
@@ -128,7 +128,7 @@ export class ResourceCollection<R extends JsonResource = JsonResource> {
     return 'data'
   }
 
-  /** The resolved items as a plain array (unwrapped — for nesting inside another resource). */
+  /** The resolved items as a plain array (unwrapped - for nesting inside another resource). */
   resolveItems(): unknown[] {
     return this.items.map((item) => item.resolve())
   }

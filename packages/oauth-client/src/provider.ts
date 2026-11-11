@@ -1,5 +1,5 @@
 /**
- * `AbstractProvider` — the generic OAuth2 authorization-code client, the conventional
+ * `AbstractProvider` - the generic OAuth2 authorization-code client, the conventional
  *. Configure it with a provider's endpoints and
  * credentials, then drive the conventional flow: {@link AbstractProvider.redirect} builds the authorize
  * URL (with an anti-forgery `state` and optional PKCE challenge), and {@link AbstractProvider.user}
@@ -24,7 +24,7 @@ import type { SocialiteUserAttributes } from './user'
 export type TokenRequestFormat = 'form' | 'json'
 
 /**
- * Configuration for an {@link AbstractProvider} — the credentials, endpoints, and scope settings that
+ * Configuration for an {@link AbstractProvider} - the credentials, endpoints, and scope settings that
  * Conventional implementations read from `config/services.php` plus the provider's hard-coded endpoint constants.
  */
 export interface ProviderConfig {
@@ -75,7 +75,7 @@ const STATE_BYTES = 20
 const VERIFIER_BYTES = 32
 
 /**
- * `AbstractProvider` — the generic OAuth2 authorization-code provider. Subclass it to preset a
+ * `AbstractProvider` - the generic OAuth2 authorization-code provider. Subclass it to preset a
  * concrete provider's endpoints and profile mapping; use it directly (the manager's `oauth2` driver)
  * when every endpoint is supplied via {@link ProviderConfig}.
  */
@@ -124,13 +124,13 @@ export class AbstractProvider {
     return this
   }
 
-  /** Replace the requested scopes outright — the `Provider::setScopes($scopes)`. Chainable. */
+  /** Replace the requested scopes outright - the `Provider::setScopes($scopes)`. Chainable. */
   setScopes(names: readonly string[]): this {
     this.scopeList = [...new Set(names)]
     return this
   }
 
-  /** The currently requested scopes — the `Provider::getScopes()`. */
+  /** The currently requested scopes - the `Provider::getScopes()`. */
   getScopes(): string[] {
     return [...this.scopeList]
   }
@@ -143,7 +143,7 @@ export class AbstractProvider {
     return this
   }
 
-  /** Run the flow without a `state` parameter — the `Provider::stateless()`. Chainable. */
+  /** Run the flow without a `state` parameter - the `Provider::stateless()`. Chainable. */
   stateless(): this {
     this.isStateless = true
     return this
@@ -157,7 +157,7 @@ export class AbstractProvider {
 
   /**
    * The anti-forgery `state` generated for the most recent {@link AbstractProvider.redirect}, or
-   * `undefined` in stateless mode / before `redirect()` is called. The usual session `state` value —
+   * `undefined` in stateless mode / before `redirect()` is called. The usual session `state` value -
    * the caller persists it and compares it against the `state` returned to the callback.
    */
   getState(): string | undefined {
@@ -176,7 +176,7 @@ export class AbstractProvider {
   // --- Step 1: redirect ----------------------------------------------------
 
   /**
-   * Build the provider's authorize URL — the `Provider::redirect()` target. Generates (and
+   * Build the provider's authorize URL - the `Provider::redirect()` target. Generates (and
    * stores) a fresh `state` unless {@link AbstractProvider.stateless}, adds a PKCE challenge when
    * enabled, and appends `response_type=code`, the client id, redirect URI, space-joined scopes, and
    * any {@link AbstractProvider.with} parameters.
@@ -212,10 +212,10 @@ export class AbstractProvider {
   // --- Step 2: exchange code → user ----------------------------------------
 
   /**
-   * Complete the flow — the `Provider::user()`. POSTs the authorization `code` to the token
+   * Complete the flow - the `Provider::user()`. POSTs the authorization `code` to the token
    * endpoint (form-encoded with `Accept: application/json` by default), then fetches and maps the
    * profile. The optional `state` is the value returned to the callback; it is forwarded to
-   * {@link AbstractProvider.validateState} (a no-op seam by default — the caller owns the comparison).
+   * {@link AbstractProvider.validateState} (a no-op seam by default - the caller owns the comparison).
    */
   async user(code: string, state?: string): Promise<SocialiteUser> {
     this.validateState(state)
@@ -326,7 +326,7 @@ export class AbstractProvider {
   }
 
   /**
-   * Validate the `state` returned to the callback. A seam (no-op by default) — applications that keep
+   * Validate the `state` returned to the callback. A seam (no-op by default) - applications that keep
    * `state` in the session override this to compare it. Stateless mode skips it entirely.
    */
   protected validateState(_state?: string): void {

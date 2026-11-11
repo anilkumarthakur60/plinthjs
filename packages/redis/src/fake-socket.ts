@@ -1,10 +1,10 @@
 /**
- * The shared test harness for the `@plinthjs/redis` suites — a deterministic, in-process stand-in for
+ * The shared test harness for the `@plinthjs/redis` suites - a deterministic, in-process stand-in for
  * `node:net.Socket` so the whole client is exercisable without a live Redis. {@link FakeSocket}
  * records every write (so assertions can inspect the exact bytes sent) and pushes inbound RESP
  * bytes by firing the `'data'` listener exactly as the kernel would. {@link FakeSocket.respondWith}
- * scripts replies ahead of time — each subsequent write dequeues one and delivers it on a
- * microtask — which is what lets the cursor-driven `*scanIterator` helpers run unattended.
+ * scripts replies ahead of time - each subsequent write dequeues one and delivers it on a
+ * microtask - which is what lets the cursor-driven `*scanIterator` helpers run unattended.
  *
  * Test-only: imported by the `*.test.ts` files, never exported from the package entry point.
  */
@@ -20,7 +20,7 @@ export async function flush(): Promise<void> {
 }
 
 /**
- * A fake {@link SocketLike} — the deterministic stand-in for `node:net.Socket` that makes the whole
+ * A fake {@link SocketLike} - the deterministic stand-in for `node:net.Socket` that makes the whole
  * client testable without a live Redis. It records every {@link FakeSocket.write} (so assertions can
  * inspect the exact bytes sent), and {@link FakeSocket.reply}/{@link FakeSocket.emit} push inbound
  * bytes by firing the `'data'` listener, exactly as the kernel would. It fires `'connect'` as soon as
@@ -89,14 +89,14 @@ export class FakeSocket implements SocketLike {
 
   /**
    * Script replies in advance: each subsequent {@link write} dequeues the next payload and delivers
-   * it on a microtask, simulating a server that answers every command — the seam the cursor-driven
+   * it on a microtask, simulating a server that answers every command - the seam the cursor-driven
    * iterator tests rely on, where the client decides how many commands it sends.
    */
   respondWith(...replies: string[]): void {
     this.scripted.push(...replies)
   }
 
-  /** All bytes written so far, concatenated to a string — for byte-level assertions. */
+  /** All bytes written so far, concatenated to a string - for byte-level assertions. */
   written(): string {
     return Buffer.concat(this.writes).toString('utf8')
   }

@@ -1,5 +1,5 @@
 /**
- * The template compiler — the heart of the view layer. {@link compile} turns a
+ * The template compiler - the heart of the view layer. {@link compile} turns a
  * template string into a render function: directives (`@if`/`@foreach`/…) become control flow,
  * `{{ }}` becomes HTML-escaped interpolation, `{!! !!}` raw interpolation, `{{-- --}}` comments are
  * stripped, `@section`/`@yield`/`@extends` drive layout inheritance, `@push`/`@prepend`/`@stack`
@@ -754,7 +754,7 @@ function compileSegment(template: string, ctx: CompileContext): string {
     const escapedEcho = match[4]
     const directive = match[5]
     if (match[0].startsWith('{{--')) {
-      // comment — emit nothing
+      // comment - emit nothing
     } else if (raw !== undefined) {
       if (raw.trim() !== '') append(`__append(${raw});\n`)
     } else if (escaped !== undefined) {

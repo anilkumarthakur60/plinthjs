@@ -7,7 +7,7 @@
  */
 
 /**
- * A class constructor — the seam a container can `new` directly. The constructor signature is
+ * A class constructor - the seam a container can `new` directly. The constructor signature is
  * intentionally open so any class is assignable.
  */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- constructor signatures are intentionally open; `any[]` args is required so any class is assignable to Newable
@@ -24,7 +24,7 @@ export type Identifier<T = unknown> = string | symbol | Newable<T>
 export interface Container {
   /** Register a binding from an identifier to a factory or constructable class. The `bind` equivalent. */
   bind<T>(token: Identifier<T>, concrete?: Newable<T>): void
-  /** Register a shared (singleton) binding — resolved once, then cached. The `singleton` equivalent. */
+  /** Register a shared (singleton) binding - resolved once, then cached. The `singleton` equivalent. */
   singleton<T>(token: Identifier<T>, concrete?: Newable<T>): void
   /** Resolve an identifier to a concrete value. The `make` equivalent. */
   make<T>(token: Identifier<T>): T

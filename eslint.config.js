@@ -35,7 +35,7 @@ export default tseslint.config(
     ],
   },
 
-  // Treat stale `eslint-disable` directives as errors — no dead suppressions.
+  // Treat stale `eslint-disable` directives as errors - no dead suppressions.
   { linterOptions: { reportUnusedDisableDirectives: 'error' } },
 
   // ── Baselines (type-aware) ──────────────────────────────────────────────────
@@ -148,7 +148,7 @@ export default tseslint.config(
       ...vitest.configs.recommended.rules,
       'vitest/no-focused-tests': 'error',
       // The framework's framework-style fakes assert by throwing (Sleep.assertSequence,
-      // FakeDisk.assertExists, FakeMailer.assertSent, …) — count those as assertions.
+      // FakeDisk.assertExists, FakeMailer.assertSent, …) - count those as assertions.
       'vitest/expect-expect': ['error', { assertFunctionNames: ['expect', '*.assert*'] }],
       // Test stubs/mocks are routinely empty; conditional expectations show up in
       // table-driven tests. Both are acceptable in test code.

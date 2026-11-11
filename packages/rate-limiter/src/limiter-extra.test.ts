@@ -16,7 +16,7 @@ const sampleResponse: ResponseCallback<{ ip: string }, string> = (req, retryAfte
   `blocked ${req?.ip ?? '?'} for ${retryAfter}s`
 
 describe('rate-limiter extras', () => {
-  describe('attempt — allows then blocks at max', () => {
+  describe('attempt - allows then blocks at max', () => {
     it('runs the callback while under the limit and blocks at the ceiling', async () => {
       const limiter = new RateLimiter()
       const callback = vi.fn(() => 'ran')
@@ -121,7 +121,7 @@ describe('rate-limiter extras', () => {
     })
   })
 
-  describe('named limiters — for() / limiter()', () => {
+  describe('named limiters - for() / limiter()', () => {
     it('registers a resolver and resolves it to its Limit', () => {
       const limiter = new RateLimiter()
       const returned = limiter.for('login', () => Limit.perMinute(5))

@@ -1,4 +1,4 @@
-/** The Plinth contender — kernel + router over @plinthjs/http, scenarios from shared.ts. */
+/** The Plinth contender - kernel + router over @plinthjs/http, scenarios from shared.ts. */
 import { HttpKernel, Response, Router, serve } from '@plinthjs/http'
 
 import { PORTS, ROUTE_COUNT } from './shared.js'

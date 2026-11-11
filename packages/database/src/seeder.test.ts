@@ -18,14 +18,14 @@ class RoleSeeder extends Seeder {
   }
 }
 
-// A root seeder that delegates to children via `call` — the `DatabaseSeeder` pattern.
+// A root seeder that delegates to children via `call` - the `DatabaseSeeder` pattern.
 class DatabaseSeeder extends Seeder {
   async run(): Promise<void> {
     await this.call([UserSeeder, RoleSeeder])
   }
 }
 
-describe('Seeder — execution against node:sqlite', () => {
+describe('Seeder - execution against node:sqlite', () => {
   let db: Connection
 
   beforeEach(async () => {
@@ -94,9 +94,9 @@ describe('Seeder — execution against node:sqlite', () => {
   })
 })
 
-describe('Seeder runner — runSeeders / Seeder.call / once de-dup', () => {
+describe('Seeder runner - runSeeders / Seeder.call / once de-dup', () => {
   let db: Connection
-  /** Records, in order, which seeders ran — used to assert ordering and de-dup. */
+  /** Records, in order, which seeders ran - used to assert ordering and de-dup. */
   let order: string[]
 
   class A extends Seeder {

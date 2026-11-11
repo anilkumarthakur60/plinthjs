@@ -2,8 +2,8 @@
  * @plinthjs/process: a dependency-free OS process runner
  * built on Node's `child_process`.
  *
- * The {@link Process} factory starts a {@link PendingProcess} — a
- * fluent builder for command, cwd, env, timeout, stdin, and options — which {@link PendingProcess.run}s
+ * The {@link Process} factory starts a {@link PendingProcess} - a
+ * fluent builder for command, cwd, env, timeout, stdin, and options - which {@link PendingProcess.run}s
  * to a {@link ProcessResult} or {@link PendingProcess.start}s into an observable {@link InvokedProcess}.
  * {@link Process.pool} runs several processes concurrently, returning {@link ProcessPoolResults}.
  * {@link ProcessFailedError} is thrown by `ProcessResult.throw()`. In tests, {@link Process.fake} swaps

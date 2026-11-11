@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { BufferedOutput, ProgressBar } from './output'
 
-describe('Output — newLine()', () => {
+describe('Output - newLine()', () => {
   it('writes a single blank line by default', () => {
     const out = new BufferedOutput()
     out.newLine()
@@ -16,7 +16,7 @@ describe('Output — newLine()', () => {
   })
 })
 
-describe('Output — table() alignment', () => {
+describe('Output - table() alignment', () => {
   it('pads every column to its widest cell with a header rule', () => {
     const out = new BufferedOutput()
     out.table(
@@ -87,7 +87,7 @@ describe('ProgressBar', () => {
   })
 })
 
-describe('Output — withProgressBar()', () => {
+describe('Output - withProgressBar()', () => {
   it('runs the callback per item and returns the mapped results', () => {
     const out = new BufferedOutput()
     const seen: number[] = []

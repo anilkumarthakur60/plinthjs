@@ -1,5 +1,5 @@
 /**
- * `HttpResponse` — a thin, decoded wrapper around the global `Response`.
+ * `HttpResponse` - a thin, decoded wrapper around the global `Response`.
  * The conventional equivalent: fluent status predicates
  * (`ok`/`successful`/`failed`/`clientError`/`serverError`), body decoders (`json`/`text`),
  * header access, and `throw()` to convert a non-2xx response into an exception.
@@ -8,7 +8,7 @@ import { Collection, collect } from '@plinthjs/support'
 
 /**
  * Error thrown by {@link HttpResponse.throw} when a response is not successful.
- * The — carries the offending
+ * The - carries the offending
  * {@link HttpResponse} so callers can inspect the status/body after catching.
  */
 export class HttpRequestError extends Error {
@@ -172,7 +172,7 @@ export class HttpResponse {
 
   /**
    * {@link HttpResponse.throw} only when `condition` is `true` (or its callback, given this
-   * response, returns `true`) — so a failed response still passes through when the condition is
+   * response, returns `true`) - so a failed response still passes through when the condition is
    * `false`. Chains.
    */
   throwIf(condition: boolean | ((response: HttpResponse) => boolean)): this {

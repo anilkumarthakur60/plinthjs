@@ -15,20 +15,20 @@ import nodeProcess from 'node:process'
 
 import type { SpawnOptions } from 'node:child_process'
 
-/** A readable stream as {@link InvokedProcess} consumes it — emits `data` chunks. */
+/** A readable stream as {@link InvokedProcess} consumes it - emits `data` chunks. */
 export interface ReadableLike {
   /** Subscribe to the stream's events; only `data` (chunk) is used. */
   on(event: 'data', listener: (chunk: Buffer | string) => void): unknown
 }
 
-/** A writable stream as {@link InvokedProcess} consumes it — used to feed and close stdin. */
+/** A writable stream as {@link InvokedProcess} consumes it - used to feed and close stdin. */
 export interface WritableLike {
   /** Write `input` then close the stream. */
   end(input?: string): unknown
 }
 
 /**
- * The minimal child-process surface {@link InvokedProcess} depends on — satisfied by Node's
+ * The minimal child-process surface {@link InvokedProcess} depends on - satisfied by Node's
  * `ChildProcess` and by the fake child in `fake.ts`, so neither side needs an unsafe cast.
  */
 export interface ChildLike {
@@ -40,7 +40,7 @@ export interface ChildLike {
   readonly stderr: ReadableLike | null
   /** Standard input stream, when piped. */
   readonly stdin: WritableLike | null
-  /** Subscribe to lifecycle events — `error` (Error) and `close` (exit code or null). */
+  /** Subscribe to lifecycle events - `error` (Error) and `close` (exit code or null). */
   on(event: 'error', listener: (error: Error) => void): unknown
   on(event: 'close', listener: (code: number | null) => void): unknown
   /** Send a signal to the process; returns whether it was delivered. */
@@ -48,25 +48,25 @@ export interface ChildLike {
 }
 
 /**
- * The two output streams of a process — `stdout` for standard output, `stderr` for standard error.
+ * The two output streams of a process - `stdout` for standard output, `stderr` for standard error.
  * Passed to {@link OutputHandler} so a streaming consumer can tell the channels apart.
  */
 export type OutputType = 'stdout' | 'stderr'
 
 /**
- * A streaming output callback — invoked with the stream {@link OutputType} and the latest chunk of
+ * A streaming output callback - invoked with the stream {@link OutputType} and the latest chunk of
  * text as the process produces it.
  */
 export type OutputHandler = (type: OutputType, chunk: string) => void
 
 /**
- * A process command — either a single string run through a shell, or an argv array run directly
+ * A process command - either a single string run through a shell, or an argv array run directly
  * without a shell. Mirrors the usual accepting a string or array command.
  */
 export type ProcessCommand = string | string[]
 
 /**
- * The runner seam that actually spawns a process — swapped by {@link fake} for a recording stub so
+ * The runner seam that actually spawns a process - swapped by {@link fake} for a recording stub so
  * tests never touch the OS. Receives the fully-resolved {@link PendingProcess} configuration and the
  * optional streaming {@link OutputHandler}, and returns the running {@link InvokedProcess}.
  */
@@ -102,7 +102,7 @@ export class ProcessFailedError extends Error {
 }
 
 /**
- * `ProcessResult` — the outcome of a finished process.  Immutable: it captures the command, exit code, and the full stdout/stderr text, and
+ * `ProcessResult` - the outcome of a finished process.  Immutable: it captures the command, exit code, and the full stdout/stderr text, and
  * offers conveniences to inspect success/failure and search the output.
  */
 export class ProcessResult {
@@ -124,49 +124,49 @@ export class ProcessResult {
     this.err = errorOutput
   }
 
-  /** The command line that produced this result — the `command()`. */
+  /** The command line that produced this result - the `command()`. */
   command(): string {
     return this.commandLine
   }
 
-  /** Whether the process exited with code `0` — the `successful()`. */
+  /** Whether the process exited with code `0` - the `successful()`. */
   successful(): boolean {
     return this.code === 0
   }
 
-  /** Whether the process did not exit cleanly (non-zero or killed) — the `failed()`. */
+  /** Whether the process did not exit cleanly (non-zero or killed) - the `failed()`. */
   failed(): boolean {
     return !this.successful()
   }
 
-  /** The exit code, or `null` when the process was killed by a signal/timeout — the `exitCode()`. */
+  /** The exit code, or `null` when the process was killed by a signal/timeout - the `exitCode()`. */
   exitCode(): number | null {
     return this.code
   }
 
-  /** The full captured standard output — the `output()`. */
+  /** The full captured standard output - the `output()`. */
   output(): string {
     return this.out
   }
 
-  /** The full captured standard error — the `errorOutput()`. */
+  /** The full captured standard error - the `errorOutput()`. */
   errorOutput(): string {
     return this.err
   }
 
-  /** Whether `needle` appears anywhere in the standard output — the `seeInOutput()`. */
+  /** Whether `needle` appears anywhere in the standard output - the `seeInOutput()`. */
   seeInOutput(needle: string): boolean {
     return this.out.includes(needle)
   }
 
-  /** Whether `needle` appears anywhere in the standard error — the `seeInErrorOutput()`. */
+  /** Whether `needle` appears anywhere in the standard error - the `seeInErrorOutput()`. */
   seeInErrorOutput(needle: string): boolean {
     return this.err.includes(needle)
   }
 
   /**
    * Throw a {@link ProcessFailedError} carrying this result when the process {@link failed}; otherwise
-   * return `this` for chaining — the `throw()`.
+   * return `this` for chaining - the `throw()`.
    */
   throw(): this {
     if (this.failed()) {
@@ -177,7 +177,7 @@ export class ProcessResult {
 
   /**
    * Throw a {@link ProcessFailedError} when `condition` is truthy *and* the process {@link failed};
-   * otherwise return `this` for chaining — the `throwIf()`.
+   * otherwise return `this` for chaining - the `throwIf()`.
    */
   throwIf(condition: boolean): this {
     if (condition) {
@@ -188,7 +188,7 @@ export class ProcessResult {
 }
 
 /**
- * `InvokedProcess` — a process that has been started but may still be running. Wraps a Node {@link ChildProcess}, accumulates its
+ * `InvokedProcess` - a process that has been started but may still be running. Wraps a Node {@link ChildProcess}, accumulates its
  * output, and resolves a {@link ProcessResult} once it closes. Obtain one from
  * {@link PendingProcess.start} or {@link Process.start}.
  */
@@ -208,7 +208,7 @@ export class InvokedProcess {
    * @param timeoutMs Optional timeout in milliseconds; the process is killed when it elapses.
    * @param idleTimeoutMs Optional idle timeout in milliseconds; the process is killed when no
    *                      stdout/stderr chunk arrives within the window (the timer restarts on every
-   *                      chunk) — the `idleTimeout()` semantics.
+   *                      chunk) - the `idleTimeout()` semantics.
    */
   constructor(
     child: ChildLike,
@@ -291,29 +291,29 @@ export class InvokedProcess {
     })
   }
 
-  /** The OS process id, or `undefined` if it never started — the `id()`. */
+  /** The OS process id, or `undefined` if it never started - the `id()`. */
   pid(): number | undefined {
     return this.child.pid
   }
 
-  /** Whether the process is still running (not yet settled) — the `running()`. */
+  /** Whether the process is still running (not yet settled) - the `running()`. */
   running(): boolean {
     return this.settledResult === undefined
   }
 
-  /** Wait for the process to finish and resolve its {@link ProcessResult} — the `wait()`. */
+  /** Wait for the process to finish and resolve its {@link ProcessResult} - the `wait()`. */
   wait(): Promise<ProcessResult> {
     return this.completion
   }
 
-  /** Send `signal` (default `SIGTERM`) to the process — the `signal()`. */
+  /** Send `signal` (default `SIGTERM`) to the process - the `signal()`. */
   signal(signal?: NodeJS.Signals | number): boolean {
     return this.child.kill(signal ?? 'SIGTERM')
   }
 
   /**
    * Terminate the process (best-effort `SIGTERM`) and wait for it to finish, resolving the
-   * {@link ProcessResult} — the `stop()`.
+   * {@link ProcessResult} - the `stop()`.
    */
   async stop(signal?: NodeJS.Signals | number): Promise<ProcessResult> {
     if (this.running()) {
@@ -322,18 +322,18 @@ export class InvokedProcess {
     return this.completion
   }
 
-  /** The standard output accumulated so far — the `latestOutput()`. */
+  /** The standard output accumulated so far - the `latestOutput()`. */
   latestOutput(): string {
     return this.out
   }
 
-  /** The standard error accumulated so far — the `latestErrorOutput()`. */
+  /** The standard error accumulated so far - the `latestErrorOutput()`. */
   latestErrorOutput(): string {
     return this.err
   }
 }
 
-/** The fully-resolved spawn configuration a {@link ProcessRunner} needs — exposed for the fake. */
+/** The fully-resolved spawn configuration a {@link ProcessRunner} needs - exposed for the fake. */
 export interface ResolvedProcess {
   /** The command to run, as given (string for shell, array for argv). */
   command: ProcessCommand
@@ -391,7 +391,7 @@ export function spawnProcess(pending: PendingProcess, onOutput?: OutputHandler):
   )
 }
 
-/** The active runner — swappable so {@link fake} can intercept all spawns. */
+/** The active runner - swappable so {@link fake} can intercept all spawns. */
 let activeRunner: ProcessRunner = spawnProcess
 
 /** Replace the active {@link ProcessRunner} used by every {@link PendingProcess}. Used by the fake. */
@@ -404,11 +404,11 @@ export function resetProcessRunner(): void {
   activeRunner = spawnProcess
 }
 
-/** The default timeout applied to a {@link PendingProcess} unless changed — the `60` seconds. */
+/** The default timeout applied to a {@link PendingProcess} unless changed - the `60` seconds. */
 const DEFAULT_TIMEOUT_SECONDS = 60
 
 /**
- * `PendingProcess` — a fluent builder describing an OS process before it runs. Configure it with {@link command}, {@link path},
+ * `PendingProcess` - a fluent builder describing an OS process before it runs. Configure it with {@link command}, {@link path},
  * {@link env}, {@link timeout}/{@link forever}, {@link input}, {@link quietly}, and {@link options},
  * then {@link run} it (await a {@link ProcessResult}) or {@link start} it (get an {@link InvokedProcess}).
  *
@@ -424,31 +424,31 @@ export class PendingProcess {
   private quiet = false
   private extra: SpawnOptions = {}
 
-  /** Set the command to run — a string (shell) or argv array (no shell). */
+  /** Set the command to run - a string (shell) or argv array (no shell). */
   command(command: ProcessCommand): this {
     this.commandValue = command
     return this
   }
 
-  /** Set the working directory the process runs in — the `path()`. */
+  /** Set the working directory the process runs in - the `path()`. */
   path(cwd: string): this {
     this.cwd = cwd
     return this
   }
 
-  /** Merge environment variables over the parent environment — the `env()`. */
+  /** Merge environment variables over the parent environment - the `env()`. */
   env(vars: Record<string, string>): this {
     this.envVars = { ...this.envVars, ...vars }
     return this
   }
 
-  /** Set the timeout in seconds; the process is killed if it runs longer — the `timeout()`. */
+  /** Set the timeout in seconds; the process is killed if it runs longer - the `timeout()`. */
   timeout(seconds: number): this {
     this.timeoutSeconds = seconds
     return this
   }
 
-  /** Disable the timeout so the process may run indefinitely — the `forever()`. */
+  /** Disable the timeout so the process may run indefinitely - the `forever()`. */
   forever(): this {
     this.timeoutSeconds = undefined
     return this
@@ -456,7 +456,7 @@ export class PendingProcess {
 
   /**
    * Set the idle timeout in seconds: the process is killed if no stdout/stderr chunk arrives within
-   * the window (the timer restarts on every chunk, so a steadily chatty process never trips it) —
+   * the window (the timer restarts on every chunk, so a steadily chatty process never trips it) -
    * the `idleTimeout()`.
    */
   idleTimeout(seconds: number): this {
@@ -464,19 +464,19 @@ export class PendingProcess {
     return this
   }
 
-  /** Provide standard input written to the process then closed — the `input()`. */
+  /** Provide standard input written to the process then closed - the `input()`. */
   input(stdin: string): this {
     this.stdin = stdin
     return this
   }
 
-  /** Suppress live streaming output (the `onOutput` callback is ignored) — the `quietly()`. */
+  /** Suppress live streaming output (the `onOutput` callback is ignored) - the `quietly()`. */
   quietly(): this {
     this.quiet = true
     return this
   }
 
-  /** Merge extra raw Node {@link SpawnOptions}, applied last — the `options()`. */
+  /** Merge extra raw Node {@link SpawnOptions}, applied last - the `options()`. */
   options(extra: SpawnOptions): this {
     this.extra = { ...this.extra, ...extra }
     return this
@@ -502,7 +502,7 @@ export class PendingProcess {
   }
 
   /**
-   * Start the process without awaiting it and return the running {@link InvokedProcess} — the `start()`. Pass `command` to set it inline; provide `onOutput` to stream output live.
+   * Start the process without awaiting it and return the running {@link InvokedProcess} - the `start()`. Pass `command` to set it inline; provide `onOutput` to stream output live.
    */
   start(command?: ProcessCommand, onOutput?: OutputHandler): InvokedProcess {
     if (command !== undefined) {
@@ -512,7 +512,7 @@ export class PendingProcess {
   }
 
   /**
-   * Spawn the process and resolve its {@link ProcessResult} once it closes — the `run()`.
+   * Spawn the process and resolve its {@link ProcessResult} once it closes - the `run()`.
    * Pass `command` to set it inline; provide `onOutput` to stream output live while it runs.
    */
   run(command?: ProcessCommand, onOutput?: OutputHandler): Promise<ProcessResult> {
@@ -521,7 +521,7 @@ export class PendingProcess {
 }
 
 /**
- * `ProcessPoolResults` — the indexed results of a {@link Process.pool}. Behaves like a read-only array of {@link ProcessResult}
+ * `ProcessPoolResults` - the indexed results of a {@link Process.pool}. Behaves like a read-only array of {@link ProcessResult}
  * (indexed by the order processes were added) and adds {@link successful}/{@link failed} aggregates.
  */
 export class ProcessPoolResults {
@@ -545,12 +545,12 @@ export class ProcessPoolResults {
     return this.results[index]
   }
 
-  /** Whether *every* process in the pool succeeded — the pool `successful()`. */
+  /** Whether *every* process in the pool succeeded - the pool `successful()`. */
   successful(): boolean {
     return this.results.every((result) => result.successful())
   }
 
-  /** Whether *any* process in the pool failed — the pool `failed()`. */
+  /** Whether *any* process in the pool failed - the pool `failed()`. */
   failed(): boolean {
     return !this.successful()
   }
@@ -562,7 +562,7 @@ export class ProcessPoolResults {
 }
 
 /**
- * `ProcessPool` — the builder handed to a {@link Process.pool} callback. Call {@link command} or {@link as} (named, then configured)
+ * `ProcessPool` - the builder handed to a {@link Process.pool} callback. Call {@link command} or {@link as} (named, then configured)
  * to add a {@link PendingProcess}; the pool runs them all concurrently when the callback returns.
  */
 export class ProcessPool {

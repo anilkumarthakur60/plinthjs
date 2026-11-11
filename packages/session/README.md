@@ -25,16 +25,16 @@ await manager.save(session) // persist the bag back to the store
 
 // Next request: re-start with the same id.
 const next = await manager.start(session.getId())
-next.get('status') // 'Saved!' — still here for one more request
+next.get('status') // 'Saved!' - still here for one more request
 ```
 
 ## Flash lifetime
 
 Flash data follows the conventional `_flash.old` / `_flash.new` convention:
 
-- `flash(key, value)` — available this request and the next.
-- `now(key, value)` — available this request only.
-- `reflash()` / `keep(keys)` — extend currently-old flash for one more request.
+- `flash(key, value)` - available this request and the next.
+- `now(key, value)` - available this request only.
+- `reflash()` / `keep(keys)` - extend currently-old flash for one more request.
 
 `manager.start()` calls `session.ageFlashData()` exactly once per load, promoting `new -> old` and
 sweeping away keys that have already lived their two requests.

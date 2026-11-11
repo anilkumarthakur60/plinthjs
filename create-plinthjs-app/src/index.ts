@@ -1,5 +1,5 @@
 /**
- * `create-plinthjs-app` — the Plinth application scaffolder (an interactive scaffolder), run as
+ * `create-plinthjs-app` - the Plinth application scaffolder (an interactive scaffolder), run as
  * `npm create plinthjs-app <name>` / `npx create-plinthjs-app <name>`.
  *
  * Flow: parse `process.argv` (a project name plus flags), prompt for anything missing through the
@@ -89,7 +89,7 @@ function toFrontend(value: string): Frontend | undefined {
  * Parse a raw argv tail (everything after `node script.js`) into {@link ParsedArgs}. Recognises the
  * first non-flag token as the project name; `--stack=web|api` (or the `--web`/`--api` shorthands);
  * the `--no-git` / `--no-install` opt-outs; `--link`; and `--help`/`-h`, `--version`/`-v`. Unknown
- * flags are ignored so the parser stays forgiving. Pure — no I/O.
+ * flags are ignored so the parser stays forgiving. Pure - no I/O.
  */
 export function parseArgs(argv: readonly string[]): ParsedArgs {
   let name: string | undefined
@@ -186,7 +186,7 @@ export function detectPackageManager(userAgent?: string): PackageManager {
 /** The `--help` text. */
 export function helpText(): string {
   return [
-    'create-plinthjs-app — scaffold a new Plinth application',
+    'create-plinthjs-app - scaffold a new Plinth application',
     '',
     'Usage:',
     '  npm create plinthjs-app <name> [options]',
@@ -303,7 +303,7 @@ function resolveAnswers(
       ? toStack(
           select({
             label: 'Which starter would you like?',
-            options: { web: 'web — browser app (views or a Vite SPA)', api: 'api — JSON API' },
+            options: { web: 'web - browser app (views or a Vite SPA)', api: 'api - JSON API' },
             default: 'web',
             input,
             output,
@@ -320,9 +320,9 @@ function resolveAnswers(
         select({
           label: 'Which frontend would you like?',
           options: {
-            plinth: 'plinth — server-rendered .plinth templates',
-            vue: 'vue — Vite + Vue SPA',
-            react: 'react — Vite + React SPA',
+            plinth: 'plinth - server-rendered .plinth templates',
+            vue: 'vue - Vite + Vue SPA',
+            react: 'react - Vite + React SPA',
           },
           default: 'plinth',
           input,
@@ -360,7 +360,7 @@ function initGit(dir: string): boolean {
 }
 
 /**
- * Validate a typed project name for the interactive prompt — returns an error message to re-prompt,
+ * Validate a typed project name for the interactive prompt - returns an error message to re-prompt,
  * or `undefined` when valid. A blank answer is accepted (the default name is applied).
  */
 function validateName(value: string): string | undefined {
@@ -380,7 +380,7 @@ function nextSteps(answers: Answers, pm: PackageManager): string[] {
   return [
     `cd ${answers.name}`,
     ...(answers.install ? [] : [`${pm.name} ${pm.install}`]),
-    // .env (with a fresh APP_KEY) is generated at scaffold time — no cp/key:generate needed.
+    // .env (with a fresh APP_KEY) is generated at scaffold time - no cp/key:generate needed.
     'npx tsx artisan migrate',
     ...(isPlinth ? ['npx tsx artisan db:seed'] : []),
     ...(isSpa ? [`${pm.name} run frontend:dev   # in a second terminal`] : []),
@@ -388,7 +388,7 @@ function nextSteps(answers: Answers, pm: PackageManager): string[] {
   ]
 }
 
-/** A {@link FsSeam} that records intended writes without touching disk — backs `--dry-run`. */
+/** A {@link FsSeam} that records intended writes without touching disk - backs `--dry-run`. */
 class PlanFilesystem implements FsSeam {
   /** Every path that would be written, in template order. */
   readonly planned: string[] = []
@@ -441,10 +441,10 @@ export function run(argv?: readonly string[]): void {
 
   // Summarise the choice before doing anything (and flag a dry run).
   const frontendNote = answers.stack === 'web' ? `, frontend: ${answers.frontend}` : ''
-  const dryNote = args.dryRun ? ' (dry run — nothing will be written)' : ''
+  const dryNote = args.dryRun ? ' (dry run - nothing will be written)' : ''
   noteWith(
     output,
-    `Scaffolding "${answers.name}" — stack: ${answers.stack}${frontendNote}${dryNote}.`,
+    `Scaffolding "${answers.name}" - stack: ${answers.stack}${frontendNote}${dryNote}.`,
   )
 
   const targetDir = path.resolve(process.cwd(), answers.name)
@@ -474,7 +474,7 @@ export function run(argv?: readonly string[]): void {
     output.line('')
     output.line(`Would create ${String(written.length)} files in ${answers.name}/:`)
     for (const file of written) output.line(`  ${file}`)
-    outro('Dry run complete — nothing was written.', output)
+    outro('Dry run complete - nothing was written.', output)
     return
   }
 
@@ -491,7 +491,7 @@ export function run(argv?: readonly string[]): void {
   if (answers.install) {
     noteWith(output, `Installing dependencies with ${pm.name}...`)
     if (!tryRun(pm.name, [pm.install], targetDir)) {
-      noteWith(output, `Could not install automatically — run "${pm.name} ${pm.install}" yourself.`)
+      noteWith(output, `Could not install automatically - run "${pm.name} ${pm.install}" yourself.`)
     }
   }
 
@@ -508,8 +508,8 @@ export function run(argv?: readonly string[]): void {
 
 /**
  * Whether this module is the process entry point. Resolves both this module's path and
- * `process.argv[1]` through {@link realpathSync} before comparing, so a symlinked `bin` — how a global
- * install, `npm link`, and `npx` all invoke the CLI — still matches. Importing it (in tests) does not
+ * `process.argv[1]` through {@link realpathSync} before comparing, so a symlinked `bin` - how a global
+ * install, `npm link`, and `npx` all invoke the CLI - still matches. Importing it (in tests) does not
  * run the CLI; executing `node dist/index.js`, `create-plinthjs-app`, or `npx create-plinthjs-app` does.
  */
 function isEntryPoint(): boolean {

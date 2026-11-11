@@ -1,10 +1,10 @@
 /**
- * Testing helpers — a fake process runner that records spawned commands and returns stubbed results
+ * Testing helpers - a fake process runner that records spawned commands and returns stubbed results
  * instead of touching the OS, plus the assertions to verify what ran.
  *
  * {@link installFake} swaps the active {@link ProcessRunner} for one that, on every `run`/`start`,
  * matches the command against the configured stubs, records the invocation, and returns an
- * {@link InvokedProcess} resolving the stubbed {@link ProcessResult} — no process is spawned. Inspect
+ * {@link InvokedProcess} resolving the stubbed {@link ProcessResult} - no process is spawned. Inspect
  * what ran with {@link ProcessFake.assertRan}, {@link ProcessFake.assertRanTimes},
  * {@link ProcessFake.assertNotRan}, and {@link ProcessFake.assertNothingRan}.
  */
@@ -21,7 +21,7 @@ import type {
 } from './process'
 
 /**
- * A stubbed process outcome — the captured output and exit code a fake returns for a matched command.
+ * A stubbed process outcome - the captured output and exit code a fake returns for a matched command.
  * All fields are optional and default to empty output / exit code `0` (success). The conventional
  * `Process::result(...)` / `FakeProcessResult` equivalent.
  */
@@ -34,7 +34,7 @@ export interface FakeProcessResult {
   exitCode?: number
 }
 
-/** Build a {@link FakeProcessResult} from partial fields — the `Process::result(...)` helper equivalent. */
+/** Build a {@link FakeProcessResult} from partial fields - the `Process::result(...)` helper equivalent. */
 export function fakeResult(result?: FakeProcessResult): FakeProcessResult {
   return {
     output: result?.output ?? '',
@@ -44,13 +44,13 @@ export function fakeResult(result?: FakeProcessResult): FakeProcessResult {
 }
 
 /**
- * A stub value mapped from a command pattern — either a {@link FakeProcessResult} or a factory that
+ * A stub value mapped from a command pattern - either a {@link FakeProcessResult} or a factory that
  * receives the resolved command line and returns one.
  */
 export type FakeStub = FakeProcessResult | ((command: string) => FakeProcessResult)
 
 /**
- * The stub map passed to {@link Process.fake} — keys are command patterns (a `*` wildcard matches any
+ * The stub map passed to {@link Process.fake} - keys are command patterns (a `*` wildcard matches any
  * run, or an exact string), values are the {@link FakeStub} to return when a command matches.
  */
 export type FakeStubs = Record<string, FakeStub>
@@ -58,7 +58,7 @@ export type FakeStubs = Record<string, FakeStub>
 /** A predicate over a recorded command line, accepted by the `assert*` methods alongside a pattern. */
 export type CommandPredicate = (command: string) => boolean
 
-/** A single recorded invocation — the command line that ran. Stored in order by the fake. */
+/** A single recorded invocation - the command line that ran. Stored in order by the fake. */
 export interface RecordedProcess {
   /** The rendered command line that was run. */
   command: string
@@ -92,13 +92,13 @@ function resolveStub(stub: FakeStub, command: string): FakeProcessResult {
 }
 
 /**
- * `ProcessFake` — the recording, stubbing process runner installed by {@link Process.fake}, the
+ * `ProcessFake` - the recording, stubbing process runner installed by {@link Process.fake}, the
  * a fake mode. It records every command run through it and
  * returns the stubbed {@link ProcessResult} for the first matching pattern (or an empty success when
  * nothing matches), spawning nothing. Use the `assert*` methods to express test expectations.
  */
 export class ProcessFake {
-  /** Every command run through the fake, in order — the recorded-invocations log. */
+  /** Every command run through the fake, in order - the recorded-invocations log. */
   readonly recorded: RecordedProcess[] = []
   private readonly stubs: FakeStubs
 
@@ -114,7 +114,7 @@ export class ProcessFake {
 
   /**
    * Forbid stray processes: while this fake is installed, running a command that matches none of the
-   * configured stub patterns throws instead of silently returning an empty success — the `Process::preventStrayProcesses()`. Returns `this` so it chains off `Process.fake(...)`.
+   * configured stub patterns throws instead of silently returning an empty success - the `Process::preventStrayProcesses()`. Returns `this` so it chains off `Process.fake(...)`.
    */
   preventStrayProcesses(): this {
     this.strayPrevention = true
@@ -122,7 +122,7 @@ export class ProcessFake {
   }
 
   /**
-   * The {@link ProcessRunner} this fake installs — records the command, resolves the matching stub
+   * The {@link ProcessRunner} this fake installs - records the command, resolves the matching stub
    * (or empty success), and returns an already-finished {@link InvokedProcess}. No OS process spawns.
    * When {@link ProcessFake.preventStrayProcesses} is active, an un-stubbed command throws (and is
    * not recorded) instead of receiving the empty-success fallback.
@@ -166,7 +166,7 @@ export class ProcessFake {
   }
 
   /**
-   * Assert at least one command matching `matcher` was run — the `Process::assertRan`. Throws
+   * Assert at least one command matching `matcher` was run - the `Process::assertRan`. Throws
    * when none matched. `matcher` is a `*`-wildcard pattern (or exact string), or a predicate.
    */
   assertRan(matcher: string | CommandPredicate): void {
@@ -178,7 +178,7 @@ export class ProcessFake {
   }
 
   /**
-   * Assert exactly `times` commands matching `matcher` were run — the `Process::assertRanTimes`.
+   * Assert exactly `times` commands matching `matcher` were run - the `Process::assertRanTimes`.
    * Throws when the count differs.
    */
   assertRanTimes(matcher: string | CommandPredicate, times: number): void {
@@ -191,7 +191,7 @@ export class ProcessFake {
   }
 
   /**
-   * Assert no command matching `matcher` was run — the `Process::assertNotRan`. Throws when
+   * Assert no command matching `matcher` was run - the `Process::assertNotRan`. Throws when
    * one or more matched.
    */
   assertNotRan(matcher: string | CommandPredicate): void {
@@ -203,7 +203,7 @@ export class ProcessFake {
     }
   }
 
-  /** Assert no process at all was run — the `Process::assertNothingRan`. Throws otherwise. */
+  /** Assert no process at all was run - the `Process::assertNothingRan`. Throws otherwise. */
   assertNothingRan(): void {
     if (this.recorded.length > 0) {
       const names = this.recorded.map((record) => record.command).join(', ')
@@ -226,7 +226,7 @@ function makeFakeInvoked(
 
 /**
  * A minimal stand-in for a Node `ChildProcess` (satisfying {@link ChildLike}) that emits the stubbed
- * output then closes on the next microtask — enough for {@link InvokedProcess} without spawning.
+ * output then closes on the next microtask - enough for {@link InvokedProcess} without spawning.
  */
 class FakeChildProcess implements ChildLike {
   readonly pid: number | undefined = undefined
@@ -280,7 +280,7 @@ class FakeStream implements ReadableLike {
   }
 }
 
-/** A writable-stream stand-in for stdin — swallows whatever the process writes. */
+/** A writable-stream stand-in for stdin - swallows whatever the process writes. */
 class FakeWritable implements WritableLike {
   end(_input?: string): void {
     // No-op: a faked process consumes no real stdin.
@@ -292,7 +292,7 @@ let currentFake: ProcessFake | undefined
 
 /**
  * Install a {@link ProcessFake} as the active runner so `run`/`start` return stubbed results instead
- * of spawning — the `Process::fake()`. Returns the fake for assertions. Call {@link clearFake}
+ * of spawning - the `Process::fake()`. Returns the fake for assertions. Call {@link clearFake}
  * (or `Process.fake` again) to reinstall/replace.
  */
 export function installFake(stubs?: FakeStubs): ProcessFake {
@@ -307,7 +307,7 @@ export function activeFake(): ProcessFake | undefined {
   return currentFake
 }
 
-/** Uninstall any active fake and restore the real spawning runner — the test teardown. */
+/** Uninstall any active fake and restore the real spawning runner - the test teardown. */
 export function clearFake(): void {
   currentFake = undefined
   resetProcessRunner()

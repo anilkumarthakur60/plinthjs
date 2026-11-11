@@ -7,7 +7,7 @@
  */
 
 /**
- * The core filesystem surface — the common subset of what filesystems share.
+ * The core filesystem surface - the common subset of what filesystems share.
  * Every method is async so a driver may be backed by network or disk I/O.
  */
 export interface Disk {

@@ -23,7 +23,7 @@ class GreetController {
 
 const get = (url: string): Request => new Request({ method: 'GET', url })
 
-describe('Invokable controllers — bare class handler', () => {
+describe('Invokable controllers - bare class handler', () => {
   it('dispatches a bare controller class to __invoke', async () => {
     const router = new Router()
     router.get('/dashboard', ShowDashboard)
@@ -51,7 +51,7 @@ describe('Invokable controllers — bare class handler', () => {
   })
 })
 
-describe('Invokable controllers — [Controller] tuple handler', () => {
+describe('Invokable controllers - [Controller] tuple handler', () => {
   it('dispatches a single-element [Controller] tuple to __invoke', async () => {
     const router = new Router()
     router.get('/single', [ShowDashboard])

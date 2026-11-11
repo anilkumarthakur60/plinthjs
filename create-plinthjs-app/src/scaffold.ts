@@ -2,7 +2,7 @@
  * The pure scaffolder: turn a chosen {@link Stack} + project name into a written project tree.
  *
  * All filesystem access flows through an injectable {@link FsSeam}, so the generator itself is pure
- * and testable — production passes the {@link nodeFsSeam} (backed by `node:fs`), while tests inject an
+ * and testable - production passes the {@link nodeFsSeam} (backed by `node:fs`), while tests inject an
  * in-memory seam and assert on what would have been written. {@link scaffold} validates the project
  * name, refuses to overwrite a non-empty target, writes every template file (with `{{name}}` and
  * `{{plinthVersion}}` replaced), creating directories as needed, and returns the relative paths it
@@ -112,7 +112,7 @@ function applyPlaceholders(contents: string, name: string, plinthRange: string):
 
 /**
  * Generate a new project. Validates the name, ensures the target is writable (absent or empty),
- * then writes every file for the chosen `stack` with placeholders replaced — creating parent
+ * then writes every file for the chosen `stack` with placeholders replaced - creating parent
  * directories as needed. Returns the project-relative paths written, in template order.
  *
  * @throws ScaffoldError when the name is invalid or the target directory already has contents.
@@ -143,7 +143,7 @@ export function scaffold(options: ScaffoldOptions): string[] {
     written.push(file.path)
   }
 
-  // Generate a ready-to-run .env from .env.example with a fresh APP_KEY — the `the framework new`
+  // Generate a ready-to-run .env from .env.example with a fresh APP_KEY - the `the framework new`
   // behaviour, so the app boots and migrates immediately with no manual key:generate step.
   const envExample = files.find((file) => file.path === '.env.example')
   if (envExample !== undefined) {

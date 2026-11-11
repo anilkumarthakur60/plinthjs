@@ -8,12 +8,12 @@
  * {@link LineFormatter} / {@link JsonFormatter} renderers, the per-channel {@link Logger} with all
  * eight level methods plus `withContext` / `shareContext`, and the {@link LogManager} that resolves
  * named channels, `stack`s them, and shares context across them. The {@link Context} repository
- * carries visible + hidden data — attach it to a logger/manager and
- * the visible compartment rides on every record, with `dehydrate`/`hydrate` for queue propagation —
+ * carries visible + hidden data - attach it to a logger/manager and
+ * the visible compartment rides on every record, with `dehydrate`/`hydrate` for queue propagation -
  * and an optional dispatcher seam fires a {@link MessageLogged} event per record.
  *
  * Everything that observes time takes an injected `now` clock, so record timestamps are
- * deterministic in tests — nothing here reads the wall clock or `console` by surprise.
+ * deterministic in tests - nothing here reads the wall clock or `console` by surprise.
  */
 
 import { ArrayHandler, ConsoleHandler } from './handler'

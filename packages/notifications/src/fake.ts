@@ -1,17 +1,17 @@
 /**
- * Testing helpers — a {@link FakeNotificationSender} that records the notifications it would have
+ * Testing helpers - a {@link FakeNotificationSender} that records the notifications it would have
  * sent instead of delivering them, plus assertions to verify what was sent.
  *
  * Substitute a {@link FakeNotificationSender} (via {@link fake}, or {@link NotificationSender.fake})
  * for a real {@link NotificationSender} in tests: every `send`/`sendNow` records a
- * {@link SentNotification} — the recipient, the notification instance, and the channels its `via()`
- * named (after the {@link Notification.shouldSend} gate) — and resolves without touching a channel.
+ * {@link SentNotification} - the recipient, the notification instance, and the channels its `via()`
+ * named (after the {@link Notification.shouldSend} gate) - and resolves without touching a channel.
  * Then check the unit under test with {@link FakeNotificationSender.assertSentTo},
  * {@link FakeNotificationSender.assertNotSentTo}, {@link FakeNotificationSender.assertNothingSent},
  * {@link FakeNotificationSender.assertSentTimes} / {@link FakeNotificationSender.assertCount}, and
  * {@link FakeNotificationSender.assertSentOnChannel}.
  *
- * Dependency-free: assertions throw a plain {@link Error} on failure — no external assertion library.
+ * Dependency-free: assertions throw a plain {@link Error} on failure - no external assertion library.
  */
 
 import type { Notifiable } from './notifiable'
@@ -19,7 +19,7 @@ import type { Notification } from './notification'
 import type { NotificationQueue } from './queue'
 
 /**
- * A notification class — anything `new`-able producing a {@link Notification}. Passed to the
+ * A notification class - anything `new`-able producing a {@link Notification}. Passed to the
  * `assert*` helpers to filter recordings by type, the `assertSentTo($n, MyNotification::class)`
  * equivalent.
  */
@@ -53,17 +53,17 @@ function isNotifiableArray(
 }
 
 /**
- * `FakeNotificationSender` — records notifications instead of delivering them, the `NotificationFake` equivalent. A drop-in for {@link NotificationSender}: it exposes the same
+ * `FakeNotificationSender` - records notifications instead of delivering them, the `NotificationFake` equivalent. A drop-in for {@link NotificationSender}: it exposes the same
  * `send`/`sendNow`/`setQueue` surface, but each send appends a {@link SentNotification} to
  * {@link FakeNotificationSender.sent} and resolves without invoking any channel. Use the `assert*`
  * methods to make test expectations about what was sent, to whom, and on which channels.
  */
 export class FakeNotificationSender {
-  /** Every send recorded so far, in order — read this (or use the `assert*` methods) in tests. */
+  /** Every send recorded so far, in order - read this (or use the `assert*` methods) in tests. */
   readonly sent: readonly SentNotification[] = []
 
   /**
-   * Record `notification` for one or many recipients instead of sending it — the faked
+   * Record `notification` for one or many recipients instead of sending it - the faked
    * `NotificationSender.send`. Captures, per recipient, the channels `via()` names after the
    * {@link Notification.shouldSend} gate, and resolves without touching a channel.
    *
@@ -77,7 +77,7 @@ export class FakeNotificationSender {
     this.record(notifiables, notification)
   }
 
-  /** Record `notification` for one or many recipients — the faked `NotificationSender.sendNow`. */
+  /** Record `notification` for one or many recipients - the faked `NotificationSender.sendNow`. */
   async sendNow(
     notifiables: Notifiable | readonly Notifiable[],
     notification: Notification,
@@ -91,7 +91,7 @@ export class FakeNotificationSender {
   }
 
   /**
-   * The recordings of `type` (optionally narrowed by `predicate`) — the `sent($notifiable,
+   * The recordings of `type` (optionally narrowed by `predicate`) - the `sent($notifiable,
    * $notification)` introspection equivalent. Returns an empty array when nothing matched. Use it to
    * make custom assertions beyond the `assert*` helpers.
    *
@@ -111,8 +111,8 @@ export class FakeNotificationSender {
   }
 
   /**
-   * Assert `notification` of `type` was sent to `notifiable` at least once — optionally matching
-   * `predicate` — the `Notification::assertSentTo($notifiable, MyNotification::class, $cb)`
+   * Assert `notification` of `type` was sent to `notifiable` at least once - optionally matching
+   * `predicate` - the `Notification::assertSentTo($notifiable, MyNotification::class, $cb)`
    * equivalent. Recipients are matched by identity, then by `getKey()` for the same class. Throws
    * when no matching send was recorded.
    *
@@ -136,7 +136,7 @@ export class FakeNotificationSender {
   }
 
   /**
-   * Assert no `notification` of `type` was sent to `notifiable` — optionally only those matching
+   * Assert no `notification` of `type` was sent to `notifiable` - optionally only those matching
    * `predicate`. With no `type`, asserts the
    * recipient received nothing at all. Throws when a matching send was recorded.
    *
@@ -190,7 +190,7 @@ export class FakeNotificationSender {
   }
 
   /**
-   * Assert exactly `count` notifications were sent in total, across every recipient and class — the
+   * Assert exactly `count` notifications were sent in total, across every recipient and class - the
    * `Notification::assertCount($count)` equivalent. Throws on any other count.
    *
    * @param count The exact total number of sends expected.
@@ -205,7 +205,7 @@ export class FakeNotificationSender {
   }
 
   /**
-   * Assert at least one notification of `type` was sent on `channel` (optionally to `notifiable`) —
+   * Assert at least one notification of `type` was sent on `channel` (optionally to `notifiable`) -
    * the channel-aware companion to {@link FakeNotificationSender.assertSentTo}, made possible because
    * the fake records the channels each send used. Throws when no matching send carried `channel`.
    *
@@ -259,7 +259,7 @@ export class FakeNotificationSender {
 }
 
 /**
- * Whether two recipients are "the same" for assertion purposes — by reference identity first, then by
+ * Whether two recipients are "the same" for assertion purposes - by reference identity first, then by
  * equal `getKey()` when they are instances of the same class. Mirrors how most frameworks matches the model a
  * notification was sent to.
  */
@@ -268,7 +268,7 @@ function sameRecipient(a: Notifiable, b: Notifiable): boolean {
   return a.constructor === b.constructor && a.getKey() === b.getKey()
 }
 
-/** Create a {@link FakeNotificationSender} — the `Notification::fake()` convenience factory equivalent. */
+/** Create a {@link FakeNotificationSender} - the `Notification::fake()` convenience factory equivalent. */
 export function fake(): FakeNotificationSender {
   return new FakeNotificationSender()
 }

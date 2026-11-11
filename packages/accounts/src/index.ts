@@ -1,9 +1,9 @@
 /**
- * @plinthjs/accounts — headless authentication backend, the Fortify equivalent.
+ * @plinthjs/accounts - headless authentication backend, the Fortify equivalent.
  *
- * A set of framework-agnostic auth *actions* — {@link CreateNewUser}, {@link AttemptToAuthenticate},
+ * A set of framework-agnostic auth *actions* - {@link CreateNewUser}, {@link AttemptToAuthenticate},
  * {@link LogoutUser}, {@link ResetUserPassword}, {@link UpdateUserPassword},
- * {@link UpdateUserProfileInformation}, {@link ConfirmPassword} — built on the `@plinthjs/auth` contracts
+ * {@link UpdateUserProfileInformation}, {@link ConfirmPassword} - built on the `@plinthjs/auth` contracts
  * (guards, the `PasswordBroker`) and a small {@link UserRepository} / {@link Hasher} seam, plus an
  * RFC 6238 {@link TwoFactorAuthenticationProvider} (TOTP) and the {@link TwoFactorManager} enroll /
  * confirm / challenge / disable flow. {@link Fortify} ties them together over one set of injected

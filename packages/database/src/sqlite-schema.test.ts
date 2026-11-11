@@ -1,5 +1,5 @@
 /**
- * `SqliteSchemaGrammar` — the real SQLite DDL compiler, as opposed to the base `SchemaGrammar`
+ * `SqliteSchemaGrammar` - the real SQLite DDL compiler, as opposed to the base `SchemaGrammar`
  * (which throws on anything beyond a plain `ALTER TABLE`). Exact-string assertions throughout:
  * this grammar's whole reason to exist is the exact shape of the SQL it emits, especially the
  * rebuild sequence, where the reference implementation's own comments warn a port is most likely to break.
@@ -12,7 +12,7 @@ import { sqliteConnection } from '.'
 
 import type { Connection } from './connection'
 
-describe('SqliteSchemaGrammar — column types', () => {
+describe('SqliteSchemaGrammar - column types', () => {
   const grammar = new SqliteSchemaGrammar()
 
   it('maps every ColumnType to its concrete SQLite keyword', () => {
@@ -81,7 +81,7 @@ describe('SqliteSchemaGrammar — column types', () => {
     expect(sql).toContain('"ee" TEXT NOT NULL')
   })
 
-  it('a decimal column is NUMERIC affinity, not REAL — SQLite does not silently float it', () => {
+  it('a decimal column is NUMERIC affinity, not REAL - SQLite does not silently float it', () => {
     const b = new Blueprint('t')
     b.decimal('price', 8, 2)
     expect(grammar.compileCreate('t', b)).toBe('CREATE TABLE "t" ("price" NUMERIC NOT NULL)')
@@ -110,7 +110,7 @@ describe('SqliteSchemaGrammar — column types', () => {
   })
 })
 
-describe('SqliteSchemaGrammar — the auto-increment footgun', () => {
+describe('SqliteSchemaGrammar - the auto-increment footgun', () => {
   const grammar = new SqliteSchemaGrammar()
 
   it('id()/increments() declare INTEGER PRIMARY KEY AUTOINCREMENT inline, not as a separate clause', () => {
@@ -165,7 +165,7 @@ describe('SqliteSchemaGrammar — the auto-increment footgun', () => {
   })
 })
 
-describe('SqliteSchemaGrammar — refusing what SQLite cannot ALTER', () => {
+describe('SqliteSchemaGrammar - refusing what SQLite cannot ALTER', () => {
   const grammar = new SqliteSchemaGrammar()
 
   it('compileChange refuses in-place alteration and points at compileRebuild', () => {
@@ -202,7 +202,7 @@ describe('SqliteSchemaGrammar — refusing what SQLite cannot ALTER', () => {
     ).toEqual(['ALTER TABLE "users" RENAME COLUMN "old" TO "new"'])
   })
 
-  it('dropIndex/dropUnique are unaffected — SQLite drops an index natively', () => {
+  it('dropIndex/dropUnique are unaffected - SQLite drops an index natively', () => {
     expect(
       grammar.compileCommand('users', { type: 'dropIndex', name: 'users_email_index' }),
     ).toEqual(['DROP INDEX "users_email_index"'])
@@ -233,7 +233,7 @@ describe('SqliteSchemaGrammar — refusing what SQLite cannot ALTER', () => {
   })
 })
 
-describe('SqliteSchemaGrammar — partial indexes', () => {
+describe('SqliteSchemaGrammar - partial indexes', () => {
   const grammar = new SqliteSchemaGrammar()
 
   it('compiles a WHERE predicate onto a plain index', () => {
@@ -255,7 +255,7 @@ describe('SqliteSchemaGrammar — partial indexes', () => {
   })
 })
 
-describe('SqliteSchemaGrammar — compileRebuild, statement by statement', () => {
+describe('SqliteSchemaGrammar - compileRebuild, statement by statement', () => {
   const grammar = new SqliteSchemaGrammar()
 
   it('changing a column: exact sequence, in order, including the recreated index', () => {
@@ -278,7 +278,7 @@ describe('SqliteSchemaGrammar — compileRebuild, statement by statement', () =>
     ])
   })
 
-  it('dropping a foreign key: the target simply omits it — exact sequence, no leftover FK', () => {
+  it('dropping a foreign key: the target simply omits it - exact sequence, no leftover FK', () => {
     const target = new Blueprint('posts')
     target.id()
     target.unsignedBigInteger('user_id')
@@ -295,7 +295,7 @@ describe('SqliteSchemaGrammar — compileRebuild, statement by statement', () =>
     ])
   })
 
-  it('dropping a primary key: the target simply omits `.primary()` — exact sequence, no PRIMARY KEY clause', () => {
+  it('dropping a primary key: the target simply omits `.primary()` - exact sequence, no PRIMARY KEY clause', () => {
     const target = new Blueprint('t')
     target.string('code')
     target.string('label')
@@ -345,7 +345,7 @@ describe('SqliteSchemaGrammar — compileRebuild, statement by statement', () =>
   })
 })
 
-describe('SqliteSchemaGrammar — rebuild executed end-to-end against node:sqlite', () => {
+describe('SqliteSchemaGrammar - rebuild executed end-to-end against node:sqlite', () => {
   let db: Connection
   const grammar = new SqliteSchemaGrammar()
 
@@ -387,7 +387,7 @@ describe('SqliteSchemaGrammar — rebuild executed end-to-end against node:sqlit
     expect(alan['nickname']).toBe('anon')
   })
 
-  it('a dropped foreign key is really gone afterward — the constraint stops firing', async () => {
+  it('a dropped foreign key is really gone afterward - the constraint stops firing', async () => {
     await db.statement('PRAGMA foreign_keys = ON')
     const schema = new Schema(db)
     await schema.create('users', (t) => t.id())
@@ -400,7 +400,7 @@ describe('SqliteSchemaGrammar — rebuild executed end-to-end against node:sqlit
 
     const target = new Blueprint('posts')
     target.id()
-    target.unsignedBigInteger('user_id') // the foreign key is omitted — the post-drop shape
+    target.unsignedBigInteger('user_id') // the foreign key is omitted - the post-drop shape
     for (const sql of grammar.compileRebuild('posts', target)) {
       await db.statement(sql)
     }
@@ -419,7 +419,7 @@ describe('SqliteSchemaGrammar — rebuild executed end-to-end against node:sqlit
     await expect(db.table('t').insert({ code: 'a', label: 'two' })).rejects.toThrow()
 
     const target = new Blueprint('t')
-    target.string('code') // no longer primary — the post-drop shape
+    target.string('code') // no longer primary - the post-drop shape
     target.string('label')
     for (const sql of grammar.compileRebuild('t', target)) {
       await db.statement(sql)
@@ -462,7 +462,7 @@ describe('Schema resolves the sqlite dialect to SqliteSchemaGrammar', () => {
   })
 })
 
-describe('SqliteSchemaGrammar — defects the verifier caught', () => {
+describe('SqliteSchemaGrammar - defects the verifier caught', () => {
   it('defers foreign keys rather than disabling them, because the rebuild runs in a transaction', () => {
     const target = new Blueprint('users')
     target.id()
@@ -472,7 +472,7 @@ describe('SqliteSchemaGrammar — defects the verifier caught', () => {
 
     // `PRAGMA foreign_keys` is a documented no-op while a transaction is open, and the migrator
     // runs every migration inside one. Emitting it meant foreign keys stayed enforced through the
-    // DROP and RENAME — a cascade could delete child rows, or the drop could simply fail.
+    // DROP and RENAME - a cascade could delete child rows, or the drop could simply fail.
     expect(sql[0]).toBe('PRAGMA defer_foreign_keys = ON')
     expect(sql.some((s) => s.includes('PRAGMA foreign_keys'))).toBe(false)
     // Nothing to re-enable: SQLite clears the deferral at COMMIT by itself.

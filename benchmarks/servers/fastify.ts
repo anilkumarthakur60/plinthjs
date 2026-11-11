@@ -1,4 +1,4 @@
-/** The Fastify contender — same scenarios as plinth.ts. */
+/** The Fastify contender - same scenarios as plinth.ts. */
 import Fastify from 'fastify'
 
 import { PORTS, ROUTE_COUNT } from './shared.js'

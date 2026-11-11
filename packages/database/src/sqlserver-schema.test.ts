@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { Blueprint, Schema, SqlServerSchemaGrammar } from './schema'
 
-describe('SqlServerSchemaGrammar — identifiers, types, and CREATE TABLE', () => {
+describe('SqlServerSchemaGrammar - identifiers, types, and CREATE TABLE', () => {
   const grammar = new SqlServerSchemaGrammar()
 
   it('wraps identifiers in [brackets], escaping an embedded ]', () => {
@@ -176,7 +176,7 @@ describe('SqlServerSchemaGrammar — identifiers, types, and CREATE TABLE', () =
   })
 })
 
-describe('SqlServerSchemaGrammar — guarded create/drop (no IF NOT EXISTS on this dialect)', () => {
+describe('SqlServerSchemaGrammar - guarded create/drop (no IF NOT EXISTS on this dialect)', () => {
   const grammar = new SqlServerSchemaGrammar()
 
   it('compileCreateIfNotExists guards with OBJECT_ID, since SQL Server has no CREATE TABLE IF NOT EXISTS', () => {
@@ -198,7 +198,7 @@ describe('SqlServerSchemaGrammar — guarded create/drop (no IF NOT EXISTS on th
   })
 })
 
-describe('SqlServerSchemaGrammar — ALTER TABLE ADD/ALTER COLUMN', () => {
+describe('SqlServerSchemaGrammar - ALTER TABLE ADD/ALTER COLUMN', () => {
   const grammar = new SqlServerSchemaGrammar()
 
   it('compileAdd uses singular ADD, not ADD COLUMN', () => {
@@ -219,7 +219,7 @@ describe('SqlServerSchemaGrammar — ALTER TABLE ADD/ALTER COLUMN', () => {
     expect(statements[0]).toContain("[name] in ('name')")
     expect(statements[0]).toContain('[default_object_id] <> 0')
     expect(statements[1]).toBe('ALTER TABLE [users] ALTER COLUMN [name] NVARCHAR(100) NOT NULL')
-    // change() never inlines a DEFAULT — SQL Server can't attach one to ALTER COLUMN directly.
+    // change() never inlines a DEFAULT - SQL Server can't attach one to ALTER COLUMN directly.
     expect(statements[1]).not.toContain('DEFAULT')
   })
 
@@ -245,7 +245,7 @@ describe('SqlServerSchemaGrammar — ALTER TABLE ADD/ALTER COLUMN', () => {
   })
 })
 
-describe('SqlServerSchemaGrammar — indexes', () => {
+describe('SqlServerSchemaGrammar - indexes', () => {
   const grammar = new SqlServerSchemaGrammar()
 
   it('compiles plain, unique, and spatial indexes', () => {
@@ -268,7 +268,7 @@ describe('SqlServerSchemaGrammar — indexes', () => {
   })
 })
 
-describe('SqlServerSchemaGrammar — structural commands', () => {
+describe('SqlServerSchemaGrammar - structural commands', () => {
   const grammar = new SqlServerSchemaGrammar()
 
   it('dropIndex/dropUnique compile as DROP INDEX ... ON [table]', () => {
@@ -297,7 +297,7 @@ describe('SqlServerSchemaGrammar — structural commands', () => {
     ])
   })
 
-  it('dropPrimary without an explicit name throws — SQL Server auto-names the constraint', () => {
+  it('dropPrimary without an explicit name throws - SQL Server auto-names the constraint', () => {
     const blueprint = new Blueprint('users')
     blueprint.dropPrimary()
     expect(() => grammar.compileCommands('users', blueprint)).toThrow(/auto-names/)
@@ -329,7 +329,7 @@ describe('SqlServerSchemaGrammar — structural commands', () => {
   })
 })
 
-describe('SqlServerSchemaGrammar — defects the verifier caught', () => {
+describe('SqlServerSchemaGrammar - defects the verifier caught', () => {
   it('is reachable through the Schema facade for both driver spellings', async () => {
     // It was written, exported and tested, and reachable from nothing: the grammar registry had
     // no key for it, so every SQL Server connection fell through to the base grammar and emitted

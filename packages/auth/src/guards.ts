@@ -1,5 +1,5 @@
 /**
- * Authentication guards — the `SessionGuard` (stateful, web), `TokenGuard` (stateless,
+ * Authentication guards - the `SessionGuard` (stateful, web), `TokenGuard` (stateless,
  * API), and `RequestGuard` (closure-driven). A {@link SessionGuard} persists the authenticated
  * user's id in the session and lazily resolves the user through a {@link UserProvider}; a
  * {@link TokenGuard} authenticates each request from a bearer/query/input token with no server-side
@@ -41,17 +41,17 @@ const SESSION_KEY = 'auth.id'
 const TOKEN_KEY = 'api_token'
 
 /**
- * Session key holding the hash of the authenticated user's password — the conventional
+ * Session key holding the hash of the authenticated user's password - the conventional
  * `AuthenticateSession` mechanism. The session middleware compares it against the user's current
  * hash each request, so {@link SessionGuard.logoutOtherDevices} (which re-hashes the password)
  * invalidates every other session while this one is kept in step.
  */
 export const PASSWORD_HASH_SESSION_KEY = 'auth.password_hash'
 
-/** Default "remember me" cookie lifetime in minutes (400 days) — the conventional `$rememberDuration`. */
+/** Default "remember me" cookie lifetime in minutes (400 days) - the conventional `$rememberDuration`. */
 const DEFAULT_REMEMBER_DURATION = 576_000
 
-/** An `attemptWhen` callback — runs after credential validation; all must return `true` to log in. */
+/** An `attemptWhen` callback - runs after credential validation; all must return `true` to log in. */
 export type AttemptCallback = (
   user: Authenticatable,
   guard: SessionGuard,
@@ -61,7 +61,7 @@ export type AttemptCallback = (
 export interface SessionGuardOptions {
   /** Guard name carried on dispatched events. Default `'web'`. */
   name?: string
-  /** The current request — required only for the HTTP Basic helpers. */
+  /** The current request - required only for the HTTP Basic helpers. */
   request?: Request
   /** Optional event dispatcher; when unset no events are dispatched. */
   events?: AuthEvents
@@ -122,7 +122,7 @@ export class SessionGuard implements StatefulGuard {
   }
 
   /**
-   * Attempt to authenticate with additional callbacks — the `attemptWhen`. The callbacks
+   * Attempt to authenticate with additional callbacks - the `attemptWhen`. The callbacks
    * run after the credentials validate, receiving the user and this guard; every one must return
    * `true` (a falsy result fails the attempt without logging the user in).
    */
@@ -170,7 +170,7 @@ export class SessionGuard implements StatefulGuard {
   }
 
   /**
-   * Log the current user out, cycling the remember token so every recaller dies — the conventional
+   * Log the current user out, cycling the remember token so every recaller dies - the conventional
    * `logout`. The session keys are cleared synchronously; the returned promise resolves once the
    * token has been cycled through the provider and the `Logout` event dispatched.
    */
@@ -179,7 +179,7 @@ export class SessionGuard implements StatefulGuard {
   }
 
   /**
-   * Log the current user out on this device only — the `logoutCurrentDevice`. Unlike
+   * Log the current user out on this device only - the `logoutCurrentDevice`. Unlike
    * {@link SessionGuard.logout} the remember token is *not* cycled, so other remembered devices
    * stay logged in. Dispatches `CurrentDeviceLogout`.
    */
@@ -188,12 +188,12 @@ export class SessionGuard implements StatefulGuard {
   }
 
   /**
-   * Invalidate the user's sessions on every other device — the `logoutOtherDevices`.
+   * Invalidate the user's sessions on every other device - the `logoutOtherDevices`.
    * Validates `password` against the current user (throwing when it does not match), then:
    *
    * - force re-hashes the password through {@link UserProvider.rehashPasswordIfRequired} (when the
    *   provider supports it) and refreshes this session's stored password hash, so any session
-   *   checked by `authenticateSession` whose stored hash is now stale is logged out — the same
+   *   checked by `authenticateSession` whose stored hash is now stale is logged out - the same
    *   session-password-hash mechanism the conventional `AuthenticateSession` middleware uses; and
    * - cycles the remember token, killing every previously issued recaller cookie.
    *
@@ -235,7 +235,7 @@ export class SessionGuard implements StatefulGuard {
   }
 
   /**
-   * Set how long (in minutes) issued recaller cookies should live — the `setRememberDuration`
+   * Set how long (in minutes) issued recaller cookies should live - the `setRememberDuration`
    * equivalent. The guard does not write cookies itself; read it back via
    * {@link SessionGuard.getRememberDuration} when turning a recaller value into a cookie.
    */
@@ -250,7 +250,7 @@ export class SessionGuard implements StatefulGuard {
   }
 
   /**
-   * Attempt HTTP Basic authentication, logging the user in for the session — the `basic`.
+   * Attempt HTTP Basic authentication, logging the user in for the session - the `basic`.
    * Resolves to `undefined` when already authenticated or when the `Authorization: Basic` header
    * validates; otherwise resolves to a `401` challenge response (`WWW-Authenticate: Basic`).
    * Requires the request (constructor option or {@link SessionGuard.setRequest}).
@@ -263,7 +263,7 @@ export class SessionGuard implements StatefulGuard {
   }
 
   /**
-   * Perform a stateless HTTP Basic attempt (no session persistence) — the `onceBasic`.
+   * Perform a stateless HTTP Basic attempt (no session persistence) - the `onceBasic`.
    * Resolves to `undefined` on success, or the `401` challenge response on failure.
    */
   async onceBasic(field = 'email'): Promise<HttpResponse | undefined> {
@@ -471,7 +471,7 @@ export class TokenGuard implements Guard {
 }
 
 /**
- * The user-resolver callback behind a {@link RequestGuard} — the closure passed to
+ * The user-resolver callback behind a {@link RequestGuard} - the closure passed to
  * `Auth::viaRequest`. Receives the request (and the provider, when one was registered) and returns
  * the authenticated user, or `null`/`undefined` for a guest.
  */
@@ -481,7 +481,7 @@ export type RequestUserResolver = (
 ) => Authenticatable | null | undefined | Promise<Authenticatable | null | undefined>
 
 /**
- * Closure-driven guard over the current request — the `RequestGuard` (the engine behind
+ * Closure-driven guard over the current request - the `RequestGuard` (the engine behind
  * `Auth::viaRequest`). Resolves the user once per instance through the callback.
  */
 export class RequestGuard implements Guard {
@@ -521,7 +521,7 @@ export class RequestGuard implements Guard {
   }
 
   /**
-   * Whether the callback resolves a user for `credentials['request']` — the conventional
+   * Whether the callback resolves a user for `credentials['request']` - the conventional
    * `RequestGuard::validate`, which runs the resolver against the given request.
    */
   async validate(credentials: Credentials): Promise<boolean> {

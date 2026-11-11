@@ -66,7 +66,7 @@ class InteractiveCommand extends Command {
   }
 }
 
-describe('Kernel — registration', () => {
+describe('Kernel - registration', () => {
   it('registers a command and reports it as known', () => {
     const kernel = new Kernel()
     kernel.register(MailSendCommand)
@@ -90,7 +90,7 @@ describe('Kernel — registration', () => {
   })
 })
 
-describe('Kernel — call()', () => {
+describe('Kernel - call()', () => {
   it('parses argv, runs the command, and captures its output', async () => {
     const kernel = createKernel([MailSendCommand])
     const out = new BufferedOutput()
@@ -162,7 +162,7 @@ describe('Kernel — call()', () => {
   })
 })
 
-describe('Kernel — run()', () => {
+describe('Kernel - run()', () => {
   it('uses the first token as the command name and the rest as argv', async () => {
     const kernel = createKernel([MailSendCommand])
     const out = new BufferedOutput()
@@ -187,7 +187,7 @@ describe('Kernel — run()', () => {
   })
 })
 
-describe('Kernel — interactive input', () => {
+describe('Kernel - interactive input', () => {
   it('threads an injected input through call() to the command prompts', async () => {
     const kernel = createKernel([InteractiveCommand])
     const out = new BufferedOutput()
@@ -211,7 +211,7 @@ describe('Kernel — interactive input', () => {
   })
 })
 
-describe('Kernel — list command', () => {
+describe('Kernel - list command', () => {
   it('lists every registered command with its description', async () => {
     const kernel = createKernel([MailSendCommand, FailCommand])
     const out = new BufferedOutput()

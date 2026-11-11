@@ -19,7 +19,7 @@ describe('escapeHtml', () => {
   })
 })
 
-describe('compiler — interpolation', () => {
+describe('compiler - interpolation', () => {
   it('escapes {{ }} output', () => {
     expect(render('<p>{{ name }}</p>', { name: '<b>Ann</b>' })).toBe(
       '<p>&lt;b&gt;Ann&lt;/b&gt;</p>',
@@ -43,7 +43,7 @@ describe('compiler — interpolation', () => {
   })
 })
 
-describe('compiler — control flow', () => {
+describe('compiler - control flow', () => {
   it('@if / @elseif / @else', () => {
     const template = '@if (n > 0)pos@elseif (n < 0)neg@else zero@endif'
     expect(render(template, { n: 1 })).toBe('pos')
@@ -92,7 +92,7 @@ describe('compiler — control flow', () => {
   })
 })
 
-describe('compiler — @-literal passthrough and escaping', () => {
+describe('compiler - @-literal passthrough and escaping', () => {
   it('leaves a literal email address untouched (regression)', () => {
     expect(render('Contact test@example.com today')).toBe('Contact test@example.com today')
   })

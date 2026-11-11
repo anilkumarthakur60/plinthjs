@@ -1,10 +1,10 @@
 /**
  * The channel-authorization registry, the driver-resolving manager, and the `broadcast()`
- * orchestration — plus its channel routes.
+ * orchestration - plus its channel routes.
  *
  * {@link ChannelRegistry} holds the `Broadcast::channel($pattern, $callback)` routes: a pattern with
  * `{param}` placeholders and an authorization callback. {@link ChannelRegistry.authorize} matches a
- * concrete channel name against those patterns, extracts the params, and runs the callback — a truthy
+ * concrete channel name against those patterns, extracts the params, and runs the callback - a truthy
  * result authorizes (an object becomes presence-member data). {@link BroadcastManager} resolves named
  * broadcaster drivers (`log` / `null` / `array`, plus {@link BroadcastManager.extend}) with a
  * default, and {@link broadcast} drives an event end to end: resolve channels, name, payload, publish.
@@ -21,14 +21,14 @@ import {
 
 import type { Broadcaster, BroadcastSink, ShouldBroadcast } from './broadcaster'
 
-/** The user a channel-authorization callback authorizes — opaque to the registry, supplied by callers. */
+/** The user a channel-authorization callback authorizes - opaque to the registry, supplied by callers. */
 export type Authenticatable = unknown
 
 /** The params extracted from a channel pattern's `{placeholder}` segments, keyed by placeholder name. */
 export type ChannelParameters = Record<string, string>
 
 /**
- * A channel-authorization callback — the closure passed to `Broadcast::channel`. Receives the `user`
+ * A channel-authorization callback - the closure passed to `Broadcast::channel`. Receives the `user`
  * and the params extracted from the matched pattern. Return a falsy value (`false`/`null`/`undefined`)
  * to deny, a truthy non-object (`true`) to authorize a private channel, or an object to authorize a
  * presence channel and use that object as the member's presence data.
@@ -41,7 +41,7 @@ export type ChannelAuthCallback = (
 /** The result of {@link ChannelRegistry.authorize}: presence data, `true`, or `null` when denied. */
 export type AuthorizationResult = boolean | Record<string, unknown> | null
 
-/** A compiled channel route — the pattern, its placeholder names, a matcher, and the callback. */
+/** A compiled channel route - the pattern, its placeholder names, a matcher, and the callback. */
 interface ChannelRoute {
   readonly pattern: string
   readonly parameterNames: string[]
@@ -56,7 +56,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 /**
  * Compile a channel pattern with `{param}` placeholders into a matcher plus the ordered placeholder
- * names — e.g. `orders.{orderId}` matches `orders.42`, capturing `{ orderId: '42' }`. Each `{param}`
+ * names - e.g. `orders.{orderId}` matches `orders.42`, capturing `{ orderId: '42' }`. Each `{param}`
  * captures one segment (no dots); other characters match literally. Mirrors the usual channel-route
  * placeholder matching.
  */
@@ -79,7 +79,7 @@ function stripPrefix(channelName: string): string {
 }
 
 /**
- * `ChannelRegistry` — the channel-authorization routing table, the `Broadcast::channel` routes
+ * `ChannelRegistry` - the channel-authorization routing table, the `Broadcast::channel` routes
  * equivalent. Register a pattern + callback with {@link ChannelRegistry.channel}, then resolve a
  * subscription request with {@link ChannelRegistry.authorize}.
  */
@@ -87,7 +87,7 @@ export class ChannelRegistry {
   private readonly routes: ChannelRoute[] = []
 
   /**
-   * Register an authorization `callback` for the channel `pattern` — the `Broadcast::channel`
+   * Register an authorization `callback` for the channel `pattern` - the `Broadcast::channel`
    * equivalent. `{param}` placeholders in the pattern are captured and passed to the callback.
    * Patterns match against the visibility-prefix-free channel name. Returns `this` for chaining.
    */
@@ -98,7 +98,7 @@ export class ChannelRegistry {
   }
 
   /**
-   * Authorize `user` for the channel named `channelName` — the `Broadcast::auth` resolution
+   * Authorize `user` for the channel named `channelName` - the `Broadcast::auth` resolution
    * equivalent. Finds the first registered pattern that matches (ignoring the `private-`/`presence-`
    * prefix), extracts its params, and runs the callback: returns the callback's object as presence
    * data, `true` for a plain authorization, or `null` when no pattern matched or the callback denied.
@@ -127,7 +127,7 @@ export class ChannelRegistry {
   }
 }
 
-/** Builds a {@link Broadcaster} for a named driver on demand — the `config/broadcasting.php` closure. */
+/** Builds a {@link Broadcaster} for a named driver on demand - the `config/broadcasting.php` closure. */
 export type BroadcasterFactory = () => Broadcaster
 
 /**
@@ -144,7 +144,7 @@ export interface BroadcastManagerOptions {
 }
 
 /**
- * `BroadcastManager` — resolves and caches named broadcaster drivers.
+ * `BroadcastManager` - resolves and caches named broadcaster drivers.
  * Application code asks for `driver(name)`;
  * the manager builds the {@link Broadcaster} from the registered factory once and reuses it. The
  * built-in `null` and `array` drivers are registered up front; `log` is available when a `logSink`
@@ -175,7 +175,7 @@ export class BroadcastManager {
   }
 
   /**
-   * Register (or replace) a driver factory under `name` — the `Broadcast::extend` equivalent. Drops
+   * Register (or replace) a driver factory under `name` - the `Broadcast::extend` equivalent. Drops
    * any previously resolved broadcaster for that name so the next resolution rebuilds it. Returns
    * `this`.
    */
@@ -187,7 +187,7 @@ export class BroadcastManager {
 
   /**
    * Resolve the driver `name` (or the default driver) to a {@link Broadcaster}, building it from its
-   * registered factory on first use and caching it — the `Broadcast::driver` / `connection`
+   * registered factory on first use and caching it - the `Broadcast::driver` / `connection`
    * equivalent. Throws when no factory is registered for the name.
    */
   driver(name?: string): Broadcaster {
@@ -204,7 +204,7 @@ export class BroadcastManager {
     return broadcaster
   }
 
-  /** Alias of {@link BroadcastManager.driver} — the `Broadcast::connection` equivalent. */
+  /** Alias of {@link BroadcastManager.driver} - the `Broadcast::connection` equivalent. */
   connection(name?: string): Broadcaster {
     return this.driver(name)
   }
@@ -219,7 +219,7 @@ function logSink(options: BroadcastManagerOptions): BroadcastSink {
 }
 
 /**
- * Broadcast `event` through `broadcaster` — the orchestration mirroring how the usual `BroadcastEvent`
+ * Broadcast `event` through `broadcaster` - the orchestration mirroring how the usual `BroadcastEvent`
  * job publishes a `ShouldBroadcast`. Resolves the event's channels ({@link ShouldBroadcast.broadcastOn}),
  * wire name ({@link eventName}), and payload ({@link eventPayload}), then hands them to the
  * broadcaster's `broadcast`. Resolves once the broadcaster has published (awaiting an async driver).

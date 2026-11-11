@@ -1,8 +1,8 @@
 /**
- * `AuthManager` — resolves named authentication guards, the conventional API /
+ * `AuthManager` - resolves named authentication guards, the conventional API /
  * `Auth` facade equivalent. Guards are registered as factories (so request-scoped guards are built
  * fresh each time) and resolved by name, falling back to the configured default. Factories may
- * accept the current request, which {@link AuthManager.guard} forwards — the seam
+ * accept the current request, which {@link AuthManager.guard} forwards - the seam
  * {@link AuthManager.viaRequest} uses to register closure-driven {@link RequestGuard} drivers.
  */
 import { RequestGuard } from './guards'
@@ -30,7 +30,7 @@ export class AuthManager {
   }
 
   /**
-   * Register a closure-driven guard under `name` — the `Auth::viaRequest()` equivalent. The
+   * Register a closure-driven guard under `name` - the `Auth::viaRequest()` equivalent. The
    * callback receives the request (and `provider`, when given) and returns the authenticated user
    * or `null`; the manager builds a {@link RequestGuard} around it on every resolve.
    */

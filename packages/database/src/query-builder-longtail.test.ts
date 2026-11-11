@@ -12,7 +12,7 @@ import type { Row } from './driver'
 const db = sqliteConnection()
 const table = () => db.table('users')
 
-describe('QueryBuilder — conditionals', () => {
+describe('QueryBuilder - conditionals', () => {
   it('when applies the callback only for truthy values', () => {
     expect(
       table()
@@ -61,7 +61,7 @@ describe('QueryBuilder — conditionals', () => {
   })
 })
 
-describe('QueryBuilder — date-based wheres (SQLite strftime)', () => {
+describe('QueryBuilder - date-based wheres (SQLite strftime)', () => {
   it('whereDate / whereDay / whereMonth / whereYear / whereTime', () => {
     expect(table().whereDate('created_at', '2026-06-11').toSql()).toEqual({
       sql: `select * from "users" where strftime('%Y-%m-%d', "created_at") = cast(? as text)`,
@@ -94,7 +94,7 @@ describe('QueryBuilder — date-based wheres (SQLite strftime)', () => {
   })
 })
 
-describe('QueryBuilder — subqueries', () => {
+describe('QueryBuilder - subqueries', () => {
   it('whereExists / whereNotExists / orWhereExists with a callback sub-builder', () => {
     const { sql, bindings } = table()
       .whereExists((q) => q.from('posts').whereColumn('posts.user_id', '=', 'users.id'))
@@ -162,7 +162,7 @@ describe('QueryBuilder — subqueries', () => {
   })
 })
 
-describe('QueryBuilder — JSON wheres (SQLite)', () => {
+describe('QueryBuilder - JSON wheres (SQLite)', () => {
   it('whereJsonContains / whereJsonDoesntContain compile json_each existence checks', () => {
     expect(table().whereJsonContains('tags', 'php').toSql()).toEqual({
       sql: 'select * from "users" where exists (select 1 from json_each("tags") where "json_each"."value" is ?)',
@@ -197,7 +197,7 @@ describe('QueryBuilder — JSON wheres (SQLite)', () => {
   })
 })
 
-describe('QueryBuilder — additional wheres', () => {
+describe('QueryBuilder - additional wheres', () => {
   it('whereLike defaults to case-insensitive like; caseSensitive compiles glob on SQLite', () => {
     expect(table().whereLike('name', 'Ada%').toSql()).toEqual({
       sql: 'select * from "users" where "name" like ?',
@@ -253,7 +253,7 @@ describe('QueryBuilder — additional wheres', () => {
   })
 })
 
-describe('QueryBuilder — toRawSql', () => {
+describe('QueryBuilder - toRawSql', () => {
   it('interpolates bindings as quoted literals', () => {
     const raw = table()
       .where('name', "O'Brien")
@@ -270,7 +270,7 @@ describe('QueryBuilder — toRawSql', () => {
   })
 })
 
-describe('QueryBuilder — behaviour on node:sqlite', () => {
+describe('QueryBuilder - behaviour on node:sqlite', () => {
   let db2: Connection
   let schema: Schema
 

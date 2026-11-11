@@ -3,10 +3,10 @@
  *
  * A driver runs a batch of work concurrently (`run`) or schedules it to run after the current
  * response (`defer`). The two built-in drivers are the {@link AsyncDriver} (cooperative, on the event
- * loop — the default) and the worker-thread driver (true parallelism for CPU-bound work).
+ * loop - the default) and the worker-thread driver (true parallelism for CPU-bound work).
  *
  * The shape contract: a batch is either a positional array or a string-keyed record,
- * and `run` resolves to results in the *same shape* — an array maps to an array (same order), a
+ * and `run` resolves to results in the *same shape* - an array maps to an array (same order), a
  * record maps to a record (same keys). If any unit throws, `run` rejects with that error.
  *
  * The contract is generic over the *batch element*: the {@link AsyncDriver} takes {@link Task} thunks,
@@ -20,7 +20,7 @@ export type Task<T> = () => T | Promise<T>
 
 /**
  * A batch of work elements: either a positional array (results come back as an array, same order) or
- * a string-keyed record (results come back as a record, same keys). `E` is the element type — a
+ * a string-keyed record (results come back as a record, same keys). `E` is the element type - a
  * {@link Task} for the async driver, a worker job for the worker driver. The `Concurrency::run`
  * argument equivalent.
  */
@@ -59,7 +59,7 @@ export type BatchResult<B> = B extends (infer E)[]
 export interface DeferHandle {
   /**
    * Force the deferred work to run immediately (if it has not already started) and resolve once it
-   * settles. Never rejects — errors thrown by deferred work are swallowed. Idempotent: repeated calls
+   * settles. Never rejects - errors thrown by deferred work are swallowed. Idempotent: repeated calls
    * return the same in-flight/settled promise.
    */
   invoke(): Promise<void>
@@ -75,7 +75,7 @@ export interface ConcurrencyDriver {
   run<B extends Batch<unknown>>(tasks: B): Promise<BatchResult<B>>
 
   /**
-   * Schedule `tasks` to run after the current tick, fire-and-forget — the `Concurrency::defer`
+   * Schedule `tasks` to run after the current tick, fire-and-forget - the `Concurrency::defer`
    * equivalent. Returns a {@link DeferHandle} so callers/tests can force completion. Errors in
    * deferred work are swallowed and never surface.
    */

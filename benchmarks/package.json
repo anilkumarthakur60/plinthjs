@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "HTTP throughput benchmarks: Plinth vs Fastify vs Express. Dev tooling only — never shipped.",
+  "description": "HTTP throughput benchmarks: Plinth vs Fastify vs Express. Dev tooling only - never shipped.",
   "scripts": {
     "bench": "tsx run.ts"
   },

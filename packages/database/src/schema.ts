@@ -1,5 +1,5 @@
 /**
- * `Schema` / `Blueprint` / `SchemaGrammar` — for the
+ * `Schema` / `Blueprint` / `SchemaGrammar` - for the
  * SQLite dialect. A `Blueprint` collects the columns, indexes, and foreign keys for a table; the
  * `SchemaGrammar` compiles a blueprint into CREATE/ALTER/DROP DDL; the `Schema` facade runs that
  * DDL through a {@link Connection}.
@@ -54,21 +54,21 @@ export type ColumnType =
   | 'enum'
   | 'set'
   // The increments family (Blueprint.php 764-819): `increments()`/`integerIncrements()` share the
-  // existing `increments` type; these four cover the sizes `increments` alone couldn't express — `tinyIncrements` for
+  // existing `increments` type; these four cover the sizes `increments` alone couldn't express - `tinyIncrements` for
   // TINYINT, up through `bigIncrements` for the 8-byte key `id()` now delegates to.
   | 'tinyIncrements'
   | 'smallIncrements'
   | 'mediumIncrements'
   | 'bigIncrements'
   // Timezone-aware twins of dateTime/timestamp/time. Distinct types (not aliases) so a grammar can
-  // tell them apart — see dateTimeTz()/timestampTz()/timeTz() below for why that distinction is
+  // tell them apart - see dateTimeTz()/timestampTz()/timeTz() below for why that distinction is
   // the whole point.
   | 'dateTimeTz'
   | 'timestampTz'
   | 'timeTz'
   // Spatial/vector types (Blueprint.php 1477-1527). `geometry`/`geography` need PostGIS on
   // Postgres and MySQL's/MariaDB's native spatial extensions elsewhere; `vector` needs pgvector
-  // on Postgres — see each grammar's `columnType()` class docs for what this port does, and does
+  // on Postgres - see each grammar's `columnType()` class docs for what this port does, and does
   // not do, about the extension itself (an `ensureExtensionExists`-style helper vs. documenting
   // that installing it is the operator's job).
   | 'geometry'
@@ -99,7 +99,7 @@ export interface ColumnParameters {
 }
 
 /**
- * `ColumnDefinition` — the fluent, chainable column (the conventional
+ * `ColumnDefinition` - the fluent, chainable column (the conventional
  * equivalent). Each modifier mutates the definition and returns `this` so calls chain.
  */
 export class ColumnDefinition {
@@ -138,7 +138,7 @@ export class ColumnDefinition {
   /** A requested single-column index: `true` for a default name, a string for an explicit one. */
   indexRequested: string | boolean = false
   /**
-   * An explicitly *named* UNIQUE request (the `->unique(name)` form) — compiled as its own named
+   * An explicitly *named* UNIQUE request (the `->unique(name)` form) - compiled as its own named
    * table-level unique index (see `Blueprint.collectIndexes`), not the inline, unnamed `UNIQUE`
    * constraint `isUnique` above still drives. `undefined` means bare `->unique()` was used (or
    * unique() was never called), which stays the existing inline behaviour untouched.
@@ -149,12 +149,12 @@ export class ColumnDefinition {
   /** A requested column-level SPATIAL index: `true` for a default name, a string for an explicit one. */
   spatialIndexRequested: string | boolean = false
   /**
-   * A verbatim SQL type/definition for the column (`->rawColumn()`) — bypasses the grammar's type
+   * A verbatim SQL type/definition for the column (`->rawColumn()`) - bypasses the grammar's type
    * map entirely; the safety valve for a vendor-specific column type the fluent API doesn't model.
    */
   rawDefinition: string | undefined
   /**
-   * A generated column with no declared base type (`->computed()`) — SQL Server's `AS (expr)`
+   * A generated column with no declared base type (`->computed()`) - SQL Server's `AS (expr)`
    * form. Every other dialect requires a real column type for a generated column instead (see
    * `storedAs()`/`virtualAs()`), where only `SqlServerGrammar::typeComputed()`
    * is implemented and every other grammar's throws.
@@ -162,7 +162,7 @@ export class ColumnDefinition {
   computedExpression: string | undefined
   /** Whether the column is hidden from `SELECT *` (MySQL only; the `->invisible()` equivalent). */
   isInvisible = false
-  /** The DDL lock mode for this column operation (`'none'|'shared'|'default'|'exclusive'`; MySQL only — the `->lock()` equivalent). */
+  /** The DDL lock mode for this column operation (`'none'|'shared'|'default'|'exclusive'`; MySQL only - the `->lock()` equivalent). */
   lockMode: string | undefined
   /** Use MySQL's instant-DDL algorithm for this column operation (the `->instant()` equivalent). */
   isInstant = false
@@ -200,12 +200,12 @@ export class ColumnDefinition {
 
   /**
    * Add a UNIQUE constraint (the `->unique()` equivalent). Bare, this stays the existing inline,
-   * unnamed `UNIQUE` column constraint — every dialect's `compileColumn` still special-cases
+   * unnamed `UNIQUE` column constraint - every dialect's `compileColumn` still special-cases
    * `isUnique` exactly as before, so nothing already relying on that inline SQL changes. Given a
    * name, it instead becomes a genuinely named table-level unique index (see
    * `Blueprint.collectIndexes`): the gap this closes is that `t.string('email').unique()` used to
    * create an inline constraint under a dialect-assigned name, while `dropUnique('email')` compiled
-   * a `DROP INDEX` for the conventional generated `{table}_{column}_unique` name — which never existed, so
+   * a `DROP INDEX` for the conventional generated `{table}_{column}_unique` name - which never existed, so
    * the drop failed. Naming it here makes the create and the drop agree.
    */
   unique(name?: string): this {
@@ -231,7 +231,7 @@ export class ColumnDefinition {
 
   /**
    * Request a FULLTEXT index on this column (the column-level `->fulltext()` equivalent); compiled
-   * with the blueprint like {@link index}. MySQL/Postgres only — other grammars throw at compile
+   * with the blueprint like {@link index}. MySQL/Postgres only - other grammars throw at compile
    * time, same as the table-level {@link Blueprint.fullText}.
    */
   fullText(name?: string): this {
@@ -248,7 +248,7 @@ export class ColumnDefinition {
     return this
   }
 
-  /** Mark the column UNSIGNED — a no-op on SQLite/Postgres (the `->unsigned()` equivalent). */
+  /** Mark the column UNSIGNED - a no-op on SQLite/Postgres (the `->unsigned()` equivalent). */
   unsigned(): this {
     this.isUnsigned = true
     return this
@@ -267,7 +267,7 @@ export class ColumnDefinition {
   }
 
   /**
-   * Refresh the column to `CURRENT_TIMESTAMP` on row update — MySQL's
+   * Refresh the column to `CURRENT_TIMESTAMP` on row update - MySQL's
    * `ON UPDATE CURRENT_TIMESTAMP`; a documented no-op on SQLite/Postgres.
    */
   useCurrentOnUpdate(): this {
@@ -339,7 +339,7 @@ export class ColumnDefinition {
   }
 
   /**
-   * Use MySQL's instant-DDL algorithm for this column operation (the `->instant()` equivalent) —
+   * Use MySQL's instant-DDL algorithm for this column operation (the `->instant()` equivalent) -
    * the knob for altering a large production table without an exclusive, table-rewriting lock. A
    * documented no-op elsewhere.
    */
@@ -350,7 +350,7 @@ export class ColumnDefinition {
 
   /**
    * Mark a {@link virtualAs} generated column as persisted on disk, matching {@link storedAs}'s
-   * behaviour (SQL Server only; the `->persisted()` equivalent) — a documented no-op elsewhere,
+   * behaviour (SQL Server only; the `->persisted()` equivalent) - a documented no-op elsewhere,
    * where a virtual/stored distinction already exists independently of this flag.
    */
   persisted(): this {
@@ -379,7 +379,7 @@ export class ColumnDefinition {
   }
 
   /**
-   * Seed an auto-incrementing (MySQL) or identity (Postgres) column's next value — the
+   * Seed an auto-incrementing (MySQL) or identity (Postgres) column's next value - the
    * `->startingValue()` equivalent; what seeding an id at 1000, or realigning ids after a data
    * migration, actually calls. See {@link MySqlSchemaGrammar.compileAutoIncrementStartingValues}/
    * {@link PostgresSchemaGrammar.compileAutoIncrementStartingValues}.
@@ -398,8 +398,8 @@ export class ColumnDefinition {
 /**
  * A pending foreign-key definition collected by a {@link Blueprint}. `columns`/`referencesColumns`
  * are arrays even for the ordinary single-column case so there is only one
- * shape to compile. `name` is always populated — defaulted the same way {@link IndexDefinition.name}
- * is — since dropping or renaming a constraint later needs a real name to address it by, and SQL
+ * shape to compile. `name` is always populated - defaulted the same way {@link IndexDefinition.name}
+ * is - since dropping or renaming a constraint later needs a real name to address it by, and SQL
  * Server needs one just to add it in the first place.
  */
 export interface ForeignKeyDefinition {
@@ -411,7 +411,7 @@ export interface ForeignKeyDefinition {
   onUpdateAction?: ForeignAction
   /** Whether the constraint is DEFERRABLE (Postgres only; the `->deferrable()` equivalent). */
   isDeferrable?: boolean
-  /** `INITIALLY IMMEDIATE` (true) vs. `INITIALLY DEFERRED` (false) — meaningful only alongside {@link isDeferrable}. */
+  /** `INITIALLY IMMEDIATE` (true) vs. `INITIALLY DEFERRED` (false) - meaningful only alongside {@link isDeferrable}. */
   initiallyImmediateValue?: boolean
   /** The DDL lock mode for this constraint operation (MySQL only; the `->lock()` equivalent). */
   lockMode?: string
@@ -420,13 +420,13 @@ export interface ForeignKeyDefinition {
 /**
  * The fluent builder returned by {@link Blueprint.foreign}: `.references(col).on(table)
  * .onDelete(action).onUpdate(action)`
- * (the conventional equivalent), plus the usual `cascadeOnDelete()`-style shorthands — all eight of them (four
+ * (the conventional equivalent), plus the usual `cascadeOnDelete()`-style shorthands - all eight of them (four
  * `onDelete` shorthands, four `onUpdate`; the port used to have only four between the two).
  */
 export class ForeignKeyBuilder {
   constructor(private readonly definition: ForeignKeyDefinition) {}
 
-  /** Set the referenced column(s) on the foreign table — an array for a composite key. */
+  /** Set the referenced column(s) on the foreign table - an array for a composite key. */
   references(columns: string | string[]): this {
     this.definition.referencesColumns = typeof columns === 'string' ? [columns] : columns
     return this
@@ -450,48 +450,48 @@ export class ForeignKeyBuilder {
     return this
   }
 
-  /** `ON DELETE cascade` — the `->cascadeOnDelete()` shorthand. */
+  /** `ON DELETE cascade` - the `->cascadeOnDelete()` shorthand. */
   cascadeOnDelete(): this {
     return this.onDelete('cascade')
   }
 
-  /** `ON DELETE restrict` — the `->restrictOnDelete()` shorthand. */
+  /** `ON DELETE restrict` - the `->restrictOnDelete()` shorthand. */
   restrictOnDelete(): this {
     return this.onDelete('restrict')
   }
 
-  /** `ON DELETE set null` — the `->nullOnDelete()` shorthand. */
+  /** `ON DELETE set null` - the `->nullOnDelete()` shorthand. */
   nullOnDelete(): this {
     return this.onDelete('set null')
   }
 
-  /** `ON DELETE no action` — the `->noActionOnDelete()` shorthand. */
+  /** `ON DELETE no action` - the `->noActionOnDelete()` shorthand. */
   noActionOnDelete(): this {
     return this.onDelete('no action')
   }
 
-  /** `ON UPDATE cascade` — the `->cascadeOnUpdate()` shorthand. */
+  /** `ON UPDATE cascade` - the `->cascadeOnUpdate()` shorthand. */
   cascadeOnUpdate(): this {
     return this.onUpdate('cascade')
   }
 
-  /** `ON UPDATE restrict` — the `->restrictOnUpdate()` shorthand. */
+  /** `ON UPDATE restrict` - the `->restrictOnUpdate()` shorthand. */
   restrictOnUpdate(): this {
     return this.onUpdate('restrict')
   }
 
-  /** `ON UPDATE set null` — the `->nullOnUpdate()` shorthand. */
+  /** `ON UPDATE set null` - the `->nullOnUpdate()` shorthand. */
   nullOnUpdate(): this {
     return this.onUpdate('set null')
   }
 
-  /** `ON UPDATE no action` — the `->noActionOnUpdate()` shorthand. */
+  /** `ON UPDATE no action` - the `->noActionOnUpdate()` shorthand. */
   noActionOnUpdate(): this {
     return this.onUpdate('no action')
   }
 
   /**
-   * Mark the constraint DEFERRABLE (Postgres only; the `->deferrable()` equivalent) — the check
+   * Mark the constraint DEFERRABLE (Postgres only; the `->deferrable()` equivalent) - the check
    * can then be postponed to end-of-transaction via `SET CONSTRAINTS ... DEFERRED`, instead of
    * failing immediately on a statement that momentarily violates it mid-transaction.
    */
@@ -502,7 +502,7 @@ export class ForeignKeyBuilder {
 
   /**
    * Set whether a {@link deferrable} constraint checks immediately (`true`) or is deferred to
-   * commit by default (`false`) — the `->initiallyImmediate()` equivalent; a no-op unless
+   * commit by default (`false`) - the `->initiallyImmediate()` equivalent; a no-op unless
    * {@link deferrable} was also called.
    */
   initiallyImmediate(value = true): this {
@@ -518,7 +518,7 @@ export class ForeignKeyBuilder {
 }
 
 /**
- * The column returned by {@link Blueprint.foreignId} / `foreignUuid` / `foreignUlid` — a
+ * The column returned by {@link Blueprint.foreignId} / `foreignUuid` / `foreignUlid` - a
  * {@link ColumnDefinition} that can also declare its foreign key inline via
  * `constrained(table?, column?)` (the conventional
  * equivalent).
@@ -534,7 +534,7 @@ export class ForeignIdColumnDefinition extends ColumnDefinition {
   }
 
   /**
-   * Add a foreign key for this column — `foreignId('user_id').constrained()` references
+   * Add a foreign key for this column - `foreignId('user_id').constrained()` references
    * `users.id`. When `table` is omitted it is guessed by pluralising the column name minus its
    * `_id` suffix. Returns the {@link ForeignKeyBuilder} so
    * `cascadeOnDelete()`-style shorthands chain.
@@ -550,7 +550,7 @@ export class ForeignIdColumnDefinition extends ColumnDefinition {
 
 /**
  * The kinds of standalone indexes a {@link Blueprint} can declare. `'primary'` is table-level like
- * the rest, but is compiled separately — see `Blueprint.primaryKeys`/`collectIndexes`.
+ * the rest, but is compiled separately - see `Blueprint.primaryKeys`/`collectIndexes`.
  */
 export type IndexType = 'index' | 'unique' | 'fullText' | 'spatialIndex' | 'primary' | 'vectorIndex'
 
@@ -561,13 +561,13 @@ export interface IndexDefinition {
   name: string
   /**
    * Whether `columns` is a single raw SQL expression (`->rawIndex()`) rather than real column
-   * names — the compiler skips identifier-wrapping for it. `undefined`/`false` means ordinary
+   * names - the compiler skips identifier-wrapping for it. `undefined`/`false` means ordinary
    * column names, matching every existing index.
    */
   raw?: boolean
-  /** The index method/algorithm (`USING btree`/`gin`/`hnsw`/…; MySQL `BTREE`/`HASH`) — the `->index($cols, $name, $algorithm)` third argument. */
+  /** The index method/algorithm (`USING btree`/`gin`/`hnsw`/…; MySQL `BTREE`/`HASH`) - the `->index($cols, $name, $algorithm)` third argument. */
   algorithm?: string
-  /** The operator class for a spatial/vector index (Postgres `USING gist/hnsw (col opclass)`) — `->spatialIndex()`'s/`->vectorIndex()`'s hidden fourth argument. */
+  /** The operator class for a spatial/vector index (Postgres `USING gist/hnsw (col opclass)`) - `->spatialIndex()`'s/`->vectorIndex()`'s hidden fourth argument. */
   operatorClass?: string
   /** Build/refresh the index without blocking concurrent reads/writes (Postgres `CONCURRENTLY`; a documented no-op elsewhere). */
   online?: boolean
@@ -577,13 +577,13 @@ export interface IndexDefinition {
   nullsNotDistinct?: boolean
   /** Whether a unique constraint is DEFERRABLE (Postgres only). */
   deferrable?: boolean
-  /** `INITIALLY IMMEDIATE` (true) vs. `INITIALLY DEFERRED` (false) — meaningful only alongside {@link deferrable}. */
+  /** `INITIALLY IMMEDIATE` (true) vs. `INITIALLY DEFERRED` (false) - meaningful only alongside {@link deferrable}. */
   initiallyImmediate?: boolean
 }
 
 /**
  * The fluent builder returned by {@link Blueprint.index}/{@link Blueprint.unique}/
- * {@link Blueprint.fullText}/{@link Blueprint.spatialIndex}/{@link Blueprint.vectorIndex} —
+ * {@link Blueprint.fullText}/{@link Blueprint.spatialIndex}/{@link Blueprint.vectorIndex} -
  * post-creation index modifiers the reference framework attaches to the returned command object rather than
  * passing as constructor arguments (`->online()`, `->language()`, `->nullsNotDistinct()`,
  * `->deferrable()`, `->initiallyImmediate()`).
@@ -610,7 +610,7 @@ export class IndexBuilder {
   }
 
   /**
-   * Mark a unique index DEFERRABLE (Postgres only) — compiles as a table `CONSTRAINT` instead of
+   * Mark a unique index DEFERRABLE (Postgres only) - compiles as a table `CONSTRAINT` instead of
    * a plain index, since only a constraint can be deferred.
    */
   deferrable(value = true): this {
@@ -644,7 +644,7 @@ function defaultIndexName(table: string, columns: readonly string[], suffix: str
 
 /**
  * The statements {@link Schema.create} runs for a blueprint, factored out so {@link
- * Blueprint.toSql} can return exactly the same list without a live connection — the SQL a
+ * Blueprint.toSql} can return exactly the same list without a live connection - the SQL a
  * `--pretend`/dry-run migration reports can never drift from what a real run executes, because
  * both paths call this one function.
  */
@@ -663,20 +663,20 @@ function compileCreateStatements(
   if (blueprint.commentText !== undefined) {
     statements.push(grammar.compileTableComment(table, blueprint.commentText))
   }
-  // Seeds any `->startingValue()`/`->from()` column's next auto-increment/identity value — a
+  // Seeds any `->startingValue()`/`->from()` column's next auto-increment/identity value - a
   // no-op ([]) on every grammar that doesn't override `compileAutoIncrementStartingValues`.
   statements.push(...grammar.compileAutoIncrementStartingValues(table, blueprint))
   return statements
 }
 
 /**
- * The statements {@link Schema.table} runs for a blueprint — see {@link compileCreateStatements}.
+ * The statements {@link Schema.table} runs for a blueprint - see {@link compileCreateStatements}.
  *
  * The foreign-key and primary-key loops below are the fix for this port's worst alter-table gap:
  * this function used to read only `blueprint.columns`/`compileIndexes`/`compileCommands` and never
  * `blueprint.foreignKeys` (or a table-level `.primary()`) at all, so
  * `schema.table('posts', t => t.foreignId('user_id').constrained())` added the column, threw
- * nothing, and created no constraint — the orphan rows only showed up months later. The rename (if
+ * nothing, and created no constraint - the orphan rows only showed up months later. The rename (if
  * any) runs first, since every other statement here addresses the table by name and, once renamed,
  * that is its new one.
  */
@@ -719,7 +719,7 @@ function compileTableStatements(
 }
 
 /**
- * `Blueprint` — collects the columns, foreign keys, indexes, and structural commands for one
+ * `Blueprint` - collects the columns, foreign keys, indexes, and structural commands for one
  * table. Each column method registers and
  * returns a {@link ColumnDefinition} so modifiers chain.
  */
@@ -740,7 +740,7 @@ export class Blueprint {
   charsetName: string | undefined
   /** The default collation (MySQL only). */
   collationName: string | undefined
-  /** The table's comment (`->comment()`) — MySQL/Postgres only; see {@link SchemaGrammar.compileTableComment}. */
+  /** The table's comment (`->comment()`) - MySQL/Postgres only; see {@link SchemaGrammar.compileTableComment}. */
   commentText: string | undefined
   /** The new name this table should be renamed to (the `->rename()` equivalent), or `undefined`. */
   renameToTable: string | undefined
@@ -770,7 +770,7 @@ export class Blueprint {
   // --- Column types ----------------------------------------------------------
 
   /**
-   * A big (8-byte) auto-incrementing primary key column (the `->id()` equivalent) — an alias for
+   * A big (8-byte) auto-incrementing primary key column (the `->id()` equivalent) - an alias for
    * {@link bigIncrements}, matching the reference implementation's own `id() { return $this->bigIncrements($column); }`.
    */
   id(name = 'id'): ColumnDefinition {
@@ -778,7 +778,7 @@ export class Blueprint {
   }
 
   /**
-   * An auto-incrementing integer primary key, 4-byte (0 to 4,294,967,295) — the `->increments()`
+   * An auto-incrementing integer primary key, 4-byte (0 to 4,294,967,295) - the `->increments()`
    * equivalent.
    */
   increments(name: string): ColumnDefinition {
@@ -791,7 +791,7 @@ export class Blueprint {
   }
 
   /**
-   * An auto-incrementing TINYINT primary key, 1-byte (0 to 255) — the `->tinyIncrements()`
+   * An auto-incrementing TINYINT primary key, 1-byte (0 to 255) - the `->tinyIncrements()`
    * equivalent.
    */
   tinyIncrements(name: string): ColumnDefinition {
@@ -799,7 +799,7 @@ export class Blueprint {
   }
 
   /**
-   * An auto-incrementing SMALLINT primary key, 2-byte (0 to 65,535) — the `->smallIncrements()`
+   * An auto-incrementing SMALLINT primary key, 2-byte (0 to 65,535) - the `->smallIncrements()`
    * equivalent.
    */
   smallIncrements(name: string): ColumnDefinition {
@@ -807,7 +807,7 @@ export class Blueprint {
   }
 
   /**
-   * An auto-incrementing MEDIUMINT primary key, 3-byte (0 to 16,777,215) — the
+   * An auto-incrementing MEDIUMINT primary key, 3-byte (0 to 16,777,215) - the
    * `->mediumIncrements()` equivalent.
    */
   mediumIncrements(name: string): ColumnDefinition {
@@ -815,7 +815,7 @@ export class Blueprint {
   }
 
   /**
-   * An auto-incrementing BIGINT primary key, 8-byte (0 to 18,446,744,073,709,551,615) — the
+   * An auto-incrementing BIGINT primary key, 8-byte (0 to 18,446,744,073,709,551,615) - the
    * `->bigIncrements()` equivalent. {@link id} is this with the conventional `id` column name.
    */
   bigIncrements(name: string): ColumnDefinition {
@@ -942,12 +942,12 @@ export class Blueprint {
   }
 
   /**
-   * A timezone-aware DATETIME (the `->dateTimeTz()` equivalent) — a distinct {@link ColumnType}
+   * A timezone-aware DATETIME (the `->dateTimeTz()` equivalent) - a distinct {@link ColumnType}
    * from {@link dateTime}, not an alias of it.
    *
    * This used to call `this.dateTime(name)` directly, which meant every dialect's grammar saw the
    * exact same `'dateTime'` column type and had no way to tell a tz-aware column from a plain one.
-   * MySQL/SQLite genuinely have no distinct tz-aware type, so aliasing cost nothing there — but on
+   * MySQL/SQLite genuinely have no distinct tz-aware type, so aliasing cost nothing there - but on
    * Postgres, which does (`TIMESTAMP WITH TIME ZONE`), it meant `timestampTz()`/`dateTimeTz()`
    * silently compiled to `TIMESTAMP WITHOUT TIME ZONE`: every value round-tripped through the
    * server's local offset instead of carrying its own, correct right up until a daylight-saving
@@ -963,7 +963,7 @@ export class Blueprint {
   }
 
   /**
-   * A timezone-aware TIMESTAMP (the `->timestampTz()` equivalent) — a distinct {@link ColumnType}
+   * A timezone-aware TIMESTAMP (the `->timestampTz()` equivalent) - a distinct {@link ColumnType}
    * from {@link timestamp}; see {@link dateTimeTz} for why aliasing it was the wrong call on
    * Postgres specifically (`TIMESTAMP(p) WITH TIME ZONE` there, not `WITHOUT`).
    */
@@ -977,7 +977,7 @@ export class Blueprint {
   }
 
   /**
-   * A timezone-aware TIME (the `->timeTz()` equivalent) — `TIME(p) WITH TIME ZONE` on Postgres;
+   * A timezone-aware TIME (the `->timeTz()` equivalent) - `TIME(p) WITH TIME ZONE` on Postgres;
    * elsewhere a distinct type that still maps to the same keyword as {@link time} (no dialect here
    * other than Postgres has a tz-aware TIME).
    */
@@ -1014,7 +1014,7 @@ export class Blueprint {
     return this.addColumn(name, 'uuid')
   }
 
-  /** A ULID column — a 26-character string (the `->ulid()` equivalent). */
+  /** A ULID column - a 26-character string (the `->ulid()` equivalent). */
   ulid(name = 'ulid'): ColumnDefinition {
     return this.addColumn(name, 'ulid', { length: 26 })
   }
@@ -1033,14 +1033,14 @@ export class Blueprint {
    * A spatial GEOMETRY column (the `->geometry()` equivalent). `subtype` restricts it to one
    * spatial subtype (`point`, `linestring`, `polygon`, …) on MySQL/MariaDB/Postgres; `srid` sets
    * its spatial reference system. Needs PostGIS
-   * on Postgres — see {@link PostgresSchemaGrammar}'s class docs for what this port does about it.
+   * on Postgres - see {@link PostgresSchemaGrammar}'s class docs for what this port does about it.
    */
   geometry(name: string, subtype?: string, srid = 0): ColumnDefinition {
     return this.addColumn(name, 'geometry', subtype === undefined ? { srid } : { subtype, srid })
   }
 
   /**
-   * A spatial GEOGRAPHY column (the `->geography()` equivalent) — see {@link geometry}. `srid`
+   * A spatial GEOGRAPHY column (the `->geography()` equivalent) - see {@link geometry}. `srid`
    * defaults to `4326` (WGS 84, plain lat/long).
    */
   geography(name: string, subtype?: string, srid = 4326): ColumnDefinition {
@@ -1048,7 +1048,7 @@ export class Blueprint {
   }
 
   /**
-   * A fixed-dimension VECTOR column for embeddings (the `->vector()` equivalent) — Postgres only,
+   * A fixed-dimension VECTOR column for embeddings (the `->vector()` equivalent) - Postgres only,
    * via pgvector; MySQL/MariaDB/SQL Server/SQLite have no equivalent here and throw at compile
    * time (see each grammar's `columnType()`).
    */
@@ -1079,8 +1079,8 @@ export class Blueprint {
 
   /**
    * A column whose entire type/definition is emitted verbatim (the `->rawColumn()` equivalent,
-   * Blueprint.php:1707) — the escape hatch for a vendor-specific column type or anything else the
-   * fluent API doesn't model. `definition` is trusted, raw SQL — the same trust boundary as
+   * Blueprint.php:1707) - the escape hatch for a vendor-specific column type or anything else the
+   * fluent API doesn't model. `definition` is trusted, raw SQL - the same trust boundary as
    * `virtualAs()`/`storedAs()`/`default(raw(...))`. The placeholder `'string'` type tag is never
    * consulted: every grammar's `compileColumn` checks `rawDefinition` before it would call
    * `columnType()`/`typeAffinity()`.
@@ -1093,7 +1093,7 @@ export class Blueprint {
 
   /**
    * A generated column with no declared base type (the `->computed()` equivalent,
-   * Blueprint.php:1502) — SQL Server's `AS (expr)` form. Every other dialect requires a real
+   * Blueprint.php:1502) - SQL Server's `AS (expr)` form. Every other dialect requires a real
    * column type for a generated column (see {@link storedAs}/{@link virtualAs} via a normal
    * column-type method), so this throws there at compile time rather than silently doing nothing. Only SQL Server
    * implements it.
@@ -1140,7 +1140,7 @@ export class Blueprint {
   }
 
   /**
-   * The tz-aware twin of {@link softDeletes} (the `->softDeletesTz()` equivalent) — now backed by
+   * The tz-aware twin of {@link softDeletes} (the `->softDeletesTz()` equivalent) - now backed by
    * {@link timestampTz}'s own column type rather than aliasing {@link softDeletes}, so it carries
    * the same Postgres `WITH TIME ZONE` fix {@link timestampTz} does.
    */
@@ -1174,7 +1174,7 @@ export class Blueprint {
   }
 
   /**
-   * Morphs keyed by an unsigned big integer — what {@link morphs} itself uses.
+   * Morphs keyed by an unsigned big integer - what {@link morphs} itself uses.
    */
   numericMorphs(name: string, indexName?: string, after?: string): void {
     const typeColumn = this.string(`${name}_type`)
@@ -1259,7 +1259,7 @@ export class Blueprint {
   }
 
   /**
-   * Begin a foreign-key constraint on `columns` (the `->foreign()` equivalent) — a single column
+   * Begin a foreign-key constraint on `columns` (the `->foreign()` equivalent) - a single column
    * name for the ordinary case, or an array for a composite key, plus an optional explicit
    * constraint `name`. Defaults `references` to `'id'`, same as the conventional `ForeignKeyDefinition`;
    * call {@link ForeignKeyBuilder.references} to override it.
@@ -1280,7 +1280,7 @@ export class Blueprint {
 
   /**
    * Declare a plain index over `columns` (the table-level `->index()` equivalent). `algorithm`
-   * is the index method (MySQL `BTREE`/`HASH`; Postgres `USING gin`/`gist`/…) — the returned
+   * is the index method (MySQL `BTREE`/`HASH`; Postgres `USING gin`/`gist`/…) - the returned
    * {@link IndexBuilder} chains Postgres' `->online()` (`CONCURRENTLY`).
    */
   index(columns: string | string[], name?: string, algorithm?: string): IndexBuilder {
@@ -1308,7 +1308,7 @@ export class Blueprint {
 
   /**
    * Declare an HNSW approximate-nearest-neighbour index over a {@link Blueprint.vector} column
-   * (Postgres/pgvector only; the `->vectorIndex()` equivalent) — defaults to the `hnsw` algorithm
+   * (Postgres/pgvector only; the `->vectorIndex()` equivalent) - defaults to the `hnsw` algorithm
    * and `vector_cosine_ops` operator class; other dialects throw at compile
    * time (see {@link PostgresSchemaGrammar.compileIndex}).
    */
@@ -1317,7 +1317,7 @@ export class Blueprint {
   }
 
   /**
-   * Declare a raw-expression index (the `->rawIndex()` equivalent, Blueprint.php:724) — a
+   * Declare a raw-expression index (the `->rawIndex()` equivalent, Blueprint.php:724) - a
    * functional index (`LOWER(email)`) or anything else a plain column list can't express.
    * `expression` is inlined as-is (raw SQL), the same trust boundary as `virtualAs()`/
    * `default(raw(...))`. Always a plain (non-unique) index, matching the reference framework's
@@ -1348,12 +1348,12 @@ export class Blueprint {
   }
 
   /**
-   * Declare a table-level (composite, or explicitly-named single-column) primary key — the
+   * Declare a table-level (composite, or explicitly-named single-column) primary key - the
    * `->primary()` equivalent. Marking two columns `.primary()` individually instead (the
    * column-level modifier) emits two competing inline `PRIMARY KEY` clauses that every dialect but
-   * SQLite rejects outright — a pivot table is the first place anyone hits it; this always
+   * SQLite rejects outright - a pivot table is the first place anyone hits it; this always
    * compiles to the one `PRIMARY KEY (...)` clause a composite key needs. Compiled separately from
-   * {@link collectIndexes} — see {@link primaryKeys} — since, unlike `index()`/`unique()`/etc., a
+   * {@link collectIndexes} - see {@link primaryKeys} - since, unlike `index()`/`unique()`/etc., a
    * primary key is never its own `CREATE INDEX`-style statement in any dialect.
    */
   primary(columns: string | string[], name?: string): void {
@@ -1371,13 +1371,13 @@ export class Blueprint {
       return [{ type: 'index', columns: [column.name], name }]
     })
     // A table-level `.primary()` is excluded here: unlike every other index kind, it is never a
-    // standalone `CREATE INDEX`-style statement — see `primaryKeys()`.
+    // standalone `CREATE INDEX`-style statement - see `primaryKeys()`.
     const tableIndexes = this.indexes.filter((index) => index.type !== 'primary')
     return [...tableIndexes, ...fromColumns, ...this.collectNamedColumnIndexes()]
   }
 
   /**
-   * Table-level primary keys declared via {@link primary} — compiled separately from
+   * Table-level primary keys declared via {@link primary} - compiled separately from
    * {@link collectIndexes} (see `SchemaGrammar.compileCreate`/`compileAddPrimaryKey`).
    */
   primaryKeys(): IndexDefinition[] {
@@ -1385,13 +1385,13 @@ export class Blueprint {
   }
 
   /**
-   * Column-level `unique(name)`/`fullText(name)`/`spatialIndex(name)` requests — collected
+   * Column-level `unique(name)`/`fullText(name)`/`spatialIndex(name)` requests - collected
    * separately from {@link collectIndexes}'s `fromColumns` above, which only ever handles
    * `->index()`. A bare, unnamed `.unique()` is deliberately left OUT of this list: it stays the
    * existing inline `UNIQUE` column constraint (`ColumnDefinition.isUnique`, compiled inline by
    * every grammar's `compileColumn`), so every already-passing test asserting that inline SQL
    * keeps compiling unchanged. `fullText`/`spatialIndex` have no inline column-level form on any
-   * grammar here, so a bare call (`true`) is always folded in with a generated default name —
+   * grammar here, so a bare call (`true`) is always folded in with a generated default name -
    * there is no existing inline behaviour of theirs to preserve.
    */
   private collectNamedColumnIndexes(): IndexDefinition[] {
@@ -1447,17 +1447,17 @@ export class Blueprint {
     this.commands.push({ type: 'dropUnique', name: this.resolveIndexName(index, 'unique') })
   }
 
-  /** Drop the primary key (MySQL; SQLite throws at compile time) — the `->dropPrimary()` equivalent. */
+  /** Drop the primary key (MySQL; SQLite throws at compile time) - the `->dropPrimary()` equivalent. */
   dropPrimary(name?: string): void {
     this.commands.push({ type: 'dropPrimary', name: name ?? null })
   }
 
-  /** Drop a foreign key by name or columns (MySQL; SQLite throws) — the `->dropForeign()` equivalent. */
+  /** Drop a foreign key by name or columns (MySQL; SQLite throws) - the `->dropForeign()` equivalent. */
   dropForeign(index: string | string[]): void {
     this.commands.push({ type: 'dropForeign', name: this.resolveIndexName(index, 'foreign') })
   }
 
-  /** Rename an index (MySQL `RENAME INDEX`; SQLite throws) — the `->renameIndex()` equivalent. */
+  /** Rename an index (MySQL `RENAME INDEX`; SQLite throws) - the `->renameIndex()` equivalent. */
   renameIndex(from: string, to: string): void {
     this.commands.push({ type: 'renameIndex', from, to })
   }
@@ -1473,23 +1473,23 @@ export class Blueprint {
     this.isTemporary = true
   }
 
-  /** Set the storage engine (MySQL only) — the `$table->engine` equivalent. */
+  /** Set the storage engine (MySQL only) - the `$table->engine` equivalent. */
   engine(name: string): void {
     this.engineName = name
   }
 
-  /** Set the default character set (MySQL only) — the `$table->charset` equivalent. */
+  /** Set the default character set (MySQL only) - the `$table->charset` equivalent. */
   charset(name: string): void {
     this.charsetName = name
   }
 
-  /** Set the default collation (MySQL only) — the `$table->collation` equivalent. */
+  /** Set the default collation (MySQL only) - the `$table->collation` equivalent. */
   collation(name: string): void {
     this.collationName = name
   }
 
   /**
-   * Rename this table to `to` (the `->rename()` equivalent) — bread-and-butter DDL the port had no
+   * Rename this table to `to` (the `->rename()` equivalent) - bread-and-butter DDL the port had no
    * workaround for until now. {@link Schema.table} runs the rename first, before any other queued
    * column/foreign-key/index/command work, since those must address the table by whichever name it
    * has at that point and every other queued action here is keyed off the *old* name.
@@ -1542,7 +1542,7 @@ export class Blueprint {
   /**
    * Drop a `foreignId()`/`constrained()`-declared column together with its foreign key (the
    * `->dropConstrainedForeignId()` equivalent). The constraint is dropped first and the column
-   * second — MySQL, Postgres and SQL Server alike refuse to drop a column a live foreign key
+   * second - MySQL, Postgres and SQL Server alike refuse to drop a column a live foreign key
    * still references, so reversing the order here makes the drop fail.
    */
   dropConstrainedForeignId(column: string): void {
@@ -1550,12 +1550,12 @@ export class Blueprint {
     this.dropColumn(column)
   }
 
-  /** Drop a FULLTEXT index by name or columns (MySQL/Postgres; SQLite/SQL Server throw at compile time) — the `->dropFullText()` equivalent. */
+  /** Drop a FULLTEXT index by name or columns (MySQL/Postgres; SQLite/SQL Server throw at compile time) - the `->dropFullText()` equivalent. */
   dropFullText(index: string | string[]): void {
     this.commands.push({ type: 'dropFullText', name: this.resolveIndexName(index, 'fulltext') })
   }
 
-  /** Drop a SPATIAL index by name or columns (MySQL/Postgres/SQL Server; SQLite throws) — the `->dropSpatialIndex()` equivalent. */
+  /** Drop a SPATIAL index by name or columns (MySQL/Postgres/SQL Server; SQLite throws) - the `->dropSpatialIndex()` equivalent. */
   dropSpatialIndex(index: string | string[]): void {
     this.commands.push({
       type: 'dropSpatialIndex',
@@ -1564,7 +1564,7 @@ export class Blueprint {
   }
 
   /**
-   * Set the table's comment (the `->comment()` equivalent) — compiled as its own statement, run
+   * Set the table's comment (the `->comment()` equivalent) - compiled as its own statement, run
    * right after CREATE (see {@link compileCreateStatements}), on MySQL/Postgres only; every other
    * dialect has no table-comment DDL and throws a clear error at compile time instead of silently
    * doing nothing (see {@link SchemaGrammar.compileTableComment}).
@@ -1575,13 +1575,13 @@ export class Blueprint {
 
   /**
    * Compile every statement this blueprint would run, without executing them (the `->toSql()`
-   * equivalent) — what a migration runner's `--pretend`/dry-run mode needs. Shares its
+   * equivalent) - what a migration runner's `--pretend`/dry-run mode needs. Shares its
    * compilation with {@link Schema.create}/{@link Schema.table} (via
    * {@link compileCreateStatements}/{@link compileTableStatements}), so a dry run can never list
    * different SQL than a real run would execute.
    *
    * @param mode Whether this blueprint is shaped like a `Schema.create()` call or a `Schema.table()`
-   *             call — this port has no single command queue that records which, unlike the reference framework
+   *             call - this port has no single command queue that records which, unlike the reference framework
    *             `creating()` check, so the caller states it explicitly.
    */
   toSql(grammar: SchemaGrammar, mode: 'create' | 'table' = 'create'): string[] {
@@ -1592,7 +1592,7 @@ export class Blueprint {
 }
 
 /**
- * `SchemaGrammar` — compiles a {@link Blueprint} into SQLite DDL. Pure: it holds no state.
+ * `SchemaGrammar` - compiles a {@link Blueprint} into SQLite DDL. Pure: it holds no state.
  */
 export class SchemaGrammar {
   /** Wrap an identifier in double quotes, escaping embedded quotes. */
@@ -1652,7 +1652,7 @@ export class SchemaGrammar {
       case 'geography':
       case 'vector':
       case 'tsvector': {
-        // No affinity of their own — SQLite has no native equivalent for any of the four. A
+        // No affinity of their own - SQLite has no native equivalent for any of the four. A
         // caller that reaches this base-class fallback (bypassing `SqliteSchemaGrammar.columnType`'s
         // explicit per-type handling) gets a plain, unenforced TEXT column rather than a compile
         // error, consistent with how this base class treats everything else it doesn't specialise.
@@ -1662,7 +1662,7 @@ export class SchemaGrammar {
   }
 
   /**
-   * Render a literal DEFAULT value into its SQL form (quote strings, 1/0 for booleans) — or, for a
+   * Render a literal DEFAULT value into its SQL form (quote strings, 1/0 for booleans) - or, for a
    * raw `Expression` (`default(raw('gen_random_uuid()'))`), emit it unquoted verbatim, matching
    * the conventional grammars, which special-case an `Expression` default the same way.
    */
@@ -1682,11 +1682,11 @@ export class SchemaGrammar {
   /** Compile a single column definition into its DDL fragment (without a trailing comma). */
   compileColumn(column: ColumnDefinition): string {
     // A `computed()` column has no declared base type anywhere but SQL Server (see
-    // SqlServerSchemaGrammar.compileColumn's early `AS (expr)` return below) — the reference implementation's own
+    // SqlServerSchemaGrammar.compileColumn's early `AS (expr)` return below) - the reference implementation's own
     // `typeComputed()` throws on every other grammar too, rather than silently emitting nothing.
     if (column.computedExpression !== undefined) {
       throw new Error(
-        `SQLite requires a real column type for a generated column (attempted "computed" on "${column.name}"); use storedAs()/virtualAs() on a normal column type instead — computed() with no declared type is SQL Server only.`,
+        `SQLite requires a real column type for a generated column (attempted "computed" on "${column.name}"); use storedAs()/virtualAs() on a normal column type instead - computed() with no declared type is SQL Server only.`,
       )
     }
     const parts = [
@@ -1744,7 +1744,7 @@ export class SchemaGrammar {
 
   /**
    * Compile an `ALTER TABLE ... ADD CONSTRAINT ... FOREIGN KEY (...) REFERENCES ...` for an
-   * existing table (the `compileForeign` equivalent) — the alter-time counterpart to
+   * existing table (the `compileForeign` equivalent) - the alter-time counterpart to
    * {@link compileForeignKey}, which only ever runs inline inside a `CREATE TABLE`. Without this,
    * `Schema.table()` had no way to compile a foreign key added to a live table: it read only
    * `blueprint.columns`/`compileIndexes`/`compileCommands` and never `blueprint.foreignKeys`, so
@@ -1765,7 +1765,7 @@ export class SchemaGrammar {
   }
 
   /**
-   * Compile a table-level `PRIMARY KEY (...)` clause for a `.primary()` declaration — inlined by
+   * Compile a table-level `PRIMARY KEY (...)` clause for a `.primary()` declaration - inlined by
    * {@link compileCreate} at create time. SQL Server overrides this to add a `CONSTRAINT` name,
    * which the base form here (matching MySQL/Postgres) leaves unnamed.
    */
@@ -1775,7 +1775,7 @@ export class SchemaGrammar {
 
   /**
    * Compile an `ALTER TABLE ... ADD PRIMARY KEY (...)` for an existing table (the `compilePrimary`
-   * equivalent) — the alter-time counterpart to {@link compilePrimaryKeyClause}, which only ever
+   * equivalent) - the alter-time counterpart to {@link compilePrimaryKeyClause}, which only ever
    * runs inline inside a `CREATE TABLE`. {@link SqliteSchemaGrammar} overrides this to refuse: a
    * SQLite primary key is part of the table's declared shape and can never be added to a live one.
    */
@@ -1785,7 +1785,7 @@ export class SchemaGrammar {
 
   /**
    * Compile a table comment (`Blueprint.comment()`). Only MySQL and Postgres have DDL for a table
-   * comment (see their overrides); every other dialect — this base/SQLite class included — has
+   * comment (see their overrides); every other dialect - this base/SQLite class included - has
    * none, so this throws a clear error rather than silently compiling nothing, the same way the reference framework
    * itself has no `compileTableComment()` on a grammar that doesn't support one.
    */
@@ -1797,13 +1797,13 @@ export class SchemaGrammar {
 
   /**
    * Compile the statement(s) that seed each auto-incrementing/identity column's next value from
-   * `->startingValue()`/`->from()` (the `compileAutoIncrementStartingValues` equivalent) — an
+   * `->startingValue()`/`->from()` (the `compileAutoIncrementStartingValues` equivalent) - an
    * ordinary schema-migration step (seeding an id at 1000, or realigning ids after a data
    * migration), run once per blueprint right after its columns are created/altered. Only MySQL
    * ({@link MySqlSchemaGrammar.compileAutoIncrementStartingValues}) and Postgres
    * ({@link PostgresSchemaGrammar.compileAutoIncrementStartingValues}) override this: SQLite has
    * no portable way to reseed `sqlite_sequence` here, and SQL Server's equivalent
-   * (`DBCC CHECKIDENT`) is deliberately not ported (see the package notes) — so the base default
+   * (`DBCC CHECKIDENT`) is deliberately not ported (see the package notes) - so the base default
    * is "nothing to run".
    */
   compileAutoIncrementStartingValues(_table: string, _blueprint: Blueprint): string[] {
@@ -1811,7 +1811,7 @@ export class SchemaGrammar {
   }
 
   /**
-   * Compile `CREATE DATABASE <name>` (the `compileCreateDatabase` equivalent) — an ordinary
+   * Compile `CREATE DATABASE <name>` (the `compileCreateDatabase` equivalent) - an ordinary
    * test-bootstrapping tool (spin up a scratch database, migrate it, tear it down), not part of
    * everyday schema work. This generic form, quoted through the concrete grammar's own
    * {@link wrap}, already produces correct DDL for MySQL/Postgres/SQL Server without any
@@ -1822,7 +1822,7 @@ export class SchemaGrammar {
     return `CREATE DATABASE ${this.wrap(name)}`
   }
 
-  /** Compile `DROP DATABASE IF EXISTS <name>` (the `compileDropDatabaseIfExists` equivalent) — see {@link compileCreateDatabase}. */
+  /** Compile `DROP DATABASE IF EXISTS <name>` (the `compileDropDatabaseIfExists` equivalent) - see {@link compileCreateDatabase}. */
   compileDropDatabaseIfExists(name: string): string {
     return `DROP DATABASE IF EXISTS ${this.wrap(name)}`
   }
@@ -1875,7 +1875,7 @@ export class SchemaGrammar {
 
   /**
    * Compile the statement that disables foreign-key enforcement (the
-   * `compileDisableForeignKeyConstraints` equivalent) — SQLite's `foreign_keys` pragma is
+   * `compileDisableForeignKeyConstraints` equivalent) - SQLite's `foreign_keys` pragma is
    * connection-scoped and off by default, but a driver may have turned it on, so this is compiled
    * unconditionally rather than assumed.
    */
@@ -1899,7 +1899,7 @@ export class SchemaGrammar {
   }
 
   /**
-   * Compile a `->change()` column alteration. SQLite cannot alter an existing column in place —
+   * Compile a `->change()` column alteration. SQLite cannot alter an existing column in place -
    * the reference framework recreates the table through doctrine-style shadow copies; this port throws a clear
    * error instead. MySQL overrides this with `ALTER TABLE … MODIFY`.
    */
@@ -1916,7 +1916,7 @@ export class SchemaGrammar {
 
   /** Compile one index. SQLite supports plain and unique indexes only. */
   compileIndex(table: string, index: IndexDefinition): string {
-    // A `->rawIndex()` expression is raw SQL, not an identifier — wrapping it in quotes the way an
+    // A `->rawIndex()` expression is raw SQL, not an identifier - wrapping it in quotes the way an
     // ordinary column name is wrapped would quote the whole expression as a single (wrong) name.
     const columns = index.raw
       ? index.columns.join(', ')
@@ -1940,7 +1940,7 @@ export class SchemaGrammar {
         )
       }
       case 'primary': {
-        // Never reached: `Blueprint.collectIndexes()` excludes `'primary'` entries — a table-level
+        // Never reached: `Blueprint.collectIndexes()` excludes `'primary'` entries - a table-level
         // primary key is compiled separately, via `Blueprint.primaryKeys()` and each grammar's own
         // `compileCreate`/primary-key handling, never as a standalone `CREATE INDEX`.
         throw new Error('Internal error: a primary-key IndexDefinition reached compileIndex().')
@@ -1953,7 +1953,7 @@ export class SchemaGrammar {
     return blueprint.commands.flatMap((command) => this.compileCommand(table, command))
   }
 
-  /** Compile one structural command — the SQLite forms; MySQL overrides several. */
+  /** Compile one structural command - the SQLite forms; MySQL overrides several. */
   compileCommand(table: string, command: SchemaCommand): string[] {
     switch (command.type) {
       case 'dropColumn': {
@@ -2001,8 +2001,8 @@ const MYSQL_GEOMETRY_SUBTYPES: ReadonlySet<string> = new Set([
 ])
 
 /**
- * `MySqlSchemaGrammar` — compiles a {@link Blueprint} into MySQL/MariaDB DDL. Unlike the SQLite base — which
- * leans on type affinity — MySQL needs concrete column types (`VARCHAR(n)`, `BIGINT`, `TINYINT(1)`,
+ * `MySqlSchemaGrammar` - compiles a {@link Blueprint} into MySQL/MariaDB DDL. Unlike the SQLite base - which
+ * leans on type affinity - MySQL needs concrete column types (`VARCHAR(n)`, `BIGINT`, `TINYINT(1)`,
  * `DATETIME`, …), `AUTO_INCREMENT`, backtick-quoted identifiers, and an `ENGINE`/charset suffix.
  */
 export class MySqlSchemaGrammar extends SchemaGrammar {
@@ -2021,7 +2021,7 @@ export class MySqlSchemaGrammar extends SchemaGrammar {
         type = 'BIGINT'
         break
       }
-      // `increments()` is the usual 4-byte auto-increment — INT, not BIGINT (that's
+      // `increments()` is the usual 4-byte auto-increment - INT, not BIGINT (that's
       // `bigIncrements()`/`id()` above). The two used to share one internal type, mapped to
       // BIGINT, so `increments('code')` silently gave an 8-byte column where a 4-byte one was
       // asked for.
@@ -2091,7 +2091,7 @@ export class MySqlSchemaGrammar extends SchemaGrammar {
         break
       }
       // MySQL has no timezone-aware date/time type at all, so the Tz forms fall back to their
-      // plain twin's keyword — a documented no-op, unlike aliasing them at the Blueprint level
+      // plain twin's keyword - a documented no-op, unlike aliasing them at the Blueprint level
       // (see dateTimeTz()), which broke Postgres for the exact same pair.
       case 'dateTime':
       case 'dateTimeTz': {
@@ -2157,7 +2157,7 @@ export class MySqlSchemaGrammar extends SchemaGrammar {
       case 'geography': {
         // MySQL/MariaDB have one spatial column family: a bare `geometry` column, or one of its
         // named subtypes (`point`, `polygon`, …) when `subtype` names one MySQL/MariaDB actually
-        // has — an unrecognised subtype falls back to plain `geometry`. There is
+        // has - an unrecognised subtype falls back to plain `geometry`. There is
         // no separate geography type here (`geography()` compiles identically to `geometry()`).
         const subtypeRaw = column.parameters.subtype?.toLowerCase()
         const subtype =
@@ -2183,7 +2183,7 @@ export class MySqlSchemaGrammar extends SchemaGrammar {
   }
 
   /**
-   * The spatial reference system suffix for a `geometry()`/`geography()` column with an `srid` —
+   * The spatial reference system suffix for a `geometry()`/`geography()` column with an `srid` -
    * MySQL's ` srid <n>`; {@link MariaDbSchemaGrammar} overrides this with MariaDB's own
    * ` ref_system_id=<n>` syntax for the same option.
    */
@@ -2214,7 +2214,7 @@ export class MySqlSchemaGrammar extends SchemaGrammar {
   override compileColumn(column: ColumnDefinition): string {
     if (column.computedExpression !== undefined) {
       throw new Error(
-        `MySQL requires a real column type for a generated column (attempted "computed" on "${column.name}"); use storedAs()/virtualAs() on a normal column type instead — computed() with no declared type is SQL Server only.`,
+        `MySQL requires a real column type for a generated column (attempted "computed" on "${column.name}"); use storedAs()/virtualAs() on a normal column type instead - computed() with no declared type is SQL Server only.`,
       )
     }
     const parts = [`${this.wrap(column.name)} ${column.rawDefinition ?? this.columnType(column)}`]
@@ -2270,14 +2270,14 @@ export class MySqlSchemaGrammar extends SchemaGrammar {
     return `${super.compileCreate(table, blueprint)} ${suffix}`
   }
 
-  /** Compile `ALTER TABLE ... COMMENT = '...'` — MySQL's table comment, its own statement run
+  /** Compile `ALTER TABLE ... COMMENT = '...'` - MySQL's table comment, its own statement run
    * right after CREATE (see {@link compileCreateStatements}). */
   override compileTableComment(table: string, comment: string): string {
     return `ALTER TABLE ${this.wrap(table)} COMMENT = ${this.quoteValue(comment)}`
   }
 
   // compileChange() lives further down this class, alongside compileAdd()/compileAddForeignKey()
-  // — all three share the `->instant()`/`->lock()` DDL-options suffix via `appendDdlOptions()`.
+  // - all three share the `->instant()`/`->lock()` DDL-options suffix via `appendDdlOptions()`.
 
   /**
    * MySQL supports index/unique/fullText/spatialIndex via `CREATE [UNIQUE|FULLTEXT|SPATIAL]
@@ -2307,10 +2307,10 @@ export class MySqlSchemaGrammar extends SchemaGrammar {
     return `CREATE ${keyword} ${this.wrap(index.name)}${using} ON ${this.wrap(table)} (${columns})`
   }
 
-  /** MySQL's structural commands — indexes/keys are dropped through `ALTER TABLE`. */
+  /** MySQL's structural commands - indexes/keys are dropped through `ALTER TABLE`. */
   override compileCommand(table: string, command: SchemaCommand): string[] {
     switch (command.type) {
-      // MySQL drops FULLTEXT/SPATIAL indexes the same way as any other index — `ALTER TABLE …
+      // MySQL drops FULLTEXT/SPATIAL indexes the same way as any other index - `ALTER TABLE …
       // DROP INDEX`; there is no separate `DROP FULLTEXT`/`DROP SPATIAL` form.
       case 'dropIndex':
       case 'dropUnique':
@@ -2340,7 +2340,7 @@ export class MySqlSchemaGrammar extends SchemaGrammar {
     return [`DROP TABLE ${tables.map((table) => this.wrap(table)).join(', ')}`]
   }
 
-  /** Compile `SET FOREIGN_KEY_CHECKS=0` — MySQL's session-scoped FK toggle. */
+  /** Compile `SET FOREIGN_KEY_CHECKS=0` - MySQL's session-scoped FK toggle. */
   override compileDisableForeignKeyConstraints(): string {
     return 'SET FOREIGN_KEY_CHECKS=0'
   }
@@ -2356,7 +2356,7 @@ export class MySqlSchemaGrammar extends SchemaGrammar {
   }
 
   /**
-   * Append `->instant()`/`->lock()`'s DDL knobs to an `ALTER TABLE` statement — MySQL's
+   * Append `->instant()`/`->lock()`'s DDL knobs to an `ALTER TABLE` statement - MySQL's
    * `ALGORITHM=INSTANT`/`LOCK=<mode>` clauses for altering a large production table without a
    * full table rebuild or a blocking metadata lock. Shared by every MySQL `ALTER TABLE` this
    * grammar compiles for a single column ({@link compileAdd}/{@link compileChange}) or a foreign
@@ -2391,7 +2391,7 @@ export class MySqlSchemaGrammar extends SchemaGrammar {
 
   /**
    * Compile `ALTER TABLE ... AUTO_INCREMENT = <n>` for whichever column carries a
-   * `->startingValue()`/`->from()` (the `compileAutoIncrementStartingValues` equivalent) — MySQL
+   * `->startingValue()`/`->from()` (the `compileAutoIncrementStartingValues` equivalent) - MySQL
    * only ever has one `AUTO_INCREMENT` column per table, so at most one statement comes back.
    */
   override compileAutoIncrementStartingValues(table: string, blueprint: Blueprint): string[] {
@@ -2405,7 +2405,7 @@ export class MySqlSchemaGrammar extends SchemaGrammar {
 }
 
 /**
- * `PostgresSchemaGrammar` — compiles a {@link Blueprint} into PostgreSQL DDL. Double-quoted identifiers
+ * `PostgresSchemaGrammar` - compiles a {@link Blueprint} into PostgreSQL DDL. Double-quoted identifiers
  * come from the base; columns use concrete Postgres types (`BIGSERIAL` for increments, `JSONB`,
  * `INET`, `BYTEA`, …). Postgres has no `UNSIGNED`, `AFTER`/`FIRST`, or `ON UPDATE
  * CURRENT_TIMESTAMP`; those modifiers are documented no-ops here.
@@ -2417,8 +2417,8 @@ export class MySqlSchemaGrammar extends SchemaGrammar {
  * `CREATE EXTENSION IF NOT EXISTS postgis`/`vector` on the caller's behalf: installing a native
  * extension is a superuser-ish operation gated by what the *server* has available (a managed
  * Postgres host may not offer it at all, or may offer it only pre-approved through its own
- * tooling), never something a migration should silently attempt and partially succeed at. So —
- * plainly — install PostGIS before using `geometry()`/`geography()`, and pgvector before using
+ * tooling), never something a migration should silently attempt and partially succeed at. So -
+ * plainly - install PostGIS before using `geometry()`/`geography()`, and pgvector before using
  * `vector()`/`vectorIndex()`; this grammar only ever compiles the DDL that assumes they exist.
  */
 export class PostgresSchemaGrammar extends SchemaGrammar {
@@ -2436,7 +2436,7 @@ export class PostgresSchemaGrammar extends SchemaGrammar {
       case 'mediumInteger': {
         return 'INTEGER'
       }
-      // `increments()` is a 4-byte auto-increment — SERIAL, not BIGSERIAL (that belongs to
+      // `increments()` is a 4-byte auto-increment - SERIAL, not BIGSERIAL (that belongs to
       // `bigIncrements()`/`id()` above). Both used to share one internal type mapped to BIGSERIAL,
       // so `increments('code')` silently produced an 8-byte key.
       case 'increments':
@@ -2489,7 +2489,7 @@ export class PostgresSchemaGrammar extends SchemaGrammar {
       }
       // The bug this port shipped with: `dateTimeTz()`/`timestampTz()` used to call straight into
       // `dateTime()`/`timestamp()` at the Blueprint level, so this grammar never saw a type that
-      // told the two apart and always compiled `TIMESTAMP` — i.e. `WITHOUT TIME ZONE`. A value
+      // told the two apart and always compiled `TIMESTAMP` - i.e. `WITHOUT TIME ZONE`. A value
       // written through it kept its wall-clock digits but silently lost its offset, which reads
       // fine right up until a client in a different zone reads it back, or a DST boundary makes an
       // hour of timestamps ambiguous. Now a distinct `ColumnType` reaches here and gets the real
@@ -2540,7 +2540,7 @@ export class PostgresSchemaGrammar extends SchemaGrammar {
         throw new Error('PostgreSQL does not support SET columns; use enum() or an array type.')
       }
       case 'geometry': {
-        // PostGIS, not core Postgres — see this class' docs for what this port does (and does
+        // PostGIS, not core Postgres - see this class' docs for what this port does (and does
         // not do) about installing the extension.
         const subtype = column.parameters.subtype
         if (subtype === undefined) return 'geometry'
@@ -2554,7 +2554,7 @@ export class PostgresSchemaGrammar extends SchemaGrammar {
         return `geography(${subtype.toLowerCase()}${srid ? `,${String(srid)}` : ''})`
       }
       case 'vector': {
-        // pgvector, not core Postgres — same caveat as `geometry`/`geography` above.
+        // pgvector, not core Postgres - same caveat as `geometry`/`geography` above.
         const dimensions = column.parameters.dimensions
         return dimensions === undefined ? 'vector' : `vector(${String(dimensions)})`
       }
@@ -2571,7 +2571,7 @@ export class PostgresSchemaGrammar extends SchemaGrammar {
   }
 
   /**
-   * Compile `COMMENT ON TABLE ... IS '...'` — Postgres has no inline comment clause (unlike
+   * Compile `COMMENT ON TABLE ... IS '...'` - Postgres has no inline comment clause (unlike
    * MySQL's `ALTER TABLE ... COMMENT =`), so the comment is always its own statement, run right
    * after CREATE (see {@link compileCreateStatements}).
    */
@@ -2583,7 +2583,7 @@ export class PostgresSchemaGrammar extends SchemaGrammar {
   override compileColumn(column: ColumnDefinition): string {
     if (column.computedExpression !== undefined) {
       throw new Error(
-        `PostgreSQL requires a real column type for a generated column (attempted "computed" on "${column.name}"); use storedAs() on a normal column type instead — computed() with no declared type is SQL Server only.`,
+        `PostgreSQL requires a real column type for a generated column (attempted "computed" on "${column.name}"); use storedAs() on a normal column type instead - computed() with no declared type is SQL Server only.`,
       )
     }
     const parts = [`${this.wrap(column.name)} ${column.rawDefinition ?? this.columnType(column)}`]
@@ -2651,7 +2651,7 @@ export class PostgresSchemaGrammar extends SchemaGrammar {
    * Postgres indexes: standard B-tree (optionally another `algorithm`/`CONCURRENTLY`), GIN over
    * `to_tsvector` for fulltext (`language` picks the search configuration), GIST for spatial, and
    * HNSW for a pgvector {@link Blueprint.vectorIndex}. A deferrable unique index compiles as a
-   * table `CONSTRAINT` instead — see the `case 'unique'` branch — since only a constraint, not a
+   * table `CONSTRAINT` instead - see the `case 'unique'` branch - since only a constraint, not a
    * plain index, can be `DEFERRABLE`.
    */
   override compileIndex(table: string, index: IndexDefinition): string {
@@ -2668,7 +2668,7 @@ export class PostgresSchemaGrammar extends SchemaGrammar {
         return `CREATE INDEX ${concurrently}${this.wrap(index.name)} ON ${this.wrap(table)}${using} (${columns})`
       }
       case 'unique': {
-        // Only a table CONSTRAINT — not a plain index — can be DEFERRABLE, so `->deferrable()`
+        // Only a table CONSTRAINT - not a plain index - can be DEFERRABLE, so `->deferrable()`
         // switches this to the `ADD CONSTRAINT ... UNIQUE` form the reference framework always uses here; without
         // it, this stays the plain `CREATE UNIQUE INDEX` this port already compiled, now also
         // honouring `algorithm`/`online`/`nullsNotDistinct` when given.
@@ -2694,7 +2694,7 @@ export class PostgresSchemaGrammar extends SchemaGrammar {
         return `CREATE INDEX ${this.wrap(index.name)} ON ${this.wrap(table)} USING GIST (${columns})`
       }
       case 'vectorIndex': {
-        // Needs the pgvector extension installed — see the class docs on `columnType()`'s
+        // Needs the pgvector extension installed - see the class docs on `columnType()`'s
         // `'vector'` case for what this port does (and does not do) about that.
         const algorithm = index.algorithm ?? 'hnsw'
         const opClass = index.operatorClass ?? 'vector_cosine_ops'
@@ -2703,7 +2703,7 @@ export class PostgresSchemaGrammar extends SchemaGrammar {
     }
   }
 
-  /** Postgres' structural commands — keys are constraints, indexes are first-class objects. */
+  /** Postgres' structural commands - keys are constraints, indexes are first-class objects. */
   override compileCommand(table: string, command: SchemaCommand): string[] {
     switch (command.type) {
       case 'dropPrimary': {
@@ -2716,7 +2716,7 @@ export class PostgresSchemaGrammar extends SchemaGrammar {
       case 'renameIndex': {
         return [`ALTER INDEX ${this.wrap(command.from)} RENAME TO ${this.wrap(command.to)}`]
       }
-      // Postgres drops any index — plain, unique, GIN-backed fulltext, or GIST-backed spatial —
+      // Postgres drops any index - plain, unique, GIN-backed fulltext, or GIST-backed spatial -
       // the same way: it is a first-class catalog object addressed by name alone.
       case 'dropFullText':
       case 'dropSpatialIndex': {
@@ -2730,7 +2730,7 @@ export class PostgresSchemaGrammar extends SchemaGrammar {
 
   /**
    * Postgres drops several tables in one statement, with `CASCADE` so a foreign key from one
-   * dropped table to another doesn't block the drop — the `compileDropAllTables` equivalent.
+   * dropped table to another doesn't block the drop - the `compileDropAllTables` equivalent.
    * Postgres has no session-wide "ignore FK errors" switch the way MySQL/SQLite do, so `CASCADE`
    * (not the enable/disable pair below) is what actually breaks a cycle between dropped tables.
    */
@@ -2739,7 +2739,7 @@ export class PostgresSchemaGrammar extends SchemaGrammar {
   }
 
   /**
-   * Compile `SET CONSTRAINTS ALL DEFERRED` — Postgres defers constraint *checking* to end-of-
+   * Compile `SET CONSTRAINTS ALL DEFERRED` - Postgres defers constraint *checking* to end-of-
    * transaction rather than truly disabling it, kept for interface symmetry with MySQL/SQLite
    * (`Schema::disableForeignKeyConstraints()` still has to compile to *something* here); the
    * actual drop-order problem is solved by `CASCADE` in {@link compileDropAllTables}.
@@ -2770,10 +2770,10 @@ export class PostgresSchemaGrammar extends SchemaGrammar {
 
   /**
    * Compile `select setval(pg_get_serial_sequence(...), <n>, false)` for whichever column carries
-   * a `->startingValue()`/`->from()` (the `compileAutoIncrementStartingValues` equivalent) —
+   * a `->startingValue()`/`->from()` (the `compileAutoIncrementStartingValues` equivalent) -
    * `pg_get_serial_sequence` looks up the sequence backing a `SERIAL`/`BIGSERIAL`/identity column
    * by name, so this works whether the column got there via `increments()` or `->generatedAs()`.
-   * `false` (not the 3-arg `true` form) makes `<n>` itself the *next* value `nextval()` returns —
+   * `false` (not the 3-arg `true` form) makes `<n>` itself the *next* value `nextval()` returns -
    * `startingValue(1000)` means "the first new row gets 1000", not 1001.
    */
   override compileAutoIncrementStartingValues(table: string, blueprint: Blueprint): string[] {
@@ -2787,11 +2787,11 @@ export class PostgresSchemaGrammar extends SchemaGrammar {
 }
 
 /**
- * `SqliteSchemaGrammar` — the real SQLite DDL compiler., superseding the base
- * {@link SchemaGrammar} above (which — as its class doc says — is a stand-in that throws on
+ * `SqliteSchemaGrammar` - the real SQLite DDL compiler., superseding the base
+ * {@link SchemaGrammar} above (which - as its class doc says - is a stand-in that throws on
  * anything SQLite can't express through a plain `ALTER TABLE`). SQLite's `ALTER TABLE` is almost
  * nonexistent: it can `ADD COLUMN`, and, since SQLite 3.35 (2021), `DROP COLUMN` and
- * `RENAME COLUMN` — nothing else. Changing a column's type/nullability/default, dropping a
+ * `RENAME COLUMN` - nothing else. Changing a column's type/nullability/default, dropping a
  * primary key, and dropping a foreign key all have no `ALTER TABLE` form at all. The reference framework's fix,
  * ported here as {@link compileRebuild}, is to rebuild the table: create a shadow table shaped
  * like the target state, copy every row across by column name, drop the original, and rename the
@@ -2799,24 +2799,24 @@ export class PostgresSchemaGrammar extends SchemaGrammar {
  * the moment both tables hold matching rows mid-copy would otherwise trip a constraint).
  *
  * Unlike {@link MySqlSchemaGrammar}/{@link PostgresSchemaGrammar}, several methods here need more
- * than "the one column/command being compiled" — a rebuild needs the table's *entire* target
+ * than "the one column/command being compiled" - a rebuild needs the table's *entire* target
  * shape. But `Schema.table()` (below) only ever calls a grammar with one column or one command at
- * a time, and this grammar — like its base class — holds no {@link Connection} to introspect the
+ * a time, and this grammar - like its base class - holds no {@link Connection} to introspect the
  * table's current columns itself. So `compileChange`/`dropPrimary`/`dropForeign` refuse with a
  * clear error pointing at {@link compileRebuild} rather than guessing (or, worse, compiling a
  * rebuild from a single column that would silently drop every other column's data); a caller that
- * has the full target shape in hand — typically a migration that already knows the table's
- * columns, or one that introspected them — calls {@link compileRebuild} directly.
+ * has the full target shape in hand - typically a migration that already knows the table's
+ * columns, or one that introspected them - calls {@link compileRebuild} directly.
  */
 export class SqliteSchemaGrammar extends SchemaGrammar {
   /**
    * Map a logical {@link ColumnType} to the concrete SQLite type keyword the reference framework emits for it.
    * SQLite only *cares* about the five affinities {@link typeAffinity} already computes (INTEGER,
-   * TEXT, REAL, BLOB, NUMERIC — SQLite has no others), so this only special-cases the handful of
+   * TEXT, REAL, BLOB, NUMERIC - SQLite has no others), so this only special-cases the handful of
    * types where the reference framework's literal keyword differs from that affinity's plain name (a `boolean`
    * column is declared `TINYINT(1)`, not `INTEGER`, for readability, even though both give it
    * INTEGER affinity; `decimal` is declared `NUMERIC`, not `REAL`, so SQLite doesn't silently round
-   * it through floating point). Everything else falls through to {@link typeAffinity} unchanged —
+   * it through floating point). Everything else falls through to {@link typeAffinity} unchanged -
    * this is deliberately not a second, parallel type map.
    */
   columnType(column: ColumnDefinition): string {
@@ -2838,7 +2838,7 @@ export class SqliteSchemaGrammar extends SchemaGrammar {
         return 'DATE'
       }
       // SQLite ignores both precision and timezone-awareness for date/time types (there is no
-      // SQL-level representation for either), matching the reference framework SQLiteGrammar — which aliases the
+      // SQL-level representation for either), matching the reference framework SQLiteGrammar - which aliases the
       // Tz forms to their plain twin the same way.
       case 'dateTime':
       case 'dateTimeTz':
@@ -2862,7 +2862,7 @@ export class SqliteSchemaGrammar extends SchemaGrammar {
       case 'geometry':
       case 'geography': {
         // SQLite has no spatial type system; the reference framework SQLiteGrammar declares a bare `geometry`
-        // keyword regardless of subtype/SRID — enforcing either is the SpatiaLite extension's job
+        // keyword regardless of subtype/SRID - enforcing either is the SpatiaLite extension's job
         // (if loaded), not this grammar's, matching how `enum`'s CHECK constraint above is the
         // only type here that actually enforces anything.
         return 'geometry'
@@ -2885,7 +2885,7 @@ export class SqliteSchemaGrammar extends SchemaGrammar {
    * `undefined` when there is nothing to add. Skipped entirely when a column is both primary and
    * auto-incrementing: that one is declared `INTEGER PRIMARY KEY AUTOINCREMENT` inline on the
    * column itself (see {@link compileColumn}), and a table can only claim the rowid-alias slot
-   * once — a second, table-level `PRIMARY KEY` clause alongside it is a syntax error. Shared by
+   * once - a second, table-level `PRIMARY KEY` clause alongside it is a syntax error. Shared by
    * {@link compileCreate} and {@link compileRebuild}, which both assemble a full table body.
    */
   private primaryKeyClause(columns: readonly ColumnDefinition[]): string | undefined {
@@ -2901,19 +2901,19 @@ export class SqliteSchemaGrammar extends SchemaGrammar {
    *
    * The auto-increment case is the classic SQLite footgun the brief calls out: *only* a column
    * declared exactly `INTEGER PRIMARY KEY AUTOINCREMENT`, inline, aliases SQLite's rowid and hands
-   * out ever-increasing ids — not `BIGINT PRIMARY KEY AUTOINCREMENT`, not a separate `PRIMARY KEY`
+   * out ever-increasing ids - not `BIGINT PRIMARY KEY AUTOINCREMENT`, not a separate `PRIMARY KEY`
    * clause plus `AUTOINCREMENT` on the column, and not `AUTOINCREMENT` without `PRIMARY KEY`.
    * {@link columnType} already collapses every integer flavour (`integer`, `bigInteger`,
    * `mediumInteger`, …) down to plain `INTEGER`, so as long as this stays inline the required form
    * falls out automatically regardless of which integer method the column was declared with.
    *
-   * A primary key that is *not* auto-incrementing is deliberately left uninlined here — see
+   * A primary key that is *not* auto-incrementing is deliberately left uninlined here - see
    * {@link primaryKeyClause}, which {@link compileCreate}/{@link compileRebuild} append instead.
    */
   override compileColumn(column: ColumnDefinition): string {
     if (column.computedExpression !== undefined) {
       throw new Error(
-        `SQLite requires a real column type for a generated column (attempted "computed" on "${column.name}"); use storedAs()/virtualAs() on a normal column type instead — computed() with no declared type is SQL Server only.`,
+        `SQLite requires a real column type for a generated column (attempted "computed" on "${column.name}"); use storedAs()/virtualAs() on a normal column type instead - computed() with no declared type is SQL Server only.`,
       )
     }
     const parts = [`${this.wrap(column.name)} ${column.rawDefinition ?? this.columnType(column)}`]
@@ -2958,7 +2958,7 @@ export class SqliteSchemaGrammar extends SchemaGrammar {
 
   /**
    * The table-level `.primary()` declaration's clause (see `Blueprint.primaryKeys`), used only when
-   * no column already claims the primary-key slot via {@link primaryKeyClause} — i.e. a composite
+   * no column already claims the primary-key slot via {@link primaryKeyClause} - i.e. a composite
    * key declared with the newer table-level `.primary(['a', 'b'])` rather than two column-level
    * `.primary()` modifiers, which {@link primaryKeyClause} already merges into one clause.
    */
@@ -2969,8 +2969,8 @@ export class SqliteSchemaGrammar extends SchemaGrammar {
 
   /**
    * Compile a `CREATE TABLE`, adding a table-level `PRIMARY KEY (...)` clause for any
-   * non-auto-incrementing primary column (see {@link primaryKeyClause}) — or, failing that, an
-   * explicit `.primary()` declaration (see {@link explicitPrimaryKeyClause}) — after the foreign
+   * non-auto-incrementing primary column (see {@link primaryKeyClause}) - or, failing that, an
+   * explicit `.primary()` declaration (see {@link explicitPrimaryKeyClause}) - after the foreign
    * keys, matching the conventional `addForeignKeys()` then `addPrimaryKeys()` ordering.
    */
   override compileCreate(table: string, blueprint: Blueprint): string {
@@ -2986,7 +2986,7 @@ export class SqliteSchemaGrammar extends SchemaGrammar {
   /**
    * Refuse to alter a column in place. SQLite has no `ALTER TABLE ... ALTER/MODIFY COLUMN` in any
    * version, so changing a column's type, nullability, or default always needs the full-table
-   * rebuild in {@link compileRebuild} — which needs the table's *complete* target shape, not the
+   * rebuild in {@link compileRebuild} - which needs the table's *complete* target shape, not the
    * single changed column this method receives (the same constraint documented on the class).
    */
   override compileChange(table: string, column: ColumnDefinition): string[] {
@@ -2998,11 +2998,11 @@ export class SqliteSchemaGrammar extends SchemaGrammar {
   }
 
   /**
-   * SQLite's structural commands. `dropColumn`/`renameColumn` take the native path — `ALTER TABLE
+   * SQLite's structural commands. `dropColumn`/`renameColumn` take the native path - `ALTER TABLE
    * ... DROP COLUMN`/`RENAME COLUMN` have existed since SQLite 3.35 (2021), and `node:sqlite`
    * bundles a current SQLite, so
    * this port never needs to. `dropPrimary`/`dropForeign` have no native form on any SQLite
-   * version — dropping either changes the table's declared shape, not just its rows — so, like
+   * version - dropping either changes the table's declared shape, not just its rows - so, like
    * {@link compileChange}, they refuse and point at {@link compileRebuild}.
    */
   override compileCommand(table: string, command: SchemaCommand): string[] {
@@ -3019,10 +3019,10 @@ export class SqliteSchemaGrammar extends SchemaGrammar {
 
   /**
    * Refuse to add a foreign key to an existing table. Foreign keys are part of a SQLite table's
-   * declared shape (`FOREIGN KEY(...) REFERENCES ...`, inline in `CREATE TABLE` — see
+   * declared shape (`FOREIGN KEY(...) REFERENCES ...`, inline in `CREATE TABLE` - see
    * {@link compileForeignKey}); there is no `ALTER TABLE ... ADD CONSTRAINT`/`ADD FOREIGN KEY` on
    * any SQLite version, so retrofitting one onto a live table always needs a rebuild. The reference framework's
-   * `SQLiteGrammar` has no alter-time `compileForeign()` for the same reason — it is only ever
+   * `SQLiteGrammar` has no alter-time `compileForeign()` for the same reason - it is only ever
    * consulted at create time. This refuses loudly instead of compiling SQL that would silently do
    * nothing, which is the failure mode the brief for this grammar specifically calls out.
    */
@@ -3035,9 +3035,9 @@ export class SqliteSchemaGrammar extends SchemaGrammar {
   }
 
   /**
-   * Refuse to add a primary key to an existing table — mirrors {@link compileAddForeignKey} for
+   * Refuse to add a primary key to an existing table - mirrors {@link compileAddForeignKey} for
    * the same reason: a SQLite primary key is part of the table's declared shape (inline for an
-   * auto-incrementing one, or a table-level `PRIMARY KEY (...)` clause otherwise — see
+   * auto-incrementing one, or a table-level `PRIMARY KEY (...)` clause otherwise - see
    * {@link primaryKeyClause}/{@link explicitPrimaryKeyClause}), and there is no `ALTER TABLE ... ADD
    * PRIMARY KEY`/`ADD CONSTRAINT` on any SQLite version to retrofit one onto a live table.
    */
@@ -3050,7 +3050,7 @@ export class SqliteSchemaGrammar extends SchemaGrammar {
   }
 
   /**
-   * SQLite has no `CREATE DATABASE` statement — a SQLite "database" is a file the driver opens,
+   * SQLite has no `CREATE DATABASE` statement - a SQLite "database" is a file the driver opens,
    * not DDL run against a live server. This throws with a clearer message instead, pointing at the real fix.
    */
   override compileCreateDatabase(name: string): never {
@@ -3074,19 +3074,19 @@ export class SqliteSchemaGrammar extends SchemaGrammar {
    * equivalent): disable foreign-key checking, create a `__temp__`-prefixed shadow table shaped
    * like `target`, copy every row across by column name, drop the original, rename the shadow into
    * place, recreate `target`'s indexes, then re-enable foreign-key checking. Every statement runs
-   * in this exact order — the reference implementation's own comments warn this is where a port breaks, since a rebuild
+   * in this exact order - the reference implementation's own comments warn this is where a port breaks, since a rebuild
    * that reorders or drops a step can lose rows or leave the table without a name for one moment
    * inside a transaction that then aborts.
    *
-   * `target` must carry the table's *complete* desired shape — every column it should end up with
+   * `target` must carry the table's *complete* desired shape - every column it should end up with
    * (not only the ones changing), every foreign key that should remain, and every index that
-   * should exist afterward — because this grammar holds no {@link Connection} and so cannot read
+   * should exist afterward - because this grammar holds no {@link Connection} and so cannot read
    * the table's current columns itself; the caller (typically a migration, which already knows
    * the table's shape, or one that introspected it via `PRAGMA table_info`) supplies it.
    *
    * Generated columns (`storedAs`/`virtualAs`) are left out of the copied column list: SQLite
    * computes their value from the row itself and rejects an explicit value for them in `INSERT`,
-   * for both the `STORED` and `VIRTUAL` forms — matching the conventional `compileAlter()`, which excludes
+   * for both the `STORED` and `VIRTUAL` forms - matching the conventional `compileAlter()`, which excludes
    * them from `$columnNames` the same way.
    *
    * The rebuild defers foreign-key enforcement with `PRAGMA defer_foreign_keys` rather than
@@ -3110,7 +3110,7 @@ export class SqliteSchemaGrammar extends SchemaGrammar {
       // `defer_foreign_keys`, NOT `foreign_keys`.
       //
       // The rebuild runs inside the migration's transaction, and `PRAGMA foreign_keys` is a
-      // documented no-op while a transaction is open — SQLite silently ignores it. So the pair
+      // documented no-op while a transaction is open - SQLite silently ignores it. So the pair
       // this originally emitted did nothing, foreign keys stayed enforced through the DROP and
       // RENAME, and a child row pointing at the table being rebuilt could be deleted by a
       // cascade or block the drop outright. `defer_foreign_keys` is the one that works here: it
@@ -3132,7 +3132,7 @@ export class SqliteSchemaGrammar extends SchemaGrammar {
   /**
    * Compile a partial index: a plain or unique index restricted by a `WHERE` predicate, which
    * SQLite (like Postgres) supports but MySQL does not. {@link IndexDefinition} carries no
-   * predicate — the reference framework's fluent `Blueprint` has no cross-dialect method for one either — so it is
+   * predicate - the reference framework's fluent `Blueprint` has no cross-dialect method for one either - so it is
    * passed explicitly here rather than through the base {@link compileIndex}. `where` is inlined
    * as-is (raw SQL), the same trust boundary every other raw-expression column already has
    * (`virtualAs`, `storedAs`, `default(raw(...))`-style values).
@@ -3143,14 +3143,14 @@ export class SqliteSchemaGrammar extends SchemaGrammar {
 }
 
 /**
- * `MariaDbSchemaGrammar` — the small MariaDB divergence from MySQL DDL. The reference framework gates its differences behind a live `$connection->getServerVersion()`
+ * `MariaDbSchemaGrammar` - the small MariaDB divergence from MySQL DDL. The reference framework gates its differences behind a live `$connection->getServerVersion()`
  * check; this grammar is a pure function of a {@link Blueprint} with no connection to probe, so it
  * assumes a modern MariaDB (>= 10.7, which added a native `UUID` type) rather than guessing a
  * version. the other difference doesn't survive the port: the pre-10.5.2 `sp_rename`-free
  * `RENAME COLUMN` fallback needs that same version probe (this port always emits the modern form,
- * which is also what `MySqlSchemaGrammar` already does) — reproducing it would be inventing
+ * which is also what `MySqlSchemaGrammar` already does) - reproducing it would be inventing
  * behaviour this port has no way to select at compile time. Its `geometry`/`geography` SRID
- * suffix, though, needs no version probe at all (it's a syntax choice, not a version gate) — see
+ * suffix, though, needs no version probe at all (it's a syntax choice, not a version gate) - see
  * {@link geometrySridSuffix} below.
  */
 export class MariaDbSchemaGrammar extends MySqlSchemaGrammar {
@@ -3167,18 +3167,18 @@ export class MariaDbSchemaGrammar extends MySqlSchemaGrammar {
 }
 
 /**
- * `SqlServerSchemaGrammar` — compiles a {@link Blueprint} into T-SQL DDL. SQL Server diverges from the
+ * `SqlServerSchemaGrammar` - compiles a {@link Blueprint} into T-SQL DDL. SQL Server diverges from the
  * other dialects more than they diverge from each other: `[bracket]`-quoted identifiers,
  * `IDENTITY(1,1)` instead of `AUTO_INCREMENT`, `BIT` instead of a native boolean, a `CHECK`
- * constraint instead of `ENUM`, `NVARCHAR(MAX)` for text/JSON, and — the one every careless port
- * gets wrong — a column default is a separate, independently-named `CONSTRAINT` object, so
+ * constraint instead of `ENUM`, `NVARCHAR(MAX)` for text/JSON, and - the one every careless port
+ * gets wrong - a column default is a separate, independently-named `CONSTRAINT` object, so
  * dropping or changing a defaulted column must first drop that constraint by looking its name up
  * from `sys.default_constraints` (there is no way to address it by the column name alone).
  */
 export class SqlServerSchemaGrammar extends SchemaGrammar {
   /**
    * SQL Server has no `PRAGMA`. Inherited from the base, this emitted
-   * `PRAGMA foreign_keys = OFF` — a syntax error on SQL Server, so
+   * `PRAGMA foreign_keys = OFF` - a syntax error on SQL Server, so
    * `Schema.disableForeignKeyConstraints()` failed outright on this dialect.
    *
    * `WITH CHECK CHECK` is not a typo: the first `CHECK` re-enables the constraint, the second
@@ -3197,19 +3197,19 @@ export class SqlServerSchemaGrammar extends SchemaGrammar {
     return `[${identifier.replaceAll(']', ']]')}]`
   }
 
-  /** Quote a string as SQL Server's Unicode `N'...'` literal — used for CHECK/enum members. */
+  /** Quote a string as SQL Server's Unicode `N'...'` literal - used for CHECK/enum members. */
   protected override quoteValue(value: string): string {
     return `N'${value.replaceAll("'", "''")}'`
   }
 
-  /** Quote a plain string as an `N'...'` literal — for the introspection/dynamic-SQL helpers below. */
+  /** Quote a plain string as an `N'...'` literal - for the introspection/dynamic-SQL helpers below. */
   private quoteString(value: string): string {
     return this.quoteValue(value)
   }
 
   /**
    * Render a literal DEFAULT. the conventional `SqlServerGrammar::getDefaultValue` quotes *every* literal
-   * — including numbers and booleans — as a string; SQL Server converts on insert. A raw
+   * - including numbers and booleans - as a string; SQL Server converts on insert. A raw
    * `Expression` (`default(raw('NEWID()'))`) and {@link useCurrentExpression}'s output are the only
    * two cases that bypass this and are emitted unquoted.
    */
@@ -3228,8 +3228,8 @@ export class SqlServerSchemaGrammar extends SchemaGrammar {
       case 'bigIncrements': {
         return 'BIGINT'
       }
-      // SQL Server has no serial/identity-specific type name — IDENTITY(1,1) is a column
-      // modifier applied by `isAutoIncrement`, independent of the type keyword — so every
+      // SQL Server has no serial/identity-specific type name - IDENTITY(1,1) is a column
+      // modifier applied by `isAutoIncrement`, independent of the type keyword - so every
       // increments size just reuses its plain integer type.
       case 'integer':
       case 'mediumInteger':
@@ -3284,7 +3284,7 @@ export class SqlServerSchemaGrammar extends SchemaGrammar {
       }
       case 'dateTimeTz':
       case 'timestampTz': {
-        // SQL Server's actual timezone-aware type — distinct from DATETIME2, which (like MySQL's
+        // SQL Server's actual timezone-aware type - distinct from DATETIME2, which (like MySQL's
         // DATETIME) has no offset at all.
         return precision === undefined ? 'DATETIMEOFFSET' : `DATETIMEOFFSET(${String(precision)})`
       }
@@ -3330,7 +3330,7 @@ export class SqlServerSchemaGrammar extends SchemaGrammar {
         throw new Error('SQL Server has no SET type; use enum() or a normalized table.')
       }
       case 'geometry': {
-        // A single CLR type regardless of subtype/SRID — unlike MySQL/Postgres, SQL Server's
+        // A single CLR type regardless of subtype/SRID - unlike MySQL/Postgres, SQL Server's
         // `geometry` column doesn't parameterise on either, so both are accepted and ignored,
         // matching the reference framework SqlServerGrammar.
         return 'GEOMETRY'
@@ -3367,19 +3367,19 @@ export class SqlServerSchemaGrammar extends SchemaGrammar {
 
   /** Compile a single column into its SQL Server DDL fragment. */
   override compileColumn(column: ColumnDefinition): string {
-    // A generated column declares no base type — SQL Server infers it from the expression, so a
+    // A generated column declares no base type - SQL Server infers it from the expression, so a
     // type alongside `AS (...)` is a syntax error (unlike MySQL/Postgres, which keep the type).
     if (column.storedAsExpression !== undefined) {
       return `${this.wrap(column.name)} AS (${column.storedAsExpression}) PERSISTED`
     }
     if (column.virtualAsExpression !== undefined) {
-      // `->persisted()` upgrades an otherwise-virtual computed column to `PERSISTED` — the same
+      // `->persisted()` upgrades an otherwise-virtual computed column to `PERSISTED` - the same
       // physical storage `storedAs()` always gets above, but reachable from `virtualAs()` too
       //.
       const persisted = column.isPersisted ? ' PERSISTED' : ''
       return `${this.wrap(column.name)} AS (${column.virtualAsExpression})${persisted}`
     }
-    // `computed()` — matching the conventional `SqlServerGrammar::typeComputed()` exactly: no PERSISTED,
+    // `computed()` - matching the conventional `SqlServerGrammar::typeComputed()` exactly: no PERSISTED,
     // no modifiers (nullable/default/etc. never applied), same bypass as storedAs/virtualAs above.
     if (column.computedExpression !== undefined) {
       return `${this.wrap(column.name)} AS (${column.computedExpression})`
@@ -3391,7 +3391,7 @@ export class SqlServerSchemaGrammar extends SchemaGrammar {
 
     parts.push(column.isNullable ? 'NULL' : 'NOT NULL')
 
-    // A DEFAULT is a separate constraint object here, so `change()` never inlines one — see
+    // A DEFAULT is a separate constraint object here, so `change()` never inlines one - see
     // compileChange, which drops the old constraint and adds the new one as its own statement.
     if (!column.isChange) {
       const expression = this.defaultExpression(column)
@@ -3446,11 +3446,11 @@ export class SqlServerSchemaGrammar extends SchemaGrammar {
 
   /**
    * Compile a guarded `DROP DATABASE` via `DB_ID`, the same `OBJECT_ID`-style guard
-   * {@link compileDropIfExists}/{@link compileCreateIfNotExists} already use — this port never
+   * {@link compileDropIfExists}/{@link compileCreateIfNotExists} already use - this port never
    * relies on the newer `DROP TABLE IF EXISTS`/`DROP DATABASE IF EXISTS` keyword forms for SQL
    * Server, so the database drop stays consistent with the rest of this grammar rather than being
    * the one exception. The base class' plain `compileCreateDatabase` (`CREATE DATABASE [name]`,
-   * via {@link wrap}) already needs no override — there is no "if not exists" form of it to guard.
+   * via {@link wrap}) already needs no override - there is no "if not exists" form of it to guard.
    */
   override compileDropDatabaseIfExists(name: string): string {
     const wrapped = this.wrap(name)
@@ -3462,7 +3462,7 @@ export class SqlServerSchemaGrammar extends SchemaGrammar {
     return `sp_rename ${this.quoteString(this.wrap(from))}, ${this.wrap(to)}`
   }
 
-  /** Compile an `ALTER TABLE ... ADD` — singular `ADD`, not `ADD COLUMN`. */
+  /** Compile an `ALTER TABLE ... ADD` - singular `ADD`, not `ADD COLUMN`. */
   override compileAdd(table: string, blueprint: Blueprint): string {
     const column = blueprint.columns[0]
     if (!column) throw new Error('compileAdd requires exactly one column on the blueprint.')
@@ -3472,7 +3472,7 @@ export class SqlServerSchemaGrammar extends SchemaGrammar {
   /**
    * Compile a `->change()` alteration. A defaulted column's default lives in its own constraint,
    * so the reference framework does the following: (1) drops any existing default constraint on the column, (2) alters the column
-   * itself (with no inline DEFAULT — see {@link compileColumn}), then (3) adds the new default, if
+   * itself (with no inline DEFAULT - see {@link compileColumn}), then (3) adds the new default, if
    * any, as its own constraint. Each is a separate statement; `Schema.table` runs them in order.
    */
   override compileChange(table: string, column: ColumnDefinition): string[] {
@@ -3490,7 +3490,7 @@ export class SqlServerSchemaGrammar extends SchemaGrammar {
   }
 
   /**
-   * The dynamic-SQL block that finds and drops a column's default constraint by name — SQL Server
+   * The dynamic-SQL block that finds and drops a column's default constraint by name - SQL Server
    * has no `DROP DEFAULT` or `DROP COLUMN ... CASCADE`; the constraint's autogenerated name must be
    * looked up from `sys.default_constraints` first. Ported from the reference framework's
    * `compileDropDefaultConstraint` (used by both {@link compileChange} and dropping a defaulted
@@ -3539,7 +3539,7 @@ export class SqlServerSchemaGrammar extends SchemaGrammar {
     }
   }
 
-  /** SQL Server's structural commands — most are `ALTER TABLE ... DROP CONSTRAINT`, or `sp_rename`. */
+  /** SQL Server's structural commands - most are `ALTER TABLE ... DROP CONSTRAINT`, or `sp_rename`. */
   override compileCommand(table: string, command: SchemaCommand): string[] {
     switch (command.type) {
       case 'dropColumn': {
@@ -3600,7 +3600,7 @@ const schemaGrammars: Record<string, () => SchemaGrammar> = {
 }
 
 /**
- * `Schema` — the high-level schema facade.
+ * `Schema` - the high-level schema facade.
  * Builds blueprints, compiles them via the {@link SchemaGrammar} matching the connection's dialect,
  * and runs the DDL through a {@link Connection}.
  */
@@ -3632,7 +3632,7 @@ export class Schema {
     callback(blueprint)
     // Routed through the same helper as create(), with only the first statement differing. It
     // previously ran CREATE and the table comment and nothing else, so a table made this way came
-    // out with none of its indexes and no auto-increment seeding — and looked fine until someone
+    // out with none of its indexes and no auto-increment seeding - and looked fine until someone
     // queried it.
     for (const sql of compileCreateStatements(table, blueprint, this.grammar, true)) {
       await this.connection.statement(sql)
@@ -3671,7 +3671,7 @@ export class Schema {
   }
 
   /**
-   * Drop every table on this connection (the `Schema::dropAllTables` equivalent) — what
+   * Drop every table on this connection (the `Schema::dropAllTables` equivalent) - what
    * `migrate:fresh` uses instead of rolling back one migration at a time. Foreign-key checking is
    * disabled for the drop and restored afterward unconditionally (even if the drop throws), since
    * a schema with a cycle between two tables would otherwise fail partway through in whichever
@@ -3765,7 +3765,7 @@ export class Schema {
   }
 
   /**
-   * Whether `table` has a matching index — by name, or by its exact column list — optionally
+   * Whether `table` has a matching index - by name, or by its exact column list - optionally
    * narrowed to `'primary'`/`'unique'` (the `Schema::hasIndex` equivalent).
    */
   async hasIndex(
@@ -3806,7 +3806,7 @@ export class Schema {
   }
 
   // --- Builder-level helpers ----------------------------------------------------
-  // The rest of the conventional framework API this port was missing —
+  // The rest of the conventional framework API this port was missing -
   // `dropColumns`/`dropAllViews`/`hasView`/`getColumnListing`/`getColumnType`/`getIndexListing`,
   // `withoutForeignKeyConstraints`, and the `whenTable*` conditional guards. The read-back ones
   // delegate to {@link SchemaInspector} rather than issuing their own catalog queries.
@@ -3857,7 +3857,7 @@ export class Schema {
   /**
    * Run `callback` with foreign-key constraint checking disabled, re-enabling it in a `finally`
    * so a callback that throws cannot leave the connection with constraints off (the
-   * `Schema::withoutForeignKeyConstraints` equivalent) — what truncating or reordering seed data
+   * `Schema::withoutForeignKeyConstraints` equivalent) - what truncating or reordering seed data
    * relies on.
    *
    * On SQLite, inside an open transaction, this defers via `PRAGMA defer_foreign_keys` instead of
@@ -3882,7 +3882,7 @@ export class Schema {
 
   /**
    * Run a `table()` callback only when `table` already has `column` (the
-   * `Schema::whenTableHasColumn` equivalent) — the usual guard for a migration that must stay
+   * `Schema::whenTableHasColumn` equivalent) - the usual guard for a migration that must stay
    * safe to re-run.
    */
   async whenTableHasColumn(
@@ -3903,7 +3903,7 @@ export class Schema {
   }
 
   /**
-   * Run `callback` only when `table` has no rows — the same re-run-safe guard
+   * Run `callback` only when `table` has no rows - the same re-run-safe guard
    * {@link whenTableHasColumn} gives for columns, for a migration step that seeds or backfills
    * data and must not double it up on a second run.
    */
@@ -3918,13 +3918,13 @@ export class Schema {
 
   // --- Database & multi-schema operations ---------------------------------------
   // The database and multi-schema surface:
-  // `createDatabase`/`dropDatabaseIfExists` (ordinary test-bootstrapping tools — spin up a scratch
+  // `createDatabase`/`dropDatabaseIfExists` (ordinary test-bootstrapping tools - spin up a scratch
   // database, migrate it, tear it down) and `getSchemas`/`getCurrentSchemaName`/
   // `getCurrentSchemaListing`/`parseSchemaAndTable` (multi-schema support). Multiple schemas
   // inside one database/connection is a first-class Postgres/SQL Server concept; MySQL/MariaDB
   // conflate "schema" and "database" into the single active one already named by the connection,
   // and SQLite has no server-wide catalog at all, so the two "current schema" methods are `null`
-  // there — matching the reference implementation's own `Builder`, which only `PostgresBuilder`/`SqlServerBuilder`
+  // there - matching the reference implementation's own `Builder`, which only `PostgresBuilder`/`SqlServerBuilder`
   // override. See `SchemaInspector` (introspection.ts), which does the actual introspection work.
 
   /** Create a new database (the `Schema::createDatabase` equivalent). */
@@ -3938,7 +3938,7 @@ export class Schema {
   }
 
   /**
-   * Every schema/catalog visible on this connection (the `Schema::getSchemas` equivalent) — real
+   * Every schema/catalog visible on this connection (the `Schema::getSchemas` equivalent) - real
    * on MySQL/MariaDB (sibling databases), Postgres and SQL Server; on SQLite it lists the attached
    * databases (`main`, `temp`, and anything `ATTACH`ed).
    */
@@ -3948,7 +3948,7 @@ export class Schema {
 
   /**
    * The connection's default schema, or `null` where the dialect has no such concept (the
-   * `Schema::getCurrentSchemaName` equivalent) — real on Postgres/SQL Server; `null` on
+   * `Schema::getCurrentSchemaName` equivalent) - real on Postgres/SQL Server; `null` on
    * MySQL/MariaDB/SQLite, as described above.
    */
   async getCurrentSchemaName(): Promise<string | null> {
@@ -3957,7 +3957,7 @@ export class Schema {
 
   /**
    * The connection's schema search order, or `null` where the dialect has no such concept (the
-   * `Schema::getCurrentSchemaListing` equivalent) — only Postgres has one (`search_path`); SQL
+   * `Schema::getCurrentSchemaListing` equivalent) - only Postgres has one (`search_path`); SQL
    * Server has a single default schema, not a search order (see {@link getCurrentSchemaName}).
    */
   async getCurrentSchemaListing(): Promise<string[] | null> {
@@ -3971,7 +3971,7 @@ export class Schema {
    *
    * Unlike the reference framework's synchronous version (which reads the default schema from connection config),
    * this is `async`: this port has no connection config to read a default schema from, only the
-   * live connection itself, so resolving `withDefaultSchema: true` means actually asking it —
+   * live connection itself, so resolving `withDefaultSchema: true` means actually asking it -
    * there is no way to do that synchronously.
    */
   async parseSchemaAndTable(

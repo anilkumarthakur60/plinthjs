@@ -98,16 +98,16 @@ export interface GracefulShutdownOptions {
   signals?: readonly NodeJS.Signals[]
   /** Milliseconds to wait for in-flight requests before forcing exit. Default `10000`. */
   timeout?: number
-  /** Run after the server stops accepting and before exit — close DB pools, flush logs, etc. */
+  /** Run after the server stops accepting and before exit - close DB pools, flush logs, etc. */
   onShutdown?: () => void | Promise<void>
   /** Exit hook (override in tests). Default `process.exit`. */
   exit?: (code: number) => void
 }
 
 /**
- * Drain and stop a server on a termination signal — the production lifecycle Node needs (k8s/systemd
+ * Drain and stop a server on a termination signal - the production lifecycle Node needs (k8s/systemd
  * send `SIGTERM` on a rolling deploy). Stops accepting new connections, lets in-flight requests
- * finish (up to `timeout`), runs `onShutdown` (close the DB, etc.), then exits 0 — or exits 1 if the
+ * finish (up to `timeout`), runs `onShutdown` (close the DB, etc.), then exits 0 - or exits 1 if the
  * drain times out. Returns an unsubscribe function that removes the signal handlers.
  */
 export function gracefulShutdown(

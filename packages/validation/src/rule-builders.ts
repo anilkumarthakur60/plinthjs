@@ -1,5 +1,5 @@
 /**
- * Fluent rule builders — the conventional API plus the dedicated
+ * Fluent rule builders - the conventional API plus the dedicated
  * `Rules\Exists`/`Rules\Unique`/`Rules\Enum`/`Rules\Password`/`Rules\Dimensions`/`Rules\File`
  * objects. Builders compose with plain string rules inside the same rules array:
  *
@@ -40,7 +40,7 @@ function toDefinitions(rules: FieldRules): RuleDefinition[] {
 }
 
 /**
- * Conditionally-applied rules — behind
+ * Conditionally-applied rules - behind
  * `Rule.when()` / `Rule.unless()` / `Rule.requiredIf()`. Expands to its rules (or the defaults)
  * at validation time, when the data is known.
  */
@@ -58,7 +58,7 @@ export class ConditionalRules implements RuleConvertible {
 }
 
 /**
- * The shared base of `Rule.exists()` / `Rule.unique()` — the conventional API
+ * The shared base of `Rule.exists()` / `Rule.unique()` - the conventional API
  * database rules. Carries the table/column plus fluent `where()` constraints; the validator hands
  * it to the injected `PresenceVerifier`.
  */
@@ -73,7 +73,7 @@ abstract class DatabaseRule {
     readonly column: string | null = null,
   ) {}
 
-  /** Add a `where(column, value)` equality constraint — `Rule::unique(...)->where(...)`. */
+  /** Add a `where(column, value)` equality constraint - `Rule::unique(...)->where(...)`. */
   where(column: string, value: unknown): this {
     this.wheres.push([column, value])
     return this
@@ -95,7 +95,7 @@ export class UniqueRule extends DatabaseRule implements DatabaseRuleDefinition {
   /** The column the ignored id lives in; defaults to `id`. */
   ignoreColumn: string | undefined
 
-  /** Ignore the row whose `column` (default `id`) equals `id` — `Rule::unique(...)->ignore()`. */
+  /** Ignore the row whose `column` (default `id`) equals `id` - `Rule::unique(...)->ignore()`. */
   ignore(id: unknown, column = 'id'): this {
     this.ignoreId = id
     this.ignoreColumn = column
@@ -156,18 +156,18 @@ export class Password implements RuleObject {
   private requireNumbers = false
   private requireSymbols = false
 
-  /** Start a builder with a minimum length — `Password::min(8)`. */
+  /** Start a builder with a minimum length - `Password::min(8)`. */
   static min(length: number): Password {
     return new Password().min(length)
   }
 
-  /** The configured app-wide default (or `min(8)` when none was set) — `Password::default()`. */
+  /** The configured app-wide default (or `min(8)` when none was set) - `Password::default()`. */
   static default(): Password {
     return Password.defaultFactory === undefined ? Password.min(8) : Password.defaultFactory()
   }
 
   /**
-   * Set (or clear) the app-wide default factory — `Password::defaults(fn () => ...)`. Called
+   * Set (or clear) the app-wide default factory - `Password::defaults(fn () => ...)`. Called
    * without arguments it returns the current default.
    */
   static defaults(factory?: () => Password): Password | undefined {
@@ -279,7 +279,7 @@ export class DimensionsRule implements RuleConvertible {
     return this.constrain('max_height', String(pixels))
   }
 
-  /** Require a width/height ratio — a number (`1.5`) or a fraction string (`'3/2'`). */
+  /** Require a width/height ratio - a number (`1.5`) or a fraction string (`'3/2'`). */
   ratio(ratio: number | string): this {
     return this.constrain('ratio', String(ratio))
   }
@@ -297,7 +297,7 @@ export class DimensionsRule implements RuleConvertible {
 }
 
 /**
- * The `Rule.file()` / `Rule.imageFile()` builder — the conventional API and
+ * The `Rule.file()` / `Rule.imageFile()` builder - the conventional API and
  * `Rules\ImageFile` equivalent. Expands to `file`/`image` plus any `mimes`/`min`/`max` rules.
  */
 export class FileRule implements RuleConvertible {
@@ -307,7 +307,7 @@ export class FileRule implements RuleConvertible {
 
   constructor(private readonly base: 'file' | 'image' = 'file') {}
 
-  /** Restrict to the given extensions — `File::types(['jpg', 'png'])`. */
+  /** Restrict to the given extensions - `File::types(['jpg', 'png'])`. */
   types(extensions: string[]): this {
     this.allowedExtensions = [...extensions]
     return this
@@ -341,32 +341,32 @@ export class FileRule implements RuleConvertible {
  * fluent rule objects; every product composes with plain string rules in the same rules array.
  */
 export const Rule = {
-  /** `Rule::in([...])` — membership in the given values. */
+  /** `Rule::in([...])` - membership in the given values. */
   in(values: readonly unknown[]): string {
     return `in:${values.map(String).join(',')}`
   },
 
-  /** `Rule::notIn([...])` — absence from the given values. */
+  /** `Rule::notIn([...])` - absence from the given values. */
   notIn(values: readonly unknown[]): string {
     return `not_in:${values.map(String).join(',')}`
   },
 
-  /** `Rule::requiredIf(...)` — `required` when the condition holds. */
+  /** `Rule::requiredIf(...)` - `required` when the condition holds. */
   requiredIf(condition: RuleCondition): ConditionalRules {
     return new ConditionalRules(condition, 'required')
   },
 
-  /** `Rule::excludeIf(...)` — `exclude` when the condition holds. */
+  /** `Rule::excludeIf(...)` - `exclude` when the condition holds. */
   excludeIf(condition: RuleCondition): ConditionalRules {
     return new ConditionalRules(condition, 'exclude')
   },
 
-  /** `Rule::prohibitedIf(...)` — `prohibited` when the condition holds. */
+  /** `Rule::prohibitedIf(...)` - `prohibited` when the condition holds. */
   prohibitedIf(condition: RuleCondition): ConditionalRules {
     return new ConditionalRules(condition, 'prohibited')
   },
 
-  /** `Rule::when(condition, rules, defaultRules)` — apply `rules` only when the condition holds. */
+  /** `Rule::when(condition, rules, defaultRules)` - apply `rules` only when the condition holds. */
   when(
     condition: RuleCondition,
     rules: FieldRules,
@@ -375,7 +375,7 @@ export const Rule = {
     return new ConditionalRules(condition, rules, defaultRules)
   },
 
-  /** `Rule::unless(condition, rules, defaultRules)` — apply `rules` unless the condition holds. */
+  /** `Rule::unless(condition, rules, defaultRules)` - apply `rules` unless the condition holds. */
   unless(
     condition: RuleCondition,
     rules: FieldRules,
@@ -386,32 +386,32 @@ export const Rule = {
     return new ConditionalRules(inverted, rules, defaultRules)
   },
 
-  /** `Rule::exists(table, column)` — a row must exist (requires a `PresenceVerifier`). */
+  /** `Rule::exists(table, column)` - a row must exist (requires a `PresenceVerifier`). */
   exists(table: string, column?: string): ExistsRule {
     return new ExistsRule(table, column ?? null)
   },
 
-  /** `Rule::unique(table, column)` — no other row may match (requires a `PresenceVerifier`). */
+  /** `Rule::unique(table, column)` - no other row may match (requires a `PresenceVerifier`). */
   unique(table: string, column?: string): UniqueRule {
     return new UniqueRule(table, column ?? null)
   },
 
-  /** `Rule::enum(...)` — membership in an array of values or a TypeScript enum object. */
+  /** `Rule::enum(...)` - membership in an array of values or a TypeScript enum object. */
   enum(source: readonly unknown[] | Record<string, string | number>): EnumRule {
     return new EnumRule(source)
   },
 
-  /** `File::default()` — a fluent uploaded-file rule. */
+  /** `File::default()` - a fluent uploaded-file rule. */
   file(): FileRule {
     return new FileRule('file')
   },
 
-  /** `File::image()` — a fluent image-file rule. */
+  /** `File::image()` - a fluent image-file rule. */
   imageFile(): FileRule {
     return new FileRule('image')
   },
 
-  /** `Rule::dimensions()` — a fluent image-dimensions rule. */
+  /** `Rule::dimensions()` - a fluent image-dimensions rule. */
   dimensions(): DimensionsRule {
     return new DimensionsRule()
   },

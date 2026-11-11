@@ -1,11 +1,11 @@
 /**
- * `SqliteDriver` — the first {@link Driver}, backed by Node's built-in `node:sqlite`
+ * `SqliteDriver` - the first {@link Driver}, backed by Node's built-in `node:sqlite`
  * (`DatabaseSync`). Zero native dependencies. SQLite is synchronous, so each method wraps a
  * synchronous call in a resolved promise to satisfy the async `Driver` contract.
  */
 import { createRequire } from 'node:module'
 
-// Type-only import (fully erased — no runtime `node:sqlite` import is emitted).
+// Type-only import (fully erased - no runtime `node:sqlite` import is emitted).
 import type { Binding, Driver, Row, StatementResult } from './driver'
 import type { DatabaseSync } from 'node:sqlite'
 
@@ -50,7 +50,7 @@ export class SqliteDriver implements Driver {
   }
 }
 
-/** node:sqlite accepts null | number | bigint | string | Uint8Array — coerce the rest. */
+/** node:sqlite accepts null | number | bigint | string | Uint8Array - coerce the rest. */
 type SqliteValue = null | number | bigint | string | Uint8Array
 
 function normalize(bindings: readonly Binding[]): SqliteValue[] {

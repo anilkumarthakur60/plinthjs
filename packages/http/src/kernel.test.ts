@@ -16,7 +16,7 @@ const retry: Middleware = async (req, next) => {
   return next(req)
 }
 
-describe('HttpKernel — dispatch', () => {
+describe('HttpKernel - dispatch', () => {
   it('runs a closure route and returns its response', async () => {
     const router = new Router()
     router.get('/ping', () => Response.json({ pong: true }))
@@ -63,7 +63,7 @@ describe('HttpKernel — dispatch', () => {
   })
 })
 
-describe('HttpKernel — middleware', () => {
+describe('HttpKernel - middleware', () => {
   it('runs global then route middleware around the handler, outermost first', async () => {
     const log: string[] = []
     const tag =
@@ -110,7 +110,7 @@ describe('HttpKernel — middleware', () => {
   })
 })
 
-describe('HttpKernel — errors', () => {
+describe('HttpKernel - errors', () => {
   it('renders a 404 for an unmatched route', async () => {
     const kernel = new HttpKernel(new Router())
     const res = await kernel.handle(get('/missing'))
@@ -147,7 +147,7 @@ describe('HttpKernel — errors', () => {
   })
 })
 
-describe('HttpKernel — result coercion', () => {
+describe('HttpKernel - result coercion', () => {
   it('wraps a returned string as HTML', async () => {
     const router = new Router()
     router.get('/x', () => 'hello')
@@ -181,7 +181,7 @@ describe('HttpKernel — result coercion', () => {
   })
 })
 
-describe('HttpKernel — route pipeline caching', () => {
+describe('HttpKernel - route pipeline caching', () => {
   it('reuses the composed pipeline across dispatches without leaking state', async () => {
     const log: string[] = []
     const mw: Middleware = (req, next) => {

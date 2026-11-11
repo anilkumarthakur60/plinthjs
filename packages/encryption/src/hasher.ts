@@ -1,9 +1,9 @@
 /**
- * `Hasher` — password hashing over `node:crypto`'s `scryptSync`.
+ * `Hasher` - password hashing over `node:crypto`'s `scryptSync`.
  *
  *
  * NOTE ON ALGORITHM: the reference framework defaults to bcrypt and offers argon2i/argon2id. Both are native
- * dependencies in Node. To keep Plinth dependency-free, this port uses scrypt — a memory-hard
+ * dependencies in Node. To keep Plinth dependency-free, this port uses scrypt - a memory-hard
  * KDF built into `node:crypto`. It is a standardized, well-regarded password hash and an
  * acceptable substitute for the port. Hashes are self-describing
  * (`scrypt$<N>$<r>$<p>$<saltB64>$<hashB64>`) so parameters can be tuned and detected over time.
@@ -187,7 +187,7 @@ export class Hasher {
   }
 
   /**
-   * Determine whether a value is already a Plinth scrypt hash — i.e. it parses as the
+   * Determine whether a value is already a Plinth scrypt hash - i.e. it parses as the
    * self-describing `scrypt$N$r$p$salt$hash` format with a non-empty salt and digest.
    */
   isHashed(value: string): boolean {
@@ -196,8 +196,8 @@ export class Hasher {
   }
 
   /**
-   * Verify that the given (or default) cost parameters are sane — `cost` a power of two greater
-   * than one, `blockSize`/`parallelism` positive integers — and that a test hash actually
+   * Verify that the given (or default) cost parameters are sane - `cost` a power of two greater
+   * than one, `blockSize`/`parallelism` positive integers - and that a test hash actually
    * round-trips under them.
    */
   verifyConfiguration(options?: HashOptions): boolean {

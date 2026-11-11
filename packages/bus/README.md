@@ -65,7 +65,7 @@ await bus.dispatch(new PingCommand()) // => 'pong'
 
 ### Synchronous dispatch
 
-`dispatchSync` returns the handler's result without awaiting — it throws if any handler or
+`dispatchSync` returns the handler's result without awaiting - it throws if any handler or
 middleware actually does async work.
 
 ```ts

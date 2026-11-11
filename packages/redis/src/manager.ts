@@ -6,7 +6,7 @@
  *
  * Connections are described by a registry of configs (`name -> { host, port, … }`), the
  * `config/database.php` `redis` array equivalent. {@link RedisManager.extend} swaps in a bespoke
- * factory for a name (the `Redis::extend` hook), and resolving an unknown name throws — matching the
+ * factory for a name (the `Redis::extend` hook), and resolving an unknown name throws - matching the
  * other Plinth managers (`CacheManager`, etc.).
  */
 
@@ -14,7 +14,7 @@ import { RedisConnection } from './connection'
 
 import type { RedisConnectionConfig, SocketFactory } from './connection'
 
-/** Builds a {@link RedisConnection} for a named connection on demand — the `Redis::extend` closure. */
+/** Builds a {@link RedisConnection} for a named connection on demand - the `Redis::extend` closure. */
 export type ConnectionFactory = () => RedisConnection
 
 /** Options for a {@link RedisManager}. The `config/database.php` `redis` block equivalent. */
@@ -28,7 +28,7 @@ export interface RedisManagerOptions {
 }
 
 /**
- * `RedisManager` — resolves and caches named Redis connections, following the conventional design
+ * `RedisManager` - resolves and caches named Redis connections, following the conventional design
  * equivalent. Application code asks for `connection(name)`; the manager builds the
  * {@link RedisConnection} from the registered config (or custom factory) once and reuses it
  * thereafter.
@@ -58,7 +58,7 @@ export class RedisManager {
   }
 
   /**
-   * Register (or replace) a connection factory under `name` — the `Redis::extend` equivalent. Drops
+   * Register (or replace) a connection factory under `name` - the `Redis::extend` equivalent. Drops
    * any previously resolved connection for that name so the next resolution rebuilds it. Returns
    * `this` for chaining.
    *
@@ -73,7 +73,7 @@ export class RedisManager {
 
   /**
    * Resolve the connection `name` (or the default) to a {@link RedisConnection}, building it from the
-   * registered factory or config on first use and caching it — the `Redis::connection` equivalent.
+   * registered factory or config on first use and caching it - the `Redis::connection` equivalent.
    * Throws when neither a factory nor a config is registered for the name.
    *
    * @param name The connection name; the default connection when omitted.
@@ -104,7 +104,7 @@ export class RedisManager {
   }
 
   /**
-   * Disconnect and forget every resolved connection — useful between tests or on shutdown. Pending
+   * Disconnect and forget every resolved connection - useful between tests or on shutdown. Pending
    * commands on each are rejected. Unresolved (never-built) connections are unaffected.
    */
   disconnectAll(): void {

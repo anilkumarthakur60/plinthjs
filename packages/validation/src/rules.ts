@@ -3,8 +3,8 @@
  *
  * Each rule is a pure predicate `(value, params, data, context?) => boolean`: it answers "does
  * this value satisfy the rule?" given any colon-parameters (`min:3` → `['3']`), the full data set
- * (needed by cross-field rules like `same`/`gt`/`required_if`), and — for rules that care about
- * key presence or wildcard siblings (`present`, `filled`, `distinct`) — a {@link RuleContext}
+ * (needed by cross-field rules like `same`/`gt`/`required_if`), and - for rules that care about
+ * key presence or wildcard siblings (`present`, `filled`, `distinct`) - a {@link RuleContext}
  * carrying the concrete field path and the original (possibly wildcarded) rule pattern. The
  * {@link Validator} drives these and turns a `false` result into a message via
  * {@link defaultMessages}.
@@ -191,7 +191,7 @@ function timezones(): Set<string> {
   return timezoneNames
 }
 
-/** Collect every value matching a (possibly wildcarded) dot-path — used by `in_array`/`distinct`. */
+/** Collect every value matching a (possibly wildcarded) dot-path - used by `in_array`/`distinct`. */
 function valuesAtPattern(data: unknown, pattern: string): unknown[] {
   if (!pattern.includes('*')) {
     const direct = dataGet(data, pattern)
@@ -252,7 +252,7 @@ export const rules: Record<string, RulePredicate> = {
 
   array: (value) => Array.isArray(value),
 
-  /** The `list` rule — an array with sequential integer keys. */
+  /** The `list` rule - an array with sequential integer keys. */
   list: (value) => Array.isArray(value) && Object.keys(value).length === value.length,
 
   email: (value) => typeof value === 'string' && EMAIL_RE.test(value),
@@ -261,7 +261,7 @@ export const rules: Record<string, RulePredicate> = {
 
   /**
    * The `active_url` rule. Conventional implementations resolve DNS (`dns_get_record`); staying dependency- and
-   * network-free, this instead validates URL shape — `http(s)` scheme plus a non-empty host.
+   * network-free, this instead validates URL shape - `http(s)` scheme plus a non-empty host.
    */
   active_url: (value) => {
     if (typeof value !== 'string') return false
@@ -282,7 +282,7 @@ export const rules: Record<string, RulePredicate> = {
     return size >= Number(params[0]) && size <= Number(params[1])
   },
 
-  /** The `size` rule — the value's {@link sizeOf} must equal the parameter exactly. */
+  /** The `size` rule - the value's {@link sizeOf} must equal the parameter exactly. */
   size: (value, params) => sizeOf(value) === Number(params[0]),
 
   // Field-or-value comparisons.
@@ -306,7 +306,7 @@ export const rules: Record<string, RulePredicate> = {
     return operands !== null && operands[0] <= operands[1]
   },
 
-  /** The `multiple_of` rule — numeric and evenly divisible by the parameter. */
+  /** The `multiple_of` rule - numeric and evenly divisible by the parameter. */
   multiple_of: (value, params) => {
     if (!isNumericValue(value) || !isNumericValue(params[0] ?? '')) return false
     const divisor = Number(params[0])
@@ -315,7 +315,7 @@ export const rules: Record<string, RulePredicate> = {
     return Math.abs(quotient - Math.round(quotient)) < 1e-9
   },
 
-  /** The `decimal:min[,max]` rule — numeric with the given number of decimal places. */
+  /** The `decimal:min[,max]` rule - numeric with the given number of decimal places. */
   decimal: (value, params) => {
     if (!isNumericValue(value)) return false
     const match = /^[+-]?\d*\.?(\d*)$/.exec(String(value))
@@ -326,7 +326,7 @@ export const rules: Record<string, RulePredicate> = {
     return places >= min && places <= max
   },
 
-  /** The `digits:n` rule — all digits, exactly `n` long (numbers are checked by their string form). */
+  /** The `digits:n` rule - all digits, exactly `n` long (numbers are checked by their string form). */
   digits: (value, params) => digitString(value)?.length === Number(params[0]),
 
   digits_between: (value, params) => {
@@ -347,7 +347,7 @@ export const rules: Record<string, RulePredicate> = {
   },
 
   /**
-   * The `distinct` rule — within a wildcard pattern (`items.*.id`), the value must not repeat in
+   * The `distinct` rule - within a wildcard pattern (`items.*.id`), the value must not repeat in
    * any sibling branch. Supports the `strict` (===) and `ignore_case` modifiers.
    */
   distinct: (value, params, data, context) => {
@@ -373,7 +373,7 @@ export const rules: Record<string, RulePredicate> = {
   /** framework-style alias of `notIn` (`not_in:foo,bar`). */
   not_in: (value, params) => !params.includes(stringifyValue(value)),
 
-  /** The `in_array:other.*` rule — the value must appear among the other field's values. */
+  /** The `in_array:other.*` rule - the value must appear among the other field's values. */
   in_array: (value, params, data) => {
     const pattern = params[0] ?? ''
     return valuesAtPattern(data, pattern).some(
@@ -387,7 +387,7 @@ export const rules: Record<string, RulePredicate> = {
     return buildRegex(pattern).test(value)
   },
 
-  /** The `not_regex` rule — the inverse of `regex`. */
+  /** The `not_regex` rule - the inverse of `regex`. */
   not_regex: (value, params) => {
     if (typeof value !== 'string') return false
     return !buildRegex(params.join(',')).test(value)
@@ -405,14 +405,14 @@ export const rules: Record<string, RulePredicate> = {
 
   // ─── Date / time ────────────────────────────────────────────────────────────────────────────
 
-  /** The `date` rule — parseable as a date (see {@link parseDate} for the accepted forms). */
+  /** The `date` rule - parseable as a date (see {@link parseDate} for the accepted forms). */
   date: (value) => parseDate(value) !== null,
 
-  /** The `date_format` rule — matches one of the given `Y-m-d H:i:s`-style formats exactly. */
+  /** The `date_format` rule - matches one of the given `Y-m-d H:i:s`-style formats exactly. */
   date_format: (value, params) =>
     typeof value === 'string' && params.some((format) => parseDateFormat(value, format) !== null),
 
-  /** The `date_equals` rule — same instant as the other field or literal date. */
+  /** The `date_equals` rule - same instant as the other field or literal date. */
   date_equals: (value, params, data) =>
     dateComparison(value, params, data, (own, other) => own === other),
 
@@ -426,7 +426,7 @@ export const rules: Record<string, RulePredicate> = {
   after_or_equal: (value, params, data) =>
     dateComparison(value, params, data, (own, other) => own >= other),
 
-  /** The `timezone` rule — an IANA zone name per `Intl.supportedValuesOf('timeZone')`. */
+  /** The `timezone` rule - an IANA zone name per `Intl.supportedValuesOf('timeZone')`. */
   timezone: (value) => typeof value === 'string' && timezones().has(value),
 
   // ─── Acceptance / presence ──────────────────────────────────────────────────────────────────
@@ -497,11 +497,11 @@ export const rules: Record<string, RulePredicate> = {
       ? context === undefined || !hasKey(data, context.field)
       : true,
 
-  /** The `filled` rule — when the key is present, the value must not be empty. */
+  /** The `filled` rule - when the key is present, the value must not be empty. */
   filled: (value, params, data, context) =>
     context !== undefined && hasKey(data, context.field) ? isPresent(value) : true,
 
-  /** The `prohibited` rule — fails whenever it runs (it only runs on a non-empty value). */
+  /** The `prohibited` rule - fails whenever it runs (it only runs on a non-empty value). */
   prohibited: () => false,
 
   prohibited_if: (value, params, data) => {
@@ -514,10 +514,10 @@ export const rules: Record<string, RulePredicate> = {
     return expected.includes(stringifyValue(dataGet(data, other ?? '')))
   },
 
-  /** The `prohibits` rule — when this field is filled, the listed fields must be missing/empty. */
+  /** The `prohibits` rule - when this field is filled, the listed fields must be missing/empty. */
   prohibits: (value, params, data) => params.every((field) => !isPresent(dataGet(data, field))),
 
-  /** The `required_array_keys` rule — an object/array carrying every listed key. */
+  /** The `required_array_keys` rule - an object/array carrying every listed key. */
   required_array_keys: (value, params) => {
     if (typeof value !== 'object' || value === null) return false
     return params.every((key) => Object.hasOwn(value, key))
@@ -555,7 +555,7 @@ export const rules: Record<string, RulePredicate> = {
 
   // ─── String / format ────────────────────────────────────────────────────────────────────────
 
-  /** The `alpha` rule — Unicode letters by default, ASCII-only with the `ascii` parameter. */
+  /** The `alpha` rule - Unicode letters by default, ASCII-only with the `ascii` parameter. */
   alpha: (value, params) => {
     if (typeof value !== 'string') return false
     return params.includes('ascii') ? /^[a-z]+$/i.test(value) : /^[\p{L}\p{M}]+$/u.test(value)
@@ -573,7 +573,7 @@ export const rules: Record<string, RulePredicate> = {
     return params.includes('ascii') ? /^[a-z0-9]+$/i.test(text) : /^[\p{L}\p{M}\p{N}]+$/u.test(text)
   },
 
-  /** The `ascii` rule — 7-bit characters only. */
+  /** The `ascii` rule - 7-bit characters only. */
   ascii: (value) =>
     typeof value === 'string' &&
     // eslint-disable-next-line @typescript-eslint/no-misused-spread -- code-point iteration is exactly the 7-bit check
@@ -591,12 +591,12 @@ export const rules: Record<string, RulePredicate> = {
   doesnt_end_with: (value, params) =>
     typeof value === 'string' && !params.some((suffix) => value.endsWith(suffix)),
 
-  /** The `contains` rule — an array containing every listed value. */
+  /** The `contains` rule - an array containing every listed value. */
   contains: (value, params) =>
     Array.isArray(value) &&
     params.every((needle) => value.some((item) => stringifyValue(item) === needle)),
 
-  /** The `doesnt_contain` rule — an array containing none of the listed values. */
+  /** The `doesnt_contain` rule - an array containing none of the listed values. */
   doesnt_contain: (value, params) =>
     Array.isArray(value) &&
     !params.some((needle) => value.some((item) => stringifyValue(item) === needle)),
@@ -611,11 +611,11 @@ export const rules: Record<string, RulePredicate> = {
 
   ipv6: (value) => typeof value === 'string' && isIPv6(value),
 
-  /** The `mac_address` rule — colon/hyphen pairs or Cisco dotted-quad style. */
+  /** The `mac_address` rule - colon/hyphen pairs or Cisco dotted-quad style. */
   mac_address: (value) =>
     typeof value === 'string' && (MAC_COLON_RE.test(value) || MAC_CISCO_RE.test(value)),
 
-  /** The `uuid` rule — RFC 4122 shaped, optionally pinned to a version (`uuid:4`). */
+  /** The `uuid` rule - RFC 4122 shaped, optionally pinned to a version (`uuid:4`). */
   uuid: (value, params) => {
     if (typeof value !== 'string') return false
     const match = UUID_RE.exec(value)
@@ -625,7 +625,7 @@ export const rules: Record<string, RulePredicate> = {
 
   ulid: (value) => typeof value === 'string' && ULID_RE.test(value),
 
-  /** The `json` rule — a string that parses as JSON. */
+  /** The `json` rule - a string that parses as JSON. */
   json: (value) => {
     if (typeof value !== 'string') return false
     try {
@@ -640,11 +640,11 @@ export const rules: Record<string, RulePredicate> = {
 
   // ─── Files ──────────────────────────────────────────────────────────────────────────────────
 
-  /** The `file` rule — an uploaded file instance. */
+  /** The `file` rule - an uploaded file instance. */
   file: (value) => isUploadedFile(value),
 
   /**
-   * The `image` rule — content sniffed as JPEG/PNG/GIF/WebP/BMP, falling back to the client-declared MIME type when the content is
+   * The `image` rule - content sniffed as JPEG/PNG/GIF/WebP/BMP, falling back to the client-declared MIME type when the content is
    * inconclusive.
    */
   image: (value, params) => {
@@ -658,7 +658,7 @@ export const rules: Record<string, RulePredicate> = {
   },
 
   /**
-   * The `mimes:jpg,png,…` rule — the file's extension list. Sniffed content wins (a JPEG renamed
+   * The `mimes:jpg,png,…` rule - the file's extension list. Sniffed content wins (a JPEG renamed
    * `.png` fails `mimes:png`); non-image content falls back to the client original extension.
    */
   mimes: (value, params) => {
@@ -671,7 +671,7 @@ export const rules: Record<string, RulePredicate> = {
     return allowed.has(value.getClientOriginalExtension())
   },
 
-  /** The `mimetypes:image/png,…` rule — sniffed MIME when possible, client MIME otherwise. */
+  /** The `mimetypes:image/png,…` rule - sniffed MIME when possible, client MIME otherwise. */
   mimetypes: (value, params) => {
     if (!isUploadedFile(value)) return false
     const allowed = new Set(params.map((mime) => mime.toLowerCase()))
@@ -680,7 +680,7 @@ export const rules: Record<string, RulePredicate> = {
     return allowed.has(value.getMimeType().toLowerCase())
   },
 
-  /** The `extensions:jpg,…` rule — the client original extension must be listed. */
+  /** The `extensions:jpg,…` rule - the client original extension must be listed. */
   extensions: (value, params) => {
     if (!isUploadedFile(value)) return false
     const allowed = params.map((extension) => extension.toLowerCase())
@@ -688,7 +688,7 @@ export const rules: Record<string, RulePredicate> = {
   },
 
   /**
-   * The `dimensions` rule — `min_width`/`max_width`/`min_height`/`max_height`/`width`/`height`/
+   * The `dimensions` rule - `min_width`/`max_width`/`min_height`/`max_height`/`width`/`height`/
    * `ratio` constraints read from the image header.
    */
   dimensions: (value, params) => {
@@ -767,7 +767,7 @@ function buildRegex(pattern: string): RegExp {
 }
 
 /**
- * Default, human-readable failure messages — the `validation` lang-file equivalent. Each entry is
+ * Default, human-readable failure messages - the `validation` lang-file equivalent. Each entry is
  * a template; `:attribute`, `:other`, `:min`, `:max`, `:values`, etc. are interpolated by
  * {@link formatMessage}. Keyed by rule name.
  */
@@ -894,7 +894,7 @@ const PLACEHOLDER_ORDER = [
 ] as const
 
 /**
- * Per-rule placeholder overrides — the `replaceAcceptedIf()`-style replacers. Rules whose first
+ * Per-rule placeholder overrides - the `replaceAcceptedIf()`-style replacers. Rules whose first
  * parameter is another field name map `:value`/`:values` to the *remaining* parameters.
  */
 const placeholderOverrides: Record<string, (params: string[]) => Record<string, string>> = {
@@ -914,7 +914,7 @@ const placeholderOverrides: Record<string, (params: string[]) => Record<string, 
   date_format: (params) => ({ ':format': params.join(', ') }),
 }
 
-/** `:other` is the first param, `:value` the rest — shared by the `*_if`/`*_unless` replacers. */
+/** `:other` is the first param, `:value` the rest - shared by the `*_if`/`*_unless` replacers. */
 function otherAndValue(params: string[]): Record<string, string> {
   return { ':other': params[0] ?? '', ':value': params.slice(1).join(', ') }
 }

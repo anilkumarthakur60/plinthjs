@@ -10,7 +10,7 @@
 import type { LogContext } from './handler'
 
 /**
- * The snapshot produced by {@link Context.dehydrate} and consumed by {@link Context.hydrate} —
+ * The snapshot produced by {@link Context.dehydrate} and consumed by {@link Context.hydrate} -
  * both compartments, deep-copied so later mutations of the live repository don't leak in. The
  * the usual queue-propagation payload equivalent.
  */
@@ -22,7 +22,7 @@ export interface DehydratedContext {
 }
 
 /**
- * `Context` — visible + hidden contextual data shared across log lines.
+ * `Context` - visible + hidden contextual data shared across log lines.
  * Attach one to a `Logger` (or a `LogManager`)
  * and every record's context is enriched with the visible compartment; hidden values never
  * appear on a line but survive {@link Context.dehydrate} / {@link Context.hydrate} round-trips.
@@ -31,9 +31,9 @@ export class Context {
   private data: LogContext = {}
   private hidden: LogContext = {}
 
-  /** Add one visible value under `key` — the `Context::add` equivalent. Returns `this`. */
+  /** Add one visible value under `key` - the `Context::add` equivalent. Returns `this`. */
   add(key: string, value: unknown): this
-  /** Merge a record of visible values, later keys winning — the array form of `Context::add`. */
+  /** Merge a record of visible values, later keys winning - the array form of `Context::add`. */
   add(values: LogContext): this
   add(key: string | LogContext, value?: unknown): this {
     if (typeof key === 'string') {
@@ -44,27 +44,27 @@ export class Context {
     return this
   }
 
-  /** Whether a visible value exists under `key` — the `Context::has` equivalent. */
+  /** Whether a visible value exists under `key` - the `Context::has` equivalent. */
   has(key: string): boolean {
     return Object.hasOwn(this.data, key)
   }
 
-  /** Whether no visible value exists under `key` — the `Context::missing` equivalent. */
+  /** Whether no visible value exists under `key` - the `Context::missing` equivalent. */
   missing(key: string): boolean {
     return !this.has(key)
   }
 
-  /** The visible value under `key`, or `undefined` — the `Context::get` equivalent. */
+  /** The visible value under `key`, or `undefined` - the `Context::get` equivalent. */
   get(key: string): unknown {
     return this.data[key]
   }
 
-  /** A snapshot copy of all visible data — the `Context::all` equivalent. */
+  /** A snapshot copy of all visible data - the `Context::all` equivalent. */
   all(): LogContext {
     return { ...this.data }
   }
 
-  /** The visible values of just `keys` (absent keys omitted) — the `Context::only` equivalent. */
+  /** The visible values of just `keys` (absent keys omitted) - the `Context::only` equivalent. */
   only(keys: readonly string[]): LogContext {
     const picked: LogContext = {}
     for (const key of keys) {
@@ -73,7 +73,7 @@ export class Context {
     return picked
   }
 
-  /** Drop the visible value(s) under `key` — the `Context::forget` equivalent. Returns `this`. */
+  /** Drop the visible value(s) under `key` - the `Context::forget` equivalent. Returns `this`. */
   forget(key: string | readonly string[]): this {
     for (const item of typeof key === 'string' ? [key] : key) {
       // eslint-disable-next-line @typescript-eslint/no-dynamic-delete -- string-keyed bag by design
@@ -82,9 +82,9 @@ export class Context {
     return this
   }
 
-  /** Add one hidden value under `key` — the `Context::addHidden` equivalent. Returns `this`. */
+  /** Add one hidden value under `key` - the `Context::addHidden` equivalent. Returns `this`. */
   addHidden(key: string, value: unknown): this
-  /** Merge a record of hidden values, later keys winning — the array form of `addHidden`. */
+  /** Merge a record of hidden values, later keys winning - the array form of `addHidden`. */
   addHidden(values: LogContext): this
   addHidden(key: string | LogContext, value?: unknown): this {
     if (typeof key === 'string') {
@@ -95,22 +95,22 @@ export class Context {
     return this
   }
 
-  /** Whether a hidden value exists under `key` — the `Context::hasHidden` equivalent. */
+  /** Whether a hidden value exists under `key` - the `Context::hasHidden` equivalent. */
   hasHidden(key: string): boolean {
     return Object.hasOwn(this.hidden, key)
   }
 
-  /** The hidden value under `key`, or `undefined` — the `Context::getHidden` equivalent. */
+  /** The hidden value under `key`, or `undefined` - the `Context::getHidden` equivalent. */
   getHidden(key: string): unknown {
     return this.hidden[key]
   }
 
-  /** A snapshot copy of all hidden data — the `Context::allHidden` equivalent. */
+  /** A snapshot copy of all hidden data - the `Context::allHidden` equivalent. */
   allHidden(): LogContext {
     return { ...this.hidden }
   }
 
-  /** The hidden values of just `keys` (absent keys omitted) — the `onlyHidden` equivalent. */
+  /** The hidden values of just `keys` (absent keys omitted) - the `onlyHidden` equivalent. */
   onlyHidden(keys: readonly string[]): LogContext {
     const picked: LogContext = {}
     for (const key of keys) {
@@ -119,7 +119,7 @@ export class Context {
     return picked
   }
 
-  /** Drop the hidden value(s) under `key` — the `forgetHidden` equivalent. Returns `this`. */
+  /** Drop the hidden value(s) under `key` - the `forgetHidden` equivalent. Returns `this`. */
   forgetHidden(key: string | readonly string[]): this {
     for (const item of typeof key === 'string' ? [key] : key) {
       // eslint-disable-next-line @typescript-eslint/no-dynamic-delete -- string-keyed bag by design
@@ -129,7 +129,7 @@ export class Context {
   }
 
   /**
-   * Append `values` to the visible stack under `key`, creating it as an array when absent — the
+   * Append `values` to the visible stack under `key`, creating it as an array when absent - the
    * `Context::push` equivalent (breadcrumbs). Throws when `key` holds a non-array value.
    */
   push(key: string, ...values: unknown[]): this {
@@ -142,7 +142,7 @@ export class Context {
   }
 
   /**
-   * Append `values` to the hidden stack under `key` — the `Context::pushHidden` equivalent.
+   * Append `values` to the hidden stack under `key` - the `Context::pushHidden` equivalent.
    * Throws when `key` holds a non-array value.
    */
   pushHidden(key: string, ...values: unknown[]): this {
@@ -156,7 +156,7 @@ export class Context {
 
   /**
    * Invoke `callback(this)` when `condition` is true, `otherwise(this)` when given and it is
-   * false — the `Conditionable::when` equivalent. Returns `this` for chaining either way.
+   * false - the `Conditionable::when` equivalent. Returns `this` for chaining either way.
    */
   when(
     condition: boolean,
@@ -171,12 +171,12 @@ export class Context {
     return this
   }
 
-  /** Whether both compartments are empty — the `Context::isEmpty` equivalent. */
+  /** Whether both compartments are empty - the `Context::isEmpty` equivalent. */
   isEmpty(): boolean {
     return Object.keys(this.data).length === 0 && Object.keys(this.hidden).length === 0
   }
 
-  /** Drop all visible and hidden data — the `Context::flush` equivalent. Returns `this`. */
+  /** Drop all visible and hidden data - the `Context::flush` equivalent. Returns `this`. */
   flush(): this {
     this.data = {}
     this.hidden = {}
@@ -184,7 +184,7 @@ export class Context {
   }
 
   /**
-   * Snapshot both compartments for transport across a queue boundary — the `Context::dehydrate`
+   * Snapshot both compartments for transport across a queue boundary - the `Context::dehydrate`
    * equivalent. Values are deep-copied (`structuredClone`), so later pushes on the live
    * repository don't mutate the snapshot. Returns `null` when the repository is empty, matching
    * the usual (no payload to carry).
@@ -195,7 +195,7 @@ export class Context {
   }
 
   /**
-   * Replace this repository's entire state with a {@link DehydratedContext} snapshot — the
+   * Replace this repository's entire state with a {@link DehydratedContext} snapshot - the
    * `Context::hydrate` equivalent (the queue-worker side). A `null`/`undefined` snapshot simply
    * flushes. The snapshot is deep-copied in, so hydrating twice from one snapshot is safe.
    */

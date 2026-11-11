@@ -1,8 +1,8 @@
 /**
- * `ScopedDisk` — the scoped-disk (`scoped` driver / `Storage::build(['prefix' => ...])`)
+ * `ScopedDisk` - the scoped-disk (`scoped` driver / `Storage::build(['prefix' => ...])`)
  * equivalent. It wraps any {@link Disk} and transparently re-roots it beneath a fixed prefix: every
  * path a caller supplies is resolved under the prefix before delegating, and every key a listing
- * returns is reported relative to the prefix. Traversal is double-guarded — a `..` that would climb
+ * returns is reported relative to the prefix. Traversal is double-guarded - a `..` that would climb
  * above the scope is rejected with {@link PathTraversalError}, so a scoped disk can never reach a
  * sibling subtree of its parent.
  */
@@ -178,7 +178,7 @@ export class ScopedDisk implements Disk {
     return this.parent.replace(this.resolve(path), contents)
   }
 
-  /** {@inheritDoc Disk.glob} — patterns match against keys relative to the scope root. */
+  /** {@inheritDoc Disk.glob} - patterns match against keys relative to the scope root. */
   async glob(pattern: string): Promise<string[]> {
     return matchGlob(await this.allFiles(), pattern)
   }
@@ -211,12 +211,12 @@ export class ScopedDisk implements Disk {
     return this.parent.deleteDirectory(this.resolve(dir))
   }
 
-  /** {@inheritDoc Disk.path} — resolves to the underlying parent disk's location. */
+  /** {@inheritDoc Disk.path} - resolves to the underlying parent disk's location. */
   path(p: string): string {
     return this.parent.path(this.resolve(p))
   }
 
-  /** {@inheritDoc Disk.scope} — composes another prefix onto this scope. */
+  /** {@inheritDoc Disk.scope} - composes another prefix onto this scope. */
   scope(prefix: string): Disk {
     return new ScopedDisk(this, prefix)
   }

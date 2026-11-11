@@ -6,7 +6,7 @@
  * unreachable. Entries under other tag sets keep their own versions and are left untouched.
  *
  * {@link TaggedCache} extends {@link Repository}, so it inherits the full ergonomic surface
- * (`remember`, `pull`, `putMany`, `many`, …) for free — every helper routes through the overridden
+ * (`remember`, `pull`, `putMany`, `many`, …) for free - every helper routes through the overridden
  * key-namespacing primitives and is therefore automatically scoped to the tag set.
  */
 
@@ -37,7 +37,7 @@ export class TagSet {
   }
 
   /**
-   * Reset the version of every tag in the set — the `TagSet::reset` equivalent. Called by a tagged
+   * Reset the version of every tag in the set - the `TagSet::reset` equivalent. Called by a tagged
    * flush: minting new ids leaves every previously derived cache key pointing at a stale namespace.
    */
   async reset(): Promise<void> {
@@ -73,7 +73,7 @@ export class TagSet {
   }
 
   /**
-   * The namespace formed by joining the set's current tag versions — the `TagSet::getNamespace`
+   * The namespace formed by joining the set's current tag versions - the `TagSet::getNamespace`
    * equivalent. Any change to a member tag's version yields a different namespace.
    */
   async getNamespace(): Promise<string> {
@@ -159,7 +159,7 @@ export class TaggedCache extends Repository {
   }
 
   /**
-   * Invalidate only the entries written under this tag set — the `TaggedCache::flush` equivalent.
+   * Invalidate only the entries written under this tag set - the `TaggedCache::flush` equivalent.
    * Re-versions every member tag so all keys derived from the old namespace are orphaned; entries
    * under other tags (and untagged entries) are untouched.
    */
@@ -169,7 +169,7 @@ export class TaggedCache extends Repository {
   }
 
   /**
-   * Map a caller-facing key to its fully namespaced store key — the `TaggedCache::taggedItemKey`
+   * Map a caller-facing key to its fully namespaced store key - the `TaggedCache::taggedItemKey`
    * equivalent. The tag set's current namespace is hashed (so the prefix stays a fixed length
    * regardless of how many tags participate) and prepended to the key.
    */

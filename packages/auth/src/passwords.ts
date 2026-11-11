@@ -1,10 +1,10 @@
 /**
- * Password reset — the conventional API layer. A {@link PasswordBroker} drives the
+ * Password reset - the conventional API layer. A {@link PasswordBroker} drives the
  * "forgot password" flow: find the user, throttle re-sends, mint a single-use time-limited token,
  * hand it to a sender callback, and later verify it before letting a callback persist the new
  * password. Tokens live behind a {@link TokenRepository} seam; {@link ArrayTokenRepository} is the
  * in-memory implementation (token hashes only, an injected clock for expiry/throttle, the
- * `@plinthjs/encryption` {@link Hasher} for hashing). The broker is transport-agnostic — the caller
+ * `@plinthjs/encryption` {@link Hasher} for hashing). The broker is transport-agnostic - the caller
  * supplies how the link is delivered and how the password is saved.
  */
 import { randomBytes } from 'node:crypto'
@@ -14,7 +14,7 @@ import { PasswordReset } from './events'
 import type { AuthEvents, Authenticatable, Credentials, UserProvider } from './contracts'
 import type { Hasher } from '@plinthjs/encryption'
 
-/** The outcome of a broker operation — the `Password::*` status constants. */
+/** The outcome of a broker operation - the `Password::*` status constants. */
 export const PasswordStatus = {
   ResetLinkSent: 'passwords.sent',
   PasswordReset: 'passwords.reset',
@@ -60,7 +60,7 @@ export interface ArrayTokenRepositoryOptions {
   createToken?: () => string
 }
 
-/** In-memory {@link TokenRepository}, keyed by the user's auth identifier — ideal for tests/small apps. */
+/** In-memory {@link TokenRepository}, keyed by the user's auth identifier - ideal for tests/small apps. */
 export class ArrayTokenRepository implements TokenRepository {
   private readonly store = new Map<string | number, StoredToken>()
   private readonly hasher: Hasher

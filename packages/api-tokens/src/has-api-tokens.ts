@@ -14,7 +14,7 @@ import type { CreateTokenSeams, NewAccessToken } from './factory'
 import type { TokenStore } from './store'
 import type { PersonalAccessToken } from './token'
 
-/** The owning model of a set of tokens — its primary key and optional morph type. */
+/** The owning model of a set of tokens - its primary key and optional morph type. */
 export interface Tokenable {
   /** The owner's primary key, stamped as `tokenableId` on issued tokens. */
   id: string | number

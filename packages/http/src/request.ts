@@ -1,5 +1,5 @@
 /**
- * `Request` — an immutable wrapper around an inbound HTTP request, the conventional
+ * `Request` - an immutable wrapper around an inbound HTTP request, the conventional
  *. It normalizes the method, URL, headers, cookies, and a
  * parsed body, and exposes the familiar accessor surface (`input`, `only`, `query`, `bearerToken`,
  * `wantsJson`, …). Instances are immutable: {@link Request.withParams} returns a fresh copy with
@@ -62,7 +62,7 @@ const DEFAULT_MAX_BODY_BYTES = 1024 * 1024
 
 /**
  * A `413 Payload Too Large`, thrown by {@link Request.fromNode} when an inbound body exceeds the
- * configured cap — either declared up front by `Content-Length` or discovered while accumulating
+ * configured cap - either declared up front by `Content-Length` or discovered while accumulating
  * chunks. The server adapter answers it with a `413` and closes the connection (the unread
  * remainder of the body would poison keep-alive reuse).
  */
@@ -112,7 +112,7 @@ const EMPTY_BUFFER = Buffer.alloc(0)
  * Whether `target` is a request path the WHATWG `URL` parser would return byte-for-byte unchanged:
  * it must start with `/`, carry no query/fragment, contain only printable ASCII outside the path
  * percent-encode set (`"` `<` `>` `\` `^` `` ` `` `{` `|` `}` are rewritten or encoded), and have
- * no `/.` sequence (dot segments collapse). Such targets — the overwhelming hot path — skip
+ * no `/.` sequence (dot segments collapse). Such targets - the overwhelming hot path - skip
  * `new URL()` entirely; anything unusual falls back to the real parser for identical output.
  */
 function isPlainPath(target: string): boolean {
@@ -179,7 +179,7 @@ export class Request {
   /** Memoized pathname; a {@link isPlainPath plain} target resolves by slicing, sparing `new URL`. */
   private _pathname: string | undefined
   private _host: string | undefined
-  /** The host as received (port included, if any) — backs {@link Request.httpHost}. */
+  /** The host as received (port included, if any) - backs {@link Request.httpHost}. */
   private _httpHost: string | undefined
   /** The matched route's name, attached by the kernel after a successful match (for `routeIs`). */
   private _routeName: string | undefined
@@ -280,7 +280,7 @@ export class Request {
       req.once('end', () => {
         if (settled) return
         settled = true
-        // A one-chunk body (the common case for small POSTs) is used as-is — no concat copy.
+        // A one-chunk body (the common case for small POSTs) is used as-is - no concat copy.
         const bodyBuffer =
           chunks === undefined ? (single ?? EMPTY_BUFFER) : Buffer.concat(chunks, total)
         resolve(new Request({ method, url, headers, bodyBuffer }))
@@ -422,7 +422,7 @@ export class Request {
   }
 
   /**
-   * The scheme plus host (e.g. `https://acme.myapp.com:8080`) — the `$request->schemeAndHttpHost()`
+   * The scheme plus host (e.g. `https://acme.myapp.com:8080`) - the `$request->schemeAndHttpHost()`
    * equivalent. The scheme is read from the first `X-Forwarded-Proto` hop, defaulting to `http`
    * (Plinth's adapter sits on plain `node:http`; a TLS-terminating proxy sets the header).
    * `undefined` when no host is known.
@@ -443,7 +443,7 @@ export class Request {
   }
 
   /**
-   * Whether the request arrived over HTTPS — the `$request->isSecure()` equivalent. Reads the first
+   * Whether the request arrived over HTTPS - the `$request->isSecure()` equivalent. Reads the first
    * `X-Forwarded-Proto` hop (Plinth sits on plain `node:http` behind a TLS-terminating proxy), so it
    * is the trust-proxy signal a `secure` cookie or HSTS header should gate on.
    */
@@ -452,7 +452,7 @@ export class Request {
   }
 
   /**
-   * The full URL including the query string — `scheme://host/path?query` when the host is known,
+   * The full URL including the query string - `scheme://host/path?query` when the host is known,
    * otherwise just `/path?query` (matching {@link Request.url} for host-less synthetic requests).
    * The `$request->fullUrl()` equivalent.
    */
@@ -491,7 +491,7 @@ export class Request {
   // --- Path / route matching (the `is()` family, `*` wildcards) --------------
 
   /**
-   * Whether the request path matches any of the wildcard `patterns` — `*` matches any run of
+   * Whether the request path matches any of the wildcard `patterns` - `*` matches any run of
    * characters. Patterns are matched against the path **without** its leading slash (so
    * `req.is('admin/*')` matches `/admin/users`), mirroring `$request->is()`.
    */
@@ -606,7 +606,7 @@ export class Request {
   }
 
   /**
-   * Read an input value coerced to a boolean — `true`/`1`/`'1'`/`'true'`/`'on'`/`'yes'` (strings
+   * Read an input value coerced to a boolean - `true`/`1`/`'1'`/`'true'`/`'on'`/`'yes'` (strings
    * case-insensitive) are `true`, anything else `false`. When the key is absent, `def` (default
    * `false`) is returned. The `$request->boolean()` equivalent.
    */
@@ -641,7 +641,7 @@ export class Request {
 
   /**
    * Read an input value coerced to a primitive string. When the key is absent, `def` (default `''`)
-   * is returned. The `$request->string()` equivalent — note this returns a primitive
+   * is returned. The `$request->string()` equivalent - note this returns a primitive
    * `string` rather than a `Stringable`; wrap it with `@plinthjs/support`'s `Str.of()` for fluent
    * helpers if needed.
    */
@@ -895,7 +895,7 @@ export class Request {
 
   /**
    * A structural copy carrying route parameters and attributes forward (kept immutable). Every
-   * parsed artifact — headers, URL memos, body buffer, parsed/multipart memos — is immutable once
+   * parsed artifact - headers, URL memos, body buffer, parsed/multipart memos - is immutable once
    * built, so clones share it by reference; only the per-clone bags (route params, attributes,
    * bound models, merged input) are copied.
    */
@@ -942,7 +942,7 @@ export class Request {
   }
 
   /**
-   * Return a copy of this request with an arbitrary attribute attached — the `$request->attributes`
+   * Return a copy of this request with an arbitrary attribute attached - the `$request->attributes`
    * bag equivalent. Middleware use this to hand request-scoped values (the session, the
    * authenticated user, …) to downstream handlers without mutating the original.
    */
@@ -959,7 +959,7 @@ export class Request {
   }
 
   /**
-   * Return a copy of this request with `name` set to `value` (case-insensitive) — e.g. a `forceJson`
+   * Return a copy of this request with `name` set to `value` (case-insensitive) - e.g. a `forceJson`
    * middleware setting `Accept: application/json`. The header map is copied (clones normally share it
    * by reference), so the original request is untouched.
    */

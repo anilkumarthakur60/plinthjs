@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { AttributeBag } from './attributes'
 import { ViewEngine } from './engine'
 
-describe('AttributeBag — rendering', () => {
+describe('AttributeBag - rendering', () => {
   it('renders key="value" pairs with a leading space', () => {
     expect(new AttributeBag({ id: 'x', name: 'y' }).toString()).toBe(' id="x" name="y"')
   })
@@ -30,7 +30,7 @@ describe('AttributeBag — rendering', () => {
   })
 })
 
-describe('AttributeBag — merge', () => {
+describe('AttributeBag - merge', () => {
   it('lets the bag override scalar defaults', () => {
     expect(new AttributeBag({ type: 'submit' }).merge({ type: 'button' }).get('type')).toBe(
       'submit',
@@ -60,7 +60,7 @@ describe('AttributeBag — merge', () => {
   })
 })
 
-describe('AttributeBag — class/only/except/get/has', () => {
+describe('AttributeBag - class/only/except/get/has', () => {
   it('class() folds a conditional class set into the bag class', () => {
     expect(
       new AttributeBag({ class: 'base' }).class(['a', { b: true, c: false }]).get('class'),

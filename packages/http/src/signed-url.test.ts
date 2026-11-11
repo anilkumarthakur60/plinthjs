@@ -18,7 +18,7 @@ function router(): Router {
 /** Build a synthetic GET request for a `path?query` URL. */
 const get = (url: string): Request => new Request({ method: 'GET', url })
 
-describe('Router — signedUrl', () => {
+describe('Router - signedUrl', () => {
   it('appends a signature query parameter', () => {
     const url = router().signedUrl('unsubscribe', { user: 1 })
     expect(url).toMatch(/^\/unsubscribe\/1\?signature=[a-f0-9]{64}$/)
@@ -58,7 +58,7 @@ describe('Router — signedUrl', () => {
   })
 })
 
-describe('Router — hasValidSignature / validateSignature', () => {
+describe('Router - hasValidSignature / validateSignature', () => {
   it('accepts a freshly signed URL', () => {
     const r = router()
     const url = r.signedUrl('unsubscribe', { user: 7 })
@@ -139,7 +139,7 @@ describe('Router — hasValidSignature / validateSignature', () => {
   })
 })
 
-describe('Router — signedMiddleware', () => {
+describe('Router - signedMiddleware', () => {
   it('passes a validly signed request through the kernel', async () => {
     const r = router()
     const url = r.signedUrl('unsubscribe', { user: 9 })

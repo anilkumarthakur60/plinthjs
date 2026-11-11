@@ -1,5 +1,5 @@
 /**
- * The session manager — the conventional API plus the lifecycle the
+ * The session manager - the conventional API plus the lifecycle the
  * `StartSession` middleware drives. {@link SessionManager.start} loads a {@link Session} from the
  * backing {@link SessionStore} (or mints a fresh empty one) and ages its flash data exactly once;
  * {@link SessionManager.save} writes the attribute bag back. Session ids come from `node:crypto`,
@@ -13,10 +13,10 @@ import { Session } from './session'
 
 import type { Clock, SessionStore } from './store'
 
-/** Byte length of a generated session id — 20 bytes -> 40 hex characters, the conventional id width. */
+/** Byte length of a generated session id - 20 bytes -> 40 hex characters, the conventional id width. */
 const ID_BYTES = 20
 
-/** Options for a {@link SessionManager} — injects the clock so any timing is deterministic. */
+/** Options for a {@link SessionManager} - injects the clock so any timing is deterministic. */
 export interface SessionManagerOptions {
   /** Returns the current time in epoch milliseconds. Defaults to `Date.now`. */
   now?: Clock
@@ -25,7 +25,7 @@ export interface SessionManagerOptions {
 }
 
 /**
- * `SessionManager` — orchestrates {@link Session} instances over a {@link SessionStore}. It owns id
+ * `SessionManager` - orchestrates {@link Session} instances over a {@link SessionStore}. It owns id
  * generation and the once-per-request flash aging, so the {@link Session} stays a pure value object.
  * Construct it with a store and (optionally) an injected clock/id generator.
  */
@@ -46,7 +46,7 @@ export class SessionManager {
   }
 
   /**
-   * Begin a session — the `StartSession::handle` equivalent. With an `id`, the bag is loaded from
+   * Begin a session - the `StartSession::handle` equivalent. With an `id`, the bag is loaded from
    * the store (falling back to empty when the id is unknown); without one, a fresh id and empty bag
    * are minted. Either way the session's flash data is aged once so prior-request flashes are
    * promoted to "old" (visible this request) and stale ones are swept away.
@@ -62,14 +62,14 @@ export class SessionManager {
   }
 
   /**
-   * Persist a session's attribute bag back to the store — the `Store::save` equivalent. The manager
+   * Persist a session's attribute bag back to the store - the `Store::save` equivalent. The manager
    * is the only writer, so flash bookkeeping and the CSRF token ride along in the bag automatically.
    */
   async save(session: Session): Promise<void> {
     await this.store.write(session.getId(), session.all())
   }
 
-  /** The injected clock's current epoch-ms reading — exposed for callers coordinating timing. */
+  /** The injected clock's current epoch-ms reading - exposed for callers coordinating timing. */
   timestamp(): number {
     return this.now()
   }
@@ -80,7 +80,7 @@ export class SessionManager {
   }
 }
 
-/** Real-entropy id generator used when none is injected — 40 hex chars from `node:crypto`. */
+/** Real-entropy id generator used when none is injected - 40 hex chars from `node:crypto`. */
 function defaultGenerateId(): string {
   return randomBytes(ID_BYTES).toString('hex')
 }

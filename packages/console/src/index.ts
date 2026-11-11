@@ -6,7 +6,7 @@
  * (with the test-friendly {@link ArrayInput}/{@link BufferedOutput}), interactive prompts and a
  * table renderer on the command, a {@link GeneratorCommand} base that writes rendered stubs through a
  * {@link Filesystem} seam (with a {@link MakeClassCommand} example), and a {@link Kernel} that
- * registers, resolves, and dispatches commands — plus a built-in `list` command. All I/O flows
+ * registers, resolves, and dispatches commands - plus a built-in `list` command. All I/O flows
  * through injected seams, so nothing here touches `process` or the real console/disk unless you let
  * it.
  */

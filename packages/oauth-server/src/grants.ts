@@ -1,5 +1,5 @@
 /**
- * Grants — the four OAuth2 flows, each the Passport / `league/oauth2-server` grant
+ * Grants - the four OAuth2 flows, each the Passport / `league/oauth2-server` grant
  * equivalent. A grant validates a token request and issues the resulting tokens:
  *
  * - {@link AuthorizationCodeGrant} (with mandatory-capable PKCE S256): a two-step flow. The
@@ -8,7 +8,7 @@
  *   ({@link AuthorizationCodeGrant.exchangeAuthCode}) re-validates all of those plus the
  *   `code_verifier`, then issues an access+refresh pair and CONSUMES the code.
  * - {@link ClientCredentialsGrant}: client-only; issues an access token with no user and no refresh.
- * - {@link RefreshTokenGrant}: validates a refresh token and ROTATES it — the old access+refresh are
+ * - {@link RefreshTokenGrant}: validates a refresh token and ROTATES it - the old access+refresh are
  *   revoked and a fresh pair is issued.
  * - {@link PasswordGrant}: validates the client and a `(username, password) => userId | null` seam.
  *
@@ -51,7 +51,7 @@ export const GRANT_REFRESH_TOKEN = 'refresh_token'
 /** @see GRANT_AUTHORIZATION_CODE */
 export const GRANT_PASSWORD = 'password'
 
-/** One second in milliseconds — the unit TTL config is expressed in. */
+/** One second in milliseconds - the unit TTL config is expressed in. */
 const SECOND_MS = 1000
 
 /** Default access-token lifetime: one hour, as in Passport's defaults. */
@@ -91,7 +91,7 @@ export interface GrantTtlConfig {
   authCodeTtlSeconds?: number
 }
 
-/** Deterministic seams shared by every grant — a clock and id/secret generators. */
+/** Deterministic seams shared by every grant - a clock and id/secret generators. */
 export interface GrantSeams {
   /** Returns the current time in epoch ms; defaults to `Date.now`. Injectable for tests. */
   now?: () => number
@@ -120,7 +120,7 @@ export interface GrantDependencies {
 }
 
 /**
- * The result of issuing tokens — the RFC 6749 §5.1 token response, plus the persisted record. The
+ * The result of issuing tokens - the RFC 6749 §5.1 token response, plus the persisted record. The
  * plaintext {@link accessToken} (and {@link refreshToken}, when present) are returned EXACTLY ONCE;
  * they are not recoverable from the stored records, which hold only hashes.
  */
@@ -290,7 +290,7 @@ function parseScopeString(scope: string | undefined): string[] {
 
 // ── Authorization code grant (with PKCE S256) ─────────────────────────────────
 
-/** Parameters for the authorize step — issuing an auth code once the user has approved. */
+/** Parameters for the authorize step - issuing an auth code once the user has approved. */
 export interface IssueAuthCodeParams {
   /** The requesting client's id. */
   clientId: string
@@ -304,7 +304,7 @@ export interface IssueAuthCodeParams {
   codeChallenge?: string
 }
 
-/** Parameters for the token step — exchanging an auth code for tokens. */
+/** Parameters for the token step - exchanging an auth code for tokens. */
 export interface ExchangeAuthCodeParams {
   /** The plaintext authorization code returned to the client. */
   code: string
@@ -434,7 +434,7 @@ export interface ClientCredentialsParams {
 }
 
 /**
- * The client credentials grant — machine-to-machine. Authenticates the client and issues an access
+ * The client credentials grant - machine-to-machine. Authenticates the client and issues an access
  * token bound to no user and with NO refresh token (a client can simply request another).
  */
 export class ClientCredentialsGrant extends Grant {
@@ -552,7 +552,7 @@ export interface PasswordParams {
 }
 
 /**
- * The password grant — first-party username/password exchange. Authenticates the client, then
+ * The password grant - first-party username/password exchange. Authenticates the client, then
  * verifies the user's credentials via an injected {@link CredentialVerifier} seam, and issues an
  * access+refresh pair. Deprecated in OAuth 2.1, included for Passport parity.
  */

@@ -6,7 +6,7 @@
  * No transport here touches the network. {@link ArrayTransport} captures messages in memory for
  * assertions (the `array` mailer equivalent), and {@link LogTransport} renders them to an injected
  * sink (the `log` mailer equivalent). Message ids come from an injected counter, so they are
- * deterministic in tests — nothing reads the wall clock or a global random source.
+ * deterministic in tests - nothing reads the wall clock or a global random source.
  */
 
 import type { EmailMessage } from './mailable'
@@ -35,7 +35,7 @@ export interface Transport {
   send(message: EmailMessage): Promise<SentMessage>
 }
 
-/** Options shared by the built-in transports — injects the id sequence so receipts are testable. */
+/** Options shared by the built-in transports - injects the id sequence so receipts are testable. */
 export interface TransportOptions {
   /** A function returning the next sequence number. Defaults to a private incrementing counter. */
   sequence?: () => number
@@ -51,7 +51,7 @@ function defaultSequence(): () => number {
 }
 
 /**
- * `ArrayTransport` — the in-memory array transport equivalent. Every sent
+ * `ArrayTransport` - the in-memory array transport equivalent. Every sent
  * message is pushed onto the public {@link ArrayTransport.sent} array (and returned in the
  * receipt), so tests can assert on exactly what was dispatched without any I/O.
  */
@@ -85,11 +85,11 @@ export class ArrayTransport implements Transport {
   }
 }
 
-/** The destination {@link LogTransport} writes formatted messages to — receives one line. */
+/** The destination {@link LogTransport} writes formatted messages to - receives one line. */
 export type LogSink = (line: string) => void
 
 /**
- * `LogTransport` — the log transport equivalent. Rather than delivering, it
+ * `LogTransport` - the log transport equivalent. Rather than delivering, it
  * formats each message into a human-readable block and hands it to the injected {@link LogSink}
  * (`console.log` by default). Useful for local development and tests that assert on output.
  */
@@ -119,7 +119,7 @@ export class LogTransport implements Transport {
     return { id, message }
   }
 
-  /** Render a message into a stable, human-readable block. Pure — used by {@link LogTransport.send}. */
+  /** Render a message into a stable, human-readable block. Pure - used by {@link LogTransport.send}. */
   static format(message: EmailMessage, id: string): string {
     const list = (addrs: readonly { email: string; name?: string }[]): string =>
       addrs.map((a) => formatAddress(a)).join(', ')

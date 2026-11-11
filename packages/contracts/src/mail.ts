@@ -1,5 +1,5 @@
 /**
- * Mail contracts — the interfaces. A {@link MailableContract}
+ * Mail contracts - the interfaces. A {@link MailableContract}
  * is a self-describing email that configures itself via `build()` and can `render()` itself; a
  * {@link Mailer} dispatches one through whatever transport backs it. Kept transport-agnostic so the
  * sender never cares which delivery mechanism is wired up.

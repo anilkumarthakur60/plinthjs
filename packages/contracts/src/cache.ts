@@ -1,5 +1,5 @@
 /**
- * Cache contracts — the interfaces. {@link CacheStore} is the
+ * Cache contracts - the interfaces. {@link CacheStore} is the
  * lowest layer (the swappable backend: array, file, Redis); {@link CacheRepository} is the
  * user-facing superset that adds the ergonomic helpers (`remember`, `pull`, `has`) on top. Every
  * method is async so a store may be backed by I/O, and TTLs are expressed in **seconds**. Values are generic over `unknown`.

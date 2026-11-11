@@ -25,7 +25,7 @@ export function tap<T>(subject: T, callback?: (subject: T) => void): T {
 }
 
 /**
- * Determine whether a value is "blank" — `null`, `undefined`, an empty/whitespace string,
+ * Determine whether a value is "blank" - `null`, `undefined`, an empty/whitespace string,
  * an empty array/Map/Set, or an empty plain object. Mirrors the conventional `blank()` helper.
  */
 export function blank(val: unknown): boolean {

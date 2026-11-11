@@ -1,5 +1,5 @@
 /**
- * Two-factor authentication — the Fortify TOTP layer, implemented over `node:crypto` with no
+ * Two-factor authentication - the Fortify TOTP layer, implemented over `node:crypto` with no
  * extra dependencies.
  *
  * {@link TwoFactorAuthenticationProvider} is a standards-compliant RFC 6238 TOTP engine: it mints a
@@ -58,7 +58,7 @@ export function base32Decode(encoded: string): Uint8Array {
 /** Matches base32 `=` padding (built via RegExp to dodge `no-control-regex` lint noise). */
 const PADDING = new RegExp('=+$', 'g')
 
-/** Tunable TOTP parameters — the values baked into the provisioning URI and the OTP derivation. */
+/** Tunable TOTP parameters - the values baked into the provisioning URI and the OTP derivation. */
 export interface TotpOptions {
   /** Secret length in bytes before base32 encoding. Default `20` (160-bit, the RFC recommendation). */
   secretBytes?: number
@@ -81,7 +81,7 @@ const DEFAULT_WINDOW = 1
 
 /**
  * An RFC 6238 TOTP engine (HMAC-SHA1). Stateless apart from its configured `digits`/`period` and the
- * injected clock — pass a user's stored secret to each call.
+ * injected clock - pass a user's stored secret to each call.
  */
 export class TwoFactorAuthenticationProvider {
   private readonly secretBytes: number
@@ -127,7 +127,7 @@ export class TwoFactorAuthenticationProvider {
 
   /**
    * The `otpauth://totp/...` provisioning URI for `secret`, encoding `issuer`, `account`, and the
-   * algorithm/digits/period — what an authenticator app reads from a QR code.
+   * algorithm/digits/period - what an authenticator app reads from a QR code.
    */
   qrCodeUrl(issuer: string, account: string, secret: string): string {
     const label = `${encodeURIComponent(issuer)}:${encodeURIComponent(account)}`
@@ -188,7 +188,7 @@ const DEFAULT_RECOVERY_COUNT = 8
 const DEFAULT_RECOVERY_BYTES = 5
 
 /**
- * Generate `count` (default 8) single-use recovery codes of the form `XXXXXXXX-XXXXXXXX` — backup
+ * Generate `count` (default 8) single-use recovery codes of the form `XXXXXXXX-XXXXXXXX` - backup
  * credentials for when the authenticator device is unavailable.
  */
 export function generateRecoveryCodes(options?: RecoveryCodeOptions): string[] {
@@ -202,7 +202,7 @@ export function generateRecoveryCodes(options?: RecoveryCodeOptions): string[] {
 }
 
 /**
- * Return a copy of `codes` with `used` swapped for `replacement` — recovery codes are single-use, so
+ * Return a copy of `codes` with `used` swapped for `replacement` - recovery codes are single-use, so
  * a consumed code is replaced rather than merely removed. Returns the list unchanged if `used` is
  * absent.
  */
@@ -224,7 +224,7 @@ export interface TwoFactorManagerOptions {
   recoveryCodeCount?: number
 }
 
-/** The result of a successful {@link TwoFactorManager.confirm} — the user and their plaintext codes. */
+/** The result of a successful {@link TwoFactorManager.confirm} - the user and their plaintext codes. */
 export interface TwoFactorConfirmation {
   /** The now-confirmed user. */
   user: FortifyUser

@@ -5,13 +5,13 @@
  * {@link Factory.count}, {@link Factory.state}, and {@link Factory.sequence}. Factories are immutable:
  * every builder returns a new {@link Factory}, so a base factory can be reused freely.
  *
- * Unlike the reference framework, no Faker is bundled (Plinth stays dependency-free) — the definition supplies values,
+ * Unlike the reference framework, no Faker is bundled (Plinth stays dependency-free) - the definition supplies values,
  * receiving the zero-based `index` so sequences and unique fields are easy to derive. Plug in any
  * data generator you like inside the definition.
  *
  * **Array contract.** Unlike the reference framework (where `make()` returns a single model when `count` is unset and
  * a collection otherwise), Plinth's `make`/`create`/`raw` *always* return arrays of length
- * {@link Factory.count} — singular {@link Factory.makeOne}/{@link Factory.createOne}/{@link Factory.rawOne}
+ * {@link Factory.count} - singular {@link Factory.makeOne}/{@link Factory.createOne}/{@link Factory.rawOne}
  * cover the one-model case. This preserves the package's original behaviour; {@link Factory.makeMany}/
  * {@link Factory.createMany} are added as the conventionally named conveniences over the same array contract.
  */
@@ -68,7 +68,7 @@ function resolveSequence(entry: SequenceValue, index: number): Row {
 }
 
 /**
- * The immutable state every builder threads through {@link Factory.clone} — kept as one bag so the
+ * The immutable state every builder threads through {@link Factory.clone} - kept as one bag so the
  * constructor stays a fixed two-argument shape (model + state) and dodges the positional optional
  * params that fight `isolatedDeclarations`.
  */

@@ -1,5 +1,5 @@
 /**
- * Handlers and the {@link LogRecord} they consume — the `Monolog\Handler` layer the usual logging
+ * Handlers and the {@link LogRecord} they consume - the `Monolog\Handler` layer the usual logging
  * sits on. A {@link Logger} builds a record per call and fans it out to its handlers; each handler
  * has a `level` threshold and only acts on records at/above it (the Monolog `bubble`/level model).
  *
@@ -16,13 +16,13 @@ import { meetsThreshold } from './level'
 import type { LogLevel } from './level'
 
 /**
- * Free-form structured context attached to a log line — the array passed as Monolog's second
+ * Free-form structured context attached to a log line - the array passed as Monolog's second
  * argument (`Log::info('msg', ['user' => 1])`). Keys are arbitrary; values are anything serialisable.
  */
 export type LogContext = Record<string, unknown>
 
 /**
- * One emitted log entry — the `Monolog\LogRecord` equivalent. Immutable from a handler's view: the
+ * One emitted log entry - the `Monolog\LogRecord` equivalent. Immutable from a handler's view: the
  * {@link Logger} stamps `time` from its injected clock and merges any shared context into `context`
  * before handing the record over.
  */
@@ -40,14 +40,14 @@ export interface LogRecord {
 }
 
 /**
- * The handler contract — the `Monolog\Handler\HandlerInterface` equivalent. A handler advertises a
+ * The handler contract - the `Monolog\Handler\HandlerInterface` equivalent. A handler advertises a
  * minimum {@link Handler.level} and {@link Handler.handle}s records that meet it. {@link Handler.isHandling}
  * is the threshold check; the default implementations call it before doing any work.
  */
 export interface Handler {
   /** The minimum severity this handler acts on; records below it are ignored. */
   readonly level: LogLevel
-  /** Whether this handler would act on a record of `level` — the `isHandling` equivalent. */
+  /** Whether this handler would act on a record of `level` - the `isHandling` equivalent. */
   isHandling(level: LogLevel): boolean
   /** Consume a record (write/store/forward it). Called only for records at/above {@link Handler.level}. */
   handle(record: LogRecord): void
@@ -56,7 +56,7 @@ export interface Handler {
 /**
  * Shared base that implements the {@link Handler.level} threshold once. Subclasses implement
  * {@link AbstractHandler.write}; {@link AbstractHandler.handle} short-circuits below-threshold
- * records — the `Monolog\Handler\AbstractHandler` equivalent.
+ * records - the `Monolog\Handler\AbstractHandler` equivalent.
  */
 export abstract class AbstractHandler implements Handler {
   /**
@@ -80,12 +80,12 @@ export abstract class AbstractHandler implements Handler {
 }
 
 /**
- * `ArrayHandler` — captures every handled record into a public {@link ArrayHandler.records} array.
+ * `ArrayHandler` - captures every handled record into a public {@link ArrayHandler.records} array.
  * The in-memory test double (akin to Monolog's `TestHandler`): assert on what was logged without
  * any I/O. Call {@link ArrayHandler.clear} to reset between assertions.
  */
 export class ArrayHandler extends AbstractHandler {
-  /** Records handled so far, in emission order — assert against this in tests. */
+  /** Records handled so far, in emission order - assert against this in tests. */
   public readonly records: LogRecord[] = []
 
   /** {@inheritDoc AbstractHandler.write} */
@@ -93,14 +93,14 @@ export class ArrayHandler extends AbstractHandler {
     this.records.push(record)
   }
 
-  /** Drop every captured record — reset between assertions. */
+  /** Drop every captured record - reset between assertions. */
   clear(): void {
     this.records.length = 0
   }
 }
 
 /**
- * Turns a {@link LogRecord} into a single text line — the `Monolog\Formatter\LineFormatter`
+ * Turns a {@link LogRecord} into a single text line - the `Monolog\Formatter\LineFormatter`
  * equivalent. Implementations must be pure (no clock/IO) so output is deterministic.
  */
 export interface Formatter {
@@ -109,7 +109,7 @@ export interface Formatter {
 }
 
 /**
- * `LineFormatter` — a simple, deterministic one-line renderer modelled on Monolog's
+ * `LineFormatter` - a simple, deterministic one-line renderer modelled on Monolog's
  * `LineFormatter`. Produces `[<iso-time>] <channel>.<LEVEL>: <message> <context-json>`, omitting
  * the trailing context when it is empty.
  */
@@ -126,7 +126,7 @@ export class LineFormatter implements Formatter {
 }
 
 /**
- * `JsonFormatter` — serialises a {@link LogRecord} to a single-line JSON string, the
+ * `JsonFormatter` - serialises a {@link LogRecord} to a single-line JSON string, the
  * `Monolog\Formatter\JsonFormatter` equivalent. The object carries every record field
  * (`level`, `message`, `context`, `channel`) plus an ISO-8601 `datetime` derived from `time`, so a
  * line is self-describing and machine-parseable. Pure (no clock/IO) for deterministic output.
@@ -147,7 +147,7 @@ export class JsonFormatter implements Formatter {
 /** Where a {@link ConsoleHandler} writes its formatted lines. Injected so tests capture output. */
 export type Sink = (line: string) => void
 
-/** Options for a {@link ConsoleHandler} — injects the {@link Sink} and {@link Formatter}. */
+/** Options for a {@link ConsoleHandler} - injects the {@link Sink} and {@link Formatter}. */
 export interface ConsoleHandlerOptions {
   /** Where to write each formatted line. Defaults to `(line) => console.log(line)`. */
   sink?: Sink
@@ -156,7 +156,7 @@ export interface ConsoleHandlerOptions {
 }
 
 /**
- * `ConsoleHandler` — formats records with a {@link Formatter} and writes each line to an injected
+ * `ConsoleHandler` - formats records with a {@link Formatter} and writes each line to an injected
  * {@link Sink} (default `console.log`). The `Monolog\Handler\StreamHandler` to stdout equivalent;
  * injecting the sink keeps output deterministic and test-capturable.
  */
@@ -185,7 +185,7 @@ export class ConsoleHandler extends AbstractHandler {
 }
 
 /**
- * `StackHandler` — fans every record out to a list of underlying {@link Handler}s, the `stack` log driver (and Monolog's "group handler") equivalent. Each child applies its own
+ * `StackHandler` - fans every record out to a list of underlying {@link Handler}s, the `stack` log driver (and Monolog's "group handler") equivalent. Each child applies its own
  * threshold, so a stack of a debug {@link ConsoleHandler} and an error-only one writes everything to
  * the console but only errors to the second sink. The stack itself handles at `debug` (it never
  * filters) and simply forwards in registration order.
@@ -202,13 +202,13 @@ export class StackHandler extends AbstractHandler {
     this.handlers = [...handlers]
   }
 
-  /** Append a handler to the fan-out list — the `pushHandler` equivalent. Returns `this`. */
+  /** Append a handler to the fan-out list - the `pushHandler` equivalent. Returns `this`. */
   pushHandler(handler: Handler): this {
     this.handlers.push(handler)
     return this
   }
 
-  /** A snapshot copy of the underlying handlers — the `getHandlers` equivalent. */
+  /** A snapshot copy of the underlying handlers - the `getHandlers` equivalent. */
   getHandlers(): Handler[] {
     return [...this.handlers]
   }
@@ -226,20 +226,20 @@ function dateStamp(time: number): string {
   return new Date(time).toISOString().slice(0, 10)
 }
 
-/** Sort a fresh array of strings ascending in place — wraps the one ES2022 `.sort()` exception. */
+/** Sort a fresh array of strings ascending in place - wraps the one ES2022 `.sort()` exception. */
 function sortedAscending(names: string[]): string[] {
   // eslint-disable-next-line unicorn/no-array-sort -- toSorted unavailable at ES2022 lib target; `names` is a fresh array from filter()
   return names.sort()
 }
 
-/** Options for a {@link SingleFileHandler} — picks the {@link Formatter} that renders each line. */
+/** Options for a {@link SingleFileHandler} - picks the {@link Formatter} that renders each line. */
 export interface SingleFileHandlerOptions {
   /** How to render records. Defaults to a {@link LineFormatter}. */
   formatter?: Formatter
 }
 
 /**
- * `SingleFileHandler` — appends each formatted record (plus a newline) to one file, the `single` log driver / `Monolog\Handler\StreamHandler`-to-a-path equivalent. The parent directory
+ * `SingleFileHandler` - appends each formatted record (plus a newline) to one file, the `single` log driver / `Monolog\Handler\StreamHandler`-to-a-path equivalent. The parent directory
  * is created lazily on first write (`mkdir -p`). Writes are synchronous (`appendFileSync`) so lines
  * land in emission order without await sequencing, matching the synchronous {@link Handler.handle}
  * contract. Records below {@link SingleFileHandler.level} are skipped like any handler.
@@ -272,7 +272,7 @@ export class SingleFileHandler extends AbstractHandler {
   }
 }
 
-/** Options for a {@link DailyFileHandler} — formatter, file extension, and retention windows. */
+/** Options for a {@link DailyFileHandler} - formatter, file extension, and retention windows. */
 export interface DailyFileHandlerOptions {
   /** How to render records. Defaults to a {@link LineFormatter}. */
   formatter?: Formatter
@@ -282,7 +282,7 @@ export interface DailyFileHandlerOptions {
   maxFiles?: number
   /**
    * Prune dated files older than this many days (relative to the record being written, so the
-   * cutoff follows an injected clock) — the `daily` driver's `days` option. A file is
+   * cutoff follows an injected clock) - the `daily` driver's `days` option. A file is
    * removed when its date stamp is strictly before `record date - days`. `0`/omitted disables it.
    */
   days?: number
@@ -295,7 +295,7 @@ const DATE_STAMP_PATTERN = /^\d{4}-\d{2}-\d{2}$/
 const DAY_MS = 86_400_000
 
 /**
- * `DailyFileHandler` — appends each formatted record to a date-suffixed file derived from the
+ * `DailyFileHandler` - appends each formatted record to a date-suffixed file derived from the
  * record's own timestamp (`<basename>-YYYY-MM-DD<ext>`, e.g. `app-2026-06-08.log`), the `daily` log driver / `Monolog\Handler\RotatingFileHandler` equivalent. The date comes from the
  * record so rotation is deterministic under an injected clock. Two optional retention windows
  * prune after each write: {@link DailyFileHandlerOptions.maxFiles} keeps only the newest N dated
@@ -329,7 +329,7 @@ export class DailyFileHandler extends AbstractHandler {
     this.days = options.days ?? 0
   }
 
-  /** The dated file a record of `time` is written to — the `<basename>-YYYY-MM-DD<ext>` path. */
+  /** The dated file a record of `time` is written to - the `<basename>-YYYY-MM-DD<ext>` path. */
   fileFor(time: number): string {
     return nodePath.join(this.directory, `${this.basename}-${dateStamp(time)}${this.extension}`)
   }

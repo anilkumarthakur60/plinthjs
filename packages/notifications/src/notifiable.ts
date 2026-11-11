@@ -5,17 +5,17 @@
  *
  * Two responsibilities: {@link Notifiable.routeNotificationFor} resolves the per-channel delivery
  * target (an email address for `mail`, a phone number for `sms`, and so on), and
- * {@link Notifiable.getKey} returns the entity's primary key — used by the database channel to stamp
+ * {@link Notifiable.getKey} returns the entity's primary key - used by the database channel to stamp
  * which recipient a stored notification belongs to.
  */
 
 /**
- * `Notifiable` — a notification recipient.
+ * `Notifiable` - a notification recipient.
  * Implemented by application models (a User) and by {@link AnonymousNotifiable} for on-demand sends.
  */
 export interface Notifiable {
   /**
-   * The delivery target for `channel` — the `routeNotificationFor($driver)` equivalent. Returns the
+   * The delivery target for `channel` - the `routeNotificationFor($driver)` equivalent. Returns the
    * address the channel should deliver to (e.g. an email string for `mail`), or `undefined`/`null`
    * when this recipient has no route for that channel.
    *
@@ -24,7 +24,7 @@ export interface Notifiable {
   routeNotificationFor(channel: string): unknown
 
   /**
-   * The recipient's primary key — the Eloquent `getKey()` equivalent. Stamped onto database
+   * The recipient's primary key - the Eloquent `getKey()` equivalent. Stamped onto database
    * notifications so a stored record can be tied back to who received it.
    */
   getKey(): string | number
@@ -53,7 +53,7 @@ export class AnonymousNotifiable implements Notifiable {
   }
 
   /**
-   * Add (or replace) the delivery target for one channel — the
+   * Add (or replace) the delivery target for one channel - the
    * `AnonymousNotifiable::route($channel, $route)` equivalent. Returns `this` so routes chain:
    * `new AnonymousNotifiable().route('mail', 'a@b.c').route('sms', '+1555…')`.
    *
@@ -67,7 +67,7 @@ export class AnonymousNotifiable implements Notifiable {
 
   /**
    * The on-demand target for `channel`, read straight from the route map, or `undefined` when the
-   * map carries no entry for it — the `AnonymousNotifiable::routeNotificationFor` equivalent.
+   * map carries no entry for it - the `AnonymousNotifiable::routeNotificationFor` equivalent.
    *
    * @param channel The channel name being delivered on.
    */
@@ -75,14 +75,14 @@ export class AnonymousNotifiable implements Notifiable {
     return Object.hasOwn(this.routes, channel) ? this.routes[channel] : undefined
   }
 
-  /** A fixed synthetic key — on-demand recipients have no real primary key. */
+  /** A fixed synthetic key - on-demand recipients have no real primary key. */
   getKey(): string | number {
     return AnonymousNotifiable.KEY
   }
 }
 
 /**
- * Build an {@link AnonymousNotifiable} for on-demand routing — the `Notification::route(...)` /
+ * Build an {@link AnonymousNotifiable} for on-demand routing - the `Notification::route(...)` /
  * `Notification::routes(...)` entry point. Hand it a `{ channel: target }` map and notify a raw
  * address with no model, e.g. `sender.send(onDemand({ mail: 'a@b.c' }), new Welcome())`.
  *

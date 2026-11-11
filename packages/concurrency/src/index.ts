@@ -4,9 +4,9 @@
  *
  * Run a batch of tasks concurrently and collect their results in the same shape ({@link Concurrency}
  * `run`), or schedule them after the response, fire-and-forget (`defer`). Two drivers ship:
- * {@link AsyncDriver} (the default — cooperative overlap on the event loop, ideal for I/O fan-out)
+ * {@link AsyncDriver} (the default - cooperative overlap on the event loop, ideal for I/O fan-out)
  * and {@link WorkerDriver} (true parallelism via `node:worker_threads`, for CPU-bound work; its tasks
- * must be self-contained — see the worker-driver docs). The {@link ConcurrencyManager} resolves named
+ * must be self-contained - see the worker-driver docs). The {@link ConcurrencyManager} resolves named
  * drivers with a configurable default, mirroring the repo's other managers.
  *
  * `Concurrency` is a process-wide default manager for quick use (`Concurrency.run([...])`); construct
@@ -19,7 +19,7 @@ import { ConcurrencyManager } from './manager'
 export const VERSION = '0.1.0'
 
 /**
- * Process-wide default {@link ConcurrencyManager} — the `Concurrency` facade equivalent. Uses the
+ * Process-wide default {@link ConcurrencyManager} - the `Concurrency` facade equivalent. Uses the
  * `async` driver by default; call `Concurrency.driver('worker')` for thread parallelism, or build a
  * dedicated {@link ConcurrencyManager} for custom configuration.
  */

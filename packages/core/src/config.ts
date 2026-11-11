@@ -12,7 +12,7 @@ import { dataGet, dataSet } from '@plinthjs/support'
 type ConfigData = Record<string, unknown>
 
 /**
- * A serialisable snapshot of a {@link Config} repository — the in-memory form of the reference framework's
+ * A serialisable snapshot of a {@link Config} repository - the in-memory form of the reference framework's
  * `bootstrap/cache/config.php`. Produced by {@link Config.cache} and consumed by
  * {@link Config.loadCached} (or the `cached` constructor option).
  */
@@ -80,7 +80,7 @@ export class Config {
 
   /**
    * Read a value by dot-path, asserting it is a number. JavaScript
-   * has no int/float split, so — deviating from PHP's `is_float` — any finite number passes,
+   * has no int/float split, so - deviating from PHP's `is_float` - any finite number passes,
    * integers included.
    *
    * @throws TypeError when the resolved value is not a finite number.
@@ -187,7 +187,7 @@ export class Config {
   }
 
   /**
-   * Produce a serialisable, deep-cloned snapshot of the repository — the cached-config artifact
+   * Produce a serialisable, deep-cloned snapshot of the repository - the cached-config artifact
    * (`config:cache`). Restore it with {@link Config.loadCached} or the `cached` constructor option.
    */
   cache(): CachedConfig {

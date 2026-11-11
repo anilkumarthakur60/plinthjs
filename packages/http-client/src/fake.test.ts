@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { FakeHttp, fakeFetch } from './fake'
 
-describe('FakeHttp — recording', () => {
+describe('FakeHttp - recording', () => {
   it('records method, url, headers, and body of each request', async () => {
     const fake = new FakeHttp()
     await fake.fetch('https://example.com/a', {
@@ -33,7 +33,7 @@ describe('FakeHttp — recording', () => {
   })
 })
 
-describe('FakeHttp — handlers', () => {
+describe('FakeHttp - handlers', () => {
   it('responds via a custom handler returning a JSON spec', async () => {
     const fake = new FakeHttp().handle((req) =>
       req.url.includes('/json') ? { status: 200, body: { ok: true } } : undefined,

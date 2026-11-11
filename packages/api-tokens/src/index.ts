@@ -1,5 +1,5 @@
 /**
- * @plinthjs/api-tokens — API token authentication, the Sanctum equivalent.
+ * @plinthjs/api-tokens - API token authentication, the Sanctum equivalent.
  *
  * Stateless bearer-token auth with zero dependencies beyond `node:crypto` and `@plinthjs/support`.
  * Issue a token with {@link createToken} (the plaintext is returned ONCE; only its SHA-256 hash is
@@ -7,7 +7,7 @@
  * authenticate incoming bearer tokens with {@link TokenGuard}, which verifies the secret in
  * constant time and honours per-token {@link PersonalAccessToken.can | abilities} and expiry.
  *
- * TOKEN SCHEME: plaintext = `${id}|${secret}`; the stored hash is `sha256(secret)` in hex — the
+ * TOKEN SCHEME: plaintext = `${id}|${secret}`; the stored hash is `sha256(secret)` in hex - the
  * secret being only the part AFTER the `|`, exactly as Sanctum hashes it.
  */
 

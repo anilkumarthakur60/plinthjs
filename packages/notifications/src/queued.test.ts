@@ -45,7 +45,7 @@ describe('queued notifications', () => {
 
     await sender.send(new User(1), queueable(new Ping()))
 
-    // Nothing delivered yet — it sits on the queue.
+    // Nothing delivered yet - it sits on the queue.
     expect(array.sent).toHaveLength(0)
     expect(queue.jobs).toHaveLength(1)
     expect(queue.jobs[0]!.notification).toBe('Ping')

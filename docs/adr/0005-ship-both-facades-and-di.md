@@ -1,4 +1,4 @@
-# ADR 0005 — Ship both facades and DI
+# ADR 0005 - Ship both facades and DI
 
 - **Status:** Accepted
 - **Date:** 2026-06-04
@@ -10,7 +10,7 @@ The reference `Cache::get()` / `Route::get()` facade syntax leans on PHP statics
 container: a static call is proxied to a container-resolved instance. It is one of the most
 recognizable parts of the reference code, and porting those snippets literally requires it.
 
-In JavaScript the idiomatic, more testable path is dependency injection — inject the
+In JavaScript the idiomatic, more testable path is dependency injection - inject the
 dependency and call it directly. But a `Proxy` _can_ faithfully reproduce the static-call
 syntax by resolving the target from the container under the hood.
 
@@ -32,14 +32,14 @@ option, with the testing trade-offs spelled out.
 ## Consequences
 
 - Maximum fidelity: reference snippets port with minimal change, easing adoption and migration.
-- Two ways to do the same thing — a documentation and consistency burden; the docs must be
+- Two ways to do the same thing - a documentation and consistency burden; the docs must be
   opinionated about when to use which.
 - Facades need a testing story (swap/fake the underlying binding) to avoid the global-state
   testability problems facades are known for.
 
 ## Alternatives considered
 
-- **DI only.** Cleaner and more testable, but breaks literal fidelity — a core goal of
+- **DI only.** Cleaner and more testable, but breaks literal fidelity - a core goal of
   this project. Rejected.
 - **Facades only.** Maximum familiarity but pushes JS users away from the more testable,
   idiomatic pattern and fights the Nest runtime. Rejected.

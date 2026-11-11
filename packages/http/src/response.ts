@@ -1,12 +1,12 @@
 /**
- * `Response` — a fluent, serializable HTTP response, the conventional API
+ * `Response` - a fluent, serializable HTTP response, the conventional API
  * equivalent. It is a plain data object ({@link Response.status status}, {@link Response.headers
  * headers}, {@link Response.body body}) with a chainable builder and a {@link Response.writeTo}
  * that flushes it to a Node {@link ServerResponse}. Builder methods mutate and return `this` for
  * framework-style chaining.
  *
- * It also carries the redirect helpers, the file/download builders ({@link Response.file}, {@link Response.download} —
- * the `BinaryFileResponse`), and the macro registry ({@link Response.macro} — the
+ * It also carries the redirect helpers, the file/download builders ({@link Response.file}, {@link Response.download} -
+ * the `BinaryFileResponse`), and the macro registry ({@link Response.macro} - the
  * `Response::macro()` extension point).
  */
 import { once } from 'node:events'
@@ -107,7 +107,7 @@ function stringifyJson(value: unknown): string | undefined {
   return JSON.stringify(value)
 }
 
-/** Stream `items` as a JSON array — `[` … comma-joined `JSON.stringify` rows … `]`. */
+/** Stream `items` as a JSON array - `[` … comma-joined `JSON.stringify` rows … `]`. */
 async function* jsonArrayChunks(
   items: Iterable<unknown> | AsyncIterable<unknown>,
 ): AsyncGenerator<string> {
@@ -140,7 +140,7 @@ async function* jsonChunks(data: JsonStreamData): AsyncGenerator<string> {
   yield '}'
 }
 
-/** Options for {@link Response.cookie} — the common `Set-Cookie` attributes. */
+/** Options for {@link Response.cookie} - the common `Set-Cookie` attributes. */
 export interface CookieOptions {
   /** `Max-Age` in seconds. */
   maxAge?: number
@@ -288,7 +288,7 @@ export class Response {
   /**
    * Build a streamed response: `source` (an iterable, async iterable, or a generator/factory
    * returning one) is consumed chunk by chunk as the response is flushed, each chunk written to the
-   * client as it yields — the `response()->stream()` equivalent. No `Content-Length` is set, so
+   * client as it yields - the `response()->stream()` equivalent. No `Content-Length` is set, so
    * Node serves it with chunked transfer encoding. The kernel/server adapter flushes streamed
    * responses via {@link Response.writeStreamTo}.
    */
@@ -321,7 +321,7 @@ export class Response {
   }
 
   /**
-   * Build a streamed JSON response — the `response()->streamJson()` equivalent. An iterable (or
+   * Build a streamed JSON response - the `response()->streamJson()` equivalent. An iterable (or
    * async iterable) of rows is streamed as one JSON array, each row serialized as it yields; an
    * object is emitted key by key with iterable values streamed as arrays and plain values encoded
    * in place. Useful for serializing large result sets without buffering them.
@@ -340,7 +340,7 @@ export class Response {
   // --- Macros (the `Response::macro` extension point) -----------------------
 
   /**
-   * Register a reusable response builder under `name`. The `Response::macro()` equivalent —
+   * Register a reusable response builder under `name`. The `Response::macro()` equivalent -
    * application code installs a named factory once and invokes it via {@link Response.callMacro}
    * (`Response.callMacro('caps', text)`). Re-registering a name overwrites the previous macro.
    */
@@ -510,7 +510,7 @@ export class Response {
   /**
    * Flush this response to a Node {@link ServerResponse}: status, headers, cookies, then body.
    * Streamed responses ({@link Response.stream}) must be flushed with the async
-   * {@link Response.writeStreamTo} instead — calling `writeTo` on one throws so a stream is never
+   * {@link Response.writeStreamTo} instead - calling `writeTo` on one throws so a stream is never
    * silently dropped.
    */
   writeTo(res: ServerResponse): void {

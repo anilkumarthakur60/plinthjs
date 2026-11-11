@@ -1,12 +1,12 @@
 /**
- * `Tinker` — the Plinth REPL engine.
+ * `Tinker` - the Plinth REPL engine.
  *
  * The package splits the REPL into two halves so the interesting half is unit-testable:
  *
  * - {@link Tinker} owns a persistent `node:vm` context (the shared scope) and the bindings exposed
  *   to evaluated code. {@link Tinker.evaluate} compiles a snippet and runs it in that context,
  *   returning the value of its last expression. Declarations (`const x = 1`, `function f() {}`)
- *   persist across calls, exactly like an interactive REPL session — this is the "casters"/scope
+ *   persist across calls, exactly like an interactive REPL session - this is the "casters"/scope
  *   machinery, and it is fully covered by tests.
  * - {@link start} is a thin wrapper that boots an interactive `node:repl` whose `eval` hook routes
  *   every line through the same {@link Tinker.evaluate}, so the live REPL and the tested engine share
@@ -75,7 +75,7 @@ export class Tinker {
   /**
    * Compile and run `code` in the shared scope, returning the value of its last expression
    * (`undefined` for statement-only snippets). Variables, functions, and classes declared at the
-   * top level persist into subsequent calls — REPL semantics.
+   * top level persist into subsequent calls - REPL semantics.
    *
    * Errors are never swallowed. Compilation happens via {@link vm.Script} so a malformed snippet
    * throws a real `SyntaxError` (not the generic `Error` that `vm.runInContext` would produce). A
@@ -90,13 +90,13 @@ export class Tinker {
     // Compile first: this surfaces syntax errors as real `SyntaxError` instances.
     const script = new vm.Script(code)
     try {
-      // The completion value of the script is its last expression — matching REPL behaviour.
+      // The completion value of the script is its last expression - matching REPL behaviour.
       return script.runInContext(this.vmContext, { displayErrors: true }) as unknown
     } catch (error: unknown) {
       // A host `Error` (e.g. evaluated `throw new Error()`, since the host constructors are seeded
-      // into the context) passes through untouched. An error-like value from the vm realm — notably
+      // into the context) passes through untouched. An error-like value from the vm realm - notably
       // engine-thrown errors like `null.foo`, which use the realm's intrinsic `TypeError` rather than
-      // the seeded one — is re-hosted to the matching host error type so caller-side `instanceof`
+      // the seeded one - is re-hosted to the matching host error type so caller-side `instanceof`
       // holds across the realm boundary. A non-error throw (`throw 'str'`) is wrapped, keeping the
       // original as `cause` so nothing is lost.
       if (error instanceof Error) throw error
@@ -117,7 +117,7 @@ export class Tinker {
   }
 
   /**
-   * Register a helper/binding under `name` — the Tinker casters/aliases equivalent. Identical to
+   * Register a helper/binding under `name` - the Tinker casters/aliases equivalent. Identical to
    * {@link setVariable} in mechanics; named separately to read intentionally at call sites (helpers
    * and services vs. plain variables).
    */
@@ -138,7 +138,7 @@ export class Tinker {
 
 /**
  * The default bindings every Tinker session starts with. Currently just `app` (when one is
- * supplied) — the seam where framework helpers/aliases would be added as the framework grows.
+ * supplied) - the seam where framework helpers/aliases would be added as the framework grows.
  */
 function defaultBindings(app?: Application): TinkerContext {
   const bindings: TinkerContext = {}
@@ -149,7 +149,7 @@ function defaultBindings(app?: Application): TinkerContext {
 /**
  * A curated set of host-realm standard globals to seed into the vm context. A bare `vm` context has
  * none of these, so without seeding, evaluated code could not call `console.log`, build a `Promise`,
- * or parse `JSON` — and `Error`s it throws would be opaque cross-realm objects. Seeding the host
+ * or parse `JSON` - and `Error`s it throws would be opaque cross-realm objects. Seeding the host
  * constructors makes evaluated errors `instanceof Error` in the host (the developer-facing contract)
  * and gives the REPL a usable standard library. The async timer/`fetch` globals are included so
  * snippets can `await` and do I/O like a real session. Only present globals are forwarded.
@@ -178,7 +178,7 @@ function hostGlobals(): TinkerContext {
     'Promise',
     'Proxy',
     'Reflect',
-    // Error constructors — seeding these is what makes evaluated errors host `Error`s.
+    // Error constructors - seeding these is what makes evaluated errors host `Error`s.
     'Error',
     'TypeError',
     'RangeError',
@@ -217,7 +217,7 @@ function hostGlobals(): TinkerContext {
 }
 
 /**
- * Whether a caught value behaves like an `Error` — an object carrying a string `message`. Used in
+ * Whether a caught value behaves like an `Error` - an object carrying a string `message`. Used in
  * place of `instanceof Error`, which is false for errors thrown from inside the vm context (a
  * separate realm with its own `Error` constructor) even though they are genuine `Error` objects.
  */

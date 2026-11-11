@@ -1,8 +1,8 @@
-# ADR 0003 — Relationships are explicit and async
+# ADR 0003 - Relationships are explicit and async
 
 - **Status:** Accepted
 - **Date:** 2026-06-04
-- **Tier:** 2 (prototype before the ORM — highest-leverage early experiment)
+- **Tier:** 2 (prototype before the ORM - highest-leverage early experiment)
 
 ## Context
 
@@ -19,9 +19,9 @@ settled **before** the ORM is built.
 
 Relationships are **explicit and async**. There is no transparent lazy loading. The API:
 
-- **Eager load:** `User.query().with('posts')` — load relations alongside the parent query.
-- **Lazy-eager load:** `await user.load('posts')` — load relations onto an existing model.
-- **Relation query:** `await user.related('posts').where(...).get()` — query the relation
+- **Eager load:** `User.query().with('posts')` - load relations alongside the parent query.
+- **Lazy-eager load:** `await user.load('posts')` - load relations onto an existing model.
+- **Relation query:** `await user.related('posts').where(...).get()` - query the relation
   directly with constraints.
 - **Access:** `user.posts` is populated **only after** loading; accessing an unloaded relation
   is a clear, documented condition (not a silent query).
@@ -33,7 +33,7 @@ This is **non-negotiable** and is the foundation everything else sits on.
 - The most-copied reference snippets will not translate literally; docs and the porting guide
   must teach `with` / `load` / `related` up front.
 - Accessing an unloaded relation needs a deliberate, helpful behavior (throw or a typed empty
-  state) rather than an accidental query — decide and document it during the prototype.
+  state) rather than an accidental query - decide and document it during the prototype.
 - Mass operations and serialization must respect "loaded vs not loaded" state.
 - **Action:** prototype `hasMany` + `belongsTo` + eager loading on the existing builder and
   wire it into the dogfooding ERP **before** committing the ORM design (Part VIII, step 3).

@@ -5,7 +5,7 @@
  * extension, falling back to `application/octet-stream` for anything unknown.
  */
 
-/** The fallback MIME type when an extension is unknown — the usual binary catch-all. */
+/** The fallback MIME type when an extension is unknown - the usual binary catch-all. */
 export const DEFAULT_MIME_TYPE = 'application/octet-stream'
 
 /** Lower-cased file extension (no dot) → MIME type, for the common ~40 types. */
@@ -67,7 +67,7 @@ const MIME_TYPES: Record<string, string> = {
 
 /**
  * Look up the MIME type for `path` from its extension, or `undefined` when unknown. Pure string
- * inspection — the file need not exist.
+ * inspection - the file need not exist.
  */
 export function lookupMimeType(path: string): string | undefined {
   const name = path.slice(path.lastIndexOf('/') + 1)

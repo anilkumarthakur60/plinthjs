@@ -5,7 +5,7 @@
  *
  * {@link NotificationSender.send} accepts a single {@link Notifiable} or an array, so notifying many
  * recipients at once mirrors `Notification::send($users, ...)`. A channel name returned by `via()`
- * with no matching entry in the registry throws immediately — a misconfigured channel fails loudly
+ * with no matching entry in the registry throws immediately - a misconfigured channel fails loudly
  * rather than dropping the delivery. Pair with {@link onDemand} to notify a raw address with no model.
  */
 
@@ -20,7 +20,7 @@ import type { Notification } from './notification'
 import type { NotificationQueue, QueuedNotificationJob } from './queue'
 
 /**
- * Narrow a single recipient vs. a list — a typed wrapper over `Array.isArray`, whose built-in
+ * Narrow a single recipient vs. a list - a typed wrapper over `Array.isArray`, whose built-in
  * signature widens the array branch to `any[]`. Keeping the guard local preserves the element type.
  *
  * @param value A single {@link Notifiable} or a readonly array of them.
@@ -32,7 +32,7 @@ function isNotifiableArray(
 }
 
 /**
- * Normalise a single recipient or a list into an array — the shared front of every dispatch path
+ * Normalise a single recipient or a list into an array - the shared front of every dispatch path
  * ({@link NotificationSender.sendNow}/{@link NotificationSender.queue}). A single {@link Notifiable}
  * becomes a one-element array; an array passes through unchanged.
  *
@@ -43,22 +43,22 @@ function recipientsOf(notifiables: Notifiable | readonly Notifiable[]): readonly
 }
 
 /**
- * `NotificationSender` — dispatches notifications across channels.
+ * `NotificationSender` - dispatches notifications across channels.
  * Constructed with a `{ name: channel }`
  * registry; {@link NotificationSender.send} routes each recipient's notification to the channels its
  * `via()` names.
  */
 export class NotificationSender {
-  /** The seam queued notifications are deferred onto — see {@link NotificationSender.send}. */
+  /** The seam queued notifications are deferred onto - see {@link NotificationSender.send}. */
   private queue: NotificationQueue
   /** The event seam, or `null` when no lifecycle events should fire. */
   private readonly events: NotificationEventDispatcher | null
 
   /**
-   * @param channels A `{ channelName: NotificationChannel }` registry — the channels `via()` may
+   * @param channels A `{ channelName: NotificationChannel }` registry - the channels `via()` may
    *                 name (e.g. `{ mail: new MailChannel(...), database: new DatabaseChannel(...) }`).
    * @param queue    The {@link NotificationQueue} that queued notifications are deferred onto.
-   *                 Defaults to {@link runInlineQueue}, which runs them immediately — so an
+   *                 Defaults to {@link runInlineQueue}, which runs them immediately - so an
    *                 unconfigured sender treats queued notifications as ordinary synchronous sends
    * @param events   Where {@link NotificationSending}/{@link NotificationSent}/
    *                 {@link NotificationFailed} are dispatched. When omitted, no events fire.
@@ -91,7 +91,7 @@ export class NotificationSender {
   }
 
   /**
-   * Send `notification` to one or many recipients — the `Notification::send` equivalent. Honours
+   * Send `notification` to one or many recipients - the `Notification::send` equivalent. Honours
    * queueing: a notification marked {@link ShouldQueue} (via `queueable(...)`) is handed to the
    * configured {@link NotificationQueue} per recipient via {@link NotificationSender.queue} rather
    * than delivered inline; every other notification is delivered immediately through
@@ -114,7 +114,7 @@ export class NotificationSender {
   }
 
   /**
-   * Deliver `notification` to one or many recipients immediately, bypassing the queue — the
+   * Deliver `notification` to one or many recipients immediately, bypassing the queue - the
    * `Notification::sendNow` equivalent. For each {@link Notifiable}, resolves the channels via
    * {@link Notification.via}, skips any the notification's {@link Notification.shouldSend} gate
    * rejects, and dispatches down the rest. Recipients are processed in order, and channels per
@@ -149,7 +149,7 @@ export class NotificationSender {
 
   /**
    * Defer `notification` for one or many recipients onto the configured {@link NotificationQueue}
-   * instead of delivering it now — the `Notification::queue` path. Each recipient gets its own
+   * instead of delivering it now - the `Notification::queue` path. Each recipient gets its own
    * {@link QueuedNotificationJob} (so a multi-recipient send fans out into one job apiece), whose
    * {@link QueuedNotificationJob.handle} runs {@link NotificationSender.sendNow} for that recipient.
    * The default {@link runInlineQueue} runs each job immediately; a real seam defers it, honouring the
@@ -174,7 +174,7 @@ export class NotificationSender {
   }
 
   /**
-   * Resolve a channel name to its registered {@link NotificationChannel} — the `ChannelManager`
+   * Resolve a channel name to its registered {@link NotificationChannel} - the `ChannelManager`
    * `driver($name)` equivalent. Throws a descriptive {@link Error} when no channel is registered
    * under `name`, naming the unknown channel and the ones that are available.
    *

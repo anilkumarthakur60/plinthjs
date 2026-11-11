@@ -8,6 +8,6 @@ export default defineConfig({
   clean: true,
   treeshake: true,
   target: 'es2022',
-  // `vite` is a peer dependency provided by the consuming app — never bundle it.
+  // `vite` is a peer dependency provided by the consuming app - never bundle it.
   external: ['vite'],
 })

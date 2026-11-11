@@ -1,5 +1,5 @@
 /**
- * {@link RedisConnection} — a single connection to a Redis server. It owns a {@link SocketLike} (a structural seam over `node:net.Socket` so
+ * {@link RedisConnection} - a single connection to a Redis server. It owns a {@link SocketLike} (a structural seam over `node:net.Socket` so
  * tests inject a fake), encodes commands through {@link encodeCommand}, and resolves each reply via a
  * {@link RespParser} fed from the socket's `'data'` stream.
  *
@@ -18,14 +18,14 @@ import { encodeCommand, RedisError, RespParser, toText } from './resp'
 import type { RedisReply, RespMap } from './resp'
 
 /**
- * The structural socket contract {@link RedisConnection} depends on — the seam that lets tests inject
+ * The structural socket contract {@link RedisConnection} depends on - the seam that lets tests inject
  * a fake in place of a real `node:net.Socket`. Only the members the connection actually uses are
  * required, so any object shaped like this (including the genuine socket) satisfies it.
  */
 export interface SocketLike {
   /** Write bytes to the peer. Returns `false` when the kernel buffer is full (back-pressure). */
   write(data: Buffer): boolean
-  /** Subscribe to a socket event — `'data'`/`'error'`/`'close'`/`'connect'` are what we consume. */
+  /** Subscribe to a socket event - `'data'`/`'error'`/`'close'`/`'connect'` are what we consume. */
   on(event: string, listener: (...args: never[]) => void): this
   /** Remove a previously-registered listener. */
   off?(event: string, listener: (...args: never[]) => void): this
@@ -35,7 +35,7 @@ export interface SocketLike {
   destroy(error?: Error): void
 }
 
-/** Builds the underlying {@link SocketLike} for a connection — the `node:net.createConnection` seam. */
+/** Builds the underlying {@link SocketLike} for a connection - the `node:net.createConnection` seam. */
 export type SocketFactory = (options: { host: string; port: number }) => SocketLike
 
 /** A handler invoked for each `subscribe` message: `(message, channel)`. */
@@ -44,7 +44,7 @@ export type MessageHandler = (message: string, channel: string) => void
 /** A handler invoked for each `psubscribe` message: `(message, channel, pattern)`. */
 export type PMessageHandler = (message: string, channel: string, pattern: string) => void
 
-/** Options for {@link RedisConnection.set} — the expiry and existence flags of Redis `SET`. */
+/** Options for {@link RedisConnection.set} - the expiry and existence flags of Redis `SET`. */
 export interface SetOptions {
   /** Set the key's TTL to this many seconds (`EX`). */
   ex?: number
@@ -60,7 +60,7 @@ export interface SetOptions {
   keepttl?: boolean
 }
 
-/** Options for {@link RedisConnection.getex} — the expiry mutations `GETEX` can apply. */
+/** Options for {@link RedisConnection.getex} - the expiry mutations `GETEX` can apply. */
 export interface GetExOptions {
   /** Set the TTL to this many seconds (`EX`). */
   ex?: number
@@ -82,7 +82,7 @@ export interface MatchCountOptions {
   count?: number
 }
 
-/** Options for {@link RedisConnection.scan} — `MATCH`/`COUNT` plus the key-space `TYPE` filter. */
+/** Options for {@link RedisConnection.scan} - `MATCH`/`COUNT` plus the key-space `TYPE` filter. */
 export interface ScanOptions extends MatchCountOptions {
   /** Only return keys of this storage type (`TYPE`, Redis 6+). */
   type?: string
@@ -120,7 +120,7 @@ export interface ZscanPage {
   members: ZMember[]
 }
 
-/** A sorted-set member with its score — the decoded `WITHSCORES` pair. */
+/** A sorted-set member with its score - the decoded `WITHSCORES` pair. */
 export interface ZMember {
   /** The member value. */
   member: string
@@ -136,7 +136,7 @@ export interface ZAddEntry {
   member: string
 }
 
-/** Options for {@link RedisConnection.zadd} — the `NX`/`XX`/`GT`/`LT`/`CH` flags of `ZADD`. */
+/** Options for {@link RedisConnection.zadd} - the `NX`/`XX`/`GT`/`LT`/`CH` flags of `ZADD`. */
 export interface ZAddOptions {
   /** Only add new members; never update existing ones (`NX`). */
   nx?: boolean
@@ -158,7 +158,7 @@ export interface ZRangeLimit {
   count: number
 }
 
-/** Options for {@link RedisConnection.zrange} — the `BYSCORE`/`BYLEX`/`REV`/`LIMIT` modifiers. */
+/** Options for {@link RedisConnection.zrange} - the `BYSCORE`/`BYLEX`/`REV`/`LIMIT` modifiers. */
 export interface ZRangeOptions {
   /** Interpret the bounds as scores (`BYSCORE`). */
   byscore?: boolean
@@ -176,7 +176,7 @@ export interface ZRangeByScoreOptions {
   limit?: ZRangeLimit
 }
 
-/** Options for {@link RedisConnection.zinterstore}/`zunionstore` — `WEIGHTS` and `AGGREGATE`. */
+/** Options for {@link RedisConnection.zinterstore}/`zunionstore` - `WEIGHTS` and `AGGREGATE`. */
 export interface ZStoreOptions {
   /** A score multiplier per source set, in `keys` order (`WEIGHTS`). */
   weights?: number[]
@@ -184,7 +184,7 @@ export interface ZStoreOptions {
   aggregate?: 'SUM' | 'MIN' | 'MAX'
 }
 
-/** Options for {@link RedisConnection.lpos} — the `RANK` and `COUNT` modifiers. */
+/** Options for {@link RedisConnection.lpos} - the `RANK` and `COUNT` modifiers. */
 export interface LposOptions {
   /** Start from the Nth match; negative ranks search from the tail (`RANK`). */
   rank?: number
@@ -192,7 +192,7 @@ export interface LposOptions {
   count?: number
 }
 
-/** A list end — the `LEFT`/`RIGHT` argument of `LMOVE`. */
+/** A list end - the `LEFT`/`RIGHT` argument of `LMOVE`. */
 export type ListDirection = 'LEFT' | 'RIGHT'
 
 /** Where `LINSERT` places the new element relative to the pivot. */
@@ -214,7 +214,7 @@ export interface StreamMessages {
   entries: StreamEntry[]
 }
 
-/** Options for {@link RedisConnection.xread} — the non-blocking `COUNT` modifier. */
+/** Options for {@link RedisConnection.xread} - the non-blocking `COUNT` modifier. */
 export interface XReadOptions {
   /** The maximum number of entries to return per stream (`COUNT`). */
   count?: number
@@ -240,13 +240,13 @@ export interface RedisConnectionConfig {
   password?: string
   /** Username for ACL-style `AUTH <user> <pass>` (Redis 6+). Requires `password`. */
   username?: string
-  /** Key prefix transparently prepended to every key argument — the `options.prefix`. */
+  /** Key prefix transparently prepended to every key argument - the `options.prefix`. */
   prefix?: string
   /** Socket factory override; defaults to a `node:net` TCP connection. Injected by tests. */
   socketFactory?: SocketFactory
 }
 
-/** One queued command awaiting its reply — the resolver pair plus whether errors should reject. */
+/** One queued command awaiting its reply - the resolver pair plus whether errors should reject. */
 interface Pending {
   resolve: (reply: RedisReply) => void
   reject: (error: Error) => void
@@ -268,7 +268,7 @@ const PUSH_KINDS = new Set([
 ])
 
 /**
- * `RedisConnection` — a live connection speaking RESP over a {@link SocketLike}. Construct it with a
+ * `RedisConnection` - a live connection speaking RESP over a {@link SocketLike}. Construct it with a
  * config (host/port/db/password/prefix); call {@link RedisConnection.connect} to open the socket and
  * run the AUTH/SELECT handshake, then issue commands via the typed sugar methods or the raw
  * {@link RedisConnection.command}.
@@ -313,7 +313,7 @@ export class RedisConnection {
   }
 
   /**
-   * Open the socket and run the connect handshake — `AUTH <password>` (or `AUTH <user> <pass>`) when a
+   * Open the socket and run the connect handshake - `AUTH <password>` (or `AUTH <user> <pass>`) when a
    * password is configured, then `SELECT <db>` for any non-zero database. Idempotent: concurrent or
    * repeated calls share the same in-flight promise and resolve once the socket is connected.
    */
@@ -356,7 +356,7 @@ export class RedisConnection {
   }
 
   /**
-   * Send a raw command and resolve with its parsed reply — the `Redis::command` equivalent. The
+   * Send a raw command and resolve with its parsed reply - the `Redis::command` equivalent. The
    * command is encoded to RESP, written to the socket, and a resolver is queued; the next inbound
    * frame settles it (an error frame rejects with the {@link RedisError}). Auto-connects on first use.
    *
@@ -376,7 +376,7 @@ export class RedisConnection {
   }
 
   /**
-   * Run several commands as a pipeline — all are written back-to-back, then their replies are
+   * Run several commands as a pipeline - all are written back-to-back, then their replies are
    * collected in order. This is throughput, not atomicity (use {@link RedisConnection.multi} for a
    * transaction). Each element of `commands` is a full argument list, e.g. `['SET', 'k', 'v']`.
    *
@@ -400,7 +400,7 @@ export class RedisConnection {
   }
 
   /**
-   * Run `commands` inside a `MULTI`/`EXEC` transaction — the `Redis::transaction` equivalent. The
+   * Run `commands` inside a `MULTI`/`EXEC` transaction - the `Redis::transaction` equivalent. The
    * commands are queued on the server between `MULTI` and `EXEC`; the resolved value is the array
    * `EXEC` returns, one entry per queued command (or `null` if the transaction was aborted).
    *
@@ -414,7 +414,7 @@ export class RedisConnection {
   }
 
   /**
-   * Enter subscriber mode and register `handler` for messages on each of `channels` — the
+   * Enter subscriber mode and register `handler` for messages on each of `channels` - the
    * `Redis::subscribe` equivalent. Inbound `message` frames invoke `handler(message, channel)`.
    * The returned promise resolves once the `SUBSCRIBE` acknowledgement has been received.
    *
@@ -431,7 +431,7 @@ export class RedisConnection {
   }
 
   /**
-   * Enter subscriber mode and register `handler` for each glob `patterns` — the `Redis::psubscribe`
+   * Enter subscriber mode and register `handler` for each glob `patterns` - the `Redis::psubscribe`
    * equivalent. Inbound `pmessage` frames invoke `handler(message, channel, pattern)`.
    *
    * @param patterns The glob pattern(s) to subscribe to.
@@ -462,7 +462,7 @@ export class RedisConnection {
   }
 
   /**
-   * Publish `message` to `channel` — the `Redis::publish` equivalent. Resolves with the number of
+   * Publish `message` to `channel` - the `Redis::publish` equivalent. Resolves with the number of
    * subscribers that received it.
    *
    * @param channel The channel to publish on.
@@ -475,13 +475,13 @@ export class RedisConnection {
 
   // ── Command sugar (the typed `Redis::get`/`Redis::set`/… surface) ────────────────────────────────
 
-  /** `GET key` — the bulk-string value, or `null` when the key is missing. Prefix-aware. */
+  /** `GET key` - the bulk-string value, or `null` when the key is missing. Prefix-aware. */
   async get(key: string): Promise<string | null> {
     return asStringOrNull(await this.command('GET', this.applyPrefix(key)))
   }
 
   /**
-   * `SET key value [EX|PX] [NX|XX] [GET] [KEEPTTL]` — the `Redis::set` equivalent. Resolves to `'OK'`
+   * `SET key value [EX|PX] [NX|XX] [GET] [KEEPTTL]` - the `Redis::set` equivalent. Resolves to `'OK'`
    * on a successful write, or `null` when an `NX`/`XX` guard prevented it (or, with `GET`, the prior
    * value). Prefix-aware.
    *
@@ -501,123 +501,123 @@ export class RedisConnection {
     return asStringOrNull(await this.command(...args))
   }
 
-  /** `SETEX key seconds value` — set with a second-resolution TTL in one round trip. Prefix-aware. */
+  /** `SETEX key seconds value` - set with a second-resolution TTL in one round trip. Prefix-aware. */
   async setex(key: string, seconds: number, value: string | number): Promise<string | null> {
     return asStringOrNull(await this.command('SETEX', this.applyPrefix(key), seconds, value))
   }
 
-  /** `DEL key [key …]` — the number of keys actually removed. Prefix-aware. */
+  /** `DEL key [key …]` - the number of keys actually removed. Prefix-aware. */
   async del(...keys: string[]): Promise<number> {
     return asInteger(await this.command('DEL', ...keys.map((key) => this.applyPrefix(key))))
   }
 
-  /** `EXISTS key [key …]` — how many of the given keys exist (`0` when none). Prefix-aware. */
+  /** `EXISTS key [key …]` - how many of the given keys exist (`0` when none). Prefix-aware. */
   async exists(...keys: string[]): Promise<number> {
     return asInteger(await this.command('EXISTS', ...keys.map((key) => this.applyPrefix(key))))
   }
 
-  /** `EXPIRE key seconds` — `true` if the timeout was set, `false` if the key does not exist. */
+  /** `EXPIRE key seconds` - `true` if the timeout was set, `false` if the key does not exist. */
   async expire(key: string, seconds: number): Promise<boolean> {
     return asInteger(await this.command('EXPIRE', this.applyPrefix(key), seconds)) === 1
   }
 
-  /** `TTL key` — remaining seconds, `-1` if no expiry, `-2` if the key is missing. Prefix-aware. */
+  /** `TTL key` - remaining seconds, `-1` if no expiry, `-2` if the key is missing. Prefix-aware. */
   async ttl(key: string): Promise<number> {
     return asInteger(await this.command('TTL', this.applyPrefix(key)))
   }
 
-  /** `INCR key` — the value after incrementing by one. Prefix-aware. */
+  /** `INCR key` - the value after incrementing by one. Prefix-aware. */
   async incr(key: string): Promise<number> {
     return asInteger(await this.command('INCR', this.applyPrefix(key)))
   }
 
-  /** `INCRBY key amount` — the value after incrementing by `amount`. Prefix-aware. */
+  /** `INCRBY key amount` - the value after incrementing by `amount`. Prefix-aware. */
   async incrby(key: string, amount: number): Promise<number> {
     return asInteger(await this.command('INCRBY', this.applyPrefix(key), amount))
   }
 
-  /** `DECR key` — the value after decrementing by one. Prefix-aware. */
+  /** `DECR key` - the value after decrementing by one. Prefix-aware. */
   async decr(key: string): Promise<number> {
     return asInteger(await this.command('DECR', this.applyPrefix(key)))
   }
 
-  /** `DECRBY key amount` — the value after decrementing by `amount`. Prefix-aware. */
+  /** `DECRBY key amount` - the value after decrementing by `amount`. Prefix-aware. */
   async decrby(key: string, amount: number): Promise<number> {
     return asInteger(await this.command('DECRBY', this.applyPrefix(key), amount))
   }
 
-  /** `HGET key field` — the field's value, or `null` when the field/key is absent. Prefix-aware. */
+  /** `HGET key field` - the field's value, or `null` when the field/key is absent. Prefix-aware. */
   async hget(key: string, field: string): Promise<string | null> {
     return asStringOrNull(await this.command('HGET', this.applyPrefix(key), field))
   }
 
-  /** `HSET key field value` — the number of newly-created fields (`0` when it only updated). */
+  /** `HSET key field value` - the number of newly-created fields (`0` when it only updated). */
   async hset(key: string, field: string, value: string | number): Promise<number> {
     return asInteger(await this.command('HSET', this.applyPrefix(key), field, value))
   }
 
-  /** `HGETALL key` — every field/value folded into a record (empty `{}` when the key is missing). */
+  /** `HGETALL key` - every field/value folded into a record (empty `{}` when the key is missing). */
   async hgetall(key: string): Promise<Record<string, string>> {
     return asRecord(await this.command('HGETALL', this.applyPrefix(key)))
   }
 
-  /** `HDEL key field [field …]` — the number of fields actually removed. Prefix-aware. */
+  /** `HDEL key field [field …]` - the number of fields actually removed. Prefix-aware. */
   async hdel(key: string, ...fields: string[]): Promise<number> {
     return asInteger(await this.command('HDEL', this.applyPrefix(key), ...fields))
   }
 
-  /** `LPUSH key value [value …]` — the list length after the push. Prefix-aware. */
+  /** `LPUSH key value [value …]` - the list length after the push. Prefix-aware. */
   async lpush(key: string, ...values: (string | number)[]): Promise<number> {
     return asInteger(await this.command('LPUSH', this.applyPrefix(key), ...values))
   }
 
-  /** `RPUSH key value [value …]` — the list length after the push. Prefix-aware. */
+  /** `RPUSH key value [value …]` - the list length after the push. Prefix-aware. */
   async rpush(key: string, ...values: (string | number)[]): Promise<number> {
     return asInteger(await this.command('RPUSH', this.applyPrefix(key), ...values))
   }
 
-  /** `LPOP key` — the popped head element, or `null` when the list is empty. Prefix-aware. */
+  /** `LPOP key` - the popped head element, or `null` when the list is empty. Prefix-aware. */
   async lpop(key: string): Promise<string | null> {
     return asStringOrNull(await this.command('LPOP', this.applyPrefix(key)))
   }
 
-  /** `RPOP key` — the popped tail element, or `null` when the list is empty. Prefix-aware. */
+  /** `RPOP key` - the popped tail element, or `null` when the list is empty. Prefix-aware. */
   async rpop(key: string): Promise<string | null> {
     return asStringOrNull(await this.command('RPOP', this.applyPrefix(key)))
   }
 
-  /** `LRANGE key start stop` — the elements in `[start, stop]` (inclusive, supports negatives). */
+  /** `LRANGE key start stop` - the elements in `[start, stop]` (inclusive, supports negatives). */
   async lrange(key: string, start: number, stop: number): Promise<string[]> {
     return asStringArray(await this.command('LRANGE', this.applyPrefix(key), start, stop))
   }
 
-  /** `LLEN key` — the length of the list (`0` when the key is missing). Prefix-aware. */
+  /** `LLEN key` - the length of the list (`0` when the key is missing). Prefix-aware. */
   async llen(key: string): Promise<number> {
     return asInteger(await this.command('LLEN', this.applyPrefix(key)))
   }
 
-  /** `SADD key member [member …]` — the number of members newly added to the set. Prefix-aware. */
+  /** `SADD key member [member …]` - the number of members newly added to the set. Prefix-aware. */
   async sadd(key: string, ...members: (string | number)[]): Promise<number> {
     return asInteger(await this.command('SADD', this.applyPrefix(key), ...members))
   }
 
-  /** `SMEMBERS key` — every member of the set as an array (empty when the key is missing). */
+  /** `SMEMBERS key` - every member of the set as an array (empty when the key is missing). */
   async smembers(key: string): Promise<string[]> {
     return asStringArray(await this.command('SMEMBERS', this.applyPrefix(key)))
   }
 
-  /** `SREM key member [member …]` — the number of members actually removed. Prefix-aware. */
+  /** `SREM key member [member …]` - the number of members actually removed. Prefix-aware. */
   async srem(key: string, ...members: (string | number)[]): Promise<number> {
     return asInteger(await this.command('SREM', this.applyPrefix(key), ...members))
   }
 
-  /** `FLUSHDB` — clear the current database. Resolves to `'OK'`. */
+  /** `FLUSHDB` - clear the current database. Resolves to `'OK'`. */
   async flushdb(): Promise<string | null> {
     return asStringOrNull(await this.command('FLUSHDB'))
   }
 
   /**
-   * `PING [message]` — health check. With no argument resolves to `'PONG'`; with a `message` echoes
+   * `PING [message]` - health check. With no argument resolves to `'PONG'`; with a `message` echoes
    * it back.
    *
    * @param message Optional payload Redis echoes back instead of `PONG`.
@@ -629,7 +629,7 @@ export class RedisConnection {
   }
 
   /**
-   * `EVAL script numkeys key [key …] arg [arg …]` — run a Lua script server-side, the `Redis::eval`
+   * `EVAL script numkeys key [key …] arg [arg …]` - run a Lua script server-side, the `Redis::eval`
    * equivalent. Keys are prefix-applied; the raw reply is returned
    * untouched so the script's own return shape (int/string/array) is preserved.
    *
@@ -650,14 +650,14 @@ export class RedisConnection {
 
   // ── Strings (extended) ───────────────────────────────────────────────────────────────────────
 
-  /** `MGET key [key …]` — every value in order, `null` per missing key. Prefix-aware. */
+  /** `MGET key [key …]` - every value in order, `null` per missing key. Prefix-aware. */
   async mget(...keys: string[]): Promise<(string | null)[]> {
     return asNullableStrings(
       await this.command('MGET', ...keys.map((key) => this.applyPrefix(key))),
     )
   }
 
-  /** `MSET key value [key value …]` — set several keys atomically; resolves `'OK'`. Prefix-aware. */
+  /** `MSET key value [key value …]` - set several keys atomically; resolves `'OK'`. Prefix-aware. */
   async mset(entries: Record<string, string | number>): Promise<string | null> {
     const args: (string | number)[] = ['MSET']
     for (const [key, value] of Object.entries(entries)) {
@@ -666,7 +666,7 @@ export class RedisConnection {
     return asStringOrNull(await this.command(...args))
   }
 
-  /** `MSETNX key value [key value …]` — set all keys only when none exist; `true` when written. */
+  /** `MSETNX key value [key value …]` - set all keys only when none exist; `true` when written. */
   async msetnx(entries: Record<string, string | number>): Promise<boolean> {
     const args: (string | number)[] = ['MSETNX']
     for (const [key, value] of Object.entries(entries)) {
@@ -675,17 +675,17 @@ export class RedisConnection {
     return asInteger(await this.command(...args)) === 1
   }
 
-  /** `GETSET key value` — atomically set and return the previous value (`null` when new). */
+  /** `GETSET key value` - atomically set and return the previous value (`null` when new). */
   async getset(key: string, value: string | number): Promise<string | null> {
     return asStringOrNull(await this.command('GETSET', this.applyPrefix(key), value))
   }
 
-  /** `GETDEL key` — read the value and delete the key (`null` when missing). Prefix-aware. */
+  /** `GETDEL key` - read the value and delete the key (`null` when missing). Prefix-aware. */
   async getdel(key: string): Promise<string | null> {
     return asStringOrNull(await this.command('GETDEL', this.applyPrefix(key)))
   }
 
-  /** `GETEX key [EX|PX|EXAT|PXAT|PERSIST]` — read the value while mutating its expiry. */
+  /** `GETEX key [EX|PX|EXAT|PXAT|PERSIST]` - read the value while mutating its expiry. */
   async getex(key: string, options: GetExOptions = {}): Promise<string | null> {
     const args: (string | number)[] = ['GETEX', this.applyPrefix(key)]
     if (options.ex !== undefined) args.push('EX', options.ex)
@@ -696,44 +696,44 @@ export class RedisConnection {
     return asStringOrNull(await this.command(...args))
   }
 
-  /** `APPEND key value` — the string length after appending. Prefix-aware. */
+  /** `APPEND key value` - the string length after appending. Prefix-aware. */
   async append(key: string, value: string | number): Promise<number> {
     return asInteger(await this.command('APPEND', this.applyPrefix(key), value))
   }
 
-  /** `STRLEN key` — the length of the stored string (`0` when missing). Prefix-aware. */
+  /** `STRLEN key` - the length of the stored string (`0` when missing). Prefix-aware. */
   async strlen(key: string): Promise<number> {
     return asInteger(await this.command('STRLEN', this.applyPrefix(key)))
   }
 
-  /** `SETNX key value` — set only when absent; `true` when the key was written. Prefix-aware. */
+  /** `SETNX key value` - set only when absent; `true` when the key was written. Prefix-aware. */
   async setnx(key: string, value: string | number): Promise<boolean> {
     return asInteger(await this.command('SETNX', this.applyPrefix(key), value)) === 1
   }
 
-  /** `SETRANGE key offset value` — overwrite bytes from `offset`; the resulting length. */
+  /** `SETRANGE key offset value` - overwrite bytes from `offset`; the resulting length. */
   async setrange(key: string, offset: number, value: string): Promise<number> {
     return asInteger(await this.command('SETRANGE', this.applyPrefix(key), offset, value))
   }
 
-  /** `GETRANGE key start end` — the substring in `[start, end]` (empty when missing). */
+  /** `GETRANGE key start end` - the substring in `[start, end]` (empty when missing). */
   async getrange(key: string, start: number, end: number): Promise<string> {
     return asStringOrNull(await this.command('GETRANGE', this.applyPrefix(key), start, end)) ?? ''
   }
 
-  /** `INCRBYFLOAT key amount` — the value after the float increment. Prefix-aware. */
+  /** `INCRBYFLOAT key amount` - the value after the float increment. Prefix-aware. */
   async incrbyfloat(key: string, amount: number): Promise<number> {
     return asFloat(await this.command('INCRBYFLOAT', this.applyPrefix(key), amount))
   }
 
   // ── Keys ─────────────────────────────────────────────────────────────────────────────────────
 
-  /** `KEYS pattern` — every key matching the glob. The prefix is applied to the pattern. */
+  /** `KEYS pattern` - every key matching the glob. The prefix is applied to the pattern. */
   async keys(pattern: string): Promise<string[]> {
     return asStringArray(await this.command('KEYS', this.applyPrefix(pattern)))
   }
 
-  /** `SCAN cursor [MATCH] [COUNT] [TYPE]` — one page of a key-space walk ({@link ScanPage}). */
+  /** `SCAN cursor [MATCH] [COUNT] [TYPE]` - one page of a key-space walk ({@link ScanPage}). */
   async scan(cursor: string | number, options: ScanOptions = {}): Promise<ScanPage> {
     const args: (string | number)[] = ['SCAN', cursor]
     if (options.match !== undefined) args.push('MATCH', this.applyPrefix(options.match))
@@ -753,19 +753,19 @@ export class RedisConnection {
     } while (cursor !== '0')
   }
 
-  /** `TYPE key` — the storage type (`string`/`list`/`set`/`zset`/`hash`/`stream`, `none` when missing). */
+  /** `TYPE key` - the storage type (`string`/`list`/`set`/`zset`/`hash`/`stream`, `none` when missing). */
   async type(key: string): Promise<string> {
     return toText(await this.command('TYPE', this.applyPrefix(key)))
   }
 
-  /** `RENAME key newkey` — rename, overwriting any existing `newkey`. Resolves `'OK'`. */
+  /** `RENAME key newkey` - rename, overwriting any existing `newkey`. Resolves `'OK'`. */
   async rename(key: string, newKey: string): Promise<string | null> {
     return asStringOrNull(
       await this.command('RENAME', this.applyPrefix(key), this.applyPrefix(newKey)),
     )
   }
 
-  /** `RENAMENX key newkey` — rename only when `newkey` is free; `true` when renamed. */
+  /** `RENAMENX key newkey` - rename only when `newkey` is free; `true` when renamed. */
   async renamenx(key: string, newKey: string): Promise<boolean> {
     return (
       asInteger(await this.command('RENAMENX', this.applyPrefix(key), this.applyPrefix(newKey))) ===
@@ -773,95 +773,95 @@ export class RedisConnection {
     )
   }
 
-  /** `RANDOMKEY` — a random existing key, or `null` when the database is empty. */
+  /** `RANDOMKEY` - a random existing key, or `null` when the database is empty. */
   async randomkey(): Promise<string | null> {
     return asStringOrNull(await this.command('RANDOMKEY'))
   }
 
-  /** `TOUCH key [key …]` — refresh access times; how many of the keys exist. Prefix-aware. */
+  /** `TOUCH key [key …]` - refresh access times; how many of the keys exist. Prefix-aware. */
   async touch(...keys: string[]): Promise<number> {
     return asInteger(await this.command('TOUCH', ...keys.map((key) => this.applyPrefix(key))))
   }
 
-  /** `UNLINK key [key …]` — non-blocking delete; the number of keys unlinked. Prefix-aware. */
+  /** `UNLINK key [key …]` - non-blocking delete; the number of keys unlinked. Prefix-aware. */
   async unlink(...keys: string[]): Promise<number> {
     return asInteger(await this.command('UNLINK', ...keys.map((key) => this.applyPrefix(key))))
   }
 
-  /** `PEXPIRE key milliseconds` — millisecond TTL; `true` when the timeout was set. */
+  /** `PEXPIRE key milliseconds` - millisecond TTL; `true` when the timeout was set. */
   async pexpire(key: string, milliseconds: number): Promise<boolean> {
     return asInteger(await this.command('PEXPIRE', this.applyPrefix(key), milliseconds)) === 1
   }
 
-  /** `EXPIREAT key timestamp` — expire at an absolute Unix second; `true` when set. */
+  /** `EXPIREAT key timestamp` - expire at an absolute Unix second; `true` when set. */
   async expireat(key: string, timestamp: number): Promise<boolean> {
     return asInteger(await this.command('EXPIREAT', this.applyPrefix(key), timestamp)) === 1
   }
 
-  /** `PEXPIREAT key timestamp` — expire at an absolute Unix millisecond; `true` when set. */
+  /** `PEXPIREAT key timestamp` - expire at an absolute Unix millisecond; `true` when set. */
   async pexpireat(key: string, timestampMs: number): Promise<boolean> {
     return asInteger(await this.command('PEXPIREAT', this.applyPrefix(key), timestampMs)) === 1
   }
 
-  /** `PTTL key` — remaining TTL in ms, `-1` when no expiry, `-2` when missing. Prefix-aware. */
+  /** `PTTL key` - remaining TTL in ms, `-1` when no expiry, `-2` when missing. Prefix-aware. */
   async pttl(key: string): Promise<number> {
     return asInteger(await this.command('PTTL', this.applyPrefix(key)))
   }
 
-  /** `PERSIST key` — strip the TTL; `true` when an expiry was removed. Prefix-aware. */
+  /** `PERSIST key` - strip the TTL; `true` when an expiry was removed. Prefix-aware. */
   async persist(key: string): Promise<boolean> {
     return asInteger(await this.command('PERSIST', this.applyPrefix(key))) === 1
   }
 
-  /** `DBSIZE` — the number of keys in the selected database. */
+  /** `DBSIZE` - the number of keys in the selected database. */
   async dbsize(): Promise<number> {
     return asInteger(await this.command('DBSIZE'))
   }
 
   // ── Hashes (extended) ────────────────────────────────────────────────────────────────────────
 
-  /** `HEXISTS key field` — `true` when the hash contains `field`. Prefix-aware. */
+  /** `HEXISTS key field` - `true` when the hash contains `field`. Prefix-aware. */
   async hexists(key: string, field: string): Promise<boolean> {
     return asInteger(await this.command('HEXISTS', this.applyPrefix(key), field)) === 1
   }
 
-  /** `HINCRBY key field amount` — the field's value after the integer increment. */
+  /** `HINCRBY key field amount` - the field's value after the integer increment. */
   async hincrby(key: string, field: string, amount: number): Promise<number> {
     return asInteger(await this.command('HINCRBY', this.applyPrefix(key), field, amount))
   }
 
-  /** `HINCRBYFLOAT key field amount` — the field's value after the float increment. */
+  /** `HINCRBYFLOAT key field amount` - the field's value after the float increment. */
   async hincrbyfloat(key: string, field: string, amount: number): Promise<number> {
     return asFloat(await this.command('HINCRBYFLOAT', this.applyPrefix(key), field, amount))
   }
 
-  /** `HKEYS key` — every field name of the hash (empty when the key is missing). */
+  /** `HKEYS key` - every field name of the hash (empty when the key is missing). */
   async hkeys(key: string): Promise<string[]> {
     return asStringArray(await this.command('HKEYS', this.applyPrefix(key)))
   }
 
-  /** `HVALS key` — every value of the hash (empty when the key is missing). */
+  /** `HVALS key` - every value of the hash (empty when the key is missing). */
   async hvals(key: string): Promise<string[]> {
     return asStringArray(await this.command('HVALS', this.applyPrefix(key)))
   }
 
-  /** `HLEN key` — the number of fields in the hash (`0` when missing). Prefix-aware. */
+  /** `HLEN key` - the number of fields in the hash (`0` when missing). Prefix-aware. */
   async hlen(key: string): Promise<number> {
     return asInteger(await this.command('HLEN', this.applyPrefix(key)))
   }
 
-  /** `HMGET key field [field …]` — the values in field order, `null` per missing field. */
+  /** `HMGET key field [field …]` - the values in field order, `null` per missing field. */
   async hmget(key: string, ...fields: string[]): Promise<(string | null)[]> {
     return asNullableStrings(await this.command('HMGET', this.applyPrefix(key), ...fields))
   }
 
-  /** `HSETNX key field value` — set the field only when absent; `true` when written. */
+  /** `HSETNX key field value` - set the field only when absent; `true` when written. */
   async hsetnx(key: string, field: string, value: string | number): Promise<boolean> {
     return asInteger(await this.command('HSETNX', this.applyPrefix(key), field, value)) === 1
   }
 
   /**
-   * `HRANDFIELD key [count]` — one random field (`null` when the key is missing), or an array of
+   * `HRANDFIELD key [count]` - one random field (`null` when the key is missing), or an array of
    * `count` fields when a count is given (negative counts allow repeats). Prefix-aware.
    */
   async hrandfield(key: string, count?: number): Promise<string | string[] | null> {
@@ -871,7 +871,7 @@ export class RedisConnection {
     return asStringArray(await this.command('HRANDFIELD', this.applyPrefix(key), count))
   }
 
-  /** `HSCAN key cursor [MATCH] [COUNT]` — one page of a hash walk ({@link HscanPage}). */
+  /** `HSCAN key cursor [MATCH] [COUNT]` - one page of a hash walk ({@link HscanPage}). */
   async hscan(
     key: string,
     cursor: string | number,
@@ -899,27 +899,27 @@ export class RedisConnection {
 
   // ── Lists (extended) ─────────────────────────────────────────────────────────────────────────
 
-  /** `LINDEX key index` — the element at `index` (negatives count from the tail), or `null`. */
+  /** `LINDEX key index` - the element at `index` (negatives count from the tail), or `null`. */
   async lindex(key: string, index: number): Promise<string | null> {
     return asStringOrNull(await this.command('LINDEX', this.applyPrefix(key), index))
   }
 
-  /** `LSET key index value` — overwrite the element at `index`. Resolves `'OK'`. */
+  /** `LSET key index value` - overwrite the element at `index`. Resolves `'OK'`. */
   async lset(key: string, index: number, value: string | number): Promise<string | null> {
     return asStringOrNull(await this.command('LSET', this.applyPrefix(key), index, value))
   }
 
-  /** `LREM key count value` — remove `count` occurrences of `value`; how many were removed. */
+  /** `LREM key count value` - remove `count` occurrences of `value`; how many were removed. */
   async lrem(key: string, count: number, value: string | number): Promise<number> {
     return asInteger(await this.command('LREM', this.applyPrefix(key), count, value))
   }
 
-  /** `LTRIM key start stop` — trim the list to `[start, stop]`. Resolves `'OK'`. */
+  /** `LTRIM key start stop` - trim the list to `[start, stop]`. Resolves `'OK'`. */
   async ltrim(key: string, start: number, stop: number): Promise<string | null> {
     return asStringOrNull(await this.command('LTRIM', this.applyPrefix(key), start, stop))
   }
 
-  /** `LINSERT key BEFORE|AFTER pivot element` — the list length, or `-1` when the pivot is absent. */
+  /** `LINSERT key BEFORE|AFTER pivot element` - the list length, or `-1` when the pivot is absent. */
   async linsert(
     key: string,
     where: InsertPosition,
@@ -930,7 +930,7 @@ export class RedisConnection {
   }
 
   /**
-   * `LPOS key element [RANK] [COUNT]` — the index of `element` (`null` when not found), or an array
+   * `LPOS key element [RANK] [COUNT]` - the index of `element` (`null` when not found), or an array
    * of indexes when `count` is given. Prefix-aware.
    */
   async lpos(
@@ -946,7 +946,7 @@ export class RedisConnection {
     return reply === null ? null : asInteger(reply)
   }
 
-  /** `LMOVE source destination LEFT|RIGHT LEFT|RIGHT` — the moved element, or `null` when empty. */
+  /** `LMOVE source destination LEFT|RIGHT LEFT|RIGHT` - the moved element, or `null` when empty. */
   async lmove(
     source: string,
     destination: string,
@@ -964,42 +964,42 @@ export class RedisConnection {
     )
   }
 
-  /** `RPOPLPUSH source destination` — rotate the tail of `source` onto `destination`'s head. */
+  /** `RPOPLPUSH source destination` - rotate the tail of `source` onto `destination`'s head. */
   async rpoplpush(source: string, destination: string): Promise<string | null> {
     return asStringOrNull(
       await this.command('RPOPLPUSH', this.applyPrefix(source), this.applyPrefix(destination)),
     )
   }
 
-  /** `LPUSHX key value [value …]` — push only when the list exists; the resulting length. */
+  /** `LPUSHX key value [value …]` - push only when the list exists; the resulting length. */
   async lpushx(key: string, ...values: (string | number)[]): Promise<number> {
     return asInteger(await this.command('LPUSHX', this.applyPrefix(key), ...values))
   }
 
-  /** `RPUSHX key value [value …]` — push only when the list exists; the resulting length. */
+  /** `RPUSHX key value [value …]` - push only when the list exists; the resulting length. */
   async rpushx(key: string, ...values: (string | number)[]): Promise<number> {
     return asInteger(await this.command('RPUSHX', this.applyPrefix(key), ...values))
   }
 
   // ── Sets (extended) ──────────────────────────────────────────────────────────────────────────
 
-  /** `SCARD key` — the cardinality of the set (`0` when missing). Prefix-aware. */
+  /** `SCARD key` - the cardinality of the set (`0` when missing). Prefix-aware. */
   async scard(key: string): Promise<number> {
     return asInteger(await this.command('SCARD', this.applyPrefix(key)))
   }
 
-  /** `SISMEMBER key member` — `true` when `member` is in the set. Prefix-aware. */
+  /** `SISMEMBER key member` - `true` when `member` is in the set. Prefix-aware. */
   async sismember(key: string, member: string | number): Promise<boolean> {
     return asInteger(await this.command('SISMEMBER', this.applyPrefix(key), member)) === 1
   }
 
-  /** `SMISMEMBER key member [member …]` — a boolean per member, in argument order. */
+  /** `SMISMEMBER key member [member …]` - a boolean per member, in argument order. */
   async smismember(key: string, ...members: (string | number)[]): Promise<boolean[]> {
     return asBooleans(await this.command('SMISMEMBER', this.applyPrefix(key), ...members))
   }
 
   /**
-   * `SPOP key [count]` — one random member removed from the set (`null` when empty), or an array of
+   * `SPOP key [count]` - one random member removed from the set (`null` when empty), or an array of
    * up to `count` members when a count is given. Prefix-aware.
    */
   async spop(key: string, count?: number): Promise<string | string[] | null> {
@@ -1010,7 +1010,7 @@ export class RedisConnection {
   }
 
   /**
-   * `SRANDMEMBER key [count]` — one random member without removal (`null` when empty), or an array
+   * `SRANDMEMBER key [count]` - one random member without removal (`null` when empty), or an array
    * when `count` is given (negative counts allow repeats). Prefix-aware.
    */
   async srandmember(key: string, count?: number): Promise<string | string[] | null> {
@@ -1020,12 +1020,12 @@ export class RedisConnection {
     return asStringArray(await this.command('SRANDMEMBER', this.applyPrefix(key), count))
   }
 
-  /** `SINTER key [key …]` — the intersection of the given sets. Prefix-aware. */
+  /** `SINTER key [key …]` - the intersection of the given sets. Prefix-aware. */
   async sinter(...keys: string[]): Promise<string[]> {
     return asStringArray(await this.command('SINTER', ...keys.map((key) => this.applyPrefix(key))))
   }
 
-  /** `SINTERSTORE destination key [key …]` — store the intersection; the result's cardinality. */
+  /** `SINTERSTORE destination key [key …]` - store the intersection; the result's cardinality. */
   async sinterstore(destination: string, ...keys: string[]): Promise<number> {
     return asInteger(
       await this.command(
@@ -1036,12 +1036,12 @@ export class RedisConnection {
     )
   }
 
-  /** `SUNION key [key …]` — the union of the given sets. Prefix-aware. */
+  /** `SUNION key [key …]` - the union of the given sets. Prefix-aware. */
   async sunion(...keys: string[]): Promise<string[]> {
     return asStringArray(await this.command('SUNION', ...keys.map((key) => this.applyPrefix(key))))
   }
 
-  /** `SUNIONSTORE destination key [key …]` — store the union; the result's cardinality. */
+  /** `SUNIONSTORE destination key [key …]` - store the union; the result's cardinality. */
   async sunionstore(destination: string, ...keys: string[]): Promise<number> {
     return asInteger(
       await this.command(
@@ -1052,12 +1052,12 @@ export class RedisConnection {
     )
   }
 
-  /** `SDIFF key [key …]` — the members of the first set absent from the rest. Prefix-aware. */
+  /** `SDIFF key [key …]` - the members of the first set absent from the rest. Prefix-aware. */
   async sdiff(...keys: string[]): Promise<string[]> {
     return asStringArray(await this.command('SDIFF', ...keys.map((key) => this.applyPrefix(key))))
   }
 
-  /** `SDIFFSTORE destination key [key …]` — store the difference; the result's cardinality. */
+  /** `SDIFFSTORE destination key [key …]` - store the difference; the result's cardinality. */
   async sdiffstore(destination: string, ...keys: string[]): Promise<number> {
     return asInteger(
       await this.command(
@@ -1068,7 +1068,7 @@ export class RedisConnection {
     )
   }
 
-  /** `SMOVE source destination member` — `true` when the member was moved. Prefix-aware. */
+  /** `SMOVE source destination member` - `true` when the member was moved. Prefix-aware. */
   async smove(source: string, destination: string, member: string | number): Promise<boolean> {
     return (
       asInteger(
@@ -1082,7 +1082,7 @@ export class RedisConnection {
     )
   }
 
-  /** `SSCAN key cursor [MATCH] [COUNT]` — one page of a set walk ({@link SscanPage}). */
+  /** `SSCAN key cursor [MATCH] [COUNT]` - one page of a set walk ({@link SscanPage}). */
   async sscan(
     key: string,
     cursor: string | number,
@@ -1111,7 +1111,7 @@ export class RedisConnection {
   // ── Sorted sets ──────────────────────────────────────────────────────────────────────────────
 
   /**
-   * `ZADD key [NX|XX] [GT|LT] [CH] score member [score member …]` — add or update the members. The
+   * `ZADD key [NX|XX] [GT|LT] [CH] score member [score member …]` - add or update the members. The
    * resolved count is the members added (or added + updated with `ch`). Prefix-aware.
    *
    * @param key The sorted set to write.
@@ -1132,7 +1132,7 @@ export class RedisConnection {
   }
 
   /**
-   * `ZRANGE key start stop [BYSCORE|BYLEX] [REV] [LIMIT]` — the members in the range. Index bounds
+   * `ZRANGE key start stop [BYSCORE|BYLEX] [REV] [LIMIT]` - the members in the range. Index bounds
    * by default; pass `byscore`/`bylex` to switch the bound interpretation. Prefix-aware.
    */
   async zrange(
@@ -1146,7 +1146,7 @@ export class RedisConnection {
     return asStringArray(await this.command(...args))
   }
 
-  /** {@link RedisConnection.zrange} with `WITHSCORES` — the members paired with their scores. */
+  /** {@link RedisConnection.zrange} with `WITHSCORES` - the members paired with their scores. */
   async zrangeWithScores(
     key: string,
     start: string | number,
@@ -1159,7 +1159,7 @@ export class RedisConnection {
     return asMemberScores(await this.command(...args))
   }
 
-  /** `ZRANGEBYSCORE key min max [LIMIT]` — the members with scores in `[min, max]`, ascending. */
+  /** `ZRANGEBYSCORE key min max [LIMIT]` - the members with scores in `[min, max]`, ascending. */
   async zrangebyscore(
     key: string,
     min: string | number,
@@ -1171,7 +1171,7 @@ export class RedisConnection {
     return asStringArray(await this.command(...args))
   }
 
-  /** {@link RedisConnection.zrangebyscore} with `WITHSCORES` — member/score pairs, ascending. */
+  /** {@link RedisConnection.zrangebyscore} with `WITHSCORES` - member/score pairs, ascending. */
   async zrangebyscoreWithScores(
     key: string,
     min: string | number,
@@ -1189,7 +1189,7 @@ export class RedisConnection {
     return asMemberScores(await this.command(...args))
   }
 
-  /** `ZREVRANGEBYSCORE key max min [LIMIT]` — the members with scores in `[min, max]`, descending. */
+  /** `ZREVRANGEBYSCORE key max min [LIMIT]` - the members with scores in `[min, max]`, descending. */
   async zrevrangebyscore(
     key: string,
     max: string | number,
@@ -1201,7 +1201,7 @@ export class RedisConnection {
     return asStringArray(await this.command(...args))
   }
 
-  /** {@link RedisConnection.zrevrangebyscore} with `WITHSCORES` — member/score pairs, descending. */
+  /** {@link RedisConnection.zrevrangebyscore} with `WITHSCORES` - member/score pairs, descending. */
   async zrevrangebyscoreWithScores(
     key: string,
     max: string | number,
@@ -1219,62 +1219,62 @@ export class RedisConnection {
     return asMemberScores(await this.command(...args))
   }
 
-  /** `ZREVRANGE key start stop` — the members at index range `[start, stop]`, descending. */
+  /** `ZREVRANGE key start stop` - the members at index range `[start, stop]`, descending. */
   async zrevrange(key: string, start: number, stop: number): Promise<string[]> {
     return asStringArray(await this.command('ZREVRANGE', this.applyPrefix(key), start, stop))
   }
 
-  /** {@link RedisConnection.zrevrange} with `WITHSCORES` — member/score pairs, descending. */
+  /** {@link RedisConnection.zrevrange} with `WITHSCORES` - member/score pairs, descending. */
   async zrevrangeWithScores(key: string, start: number, stop: number): Promise<ZMember[]> {
     return asMemberScores(
       await this.command('ZREVRANGE', this.applyPrefix(key), start, stop, 'WITHSCORES'),
     )
   }
 
-  /** `ZREM key member [member …]` — the number of members actually removed. Prefix-aware. */
+  /** `ZREM key member [member …]` - the number of members actually removed. Prefix-aware. */
   async zrem(key: string, ...members: (string | number)[]): Promise<number> {
     return asInteger(await this.command('ZREM', this.applyPrefix(key), ...members))
   }
 
-  /** `ZCARD key` — the cardinality of the sorted set (`0` when missing). Prefix-aware. */
+  /** `ZCARD key` - the cardinality of the sorted set (`0` when missing). Prefix-aware. */
   async zcard(key: string): Promise<number> {
     return asInteger(await this.command('ZCARD', this.applyPrefix(key)))
   }
 
-  /** `ZCOUNT key min max` — how many members have scores in `[min, max]` (`(` bounds exclude). */
+  /** `ZCOUNT key min max` - how many members have scores in `[min, max]` (`(` bounds exclude). */
   async zcount(key: string, min: string | number, max: string | number): Promise<number> {
     return asInteger(await this.command('ZCOUNT', this.applyPrefix(key), min, max))
   }
 
-  /** `ZSCORE key member` — the member's score, or `null` when absent. Prefix-aware. */
+  /** `ZSCORE key member` - the member's score, or `null` when absent. Prefix-aware. */
   async zscore(key: string, member: string | number): Promise<number | null> {
     const reply = await this.command('ZSCORE', this.applyPrefix(key), member)
     return reply === null ? null : asFloat(reply)
   }
 
-  /** `ZMSCORE key member [member …]` — a score per member, `null` for the absent ones. */
+  /** `ZMSCORE key member [member …]` - a score per member, `null` for the absent ones. */
   async zmscore(key: string, ...members: (string | number)[]): Promise<(number | null)[]> {
     const reply = await this.command('ZMSCORE', this.applyPrefix(key), ...members)
     if (!Array.isArray(reply)) return []
     return reply.map((item) => (item === null ? null : asFloat(item)))
   }
 
-  /** `ZINCRBY key increment member` — the member's score after the increment. Prefix-aware. */
+  /** `ZINCRBY key increment member` - the member's score after the increment. Prefix-aware. */
   async zincrby(key: string, increment: number, member: string | number): Promise<number> {
     return asFloat(await this.command('ZINCRBY', this.applyPrefix(key), increment, member))
   }
 
-  /** `ZRANK key member` — the member's ascending rank (`0`-based), or `null` when absent. */
+  /** `ZRANK key member` - the member's ascending rank (`0`-based), or `null` when absent. */
   async zrank(key: string, member: string | number): Promise<number | null> {
     return asIntegerOrNull(await this.command('ZRANK', this.applyPrefix(key), member))
   }
 
-  /** `ZREVRANK key member` — the member's descending rank (`0`-based), or `null` when absent. */
+  /** `ZREVRANK key member` - the member's descending rank (`0`-based), or `null` when absent. */
   async zrevrank(key: string, member: string | number): Promise<number | null> {
     return asIntegerOrNull(await this.command('ZREVRANK', this.applyPrefix(key), member))
   }
 
-  /** `ZPOPMIN key [count]` — pop the lowest-scored member(s) as member/score pairs. */
+  /** `ZPOPMIN key [count]` - pop the lowest-scored member(s) as member/score pairs. */
   async zpopmin(key: string, count?: number): Promise<ZMember[]> {
     return asMemberScores(
       await (count === undefined
@@ -1283,7 +1283,7 @@ export class RedisConnection {
     )
   }
 
-  /** `ZPOPMAX key [count]` — pop the highest-scored member(s) as member/score pairs. */
+  /** `ZPOPMAX key [count]` - pop the highest-scored member(s) as member/score pairs. */
   async zpopmax(key: string, count?: number): Promise<ZMember[]> {
     return asMemberScores(
       await (count === undefined
@@ -1293,7 +1293,7 @@ export class RedisConnection {
   }
 
   /**
-   * `ZRANGESTORE destination source min max [BYSCORE|BYLEX] [REV] [LIMIT]` — store a range of
+   * `ZRANGESTORE destination source min max [BYSCORE|BYLEX] [REV] [LIMIT]` - store a range of
    * `source` into `destination`; resolves the stored cardinality. Both keys are prefix-aware.
    */
   async zrangestore(
@@ -1314,17 +1314,17 @@ export class RedisConnection {
     return asInteger(await this.command(...args))
   }
 
-  /** `ZREMRANGEBYSCORE key min max` — remove members scored in `[min, max]`; how many went. */
+  /** `ZREMRANGEBYSCORE key min max` - remove members scored in `[min, max]`; how many went. */
   async zremrangebyscore(key: string, min: string | number, max: string | number): Promise<number> {
     return asInteger(await this.command('ZREMRANGEBYSCORE', this.applyPrefix(key), min, max))
   }
 
-  /** `ZREMRANGEBYRANK key start stop` — remove members ranked in `[start, stop]`; how many went. */
+  /** `ZREMRANGEBYRANK key start stop` - remove members ranked in `[start, stop]`; how many went. */
   async zremrangebyrank(key: string, start: number, stop: number): Promise<number> {
     return asInteger(await this.command('ZREMRANGEBYRANK', this.applyPrefix(key), start, stop))
   }
 
-  /** `ZINTERSTORE destination numkeys key [key …] [WEIGHTS] [AGGREGATE]` — store the intersection. */
+  /** `ZINTERSTORE destination numkeys key [key …] [WEIGHTS] [AGGREGATE]` - store the intersection. */
   async zinterstore(
     destination: string,
     keys: string[],
@@ -1335,7 +1335,7 @@ export class RedisConnection {
     )
   }
 
-  /** `ZUNIONSTORE destination numkeys key [key …] [WEIGHTS] [AGGREGATE]` — store the union. */
+  /** `ZUNIONSTORE destination numkeys key [key …] [WEIGHTS] [AGGREGATE]` - store the union. */
   async zunionstore(
     destination: string,
     keys: string[],
@@ -1346,7 +1346,7 @@ export class RedisConnection {
     )
   }
 
-  /** Build a `ZINTERSTORE`/`ZUNIONSTORE` argument list — numkeys, prefixed keys, then modifiers. */
+  /** Build a `ZINTERSTORE`/`ZUNIONSTORE` argument list - numkeys, prefixed keys, then modifiers. */
   private zstoreArgs(
     command: string,
     destination: string,
@@ -1364,7 +1364,7 @@ export class RedisConnection {
     return args
   }
 
-  /** `ZSCAN key cursor [MATCH] [COUNT]` — one page of a sorted-set walk ({@link ZscanPage}). */
+  /** `ZSCAN key cursor [MATCH] [COUNT]` - one page of a sorted-set walk ({@link ZscanPage}). */
   async zscan(
     key: string,
     cursor: string | number,
@@ -1393,19 +1393,19 @@ export class RedisConnection {
   // ── Transactions (companions to {@link RedisConnection.multi}) ───────────────────────────────
 
   /**
-   * `WATCH key [key …]` — guard the next `MULTI`/`EXEC` on these keys: if any changes before the
+   * `WATCH key [key …]` - guard the next `MULTI`/`EXEC` on these keys: if any changes before the
    * `EXEC`, the transaction aborts and `EXEC` resolves `null`. Prefix-aware.
    */
   async watch(...keys: string[]): Promise<string | null> {
     return asStringOrNull(await this.command('WATCH', ...keys.map((key) => this.applyPrefix(key))))
   }
 
-  /** `UNWATCH` — drop every watched key. Resolves `'OK'`. */
+  /** `UNWATCH` - drop every watched key. Resolves `'OK'`. */
   async unwatch(): Promise<string | null> {
     return asStringOrNull(await this.command('UNWATCH'))
   }
 
-  /** `DISCARD` — abort an open `MULTI`, flushing its queued commands. Resolves `'OK'`. */
+  /** `DISCARD` - abort an open `MULTI`, flushing its queued commands. Resolves `'OK'`. */
   async discard(): Promise<string | null> {
     return asStringOrNull(await this.command('DISCARD'))
   }
@@ -1413,7 +1413,7 @@ export class RedisConnection {
   // ── Scripting (companions to {@link RedisConnection.eval}) ───────────────────────────────────
 
   /**
-   * `EVALSHA sha1 numkeys key [key …] arg [arg …]` — run a previously-loaded script by digest.
+   * `EVALSHA sha1 numkeys key [key …] arg [arg …]` - run a previously-loaded script by digest.
    * Keys are prefix-applied; the raw reply is returned untouched, exactly like `eval`.
    */
   async evalsha(sha1: string, keys?: string[], args?: (string | number)[]): Promise<RedisReply> {
@@ -1427,17 +1427,17 @@ export class RedisConnection {
     )
   }
 
-  /** `SCRIPT LOAD script` — cache a script server-side; resolves its SHA-1 digest. */
+  /** `SCRIPT LOAD script` - cache a script server-side; resolves its SHA-1 digest. */
   async scriptLoad(script: string): Promise<string> {
     return toText(await this.command('SCRIPT', 'LOAD', script))
   }
 
-  /** `SCRIPT EXISTS sha1 [sha1 …]` — a boolean per digest, `true` when cached. */
+  /** `SCRIPT EXISTS sha1 [sha1 …]` - a boolean per digest, `true` when cached. */
   async scriptExists(...sha1s: string[]): Promise<boolean[]> {
     return asBooleans(await this.command('SCRIPT', 'EXISTS', ...sha1s))
   }
 
-  /** `SCRIPT FLUSH [ASYNC|SYNC]` — clear the script cache. Resolves `'OK'`. */
+  /** `SCRIPT FLUSH [ASYNC|SYNC]` - clear the script cache. Resolves `'OK'`. */
   async scriptFlush(mode?: 'ASYNC' | 'SYNC'): Promise<string | null> {
     return asStringOrNull(
       await (mode === undefined
@@ -1448,7 +1448,7 @@ export class RedisConnection {
 
   // ── Server ───────────────────────────────────────────────────────────────────────────────────
 
-  /** `INFO [section]` — the server's stats report as raw `field:value` text. */
+  /** `INFO [section]` - the server's stats report as raw `field:value` text. */
   async info(section?: string): Promise<string> {
     const reply = await (section === undefined
       ? this.command('INFO')
@@ -1456,12 +1456,12 @@ export class RedisConnection {
     return asStringOrNull(reply) ?? ''
   }
 
-  /** `FLUSHALL` — clear every database. Resolves `'OK'`. */
+  /** `FLUSHALL` - clear every database. Resolves `'OK'`. */
   async flushall(): Promise<string | null> {
     return asStringOrNull(await this.command('FLUSHALL'))
   }
 
-  /** `TIME` — the server clock as `{ seconds, microseconds }`. */
+  /** `TIME` - the server clock as `{ seconds, microseconds }`. */
   async time(): Promise<ServerTime> {
     const reply = await this.command('TIME')
     const parts = Array.isArray(reply) ? reply : []
@@ -1471,7 +1471,7 @@ export class RedisConnection {
   // ── Streams (basic) ──────────────────────────────────────────────────────────────────────────
 
   /**
-   * `XADD key id field value [field value …]` — append an entry to the stream; resolves the entry's
+   * `XADD key id field value [field value …]` - append an entry to the stream; resolves the entry's
    * ID. Pass `'*'` as `id` to let the server assign one. Prefix-aware.
    */
   async xadd(key: string, id: string, fields: Record<string, string | number>): Promise<string> {
@@ -1482,32 +1482,32 @@ export class RedisConnection {
     return toText(await this.command(...args))
   }
 
-  /** `XLEN key` — the number of entries in the stream (`0` when missing). Prefix-aware. */
+  /** `XLEN key` - the number of entries in the stream (`0` when missing). Prefix-aware. */
   async xlen(key: string): Promise<number> {
     return asInteger(await this.command('XLEN', this.applyPrefix(key)))
   }
 
-  /** `XRANGE key start end [COUNT]` — the entries in `[start, end]`, oldest first. */
+  /** `XRANGE key start end [COUNT]` - the entries in `[start, end]`, oldest first. */
   async xrange(key: string, start = '-', end = '+', count?: number): Promise<StreamEntry[]> {
     const args: (string | number)[] = ['XRANGE', this.applyPrefix(key), start, end]
     if (count !== undefined) args.push('COUNT', count)
     return asStreamEntries(await this.command(...args))
   }
 
-  /** `XREVRANGE key end start [COUNT]` — the entries in `[start, end]`, newest first. */
+  /** `XREVRANGE key end start [COUNT]` - the entries in `[start, end]`, newest first. */
   async xrevrange(key: string, end = '+', start = '-', count?: number): Promise<StreamEntry[]> {
     const args: (string | number)[] = ['XREVRANGE', this.applyPrefix(key), end, start]
     if (count !== undefined) args.push('COUNT', count)
     return asStreamEntries(await this.command(...args))
   }
 
-  /** `XDEL key id [id …]` — the number of entries actually deleted. Prefix-aware. */
+  /** `XDEL key id [id …]` - the number of entries actually deleted. Prefix-aware. */
   async xdel(key: string, ...ids: string[]): Promise<number> {
     return asInteger(await this.command('XDEL', this.applyPrefix(key), ...ids))
   }
 
   /**
-   * `XREAD [COUNT] STREAMS key [key …] id [id …]` — the non-blocking read: entries newer than the
+   * `XREAD [COUNT] STREAMS key [key …] id [id …]` - the non-blocking read: entries newer than the
    * given `id` per stream. `streams` maps each key to its last-seen ID. Resolves an empty array
    * when the server has nothing new (the nil reply). Prefix-aware.
    */
@@ -1534,7 +1534,7 @@ export class RedisConnection {
   }
 
   /**
-   * Gracefully close the connection with a `QUIT` — the `Redis::disconnect` equivalent. Sends `QUIT`,
+   * Gracefully close the connection with a `QUIT` - the `Redis::disconnect` equivalent. Sends `QUIT`,
    * waits for the `+OK`, then half-closes the socket. Safe to call when never connected (no-op).
    */
   async quit(): Promise<void> {
@@ -1616,7 +1616,7 @@ export class RedisConnection {
     this.queue.shift()?.reject(error)
   }
 
-  /** Reject every queued command — used on socket error/close. */
+  /** Reject every queued command - used on socket error/close. */
   private failPending(error: Error): void {
     while (this.queue.length > 0) {
       this.queue.shift()?.reject(error)
@@ -1652,7 +1652,7 @@ export function asStringArray(reply: RedisReply): string[] {
   return Array.isArray(reply) ? reply.map((item) => toText(item)) : []
 }
 
-/** Fold a flat `[field, value, field, value, ...]` reply into a record — the HGETALL shape. */
+/** Fold a flat `[field, value, field, value, ...]` reply into a record - the HGETALL shape. */
 export function asRecord(reply: RedisReply): Record<string, string> {
   const record: Record<string, string> = {}
   if (isRespMap(reply)) {
@@ -1688,7 +1688,7 @@ function asBooleans(reply: RedisReply): boolean[] {
   return Array.isArray(reply) ? reply.map((item) => asInteger(item) === 1) : []
 }
 
-/** Fold a flat `[member, score, member, score, …]` reply into pairs — the WITHSCORES shape. */
+/** Fold a flat `[member, score, member, score, …]` reply into pairs - the WITHSCORES shape. */
 function asMemberScores(reply: RedisReply): ZMember[] {
   const members: ZMember[] = []
   if (!Array.isArray(reply)) return members
@@ -1705,7 +1705,7 @@ function scanPair(reply: RedisReply): { cursor: string; items: RedisReply[] } {
   return { cursor: toText(reply[0] ?? null), items: Array.isArray(items) ? items : [] }
 }
 
-/** Decode an XRANGE/XREAD entry list — `[[id, [field, value, …]], …]` — into {@link StreamEntry}s. */
+/** Decode an XRANGE/XREAD entry list - `[[id, [field, value, …]], …]` - into {@link StreamEntry}s. */
 function asStreamEntries(reply: RedisReply): StreamEntry[] {
   const entries: StreamEntry[] = []
   if (!Array.isArray(reply)) return entries

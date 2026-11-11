@@ -1,5 +1,5 @@
 /**
- * `QueryBuilder` — the fluent query surface plus the **batched eager-loading** algorithm that
+ * `QueryBuilder` - the fluent query surface plus the **batched eager-loading** algorithm that
  * makes the explicit relationship API avoid N+1: one query for the parents, then one query per
  * eager relation (`whereIn` over the collected keys), then an in-memory match.
  *
@@ -137,8 +137,8 @@ export class QueryBuilder<M extends Model> {
 
   /**
    * Compute each registered aggregate per model and store it under its alias. Reuses each relation's
-   * own `eagerLoad` (into a throwaway relation name) so every relation type — and any per-aggregate
-   * constraint — is honoured, then folds the loaded rows down to a number.
+   * own `eagerLoad` (into a throwaway relation name) so every relation type - and any per-aggregate
+   * constraint - is honoured, then folds the loaded rows down to a number.
    */
   private async loadAggregates(models: M[]): Promise<void> {
     if (models.length === 0) return

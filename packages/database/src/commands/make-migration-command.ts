@@ -1,7 +1,7 @@
 /**
- * `MakeMigrationCommand` — the `make:migration` equivalent (the conventional
+ * `MakeMigrationCommand` - the `make:migration` equivalent (the conventional
  * migration creator and table guesser). Writes a timestamped migration file from one of three
- * stubs, picking the stub — and the table it fills in — the same way conventional tooling guesses it: from an
+ * stubs, picking the stub - and the table it fills in - the same way conventional tooling guesses it: from an
  * explicit `--table`/`--create` option, or else from the migration name itself
  * (`create_users_table` → create `users`; `add_email_to_users_table` → alter `users`).
  */
@@ -60,13 +60,13 @@ export default class extends Migration {
 }
 `
 
-/** A migration name matches `create_<table>[_table]` — the `TableGuesser::CREATE_PATTERNS` equivalent. */
+/** A migration name matches `create_<table>[_table]` - the `TableGuesser::CREATE_PATTERNS` equivalent. */
 const CREATE_PATTERNS = [/^create_(\w+)_table$/, /^create_(\w+)$/]
-/** A migration name matches `..._{to,from,in}_<table>[_table]` — the `CHANGE_PATTERNS` equivalent. */
+/** A migration name matches `..._{to,from,in}_<table>[_table]` - the `CHANGE_PATTERNS` equivalent. */
 const CHANGE_PATTERNS = [/.+_(?:to|from|in)_(\w+)_table$/, /.+_(?:to|from|in)_(\w+)$/]
 
 /**
- * Guess the table a migration targets, and whether it creates it, from its snake_case `name` — the
+ * Guess the table a migration targets, and whether it creates it, from its snake_case `name` - the
  * `TableGuesser::guess` equivalent. Returns `{ table: undefined, create: false }` when nothing
  * matches (a plain, tableless migration).
  */
@@ -82,7 +82,7 @@ export function guessTable(name: string): { table: string | undefined; create: b
   return { table: undefined, create: false }
 }
 
-/** Zero-padded date-prefix components — split out so tests can assert on each field. */
+/** Zero-padded date-prefix components - split out so tests can assert on each field. */
 function pad(value: number, width = 2): string {
   return String(value).padStart(width, '0')
 }
@@ -91,7 +91,7 @@ export class MakeMigrationCommand extends GeneratorCommand {
   static override signature = 'make:migration {name} {--create=} {--table=} {--path=} {--force}'
   static override description = 'Create a new migration file'
 
-  /** Injectable clock — {@link Migrator}'s tests pin this instead of racing the real one. */
+  /** Injectable clock - {@link Migrator}'s tests pin this instead of racing the real one. */
   private clock: () => Date = () => new Date()
 
   /** Swap the clock the generated filename's timestamp is read from, for deterministic tests. */
@@ -100,7 +100,7 @@ export class MakeMigrationCommand extends GeneratorCommand {
     return this
   }
 
-  /** The migration name, snake_cased and trimmed — the conventional `Str::snake(trim($name))` step. */
+  /** The migration name, snake_cased and trimmed - the conventional `Str::snake(trim($name))` step. */
   private resolvedName(): string {
     const raw = this.argument('name')
     return typeof raw === 'string' ? Str.snake(raw.trim()) : ''
@@ -108,7 +108,7 @@ export class MakeMigrationCommand extends GeneratorCommand {
 
   /**
    * Resolve the target table and create/alter intent: an explicit `--table` wins, then `--create`
-   * (which also implies `create`), then the guess from the name, in that order — the
+   * (which also implies `create`), then the guess from the name, in that order - the
    * `MigrateMakeCommand::handle` equivalent.
    */
   private resolveTable(): { table: string | undefined; create: boolean } {
@@ -130,7 +130,7 @@ export class MakeMigrationCommand extends GeneratorCommand {
     return create ? MIGRATION_CREATE_STUB : MIGRATION_UPDATE_STUB
   }
 
-  /** `<directory>/<Y_MM_DD_HHmmss>_<name>.ts` — the `MigrationCreator::getPath` equivalent. */
+  /** `<directory>/<Y_MM_DD_HHmmss>_<name>.ts` - the `MigrationCreator::getPath` equivalent. */
   protected override getPath(): string {
     const directory = this.migrationsDirectory()
     return `${directory}/${this.datePrefix()}_${this.resolvedName()}.ts`

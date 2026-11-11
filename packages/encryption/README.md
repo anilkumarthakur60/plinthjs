@@ -1,6 +1,6 @@
 # @plinthjs/encryption
 
-Authenticated encryption and password hashing for Plinth, built on Node's `node:crypto` — no
+Authenticated encryption and password hashing for Plinth, built on Node's `node:crypto` - no
 native dependencies. The.
 
 ## Encryption

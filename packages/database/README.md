@@ -3,7 +3,7 @@
 The database layer for [Plinth](../../README.md): connections, a fluent query builder, the SQL
 grammar, and a driver seam. Depends on [`@plinthjs/support`](../support).
 
-> **Built from scratch, not on TypeORM** — see the amendment in
+> **Built from scratch, not on TypeORM** - see the amendment in
 > [ADR-0002](../../docs/adr/0002-eloquent-on-typeorm.md). The builder + grammar follow a conventional
 > architecture (`Connection` + `Grammar` + fluent builder); execution goes through a `Driver`.
 > The first driver is Node's built-in **`node:sqlite`** (zero native dependencies). Postgres/MySQL
@@ -17,12 +17,12 @@ Connection ── table() ──▶ QueryBuilder ──compile──▶ Grammar 
    └─ select / statement / transaction                          SqliteDriver (node:sqlite)
 ```
 
-- **`Driver`** — runs compiled SQL + bindings; returns rows or `{ changes, lastInsertId }`. Async
+- **`Driver`** - runs compiled SQL + bindings; returns rows or `{ changes, lastInsertId }`. Async
   contract so async drivers (pg/mysql) slot in later.
-- **`Grammar`** — pure `QuerySpec → { sql, bindings }` compiler (SQLite dialect; double-quoted
+- **`Grammar`** - pure `QuerySpec → { sql, bindings }` compiler (SQLite dialect; double-quoted
   identifiers, `?` placeholders). Subclass for other dialects.
-- **`QueryBuilder`** — the fluent surface.
-- **`Connection`** — wires a driver to a grammar; `db.table('users')`, raw exec, transactions.
+- **`QueryBuilder`** - the fluent surface.
+- **`Connection`** - wires a driver to a grammar; `db.table('users')`, raw exec, transactions.
 
 ## Usage
 

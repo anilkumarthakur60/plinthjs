@@ -5,7 +5,7 @@ a swappable handler contract (with an in-memory test handler and a console handl
 loggers with shared context, and a manager that resolves named channels and stacks them.
 
 Everything that observes time takes an injected `now` clock (epoch milliseconds), and the console
-handler writes through an injected sink — so output and timestamps are deterministic in tests and
+handler writes through an injected sink - so output and timestamps are deterministic in tests and
 nothing touches the wall clock or `console` by surprise.
 
 ## Usage
@@ -27,7 +27,7 @@ log.error('boom', { code: 500 })
 ## Levels
 
 The eight PSR-3 levels, ascending in severity: `debug`, `info`, `notice`, `warning`, `error`,
-`critical`, `alert`, `emergency`. A handler's `level` is a threshold — it only handles records at or
+`critical`, `alert`, `emergency`. A handler's `level` is a threshold - it only handles records at or
 above it.
 
 ```ts

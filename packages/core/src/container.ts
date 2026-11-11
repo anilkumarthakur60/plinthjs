@@ -1,11 +1,11 @@
 /**
- * `Container` — Plinth's service container, following the conventional design
+ * `Container` - Plinth's service container, following the conventional design
  * equivalent: bindings, singletons, instances, aliases, contextual binding, and tagging.
  *
- * This is a from-scratch, dependency-free container — the real engine, not a placeholder. (ADR-0001
+ * This is a from-scratch, dependency-free container - the real engine, not a placeholder. (ADR-0001
  * originally planned to back this with NestJS's DI, but that bet was superseded by its own amendment:
  * Plinth builds its own runtime over Node built-ins.) Identifiers are string/symbol tokens or class
- * constructors — JS has no reflection-based autowiring, so dependencies are wired via factory
+ * constructors - JS has no reflection-based autowiring, so dependencies are wired via factory
  * functions (or `build`).
  */
 
@@ -96,7 +96,7 @@ export class Container {
     return this
   }
 
-  /** Register a shared (singleton) binding — resolved once, then cached. */
+  /** Register a shared (singleton) binding - resolved once, then cached. */
   singleton<T>(abstract: Identifier<T>, concrete?: Factory<T> | Newable<T>): this {
     return this.bind(abstract, concrete, true)
   }
@@ -108,7 +108,7 @@ export class Container {
   }
 
   /**
-   * Register a scoped binding — shared like a singleton, but its cached instance is dropped by
+   * Register a scoped binding - shared like a singleton, but its cached instance is dropped by
    * {@link forgetScopedInstances}.
    */
   scoped<T>(abstract: Identifier<T>, concrete?: Factory<T> | Newable<T>): this {
@@ -202,7 +202,7 @@ export class Container {
   }
 
   /**
-   * Invoke a closure or a `[target, method]` tuple, resolving it from the container — the reference framework's
+   * Invoke a closure or a `[target, method]` tuple, resolving it from the container - the reference framework's
    * `Container::call` (method/closure injection). JS has no parameter reflection, so the
    * resolution strategy is pragmatic and explicit:
    *
@@ -328,7 +328,7 @@ export class Container {
   }
 
   /**
-   * Re-resolve `abstract`, then push the fresh value into `target` via `method` — the reference framework's
+   * Re-resolve `abstract`, then push the fresh value into `target` via `method` - the reference framework's
    * `refresh` helper for keeping a dependent up to date across rebindings. The dependent is wired
    * to re-receive the value on every future rebind, and gets the current value immediately.
    * Returns the current resolved value (caller may assert its type).
@@ -358,7 +358,7 @@ export class Container {
 
   /**
    * Drop every cached scoped instance (registered via {@link scoped}/{@link scopedIf}), leaving
-   * their bindings in place — the `forgetScopedInstances`, run at the end of a request/job
+   * their bindings in place - the `forgetScopedInstances`, run at the end of a request/job
    * lifecycle so the next scope rebuilds them.
    */
   forgetScopedInstances(): this {

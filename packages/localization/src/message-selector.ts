@@ -14,16 +14,16 @@
 /** Maps a count to the plural-segment index for one locale family. */
 export type PluralRule = (count: number) => number
 
-/** One plural form regardless of count — ja, ko, tr, zh, … */
+/** One plural form regardless of count - ja, ko, tr, zh, … */
 const single: PluralRule = () => 0
 
-/** Singular only for exactly one — en, de, es, it, nl, … */
+/** Singular only for exactly one - en, de, es, it, nl, … */
 const onePlural: PluralRule = (count) => (count === 1 ? 0 : 1)
 
-/** Singular for zero or one — fr, hi, hy, fil, … */
+/** Singular for zero or one - fr, hi, hy, fil, … */
 const zeroOnePlural: PluralRule = (count) => (count === 0 || count === 1 ? 0 : 1)
 
-/** Slavic three-form (1/few/many on the trailing digits) — ru, uk, be, hr, sr, bs. */
+/** Slavic three-form (1/few/many on the trailing digits) - ru, uk, be, hr, sr, bs. */
 const slavic: PluralRule = (count) => {
   const n = Math.trunc(count)
   if (n % 10 === 1 && n % 100 !== 11) return 0
@@ -31,13 +31,13 @@ const slavic: PluralRule = (count) => {
   return 2
 }
 
-/** Czech/Slovak three-form — one, two-to-four, other. */
+/** Czech/Slovak three-form - one, two-to-four, other. */
 const czechSlovak: PluralRule = (count) => (count === 1 ? 0 : count >= 2 && count <= 4 ? 1 : 2)
 
-/** Irish three-form — one, two, other. */
+/** Irish three-form - one, two, other. */
 const irish: PluralRule = (count) => (count === 1 ? 0 : count === 2 ? 1 : 2)
 
-/** Lithuanian three-form — trailing-1 (not 11), trailing 2-9 outside the teens, other. */
+/** Lithuanian three-form - trailing-1 (not 11), trailing 2-9 outside the teens, other. */
 const lithuanian: PluralRule = (count) => {
   const n = Math.trunc(count)
   if (n % 10 === 1 && n % 100 !== 11) return 0
@@ -45,7 +45,7 @@ const lithuanian: PluralRule = (count) => {
   return 2
 }
 
-/** Slovenian four-form keyed on `n % 100` — 1, 2, 3-4, other. */
+/** Slovenian four-form keyed on `n % 100` - 1, 2, 3-4, other. */
 const slovenian: PluralRule = (count) => {
   const n = Math.trunc(count) % 100
   if (n === 1) return 0
@@ -53,10 +53,10 @@ const slovenian: PluralRule = (count) => {
   return n === 3 || n === 4 ? 2 : 3
 }
 
-/** Macedonian two-form — every count ending in 1 (including 11) is singular. */
+/** Macedonian two-form - every count ending in 1 (including 11) is singular. */
 const macedonian: PluralRule = (count) => (Math.trunc(count) % 10 === 1 ? 0 : 1)
 
-/** Maltese four-form — one, zero/2-10 tail, 11-19 tail, other. */
+/** Maltese four-form - one, zero/2-10 tail, 11-19 tail, other. */
 const maltese: PluralRule = (count) => {
   if (count === 1) return 0
   const n = Math.trunc(count) % 100
@@ -64,35 +64,35 @@ const maltese: PluralRule = (count) => {
   return n > 10 && n < 20 ? 2 : 3
 }
 
-/** Latvian three-form — zero, trailing-1 (not 11), other. */
+/** Latvian three-form - zero, trailing-1 (not 11), other. */
 const latvian: PluralRule = (count) => {
   if (count === 0) return 0
   const n = Math.trunc(count)
   return n % 10 === 1 && n % 100 !== 11 ? 1 : 2
 }
 
-/** Polish three-form — one, trailing 2-4 outside 12-14, other. */
+/** Polish three-form - one, trailing 2-4 outside 12-14, other. */
 const polish: PluralRule = (count) => {
   if (count === 1) return 0
   const n = Math.trunc(count)
   return n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? 1 : 2
 }
 
-/** Welsh four-form — one, two, eight/eleven, other. */
+/** Welsh four-form - one, two, eight/eleven, other. */
 const welsh: PluralRule = (count) => {
   if (count === 1) return 0
   if (count === 2) return 1
   return count === 8 || count === 11 ? 2 : 3
 }
 
-/** Romanian three-form — one, zero or 1-19 tail, other. */
+/** Romanian three-form - one, zero or 1-19 tail, other. */
 const romanian: PluralRule = (count) => {
   if (count === 1) return 0
   const n = Math.trunc(count) % 100
   return count === 0 || (n > 0 && n < 20) ? 1 : 2
 }
 
-/** Arabic six-form — zero, one, two, 3-10 tail, 11-99 tail, other. */
+/** Arabic six-form - zero, one, two, 3-10 tail, 11-99 tail, other. */
 const arabic: PluralRule = (count) => {
   if (count === 0) return 0
   if (count === 1) return 1

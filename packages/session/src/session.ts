@@ -4,7 +4,7 @@
  * uses the conventional `_flash.old` / `_flash.new` convention: keys flashed this request live under
  * `new` and are promoted to `old` (then cleared) by {@link Session.ageFlashData} on the next load,
  * giving the "available this request and the next" lifetime. CSRF tokens are lazily minted via the
- * injected {@link generateToken}. The session never reads the clock itself — persistence/timing is
+ * injected {@link generateToken}. The session never reads the clock itself - persistence/timing is
  * the {@link import('./manager').SessionManager}'s concern.
  */
 
@@ -105,7 +105,7 @@ export class Session {
   }
 
   /**
-   * Whether at least one of the given keys is present with a non-`null`/non-`undefined` value —
+   * Whether at least one of the given keys is present with a non-`null`/non-`undefined` value -
    * the `hasAny` equivalent, i.e. `keys.some(has)`.
    */
   hasAny(keys: string[]): boolean {
@@ -130,7 +130,7 @@ export class Session {
     return value
   }
 
-  /** Fetch then remove an attribute — the `remove` equivalent, an alias of {@link Session.pull}. */
+  /** Fetch then remove an attribute - the `remove` equivalent, an alias of {@link Session.pull}. */
   // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters -- T is the caller-supplied cast type for the removed value, matching pull's call-site inference
   remove<T = unknown>(key: string): T | null {
     return this.pull<T>(key)
@@ -151,7 +151,7 @@ export class Session {
   }
 
   /**
-   * Whether the bag lacks the key or holds `null`/`undefined` there — the `missing` equivalent and
+   * Whether the bag lacks the key or holds `null`/`undefined` there - the `missing` equivalent and
    * the exact inverse of {@link Session.has}.
    */
   missing(key: string): boolean {
@@ -159,7 +159,7 @@ export class Session {
   }
 
   /**
-   * Append `value` to the array stored at `key` — the `push` equivalent. Seeds `[]` when the key is
+   * Append `value` to the array stored at `key` - the `push` equivalent. Seeds `[]` when the key is
    * absent; when the existing value is not an array the usual reader yields `[]`, so the prior value
    * is discarded and replaced with `[value]`.
    */
@@ -171,7 +171,7 @@ export class Session {
   }
 
   /**
-   * Return the value at `key`, or compute it via `callback`, store it, and return it — the
+   * Return the value at `key`, or compute it via `callback`, store it, and return it - the
    * `remember` equivalent. The callback runs only when the key is absent (`has` is false).
    */
   remember<T>(key: string, callback: () => T): T {
@@ -181,14 +181,14 @@ export class Session {
     return value
   }
 
-  /** Merge many attributes into the bag at once — the `replace` equivalent. */
+  /** Merge many attributes into the bag at once - the `replace` equivalent. */
   replace(attributes: Record<string, unknown>): void {
     for (const key of Object.keys(attributes)) {
       this.put(key, attributes[key])
     }
   }
 
-  /** A new record holding only the given keys that are present — the `only` equivalent. */
+  /** A new record holding only the given keys that are present - the `only` equivalent. */
   only(keys: string[]): Record<string, unknown> {
     const out: Record<string, unknown> = {}
     for (const key of keys) {
@@ -197,7 +197,7 @@ export class Session {
     return out
   }
 
-  /** A copy of the whole bag with the given keys removed — the `except` equivalent. */
+  /** A copy of the whole bag with the given keys removed - the `except` equivalent. */
   except(keys: string[]): Record<string, unknown> {
     const out: Record<string, unknown> = {}
     for (const key of Object.keys(this.attributes)) {
@@ -209,7 +209,7 @@ export class Session {
   // --- Flash data -----------------------------------------------------------
 
   /**
-   * Flash a value for this request and the next — the `flash` equivalent. The value is stored as a
+   * Flash a value for this request and the next - the `flash` equivalent. The value is stored as a
    * normal attribute and its key is registered in `_flash.new`, so it survives one
    * {@link Session.ageFlashData} (the next request) before being swept away by the one after.
    */
@@ -223,7 +223,7 @@ export class Session {
   }
 
   /**
-   * Flash a value for the current request only — the `now` equivalent. The value is set but its key
+   * Flash a value for the current request only - the `now` equivalent. The value is set but its key
    * is registered in `_flash.old`, so the very next {@link Session.ageFlashData} clears it.
    */
   now(key: string, value: unknown): void {
@@ -233,7 +233,7 @@ export class Session {
     this.put(FLASH_KEY, flash)
   }
 
-  /** Re-flash all currently-old flash data for one more request — the `reflash` equivalent. */
+  /** Re-flash all currently-old flash data for one more request - the `reflash` equivalent. */
   reflash(): void {
     const flash = this.flashBag()
     flash.new = mergeUnique(flash.new, flash.old)
@@ -241,7 +241,7 @@ export class Session {
     this.put(FLASH_KEY, flash)
   }
 
-  /** Re-flash the given currently-old keys for one more request — the `keep` equivalent. */
+  /** Re-flash the given currently-old keys for one more request - the `keep` equivalent. */
   keep(keys: string[]): void {
     const flash = this.flashBag()
     flash.new = mergeUnique(flash.new, keys)
@@ -250,7 +250,7 @@ export class Session {
   }
 
   /**
-   * Advance the flash lifetime by one request — the `ageFlashData` equivalent. Removes every value
+   * Advance the flash lifetime by one request - the `ageFlashData` equivalent. Removes every value
    * whose key is still in `_flash.old` (it has now lived its two requests), then promotes
    * `_flash.new` into `_flash.old` and empties `new`. A manager calls this once right after loading
    * a session so flash data flows new -> old -> gone across exactly two requests.
@@ -268,7 +268,7 @@ export class Session {
   // --- Old input ------------------------------------------------------------
 
   /**
-   * Flash a map of request input under `_old_input` for redirect-back form repopulation — the
+   * Flash a map of request input under `_old_input` for redirect-back form repopulation - the
    * `flashInput` equivalent. Routed through {@link Session.flash} so it ages out after exactly one
    * request like any other flash data.
    */
@@ -277,7 +277,7 @@ export class Session {
   }
 
   /**
-   * Read previously flashed input — the `getOldInput` equivalent. With no `key` returns the whole
+   * Read previously flashed input - the `getOldInput` equivalent. With no `key` returns the whole
    * old-input record (or `{}` when none was flashed); with a `key` returns that entry, resolved with
    * `dataGet` so dot-paths reach nested values, falling back to `fallback` (default `null`).
    */
@@ -294,7 +294,7 @@ export class Session {
   }
 
   /**
-   * Whether any old input was flashed — the `hasOldInput` equivalent. With a `key`, whether that
+   * Whether any old input was flashed - the `hasOldInput` equivalent. With a `key`, whether that
    * (dot-path) entry resolved to a non-`null`/non-`undefined` value.
    */
   hasOldInput(key?: string): boolean {
@@ -321,7 +321,7 @@ export class Session {
   // --- Id rotation ----------------------------------------------------------
 
   /**
-   * Assign a fresh id while keeping the bag intact, then mint a new CSRF token — the `regenerate`
+   * Assign a fresh id while keeping the bag intact, then mint a new CSRF token - the `regenerate`
    * equivalent used to thwart session fixation on login. `newId` is optional: when omitted, the id
    * is minted from the generator the {@link SessionManager} installed on start.
    */
@@ -331,7 +331,7 @@ export class Session {
   }
 
   /**
-   * Assign a fresh id and discard every attribute — the `invalidate` equivalent used on logout. A
+   * Assign a fresh id and discard every attribute - the `invalidate` equivalent used on logout. A
    * fresh CSRF token is minted lazily on the next {@link Session.token} call. `newId` is optional
    * (see {@link Session.regenerate}).
    */

@@ -1,5 +1,5 @@
 /**
- * Cron expression parsing and matching — the engine behind Plinth's scheduler. There is no single
+ * Cron expression parsing and matching - the engine behind Plinth's scheduler. There is no single
  * the usual class for this, so
  * {@link CronExpression} is the Plinth port of that capability: parse the classic five-field cron
  * string, test whether a {@link Date} falls due, and walk forward to the next matching minute.
@@ -92,7 +92,7 @@ function parseField(raw: string, range: FieldRange, name: string): Set<number> {
 }
 
 /**
- * `CronExpression` — the parsed, reusable representation of a five-field cron string. Construct it
+ * `CronExpression` - the parsed, reusable representation of a five-field cron string. Construct it
  * once and reuse it: {@link CronExpression.isDue} tests a date and {@link CronExpression.nextRunDate}
  * scans forward to the next matching minute. The Plinth equivalent of `CronExpression::factory()`.
  */

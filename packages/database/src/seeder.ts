@@ -7,13 +7,13 @@
  */
 import type { Connection } from './connection'
 
-/** A seeder class with a no-argument constructor — the `class FooSeeder extends Seeder` shape. */
+/** A seeder class with a no-argument constructor - the `class FooSeeder extends Seeder` shape. */
 export type SeederClass = new () => Seeder
 
 /** A seeder reference accepted by the runner: either an instance or its class. */
 export type SeederRef = Seeder | SeederClass
 
-/** Options for the seeder runner — the `--once`-style de-dup toggle. */
+/** Options for the seeder runner - the `--once`-style de-dup toggle. */
 export interface RunSeederOptions {
   /**
    * When `true`, each distinct seeder *class* runs at most once across the whole pass (including
@@ -34,7 +34,7 @@ interface RunContext {
 }
 
 /**
- * `Seeder` — implement {@link run} to insert records. The bound {@link Connection} is available as
+ * `Seeder` - implement {@link run} to insert records. The bound {@link Connection} is available as
  * {@link connection} while running, and {@link call} delegates to child seeders against that same
  * connection.
  */
@@ -49,7 +49,7 @@ export abstract class Seeder {
   abstract run(connection: Connection): Promise<void>
 
   /**
-   * Run one or more seeders against `connection` — the static `db:seed` entrypoint. Instantiates any
+   * Run one or more seeders against `connection` - the static `db:seed` entrypoint. Instantiates any
    * classes, then runs each in order. Pass `{ once: true }` to skip seeders already run in this pass
    * (de-dup spans nested {@link Seeder.call}s too).
    */
@@ -82,7 +82,7 @@ export abstract class Seeder {
   }
 
   /**
-   * Run one or more child seeders against this seeder's connection — the `Seeder::call` equivalent.
+   * Run one or more child seeders against this seeder's connection - the `Seeder::call` equivalent.
    * Accepts seeder instances or classes (which are instantiated with no arguments). When this seeder
    * was started with `{ once: true }`, that de-dup applies to these children too.
    */
@@ -99,7 +99,7 @@ export abstract class Seeder {
 }
 
 /**
- * Run a single seeder against a connection — the `db:seed` runner for one seeder. Instantiates the
+ * Run a single seeder against a connection - the `db:seed` runner for one seeder. Instantiates the
  * seeder if a class is given, binds the connection, and awaits its {@link Seeder.run}. No de-dup is
  * applied (use {@link runSeeders} with `{ once: true }` for that).
  */
@@ -110,7 +110,7 @@ export async function runSeeder(connection: Connection, seeder: SeederRef): Prom
 }
 
 /**
- * Run a list of seeders against a connection in order — the `DatabaseSeeder` orchestration. With
+ * Run a list of seeders against a connection in order - the `DatabaseSeeder` orchestration. With
  * `{ once: true }`, each distinct seeder class runs at most once across the whole pass, including
  * the nested {@link Seeder.call}s those seeders make.
  */

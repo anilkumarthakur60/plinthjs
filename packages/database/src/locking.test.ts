@@ -6,11 +6,11 @@ import { emptySpec } from './types'
 import { sqliteConnection } from '.'
 
 // Locking is asserted via the compiled SQL string: SQLite ignores row locks at runtime, so there
-// is nothing to observe by executing — only the emitted clause matters.
+// is nothing to observe by executing - only the emitted clause matters.
 const db = sqliteConnection()
 const table = (): ReturnType<typeof db.table> => db.table('users')
 
-describe('locking — compiled into the select', () => {
+describe('locking - compiled into the select', () => {
   it('lockForUpdate appends `for update`', () => {
     expect(table().where('id', 1).lockForUpdate().toSql()).toEqual({
       sql: 'select * from "users" where "id" = ? for update',

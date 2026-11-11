@@ -1,5 +1,5 @@
 /**
- * Dependency-free signed temporary URLs — the `Storage::temporaryUrl()` /
+ * Dependency-free signed temporary URLs - the `Storage::temporaryUrl()` /
  * `URL::temporarySignedRoute()` equivalent for disks. A temporary URL carries `expires` (Unix
  * timestamp in milliseconds, matching the JS-native ms convention used by `lastModified`) and
  * `signature` (hex HMAC-SHA256 over `"<url path>|<expires>"`) query parameters. The signature is
@@ -23,11 +23,11 @@ export interface TemporaryUrlParts {
 export interface VerifyTemporaryUrlOptions {
   /** The shared secret the URL was signed with. */
   key: string
-  /** Override "now" (ms timestamp) for expiry checks — useful in tests. Defaults to `Date.now()`. */
+  /** Override "now" (ms timestamp) for expiry checks - useful in tests. Defaults to `Date.now()`. */
   now?: number
 }
 
-/** Extract the path component of `url` — handles absolute URLs, otherwise strips any query. */
+/** Extract the path component of `url` - handles absolute URLs, otherwise strips any query. */
 function urlPathname(url: string): string {
   if (url.startsWith('http://') || url.startsWith('https://')) return new URL(url).pathname
   const query = url.indexOf('?')
@@ -72,7 +72,7 @@ function parseTemporaryUrl(url: string): TemporaryUrlParts | null {
 /**
  * Verify a temporary URL (or its decomposed {@link TemporaryUrlParts}) against the signing `key`:
  * the signature must match (constant-time comparison) and the URL must not be expired. Designed
- * for an HTTP route guarding `/storage/...` downloads — deps-free signed URLs.
+ * for an HTTP route guarding `/storage/...` downloads - deps-free signed URLs.
  */
 export function verifyTemporaryUrl(
   url: string | TemporaryUrlParts,

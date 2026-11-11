@@ -1,6 +1,6 @@
-# ADR 0006 — Working codename `Plinth` / scope `@plinthjs/*`
+# ADR 0006 - Working codename `Plinth` / scope `@plinthjs/*`
 
-- **Status:** Accepted (provisional — name not yet cleared)
+- **Status:** Accepted (provisional - name not yet cleared)
 - **Date:** 2026-06-04
 - **Tier:** 0
 
@@ -8,7 +8,7 @@
 
 The project needs a working name and an npm scope before any package can be referenced
 internally. An earlier codename, `Forge`, was abandoned because **Forge is itself one
-of the ecosystem products** covered by this roadmap (server provisioning SaaS) — reusing it
+of the ecosystem products** covered by this roadmap (server provisioning SaaS) - reusing it
 would be confusing.
 
 ## Decision
@@ -31,6 +31,6 @@ This is explicitly a **placeholder**. Before publishing anything publicly:
 
 ## Alternatives considered
 
-- **`Forge`** — rejected.
+- **`Forge`** - rejected.
 - **Decide the final name now.** Premature; clearing npm/domain/trademark is its own task and
   should not block Tier 0 engineering.

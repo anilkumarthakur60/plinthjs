@@ -1,5 +1,5 @@
 /**
- * `Grammar` — compiles a {@link QuerySpec} into SQL + ordered bindings. A pure function of the
+ * `Grammar` - compiles a {@link QuerySpec} into SQL + ordered bindings. A pure function of the
  * spec; it holds no state. This is the SQLite-flavoured grammar (double-quoted identifiers,
  * `?` placeholders); other dialects subclass and override the small differences.
  */
@@ -77,7 +77,7 @@ export class Grammar {
 
   compileInsert(table: string, rows: Row[]): CompiledQuery {
     const columns = Object.keys(rows[0] ?? {})
-    // An all-defaults row — `insert({})` — has no column list; SQLite/Postgres spell that
+    // An all-defaults row - `insert({})` - has no column list; SQLite/Postgres spell that
     // `default values`. MySQL
     // overrides this with its `() values ()` form.
     if (columns.length === 0) {
@@ -104,7 +104,7 @@ export class Grammar {
   }
 
   /**
-   * Compile an insert that silently skips conflicting rows — `insert or ignore into …` — the
+   * Compile an insert that silently skips conflicting rows - `insert or ignore into …` - the
    * `SQLiteGrammar::compileInsertOrIgnore` equivalent. MySQL (`insert ignore`) and Postgres
    * (`on conflict do nothing`) override this.
    */
@@ -117,7 +117,7 @@ export class Grammar {
   }
 
   /**
-   * Compile an `insert into … (<columns>) <select>` from a subquery — the
+   * Compile an `insert into … (<columns>) <select>` from a subquery - the
    * `Grammar::compileInsertUsing` equivalent.
    */
   compileInsertUsing(table: string, columns: readonly string[], spec: QuerySpec): CompiledQuery {
@@ -139,7 +139,7 @@ export class Grammar {
   }
 
   /**
-   * Compile an "upsert" — `insert ... on conflict (<uniqueBy>) do update set ...` — the SQLite form. `uniqueBy` names
+   * Compile an "upsert" - `insert ... on conflict (<uniqueBy>) do update set ...` - the SQLite form. `uniqueBy` names
    * the conflict-target column(s); `update` (when omitted) defaults to every inserted column that
    * is not part of `uniqueBy`, each set to its `excluded` value.
    */
@@ -185,7 +185,7 @@ export class Grammar {
   // --- Raw SQL interpolation ------------------------------------------------
 
   /**
-   * Interpolate `bindings` into `sql`'s `?` placeholders, properly quoted — the engine behind
+   * Interpolate `bindings` into `sql`'s `?` placeholders, properly quoted - the engine behind
    * `QueryBuilder::toRawSql`.
    */
   substituteBindings(sql: string, bindings: readonly Binding[]): string {
@@ -321,7 +321,7 @@ export class Grammar {
 
   /**
    * Compile a `whereDate`/`whereDay`/`whereMonth`/`whereYear`/`whereTime` clause. SQLite extracts
-   * the part with `strftime` and compares against a text cast — the
+   * the part with `strftime` and compares against a text cast - the
    * `SQLiteGrammar::dateBasedWhere` equivalent. MySQL/Postgres override with native functions.
    */
   protected compileDateBasedWhere(
@@ -341,7 +341,7 @@ export class Grammar {
 
   /**
    * Compile a `whereLike` with its case-sensitivity flag. SQLite's `like` is case-insensitive, so
-   * the case-sensitive form uses `glob`, translating `%`/`_` wildcards to glob's `*`/`?` — the
+   * the case-sensitive form uses `glob`, translating `%`/`_` wildcards to glob's `*`/`?` - the
    * `SQLiteGrammar::whereLike` approach. MySQL (`like binary`) and Postgres (`ilike`) override.
    */
   protected compileWhereLike(
@@ -358,7 +358,7 @@ export class Grammar {
 
   /**
    * Compile a `whereJsonContains`. SQLite has no `json_contains`, so membership is expressed as an
-   * `exists` over `json_each` — the `SQLiteGrammar::compileJsonContains` equivalent.
+   * `exists` over `json_each` - the `SQLiteGrammar::compileJsonContains` equivalent.
    */
   protected compileJsonContains(
     where: Extract<WhereClause, { type: 'jsonContains' }>,
@@ -370,7 +370,7 @@ export class Grammar {
     return `${where.not ? 'not ' : ''}exists (select 1 from json_each(${source}) where ${this.wrapIdentifier('json_each.value')} is ?)`
   }
 
-  /** Compile a `whereJsonLength` — `json_array_length(col[, '$.path']) <op> ?` on SQLite. */
+  /** Compile a `whereJsonLength` - `json_array_length(col[, '$.path']) <op> ?` on SQLite. */
   protected compileJsonLength(
     where: Extract<WhereClause, { type: 'jsonLength' }>,
     bindings: Binding[],
@@ -381,7 +381,7 @@ export class Grammar {
     return `json_array_length(${source}) ${where.operator} ?`
   }
 
-  /** Compile each union as ` union [all] <member>`, appending its bindings — `compileUnions`. */
+  /** Compile each union as ` union [all] <member>`, appending its bindings - `compileUnions`. */
   protected compileUnions(unions: UnionClause[], bindings: Binding[]): string {
     return unions
       .map((union) => {
@@ -394,7 +394,7 @@ export class Grammar {
 
   /**
    * Wrap one operand of a compound (union) select. SQLite forbids parenthesising a bare compound
-   * operand, so it nests the select in a `from` subquery — the `SQLiteGrammar::wrapUnion`
+   * operand, so it nests the select in a `from` subquery - the `SQLiteGrammar::wrapUnion`
    * equivalent. Dialects that allow `(<select>)` operands override this.
    */
   protected wrapUnion(sql: string): string {
@@ -402,7 +402,7 @@ export class Grammar {
   }
 
   /**
-   * Compile a pessimistic lock into the conventional `for update` / `for share` clause — the base
+   * Compile a pessimistic lock into the conventional `for update` / `for share` clause - the base
    * `Grammar::compileLock` equivalent. SQLite does not support row locks and silently relies on
    * its connection-level locking, so a SQLite deployment overrides this to emit nothing; it is
    * kept here so the lock survives into the compiled SQL for dialects that honour it.
@@ -446,7 +446,7 @@ export class Grammar {
   }
 
   /**
-   * Wrap a `column->path` JSON selector — `json_extract("col", '$.path')` on SQLite. MySQL adds
+   * Wrap a `column->path` JSON selector - `json_extract("col", '$.path')` on SQLite. MySQL adds
    * `json_unquote`; Postgres uses native `->`/`->>` operators.
    */
   protected wrapJsonSelector(column: string): string {
@@ -475,7 +475,7 @@ export class Grammar {
 }
 
 /**
- * `MySqlGrammar` — the MySQL/MariaDB-flavoured query grammar. It differs from the SQLite base in
+ * `MySqlGrammar` - the MySQL/MariaDB-flavoured query grammar. It differs from the SQLite base in
  * only a few places: identifiers are wrapped in backticks, compound (union) operands may be
  * parenthesised directly, and an upsert compiles to `ON DUPLICATE KEY UPDATE col = VALUES(col)`
  * rather than SQLite's `ON CONFLICT ... DO UPDATE`. Bindings still use `?` placeholders, which
@@ -499,7 +499,7 @@ export class MySqlGrammar extends Grammar {
   }
 
   /**
-   * Compile an upsert as `insert ... on duplicate key update col = values(col)` — the MySQL
+   * Compile an upsert as `insert ... on duplicate key update col = values(col)` - the MySQL
    * `compileUpsert` form. `uniqueBy` is unused (MySQL keys off any unique/primary index); `update`
    * defaults to every inserted column not named in `uniqueBy`.
    */
@@ -581,11 +581,11 @@ export class MySqlGrammar extends Grammar {
 }
 
 /**
- * `PostgresGrammar` — the PostgreSQL-flavoured query grammar. Identifiers are double-quoted
+ * `PostgresGrammar` - the PostgreSQL-flavoured query grammar. Identifiers are double-quoted
  * (inherited from the base), compound operands may be parenthesised directly, an upsert compiles
  * to the same `on conflict … do update set … excluded.…` the SQLite base emits, `insertGetId`
  * appends `returning <sequence>` so a Postgres driver can surface the new id, and `whereLike`'s
- * case-insensitive form uses native `ilike`. No driver ships in this package — drivers are
+ * case-insensitive form uses native `ilike`. No driver ships in this package - drivers are
  * app-side seams (e.g. a `pg` wrapper) exactly like MySQL's.
  */
 export class PostgresGrammar extends Grammar {
@@ -602,7 +602,7 @@ export class PostgresGrammar extends Grammar {
 
   /**
    * Append `returning <sequence>` so the driver can populate `lastInsertId` from the returned
-   * row — the `PostgresGrammar::compileInsertGetId` equivalent.
+   * row - the `PostgresGrammar::compileInsertGetId` equivalent.
    */
   override compileInsertGetId(table: string, row: Row, sequence = 'id'): CompiledQuery {
     const insert = this.compileInsert(table, [row])
@@ -636,7 +636,7 @@ export class PostgresGrammar extends Grammar {
     return `${this.wrap(where.column)} ${where.not ? `not ${operator}` : operator} ?`
   }
 
-  /** Postgres: jsonb containment — `(col)::jsonb @> ?` with the value JSON-encoded. */
+  /** Postgres: jsonb containment - `(col)::jsonb @> ?` with the value JSON-encoded. */
   protected override compileJsonContains(
     where: Extract<WhereClause, { type: 'jsonContains' }>,
     bindings: Binding[],
@@ -664,7 +664,7 @@ export class PostgresGrammar extends Grammar {
     return `${wrapped}${parts.map((p) => `->${p}`).join('')}->>${last}`
   }
 
-  /** Extract a JSON value (not text) along a `col->a->b` path — every hop uses `->`. */
+  /** Extract a JSON value (not text) along a `col->a->b` path - every hop uses `->`. */
   protected wrapJsonExtraction(column: string): string {
     const [field = '', ...segments] = column.split('->')
     const wrapped = this.wrapIdentifier(field.trim())

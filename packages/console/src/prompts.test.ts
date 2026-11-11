@@ -27,7 +27,7 @@ const scripted = (...answers: string[]): Input => {
   return new Input({ source })
 }
 
-describe('prompts — ask()', () => {
+describe('prompts - ask()', () => {
   it('writes the prompt and returns the scripted answer', () => {
     const out = new BufferedOutput()
     const cmd = bound(out, scripted('Taylor'))
@@ -43,7 +43,7 @@ describe('prompts — ask()', () => {
   })
 })
 
-describe('prompts — secret()', () => {
+describe('prompts - secret()', () => {
   it('reads a value through the input seam without echoing a hint', () => {
     const out = new BufferedOutput()
     const cmd = bound(out, scripted('hunter2'))
@@ -59,7 +59,7 @@ describe('prompts — secret()', () => {
   })
 })
 
-describe('prompts — confirm()', () => {
+describe('prompts - confirm()', () => {
   it('parses yes-like answers as true', () => {
     const cmd = bound(new BufferedOutput(), scripted('yes'))
     expect(cmd.confirm('Proceed?')).toBe(true)
@@ -72,7 +72,7 @@ describe('prompts — confirm()', () => {
   })
 })
 
-describe('prompts — choice()', () => {
+describe('prompts - choice()', () => {
   it('lists numbered options and returns the chosen value', () => {
     const out = new BufferedOutput()
     const cmd = bound(out, scripted('green'))
@@ -88,7 +88,7 @@ describe('prompts — choice()', () => {
   })
 })
 
-describe('prompts — anticipate()', () => {
+describe('prompts - anticipate()', () => {
   it('shows the question with non-binding suggestions and returns a matching answer', () => {
     const out = new BufferedOutput()
     const cmd = bound(out, scripted('Dawn'))

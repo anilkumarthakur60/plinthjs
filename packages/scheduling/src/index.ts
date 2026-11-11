@@ -5,7 +5,7 @@
  * plus a callback, the cadence helpers `dailyAt`/`weeklyOn`/`everyFiveMinutes`/…, lifecycle hooks,
  * run-time gates, and overlap prevention), and the {@link Schedule} registry that collects events,
  * reports which are due, and runs them. Every time-aware method takes the reference {@link Date}
- * explicitly, so scheduling stays deterministic in tests — nothing here reads the wall clock by
+ * explicitly, so scheduling stays deterministic in tests - nothing here reads the wall clock by
  * surprise.
  */
 

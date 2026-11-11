@@ -16,7 +16,7 @@ class Widget extends Model {
 const widgetFactory = (): Factory<Widget> =>
   defineFactory(Widget, (index) => ({ name: `Widget ${index}`, price: 10, active: true }))
 
-describe('Factory — build (no persistence)', () => {
+describe('Factory - build (no persistence)', () => {
   it('rawOne returns the definition merged with overrides', () => {
     expect(widgetFactory().rawOne({ price: 99 })).toEqual({
       name: 'Widget 0',
@@ -59,7 +59,7 @@ describe('Factory — build (no persistence)', () => {
     expect(widget.getRawAttribute('name')).toBe('override')
   })
 
-  it('is immutable — builders return new factories', () => {
+  it('is immutable - builders return new factories', () => {
     const base = widgetFactory()
     const counted = base.count(5)
     expect(base.make()).toHaveLength(1)
@@ -81,7 +81,7 @@ describe('Factory registry', () => {
   })
 })
 
-describe('Factory — persistence', () => {
+describe('Factory - persistence', () => {
   let connection: Connection
 
   beforeEach(async () => {

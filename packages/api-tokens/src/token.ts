@@ -3,7 +3,7 @@
  *
  * A record of an issued API token. The plaintext token is NEVER stored; only its SHA-256 hash
  * ({@link PersonalAccessToken.tokenHash}) is. A token also carries an ability list that scopes what
- * it may do — {@link PersonalAccessToken.can} mirrors Sanctum's `tokenCan()`, where the wildcard
+ * it may do - {@link PersonalAccessToken.can} mirrors Sanctum's `tokenCan()`, where the wildcard
  * `'*'` grants every ability and any other ability requires an exact string match.
  */
 
@@ -11,13 +11,13 @@
 export const WILDCARD_ABILITY = '*'
 
 /**
- * The persisted shape of a personal access token — the columns of Sanctum's
+ * The persisted shape of a personal access token - the columns of Sanctum's
  * `personal_access_tokens` table. The plaintext is intentionally absent: only {@link tokenHash} is
  * kept. Optional columns are omitted entirely when unset (never present-but-`undefined`) so the
  * record round-trips cleanly under `exactOptionalPropertyTypes`.
  */
 export interface PersonalAccessTokenAttributes {
-  /** The token id — the part before the `|` in the plaintext, used to look the record up. */
+  /** The token id - the part before the `|` in the plaintext, used to look the record up. */
   id: string
   /** A human-readable name for the token (e.g. the device or integration it was issued for). */
   name: string
@@ -55,7 +55,7 @@ export class PersonalAccessToken implements PersonalAccessTokenAttributes {
   readonly tokenableId?: string | number
   /** @see PersonalAccessTokenAttributes.tokenableType */
   readonly tokenableType?: string
-  /** @see PersonalAccessTokenAttributes.lastUsedAt — mutable: refreshed by the guard on auth. */
+  /** @see PersonalAccessTokenAttributes.lastUsedAt - mutable: refreshed by the guard on auth. */
   lastUsedAt?: number
   /** @see PersonalAccessTokenAttributes.expiresAt */
   readonly expiresAt?: number

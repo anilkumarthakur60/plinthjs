@@ -2,7 +2,7 @@
  * Prompts: a suite of standalone functions
  * for beautiful, validated terminal prompts. Familiar prompt libraries ships full TTY cursor navigation (arrow
  * keys, live filtering, spinners); a deterministic, dependency-free harness can't drive raw mode, so
- * this is a **line-based** port — the user (or a scripted {@link InputSource}) *types* the value or
+ * this is a **line-based** port - the user (or a scripted {@link InputSource}) *types* the value or
  * the option number/value and presses enter. That line-based path is the tested, supported contract;
  * true cursor navigation would need a raw-mode reader layered on top of the same {@link Input} seam.
  *
@@ -24,11 +24,11 @@ export type PromptValidator = (value: string) => string | undefined
 
 /** Options common to the text-like prompts ({@link text}, {@link password}, {@link suggest}). */
 export interface TextPromptOptions {
-  /** The question shown to the user — the Prompts `label`. */
+  /** The question shown to the user - the Prompts `label`. */
   label: string
   /** Greyed-out example text shown in the prompt hint. */
   placeholder?: string
-  /** Value applied when the answer is blank — the Prompts `default`. */
+  /** Value applied when the answer is blank - the Prompts `default`. */
   default?: string
   /** When true, a blank answer is rejected and re-prompted. */
   required?: boolean
@@ -41,11 +41,11 @@ export interface TextPromptOptions {
 }
 
 /**
- * Options for {@link textarea} — the Prompts `textarea()` bag, minus the label (which Plinth
+ * Options for {@link textarea} - the Prompts `textarea()` bag, minus the label (which Plinth
  * passes positionally). `default`, `required`, and `validate` apply to the *joined* multi-line value.
  */
 export interface TextareaPromptOptions {
-  /** Value applied when the typed block is blank — the Prompts `default`. */
+  /** Value applied when the typed block is blank - the Prompts `default`. */
   default?: string
   /** When true, a blank block is rejected and re-prompted. */
   required?: boolean
@@ -57,7 +57,7 @@ export interface TextareaPromptOptions {
   output?: Output
 }
 
-/** Options for {@link pause} — just the injectable input/output seams. */
+/** Options for {@link pause} - just the injectable input/output seams. */
 export interface PausePromptOptions {
   /** The input seam the continue keypress (line) is read through. */
   input?: Input
@@ -65,7 +65,7 @@ export interface PausePromptOptions {
   output?: Output
 }
 
-/** Options for {@link confirm} — the Prompts `confirm()` bag. */
+/** Options for {@link confirm} - the Prompts `confirm()` bag. */
 export interface ConfirmPromptOptions {
   /** The yes/no question shown to the user. */
   label: string
@@ -87,7 +87,7 @@ export interface ConfirmPromptOptions {
  */
 export type PromptOptions = readonly string[] | Record<string, string>
 
-/** Options for {@link select} — the Prompts `select()` bag. */
+/** Options for {@link select} - the Prompts `select()` bag. */
 export interface SelectPromptOptions {
   /** The question shown above the option list. */
   label: string
@@ -101,7 +101,7 @@ export interface SelectPromptOptions {
   output?: Output
 }
 
-/** Options for {@link multiselect} — the Prompts `multiselect()` bag. */
+/** Options for {@link multiselect} - the Prompts `multiselect()` bag. */
 export interface MultiselectPromptOptions {
   /** The question shown above the option list. */
   label: string
@@ -117,7 +117,7 @@ export interface MultiselectPromptOptions {
   output?: Output
 }
 
-/** Options for {@link search} — the Prompts `search()` bag. */
+/** Options for {@link search} - the Prompts `search()` bag. */
 export interface SearchPromptOptions {
   /** The question shown to the user. */
   label: string
@@ -129,7 +129,7 @@ export interface SearchPromptOptions {
   output?: Output
 }
 
-/** Options for {@link progress} — the Prompts `progress()` bag. */
+/** Options for {@link progress} - the Prompts `progress()` bag. */
 export interface ProgressPromptOptions<TItem, TResult> {
   /** The label shown alongside the progress track. */
   label: string
@@ -144,7 +144,7 @@ export interface ProgressPromptOptions<TItem, TResult> {
 /** The severity of a {@link note} block. */
 export type NoteType = 'info' | 'warning' | 'error' | 'alert' | 'intro' | 'outro'
 
-/** A source of input default to use when an options bag omits `input` — always exhausted (EOF). */
+/** A source of input default to use when an options bag omits `input` - always exhausted (EOF). */
 const exhaustedInput = (): Input => new Input()
 
 /** Resolve the {@link Input} for a prompt, falling back to an always-exhausted source. */
@@ -302,11 +302,11 @@ export function password(options: Omit<TextPromptOptions, 'default' | 'placehold
 /**
  * Prompt for multi-line input. Familiar prompt libraries ends a
  * textarea with a raw-mode key chord; this line-based port instead reads answer lines until a line
- * containing only `.` (the sentinel, which is discarded) or until the input is exhausted — the
+ * containing only `.` (the sentinel, which is discarded) or until the input is exhausted - the
  * Ctrl-D / EOF convention, consistent with how {@link text} reads through the {@link Input} seam.
  * The collected lines are joined with `\n`; a blank block takes `default`, `required` re-prompts a
  * blank block, and `validate` runs against the joined value (a rejected block re-prompts while input
- * remains, then throws — matching {@link text}'s exhausted-input behaviour).
+ * remains, then throws - matching {@link text}'s exhausted-input behaviour).
  *
  * @throws Error when the input is exhausted before a valid (required/validated) block is read.
  */
@@ -367,7 +367,7 @@ export function textarea(label: string, options: TextareaPromptOptions = {}): st
 /**
  * Display `message` and wait for the user to press enter.
  * Reads (and discards) one line through the {@link Input} seam. Returns `true` once a line was read
- * (the user continued), or `false` when the input was already exhausted — so a scripted run that
+ * (the user continued), or `false` when the input was already exhausted - so a scripted run that
  * never answers is observable rather than silently "continuing".
  */
 export function pause(
@@ -547,7 +547,7 @@ export async function spin<TResult>(
 }
 
 /**
- * Run `callback` while showing a spinner message through an explicit {@link Output} — the injectable
+ * Run `callback` while showing a spinner message through an explicit {@link Output} - the injectable
  * sibling of {@link spin} used in tests. Emits the start/done lines via `output` and returns the
  * callback's result.
  */
@@ -602,7 +602,7 @@ export function note(message: string, type?: NoteType): void {
 }
 
 /**
- * Write a styled note through an explicit {@link Output} — the injectable sibling of {@link note}
+ * Write a styled note through an explicit {@link Output} - the injectable sibling of {@link note}
  * used in tests (and by {@link info}/{@link warning}/etc. when an output is threaded through).
  */
 export function noteWith(output: Output, message: string, type?: NoteType): void {

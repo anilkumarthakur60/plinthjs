@@ -1,5 +1,5 @@
 /**
- * A small dependency-free glob matcher backing {@link import('./contract').Disk.glob} — the
+ * A small dependency-free glob matcher backing {@link import('./contract').Disk.glob} - the
  * `Filesystem::glob()` equivalent over disk-relative keys. Supports the three familiar
  * wildcards: `*` (any run of characters within a segment), `?` (one character within a segment),
  * and `**` (any number of whole segments, including none). Everything else matches literally.
@@ -40,7 +40,7 @@ export function globToRegExp(pattern: string): RegExp {
   return new RegExp(source + '$')
 }
 
-/** Filter `keys` down to those matching the glob `pattern` — the shared `Disk.glob` core. */
+/** Filter `keys` down to those matching the glob `pattern` - the shared `Disk.glob` core. */
 export function matchGlob(keys: string[], pattern: string): string[] {
   const regex = globToRegExp(pattern)
   return keys.filter((key) => regex.test(key))

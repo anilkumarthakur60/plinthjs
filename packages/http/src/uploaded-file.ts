@@ -1,5 +1,5 @@
 /**
- * `UploadedFile` — a single file received in a `multipart/form-data` request, the conventional
+ * `UploadedFile` - a single file received in a `multipart/form-data` request, the conventional
  *. It holds the uploaded bytes in memory together with the
  * client-supplied metadata (original name, MIME type, size) and offers the familiar accessor surface
  * ({@link UploadedFile.getClientOriginalName}, {@link UploadedFile.getMimeType}, …) plus the
@@ -41,7 +41,7 @@ export class UploadedFile {
     return this.content
   }
 
-  /** The raw uploaded bytes — an alias for {@link UploadedFile.get} reading more naturally as bytes. */
+  /** The raw uploaded bytes - an alias for {@link UploadedFile.get} reading more naturally as bytes. */
   buffer(): Buffer {
     return this.content
   }
@@ -70,7 +70,7 @@ export class UploadedFile {
   }
 
   /**
-   * Whether the upload is valid — here, simply that it carries a non-empty filename. Mirrors the
+   * Whether the upload is valid - here, simply that it carries a non-empty filename. Mirrors the
    * `$file->isValid()` predicate at this layer (no PHP upload-error codes exist in Node).
    */
   isValid(): boolean {
@@ -96,7 +96,7 @@ export class UploadedFile {
 
   /**
    * Write the upload to the exact file path `destination`, creating its parent directory as needed,
-   * and return `destination`. The `$file->move()` equivalent — the documented filesystem seam.
+   * and return `destination`. The `$file->move()` equivalent - the documented filesystem seam.
    */
   move(destination: string): string {
     mkdirSync(path.dirname(destination), { recursive: true })
@@ -105,7 +105,7 @@ export class UploadedFile {
   }
 
   /**
-   * A unique storage filename preserving the original extension — a timestamp/random base, the way
+   * A unique storage filename preserving the original extension - a timestamp/random base, the way
    * the conventional `hashName()` produces a collision-resistant name. Used by {@link UploadedFile.store}.
    */
   hashName(): string {

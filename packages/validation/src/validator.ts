@@ -67,7 +67,7 @@ interface SometimesRegistration {
   condition: (data: Record<string, unknown>) => boolean
 }
 
-/** The `validator.after(...)` hook shape — receives the validator once all rules have run. */
+/** The `validator.after(...)` hook shape - receives the validator once all rules have run. */
 export type AfterCallback = (validator: Validator) => void | Promise<void>
 
 /**
@@ -77,7 +77,7 @@ export type AfterCallback = (validator: Validator) => void | Promise<void>
 export class ValidationError extends Error {
   /** The grouped failure messages, mirroring `ValidationException::errors()`. */
   readonly errors: Record<string, string[]>
-  /** The HTTP status this renders as — read structurally by `@plinthjs/http`'s handler. */
+  /** The HTTP status this renders as - read structurally by `@plinthjs/http`'s handler. */
   readonly status = 422
 
   constructor(errors: Record<string, string[]>, message = 'The given data was invalid.') {
@@ -107,7 +107,7 @@ export class Validator {
   ) {}
 
   /**
-   * Build a validator — the `Validator::make()` factory. `data` is the input object, `ruleMap`
+   * Build a validator - the `Validator::make()` factory. `data` is the input object, `ruleMap`
    * maps fields (dot-notation) to rules, and `messages` optionally overrides the default text.
    */
   static make(
@@ -119,7 +119,7 @@ export class Validator {
   }
 
   /**
-   * Inject the database seam used by `exists`/`unique` — the
+   * Inject the database seam used by `exists`/`unique` - the
    * `Validator::setPresenceVerifier()` equivalent.
    */
   setPresenceVerifier(verifier: PresenceVerifier): this {
@@ -134,7 +134,7 @@ export class Validator {
   }
 
   /**
-   * Inject the accessor for the currently authenticated user — `current_password` checks the
+   * Inject the accessor for the currently authenticated user - `current_password` checks the
    * value against the user's `password` hash via the injected {@link HasherSeam}.
    */
   setUserResolver(resolver: () => Record<string, unknown> | undefined): this {
@@ -143,7 +143,7 @@ export class Validator {
   }
 
   /**
-   * Conditionally add rules for a field — the `Validator::sometimes()` equivalent. The condition
+   * Conditionally add rules for a field - the `Validator::sometimes()` equivalent. The condition
    * receives the full input and the rules are merged in only when it returns true. Supports
    * wildcard fields.
    */
@@ -159,7 +159,7 @@ export class Validator {
   }
 
   /**
-   * Register an after-validation hook — the `Validator::after()` equivalent. Runs once all rules
+   * Register an after-validation hook - the `Validator::after()` equivalent. Runs once all rules
    * have finished; add extra failures via `validator.getMessageBag().add(...)`.
    */
   after(callback: AfterCallback): this {
@@ -167,7 +167,7 @@ export class Validator {
     return this
   }
 
-  /** Stop validating remaining fields after the first failing field — `stopOnFirstFailure()`. */
+  /** Stop validating remaining fields after the first failing field - `stopOnFirstFailure()`. */
   stopOnFirstFailure(stop = true): this {
     this.shouldStopOnFirstFailure = stop
     return this
@@ -191,7 +191,7 @@ export class Validator {
   }
 
   /**
-   * The raw {@link ErrorBag} without triggering a run — the `Validator::getMessageBag()`
+   * The raw {@link ErrorBag} without triggering a run - the `Validator::getMessageBag()`
    * equivalent, useful inside {@link after} hooks to add custom failures.
    */
   getMessageBag(): ErrorBag {
@@ -199,7 +199,7 @@ export class Validator {
   }
 
   /**
-   * Validate and return only the fields that had rules and passed — the `Validator::validate()`
+   * Validate and return only the fields that had rules and passed - the `Validator::validate()`
    * equivalent. Throws {@link ValidationError} (carrying the full bag) when any field fails.
    * Fields removed by the `exclude*` rules are absent from the result.
    */
@@ -216,7 +216,7 @@ export class Validator {
   }
 
   /**
-   * Validate and wrap the result in a {@link ValidatedInput} — the `Validator::safe()`
+   * Validate and wrap the result in a {@link ValidatedInput} - the `Validator::safe()`
    * equivalent, exposing `only()`/`except()`/`all()`/`merge()`.
    */
   async safe(): Promise<ValidatedInput> {
@@ -316,7 +316,7 @@ export class Validator {
 
     // Non-implicit rules run only on a non-empty value. An empty
     // value (`null`/`undefined`/`''`) skips them, but *implicit* rules (the conditional
-    // `required_*`/`present_*`/`missing_*`/`accepted` families) still run — they decide whether
+    // `required_*`/`present_*`/`missing_*`/`accepted` families) still run - they decide whether
     // an empty value is in fact acceptable.
     if (isEmpty(value) && !IMPLICIT_RULES.has(rule.name)) return true
 
@@ -384,7 +384,7 @@ export class Validator {
     const verifier = this.presenceVerifier
     if (!verifier) {
       throw new Error(
-        `A presence verifier is required to use the [${rule.name}] rule — call setPresenceVerifier().`,
+        `A presence verifier is required to use the [${rule.name}] rule - call setPresenceVerifier().`,
       )
     }
 
@@ -594,7 +594,7 @@ export class Validator {
 }
 
 /**
- * The implicit rules — they run even when the value is empty, because they decide whether an
+ * The implicit rules - they run even when the value is empty, because they decide whether an
  * empty/missing value is acceptable. Follows the usual `$implicitRules`.
  */
 const IMPLICIT_RULES = new Set([
@@ -626,7 +626,7 @@ const IMPLICIT_RULES = new Set([
 ])
 
 /**
- * The dependent rules — their parameters reference *other fields*, so wildcard indices are
+ * The dependent rules - their parameters reference *other fields*, so wildcard indices are
  * substituted into them. Follows the usual `$dependentRules`.
  */
 const DEPENDENT_RULES = new Set([

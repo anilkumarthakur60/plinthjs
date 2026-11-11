@@ -6,15 +6,15 @@
  *
  * The supported grammar is deliberately small:
  *
- * - `# heading` … `###### heading` — ATX headings, levels 1–6 (`<h1>`…`<h6>`).
- * - `> quote` — a block quote (`<blockquote>`).
- * - `- item` or `* item` — consecutive lines fold into a single `<ul>` of `<li>`s.
- * - blank line — separates paragraphs.
- * - anything else — a paragraph (`<p>`), with consecutive non-blank lines joined by `<br>`.
+ * - `# heading` … `###### heading` - ATX headings, levels 1–6 (`<h1>`…`<h6>`).
+ * - `> quote` - a block quote (`<blockquote>`).
+ * - `- item` or `* item` - consecutive lines fold into a single `<ul>` of `<li>`s.
+ * - blank line - separates paragraphs.
+ * - anything else - a paragraph (`<p>`), with consecutive non-blank lines joined by `<br>`.
  *
  * Inline, within any block: `**bold**` → `<strong>`, `*italic*`/`_italic_` → `<em>`, and
  * `` `code` `` → `<code>`. Every literal is HTML-escaped first, so user content can never inject
- * markup. Nothing here performs I/O — rendering is a pure function of its input, deterministic in
+ * markup. Nothing here performs I/O - rendering is a pure function of its input, deterministic in
  * tests.
  */
 
@@ -93,7 +93,7 @@ function headingLevel(line: string): number {
 }
 
 /**
- * Render a list of Markdown lines into matching HTML and plain-text bodies — the
+ * Render a list of Markdown lines into matching HTML and plain-text bodies - the
  * `Markdown::render()`/`renderText()` pair, condensed. Pure: the same lines always yield the same
  * {@link RenderedMarkdown}.
  */

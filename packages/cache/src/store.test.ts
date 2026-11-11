@@ -48,7 +48,7 @@ describe('ArrayStore', () => {
     clock.at += 59_999
     expect(await store.get('k')).toBe('v')
 
-    clock.at += 1 // exactly at expiry — treated as expired
+    clock.at += 1 // exactly at expiry - treated as expired
     expect(await store.get('k')).toBeNull()
   })
 

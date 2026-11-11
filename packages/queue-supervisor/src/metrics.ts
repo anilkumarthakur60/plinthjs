@@ -3,7 +3,7 @@
  * headless. A {@link MetricsRecorder} ingests per-job outcomes via {@link MetricsRecorder.recordJob}
  * (queue, runtime, wait, status) and a {@link Metrics} reader computes the figures Horizon's
  * dashboard surfaces: throughput (jobs per minute), average runtime, average wait time, and
- * processed/failed counts — both overall and {@link Metrics.forQueue | per queue} — plus a rolling
+ * processed/failed counts - both overall and {@link Metrics.forQueue | per queue} - plus a rolling
  * {@link Metrics.snapshot | time-series snapshot}.
  *
  * Time is injected through the same {@link Clock} seam the `@plinthjs/queue` drivers use (epoch
@@ -13,19 +13,19 @@
 
 import type { Clock } from '@plinthjs/queue'
 
-/** Terminal outcome of a single job run — the `processed`/`failed` distinction Horizon tracks. */
+/** Terminal outcome of a single job run - the `processed`/`failed` distinction Horizon tracks. */
 export type JobStatus = 'processed' | 'failed'
 
-/** One job outcome handed to {@link MetricsRecorder.recordJob} — a single row in the metrics log. */
+/** One job outcome handed to {@link MetricsRecorder.recordJob} - a single row in the metrics log. */
 export interface JobOutcome {
-  /** The queue the job was drained from — figures are grouped by this. */
+  /** The queue the job was drained from - figures are grouped by this. */
   queue: string
-  /** Wall-clock milliseconds the job's `handle()` took — averaged into runtime. */
+  /** Wall-clock milliseconds the job's `handle()` took - averaged into runtime. */
   runtimeMs: number
   /** Whether the job completed or exhausted its attempts. */
   status: JobStatus
   /**
-   * Milliseconds the job waited between being enqueued and being picked up — the Horizon
+   * Milliseconds the job waited between being enqueued and being picked up - the Horizon
    * `WaitTimeCalculator` figure. Omit when unknown (it then does not contribute to the wait average).
    */
   waitMs?: number
@@ -33,7 +33,7 @@ export interface JobOutcome {
 
 /** Aggregate figures for one queue (or, in {@link Metrics.snapshot}, the whole supervisor). */
 export interface QueueMetrics {
-  /** The queue these figures describe — `'*'` for the cross-queue totals in a {@link Snapshot}. */
+  /** The queue these figures describe - `'*'` for the cross-queue totals in a {@link Snapshot}. */
   queue: string
   /** Jobs that completed successfully. */
   processed: number
@@ -43,11 +43,11 @@ export interface QueueMetrics {
   averageRuntimeMs: number
   /** Mean wait time in milliseconds across jobs that reported a wait (`0` when none did). */
   averageWaitMs: number
-  /** Jobs recorded per minute over the configured throughput window — Horizon's "throughput". */
+  /** Jobs recorded per minute over the configured throughput window - Horizon's "throughput". */
   throughputPerMinute: number
 }
 
-/** A point-in-time view of every queue's figures plus cross-queue totals — one dashboard refresh. */
+/** A point-in-time view of every queue's figures plus cross-queue totals - one dashboard refresh. */
 export interface Snapshot {
   /** Epoch-millisecond instant the snapshot was taken (from the injected clock). */
   at: number
@@ -59,7 +59,7 @@ export interface Snapshot {
 
 /** Options for a {@link MetricsRecorder}. Injects the clock and the throughput window width. */
 export interface MetricsOptions {
-  /** Returns the current time in epoch milliseconds — the metrics clock. Defaults to `Date.now`. */
+  /** Returns the current time in epoch milliseconds - the metrics clock. Defaults to `Date.now`. */
   now?: Clock
   /**
    * Width, in milliseconds, of the trailing window {@link Metrics.throughput} measures jobs over.
@@ -69,7 +69,7 @@ export interface MetricsOptions {
   throughputWindowMs?: number
 }
 
-/** One recorded job outcome stamped with the instant it was observed — a row in the metrics log. */
+/** One recorded job outcome stamped with the instant it was observed - a row in the metrics log. */
 interface RecordedJob {
   /** Epoch-millisecond instant the outcome was recorded (drives the throughput window). */
   at: number
@@ -83,10 +83,10 @@ interface RecordedJob {
   status: JobStatus
 }
 
-/** Default throughput window — one minute, mirroring Horizon's per-minute sampling. */
+/** Default throughput window - one minute, mirroring Horizon's per-minute sampling. */
 const DEFAULT_WINDOW_MS = 60_000
 
-/** Milliseconds in a minute — the denominator throughput is normalised to. */
+/** Milliseconds in a minute - the denominator throughput is normalised to. */
 const MS_PER_MINUTE = 60_000
 
 /** Mean of a numeric list, or `0` for an empty list (avoids `NaN` in the figures). */
@@ -98,7 +98,7 @@ function mean(values: readonly number[]): number {
 }
 
 /**
- * The read side of the metrics seam — the Horizon `MetricsRepository` query surface. A {@link Metrics}
+ * The read side of the metrics seam - the Horizon `MetricsRepository` query surface. A {@link Metrics}
  * computes throughput, runtimes, waits, and counts from the recorded outcomes a {@link MetricsRecorder}
  * holds. {@link MetricsRecorder} implements this directly, so application code can depend on the
  * narrow reader while tests record through the same object.
@@ -108,15 +108,15 @@ export interface Metrics {
   queues(): string[]
   /** Total jobs recorded across all queues (processed + failed). */
   total(): number
-  /** Jobs recorded per minute over the throughput window — for a single queue, or all when omitted. */
+  /** Jobs recorded per minute over the throughput window - for a single queue, or all when omitted. */
   throughput(queue?: string): number
-  /** Mean `handle()` runtime in ms — for a single queue, or across all queues when omitted. */
+  /** Mean `handle()` runtime in ms - for a single queue, or across all queues when omitted. */
   averageRuntime(queue?: string): number
-  /** Mean wait time in ms across outcomes that reported one — one queue, or all when omitted. */
+  /** Mean wait time in ms across outcomes that reported one - one queue, or all when omitted. */
   averageWait(queue?: string): number
-  /** Successful job count — for a single queue, or across all queues when omitted. */
+  /** Successful job count - for a single queue, or across all queues when omitted. */
   processed(queue?: string): number
-  /** Failed job count — for a single queue, or across all queues when omitted. */
+  /** Failed job count - for a single queue, or across all queues when omitted. */
   failed(queue?: string): number
   /** The full {@link QueueMetrics} for one queue (zeroed when the queue is unknown). */
   forQueue(queue: string): QueueMetrics
@@ -125,7 +125,7 @@ export interface Metrics {
 }
 
 /**
- * `MetricsRecorder` — records per-job outcomes and answers the {@link Metrics} queries over them, the
+ * `MetricsRecorder` - records per-job outcomes and answers the {@link Metrics} queries over them, the
  * Horizon `MetricsRepository` equivalent (headless). Feed it outcomes with
  * {@link MetricsRecorder.recordJob} (typically from a worker's run summary or a job-completed event);
  * read throughput / runtime / wait / counts back through the {@link Metrics} methods or a
@@ -154,7 +154,7 @@ export class MetricsRecorder implements Metrics {
   }
 
   /**
-   * Record one job outcome, stamping it with the current clock instant — the `MetricsRepository`
+   * Record one job outcome, stamping it with the current clock instant - the `MetricsRepository`
    * ingest path. The `waitMs` field is optional; outcomes without it simply do not contribute to the
    * wait average. Returns `this` so a batch of outcomes can be recorded fluently.
    */

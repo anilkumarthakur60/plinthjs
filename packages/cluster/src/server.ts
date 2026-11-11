@@ -1,13 +1,13 @@
 /**
- * `OctaneServer` — serves a warm {@link OctaneWorker} over Node's built-in `node:http`, the conventional
+ * `OctaneServer` - serves a warm {@link OctaneWorker} over Node's built-in `node:http`, the conventional
  * Octane *server* (the `swoole:start` / `frankenphp` equivalent, here over plain `node:http`). It
  * reuses `@plinthjs/http`'s {@link serve}/{@link createServer} adapter verbatim: that adapter drains a
  * Node request into a {@link Request}, calls `.handle(request)`, and flushes the {@link Response}.
  * Because an {@link OctaneWorker} exposes the very same `handle(request): Promise<Response>` contract
- * as an {@link HttpKernel}, the worker is dropped in where the kernel would go — so every served
+ * as an {@link HttpKernel}, the worker is dropped in where the kernel would go - so every served
  * request flows through the worker's warm-boot + per-request-flush path.
  *
- * Single-process mode (`workers: 1`) is the default and is all the tests use — no real socket or
+ * Single-process mode (`workers: 1`) is the default and is all the tests use - no real socket or
  * cluster is touched until {@link OctaneServer.start} is called. For `workers > 1` the primary uses
  * `node:cluster` to fork children that each boot their own warm worker over the shared listening
  * socket; the cluster path is a thin, guarded wrapper that never forks under a test runner.
@@ -18,7 +18,7 @@ import type { OctaneWorker } from './worker'
 import type { HttpKernel, Request, Response } from '@plinthjs/http'
 import type { Server } from 'node:http'
 
-/** Anything exposing the kernel's `handle(request)` contract — both {@link HttpKernel} and worker. */
+/** Anything exposing the kernel's `handle(request)` contract - both {@link HttpKernel} and worker. */
 interface RequestHandler {
   handle(request: Request): Promise<Response>
 }
@@ -40,7 +40,7 @@ export interface OctaneServeOptions {
   /** Host/interface to bind. Defaults to `node:http`'s own default when omitted. */
   host?: string
   /**
-   * Number of worker processes. `1` (the default) serves in-process — no `node:cluster`. Greater
+   * Number of worker processes. `1` (the default) serves in-process - no `node:cluster`. Greater
    * than `1` forks that many children via `node:cluster`, each running a warm worker over the shared
    * socket. Forking is additionally guarded so it never happens under a test runner.
    */
@@ -95,7 +95,7 @@ export class OctaneServer {
   }
 
   /**
-   * Build (without listening) the `node:http` server that pipes requests through the warm worker —
+   * Build (without listening) the `node:http` server that pipes requests through the warm worker -
    * the seam a custom bootstrap can `listen()` on itself. Boots the worker first so it is warm.
    */
   async build(): Promise<Server> {

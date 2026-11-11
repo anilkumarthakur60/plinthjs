@@ -32,7 +32,7 @@ export class Response {
   ) {}
 
   /**
-   * Build an allowing response — the `Response::allow` equivalent. The optional `message` and
+   * Build an allowing response - the `Response::allow` equivalent. The optional `message` and
    * `code` are preserved so callers can surface a reason even on success.
    */
   static allow(message?: string, code?: string | number): Response {
@@ -40,7 +40,7 @@ export class Response {
   }
 
   /**
-   * Build a denying response — the `Response::deny` equivalent. The optional `message` and `code`
+   * Build a denying response - the `Response::deny` equivalent. The optional `message` and `code`
    * describe why the action was refused.
    */
   static deny(message?: string, code?: string | number): Response {
@@ -48,7 +48,7 @@ export class Response {
   }
 
   /**
-   * Build a denying response that should render with the given HTTP status — the
+   * Build a denying response that should render with the given HTTP status - the
    * `Response::denyWithStatus` equivalent. The status is carried onto the
    * {@link AuthorizationError} thrown by {@link Response.authorize}, so the HTTP exception handler
    * renders e.g. a `404` instead of the default `403`.
@@ -58,43 +58,43 @@ export class Response {
   }
 
   /**
-   * Build a denying response that renders as a `404 Not Found` — the `Response::denyAsNotFound`
+   * Build a denying response that renders as a `404 Not Found` - the `Response::denyAsNotFound`
    * equivalent, used to hide a resource's existence from unauthorized users.
    */
   static denyAsNotFound(message?: string, code?: string | number): Response {
     return Response.denyWithStatus(404, message, code)
   }
 
-  /** Whether the decision allows the action — the `Response::allowed` equivalent. */
+  /** Whether the decision allows the action - the `Response::allowed` equivalent. */
   allowed(): boolean {
     return this.granted
   }
 
-  /** Whether the decision denies the action — the `Response::denied` equivalent. */
+  /** Whether the decision denies the action - the `Response::denied` equivalent. */
   denied(): boolean {
     return !this.granted
   }
 
-  /** The attached message, or `null` when none was given — the `Response::message` equivalent. */
+  /** The attached message, or `null` when none was given - the `Response::message` equivalent. */
   message(): string | null {
     return this.msg
   }
 
-  /** The attached error code, or `null` when none was given — the `Response::code` equivalent. */
+  /** The attached error code, or `null` when none was given - the `Response::code` equivalent. */
   code(): string | number | null {
     return this.errCode
   }
 
   /**
    * The HTTP status a denial should render as, or `null` when none was set (denials default to
-   * `403` downstream) — the `Response::status` equivalent.
+   * `403` downstream) - the `Response::status` equivalent.
    */
   status(): number | null {
     return this.statusCode
   }
 
   /**
-   * Assert this response allows the action — the `Response::authorize` equivalent. Returns the
+   * Assert this response allows the action - the `Response::authorize` equivalent. Returns the
    * response (for chaining) when allowed; otherwise throws so a denial bubbles up to the caller.
    *
    * @throws {AuthorizationError} when {@link Response.denied}, carrying this response (and its

@@ -56,7 +56,7 @@ describe('MessageBag', () => {
     expect(new MessageBag().has('email')).toBe(false)
   })
 
-  it('returns the first message — for a key, a wildcard, or the whole bag', () => {
+  it('returns the first message - for a key, a wildcard, or the whole bag', () => {
     const bag = new MessageBag({ name: ['A.', 'B.'], 'user.email': 'C.' })
 
     expect(bag.first('name')).toBe('A.')
@@ -85,10 +85,10 @@ describe('MessageBag', () => {
 
   it('uses the bag-level default format', () => {
     const bag = new MessageBag({ email: 'is invalid' })
-    bag.setFormat(':key — :message')
+    bag.setFormat(':key - :message')
 
-    expect(bag.getFormat()).toBe(':key — :message')
-    expect(bag.all()).toEqual(['email — is invalid'])
+    expect(bag.getFormat()).toBe(':key - :message')
+    expect(bag.all()).toEqual(['email - is invalid'])
 
     bag.setFormat()
     expect(bag.all()).toEqual(['is invalid'])

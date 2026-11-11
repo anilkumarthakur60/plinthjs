@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { Job } from './job'
 import { ArrayFailedJobStore, ArrayQueue } from './queue'
 
-/** A controllable epoch-ms clock for deterministic delay/backoff tests — the injected-clock seam. */
+/** A controllable epoch-ms clock for deterministic delay/backoff tests - the injected-clock seam. */
 function fakeClock(start = 1_000_000): { now: () => number; advance: (seconds: number) => void } {
   let current = start
   return {
@@ -132,7 +132,7 @@ describe('ArrayQueue retry with backoff', () => {
     expect(job.attempts).toBe(1)
 
     clock.advance(5)
-    await queue.work() // attempt 2 — exhausted, recorded as failed
+    await queue.work() // attempt 2 - exhausted, recorded as failed
     expect(job.attempts).toBe(2)
     expect(queue.size()).toBe(0)
     expect(queue.failed).toHaveLength(1)
@@ -157,7 +157,7 @@ describe('ArrayQueue retry with backoff', () => {
     expect(job.attempts).toBe(2) // still not due
 
     clock.advance(1)
-    await queue.work() // attempt 3 — exhausted
+    await queue.work() // attempt 3 - exhausted
     expect(job.attempts).toBe(3)
     expect(queue.failed).toHaveLength(1)
   })
@@ -181,7 +181,7 @@ describe('ArrayQueue retry with backoff', () => {
     await queue.push(job)
     await queue.work() // attempt 1, re-queued
     clock.advance(10)
-    await queue.work() // attempt 2 — hits maxExceptions, failed despite tries=5
+    await queue.work() // attempt 2 - hits maxExceptions, failed despite tries=5
     expect(job.attempts).toBe(2)
     expect(queue.failed).toHaveLength(1)
     expect(queue.failed[0]!.attempts).toBe(2)

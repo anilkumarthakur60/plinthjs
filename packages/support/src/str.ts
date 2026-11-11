@@ -1,5 +1,5 @@
 /**
- * `Str` — string helpers, plus the fluent
+ * `Str` - string helpers, plus the fluent
  * {@link Stringable} returned by `Str.of()`.
  */
 
@@ -258,7 +258,7 @@ export const Str = {
   // --- pattern matching ---------------------------------------------------------------------------
 
   /**
-   * Match `value` against a wildcard `pattern` (or list — any match wins). `*` matches any run of
+   * Match `value` against a wildcard `pattern` (or list - any match wins). `*` matches any run of
    * characters; literal parts are escaped and the whole pattern is anchored. An empty pattern only
    * matches the empty string.
    */

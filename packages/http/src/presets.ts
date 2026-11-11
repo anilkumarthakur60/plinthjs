@@ -1,6 +1,6 @@
 /**
- * Ready-made middleware every production app reaches for — security response headers, CORS, and a
- * rate-limit throttle — the conventional middleware and the `throttle`
+ * Ready-made middleware every production app reaches for - security response headers, CORS, and a
+ * rate-limit throttle - the conventional middleware and the `throttle`
  * alias. They are framework primitives so a scaffolded app does not hand-roll them; each is a plain
  * {@link Middleware} you add to a kernel or route stack.
  */
@@ -25,7 +25,7 @@ export interface SecurityHeadersOptions {
 }
 
 /**
- * Attach baseline security response headers — the helmet-style defaults a server-rendered app should
+ * Attach baseline security response headers - the helmet-style defaults a server-rendered app should
  * always set: `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, and optionally HSTS.
  * Existing headers are never overwritten, so a route can opt out per response.
  */
@@ -81,7 +81,7 @@ function resolveOrigin(
 }
 
 /**
- * Cross-Origin Resource Sharing — the `HandleCors` equivalent for API stacks. Answers preflight
+ * Cross-Origin Resource Sharing - the `HandleCors` equivalent for API stacks. Answers preflight
  * `OPTIONS` with the negotiated headers and stamps actual responses with `Access-Control-Allow-*`.
  */
 export function cors(options: CorsOptions = {}): Middleware {
@@ -119,7 +119,7 @@ export function cors(options: CorsOptions = {}): Middleware {
   }
 }
 
-/** The rate-limiter surface {@link throttle} needs — `@plinthjs/rate-limiter`'s `RateLimiter` fits by shape. */
+/** The rate-limiter surface {@link throttle} needs - `@plinthjs/rate-limiter`'s `RateLimiter` fits by shape. */
 export interface RateLimiterSeam {
   /** Record one hit against `key`, expiring after `decaySeconds`; returns the new count. */
   hit(key: string, decaySeconds?: number): number
@@ -142,7 +142,7 @@ export interface ThrottleOptions {
 }
 
 /**
- * Rate-limit requests — the `throttle:max,minutes` middleware. Over the limit, responds
+ * Rate-limit requests - the `throttle:max,minutes` middleware. Over the limit, responds
  * `429 Too Many Requests` with a `Retry-After` header; otherwise records a hit and continues. Key by
  * ip+route by default; pass `key` to scope it (e.g. by login email).
  */

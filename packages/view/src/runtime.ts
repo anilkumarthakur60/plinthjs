@@ -1,5 +1,5 @@
 /**
- * Pure runtime helpers the compiled templates call — the data-side counterparts of Blade's
+ * Pure runtime helpers the compiled templates call - the data-side counterparts of Blade's
  * the conventional API runtime (`Factory` loop management, `Js::from`, `json_encode` with HEX flags,
  * `Gate` checks for `@can`, the session accessor for `@session`, and `app()->environment()` for
  * `@env`). They are bundled into the {@link import('./compiler').Runtime} threaded through every
@@ -111,7 +111,7 @@ export function jsonEncode(value: unknown, space?: number | string): string {
 
 /**
  * Encode a value as a JavaScript expression for `@js`: scalars become
- * literals, strings a single-quoted literal, and objects/arrays `JSON.parse('…')` — in every case
+ * literals, strings a single-quoted literal, and objects/arrays `JSON.parse('…')` - in every case
  * the result contains no `<`, `>`, `&`, `'`, or `"` characters, so it is safe in single- or
  * double-quoted HTML attributes as well as `<script>` blocks.
  */
@@ -145,7 +145,7 @@ export function gateAny(gate: unknown, abilities: unknown, ...args: unknown[]): 
  * Read `key` from the view's `session` value for `@session`.
  * The convention, in order of precedence: a function is called as `session(key)`; a `Map` or any
  * object with a `get` method is asked via `.get(key)`; a plain object (e.g. flashed data) is
- * indexed. Anything else — including a missing `session` — yields `undefined`.
+ * indexed. Anything else - including a missing `session` - yields `undefined`.
  */
 export function sessionGet(source: unknown, key: string): unknown {
   if (source === null || source === undefined) return undefined

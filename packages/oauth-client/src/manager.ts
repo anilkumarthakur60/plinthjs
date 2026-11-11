@@ -1,5 +1,5 @@
 /**
- * `Socialite` — the OAuth provider manager, the conventional API (the
+ * `Socialite` - the OAuth provider manager, the conventional API (the
  * `Socialite` facade) equivalent. It resolves named drivers to {@link AbstractProvider} instances:
  * the built-ins `github`/`google` (their concrete subclasses) and a generic `oauth2` driver (a bare
  * {@link AbstractProvider} configured entirely from config). Applications register extra drivers with
@@ -14,7 +14,7 @@ import type { DriverCredentials } from './providers'
 import type { HttpClient } from '@plinthjs/http-client'
 
 /**
- * Per-driver configuration the manager builds providers from — the `config/services.php` entries.
+ * Per-driver configuration the manager builds providers from - the `config/services.php` entries.
  * Built-in drivers (`github`/`google`) need only {@link DriverCredentials}; the generic `oauth2`
  * driver needs the full {@link ProviderConfig} (its endpoints aren't preset). A custom driver
  * registered via {@link Socialite.extend} reads whatever its factory expects.
@@ -22,7 +22,7 @@ import type { HttpClient } from '@plinthjs/http-client'
 export type DriverConfig = DriverCredentials | ProviderConfig
 
 /**
- * A driver factory — builds an {@link AbstractProvider} from this driver's config entry (or
+ * A driver factory - builds an {@link AbstractProvider} from this driver's config entry (or
  * `undefined` when none was provided), with the shared {@link HttpClient} to inject. The conventional
  * `Socialite::extend($name, $callback)` closure.
  */
@@ -58,7 +58,7 @@ function asProviderConfig(name: string, config: DriverConfig | undefined): Provi
 }
 
 /**
- * `Socialite` — resolves and caches OAuth providers by driver name, the `SocialiteManager`
+ * `Socialite` - resolves and caches OAuth providers by driver name, the `SocialiteManager`
  * equivalent. Application code calls {@link Socialite.driver}; the manager builds the provider from the
  * registered factory and its config entry once, then reuses it.
  */
@@ -90,7 +90,7 @@ export class Socialite {
   }
 
   /**
-   * Register (or replace) a driver factory under `name` — the `Socialite::extend($name, fn)`
+   * Register (or replace) a driver factory under `name` - the `Socialite::extend($name, fn)`
    * equivalent. Drops any cached provider for that name so the next resolution rebuilds it. Chainable.
    */
   extend(name: string, factory: DriverFactory): this {

@@ -4,7 +4,7 @@
  * through the injectable {@link Filesystem} seam (default {@link NodeFilesystem}). Subclasses supply
  * the {@link GeneratorCommand.stub}, the target {@link GeneratorCommand.getPath}, and the
  * {@link GeneratorCommand.replacements}; the base orchestrates rendering, overwrite protection, and
- * the write — so generation is fully testable in memory.
+ * the write - so generation is fully testable in memory.
  */
 
 import { Command } from './command'
@@ -14,7 +14,7 @@ import type { Filesystem } from './filesystem'
 
 /**
  * Replace every `{{ key }}` token in `stub` with its value from `replacements`. The conventional
- * `GeneratorCommand` stub-replacement step equivalent — whitespace inside the braces is ignored, so
+ * `GeneratorCommand` stub-replacement step equivalent - whitespace inside the braces is ignored, so
  * `{{ name }}` and `{{name}}` both match the `name` key. Unknown tokens are left untouched.
  */
 export function renderStub(stub: string, replacements: Record<string, string>): string {
@@ -24,7 +24,7 @@ export function renderStub(stub: string, replacements: Record<string, string>): 
 }
 
 /**
- * `GeneratorCommand` — the abstract base for `make:*` commands. Subclasses set the static
+ * `GeneratorCommand` - the abstract base for `make:*` commands. Subclasses set the static
  * `signature`/`description` (the signature should declare a `{name}` argument and may add a
  * `{--force}` flag), then implement {@link GeneratorCommand.stub}, {@link GeneratorCommand.getPath},
  * and {@link GeneratorCommand.replacements}. The {@link GeneratorCommand.filesystem} seam defaults to

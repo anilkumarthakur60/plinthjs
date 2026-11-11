@@ -1,5 +1,5 @@
 /**
- * `Fluent<T>` — a fluent attribute bag, following the conventional design.
+ * `Fluent<T>` - a fluent attribute bag, following the conventional design.
  *
  * TypeScript has no `__get` magic, so attributes are read with {@link Fluent.get} (dot-path aware)
  * or {@link Fluent.value} (top-level only) instead of property access; create instances via
@@ -66,7 +66,7 @@ export class Fluent<T = unknown> implements Iterable<[string, T]> {
     return new Fluent(toAttributes(this.get(key, fallback)))
   }
 
-  /** All attributes — or, given dot-path keys, a nested subset containing just those paths. */
+  /** All attributes - or, given dot-path keys, a nested subset containing just those paths. */
   all(): Record<string, T>
   all(keys: readonly string[]): Record<string, unknown>
   all(keys?: readonly string[]): Record<string, unknown> {
@@ -87,7 +87,7 @@ export class Fluent<T = unknown> implements Iterable<[string, T]> {
     return { ...this.attributes }
   }
 
-  /** JSON representation — the attribute record (`JSON.stringify` calls this). */
+  /** JSON representation - the attribute record (`JSON.stringify` calls this). */
   toJSON(): Record<string, T> {
     return { ...this.attributes }
   }
@@ -150,7 +150,7 @@ export class Fluent<T = unknown> implements Iterable<[string, T]> {
   }
 
   /**
-   * The attribute at `key` as a {@link Collection} — or, with no key, a collection of the
+   * The attribute at `key` as a {@link Collection} - or, with no key, a collection of the
    * `[key, value]` attribute entries.
    */
   collect(key?: string): Collection<unknown> {

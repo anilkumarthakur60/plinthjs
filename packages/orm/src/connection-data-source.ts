@@ -1,5 +1,5 @@
 /**
- * `ConnectionDataSource` — implements the ORM's {@link DataSource} seam on top of a
+ * `ConnectionDataSource` - implements the ORM's {@link DataSource} seam on top of a
  * `@plinthjs/database` {@link Connection}. This is where the relationship prototype (ADR-0003) stops
  * being a prototype: the same `with`/`load`/`related` API now executes real SQL through the
  * query builder, with the in-memory `ArrayDataSource` reserved for fast unit tests.

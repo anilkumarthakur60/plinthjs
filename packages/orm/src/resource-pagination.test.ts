@@ -93,7 +93,7 @@ describe('JsonResource.collection over a paginator', () => {
   })
 })
 
-describe('JsonResource.collection over a plain array — unchanged', () => {
+describe('JsonResource.collection over a plain array - unchanged', () => {
   it('still returns a (non-paginated) ResourceCollection wrapping the array', () => {
     const collection = UserResource.collection([ann, bob])
     expect(collection).toBeInstanceOf(ResourceCollection)

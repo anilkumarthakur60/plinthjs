@@ -1,5 +1,5 @@
 /**
- * `SocialiteUser` — the normalised OAuth user returned by every provider, the conventional
+ * `SocialiteUser` - the normalised OAuth user returned by every provider, the conventional
  * the conventional API (and `Contracts\User`) equivalent. A provider maps the raw profile
  * JSON it fetched into this common shape via {@link AbstractProvider.mapUserToObject}, so callers see
  * the same `id`/`name`/`email`/`avatar` fields no matter which provider issued them, plus the OAuth
@@ -9,7 +9,7 @@
 /**
  * The provider-agnostic fields a driver extracts from a raw profile. The conventional
  * `User::map([...])` attribute set, minus the token fields (those are attached separately from the
- * token-exchange response). Every field is optional except — by convention — the provider `id`.
+ * token-exchange response). Every field is optional except - by convention - the provider `id`.
  */
 export interface SocialiteUserAttributes {
   /** The provider's unique user id (stringified). */
@@ -35,7 +35,7 @@ export interface SocialiteUserToken {
 }
 
 /**
- * `SocialiteUser` — a plain, immutable view of an authenticated OAuth user. Built from a
+ * `SocialiteUser` - a plain, immutable view of an authenticated OAuth user. Built from a
  * {@link SocialiteUserAttributes} map (the mapped profile), the {@link SocialiteUserToken} fields, and
  * the raw provider payload. Optional fields are simply absent (never `undefined`-valued) so the shape
  * round-trips cleanly under `exactOptionalPropertyTypes`.

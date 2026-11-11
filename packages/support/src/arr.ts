@@ -1,5 +1,5 @@
 /**
- * `Arr` — array & associative-object helpers.
+ * `Arr` - array & associative-object helpers.
  *
  * Where the reference framework uses PHP associative arrays, Plinth splits the surface: list operations take JS
  * arrays; key/value ("associative") operations take plain objects. Dot-path access lives in

@@ -75,7 +75,7 @@ describe('BufferedOutput', () => {
   })
 })
 
-describe('Output — table()', () => {
+describe('Output - table()', () => {
   it('renders an ASCII table padded to the widest cell per column', () => {
     const out = new BufferedOutput()
     out.table(

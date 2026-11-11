@@ -1,5 +1,5 @@
 /**
- * `Js` — convert data to an HTML-safe JavaScript expression, modelled on the
+ * `Js` - convert data to an HTML-safe JavaScript expression, modelled on the
  * Follows the usual conventions. The HTML-significant characters (`<`, `>`, `&`, `"`, `'`) are emitted
  * as `\uXXXX` escapes (PHP's `JSON_HEX_*` flags), so the result is safe to embed in `<script>`
  * blocks and HTML attributes; strings become single-quoted literals and objects/arrays become

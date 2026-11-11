@@ -62,7 +62,7 @@ describe('FileStore', () => {
     clock.at += 59_999
     expect(await store.get('k')).toBe('v')
 
-    clock.at += 1 // exactly at expiry — treated as expired
+    clock.at += 1 // exactly at expiry - treated as expired
     expect(await store.get('k')).toBeNull()
     // The expired entry is cleaned up off disk on the missing read.
     expect(await readdir(directory)).toHaveLength(0)

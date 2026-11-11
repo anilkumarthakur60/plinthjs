@@ -7,7 +7,7 @@ import { Concurrency, ConcurrencyManager } from '.'
 
 import type { ConcurrencyDriver, DeferHandle } from './driver'
 
-/** Resolve after `ms` using fake timers — paired with `vi.useFakeTimers()` + `runAllTimersAsync`. */
+/** Resolve after `ms` using fake timers - paired with `vi.useFakeTimers()` + `runAllTimersAsync`. */
 function delay(ms: number): Promise<void> {
   return new Promise((resolve) => {
     setTimeout(resolve, ms)
@@ -19,15 +19,15 @@ function flushMicrotasks(): Promise<void> {
   return Promise.resolve()
 }
 
-/** A do-nothing callback — a void task body, or a no-op scheduler that disables deferral auto-fire. */
+/** A do-nothing callback - a void task body, or a no-op scheduler that disables deferral auto-fire. */
 function noop(): void {
   // intentionally empty
 }
 
 /**
  * A minimal stand-in {@link ConcurrencyDriver} for manager identity tests (`extend`/default
- * resolution). Its `run`/`defer` are inert — the manager only checks instance identity, never runs
- * them — so the bodies resolve to a discarded value.
+ * resolution). Its `run`/`defer` are inert - the manager only checks instance identity, never runs
+ * them - so the bodies resolve to a discarded value.
  */
 function stubDriver(): ConcurrencyDriver {
   return {
@@ -92,7 +92,7 @@ describe('AsyncDriver.run', () => {
           return 'b'
         },
       ])
-      // Both tasks are in flight; advancing a single 50ms window settles both — proof they overlap
+      // Both tasks are in flight; advancing a single 50ms window settles both - proof they overlap
       // rather than running for 50ms each in series (which would need 100ms).
       await vi.advanceTimersByTimeAsync(50)
       const results = await promise
@@ -159,7 +159,7 @@ describe('AsyncDriver.defer', () => {
     expect(seen).toContain(2)
   })
 
-  it('invoke() is idempotent — the batch runs exactly once', async () => {
+  it('invoke() is idempotent - the batch runs exactly once', async () => {
     const driver = new AsyncDriver({ schedule: noop })
     const task = vi.fn(noop)
     const handle = driver.defer([task])
@@ -169,7 +169,7 @@ describe('AsyncDriver.defer', () => {
     expect(task).toHaveBeenCalledTimes(1)
   })
 
-  it('swallows errors in deferred tasks — invoke() never rejects', async () => {
+  it('swallows errors in deferred tasks - invoke() never rejects', async () => {
     const driver = new AsyncDriver({ schedule: noop })
     const handle = driver.defer([
       () => {

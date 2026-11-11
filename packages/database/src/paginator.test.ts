@@ -6,7 +6,7 @@ import { sqliteConnection } from '.'
 
 import type { Connection } from './connection'
 
-describe('LengthAwarePaginator — pure accessors', () => {
+describe('LengthAwarePaginator - pure accessors', () => {
   it('exposes the constructor values', () => {
     const p = new LengthAwarePaginator(['a', 'b'], 25, 10, 2)
     expect(p.items()).toEqual(['a', 'b'])
@@ -71,7 +71,7 @@ describe('LengthAwarePaginator — pure accessors', () => {
   })
 })
 
-describe('Paginator — simple, no total', () => {
+describe('Paginator - simple, no total', () => {
   it('exposes accessors and hasMorePages', () => {
     const p = new Paginator(['a', 'b'], 2, 1, true)
     expect(p.items()).toEqual(['a', 'b'])
@@ -92,7 +92,7 @@ describe('Paginator — simple, no total', () => {
   })
 })
 
-describe('paginate / simplePaginate — against node:sqlite', () => {
+describe('paginate / simplePaginate - against node:sqlite', () => {
   let db: Connection
   const N = 23
 

@@ -1,5 +1,5 @@
 /**
- * `Pipeline` — pass an object through a series of "pipes" to a destination. Async by default: pipes and the destination may
+ * `Pipeline` - pass an object through a series of "pipes" to a destination. Async by default: pipes and the destination may
  * return promises (Node I/O is async).
  */
 
@@ -32,7 +32,7 @@ export class Pipeline<T> {
    * Run the pipeline and hand the result to `destination`.
    *
    * Named `then` for fidelity with the conventional Pipeline DX. NB: this makes a `Pipeline` instance
-   * superficially thenable — never `await` the pipeline object itself; always call `.then(fn)`
+   * superficially thenable - never `await` the pipeline object itself; always call `.then(fn)`
    * (or {@link Pipeline.thenReturn}) and await that result.
    */
   // eslint-disable-next-line unicorn/no-thenable -- `then` is the conventional Pipeline API; see the note above.

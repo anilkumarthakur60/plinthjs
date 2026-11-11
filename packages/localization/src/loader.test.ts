@@ -40,7 +40,7 @@ describe('FileLoader', () => {
     for (const root of roots) rmSync(root, { recursive: true, force: true })
   })
 
-  describe('load — grouped files', () => {
+  describe('load - grouped files', () => {
     it('reads <dir>/<locale>/<group>.json into a nested bag', () => {
       const root = tree({ 'en/auth.json': { failed: 'These credentials do not match.' } })
       const loader = new FileLoader({ directory: root })
@@ -63,7 +63,7 @@ describe('FileLoader', () => {
     })
   })
 
-  describe('load — JSON string-key files', () => {
+  describe('load - JSON string-key files', () => {
     it('reads <dir>/<locale>.json under the reserved JSON group', () => {
       const root = tree({ 'fr.json': { Hello: 'Bonjour', 'Welcome, :name': 'Bienvenue, :name' } })
       const loader = new FileLoader({ directory: root })
@@ -117,7 +117,7 @@ describe('Translator + FileLoader integration', () => {
     for (const root of roots) rmSync(root, { recursive: true, force: true })
   })
 
-  describe('addPath — grouped resolution', () => {
+  describe('addPath - grouped resolution', () => {
     it('resolves a dot-path key by lazily loading the group file', () => {
       const root = tree({ 'en/auth.json': { failed: 'These credentials do not match.' } })
       const t = new Translator({ locale: 'en', fallback: 'en' }).addPath(root)
@@ -150,7 +150,7 @@ describe('Translator + FileLoader integration', () => {
     })
   })
 
-  describe('addNamespace — vendor :: resolution', () => {
+  describe('addNamespace - vendor :: resolution', () => {
     it('resolves namespace::group.key from disk', () => {
       const vendor = tree({ 'en/messages.json': { welcome: 'Welcome from the package' } })
       const t = new Translator({ locale: 'en', fallback: 'en' }).addNamespace('package', vendor)
@@ -166,7 +166,7 @@ describe('Translator + FileLoader integration', () => {
     })
   })
 
-  describe('addJsonPath — string-key resolution', () => {
+  describe('addJsonPath - string-key resolution', () => {
     it('resolves a literal sentence key from disk', () => {
       const root = tree({ 'fr.json': { Hello: 'Bonjour' } })
       const t = new Translator({ locale: 'fr', fallback: 'fr' }).addJsonPath(root)

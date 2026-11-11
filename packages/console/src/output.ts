@@ -1,11 +1,11 @@
 /**
- * Console output — the conventional API / Symfony `OutputInterface`
+ * Console output - the conventional API / Symfony `OutputInterface`
  * equivalent. An {@link Output} writes formatted lines to an injectable `sink`, so production
  * writes to stdout while tests capture lines without touching `process`. {@link BufferedOutput}
  * is the in-memory capture used throughout the test suite.
  */
 
-/** Where an {@link Output} sends each rendered line — the injection seam for I/O. */
+/** Where an {@link Output} sends each rendered line - the injection seam for I/O. */
 export type OutputSink = (line: string) => void
 
 /** Options for constructing an {@link Output}. */
@@ -14,11 +14,11 @@ export interface OutputOptions {
   sink?: OutputSink
 }
 
-/** The verbosity/severity styles an {@link Output} can render — the Symfony style tag equivalents. */
+/** The verbosity/severity styles an {@link Output} can render - the Symfony style tag equivalents. */
 export type OutputStyle = 'line' | 'info' | 'comment' | 'warn' | 'error'
 
 /**
- * `Output` — writes lines through an injected `sink`. The default sink is `console.log`; tests pass {@link BufferedOutput} instead so no
+ * `Output` - writes lines through an injected `sink`. The default sink is `console.log`; tests pass {@link BufferedOutput} instead so no
  * write ever reaches the real console.
  */
 export class Output {
@@ -99,7 +99,7 @@ export class Output {
 
   /**
    * Create a {@link ProgressBar} bound to this output with `total` steps. The conventional
-   * `$this->getOutput()->createProgressBar($total)` equivalent — the caller drives it manually via
+   * `$this->getOutput()->createProgressBar($total)` equivalent - the caller drives it manually via
    * {@link ProgressBar.start}/{@link ProgressBar.advance}/{@link ProgressBar.finish}.
    */
   createProgressBar(total: number): ProgressBar {
@@ -126,14 +126,14 @@ export class Output {
     return results
   }
 
-  /** Send a single rendered line to the sink — the one place output reaches the outside world. */
+  /** Send a single rendered line to the sink - the one place output reaches the outside world. */
   protected write(line: string): void {
     this.sink(line)
   }
 }
 
 /**
- * `BufferedOutput` — captures every written line into {@link BufferedOutput.lines} instead of
+ * `BufferedOutput` - captures every written line into {@link BufferedOutput.lines} instead of
  * printing. The Symfony `BufferedOutput` equivalent, used to assert on command output in tests.
  */
 export class BufferedOutput extends Output {
@@ -148,7 +148,7 @@ export class BufferedOutput extends Output {
     this.lines = captured
   }
 
-  /** The captured lines joined by newlines — convenient for whole-output assertions. */
+  /** The captured lines joined by newlines - convenient for whole-output assertions. */
   override toString(): string {
     return this.lines.join('\n')
   }
@@ -163,7 +163,7 @@ export class BufferedOutput extends Output {
 const PROGRESS_BAR_WIDTH = 20
 
 /**
- * `ProgressBar` — a minimal textual progress indicator written through an {@link Output}. The conventional
+ * `ProgressBar` - a minimal textual progress indicator written through an {@link Output}. The conventional
  * `Symfony\Component\Console\Helper\ProgressBar` equivalent, pared down to a deterministic line-based
  * renderer so it can be asserted on in tests rather than driven by ANSI cursor moves.
  *
@@ -184,7 +184,7 @@ export class ProgressBar {
     private readonly total: number,
   ) {}
 
-  /** The current step count — convenient for assertions. */
+  /** The current step count - convenient for assertions. */
   get progress(): number {
     return this.current
   }

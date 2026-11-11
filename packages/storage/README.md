@@ -8,7 +8,7 @@ contract with two drivers, plus a `FilesystemManager` for named disks.
 ```ts
 import { MemoryDisk, LocalDisk, FilesystemManager } from '@plinthjs/storage'
 
-// In-memory, fully deterministic — great for tests and ephemeral work.
+// In-memory, fully deterministic - great for tests and ephemeral work.
 const memory = new MemoryDisk()
 await memory.put('logs/app.log', 'boot\n')
 await memory.append('logs/app.log', 'ready\n')
@@ -43,5 +43,5 @@ await storage.disk('tmp').put('b.txt', 'y')
 storage.addDisk('cache', new MemoryDisk())
 ```
 
-`memoryFilesystem()` is a shortcut for a manager whose default disk is a fresh `MemoryDisk` — the
+`memoryFilesystem()` is a shortcut for a manager whose default disk is a fresh `MemoryDisk` - the
 `Storage::fake()` equivalent.

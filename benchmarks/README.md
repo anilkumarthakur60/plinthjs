@@ -20,7 +20,7 @@ BENCH_DURATION=10 BENCH_CONNECTIONS=200 ...    # knobs
 | `middleware(5)`     | pipeline overhead: a route behind five pass-through middlewares |
 | `post-echo`         | body path: read + parse + re-serialize a small JSON POST        |
 
-## Results — 2026-06-11, Node 22.22, Apple Silicon (darwin), 6s runs
+## Results - 2026-06-11, Node 22.22, Apple Silicon (darwin), 6s runs
 
 After the profile-driven hot-path pass (dispatch-indexed router, per-route precomposed
 middleware pipelines, lazy request parsing + bodyless GET fast path + 1 MiB body cap):
@@ -33,11 +33,11 @@ middleware pipelines, lazy request parsing + bodyless GET fast path + 1 MiB body
 | post-echo         |  84,704 |  59,771 |  18,275 |              +42% |
 
 Plinth's own same-run baseline before the pass: hello 63.4k, params 40.3k, middleware 34.3k,
-post-echo 30.6k — i.e. +62% to +198% per scenario.
+post-echo 30.6k - i.e. +62% to +198% per scenario.
 
 What the pass changed (all behavior pinned by the 289 `@plinthjs/http` tests, which stayed green):
 
-- **Router** (`router.ts`): a lazily-built dispatch index — exact-match map for static routes
+- **Router** (`router.ts`): a lazily-built dispatch index - exact-match map for static routes
   (O(1)), parametric routes bucketed by method + segment count + first literal segment, matched
   via an ordered merge that preserves registration-order precedence, `{param?}` optionals,
   `where()` fallthrough, domains, HEAD-via-GET, fallback, and 405 allowed-method collection.
@@ -49,7 +49,7 @@ What the pass changed (all behavior pinned by the 289 `@plinthjs/http` tests, wh
 - **Request/body** (`request.ts`, `server.ts`): bodyless fast path (GET/HEAD never touch the
   stream), single-chunk bodies skip `Buffer.concat`, URL/query/body parsing is lazy and shared
   by reference on clone (the kernel's `withParams` was re-parsing JSON every request), and a
-  configurable **max body size (default 1 MiB) rejects oversized requests with 413** — a 200 MB
+  configurable **max body size (default 1 MiB) rejects oversized requests with 413** - a 200 MB
   POST is refused in single-digit milliseconds with flat RSS, closing the verified DoS.
 
 ## Honest caveats

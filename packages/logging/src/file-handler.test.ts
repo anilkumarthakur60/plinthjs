@@ -21,7 +21,7 @@ function makeRecord(overrides: Partial<LogRecord> = {}): LogRecord {
   }
 }
 
-/** Epoch ms for a UTC `YYYY-MM-DD` midnight — keeps daily file names readable in tests. */
+/** Epoch ms for a UTC `YYYY-MM-DD` midnight - keeps daily file names readable in tests. */
 function day(date: string): number {
   return Date.parse(`${date}T00:00:00.000Z`)
 }
@@ -29,7 +29,7 @@ function day(date: string): number {
 let root: string
 
 beforeEach(() => {
-  // A unique temp directory per test under the OS temp dir — local only, never the network.
+  // A unique temp directory per test under the OS temp dir - local only, never the network.
   root = mkdtempSync(nodePath.join(tmpdir(), 'plinth-logging-'))
 })
 
@@ -160,7 +160,7 @@ describe('DailyFileHandler', () => {
   })
 })
 
-describe('DailyFileHandler — days retention', () => {
+describe('DailyFileHandler - days retention', () => {
   it('prunes files dated more than `days` days before the record being written', () => {
     const handler = new DailyFileHandler(root, 'app', 'debug', { days: 2 })
     handler.handle(makeRecord({ time: day('2026-06-04') }))

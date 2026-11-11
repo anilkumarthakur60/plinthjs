@@ -1,5 +1,5 @@
 /**
- * @plinthjs/redis — a dependency-free Redis client speaking RESP over `node:net`, the Plinth equivalent
+ * @plinthjs/redis - a dependency-free Redis client speaking RESP over `node:net`, the Plinth equivalent
  * of a conventional Redis integration.
  *
  * The package implements the Redis wire protocol itself: {@link encodeCommand}/{@link RespParser}

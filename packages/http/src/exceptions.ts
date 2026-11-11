@@ -1,5 +1,5 @@
 /**
- * HTTP exceptions and the exception handler — the conventional
+ * HTTP exceptions and the exception handler - the conventional
  * `Symfony\Component\HttpKernel\Exception\HttpException` family plus
  * `App\Exceptions\Handler`. {@link HttpException} carries a status code; {@link ExceptionHandler}
  * renders any thrown error into a {@link Response}, negotiating JSON vs. HTML from the request.
@@ -12,7 +12,7 @@ import type { Newable } from '@plinthjs/core'
 /**
  * Container token for the application's {@link ExceptionHandler}. Bind a custom handler under this
  * token and {@link HttpKernel} resolves and
- * uses it — `app.singleton(EXCEPTION_HANDLER, () => new MyHandler())`. A symbol token (rather than
+ * uses it - `app.singleton(EXCEPTION_HANDLER, () => new MyHandler())`. A symbol token (rather than
  * the {@link ExceptionHandler} class itself) keeps the binding key decoupled, so an app may bind any
  * handler shape without the class participating as a key.
  */
@@ -23,7 +23,7 @@ export const EXCEPTION_HANDLER: symbol = Symbol('plinth.exceptionHandler')
 
 /**
  * A reportable callback registered via {@link ExceptionHandler.reportable}. Returning `false` halts
- * further reporting of that error (no later reportable callbacks and no default sink run) — the
+ * further reporting of that error (no later reportable callbacks and no default sink run) - the
  * `reportable(fn)->stop()` / `return false` convention. Any other return (including
  * returning nothing) lets reporting continue; the return is `unknown` so void callbacks fit too.
  */
@@ -36,10 +36,10 @@ export type ReportableCallback = (error: unknown) => unknown
  */
 export type RenderableCallback = (error: unknown, request?: Request) => Response | undefined
 
-/** The terminal report destination — where un-stopped errors are sent. The settable log seam. */
+/** The terminal report destination - where un-stopped errors are sent. The settable log seam. */
 export type ReportSink = (error: unknown, context: Record<string, unknown>) => void
 
-/** The log severities an exception may be reported at — the PSR-3 / `level()` levels. */
+/** The log severities an exception may be reported at - the PSR-3 / `level()` levels. */
 export type LogLevel =
   | 'debug'
   | 'info'
@@ -98,7 +98,7 @@ function reasonPhrase(status: number): string {
 }
 
 /**
- * `ExceptionHandler` — renders a thrown error to a {@link Response}, the `App\Exceptions\Handler`
+ * `ExceptionHandler` - renders a thrown error to a {@link Response}, the `App\Exceptions\Handler`
  * equivalent. JSON when the request {@link Request.wantsJson wants JSON}, otherwise an HTML page.
  * The handler is deterministic: it derives status and message from the error, never the clock.
  */
@@ -111,7 +111,7 @@ export class ExceptionHandler {
 
   /**
    * Error constructors whose instances are not reported. Seeded with {@link HttpException} (an
-   * `instanceof` check, so every subclass — 404/405/… — is covered too), following the usual small
+   * `instanceof` check, so every subclass - 404/405/… - is covered too), following the usual small
    * internal don't-report list. Extend with {@link ExceptionHandler.ignore} / shrink with
    * {@link ExceptionHandler.stopIgnoring}.
    */
@@ -132,7 +132,7 @@ export class ExceptionHandler {
   private readonly levels: [Newable, LogLevel][] = []
 
   /**
-   * Input keys never flashed back to the session on a validation redirect — the conventional
+   * Input keys never flashed back to the session on a validation redirect - the conventional
    * `$dontFlash` list, seeded with its defaults. `@plinthjs/http` itself has no redirect/flash path,
    * so the list is stored here and exposed via {@link ExceptionHandler.getDontFlash} for the
    * session/validation layer to consume when it re-flashes old input.
@@ -163,7 +163,7 @@ export class ExceptionHandler {
    * Map one exception type to another: whenever an instance of `from` reaches the handler, it is
    * first converted via `to` and the *result* is reported and rendered instead. The conventional
    * `$exceptions->map(From::class, fn ($e) => new To(..., $e))` equivalent. Mappings are checked in
-   * registration order; the first `instanceof` match applies (once — the mapped error is not
+   * registration order; the first `instanceof` match applies (once - the mapped error is not
    * re-mapped). Chains.
    */
   map<T>(from: Newable<T>, to: (error: T) => unknown): this {
@@ -197,7 +197,7 @@ export class ExceptionHandler {
   }
 
   /**
-   * Replace the list of input keys that must never be flashed back on a validation redirect — the
+   * Replace the list of input keys that must never be flashed back on a validation redirect - the
    * `$exceptions->dontFlash([...])` equivalent. Defaults to `current_password`, `password`,
    * and `password_confirmation`. There is no redirect/flash path inside `@plinthjs/http`, so the list
    * is exposed via {@link ExceptionHandler.getDontFlash} for the session/validation layer that
@@ -232,7 +232,7 @@ export class ExceptionHandler {
     return this
   }
 
-  /** Alias of {@link ExceptionHandler.ignore} — the `$dontReport` spelling. */
+  /** Alias of {@link ExceptionHandler.ignore} - the `$dontReport` spelling. */
   dontReport(...classes: Newable[]): this {
     return this.ignore(...classes)
   }
@@ -276,8 +276,8 @@ export class ExceptionHandler {
 
   /**
    * Report `error`: if {@link ExceptionHandler.shouldReport} and not a duplicate (when
-   * {@link ExceptionHandler.withoutDuplicates} is on), run the reportable callbacks in order — a
-   * `false` return stops the chain (the default sink is skipped) — otherwise fall through to the
+   * {@link ExceptionHandler.withoutDuplicates} is on), run the reportable callbacks in order - a
+   * `false` return stops the chain (the default sink is skipped) - otherwise fall through to the
    * terminal sink.
    */
   report(error: unknown): void {
@@ -349,7 +349,7 @@ export class ExceptionHandler {
 }
 
 /**
- * A numeric `status` carried structurally by a non-{@link HttpException} error — the decoupled
+ * A numeric `status` carried structurally by a non-{@link HttpException} error - the decoupled
  * contract that lets a `@plinthjs/validation` `ValidationError` (422) or `AuthorizationError` (403)
  * render at the right status without `@plinthjs/http` depending on those packages.
  */

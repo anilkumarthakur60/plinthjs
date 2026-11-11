@@ -1,10 +1,10 @@
 /**
- * @plinthjs/http — the conventional API and its supporting layer (Tier 3).
+ * @plinthjs/http - the conventional API and its supporting layer (Tier 3).
  *
- * The {@link Request} / {@link Response} value objects — including response macros
+ * The {@link Request} / {@link Response} value objects - including response macros
  * ({@link Response.macro}), redirect helpers with flash intent ({@link Response.redirectTo} /
  * {@link Response.with}), and file/download builders ({@link Response.file} /
- * {@link Response.download}) — the async middleware pipeline ({@link Middleware} /
+ * {@link Response.download}) - the async middleware pipeline ({@link Middleware} /
  * {@link runMiddleware}, with {@link TerminableMiddleware} support), the HTTP exception hierarchy
  * ({@link HttpException} and friends) and its {@link ExceptionHandler}, the {@link Router} (params,
  * optional params, groups, named routes + URL generation, signed URLs via {@link Router.signedUrl},

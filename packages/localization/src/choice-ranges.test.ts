@@ -7,7 +7,7 @@ function withLine(line: string): Translator {
   return new Translator({ locale: 'en', fallback: 'en' }).addMessages('en', { key: line })
 }
 
-describe('choice — explicit ranges', () => {
+describe('choice - explicit ranges', () => {
   describe('{n} exact and [lo,hi] / [lo,*] interval forms', () => {
     const line = '{0} There are none|[1,19] There are some|[20,*] There are many'
 

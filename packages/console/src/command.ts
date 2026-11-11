@@ -12,14 +12,14 @@ import { alert as promptAlert } from './prompts'
 import type { ProgressBar } from './output'
 import type { BoundInput } from './signature'
 
-/** The constructor shape every concrete command class satisfies — used by the {@link Kernel}. */
+/** The constructor shape every concrete command class satisfies - used by the {@link Kernel}. */
 export type CommandClass = (new () => Command) & {
   signature: string
   description: string
 }
 
 /**
- * How a {@link Command} runs another registered command — the slice of {@link Kernel.call} it needs.
+ * How a {@link Command} runs another registered command - the slice of {@link Kernel.call} it needs.
  * The {@link Kernel} injects one via {@link Command.setRunner} when it dispatches a command, so
  * {@link Command.call}/{@link Command.callSilently} can re-enter the kernel without importing it.
  */
@@ -31,7 +31,7 @@ export type CommandRunner = (
 ) => Promise<number>
 
 /**
- * `Command` — the abstract base every Plinth console command extends. Subclasses set the static
+ * `Command` - the abstract base every Plinth console command extends. Subclasses set the static
  * `signature` (parsed for arguments/options) and `description`, then implement {@link Command.handle}.
  * The {@link Kernel} binds parsed input and an {@link Output} before invoking the handler.
  */
@@ -59,7 +59,7 @@ export abstract class Command {
   private runner: CommandRunner = (name: string): Promise<number> =>
     Promise.reject(
       new Error(
-        `Cannot call command "${name}" — this command is not attached to a Kernel. ` +
+        `Cannot call command "${name}" - this command is not attached to a Kernel. ` +
           'Commands gain call()/callSilently() only when dispatched through Kernel.call().',
       ),
     )
@@ -89,7 +89,7 @@ export abstract class Command {
 
   /**
    * Run another registered command by `name` with the argv tokens `args`, returning its exit code.
-   * The `$this->call($command, $arguments)` equivalent — the called command shares this
+   * The `$this->call($command, $arguments)` equivalent - the called command shares this
    * command's output and interactive input, so its lines appear inline.
    *
    * @throws if this command was not dispatched through a {@link Kernel} (no runner attached), or the
@@ -101,7 +101,7 @@ export abstract class Command {
 
   /**
    * Run another registered command by `name` while discarding its output. The conventional
-   * `$this->callSilently($command, $arguments)` equivalent — the called command writes into a
+   * `$this->callSilently($command, $arguments)` equivalent - the called command writes into a
    * throwaway {@link BufferedOutput}, so nothing reaches this command's output. Its interactive input
    * is still shared, and its exit code is returned.
    *
@@ -127,7 +127,7 @@ export abstract class Command {
 
   /**
    * Whether `name` is present among the bound arguments. The `$this->hasArgument($name)`
-   * equivalent — true for any argument resolved onto the command (including signature defaults),
+   * equivalent - true for any argument resolved onto the command (including signature defaults),
    * false for an optional argument that was omitted with no default.
    */
   hasArgument(name: string): boolean {
@@ -149,7 +149,7 @@ export abstract class Command {
 
   /**
    * Whether `name` is present among the bound options. The `$this->hasOption($name)`
-   * equivalent — true for any option resolved onto the command (including flags defaulted to
+   * equivalent - true for any option resolved onto the command (including flags defaulted to
    * `false`), false for a value option that was omitted with no default.
    */
   hasOption(name: string): boolean {
@@ -187,7 +187,7 @@ export abstract class Command {
   }
 
   /**
-   * Write a question-styled line. The `$this->question()` equivalent — an emphasised line
+   * Write a question-styled line. The `$this->question()` equivalent - an emphasised line
    * alias routed through the output's info channel (Plinth's line-based {@link Output} carries no
    * dedicated question style, just as {@link Command.info} and friends share its plain rendering).
    */
@@ -196,7 +196,7 @@ export abstract class Command {
   }
 
   /**
-   * Write a prominent alert banner. The `$this->alert()` equivalent — reuses the prompt
+   * Write a prominent alert banner. The `$this->alert()` equivalent - reuses the prompt
    * suite's `alert()` (`*** message ***` through the warn channel) so both surfaces render alerts
    * identically.
    */
@@ -311,7 +311,7 @@ export abstract class Command {
 
   /**
    * Ask a free-text `question` while offering `choices` as non-binding suggestions. The conventional
-   * `$this->anticipate()` equivalent — unlike {@link choice}, any answer is accepted (the suggestions
+   * `$this->anticipate()` equivalent - unlike {@link choice}, any answer is accepted (the suggestions
    * are a hint only). The suggestion list is shown after the prompt; a blank or exhausted answer
    * falls back to `defaultAnswer` when given, otherwise `undefined`.
    */

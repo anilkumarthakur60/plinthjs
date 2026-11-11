@@ -120,7 +120,7 @@ describe('VERSION', () => {
 
 // ── Client ────────────────────────────────────────────────────────────────────
 
-describe('Client — secret verification (constant-time)', () => {
+describe('Client - secret verification (constant-time)', () => {
   it('accepts the correct secret and rejects a wrong one', () => {
     const client = confidentialClient('s3cr3t')
     expect(client.verifySecret('s3cr3t')).toBe(true)
@@ -420,7 +420,7 @@ describe('client_credentials grant', () => {
 
 // ── Refresh token grant ───────────────────────────────────────────────────────
 
-describe('refresh_token grant — rotation', () => {
+describe('refresh_token grant - rotation', () => {
   it('rotates: old access + refresh are revoked and a new pair is issued', () => {
     const client = confidentialClient()
     const tokenStore = new ArrayTokenStore()

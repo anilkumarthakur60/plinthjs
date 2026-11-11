@@ -1,5 +1,5 @@
 /**
- * Testing helpers — a {@link FakeDispatcher} that records dispatched events instead of invoking
+ * Testing helpers - a {@link FakeDispatcher} that records dispatched events instead of invoking
  * listeners, plus assertion helpers. Swap it in wherever a {@link Dispatcher} is used so a test can assert which
  * events fired without any listener actually running.
  */
@@ -9,7 +9,7 @@ import type { EventListener, QueueSeam, Subscriber } from './dispatcher'
 /** A predicate refining an {@link FakeDispatcher} assertion by inspecting the recorded payload. */
 export type DispatchedPredicate = (payload: unknown, eventName: string) => boolean
 
-/** One recorded dispatch — the event name and the payload it was fired with. */
+/** One recorded dispatch - the event name and the payload it was fired with. */
 export interface RecordedEvent {
   /** The dispatched event name. */
   readonly event: string
@@ -18,7 +18,7 @@ export interface RecordedEvent {
 }
 
 /**
- * A drop-in {@link Dispatcher} replacement that records events rather than dispatching them — the
+ * A drop-in {@link Dispatcher} replacement that records events rather than dispatching them - the
  * `EventFake` equivalent. Registration methods (`listen`/`once`/`subscribe`) are accepted but
  * inert, and `dispatch`/`until`/`flush` capture the event for later assertions instead of running any
  * listener. Use the `assert*` helpers (or {@link dispatched}) to verify what a unit of code fired.
@@ -30,7 +30,7 @@ export class FakeDispatcher {
   /** Events queued by {@link push}, keyed by name, awaiting {@link flush}. */
   private readonly pushed = new Map<string, RecordedEvent[]>()
 
-  /** Accepted for drop-in compatibility but inert — a fake never invokes listeners. No-op. */
+  /** Accepted for drop-in compatibility but inert - a fake never invokes listeners. No-op. */
   listen(_event: string | string[], _listener: EventListener): this {
     return this
   }
@@ -45,7 +45,7 @@ export class FakeDispatcher {
     return this
   }
 
-  /** Accepted for drop-in compatibility but inert — the fake has no queue seam. Returns `this`. */
+  /** Accepted for drop-in compatibility but inert - the fake has no queue seam. Returns `this`. */
   setQueue(_queue: QueueSeam): this {
     return this
   }
@@ -60,7 +60,7 @@ export class FakeDispatcher {
   }
 
   /**
-   * Record `event` instead of dispatching it, mirroring {@link dispatch} for the `until` call site —
+   * Record `event` instead of dispatching it, mirroring {@link dispatch} for the `until` call site -
    * the `EventFake::until` equivalent. No listener runs; always resolves to `undefined`.
    */
   async until(event: string, payload?: unknown): Promise<unknown> {
@@ -80,7 +80,7 @@ export class FakeDispatcher {
     return this
   }
 
-  /** Record every event {@link push}ed under `event`, in push order — the `EventFake::flush` path. */
+  /** Record every event {@link push}ed under `event`, in push order - the `EventFake::flush` path. */
   async flush(event: string): Promise<unknown[]> {
     const queued = this.pushed.get(event)
     if (queued === undefined) {
@@ -93,7 +93,7 @@ export class FakeDispatcher {
     return []
   }
 
-  /** Forget pushed events (all, or only those under `event`) — the `EventFake::forgetPushed`. */
+  /** Forget pushed events (all, or only those under `event`) - the `EventFake::forgetPushed`. */
   forgetPushed(event?: string): this {
     if (event === undefined) {
       this.pushed.clear()
@@ -123,7 +123,7 @@ export class FakeDispatcher {
   }
 
   /**
-   * Assert `event` was dispatched at least once — optionally matching `predicate`. Throws when it never fired.
+   * Assert `event` was dispatched at least once - optionally matching `predicate`. Throws when it never fired.
    */
   assertDispatched(event: string, predicate?: DispatchedPredicate): this {
     const count = this.dispatched(event, predicate).length
@@ -138,7 +138,7 @@ export class FakeDispatcher {
   }
 
   /**
-   * Assert `event` was never dispatched — optionally only those matching `predicate`. Throws when it was.
+   * Assert `event` was never dispatched - optionally only those matching `predicate`. Throws when it was.
    */
   assertNotDispatched(event: string, predicate?: DispatchedPredicate): this {
     const count = this.dispatched(event, predicate).length
@@ -165,7 +165,7 @@ export class FakeDispatcher {
     return this
   }
 
-  /** Assert no events at all were dispatched — the `Event::assertNothingDispatched`. */
+  /** Assert no events at all were dispatched - the `Event::assertNothingDispatched`. */
   assertNothingDispatched(): this {
     if (this.events.length > 0) {
       const names = [...new Set(this.events.map((recorded) => recorded.event))].join(', ')

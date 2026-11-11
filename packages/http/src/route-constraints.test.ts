@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { Response } from './response'
 import { Router } from './router'
 
-describe('Route.where — parameter constraints', () => {
+describe('Route.where - parameter constraints', () => {
   it('matches when the parameter satisfies the pattern', () => {
     const router = new Router()
     router.get('/users/{id}', () => Response.make('ok')).where('id', String.raw`\d+`)

@@ -1,5 +1,5 @@
 /**
- * @plinthjs/websockets — a dependency-free WebSocket server (RFC 6455) speaking the Pusher-style channel
+ * @plinthjs/websockets - a dependency-free WebSocket server (RFC 6455) speaking the Pusher-style channel
  * protocol.
  *
  * Layered: {@link computeAcceptKey}/{@link upgrade} perform the opening handshake;

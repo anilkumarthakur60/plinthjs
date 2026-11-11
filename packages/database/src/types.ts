@@ -1,5 +1,5 @@
 /**
- * The query specification — the data the fluent {@link QueryBuilder} accumulates and the
+ * The query specification - the data the fluent {@link QueryBuilder} accumulates and the
  * {@link Grammar} compiles into SQL. Kept as plain data so the grammar is a pure function of it.
  */
 import type { Binding } from './driver'
@@ -15,7 +15,7 @@ export type Column = string | Expression
 /** The date component a date-based where compares (`whereDate` … `whereTime`). */
 export type DatePart = 'date' | 'day' | 'month' | 'year' | 'time'
 
-/** A subquery selected as a column (`selectSub`) — compiled as `(<select>) as "alias"`. */
+/** A subquery selected as a column (`selectSub`) - compiled as `(<select>) as "alias"`. */
 export interface SubQueryColumn {
   spec: QuerySpec
   as: string
@@ -27,16 +27,16 @@ export type SelectColumn = Column | SubQueryColumn
 export type WhereClause =
   | { type: 'basic'; column: Column; operator: Operator; value: Binding; boolean: Bool }
   | { type: 'in'; column: Column; values: Binding[]; not: boolean; boolean: Bool }
-  // `whereIntegerInRaw` — integer values inlined as literals rather than bound (`in (1, 2, 3)`).
+  // `whereIntegerInRaw` - integer values inlined as literals rather than bound (`in (1, 2, 3)`).
   | { type: 'inRaw'; column: Column; values: (number | bigint)[]; not: boolean; boolean: Bool }
   | { type: 'null'; column: Column; not: boolean; boolean: Bool }
   | { type: 'between'; column: Column; from: Binding; to: Binding; not: boolean; boolean: Bool }
   | { type: 'column'; first: Column; operator: Operator; second: Column; boolean: Bool }
   | { type: 'nested'; wheres: WhereClause[]; boolean: Bool; not: boolean }
   | { type: 'raw'; sql: string; bindings: Binding[]; boolean: Bool }
-  // `whereExists` / `whereNotExists` — an `exists (<select>)` against a sub-builder's spec.
+  // `whereExists` / `whereNotExists` - an `exists (<select>)` against a sub-builder's spec.
   | { type: 'exists'; spec: QuerySpec; not: boolean; boolean: Bool }
-  // `whereDate`/`whereDay`/`whereMonth`/`whereYear`/`whereTime` — compiled per dialect.
+  // `whereDate`/`whereDay`/`whereMonth`/`whereYear`/`whereTime` - compiled per dialect.
   | {
       type: 'date'
       part: DatePart
@@ -45,7 +45,7 @@ export type WhereClause =
       value: string
       boolean: Bool
     }
-  // `whereLike` — a LIKE with an explicit case-sensitivity flag.
+  // `whereLike` - a LIKE with an explicit case-sensitivity flag.
   | {
       type: 'like'
       column: Column
@@ -54,9 +54,9 @@ export type WhereClause =
       not: boolean
       boolean: Bool
     }
-  // `whereJsonContains` / `whereJsonDoesntContain` — per-dialect JSON containment.
+  // `whereJsonContains` / `whereJsonDoesntContain` - per-dialect JSON containment.
   | { type: 'jsonContains'; column: string; value: unknown; not: boolean; boolean: Bool }
-  // `whereJsonLength` — per-dialect JSON array length comparison.
+  // `whereJsonLength` - per-dialect JSON array length comparison.
   | { type: 'jsonLength'; column: string; operator: Operator; value: number; boolean: Bool }
 
 export type JoinClause =
@@ -70,7 +70,7 @@ export type JoinClause =
     }
   // A `cross join` carries no on-clause.
   | { type: 'cross'; table: string }
-  // `joinSub` / `leftJoinSub` — joining a subquery under an alias.
+  // `joinSub` / `leftJoinSub` - joining a subquery under an alias.
   | {
       type: 'sub'
       joinType: 'inner' | 'left'
@@ -90,7 +90,7 @@ export interface Aggregate {
   column: Column
 }
 
-/** A pessimistic row-lock requested on a `select` — the `lockForUpdate`/`sharedLock` flag. */
+/** A pessimistic row-lock requested on a `select` - the `lockForUpdate`/`sharedLock` flag. */
 export type Lock = 'update' | 'shared'
 
 /** A `union` / `unionAll` of another query, appended after the base select. */

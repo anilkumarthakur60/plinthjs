@@ -4,8 +4,8 @@
  * {@link Dispatcher.dispatch} hands a single job to a queue (defaulting to a {@link SyncQueue} so
  * dispatch runs inline), honouring {@link Job.afterCommit} when a {@link TransactionsAware} seam is
  * injected. {@link Dispatcher.dispatchChain} runs an ordered list of jobs sequentially, stopping at
- * the first failure — the chain equivalent. {@link Dispatcher.batch} builds a {@link Batch} (stored
- * in the configured {@link BatchRepository} so {@link Dispatcher.findBatch} resolves it later — even
+ * the first failure - the chain equivalent. {@link Dispatcher.batch} builds a {@link Batch} (stored
+ * in the configured {@link BatchRepository} so {@link Dispatcher.findBatch} resolves it later - even
  * from another dispatcher sharing the repository). Everything stays deterministic: no timers, the
  * default queue runs jobs inline, and counters are plain integers.
  */
@@ -26,7 +26,7 @@ async function runJob(job: Job): Promise<void> {
   await job.handle()
 }
 
-/** The result of running a {@link Dispatcher.dispatchChain} — how far the chain got. */
+/** The result of running a {@link Dispatcher.dispatchChain} - how far the chain got. */
 export interface ChainResult {
   /** Whether every job in the chain completed successfully. */
   completed: boolean
@@ -38,13 +38,13 @@ export interface ChainResult {
 
 /**
  * The database-transactions seam {@link Dispatcher.dispatch} consults for {@link Job.afterCommit}
- * jobs — the usual API reduced to what queueing
+ * jobs - the usual API reduced to what queueing
  * needs. Structural on purpose: `@plinthjs/database`'s `Connection` exposes `afterCommit(cb)` and
  * transaction tracking, so an app adapter wires the two by shape without this package importing it:
  *
  * @example
  * ```ts
- * // app wiring — adapt a @plinthjs/database Connection to the seam:
+ * // app wiring - adapt a @plinthjs/database Connection to the seam:
  * const transactions: TransactionsAware = {
  *   inTransaction: () => connection.transactionLevel() > 0,
  *   addAfterCommitCallback: (cb) => connection.afterCommit(cb),
@@ -59,7 +59,7 @@ export interface TransactionsAware {
   inTransaction(): boolean
 }
 
-/** Options for a {@link Dispatcher} — the transactions and batch-persistence seams. */
+/** Options for a {@link Dispatcher} - the transactions and batch-persistence seams. */
 export interface DispatcherOptions {
   /**
    * The transactions seam consulted for {@link Job.afterCommit} jobs. When omitted, `afterCommit`
@@ -96,9 +96,9 @@ export class Dispatcher {
   }
 
   /**
-   * Dispatch a single job onto a queue — the `dispatch` equivalent. Uses {@link Dispatcher}'s default
+   * Dispatch a single job onto a queue - the `dispatch` equivalent. Uses {@link Dispatcher}'s default
    * queue unless an explicit `queue` is supplied. Returns once the queue has accepted (or, for the
-   * sync driver, run) the job — except for an {@link Job.afterCommit} job dispatched while the
+   * sync driver, run) the job - except for an {@link Job.afterCommit} job dispatched while the
    * injected {@link TransactionsAware} seam reports an open transaction: that job is enqueued only
    * when the transaction commits (the `afterCommit` equivalent).
    */
@@ -113,7 +113,7 @@ export class Dispatcher {
   }
 
   /**
-   * Run an ordered list of jobs sequentially, stopping at the first failure — the
+   * Run an ordered list of jobs sequentially, stopping at the first failure - the
    * `Bus::chain([...])->dispatch()` equivalent. Each job is awaited before the next starts; a throw
    * halts the chain and the remaining jobs are not run. The thrown error is surfaced on the returned
    * {@link ChainResult} rather than rethrown, so callers can inspect how far the chain progressed.
@@ -132,7 +132,7 @@ export class Dispatcher {
   }
 
   /**
-   * Build a {@link Batch} over `jobs` — the `Bus::batch([...])` equivalent. The batch is stored in
+   * Build a {@link Batch} over `jobs` - the `Bus::batch([...])` equivalent. The batch is stored in
    * the configured {@link BatchRepository} (when one was injected) and is not run until
    * {@link Batch.dispatch} is called; chain {@link Batch.onSuccess}/{@link Batch.onFailure}/
    * {@link Batch.onFinally}/{@link Batch.allowFailures} first to configure it.
@@ -144,7 +144,7 @@ export class Dispatcher {
   }
 
   /**
-   * Look a batch up by id in the configured {@link BatchRepository} — the `Bus::findBatch`
+   * Look a batch up by id in the configured {@link BatchRepository} - the `Bus::findBatch`
    * equivalent. Returns `undefined` when no repository was injected or the id is unknown.
    */
   findBatch(id: string): Batch | undefined {

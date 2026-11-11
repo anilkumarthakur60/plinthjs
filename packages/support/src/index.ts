@@ -1,5 +1,5 @@
 /**
- * @plinthjs/support — the foundation package.
+ * @plinthjs/support - the foundation package.
  *
  * Collections, fluent string/array/number helpers, UUID/ULID generators, the Pipeline, the
  * trait-equivalent mixins, and the global helper functions that the rest of Plinth (and user code)

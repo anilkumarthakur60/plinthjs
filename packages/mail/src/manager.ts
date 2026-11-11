@@ -17,7 +17,7 @@ import { ArrayTransport, LogTransport } from './transport'
 import type { MailEventDispatcher } from './events'
 import type { MailerOptions, MailQueueSeam } from './mailer'
 
-/** Builds a {@link Mailer} for a named mailer on demand — the `config/mail.php` driver closure. */
+/** Builds a {@link Mailer} for a named mailer on demand - the `config/mail.php` driver closure. */
 export type MailerFactory = () => Mailer
 
 /** Options for a {@link MailManager}. Injects the default name, seams, and extra factories. */
@@ -33,7 +33,7 @@ export interface MailManagerOptions {
 }
 
 /**
- * `MailManager` — resolves and caches named mailers.
+ * `MailManager` - resolves and caches named mailers.
  * Application code asks for `mailer(name)`; the manager builds the {@link Mailer} from the
  * registered factory once and reuses it thereafter.
  */
@@ -65,7 +65,7 @@ export class MailManager {
   }
 
   /**
-   * Register (or replace) a mailer factory under `name` — the `Mail::extend` equivalent. Drops any
+   * Register (or replace) a mailer factory under `name` - the `Mail::extend` equivalent. Drops any
    * previously resolved mailer for that name so the next resolution rebuilds it. Returns `this`.
    */
   extend(name: string, factory: MailerFactory): this {
@@ -76,7 +76,7 @@ export class MailManager {
 
   /**
    * Resolve the mailer `name` (or the default) to a {@link Mailer}, building it from the
-   * registered factory on first use and caching it — the `Mail::mailer` equivalent. Throws when
+   * registered factory on first use and caching it - the `Mail::mailer` equivalent. Throws when
    * no factory is registered for the name.
    */
   mailer(name?: string): Mailer {
@@ -93,7 +93,7 @@ export class MailManager {
     return mailer
   }
 
-  /** Alias of {@link MailManager.mailer} — the `Mail::driver` equivalent. */
+  /** Alias of {@link MailManager.mailer} - the `Mail::driver` equivalent. */
   driver(name?: string): Mailer {
     return this.mailer(name)
   }

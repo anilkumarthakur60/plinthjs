@@ -1,10 +1,10 @@
 /**
- * Concurrent request pool — runs many requests with a bounded concurrency limit and returns the
+ * Concurrent request pool - runs many requests with a bounded concurrency limit and returns the
  * results in the same order they were supplied. The `Http::pool(fn ($pool) => [...])`
  * equivalent: dispatch a batch of requests in parallel, then read the ordered responses.
  *
  * Each pooled item is a thunk returning a promise (e.g. `() => Http({ fetch }).get(url)`), so the
- * pool stays transport-agnostic and works against the injectable fake — it never touches the
+ * pool stays transport-agnostic and works against the injectable fake - it never touches the
  * network itself.
  */
 import type { HttpResponse } from './response'

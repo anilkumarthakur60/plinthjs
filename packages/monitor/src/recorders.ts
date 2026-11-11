@@ -1,24 +1,24 @@
 /**
- * Recorders and entry builders — the Pulse `Recorders\*Recorder` equivalents, headless.
+ * Recorders and entry builders - the Pulse `Recorders\*Recorder` equivalents, headless.
  *
  * Typically, a recorder subscribes to a framework event (a query run, a request handled, an
  * exception reported) and translates it into one or more Pulse entries. Plinth is a library, so wiring
- * a recorder to a live framework signal is the **application's** job — here we provide the pure entry
+ * a recorder to a live framework signal is the **application's** job - here we provide the pure entry
  * builders a recorder is made of.
  *
  * Each builder is a pure function that turns a domain input into an {@link EntryDraft} (the `type`,
  * `key`, and the optional `value`/`tags` of the entry to record), holds no state, performs no I/O, and
- * never touches the clock — given the same input it produces the same draft, so it is trivially
+ * never touches the clock - given the same input it produces the same draft, so it is trivially
  * testable. Several builders take a **threshold** and return `undefined` for measurements below it
  *: only the *interesting* slow
  * outliers are worth recording. To record, hand a draft to {@link Pulse.ingest}.
  *
- * Wiring these to live events — subscribing to the query/request/exception signals and calling the
- * recorder — is the host application's job; this package only supplies the builders.
+ * Wiring these to live events - subscribing to the query/request/exception signals and calling the
+ * recorder - is the host application's job; this package only supplies the builders.
  */
 
 /**
- * The `type` + `key` + optional `value`/`tags` half of a `PulseEntry` — everything a builder can
+ * The `type` + `key` + optional `value`/`tags` half of a `PulseEntry` - everything a builder can
  * determine from its domain input, before the recorder stamps the `timestamp`.
  */
 export interface EntryDraft {
@@ -44,7 +44,7 @@ export interface ThresholdOptions {
 /** */
 export const DEFAULT_SLOW_THRESHOLD = 1000
 
-/** The metric {@link PulseEntry.type} each builder records under — the Pulse entry types. */
+/** The metric {@link PulseEntry.type} each builder records under - the Pulse entry types. */
 export const PulseType = {
   /** A query slower than its threshold. */
   SlowQuery: 'slow_query',
@@ -63,7 +63,7 @@ export const PulseType = {
 } as const
 
 /**
- * Build a `slow_query` entry draft for a query that took `durationMs`, keyed by the `sql` — the
+ * Build a `slow_query` entry draft for a query that took `durationMs`, keyed by the `sql` - the
  * Pulse `SlowQueries` recorder equivalent. Returns `undefined` when `durationMs` is below
  * `options.threshold` (default {@link DEFAULT_SLOW_THRESHOLD}), so only genuinely slow queries are
  * recorded; the `value` is the duration so `max`/`p95` aggregates surface the worst offenders.
@@ -79,7 +79,7 @@ export function slowQuery(
 }
 
 /**
- * Build a `slow_request` entry draft for a request that took `durationMs`, keyed by the `route` — the
+ * Build a `slow_request` entry draft for a request that took `durationMs`, keyed by the `route` - the
  * Pulse `SlowRequests` recorder equivalent. Returns `undefined` when `durationMs` is below
  * `options.threshold` (default {@link DEFAULT_SLOW_THRESHOLD}); the `value` is the duration.
  */
@@ -104,7 +104,7 @@ export function exceptionEntry(error: Error): EntryDraft {
 }
 
 /**
- * Build a cache-interaction entry draft, keyed by the cache `key` — the Pulse `CacheInteractions`
+ * Build a cache-interaction entry draft, keyed by the cache `key` - the Pulse `CacheInteractions`
  * recorder equivalent. The {@link PulseEntry.type} is `cache_hit` when `hit` is `true`, else
  * `cache_miss`, so hit and miss rates aggregate separately. An occurrence metric (no value).
  */
@@ -113,7 +113,7 @@ export function cacheInteraction(key: string, hit: boolean): EntryDraft {
 }
 
 /**
- * Build a `user_request` entry draft attributing a request to `userId` — the Pulse
+ * Build a `user_request` entry draft attributing a request to `userId` - the Pulse
  * `UserRequests` recorder equivalent. Keyed by the user id so `count` aggregates surface the busiest
  * users. An occurrence metric (no value).
  */
@@ -122,7 +122,7 @@ export function userRequest(userId: string | number): EntryDraft {
 }
 
 /**
- * Build a `queue` entry draft for a processed job that took `durationMs`, keyed by the `queue` name —
+ * Build a `queue` entry draft for a processed job that took `durationMs`, keyed by the `queue` name -
  * the Pulse `Queues` recorder equivalent. The `value` is the processing duration so
  * `avg`/`p95`/`max` aggregates describe queue throughput.
  */

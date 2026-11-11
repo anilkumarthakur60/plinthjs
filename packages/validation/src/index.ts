@@ -1,9 +1,9 @@
 /**
- * @plinthjs/validation — a rule-based validator with error bags, the conventional API
+ * @plinthjs/validation - a rule-based validator with error bags, the conventional API
  * equivalent.
  *
  * Build a {@link Validator} with `Validator.make(data, rules, messages?)`, then ask whether it
- * `passes()` / `fails()` (async — rules may hit a database via the injected `PresenceVerifier`),
+ * `passes()` / `fails()` (async - rules may hit a database via the injected `PresenceVerifier`),
  * read the {@link ErrorBag} via `errors()`, or call `validate()` to extract the validated fields
  * (throwing {@link ValidationError} on failure). Rules are written as a pipe string
  * (`'required|string|min:3'`) or an array mixing names, tuples, closures, and fluent builders

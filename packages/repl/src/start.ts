@@ -1,5 +1,5 @@
 /**
- * `start` — the interactive front-end for {@link Tinker}.
+ * `start` - the interactive front-end for {@link Tinker}.
  *
  * Boots a `node:repl` server whose custom `eval` hook routes every entered line through a single
  * shared {@link Tinker} instance, so the live REPL and {@link Tinker.evaluate} (which the tests
@@ -32,7 +32,7 @@ export interface StartOptions extends TinkerOptions {
  * existing engine (and its accumulated scope), or {@link TinkerOptions.app app} /
  * {@link TinkerOptions.context context} to build a fresh one.
  *
- * @throws if called under a test runner — the interactive loop must not start during tests.
+ * @throws if called under a test runner - the interactive loop must not start during tests.
  */
 export function start(options: StartOptions = {}): repl.REPLServer {
   if (runningTests()) {

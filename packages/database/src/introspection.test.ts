@@ -11,8 +11,8 @@ import type { Binding, Driver, Row, StatementResult } from './driver'
 /**
  * A `Driver` stub for the three dialects this package cannot execute in tests. It records every
  * `select` call (SQL + bindings) so a test can assert on the compiled query, and returns a fixed
- * set of fixture rows shaped like the real catalog — MySQL's `information_schema`, Postgres'
- * `pg_catalog`, or SQL Server's `sys.*` views — so the row-processing logic gets real coverage too.
+ * set of fixture rows shaped like the real catalog - MySQL's `information_schema`, Postgres'
+ * `pg_catalog`, or SQL Server's `sys.*` views - so the row-processing logic gets real coverage too.
  */
 class FakeDriver implements Driver {
   readonly calls: { sql: string; bindings: readonly Binding[] }[] = []
@@ -34,7 +34,7 @@ class FakeDriver implements Driver {
   async close(): Promise<void> {}
 }
 
-describe('SchemaInspector — SQLite, against a real node:sqlite database', () => {
+describe('SchemaInspector - SQLite, against a real node:sqlite database', () => {
   let db: Connection
   let schema: Schema
   let inspector: SchemaInspector
@@ -49,7 +49,7 @@ describe('SchemaInspector — SQLite, against a real node:sqlite database', () =
   })
 
   it('getTables/getViews list real relations and exclude sqlite_ internals', async () => {
-    // `id()` is PRIMARY KEY AUTOINCREMENT, which makes SQLite create a `sqlite_sequence` table —
+    // `id()` is PRIMARY KEY AUTOINCREMENT, which makes SQLite create a `sqlite_sequence` table -
     // exercising the `not like 'sqlite_%'` exclusion for real rather than by assertion alone.
     await schema.create('accounts', (t) => {
       t.id()
@@ -87,7 +87,7 @@ describe('SchemaInspector — SQLite, against a real node:sqlite database', () =
     expect(columns).toEqual([
       // `PRAGMA table_info` reports `notnull` as 0 for a bare `INTEGER PRIMARY KEY`, because the
       // rowid alias is implicitly non-null without the keyword. Our grammar writes the keyword
-      // anyway — the emitted DDL is `"id" INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL` — so the
+      // anyway - the emitted DDL is `"id" INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL` - so the
       // pragma reports 1 and the column reads as non-nullable, which is the truth either way.
       {
         name: 'id',
@@ -98,7 +98,7 @@ describe('SchemaInspector — SQLite, against a real node:sqlite database', () =
         comment: null,
       },
       // `VARCHAR`, not `TEXT`. `PRAGMA table_info` reports the DECLARED type verbatim, and the
-      // SQLite grammar declares a string as `varchar` — which is the conventional mapping.
+      // SQLite grammar declares a string as `varchar` - which is the conventional mapping.
       // The affinity of a `varchar` column is TEXT, but affinity is not what the
       // pragma returns, and reporting affinity here would be inventing a value SQLite never gave us.
       {
@@ -156,7 +156,7 @@ describe('SchemaInspector — SQLite, against a real node:sqlite database', () =
 
   it('a table-constraint composite primary key is not double-reported', async () => {
     // `t.id()`'s `INTEGER PRIMARY KEY` is a rowid alias with no backing index; a *composite*
-    // primary key is a table constraint that SQLite backs with a real auto-index — the case
+    // primary key is a table constraint that SQLite backs with a real auto-index - the case
     // `SQLiteProcessor::processIndexes` dedupes by dropping the synthesized `primary` row.
     await db.statement('create table targets ("a" integer, "b" integer, primary key ("a", "b"))')
 
@@ -247,7 +247,7 @@ describe('SchemaInspector — SQLite, against a real node:sqlite database', () =
   })
 })
 
-describe('Schema — introspection methods delegate to SchemaInspector', () => {
+describe('Schema - introspection methods delegate to SchemaInspector', () => {
   let db: Connection
   let schema: Schema
 
@@ -282,7 +282,7 @@ describe('Schema — introspection methods delegate to SchemaInspector', () => {
   })
 })
 
-describe('SchemaInspector — MySQL/MariaDB catalog queries (information_schema, mocked)', () => {
+describe('SchemaInspector - MySQL/MariaDB catalog queries (information_schema, mocked)', () => {
   it('getColumns compiles information_schema.columns and normalises auto_increment/comment', async () => {
     const driver = new FakeDriver('mysql', [
       {
@@ -383,7 +383,7 @@ describe('SchemaInspector — MySQL/MariaDB catalog queries (information_schema,
     const tables = await inspector.getTables()
     expect(driver.calls[0]?.sql).toContain("table_type in ('BASE TABLE', 'SYSTEM VERSIONED')")
     // Unlike a column comment, a table's `table_comment` is MySQL's empty string by default, not
-    // SQL NULL — `processTables` only maps an actual null/undefined through, so it stays `''`.
+    // SQL NULL - `processTables` only maps an actual null/undefined through, so it stays `''`.
     expect(tables).toEqual([{ name: 'users', schema: 'app', size: 16_384, comment: '' }])
 
     const viewsDriver = new FakeDriver('mysql', [
@@ -404,7 +404,7 @@ describe('SchemaInspector — MySQL/MariaDB catalog queries (information_schema,
   })
 })
 
-describe('SchemaInspector — Postgres catalog queries (pg_catalog, mocked)', () => {
+describe('SchemaInspector - Postgres catalog queries (pg_catalog, mocked)', () => {
   it('getColumns compiles pg_attribute/pg_attrdef and detects a nextval() identity default', async () => {
     const driver = new FakeDriver('pgsql', [
       {
@@ -505,7 +505,7 @@ describe('SchemaInspector — Postgres catalog queries (pg_catalog, mocked)', ()
   })
 })
 
-describe('SchemaInspector — SQL Server catalog queries (sys.*, mocked)', () => {
+describe('SchemaInspector - SQL Server catalog queries (sys.*, mocked)', () => {
   it('getColumns compiles sys.columns and renders a sized type for varchar-like columns', async () => {
     const driver = new FakeDriver('sqlsrv', [
       {

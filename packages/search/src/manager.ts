@@ -6,8 +6,8 @@
  * adds its own with {@link ScoutManager.extend}.
  *
  * It also exposes the two artisan-command equivalents as methods: {@link ScoutManager.import} (the
- * `scout:import` / `make:searchable` flow — push {@link Searchable} records into their index) and
- * {@link ScoutManager.flush} (`scout:flush` — empty an index).
+ * `scout:import` / `make:searchable` flow - push {@link Searchable} records into their index) and
+ * {@link ScoutManager.flush} (`scout:flush` - empty an index).
  */
 
 import { CollectionEngine } from './engine'
@@ -15,7 +15,7 @@ import { CollectionEngine } from './engine'
 import type { Engine, IndexedDocument } from './engine'
 import type { Searchable } from './searchable'
 
-/** Builds an {@link Engine} for a named driver on demand — the `config/scout.php` driver closure. */
+/** Builds an {@link Engine} for a named driver on demand - the `config/scout.php` driver closure. */
 export type EngineFactory = () => Engine
 
 /** Options for a {@link ScoutManager}: the default engine name and any extra engine factories. */
@@ -27,7 +27,7 @@ export interface ScoutManagerOptions {
 }
 
 /**
- * `ScoutManager` — resolves and caches named search engines, the conventional API
+ * `ScoutManager` - resolves and caches named search engines, the conventional API
  * equivalent. Application code asks for `engine(name)`; the manager builds the backing {@link Engine}
  * from the registered factory once and reuses it thereafter.
  */
@@ -53,7 +53,7 @@ export class ScoutManager {
   }
 
   /**
-   * Register (or replace) an engine factory under `name` — the `Scout::extend` equivalent. Drops any
+   * Register (or replace) an engine factory under `name` - the `Scout::extend` equivalent. Drops any
    * previously resolved engine for that name so the next resolution rebuilds it. Returns `this`.
    */
   extend(name: string, factory: EngineFactory): this {
@@ -64,7 +64,7 @@ export class ScoutManager {
 
   /**
    * Resolve the engine `name` (or the default engine), building it from the registered factory on
-   * first use and caching it — the `EngineManager::engine` equivalent. Throws when no factory is
+   * first use and caching it - the `EngineManager::engine` equivalent. Throws when no factory is
    * registered for the name.
    */
   engine(name?: string): Engine {
@@ -82,7 +82,7 @@ export class ScoutManager {
   }
 
   /**
-   * Import `records` into their index on the engine `name` — the `scout:import` / `make:searchable`
+   * Import `records` into their index on the engine `name` - the `scout:import` / `make:searchable`
    * flow. Each {@link Searchable} reports its own `searchableAs()` index and `getScoutKey()`, so a
    * single call can span multiple indexes; documents are grouped by index and upserted per index.
    * Returns `this`.
@@ -102,7 +102,7 @@ export class ScoutManager {
     return this
   }
 
-  /** Empty `index` on the engine `name` — the `scout:flush` equivalent. Returns `this`. */
+  /** Empty `index` on the engine `name` - the `scout:flush` equivalent. Returns `this`. */
   flush(name: string | undefined, index: string): this {
     this.engine(name).flush(index)
     return this

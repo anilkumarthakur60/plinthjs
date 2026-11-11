@@ -16,7 +16,7 @@ import type { CacheEventDispatcher } from './events'
 import type { RepositoryOptions } from './repository'
 import type { Clock, Store } from './store'
 
-/** Builds a {@link Store} for a named cache store on demand — the `config/cache.php` driver closure. */
+/** Builds a {@link Store} for a named cache store on demand - the `config/cache.php` driver closure. */
 export type StoreFactory = () => Store
 
 /** Options for a {@link CacheManager}. Injects the clock/lock cadence and the store configuration. */
@@ -41,7 +41,7 @@ export interface CacheManagerOptions {
 }
 
 /**
- * `CacheManager` — resolves and caches named cache stores, following the conventional design
+ * `CacheManager` - resolves and caches named cache stores, following the conventional design
  * equivalent. Application code asks for `store(name)`; the manager builds the backing {@link Store}
  * from the registered factory once, wraps it in a {@link Repository}, and reuses that repository
  * thereafter.
@@ -81,7 +81,7 @@ export class CacheManager {
   }
 
   /**
-   * Register (or replace) a store factory under `driver` — the `Cache::extend` equivalent. Drops any
+   * Register (or replace) a store factory under `driver` - the `Cache::extend` equivalent. Drops any
    * previously resolved repository for that name so the next resolution rebuilds it. Returns `this`.
    */
   extend(driver: string, factory: StoreFactory): this {
@@ -92,7 +92,7 @@ export class CacheManager {
 
   /**
    * Resolve the store `name` (or the default store) to a {@link Repository}, building its backing
-   * {@link Store} from the registered factory on first use and caching the repository — the
+   * {@link Store} from the registered factory on first use and caching the repository - the
    * `Cache::store` equivalent. Throws when no factory is registered for the name.
    */
   store(name?: string): Repository {
@@ -112,7 +112,7 @@ export class CacheManager {
     return repository
   }
 
-  /** Alias of {@link CacheManager.store} — the `Cache::driver` equivalent. */
+  /** Alias of {@link CacheManager.store} - the `Cache::driver` equivalent. */
   driver(name?: string): Repository {
     return this.store(name)
   }

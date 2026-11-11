@@ -1,5 +1,5 @@
 /**
- * `TokenStore` — the persistence seam for personal access tokens.
+ * `TokenStore` - the persistence seam for personal access tokens.
  *
  * Sanctum stores tokens in a database table; Plinth keeps the framework dependency-free, so the
  * store is an interface the application implements against its own ORM. {@link ArrayTokenStore} is
@@ -8,7 +8,7 @@
 import type { PersonalAccessToken } from './token'
 
 /**
- * The seam between the guard/factory and however tokens are persisted — the Sanctum
+ * The seam between the guard/factory and however tokens are persisted - the Sanctum
  * `personal_access_tokens` repository equivalent. Lookups are by token id (the part before the `|`).
  */
 export interface TokenStore {
@@ -33,7 +33,7 @@ export function findToken(store: TokenStore, id: string): PersonalAccessToken | 
 }
 
 /**
- * An in-memory {@link TokenStore} backed by a `Map`. Not persistent across processes — intended for
+ * An in-memory {@link TokenStore} backed by a `Map`. Not persistent across processes - intended for
  * tests, fixtures, and short-lived use. Real persistence is implemented by the application.
  */
 export class ArrayTokenStore implements TokenStore {

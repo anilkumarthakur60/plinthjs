@@ -67,7 +67,7 @@ export class ArrayDataSource implements DataSource {
     return removed
   }
 
-  /** Number of queries issued so far — handy for N+1 assertions in tests. */
+  /** Number of queries issued so far - handy for N+1 assertions in tests. */
   get queryCount(): number {
     return this.queries.length
   }

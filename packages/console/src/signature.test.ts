@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { parseInput, parseSignature } from './signature'
 
-describe('parseSignature — command name', () => {
+describe('parseSignature - command name', () => {
   it('extracts the name preceding the first token', () => {
     expect(parseSignature('mail:send {user}').name).toBe('mail:send')
   })
@@ -23,7 +23,7 @@ describe('parseSignature — command name', () => {
   })
 })
 
-describe('parseSignature — argument tokens', () => {
+describe('parseSignature - argument tokens', () => {
   it('parses a required argument', () => {
     const [arg] = parseSignature('cmd {user}').arguments
     expect(arg).toEqual({ name: 'user', required: true, isArray: false, default: undefined })
@@ -65,7 +65,7 @@ describe('parseSignature — argument tokens', () => {
   })
 })
 
-describe('parseSignature — option tokens', () => {
+describe('parseSignature - option tokens', () => {
   it('parses a boolean flag {--flag}', () => {
     const [opt] = parseSignature('cmd {--queue}').options
     expect(opt).toEqual({ name: 'queue', takesValue: false, isBoolean: true, default: false })
@@ -93,7 +93,7 @@ describe('parseSignature — option tokens', () => {
   })
 })
 
-describe('parseSignature — the full example signature', () => {
+describe('parseSignature - the full example signature', () => {
   it('splits name, arguments, and options', () => {
     const parsed = parseSignature('mail:send {user} {--queue} {--id=} {--times=1} {extra*}')
     expect(parsed.name).toBe('mail:send')
@@ -104,7 +104,7 @@ describe('parseSignature — the full example signature', () => {
   })
 })
 
-describe('parseInput — argument binding', () => {
+describe('parseInput - argument binding', () => {
   it('binds a required argument by position', () => {
     const parsed = parseSignature('cmd {user}')
     const input = parseInput(['taylor'], parsed)
@@ -149,7 +149,7 @@ describe('parseInput — argument binding', () => {
   })
 })
 
-describe('parseInput — option binding', () => {
+describe('parseInput - option binding', () => {
   it('sets a present boolean flag to true', () => {
     const parsed = parseSignature('cmd {--queue}')
     expect(parseInput(['--queue'], parsed).options).toEqual({ queue: true })
@@ -211,7 +211,7 @@ describe('parseInput — option binding', () => {
   })
 })
 
-describe('parseInput — mixed arguments and options', () => {
+describe('parseInput - mixed arguments and options', () => {
   it('binds options interleaved with positionals', () => {
     const parsed = parseSignature('mail:send {user} {--queue} {--times=1}')
     const input = parseInput(['--queue', 'taylor', '--times=3'], parsed)

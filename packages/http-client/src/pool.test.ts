@@ -26,7 +26,7 @@ function deferred<T>(
     })
 }
 
-describe('pool — ordering and results', () => {
+describe('pool - ordering and results', () => {
   it('returns settled results in the original order regardless of finish order', async () => {
     // Later items resolve sooner; results must still be ordered by input index.
     const requests = [
@@ -61,7 +61,7 @@ describe('pool — ordering and results', () => {
   })
 })
 
-describe('pool — concurrency limiting', () => {
+describe('pool - concurrency limiting', () => {
   it('runs everything concurrently by default', async () => {
     let active = 0
     let peak = 0
@@ -121,7 +121,7 @@ describe('pool — concurrency limiting', () => {
   })
 })
 
-describe('poolValues — fail-fast unwrapping', () => {
+describe('poolValues - fail-fast unwrapping', () => {
   it('resolves to the ordered values when all succeed', async () => {
     const values = await poolValues([
       () => Promise.resolve(1),
@@ -142,7 +142,7 @@ describe('poolValues — fail-fast unwrapping', () => {
   })
 })
 
-describe('pool — with the HTTP client and fake', () => {
+describe('pool - with the HTTP client and fake', () => {
   it('dispatches multiple HTTP requests and returns ordered responses', async () => {
     const fake = new FakeHttp().handle((req) => ({ status: 200, body: { url: req.url } }))
     const client = Http({ fetch: fake.fetch })

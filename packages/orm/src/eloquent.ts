@@ -1,7 +1,7 @@
 /**
- * `EloquentBuilder` — the persistence/read builder. It wraps a `@plinthjs/database` {@link DbQueryBuilder} so the full fluent surface
+ * `EloquentBuilder` - the persistence/read builder. It wraps a `@plinthjs/database` {@link DbQueryBuilder} so the full fluent surface
  * (`where`/`orderBy`/`limit`/…) is available, while its terminal reads (`get`/`first`) **hydrate
- * model instances** — applying the model's global scopes (soft-delete excluded by default), any
+ * model instances** - applying the model's global scopes (soft-delete excluded by default), any
  * registered local scopes, and eager `with()` loads.
  *
  * It is deliberately separate from the relationship-layer `QueryBuilder` (over the read-only

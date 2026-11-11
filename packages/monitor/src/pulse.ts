@@ -1,24 +1,24 @@
 /**
- * `Pulse` — the Plinth performance recorder, the headless. It
+ * `Pulse` - the Plinth performance recorder, the headless. It
  * is the front door recorders and application code call to capture measurements: each call builds a
  * {@link PulseEntry} (stamping the clock's instant) and either buffers it or writes it to the injected
  * {@link PulseStore}, then rolls entries up into {@link AggregateRow}s on demand.
  *
  * Four behaviours mirror Pulse:
  *
- * - **Buffering** — measurements are cheap and high-volume, so {@link Pulse.record} appends to an
+ * - **Buffering** - measurements are cheap and high-volume, so {@link Pulse.record} appends to an
  *   in-memory buffer and {@link Pulse.flush} (aka {@link Pulse.ingest}) writes the whole buffer to the
  *   store in one call. In the default eager mode `record` flushes through immediately; in
  *   {@link PulseOptions.lazy} mode it only buffers, leaving the host to `flush` once per request/tick
  *.
- * - **Recording toggle** — {@link Pulse.disable} suspends capture and {@link Pulse.enable} resumes it;
+ * - **Recording toggle** - {@link Pulse.disable} suspends capture and {@link Pulse.enable} resumes it;
  *   {@link Pulse.record} is a no-op while disabled.
- * - **Filter gate** — {@link Pulse.filter} registers a gate that can reject an entry before it is
+ * - **Filter gate** - {@link Pulse.filter} registers a gate that can reject an entry before it is
  *   buffered, mirroring `Pulse::filter()`.
- * - **Aggregation** — {@link Pulse.aggregate} delegates to the store and adds top-N selection
+ * - **Aggregation** - {@link Pulse.aggregate} delegates to the store and adds top-N selection
  *   (`orderBy` + `limit`), the Pulse card-query equivalent.
  *
- * Everything observable is injected — the store and an epoch-millisecond {@link Clock} — so a test can
+ * Everything observable is injected - the store and an epoch-millisecond {@link Clock} - so a test can
  * drive the recorder with a fixed clock and assert exact output.
  */
 
@@ -28,13 +28,13 @@ import type { Aggregate, AggregateRow, EntryFilter, PulseEntry } from './entry'
 import type { EntryDraft } from './recorders'
 import type { PulseStore } from './store'
 
-/** Epoch-millisecond clock — the seam Plinth injects everywhere time is observed. */
+/** Epoch-millisecond clock - the seam Plinth injects everywhere time is observed. */
 export type Clock = () => number
 
-/** A recording gate — returns `false` to prevent an entry from being recorded. The `filter()` callback. */
+/** A recording gate - returns `false` to prevent an entry from being recorded. The `filter()` callback. */
 export type EntryFilterCallback = (entry: PulseEntry) => boolean
 
-/** Options for {@link Pulse.aggregate} — the function to apply plus top-N (`orderBy`/`limit`) selection. */
+/** Options for {@link Pulse.aggregate} - the function to apply plus top-N (`orderBy`/`limit`) selection. */
 export interface AggregateQuery {
   /** The aggregation function to apply to each group. Defaults to `count`. */
   aggregate?: Aggregate
@@ -42,7 +42,7 @@ export interface AggregateQuery {
   period?: number
   /** Sort the rows by their aggregated `value`, `desc` (default) for the top offenders or `asc`. */
   orderBy?: 'asc' | 'desc'
-  /** Keep only the first this-many rows after ordering — the top-N. */
+  /** Keep only the first this-many rows after ordering - the top-N. */
   limit?: number
   /** Restrict aggregation to entries recorded at or after this instant (epoch milliseconds). */
   since?: number
@@ -50,7 +50,7 @@ export interface AggregateQuery {
   before?: number
 }
 
-/** Options for constructing a {@link Pulse} — every seam is injectable and defaulted. */
+/** Options for constructing a {@link Pulse} - every seam is injectable and defaulted. */
 export interface PulseOptions {
   /** Where recorded entries are persisted. Defaults to a fresh {@link ArrayPulseStore}. */
   store?: PulseStore
@@ -87,7 +87,7 @@ export class Pulse {
   /**
    * @param options Injects the {@link PulseStore}, the {@link Clock}, and the buffering mode. All
    *                default: an in-memory {@link ArrayPulseStore}, `Date.now`, and eager (non-lazy)
-   *                flushing — so `new Pulse()` is a usable in-process recorder, while tests pass fakes.
+   *                flushing - so `new Pulse()` is a usable in-process recorder, while tests pass fakes.
    */
   constructor(options: PulseOptions = {}) {
     this.store = options.store ?? new ArrayPulseStore()
@@ -120,7 +120,7 @@ export class Pulse {
   // --- filters ------------------------------------------------------------------------------------
 
   /**
-   * Register a global `filter` gate — an entry is recorded only when this (and every other registered)
+   * Register a global `filter` gate - an entry is recorded only when this (and every other registered)
    * filter returns `true`. Returns `this`.
    */
   filter(filter: EntryFilterCallback): this {
@@ -132,7 +132,7 @@ export class Pulse {
 
   /**
    * Record a measurement: build a {@link PulseEntry} of `type`/`key` (stamping the clock's instant),
-   * carrying the optional `value` and `tags`, and — unless a registered filter rejects it — buffer it.
+   * carrying the optional `value` and `tags`, and - unless a registered filter rejects it - buffer it.
    * In eager mode the buffer is flushed to the store immediately; in {@link PulseOptions.lazy} mode it
    * is left for {@link flush}. A no-op when recording is disabled. Returns the built {@link PulseEntry},
    * or `undefined` when nothing was recorded (disabled or filtered out).
@@ -182,7 +182,7 @@ export class Pulse {
     return pending.length
   }
 
-  /** Flush the buffer to the store — an alias of {@link flush}, named for the `Pulse::ingest()`. */
+  /** Flush the buffer to the store - an alias of {@link flush}, named for the `Pulse::ingest()`. */
   ingest(): number {
     return this.flush()
   }
@@ -195,7 +195,7 @@ export class Pulse {
   // --- reads --------------------------------------------------------------------------------------
 
   /**
-   * Roll recorded entries of `type` up into {@link AggregateRow}s — delegates to
+   * Roll recorded entries of `type` up into {@link AggregateRow}s - delegates to
    * {@link PulseStore.aggregate} (grouping by key, optionally bucketing by `query.period`) and then
    * applies top-N selection: orders rows by their aggregated `value` (`query.orderBy`, default `desc`)
    * and keeps the first `query.limit`. Pending
@@ -222,7 +222,7 @@ export class Pulse {
   }
 
   /**
-   * Return the recorded `value`s of every entry of `type`, most recent first — the raw measurements
+   * Return the recorded `value`s of every entry of `type`, most recent first - the raw measurements
    * behind the aggregates, for callers that want to compute their own statistics. Entries without a
    * value are skipped. Pending buffered entries are flushed first.
    */
@@ -236,7 +236,7 @@ export class Pulse {
   }
 
   /**
-   * Return recorded entries from the store, most recent first, optionally narrowed by `filter` —
+   * Return recorded entries from the store, most recent first, optionally narrowed by `filter` -
    * delegates to {@link PulseStore.entries}. Pending buffered entries are flushed first so they show.
    */
   entries(filter?: EntryFilter): PulseEntry[] {
@@ -246,7 +246,7 @@ export class Pulse {
 
   /**
    * Remove every entry recorded strictly before `before` (epoch ms), returning how many were
-   * removed — delegates to {@link PulseStore.prune}.
+   * removed - delegates to {@link PulseStore.prune}.
    */
   prune(before: number): number {
     return this.store.prune(before)

@@ -1,5 +1,5 @@
 /**
- * Queue contracts — the queueing and job interfaces. {@link ShouldQueue} is the marker that opts work into the queue; {@link QueueJob} is
+ * Queue contracts - the queueing and job interfaces. {@link ShouldQueue} is the marker that opts work into the queue; {@link QueueJob} is
  * the unit of deferred work whose `handle()` a driver runs; {@link JobMiddleware} wraps that call
  * with cross-cutting concerns. {@link Queueable} is the alias used where a queueable job is expected.
  */
@@ -11,24 +11,24 @@
 export interface ShouldQueue {}
 
 /**
- * The unit of deferred work — the `ShouldQueue` +. A driver
+ * The unit of deferred work - the `ShouldQueue` +. A driver
  * `await`s {@link QueueJob.handle}; an optional {@link QueueJob.tries} bounds attempts before the
  * job is treated as failed, and {@link QueueJob.middleware} wraps the call to `handle`.
  */
 export interface QueueJob {
-  /** Run the job's work. The `handle()` equivalent — may be sync or async; drivers always await it. */
+  /** Run the job's work. The `handle()` equivalent - may be sync or async; drivers always await it. */
   handle(): Promise<void> | void
-  /** Maximum number of attempts before the job is treated as failed — the `$tries` equivalent. */
+  /** Maximum number of attempts before the job is treated as failed - the `$tries` equivalent. */
   tries?: number
   /** Return the middleware pipeline that wraps {@link QueueJob.handle}. The `middleware()` equivalent. */
   middleware?(): JobMiddleware[]
 }
 
-/** Alias of {@link QueueJob} — used where a queueable job is expected (the `Queueable` concept). */
+/** Alias of {@link QueueJob} - used where a queueable job is expected (the `Queueable` concept). */
 export type Queueable = QueueJob
 
 /**
- * One link in a job's middleware pipeline — the job-middleware (`handle($job, $next)`)
+ * One link in a job's middleware pipeline - the job-middleware (`handle($job, $next)`)
  * equivalent, expressed as a function. Awaiting `next()` runs the rest of the pipeline (and
  * ultimately `handle`); skipping it short-circuits the job.
  */

@@ -1,5 +1,5 @@
 /**
- * The session-store seam — the `SessionHandlerInterface` / the conventional API driver
+ * The session-store seam - the `SessionHandlerInterface` / the conventional API driver
  * contract. A {@link SessionStore} persists a session's serialized attribute bag keyed by its id,
  * exposed as an async API so file/database/Redis-backed handlers slot in without touching the
  * {@link Session} above. The first implementation is {@link ArraySessionStore}, the in-memory
@@ -14,17 +14,17 @@
 import { mkdir, readdir, readFile, unlink, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 
-/** Epoch-millisecond clock — the seam Plinth injects everywhere time is observed. */
+/** Epoch-millisecond clock - the seam Plinth injects everywhere time is observed. */
 export type Clock = () => number
 
-/** Options for an {@link ArraySessionStore} — injects the clock so garbage collection is testable. */
+/** Options for an {@link ArraySessionStore} - injects the clock so garbage collection is testable. */
 export interface ArraySessionStoreOptions {
   /** Returns the current time in epoch milliseconds. Defaults to `Date.now`. */
   now?: Clock
 }
 
 /**
- * The session-handler contract — the `SessionHandlerInterface` equivalent. Each method is async so
+ * The session-handler contract - the `SessionHandlerInterface` equivalent. Each method is async so
  * a handler may be backed by I/O. The attribute bag is a plain JSON-serializable record; the store
  * persists it verbatim and is unaware of flash/CSRF conventions, which live in {@link Session}.
  */
@@ -33,7 +33,7 @@ export interface SessionStore {
   read(id: string): Promise<Record<string, unknown> | null>
   /** Persist the attribute bag for `id`, overwriting any prior data. */
   write(id: string, data: Record<string, unknown>): Promise<void>
-  /** Remove the session for `id`. The `destroy` equivalent — used on invalidate/logout. */
+  /** Remove the session for `id`. The `destroy` equivalent - used on invalidate/logout. */
   destroy(id: string): Promise<void>
   /** Prune sessions whose last write is older than `maxLifetimeSeconds`. The `gc` equivalent. */
   gc(maxLifetimeSeconds: number): Promise<void>
@@ -51,7 +51,7 @@ interface Entry {
 }
 
 /**
- * `ArraySessionStore` — the in-memory. Holds
+ * `ArraySessionStore` - the in-memory. Holds
  * each session's bag in a `Map` with the timestamp of its last write taken from the injected clock;
  * {@link ArraySessionStore.gc} removes any entry untouched for longer than the supplied lifetime.
  * Purely in-process and non-persistent, it is the workhorse for tests and the array session driver.
@@ -95,7 +95,7 @@ export class ArraySessionStore implements SessionStore {
   }
 }
 
-/** Options for a {@link FileSessionStore} — the directory, an injected clock, and the file suffix. */
+/** Options for a {@link FileSessionStore} - the directory, an injected clock, and the file suffix. */
 export interface FileSessionStoreOptions {
   /** Returns the current time in epoch milliseconds. Defaults to `Date.now`. */
   now?: Clock
@@ -146,7 +146,7 @@ export class FileSessionStore implements SessionStore {
     try {
       parsed = JSON.parse(raw)
     } catch {
-      // Corrupt/partially written file — treat as a missing session rather than throwing.
+      // Corrupt/partially written file - treat as a missing session rather than throwing.
       return null
     }
     if (!isEnvelope(parsed)) return null
@@ -188,7 +188,7 @@ export class FileSessionStore implements SessionStore {
         const parsed: unknown = JSON.parse(await readFile(filePath, 'utf8'))
         touchedAt = isEnvelope(parsed) ? parsed.touchedAt : null
       } catch {
-        // Vanished mid-scan or unreadable/corrupt — skip it.
+        // Vanished mid-scan or unreadable/corrupt - skip it.
         continue
       }
       if (touchedAt !== null && touchedAt <= cutoff) {

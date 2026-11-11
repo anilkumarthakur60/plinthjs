@@ -37,13 +37,13 @@ export type EntryType =
  * (epoch milliseconds) it was recorded at.
  */
 export interface Entry {
-  /** Unique identifier for this entry — produced by the recorder's id seam. */
+  /** Unique identifier for this entry - produced by the recorder's id seam. */
   readonly id: string
   /** Identifier of the batch (unit of work) this entry belongs to; shared by sibling entries. */
   readonly batchId: string
   /** The kind of observation captured. */
   readonly type: EntryType
-  /** Free-form details of the observation — shape depends on the {@link type}. */
+  /** Free-form details of the observation - shape depends on the {@link type}. */
   readonly content: Record<string, unknown>
   /** Searchable tags attached to the entry, used to filter via {@link EntryStore.get}. */
   readonly tags: string[]
@@ -52,7 +52,7 @@ export interface Entry {
 }
 
 /**
- * A query narrowing which entries an {@link EntryStore} returns — the Telescope
+ * A query narrowing which entries an {@link EntryStore} returns - the Telescope
  * `EntryQueryOptions` equivalent. Every field is optional and combined with logical AND: an entry is
  * returned only when it matches every supplied criterion. An omitted field imposes no constraint.
  */

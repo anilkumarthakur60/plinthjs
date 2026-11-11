@@ -41,7 +41,7 @@ export function arraySession(options: ArraySessionStoreOptions & SessionManagerO
 
 /**
  * Convenience: a {@link SessionManager} backed by a {@link CacheSessionStore} over the given
- * {@link SessionCache} seam (e.g. a `@plinthjs/cache` repository) — the `'redis'`/`'memcached'`
+ * {@link SessionCache} seam (e.g. a `@plinthjs/cache` repository) - the `'redis'`/`'memcached'`
  * config-driver equivalent.
  */
 export function cacheSession(
@@ -55,7 +55,7 @@ export function cacheSession(
 /**
  * Convenience: a {@link SessionManager} backed by a {@link DatabaseSessionStore} over the given
  * {@link SessionDatabase} seam (e.g. a `@plinthjs/database` connection), sharing one injected clock
- * across both — the `'database'` config-driver equivalent.
+ * across both - the `'database'` config-driver equivalent.
  */
 export function databaseSession(
   database: SessionDatabase,
@@ -67,7 +67,7 @@ export function databaseSession(
 
 /**
  * Convenience: a {@link SessionManager} over an {@link EncryptedSessionStore} wrapping `inner`
- * with the given {@link SessionEncrypter} (e.g. a `@plinthjs/encryption` `Encrypter`) — the
+ * with the given {@link SessionEncrypter} (e.g. a `@plinthjs/encryption` `Encrypter`) - the
  * `session.encrypt = true` config equivalent.
  */
 export function encryptedSession(

@@ -13,7 +13,7 @@
  * {@link Vite.useStyleTagAttributes} / {@link Vite.usePreloadTagAttributes}.
  *
  * Filesystem access goes through an injectable {@link ViteFileSystem} seam, so it is unit-testable
- * without touching disk. It is renderer-agnostic — call {@link Vite.tags} from a view via raw
+ * without touching disk. It is renderer-agnostic - call {@link Vite.tags} from a view via raw
  * output (e.g. Plinth Blade's `{!! ... !!}`).
  */
 import { randomBytes } from 'node:crypto'
@@ -132,7 +132,7 @@ export class Vite {
   }
 
   /**
-   * Set (or generate) the Content Security Policy nonce attached to every emitted tag — the conventional
+   * Set (or generate) the Content Security Policy nonce attached to every emitted tag - the conventional
    * `Vite::useCspNonce()`. When `nonce` is given it is used verbatim (deterministic for tests);
    * otherwise a fresh random nonce is generated. Returns the nonce in use.
    */
@@ -147,7 +147,7 @@ export class Vite {
   }
 
   /**
-   * Set the manifest key under which a chunk's Subresource Integrity hash is read — the conventional
+   * Set the manifest key under which a chunk's Subresource Integrity hash is read - the conventional
    * `Vite::useIntegrityKey()`. Pass `false` to disable emitting `integrity` attributes. Returns
    * `this`.
    */
@@ -186,14 +186,14 @@ export class Vite {
     return manifest
   }
 
-  /** Resolve one entrypoint to its asset URL — the dev server in hot mode, the hashed file in build. */
+  /** Resolve one entrypoint to its asset URL - the dev server in hot mode, the hashed file in build. */
   asset(entry: string): string {
     if (this.isRunningHot()) return `${this.devServerUrl()}/${entry}`
     return this.assetPath(this.chunkFor(this.manifest(), entry).file)
   }
 
   /**
-   * Read a built asset's raw contents through the filesystem seam — the `Vite::content()`.
+   * Read a built asset's raw contents through the filesystem seam - the `Vite::content()`.
    * Resolves `entry` to its hashed file via the manifest, then reads it from the build directory.
    * Hot mode has no built files, so this always reads from the manifest.
    */

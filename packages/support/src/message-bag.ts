@@ -1,5 +1,5 @@
 /**
- * `MessageBag` — the keyed error-message container, modelled on the
+ * `MessageBag` - the keyed error-message container, modelled on the
  * Follows the usual conventions. Messages are deduplicated per key, retrievable with wildcard
  * keys (`field.*`), and formattable via `:message` / `:key` placeholders.
  */
@@ -80,7 +80,7 @@ export class MessageBag {
     return !this.hasAny(key)
   }
 
-  /** The first message for `key` (wildcards supported) — or the bag's first message with no key. */
+  /** The first message for `key` (wildcards supported) - or the bag's first message with no key. */
   first(key?: string | null, format?: string): string {
     const messages = key === undefined || key === null ? this.all(format) : this.get(key, format)
     if (Array.isArray(messages)) return messages[0] ?? ''
@@ -197,7 +197,7 @@ export class MessageBag {
     return total
   }
 
-  /** JSON representation — the raw message record (`JSON.stringify` calls this). */
+  /** JSON representation - the raw message record (`JSON.stringify` calls this). */
   toJSON(): Record<string, string[]> {
     return this.messages()
   }

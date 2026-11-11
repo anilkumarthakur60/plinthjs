@@ -1,5 +1,5 @@
 /**
- * `Encrypter` — authenticated symmetric encryption over `node:crypto`.
+ * `Encrypter` - authenticated symmetric encryption over `node:crypto`.
  * The equivalent: a 32-byte application key,
  * AES-256-GCM with a random IV, and an authentication tag verified on decrypt. Values are
  * JSON-serialized before encryption and revived afterwards, so any JSON-safe value round-trips.
@@ -14,7 +14,7 @@ const KEY_BYTES = 32
 const IV_BYTES = 12
 /** GCM authentication tag length, in bytes. */
 const TAG_BYTES = 16
-/** Prefix used by `base64:`-encoded keys — the `APP_KEY` convention. */
+/** Prefix used by `base64:`-encoded keys - the `APP_KEY` convention. */
 const BASE64_PREFIX = 'base64:'
 
 /**
@@ -220,7 +220,7 @@ export class Encrypter {
   }
 }
 
-/** Structural guard for a decoded envelope — all three fields must be present strings. */
+/** Structural guard for a decoded envelope - all three fields must be present strings. */
 function isEnvelope(value: unknown): value is EncryptedEnvelope {
   if (value === null || typeof value !== 'object') return false
   const record = value as Record<string, unknown>

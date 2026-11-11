@@ -1,5 +1,5 @@
 /**
- * The {@link AsyncDriver} — the default {@link ConcurrencyDriver},
+ * The {@link AsyncDriver} - the default {@link ConcurrencyDriver},
  * "process"/sync-style driver re-imagined for Node's event loop.
  *
  * Node already interleaves awaited work cooperatively, so `run` simply fires every task at once and
@@ -62,7 +62,7 @@ export class AsyncDriver implements ConcurrencyDriver {
 
   /**
    * Run every task in `tasks` concurrently via `Promise.all`, resolving to results in the same shape
-   * as the input. Rejects with the first rejection if any task throws — the `Concurrency::run`
+   * as the input. Rejects with the first rejection if any task throws - the `Concurrency::run`
    * equivalent.
    */
   run<B extends Batch<unknown>>(tasks: B): Promise<BatchResult<B>> {
@@ -72,7 +72,7 @@ export class AsyncDriver implements ConcurrencyDriver {
   /**
    * Schedule `tasks` to run after the current tick, fire-and-forget. Returns a {@link DeferHandle}
    * whose `invoke()` forces the run early and awaits it; deferred errors are swallowed so they never
-   * crash the process — the `Concurrency::defer` equivalent.
+   * crash the process - the `Concurrency::defer` equivalent.
    */
   defer(tasks: Batch<unknown>): DeferHandle {
     return new AsyncDeferHandle(() => gather(tasks), this.schedule)

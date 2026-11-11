@@ -1,7 +1,7 @@
 /**
- * `MigrationCommand` — the shared base every `migrate:*` command extends. It owns the two seams a
+ * `MigrationCommand` - the shared base every `migrate:*` command extends. It owns the two seams a
  * migration command needs beyond a plain {@link Command}: a {@link Connection} to run against
- * (there is no ambient "current connection" in this package, so it must be injected — the
+ * (there is no ambient "current connection" in this package, so it must be injected - the
  * `usingFilesystem()` pattern {@link GeneratorCommand} already uses for its own seam) and the
  * migration set to run, loaded from disk by default but swappable for tests.
  */
@@ -17,7 +17,7 @@ export abstract class MigrationCommand extends Command {
   private migrationEntries: MigrationEntry[] | undefined
 
   /**
-   * Bind the connection this command runs against. Required before {@link handle} runs — commands
+   * Bind the connection this command runs against. Required before {@link handle} runs - commands
    * are constructed with a bare `new()` by the console {@link Kernel}, so there is no constructor
    * seam to inject through; a real application wires this up wherever it registers the command.
    */
@@ -27,7 +27,7 @@ export abstract class MigrationCommand extends Command {
   }
 
   /**
-   * Supply the migration set directly instead of loading it from disk — the seam tests use to
+   * Supply the migration set directly instead of loading it from disk - the seam tests use to
    * exercise a command without touching the filesystem or a TS-aware `import()`.
    */
   usingMigrations(entries: MigrationEntry[]): this {
@@ -61,7 +61,7 @@ export abstract class MigrationCommand extends Command {
   protected requireConnection(): Connection | undefined {
     if (!this.connection) {
       this.error(
-        'No database connection is configured for this command — call usingConnection() before running it.',
+        'No database connection is configured for this command - call usingConnection() before running it.',
       )
       return undefined
     }
@@ -75,10 +75,10 @@ export abstract class MigrationCommand extends Command {
   }
 
   /**
-   * Confirm before running a destructive verb (`fresh`/`reset`/`refresh`) — the `ConfirmableTrait`
+   * Confirm before running a destructive verb (`fresh`/`reset`/`refresh`) - the `ConfirmableTrait`
    * equivalent, tightened for this port: it always asks (not only "in production", since a stray
    * `migrate:fresh` is destructive against any database), `--force` skips the prompt entirely, and
-   * `NODE_ENV=production` refuses outright — no prompt at all — unless forced. That refusal is the
+   * `NODE_ENV=production` refuses outright - no prompt at all - unless forced. That refusal is the
    * one the reference implementation's own `--force` flag exists for: someone, eventually, runs `migrate:fresh` against
    * production.
    */
@@ -99,7 +99,7 @@ export abstract class MigrationCommand extends Command {
   }
 
   /**
-   * Run `action`, and — when {@link isPretending} — print every SQL statement it issued instead of
+   * Run `action`, and - when {@link isPretending} - print every SQL statement it issued instead of
    * having actually run any of it (the statements still flow through {@link Connection.listen},
    * `pretend`'s normal reporting channel; nothing here duplicates the pretending itself, which the
    * {@link Migrator} verbs already do internally).

@@ -45,7 +45,7 @@ afterEach(async () => {
   await connection.close()
 })
 
-describe('Model events — create', () => {
+describe('Model events - create', () => {
   it('fires saving, creating, created, saved in order', async () => {
     const order: string[] = []
     for (const event of ['saving', 'creating', 'created', 'saved'] as const) {
@@ -75,7 +75,7 @@ describe('Model events — create', () => {
   })
 })
 
-describe('Model events — update', () => {
+describe('Model events - update', () => {
   it('fires saving, updating, updated, saved on an existing model', async () => {
     const post = await Post.create({ title: 'A' })
     const order: string[] = []
@@ -99,7 +99,7 @@ describe('Model events — update', () => {
   })
 })
 
-describe('Model events — delete & restore', () => {
+describe('Model events - delete & restore', () => {
   it('fires deleting then deleted', async () => {
     const post = await Post.create({ title: 'A' })
     const order: string[] = []

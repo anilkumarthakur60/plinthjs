@@ -1,5 +1,5 @@
 /**
- * @plinthjs/core — the kernel: service container, configuration, service providers, the
+ * @plinthjs/core - the kernel: service container, configuration, service providers, the
  * application, and facades. Depends only on `@plinthjs/support`.
  */
 

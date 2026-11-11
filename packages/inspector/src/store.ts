@@ -6,13 +6,13 @@
  * {@link ArrayEntryStore}), a database, or a test spy all satisfy it.
  *
  * The shipped {@link ArrayEntryStore} is the in-process conventional array-repository
- * equivalent — synchronous, non-persistent, and the workhorse for tests and the array driver.
+ * equivalent - synchronous, non-persistent, and the workhorse for tests and the array driver.
  */
 
 import type { Entry, EntryFilter } from './entry'
 
 /**
- * Persists and queries recorded {@link Entry} objects — the Telescope `EntriesRepository`
+ * Persists and queries recorded {@link Entry} objects - the Telescope `EntriesRepository`
  * equivalent. The recorder appends batches via {@link store}; consumers read them back with
  * {@link get} / {@link find}; {@link prune} and {@link clear} reclaim space.
  */

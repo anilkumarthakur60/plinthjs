@@ -82,7 +82,7 @@ describe('ExceptionHandler.dontFlash', () => {
   })
 })
 
-describe('ExceptionHandler — validation failures', () => {
+describe('ExceptionHandler - validation failures', () => {
   /** A structural validation error: a 422 carrying a field→messages bag (no @plinthjs/http import). */
   class FakeValidationError extends Error {
     readonly status = 422

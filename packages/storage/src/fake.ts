@@ -1,9 +1,9 @@
 /**
- * Testing helpers — a {@link FakeDisk} that behaves exactly like a {@link MemoryDisk} but adds the
+ * Testing helpers - a {@link FakeDisk} that behaves exactly like a {@link MemoryDisk} but adds the
  * storage assertions tests reach for. The `Storage::fake()` equivalent: swap it in for a
  * real disk (or register it via `FilesystemManager.fake()`), exercise the code under test, then
  * assert with {@link FakeDisk.assertExists}/{@link FakeDisk.assertMissing}/
- * {@link FakeDisk.assertCount} — mirroring how `@plinthjs/mail`'s `FakeMailer` and the other Plinth
+ * {@link FakeDisk.assertCount} - mirroring how `@plinthjs/mail`'s `FakeMailer` and the other Plinth
  * fakes pair a drop-in implementation with `assert*` methods.
  */
 import { MemoryDisk } from './disk'
@@ -11,13 +11,13 @@ import { MemoryDisk } from './disk'
 import type { MemoryDiskOptions } from './disk'
 
 /**
- * `FakeDisk` — a {@link MemoryDisk} with assertions, the `Storage::fake()` disk
+ * `FakeDisk` - a {@link MemoryDisk} with assertions, the `Storage::fake()` disk
  * equivalent. All disk operations are inherited unchanged; the `assert*` methods throw descriptive
  * errors when an expectation fails (they are async because the {@link MemoryDisk} API is).
  */
 export class FakeDisk extends MemoryDisk {
   /**
-   * Assert that every given path exists on the disk — the `Storage::assertExists()`
+   * Assert that every given path exists on the disk - the `Storage::assertExists()`
    * equivalent. Throws listing the missing paths when any are absent.
    */
   async assertExists(path: string | string[]): Promise<void> {
@@ -32,7 +32,7 @@ export class FakeDisk extends MemoryDisk {
   }
 
   /**
-   * Assert that none of the given paths exist on the disk — the `Storage::assertMissing()`
+   * Assert that none of the given paths exist on the disk - the `Storage::assertMissing()`
    * equivalent. Throws listing the present paths when any exist.
    */
   async assertMissing(path: string | string[]): Promise<void> {
@@ -63,7 +63,7 @@ export class FakeDisk extends MemoryDisk {
   }
 }
 
-/** Create a {@link FakeDisk} — the `Storage::fake()` convenience factory equivalent. */
+/** Create a {@link FakeDisk} - the `Storage::fake()` convenience factory equivalent. */
 export function fake(options: MemoryDiskOptions = {}): FakeDisk {
   return new FakeDisk(options)
 }

@@ -190,7 +190,7 @@ describe('Config typed getters', () => {
   })
 
   describe('float()', () => {
-    it('returns any finite number — fractional or integral', () => {
+    it('returns any finite number - fractional or integral', () => {
       expect(repo().float('app.ratio')).toBe(1.5)
       expect(repo().float('app.workers')).toBe(4)
       expect(repo().float('app.missing', 0.25)).toBe(0.25)

@@ -5,7 +5,7 @@ import { DecryptionError, Encrypter, InvalidKeyError } from './encrypter'
 /** A fixed 32-byte key so encryption tests are deterministic w.r.t. construction (not output). */
 const KEY = Buffer.alloc(32, 7)
 
-describe('Encrypter — key handling', () => {
+describe('Encrypter - key handling', () => {
   it('accepts a raw 32-byte Buffer', () => {
     expect(() => new Encrypter(KEY)).not.toThrow()
   })
@@ -46,7 +46,7 @@ describe('Encrypter — key handling', () => {
   })
 })
 
-describe('Encrypter — round-trips', () => {
+describe('Encrypter - round-trips', () => {
   const cipher = new Encrypter(KEY)
 
   it('round-trips a string value', () => {
@@ -99,7 +99,7 @@ describe('Encrypter — round-trips', () => {
   })
 })
 
-describe('Encrypter — failure modes', () => {
+describe('Encrypter - failure modes', () => {
   const cipher = new Encrypter(KEY)
 
   it('throws DecryptionError on a tampered ciphertext', () => {
@@ -148,7 +148,7 @@ describe('Encrypter — failure modes', () => {
   })
 })
 
-describe('Encrypter — key rotation', () => {
+describe('Encrypter - key rotation', () => {
   const oldKey = Buffer.alloc(32, 1)
   const olderKey = Buffer.alloc(32, 2)
 

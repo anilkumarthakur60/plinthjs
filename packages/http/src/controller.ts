@@ -1,5 +1,5 @@
 /**
- * `Controller` — the optional convention base for `[Controller, method]` route actions. Controllers are plain classes resolved through the `@plinthjs/core`
+ * `Controller` - the optional convention base for `[Controller, method]` route actions. Controllers are plain classes resolved through the `@plinthjs/core`
  * container, so extending this is not required; it gives a shared, stable base for app-wide
  * controller helpers and a clear type. Route/group middleware is declared on the route, not here.
  */

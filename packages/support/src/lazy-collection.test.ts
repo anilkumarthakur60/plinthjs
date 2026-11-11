@@ -21,7 +21,7 @@ describe('LazyCollection', () => {
     ).toEqual([1, 4, 9])
   })
 
-  it('is lazy — only consumes what take needs', () => {
+  it('is lazy - only consumes what take needs', () => {
     let calls = 0
     const result = LazyCollection.range(1, 1000)
       .map((x) => {

@@ -1,16 +1,16 @@
 /**
- * The `Searchable` contract — the conventional API trait equivalent. A searchable model
+ * The `Searchable` contract - the conventional API trait equivalent. A searchable model
  * exposes three things to the search subsystem: the index it lives in ({@link Searchable.searchableAs}),
  * its stable primary key ({@link Searchable.getScoutKey}), and the flat document that actually gets
  * indexed ({@link Searchable.toSearchableArray}). Engines never touch the model directly; they only
  * ever see these three projections, so the same record can back any engine.
  *
  * The {@link makeSearchable} helper wraps a plain record into a {@link Searchable} so callers that
- * just have data (not a class) can still feed the engines — the `Searchable` defaults the conventional derives
+ * just have data (not a class) can still feed the engines - the `Searchable` defaults the conventional derives
  * from the model's table name and key, expressed for plain objects.
  */
 
-/** A scout key — a record's stable identity within its index. Follows the usual `getScoutKey()`. */
+/** A scout key - a record's stable identity within its index. Follows the usual `getScoutKey()`. */
 export type ScoutKey = string | number
 
 /** A single indexed document: a flat bag of field values, the `toSearchableArray()` return shape. */
@@ -21,11 +21,11 @@ export type SearchableDocument = Record<string, unknown>
  * matched by a {@link Builder}. The three methods are the only surface engines depend on.
  */
 export interface Searchable {
-  /** The index this record belongs to — e.g. a table/collection name. */
+  /** The index this record belongs to - e.g. a table/collection name. */
   searchableAs: () => string
-  /** This record's stable key within its index — the value engines store and return from `keys()`. */
+  /** This record's stable key within its index - the value engines store and return from `keys()`. */
   getScoutKey: () => ScoutKey
-  /** The flat document to index for this record — the fields matching/constraints run against. */
+  /** The flat document to index for this record - the fields matching/constraints run against. */
   toSearchableArray: () => SearchableDocument
 }
 

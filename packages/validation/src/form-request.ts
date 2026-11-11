@@ -1,5 +1,5 @@
 /**
- * `FormRequest` — the conventional API equivalent: the seam that ties the
+ * `FormRequest` - the conventional API equivalent: the seam that ties the
  * rule-based {@link Validator} to an HTTP {@link Request}. Subclass it, define {@link FormRequest.rules}
  * (and optionally {@link FormRequest.messages}, {@link FormRequest.authorize}, and
  * `prepareForValidation`), then call {@link FormRequest.validate} (or the static
@@ -17,7 +17,7 @@ import type { MessagesMap, RulesMap } from './validator'
 import type { Request } from '@plinthjs/http'
 
 /**
- * Validate a request's input in one call — the inline `$request->validate([...])` equivalent. Builds
+ * Validate a request's input in one call - the inline `$request->validate([...])` equivalent. Builds
  * a {@link Validator} from the merged request input and returns the validated subset, or throws
  * {@link ValidationError} (a structural 422) on failure. `@plinthjs/http`'s exception handler turns that
  * throw into a redirect-back-with-errors for browsers or a 422 JSON body for API clients, so one call
@@ -31,9 +31,9 @@ export async function validate(
   return Validator.make(request.all(), rules, messages).validate()
 }
 
-/** Thrown when {@link FormRequest.authorize} returns `false` — the authorization 403. */
+/** Thrown when {@link FormRequest.authorize} returns `false` - the authorization 403. */
 export class AuthorizationError extends Error {
-  /** The HTTP status this renders as — read structurally by `@plinthjs/http`'s handler (a 403). */
+  /** The HTTP status this renders as - read structurally by `@plinthjs/http`'s handler (a 403). */
   readonly status = 403
 
   constructor(message = 'This action is unauthorized.') {
@@ -72,7 +72,7 @@ export abstract class FormRequest {
     void validator
   }
 
-  /** The data to validate — the merged request input by default. */
+  /** The data to validate - the merged request input by default. */
   protected validationData(): Record<string, unknown> {
     return this.request.all()
   }

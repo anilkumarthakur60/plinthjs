@@ -87,7 +87,7 @@ describe('LogoutUser', () => {
     const guard = { logout: () => (loggedOut = true) } as unknown as StatefulGuard
     await new LogoutUser().handle(guard)
     expect(loggedOut).toBe(true)
-    // Idempotent — a second call still delegates.
+    // Idempotent - a second call still delegates.
     await new LogoutUser().handle(guard)
     expect(loggedOut).toBe(true)
   })

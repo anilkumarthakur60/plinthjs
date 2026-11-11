@@ -1,15 +1,15 @@
 /**
- * The cache-backed session handler — the conventional API
+ * The cache-backed session handler - the conventional API
  * equivalent. One {@link CacheSessionStore} covers every cache-shaped deployment (redis, database,
  * memcached, …) because it talks to a minimal structural {@link SessionCache} seam instead of
- * importing `@plinthjs/cache`: any object with `get`/`put`/`forget` — including a `@plinthjs/cache`
- * `Repository` — slots in unchanged.
+ * importing `@plinthjs/cache`: any object with `get`/`put`/`forget` - including a `@plinthjs/cache`
+ * `Repository` - slots in unchanged.
  */
 
 import type { SessionStore } from './store'
 
 /**
- * The structural cache seam a {@link CacheSessionStore} persists through — the
+ * The structural cache seam a {@link CacheSessionStore} persists through - the
  * the conventional API sliver the handler actually uses. The shapes are
  * deliberately loose (`unknown` returns, sync or async) so a `@plinthjs/cache` `Repository` is
  * assignable as-is; the store narrows the read value to a string at runtime. The stored value is
@@ -24,10 +24,10 @@ export interface SessionCache {
   forget(key: string): unknown
 }
 
-/** Options for a {@link CacheSessionStore} — the lifetime each write is stored for, and a key prefix. */
+/** Options for a {@link CacheSessionStore} - the lifetime each write is stored for, and a key prefix. */
 export interface CacheSessionStoreOptions {
   /**
-   * Seconds each written session stays alive in the cache — the `minutes * 60` the usual implementation hands its
+   * Seconds each written session stays alive in the cache - the `minutes * 60` the usual implementation hands its
    * cache handler. Defaults to 7200.
    */
   lifetimeSeconds?: number
@@ -43,10 +43,10 @@ const DEFAULT_LIFETIME_SECONDS = 7200
  * the attribute bag to JSON (exactly the payload {@link import('./store').FileSessionStore} writes,
  * minus the gc envelope) and stores it through the injected {@link SessionCache} with the
  * configured lifetime, so the cache backend's own TTL handles expiry. Reads of a missing, corrupt,
- * or non-record payload resolve to `null` — the shared "absent -> null" contract — and
+ * or non-record payload resolve to `null` - the shared "absent -> null" contract - and
  * {@link CacheSessionStore.gc} is a deliberate no-op because the backend already expires entries.
  *
- * Wiring it to `@plinthjs/cache` (no import needed — the `Repository` matches the seam structurally):
+ * Wiring it to `@plinthjs/cache` (no import needed - the `Repository` matches the seam structurally):
  *
  * ```ts
  * const cache = new Repository(new RedisStore(...)) // any @plinthjs/cache repository
@@ -78,7 +78,7 @@ export class CacheSessionStore implements SessionStore {
     try {
       parsed = JSON.parse(raw)
     } catch {
-      // Corrupt payload — treat as a missing session rather than throwing.
+      // Corrupt payload - treat as a missing session rather than throwing.
       return null
     }
     if (!isBag(parsed)) return null
@@ -98,14 +98,14 @@ export class CacheSessionStore implements SessionStore {
   /**
    * {@inheritDoc SessionStore.gc}
    *
-   * A no-op, mirroring `CacheBasedSessionHandler::gc()` — every write carries a TTL, so the cache
+   * A no-op, mirroring `CacheBasedSessionHandler::gc()` - every write carries a TTL, so the cache
    * backend expires stale sessions on its own.
    */
   async gc(_maxLifetimeSeconds: number): Promise<void> {
     // Intentionally empty: expiry is delegated to the cache backend's TTL.
   }
 
-  /** The cache key backing `id` — the configured prefix plus the session id. */
+  /** The cache key backing `id` - the configured prefix plus the session id. */
   private keyFor(id: string): string {
     return `${this.prefix}${id}`
   }

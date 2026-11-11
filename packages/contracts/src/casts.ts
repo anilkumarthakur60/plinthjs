@@ -6,7 +6,7 @@
  */
 
 /**
- * A custom attribute cast — the `CastsAttributes` equivalent. {@link Cast.get} runs on read,
+ * A custom attribute cast - the `CastsAttributes` equivalent. {@link Cast.get} runs on read,
  * {@link Cast.set} on write. The `model` is the owning record, typed `unknown` so this contract
  * stays free of any ORM dependency.
  */
@@ -18,7 +18,7 @@ export interface Cast {
 }
 
 /**
- * The minimal encrypt/decrypt surface an encrypting cast needs — a structural subset of the
+ * The minimal encrypt/decrypt surface an encrypting cast needs - a structural subset of the
  * encryption `Encrypter`. Kept here so a cast can depend on it without importing the encrypter type.
  */
 export interface CastEncrypter {

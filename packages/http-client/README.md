@@ -1,6 +1,6 @@
 # @plinthjs/http-client
 
-A fluent HTTP client over the global `fetch` — the Plinth equivalent of the conventional
+A fluent HTTP client over the global `fetch` - the Plinth equivalent of the conventional
 the conventional API. Supports a chainable "pending request" builder, JSON/form body
 encoding, query serialization, base-URL joining, per-request timeouts (via `AbortController`),
 and automatic retries on network errors and 5xx responses.

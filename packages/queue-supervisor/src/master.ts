@@ -14,7 +14,7 @@ import { Supervisor } from './supervisor'
 import type { SupervisorState } from './supervisor'
 import type { WorkSummary } from '@plinthjs/queue'
 
-/** Sum the `processed`/`failed` counters of many summaries into one — folds a master tick's results. */
+/** Sum the `processed`/`failed` counters of many summaries into one - folds a master tick's results. */
 function sumSummaries(summaries: readonly WorkSummary[]): WorkSummary {
   let processed = 0
   let failed = 0
@@ -26,7 +26,7 @@ function sumSummaries(summaries: readonly WorkSummary[]): WorkSummary {
 }
 
 /**
- * Roll a set of child states into one aggregate — the master's reported status. `'running'` if **any**
+ * Roll a set of child states into one aggregate - the master's reported status. `'running'` if **any**
  * child is running (the pool is doing work); otherwise `'terminated'` only when **every** child has
  * terminated (and there is at least one child); otherwise `'paused'`. An empty master reports
  * `'paused'` (nothing to run yet, but not torn down).
@@ -38,7 +38,7 @@ function aggregateState(states: readonly SupervisorState[]): SupervisorState {
 }
 
 /**
- * `MasterSupervisor` — supervises a collection of named {@link Supervisor}s, the Horizon
+ * `MasterSupervisor` - supervises a collection of named {@link Supervisor}s, the Horizon
  * `MasterSupervisor` equivalent (headless). Add child supervisors with {@link MasterSupervisor.add};
  * drive them all together with {@link MasterSupervisor.start}, {@link MasterSupervisor.pause},
  * {@link MasterSupervisor.continue}, and {@link MasterSupervisor.terminate}; observe the rolled-up
@@ -60,7 +60,7 @@ export class MasterSupervisor {
   }
 
   /**
-   * Register (or replace) a child supervisor under `name` — the `MasterSupervisor::supervise`
+   * Register (or replace) a child supervisor under `name` - the `MasterSupervisor::supervise`
    * equivalent. Returns `this` for chaining.
    */
   add(name: string, supervisor: Supervisor): this {
@@ -73,7 +73,7 @@ export class MasterSupervisor {
     return this.children.get(name)
   }
 
-  /** Every child supervisor, in insertion order — a defensive copy. */
+  /** Every child supervisor, in insertion order - a defensive copy. */
   supervisors(): Supervisor[] {
     return [...this.children.values()]
   }
@@ -89,14 +89,14 @@ export class MasterSupervisor {
   }
 
   /**
-   * The aggregate lifecycle phase across all children — `'running'` if any child is running, else
+   * The aggregate lifecycle phase across all children - `'running'` if any child is running, else
    * `'terminated'` only when every child has terminated, else `'paused'`. See {@link aggregateState}.
    */
   state(): SupervisorState {
     return aggregateState(this.supervisors().map((supervisor) => supervisor.state()))
   }
 
-  /** The per-child states keyed by name — the breakdown behind {@link MasterSupervisor.state}. */
+  /** The per-child states keyed by name - the breakdown behind {@link MasterSupervisor.state}. */
   states(): Record<string, SupervisorState> {
     const out: Record<string, SupervisorState> = {}
     for (const [name, supervisor] of this.children) {
@@ -105,7 +105,7 @@ export class MasterSupervisor {
     return out
   }
 
-  /** Total worker slots across every child supervisor — the whole pool's size. */
+  /** Total worker slots across every child supervisor - the whole pool's size. */
   processCount(): number {
     let total = 0
     for (const supervisor of this.children.values()) total += supervisor.processCount()
@@ -126,25 +126,25 @@ export class MasterSupervisor {
     return out
   }
 
-  /** Start every child supervisor — the `start` fan-out. Returns `this`. */
+  /** Start every child supervisor - the `start` fan-out. Returns `this`. */
   start(): this {
     for (const supervisor of this.children.values()) supervisor.start()
     return this
   }
 
-  /** Pause every child supervisor — the `pause` fan-out. Returns `this`. */
+  /** Pause every child supervisor - the `pause` fan-out. Returns `this`. */
   pause(): this {
     for (const supervisor of this.children.values()) supervisor.pause()
     return this
   }
 
-  /** Resume every child supervisor — the `continue` fan-out. Returns `this`. */
+  /** Resume every child supervisor - the `continue` fan-out. Returns `this`. */
   continue(): this {
     for (const supervisor of this.children.values()) supervisor.continue()
     return this
   }
 
-  /** Terminate every child supervisor permanently — the `terminate` fan-out. Returns `this`. */
+  /** Terminate every child supervisor permanently - the `terminate` fan-out. Returns `this`. */
   terminate(): this {
     for (const supervisor of this.children.values()) supervisor.terminate()
     return this
@@ -152,7 +152,7 @@ export class MasterSupervisor {
 
   /**
    * Tick every child supervisor once, concurrently, and fold their {@link WorkSummary | summaries}
-   * into one — the master's drain round. Paused/terminated children contribute a zeroed summary (their
+   * into one - the master's drain round. Paused/terminated children contribute a zeroed summary (their
    * own {@link Supervisor.tick} no-ops). Awaiting the result waits for every child's tick to settle.
    */
   async tick(): Promise<WorkSummary> {

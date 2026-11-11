@@ -1,5 +1,5 @@
 /**
- * `Sleep` — a testable, awaitable pause, following the conventional design.
+ * `Sleep` - a testable, awaitable pause, following the conventional design.
  *
  * `Sleep.for(2).seconds()` returns a promise that resolves after the duration; `Sleep.until(date)`
  * resolves at the given moment. In tests, `Sleep.fake()` switches the whole module to a fake that
@@ -14,7 +14,7 @@
 /** An awaitable timer: resolves after the given number of milliseconds. */
 export type SleepTimer = (milliseconds: number) => Promise<void>
 
-/** The real timer — a `setTimeout`-backed promise. */
+/** The real timer - a `setTimeout`-backed promise. */
 const defaultTimer: SleepTimer = (milliseconds) =>
   new Promise((resolve) => {
     setTimeout(resolve, milliseconds)
@@ -40,7 +40,7 @@ function engage(milliseconds: number): Promise<void> {
 }
 
 /**
- * A pending sleep with a magnitude awaiting its unit — the `Sleep` class. Build one via
+ * A pending sleep with a magnitude awaiting its unit - the `Sleep` class. Build one via
  * {@link Sleep.for} and finish the chain with a unit method (`.seconds()`, `.milliseconds()`, …),
  * which returns the awaitable promise.
  */
@@ -52,7 +52,7 @@ export class Sleep {
     this.duration = Math.max(0, duration)
   }
 
-  /** Begin a sleep for the given (unit-less) duration — `Sleep.for(2).seconds()`. */
+  /** Begin a sleep for the given (unit-less) duration - `Sleep.for(2).seconds()`. */
   static for(duration: number): Sleep {
     return new Sleep(duration)
   }

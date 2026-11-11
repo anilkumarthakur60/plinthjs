@@ -1,5 +1,5 @@
 /**
- * `Lottery` — run a callback some percentage of the time, modelled on the
+ * `Lottery` - run a callback some percentage of the time, modelled on the
  * Follows the usual conventions. `Lottery.odds(1, 100).winner(...).loser(...).choose()` wins one
  * time in a hundred; `Lottery.odds(0.01)` is the float-probability form.
  *
@@ -47,7 +47,7 @@ export class Lottery {
     this.outOf = outOf
   }
 
-  /** Create a new lottery — `Lottery.odds(1, 100)` or `Lottery.odds(0.01)`. */
+  /** Create a new lottery - `Lottery.odds(1, 100)` or `Lottery.odds(0.01)`. */
   static odds(chances: number, outOf: number | null = null): Lottery {
     return new Lottery(chances, outOf)
   }
@@ -116,7 +116,7 @@ export class Lottery {
 
   /**
    * Fix the upcoming results: each draw consumes the next entry of `sequence` (`true` = win). A
-   * `null`/`undefined` entry — or running past the end — defers to `whenMissing` (default: real
+   * `null`/`undefined` entry - or running past the end - defers to `whenMissing` (default: real
    * randomness). Mirrors `Lottery::forceResultWithSequence`.
    */
   static forceResultWithSequence(

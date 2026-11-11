@@ -33,7 +33,7 @@ export abstract class Relation {
     readonly related: ModelStatic,
   ) {}
 
-  /** A query constrained to the single parent — for `model.related(name).where(...).get()`. */
+  /** A query constrained to the single parent - for `model.related(name).where(...).get()`. */
   abstract toQuery(): QueryBuilder<Model>
 
   /** Resolve the relation for the single parent (used by `model.related(name)` callers). */
@@ -68,7 +68,7 @@ export abstract class Relation {
     throw new Error(`[${this.constructor.name}] must implement match() or override eagerLoad().`)
   }
 
-  /** The parent model's data source — for relations that must query auxiliary tables (pivots). */
+  /** The parent model's data source - for relations that must query auxiliary tables (pivots). */
   protected dataSource(): DataSource {
     return (this.parent.constructor as ModelStatic).dataSource
   }
@@ -99,7 +99,7 @@ abstract class HasOneOrMany extends Relation {
     child.setAttribute(this.foreignKey, this.parent.getAttribute(this.localKey))
   }
 
-  /** Persist an existing child against this parent (sets the foreign key, then saves) — `save`. */
+  /** Persist an existing child against this parent (sets the foreign key, then saves) - `save`. */
   async save<C extends Model>(child: C): Promise<C> {
     this.setForeignKeyOn(child)
     await child.save()
@@ -225,7 +225,7 @@ export class BelongsTo extends Relation {
 
 /**
  * Many-to-many through a pivot table. Two queries (pivot + related) over the no-join {@link DataSource}
- * seam, so `related()` is unsupported — use eager loading (`with`/`load`) or {@link getResults}.
+ * seam, so `related()` is unsupported - use eager loading (`with`/`load`) or {@link getResults}.
  */
 export class BelongsToMany extends Relation {
   constructor(
@@ -319,12 +319,12 @@ export class BelongsToMany extends Relation {
     }
   }
 
-  /** Attach related ids (or models) to the parent, with optional shared pivot data — `attach`. */
+  /** Attach related ids (or models) to the parent, with optional shared pivot data - `attach`. */
   async attach(ids: unknown, pivotAttributes: Row = {}): Promise<void> {
     await this.insertPivot(this.toIdList(ids).map((id) => ({ id, attributes: pivotAttributes })))
   }
 
-  /** Detach related ids (or all, when omitted) from the parent; returns the count — `detach`. */
+  /** Detach related ids (or all, when omitted) from the parent; returns the count - `detach`. */
   async detach(ids?: unknown): Promise<number> {
     const constraints = this.ownerConstraints()
     if (ids !== undefined) {
@@ -496,7 +496,7 @@ export class MorphOne extends MorphOneOrMany {
 
 /**
  * Polymorphic child → parent. The child carries `${name}_id` + `${name}_type`;
- * a morph map resolves the type string to a model class (explicit — JS has no class-name reflection).
+ * a morph map resolves the type string to a model class (explicit - JS has no class-name reflection).
  * Eager loading issues one query per distinct type, so it stays N+1-safe.
  */
 export class MorphTo extends Relation {
@@ -571,7 +571,7 @@ export class MorphTo extends Relation {
  * Shared base for `hasManyThrough`/`hasOneThrough`. The
  * parent reaches the related models through an intermediate: parent `localKey` → through `firstKey`,
  * through `secondLocalKey` → related `secondKey`. Over the no-join {@link DataSource} seam this is two
- * queries (through, then related), so `related()` is unsupported — use `with`/`load` or
+ * queries (through, then related), so `related()` is unsupported - use `with`/`load` or
  * {@link getResults}. Both stay N+1-safe: eager loading issues exactly two queries for any number of
  * parents.
  */

@@ -4,7 +4,7 @@
  * A swappable {@link Disk} contract with two drivers: the fully deterministic in-memory
  * {@link MemoryDisk} (for tests and ephemeral use) and {@link LocalDisk} over `node:fs`, rooted at
  * a base directory with path-traversal confinement. {@link FilesystemManager} resolves named disks
- * with a configurable default — the `Storage::disk(...)` facade equivalent.
+ * with a configurable default - the `Storage::disk(...)` facade equivalent.
  */
 import { MemoryDisk } from './disk'
 import { FilesystemManager } from './manager'

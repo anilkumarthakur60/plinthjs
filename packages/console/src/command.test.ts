@@ -27,11 +27,11 @@ class VoidCommand extends Command {
   }
 }
 
-/** Bind a bare {@link VoidCommand} to the given output and interactive input — the prompt-test rig. */
+/** Bind a bare {@link VoidCommand} to the given output and interactive input - the prompt-test rig. */
 const bound = (out: BufferedOutput, input: ArrayInput): VoidCommand =>
   new VoidCommand().bind({ arguments: {}, options: {} }, out, input)
 
-describe('Command — input accessors', () => {
+describe('Command - input accessors', () => {
   it('argument() reads a single bound argument', () => {
     const cmd = new GreetCommand().bind(
       { arguments: { name: 'taylor' }, options: {} },
@@ -70,7 +70,7 @@ describe('Command — input accessors', () => {
   })
 })
 
-describe('Command — output delegation', () => {
+describe('Command - output delegation', () => {
   it('delegates line/info/comment/warn/error to the injected Output', () => {
     const out = new BufferedOutput()
     const cmd = new VoidCommand().bind({ arguments: {}, options: {} }, out)
@@ -83,7 +83,7 @@ describe('Command — output delegation', () => {
   })
 })
 
-describe('Command — table()', () => {
+describe('Command - table()', () => {
   it('delegates table rendering to the injected Output', () => {
     const out = new BufferedOutput()
     const cmd = new VoidCommand().bind({ arguments: {}, options: {} }, out)
@@ -92,7 +92,7 @@ describe('Command — table()', () => {
   })
 })
 
-describe('Command — ask()', () => {
+describe('Command - ask()', () => {
   it('writes the prompt and returns the answer read from input', () => {
     const out = new BufferedOutput()
     const cmd = bound(out, new ArrayInput(['Taylor']))
@@ -118,7 +118,7 @@ describe('Command — ask()', () => {
   })
 })
 
-describe('Command — secret()', () => {
+describe('Command - secret()', () => {
   it('reads a value without echoing a default hint', () => {
     const out = new BufferedOutput()
     const cmd = bound(out, new ArrayInput(['hunter2']))
@@ -132,7 +132,7 @@ describe('Command — secret()', () => {
   })
 })
 
-describe('Command — confirm()', () => {
+describe('Command - confirm()', () => {
   it('writes a yes/no prompt with the default shown', () => {
     const out = new BufferedOutput()
     bound(out, new ArrayInput(['yes'])).confirm('Proceed?')
@@ -166,7 +166,7 @@ describe('Command — confirm()', () => {
   })
 })
 
-describe('Command — choice()', () => {
+describe('Command - choice()', () => {
   it('lists the indexed options and returns the chosen text', () => {
     const out = new BufferedOutput()
     const cmd = bound(out, new ArrayInput(['green']))
@@ -197,7 +197,7 @@ describe('Command — choice()', () => {
   })
 })
 
-describe('Command — handle()', () => {
+describe('Command - handle()', () => {
   it('writes its greeting and returns an exit code', () => {
     const out = new BufferedOutput()
     const cmd = new GreetCommand().bind(
@@ -225,7 +225,7 @@ describe('Command — handle()', () => {
   })
 })
 
-describe('Command — hasArgument()', () => {
+describe('Command - hasArgument()', () => {
   it('is true for a bound argument and false for an unbound one', () => {
     const cmd = new GreetCommand().bind(
       { arguments: { name: 'taylor' }, options: {} },
@@ -244,7 +244,7 @@ describe('Command — hasArgument()', () => {
   })
 })
 
-describe('Command — question()', () => {
+describe('Command - question()', () => {
   it('writes the message through the output as a styled line', () => {
     const out = new BufferedOutput()
     const cmd = new VoidCommand().bind({ arguments: {}, options: {} }, out)
@@ -253,7 +253,7 @@ describe('Command — question()', () => {
   })
 })
 
-describe('Command — alert()', () => {
+describe('Command - alert()', () => {
   it('renders the prompt-suite alert banner through the command output', () => {
     const out = new BufferedOutput()
     const cmd = new VoidCommand().bind({ arguments: {}, options: {} }, out)

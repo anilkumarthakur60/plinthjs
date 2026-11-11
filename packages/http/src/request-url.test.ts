@@ -26,7 +26,7 @@ describe('Request input presence helpers', () => {
   })
 })
 
-describe('Request.is — path wildcard matching', () => {
+describe('Request.is - path wildcard matching', () => {
   it('matches the path without its leading slash', () => {
     const req = new Request({ url: '/admin/users/5' })
     expect(req.is('admin/users/5')).toBe(true)
@@ -42,7 +42,7 @@ describe('Request.is — path wildcard matching', () => {
   })
 })
 
-describe('Request.routeIs — matched route name', () => {
+describe('Request.routeIs - matched route name', () => {
   it('matches the name the kernel attached after routing', async () => {
     const router = new Router()
     router

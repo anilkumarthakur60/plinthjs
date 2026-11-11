@@ -1,5 +1,5 @@
 /**
- * Dependency-free date parsing for the `date` rule family — the slice of PHP's `strtotime()` /
+ * Dependency-free date parsing for the `date` rule family - the slice of PHP's `strtotime()` /
  * `DateTime::createFromFormat()` that the conventional API relies
  * on. Supports ISO 8601, `Y-m-d`, `Y-m-d H:i:s`, `d/m/Y`-style token formats, and the relative
  * keywords `now`/`today`/`tomorrow`/`yesterday`. Anything date-only or zone-less parses as UTC so
@@ -28,7 +28,7 @@ function daysInMonth(year: number, month: number): number {
 /**
  * Parse a string against a `DateTime::createFromFormat`-style format using the tokens
  * `Y m d H i s` (all other characters match literally). Returns the epoch milliseconds (UTC) when
- * the string matches the format *and* denotes a real calendar date, `null` otherwise — the
+ * the string matches the format *and* denotes a real calendar date, `null` otherwise - the
  * behaviour the `date_format` rule needs from PHP's strict format parsing.
  */
 export function parseDateFormat(value: string, format: string): number | null {
@@ -97,7 +97,7 @@ function startOfUtcDay(epochMs: number): number {
 /**
  * Parse any value the date rules accept into epoch milliseconds, or `null` when it is not a
  * recognisable date. Accepts `Date` instances, relative keywords, `Y-m-d`, `Y-m-d H:i:s`,
- * `d/m/Y`, and full ISO 8601 strings — the pragmatic subset of PHP's `strtotime()` the
+ * `d/m/Y`, and full ISO 8601 strings - the pragmatic subset of PHP's `strtotime()` the
  * `date`/`before`/`after` rules need.
  */
 export function parseDate(value: unknown): number | null {

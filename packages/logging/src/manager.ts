@@ -15,7 +15,7 @@ import type { MessageLoggedDispatcher } from './events'
 import type { Handler, LogContext } from './handler'
 import type { Clock, LoggerOptions } from './logger'
 
-/** Builds the handler list for a channel on demand — the `config/logging.php` driver closure. */
+/** Builds the handler list for a channel on demand - the `config/logging.php` driver closure. */
 export type ChannelFactory = () => Handler[]
 
 /** Options for a {@link LogManager}. Injects the clock and the channel/default configuration. */
@@ -24,11 +24,11 @@ export interface LogManagerOptions {
   now?: Clock
   /** The channel name {@link LogManager.channel} resolves when called with no argument. */
   default?: string
-  /** Named channel factories — the `channels` registry. Each builds that channel's handlers. */
+  /** Named channel factories - the `channels` registry. Each builds that channel's handlers. */
   channels?: Record<string, ChannelFactory>
   /**
    * A {@link Context} repository forwarded to every resolved/built/stacked logger, so its visible
-   * data rides on every record from every channel — the `ContextServiceProvider` wiring.
+   * data rides on every record from every channel - the `ContextServiceProvider` wiring.
    */
   contextRepository?: Context
   /** A {@link MessageLoggedDispatcher} forwarded to every logger this manager creates. */
@@ -36,7 +36,7 @@ export interface LogManagerOptions {
 }
 
 /**
- * `LogManager` — resolves and caches named logging channels,
+ * `LogManager` - resolves and caches named logging channels,
  * equivalent. Application code asks for `channel(name)`; the manager builds it from the registered
  * factory once and reuses the {@link Logger} thereafter.
  */
@@ -69,7 +69,7 @@ export class LogManager {
     return this.defaultChannel
   }
 
-  /** Register (or replace) a channel factory under `name` — the `Log::extend` equivalent. Returns `this`. */
+  /** Register (or replace) a channel factory under `name` - the `Log::extend` equivalent. Returns `this`. */
   extend(name: string, factory: ChannelFactory): this {
     this.factories.set(name, factory)
     this.resolved.delete(name)
@@ -78,7 +78,7 @@ export class LogManager {
 
   /**
    * Resolve the channel `name` (or the default channel) to a {@link Logger}, building it from its
-   * registered factory on first use and caching it — the `Log::channel` equivalent. Throws when no
+   * registered factory on first use and caching it - the `Log::channel` equivalent. Throws when no
    * factory is registered for the name.
    */
   channel(name?: string): Logger {
@@ -97,7 +97,7 @@ export class LogManager {
 
   /**
    * Build an on-the-fly {@link Logger} named `name` from the given `handlers`, caching it like a
-   * configured channel — the `Log::build` equivalent. A later {@link LogManager.channel} for the
+   * configured channel - the `Log::build` equivalent. A later {@link LogManager.channel} for the
    * same name returns this logger.
    */
   build(name: string, handlers: Handler[]): Logger {
@@ -108,7 +108,7 @@ export class LogManager {
 
   /**
    * Combine several channels into one {@link Logger} whose handler list is the concatenation of
-   * each channel's handlers — the `Log::stack` equivalent. The result is not cached; writing to it
+   * each channel's handlers - the `Log::stack` equivalent. The result is not cached; writing to it
    * fans out to every underlying handler. The combined logger's channel name is `stackName`.
    */
   stack(channels: string[], stackName = 'stack'): Logger {
@@ -132,13 +132,13 @@ export class LogManager {
     return this
   }
 
-  /** The context shared across all channels — a snapshot copy. The `sharedContext()` equivalent. */
+  /** The context shared across all channels - a snapshot copy. The `sharedContext()` equivalent. */
   sharedChannelContext(): LogContext {
     return { ...this.sharedContext }
   }
 
   /**
-   * Drop the context shared across all channels, flushing it from every resolved logger too — the
+   * Drop the context shared across all channels, flushing it from every resolved logger too - the
    * `LogManager::flushSharedContext` equivalent. Returns `this`.
    */
   flushSharedContext(): this {

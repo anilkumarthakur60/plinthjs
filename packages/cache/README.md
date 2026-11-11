@@ -63,5 +63,5 @@ const cache = arrayCache({ now: () => now })
 
 await cache.put('k', 1, 60) // expires at now + 60_000 ms
 now = 60_001
-await cache.get('k') // null — expired
+await cache.get('k') // null - expired
 ```

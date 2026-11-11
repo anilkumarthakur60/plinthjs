@@ -22,7 +22,7 @@ afterEach(async () => {
   await db.close()
 })
 
-describe('Connection — execution against node:sqlite', () => {
+describe('Connection - execution against node:sqlite', () => {
   it('inserts and reads rows back', async () => {
     const rows = await db.table('users').orderBy('id').get()
     expect(rows).toHaveLength(3)

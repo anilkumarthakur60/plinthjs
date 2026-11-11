@@ -1,8 +1,8 @@
 /**
- * @plinthjs/inspector — the debug recorder, watchers, and entry store.
+ * @plinthjs/inspector - the debug recorder, watchers, and entry store.
  *
- * Watchers and application code call a {@link Telescope} recorder to capture observations — requests,
- * queries, exceptions, events, jobs, cache hits, mail, logs — each normalised into a typed
+ * Watchers and application code call a {@link Telescope} recorder to capture observations - requests,
+ * queries, exceptions, events, jobs, cache hits, mail, logs - each normalised into a typed
  * {@link Entry} and persisted to an injectable {@link EntryStore} (the in-memory
  * {@link ArrayEntryStore} ships here). The recorder supports batching ({@link Telescope.withBatch}),
  * global taggers ({@link Telescope.tag}) and filters ({@link Telescope.filter}), and a recording

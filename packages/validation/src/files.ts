@@ -1,12 +1,12 @@
 /**
- * Dependency-free file inspection for the file rule family — the slice of PHP's `finfo` /
+ * Dependency-free file inspection for the file rule family - the slice of PHP's `finfo` /
  * `getimagesize()` that the conventional API relies on for
  * `file`/`image`/`mimes`/`mimetypes`/`dimensions`. Image kinds are sniffed from magic bytes and
  * dimensions are read with small per-format header readers (PNG, JPEG, GIF, WebP, BMP).
  */
 
 /**
- * The structural shape of an uploaded file the rules accept — satisfied by `@plinthjs/http`'s
+ * The structural shape of an uploaded file the rules accept - satisfied by `@plinthjs/http`'s
  * `UploadedFile`. Kept structural so the rules stay decoupled and trivially testable.
  */
 export interface FileLike {
@@ -97,7 +97,7 @@ export interface ImageSize {
 }
 
 /**
- * Read the pixel dimensions out of a PNG/JPEG/GIF/WebP/BMP buffer with small header readers — the
+ * Read the pixel dimensions out of a PNG/JPEG/GIF/WebP/BMP buffer with small header readers - the
  * dependency-free `getimagesize()` the `dimensions` rule needs. Returns `null` when the format is
  * unknown or the header is malformed.
  */

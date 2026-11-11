@@ -1,14 +1,14 @@
 /**
- * `OctaneWorker` — the warm-boot, state-isolated request runner at the heart of Plinth Octane. A traditional PHP/Node request lifecycle boots the whole
+ * `OctaneWorker` - the warm-boot, state-isolated request runner at the heart of Plinth Octane. A traditional PHP/Node request lifecycle boots the whole
  * framework, serves one request, and throws everything away. Octane inverts that: the
  * {@link Application} is booted **once** and the same booted instance + {@link HttpKernel} are reused
  * across many requests for the lifetime of the process.
  *
- * That reuse is the entire point — and its entire risk. Because the application is long-lived, any
+ * That reuse is the entire point - and its entire risk. Because the application is long-lived, any
  * per-request state left bound in the container would **leak into the next request**. The correctness
  * property this class guarantees is therefore: after every request (success or failure) the
- * per-request state is flushed — at minimum the container's
- * {@link Application.forgetScopedInstances scoped instances} — so requests are isolated from one
+ * per-request state is flushed - at minimum the container's
+ * {@link Application.forgetScopedInstances scoped instances} - so requests are isolated from one
  * another. See {@link OctaneWorker.handle}, which performs that flush in a `finally` so it runs even
  * when the kernel throws.
  *
@@ -84,7 +84,7 @@ export class OctaneWorker {
 
   /**
    * Construct from either a ready {@link OctaneContext} (`{ app, kernel }`) or `{ factory }` that
-   * builds one on {@link OctaneWorker.boot}. With a direct context the app may already be booted —
+   * builds one on {@link OctaneWorker.boot}. With a direct context the app may already be booted -
    * the worker never re-bootstraps it; {@link OctaneWorker.boot} only fires the {@link onBoot} hooks
    * (and `app.boot()`, which is itself idempotent) exactly once.
    */
@@ -137,7 +137,7 @@ export class OctaneWorker {
 
   /**
    * Boot the worker: build the {@link OctaneContext} via the factory, ensure the application is
-   * booted (idempotent), and fire every {@link onBoot} hook — all exactly once. Subsequent calls are
+   * booted (idempotent), and fire every {@link onBoot} hook - all exactly once. Subsequent calls are
    * a no-op and return the same context, so the application is never re-bootstrapped (the whole point
    * of Octane). Returns the booted context.
    */
@@ -171,7 +171,7 @@ export class OctaneWorker {
    * {@link flushRequestState} + bump {@link requestsHandled}.
    *
    * The flush runs in a `finally` so per-request container state is reset even when the kernel (or a
-   * hook) throws — this is the memory-safety / isolation guarantee that makes a long-lived
+   * hook) throws - this is the memory-safety / isolation guarantee that makes a long-lived
    * application safe to reuse across requests.
    */
   async handle(request: Request): Promise<Response> {
@@ -192,7 +192,7 @@ export class OctaneWorker {
   }
 
   /**
-   * Flush all per-request container state on the long-lived application — the key correctness step.
+   * Flush all per-request container state on the long-lived application - the key correctness step.
    * Drops every {@link Application.forgetScopedInstances scoped} instance (request-bound singletons
    * registered via `scoped()`), so the next request rebuilds them fresh and cannot observe a previous
    * request's values. This is the documented per-request reset Octane relies on; it is the inverse of

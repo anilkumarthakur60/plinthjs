@@ -4,7 +4,7 @@
  * A swappable {@link Store} contract (with the in-memory {@link ArrayStore}), the user-facing
  * {@link Repository} that adds `remember`/`pull`/locks, and atomic {@link Lock}s ({@link ArrayLock})
  * with blocking acquisition. Everything that observes time takes an injected `now` clock, so expiry
- * and lock timeouts are deterministic in tests — nothing here reads the wall clock by surprise.
+ * and lock timeouts are deterministic in tests - nothing here reads the wall clock by surprise.
  */
 
 import { Repository } from './repository'

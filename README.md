@@ -9,11 +9,11 @@ because Forge is itself one of the ecosystem products covered.
 
 ## Status
 
-✅ **The scope contract is 100% shipped.** Every tracked component is built — **43 packages,
+✅ **The scope contract is 100% shipped.** Every tracked component is built - **43 packages,
 3,400+ tests**, all green (build · typecheck · lint · format), with **zero runtime dependencies**.
 That's the full core, the dependency-free ecosystem (Sanctum, Passport,
 Fortify, Socialite, Scout, Octane, Horizon, Pulse, Telescope, Reverb/broadcasting, Tinker), and
-even Redis — a from-scratch RESP client over `node:net`, no external client. First-party products
+even Redis - a from-scratch RESP client over `node:net`, no external client. First-party products
 that fall outside a dependency-free, backend-only framework (admin panels, billing, and
 browser/dev-environment tooling) are intentionally out of scope.
 
@@ -22,7 +22,7 @@ status and [`docs/adr/`](docs/adr/) for the decisions that anchor the design.
 
 ## Create a new app
 
-The `the framework new` equivalent — scaffold a project with the npm-ecosystem `create` convention:
+The `the framework new` equivalent - scaffold a project with the npm-ecosystem `create` convention:
 
 ```bash
 npm  create plinthjs-app blog       # or: pnpm create plinthjs-app blog
@@ -31,11 +31,11 @@ npx  create-plinthjs-app blog       # equivalent
 cd blog && pnpm dev              # boots an HTTP server on node:http
 ```
 
-It prompts for a starter **stack** — `web` (routes + controllers + a frontend) or `api` (lean JSON +
-validation) — or pass `--web` / `--api`. The **web** stack then offers a **frontend**: `--plinth`
+It prompts for a starter **stack** - `web` (routes + controllers + a frontend) or `api` (lean JSON +
+validation) - or pass `--web` / `--api`. The **web** stack then offers a **frontend**: `--plinth`
 (server-rendered `.plinth` views, the default), `--vue`, or `--react` (a Vite-bundled SPA wired
 through `@plinthjs/vite`). A frontend flag implies `--web`, so `create-plinthjs-app blog --react` is
-enough. The default **plinth** stack isn't a hello-world — it's a Breeze-style starter with a
+enough. The default **plinth** stack isn't a hello-world - it's a Breeze-style starter with a
 beautiful landing page, complete session authentication (register / login / logout, CSRF-protected
 and validated, scrypt-hashed passwords), and a protected dashboard, all baked in. Every generated
 app mirrors a conventional full-stack layout
@@ -44,14 +44,14 @@ with the source under `src/` (`app/Http/Controllers`, `app/Models`, `app/Provide
 `storage/`, `tests/`) and an `artisan` console (`npx tsx artisan migrate`), the full default
 config tree (`config/app`, `auth`, `cache`, `database`, `filesystems`, `hashing`, `logging`, `mail`,
 `queue`, `services`, `session`) loaded from `.env`. The default database is **SQLite** (zero-config,
-via `node:sqlite`), with **MySQL/MariaDB** configured and ready — flip `DB_CONNECTION=mysql` in `.env`
+via `node:sqlite`), with **MySQL/MariaDB** configured and ready - flip `DB_CONNECTION=mysql` in `.env`
 and `npm install mysql2`; `@plinthjs/database` supplies the MySQL SQL dialect and the app ships the
 `mysql2`-backed driver (the framework itself stays dependency-free). (The scaffolder lives in
 [`create-plinthjs-app/`](create-plinthjs-app); it dogfoods `@plinthjs/console`'s prompt suite.)
 
 ## Dependency-free by design
 
-Plinth has **no external runtime dependencies** — every package is built on Node's built-ins
+Plinth has **no external runtime dependencies** - every package is built on Node's built-ins
 (`node:http`, `node:crypto`, `node:fs`, `node:child_process`, `node:worker_threads`, …) behind
 small, swappable seams. Where other frameworks wrap a battle-tested library, Plinth builds the
 same surface itself: its own container, router, query builder, view compiler, queue,
@@ -94,7 +94,7 @@ docs/             # ADRs, scope contract, and (later) the documentation site
 - **Vitest** for tests
 - **ESLint** (typescript-eslint strict + stylistic, type-checked) + **Prettier** for lint/format
 - **TypeScript** at maximal strictness (`isolatedDeclarations`, `exactOptionalPropertyTypes`,
-  `noUncheckedIndexedAccess`, `verbatimModuleSyntax`, …) — see
+  `noUncheckedIndexedAccess`, `verbatimModuleSyntax`, …) - see
   [`docs/adr/0008-eslint-prettier-strict-typescript.md`](docs/adr/0008-eslint-prettier-strict-typescript.md)
 
 ## Development

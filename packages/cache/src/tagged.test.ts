@@ -56,7 +56,7 @@ describe('TaggedCache', () => {
     it('treats tag order as the same set (namespace is order-sensitive)', async () => {
       const repo = makeRepo()
       await repo.tags(['a', 'b']).put('k', 'ab')
-      // Same names, same order — same namespace, so the value is visible.
+      // Same names, same order - same namespace, so the value is visible.
       expect(await repo.tags(['a', 'b']).get('k')).toBe('ab')
     })
 

@@ -1,14 +1,14 @@
 /**
- * `SchemaInspector` — reads a live schema back (the usual
+ * `SchemaInspector` - reads a live schema back (the usual
  * introspection surface: `hasTable`, `hasColumn`, `hasColumns`, `hasIndex`, `getTables`,
  * `getColumns`, `getIndexes`, `getForeignKeys`, `getViews`). One normalised result shape per
- * concept, across MySQL/MariaDB, Postgres, SQLite and SQL Server — a caller never branches on
+ * concept, across MySQL/MariaDB, Postgres, SQLite and SQL Server - a caller never branches on
  * dialect, even though the four engines expose wildly different catalogs (`information_schema`,
  * `pg_catalog`, SQLite's `PRAGMA`s, and SQL Server's `sys.*` views).
  */
 import type { Driver, Row } from './driver'
 
-/** A table (or table-like relation) the connection can see — the `getTables()` row shape. */
+/** A table (or table-like relation) the connection can see - the `getTables()` row shape. */
 export interface TableInfo {
   name: string
   /** The schema/namespace the table lives in; `null` where the dialect has no such concept. */
@@ -19,7 +19,7 @@ export interface TableInfo {
   comment: string | null
 }
 
-/** A view — the `getViews()` row shape. */
+/** A view - the `getViews()` row shape. */
 export interface ViewInfo {
   name: string
   schema: string | null
@@ -36,7 +36,7 @@ export interface ViewInfo {
 export type SchemaFilter = string | readonly string[]
 
 /**
- * A schema/catalog the connection can see — the `getSchemas()` row shape (`Builder::getSchemas`).
+ * A schema/catalog the connection can see - the `getSchemas()` row shape (`Builder::getSchemas`).
  * Real on MySQL/MariaDB (a "schema" there is a database), Postgres and SQL Server; on SQLite it
  * lists the attached databases (`main`, `temp`, and anything `ATTACH`ed), which is the closest
  * analogous concept.
@@ -49,7 +49,7 @@ export interface SchemaInfo {
   default: boolean
 }
 
-/** A column — the `getColumns()` row shape. */
+/** A column - the `getColumns()` row shape. */
 export interface ColumnInfo {
   name: string
   /** The dialect's native type text (e.g. `varchar(255)`, `INTEGER`, `character varying`). */
@@ -62,7 +62,7 @@ export interface ColumnInfo {
   comment: string | null
 }
 
-/** A table-level index (including the primary key) — the `getIndexes()` row shape. */
+/** A table-level index (including the primary key) - the `getIndexes()` row shape. */
 export interface IndexInfo {
   name: string
   /** The indexed columns, in index order. */
@@ -74,7 +74,7 @@ export interface IndexInfo {
 /** The four referential actions every dialect here can express for `ON DELETE`/`ON UPDATE`. */
 export type ForeignKeyAction = 'cascade' | 'restrict' | 'set null' | 'set default' | 'no action'
 
-/** A foreign-key constraint — the `getForeignKeys()` row shape. */
+/** A foreign-key constraint - the `getForeignKeys()` row shape. */
 export interface ForeignKeyInfo {
   /** The constraint's name; SQLite foreign keys are unnamed, so this is `null` there. */
   name: string | null
@@ -144,13 +144,13 @@ function sameColumns(a: readonly string[], b: readonly string[]): boolean {
 // --- MySQL / MariaDB ---------------------------------------------------------------
 // MySQL has no
 // bind-parameter support in DDL/catalog queries, but our `Driver` always takes bound
-// parameters, so the table name is passed as a `?` binding rather than interpolated — the query
+// parameters, so the table name is passed as a `?` binding rather than interpolated - the query
 // text itself needs no `table` argument.
 
 /**
  * Render an optional schema filter as a SQL predicate against `column`: one schema compiles to `column = '...'`, several to
  * `column in (...)`, and no schema falls back to whichever "current schema/database" predicate
- * `fallback` names — the dialect's original, unfiltered behaviour, kept byte-for-byte so a call
+ * `fallback` names - the dialect's original, unfiltered behaviour, kept byte-for-byte so a call
  * with no `schema` argument compiles the exact same SQL as before {@link SchemaInspector.getTables}/
  * {@link SchemaInspector.getViews} grew this parameter.
  */
@@ -191,9 +191,9 @@ function mysqlViewsQuery(schema?: SchemaFilter): string {
 /**
  * Every schema on the MySQL/MariaDB server (`Builder::getSchemas`'s `compileSchemas` equivalent).
  * MySQL/MariaDB conflate "schema" and "database" into one thing, so this is what other dialects'
- * connection-config-driven `getCurrentSchemaListing()`/`getCurrentSchemaName()` would need — but
+ * connection-config-driven `getCurrentSchemaListing()`/`getCurrentSchemaName()` would need - but
  * MySQL/MariaDB have only ever had a single active database per connection, never a search order
- * across several, so — matching the reference implementation's own un-overridden base `Builder` — those two stay `null`
+ * across several, so - matching the reference implementation's own un-overridden base `Builder` - those two stay `null`
  * here (see {@link SchemaInspector.getCurrentSchemaName}); this query is only for listing.
  */
 const mysqlSchemasQuery =
@@ -503,7 +503,7 @@ function processSchemas(rows: Row[]): SchemaInfo[] {
  * The catalog queries and row processors for one non-SQLite dialect. `tablesQuery`/`viewsQuery`
  * are functions (rather than the fixed strings the columns/indexes/foreign-keys queries still
  * are) because {@link SchemaInspector.getTables}/{@link SchemaInspector.getViews} can narrow them
- * to an explicit `schema` — see {@link schemaWhereClause}.
+ * to an explicit `schema` - see {@link schemaWhereClause}.
  */
 interface DialectIntrospection {
   tablesQuery: (schema?: SchemaFilter) => string
@@ -564,7 +564,7 @@ const introspections: Record<string, DialectIntrospection> = {
 // --- SQLite --------------------------------------------------------------------------
 // Uses
 // the classic scalar `PRAGMA table_info` / `index_list` / `index_info` / `foreign_key_list` forms
-// — one round trip per table, plus
+// - one round trip per table, plus
 // one per index, since these classic PRAGMAs report an index's columns and a table's separately.
 
 /** Quote a name as a PRAGMA argument (SQLite accepts a quoted string in place of a bare name). */
@@ -573,12 +573,12 @@ function quotePragmaArgument(name: string): string {
 }
 
 /**
- * SQLite has no server-wide catalog the way MySQL/Postgres/SQL Server do — a second "schema" here
+ * SQLite has no server-wide catalog the way MySQL/Postgres/SQL Server do - a second "schema" here
  * means another database file the caller has already `ATTACH`ed under an alias (real SQLite; this
  * port does not manage attachments itself, only reads them back). A given alias qualifies the
  * `sqlite_master` lookup as `"alias".sqlite_master`; omitting `schema` stays on `main` exactly as
  * before this qualifier existed (`qualifier` is `''`, so the compiled query is byte-for-byte
- * unchanged). An array is rejected — unlike the `in (...)` form MySQL/Postgres/SQL Server support,
+ * unchanged). An array is rejected - unlike the `in (...)` form MySQL/Postgres/SQL Server support,
  * SQLite has no single query that unions several attached databases' catalogs together.
  */
 function sqliteSchemaQualifier(schema: SchemaFilter | undefined): string {
@@ -619,7 +619,7 @@ async function sqliteViews(driver: Driver, schema?: SchemaFilter): Promise<ViewI
 }
 
 /**
- * The attached databases on this SQLite connection — `main`, `temp`, and anything the caller has
+ * The attached databases on this SQLite connection - `main`, `temp`, and anything the caller has
  * `ATTACH`ed.
  */
 async function sqliteSchemas(driver: Driver): Promise<SchemaInfo[]> {
@@ -717,7 +717,7 @@ async function sqliteForeignKeys(driver: Driver, table: string): Promise<Foreign
 // --- The facade ------------------------------------------------------------------------
 
 /**
- * `SchemaInspector` — the introspection methods, bound to a
+ * `SchemaInspector` - the introspection methods, bound to a
  * {@link Driver} and dispatching on its {@link Driver.dialect}. Read-only: it never issues DDL.
  */
 export class SchemaInspector {
@@ -742,7 +742,7 @@ export class SchemaInspector {
   }
 
   /**
-   * Every schema/catalog visible on this connection (the `Builder::getSchemas` equivalent) —
+   * Every schema/catalog visible on this connection (the `Builder::getSchemas` equivalent) -
    * real on MySQL/MariaDB (where it lists sibling databases), Postgres and SQL Server; on SQLite
    * it lists the attached databases (see {@link sqliteSchemas}).
    */
@@ -753,7 +753,7 @@ export class SchemaInspector {
   }
 
   /**
-   * The connection's default schema (the `Builder::getCurrentSchemaName` equivalent) — real on
+   * The connection's default schema (the `Builder::getCurrentSchemaName` equivalent) - real on
    * Postgres (`current_schema()`, the first entry of {@link getCurrentSchemaListing}'s search
    * path) and SQL Server (whichever {@link getSchemas} row reports `default: true`); `null` on
    * MySQL/MariaDB/SQLite, matching the reference implementation's own un-overridden base `Builder` (MySQL/MariaDB
@@ -773,7 +773,7 @@ export class SchemaInspector {
   }
 
   /**
-   * The connection's schema search order (the `Builder::getCurrentSchemaListing` equivalent) —
+   * The connection's schema search order (the `Builder::getCurrentSchemaListing` equivalent) -
    * only Postgres has one (`search_path`); every other dialect resolves to at most a single
    * current schema/database (see {@link getCurrentSchemaName}), so this is `null` there, matching
    * the reference implementation's own base `Builder` (only `PostgresBuilder` overrides it). `$user` in `search_path`
@@ -834,8 +834,8 @@ export class SchemaInspector {
   }
 
   /**
-   * Whether `table` has an index matching `index` — either its name, or (given an array) exactly
-   * its columns in order — the `Builder::hasIndex` equivalent. `type` narrows the match to the
+   * Whether `table` has an index matching `index` - either its name, or (given an array) exactly
+   * its columns in order - the `Builder::hasIndex` equivalent. `type` narrows the match to the
    * primary key or a unique index; the reference framework also matches an index-kind string (e.g. `'btree'`),
    * which the normalised {@link IndexInfo} shape here does not carry.
    */
@@ -857,7 +857,7 @@ export class SchemaInspector {
   }
 
   /**
-   * The non-SQLite dialect's catalog queries, or `null` for SQLite and any unrecognised dialect —
+   * The non-SQLite dialect's catalog queries, or `null` for SQLite and any unrecognised dialect -
    * both fall back to the PRAGMA-based path, the same "default to SQLite" convention `schema.ts`'s
    * own dialect map uses.
    */
@@ -868,7 +868,7 @@ export class SchemaInspector {
 
   // --- The remaining `Builder` read-back helpers ---------------------------------
   // These all reuse getViews()/getColumns()/getIndexes() above rather than issuing their own
-  // catalog queries — the point of normalising those three in the first place.
+  // catalog queries - the point of normalising those three in the first place.
 
   /** Whether `view` exists, case-insensitively (the `Builder::hasView` equivalent). */
   async hasView(view: string): Promise<boolean> {
@@ -885,7 +885,7 @@ export class SchemaInspector {
 
   /**
    * The dialect's native type text for `column` on `table` (the `Builder::getColumnType`
-   * equivalent, `$fullDefinition = true` form — this port's {@link ColumnInfo.type} only ever
+   * equivalent, `$fullDefinition = true` form - this port's {@link ColumnInfo.type} only ever
    * carries the full native type text, so there is no separate short "type name" to return).
    *
    * @throws if `table` has no column named `column` (case-insensitive).

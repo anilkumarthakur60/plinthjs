@@ -4,7 +4,7 @@
  * the fluent setters (`to`, `cc`, `subject`, `html`, …), and {@link Mailable.toMessage} flattens
  * the accumulated state into a normalized {@link EmailMessage} a transport can send.
  *
- * Nothing here performs I/O or reads the wall clock — a `Mailable` is pure data plus a `build`
+ * Nothing here performs I/O or reads the wall clock - a `Mailable` is pure data plus a `build`
  * hook, so it is trivially deterministic in tests. Even {@link Mailable.attach} keeps things
  * in-memory: a path-based attach stores the path string rather than reading the file, leaving the
  * actual read to a real transport.
@@ -32,7 +32,7 @@ export interface Address {
 export interface Attachment {
   /** The name the attachment is presented under, e.g. `invoice.pdf`. */
   filename: string
-  /** The attachment body — a string or raw bytes. For a path-based attach, the path itself. */
+  /** The attachment body - a string or raw bytes. For a path-based attach, the path itself. */
   content: string | Uint8Array
   /** Optional MIME type, e.g. `application/pdf`. */
   contentType?: string
@@ -42,22 +42,22 @@ export interface Attachment {
   url?: boolean
 }
 
-/** The static factory surface merged onto the `Attachment` name — see the {@link Attachment} const. */
+/** The static factory surface merged onto the `Attachment` name - see the {@link Attachment} const. */
 export interface AttachmentFactories {
   /** Build a path-based attachment. */
   fromPath(path: string, options?: AttachmentOptions): Attachment
   /** Build an in-memory attachment. */
   fromData(content: string | Uint8Array, name: string, options?: AttachmentOptions): Attachment
-  /** Build a URL-backed attachment fetched at send time — the `Attachment::fromUrl` equivalent. */
+  /** Build a URL-backed attachment fetched at send time - the `Attachment::fromUrl` equivalent. */
   fromUrl(url: string, options?: AttachmentOptions): Attachment
 }
 
 /**
- * The `Attachment` factories — the `Attachment::fromPath`/`fromData`/`fromUrl` static
+ * The `Attachment` factories - the `Attachment::fromPath`/`fromData`/`fromUrl` static
  * constructors, merged onto the {@link Attachment} interface name so `Attachment.fromUrl(...)`
  * reads exactly. `fromUrl` performs **no I/O here**: it records the URL with a
  * `url: true` marker, and the {@link Mailer} resolves it with the global `fetch` when the message
- * is actually sent — so building a mailable stays pure and deterministic.
+ * is actually sent - so building a mailable stays pure and deterministic.
  */
 export const Attachment: AttachmentFactories = {
   fromPath(path: string, options: AttachmentOptions = {}): Attachment {
@@ -102,7 +102,7 @@ function urlFilename(url: string): string {
 }
 
 /**
- * Options for {@link Mailable.attach}/{@link Mailable.attachData} — the attachment options
+ * Options for {@link Mailable.attach}/{@link Mailable.attachData} - the attachment options
  * array (`['as' => ..., 'mime' => ...]`) equivalent. `as` overrides the presented filename; `mime`
  * sets the content type.
  */
@@ -123,10 +123,10 @@ function basename(path: string): string {
 /** The importance level of a message. */
 export type Priority = 'highest' | 'high' | 'normal' | 'low' | 'lowest'
 
-/** A bag of view "props" passed to a templated body — the `Mailable::with()` data array. */
+/** A bag of view "props" passed to a templated body - the `Mailable::with()` data array. */
 export type ViewData = Record<string, unknown>
 
-/** A bag of message metadata — the `Mailable::metadata()` key/value pairs. */
+/** A bag of message metadata - the `Mailable::metadata()` key/value pairs. */
 export type Metadata = Record<string, string | number>
 
 /**
@@ -168,7 +168,7 @@ export interface EmailMessage {
   /** The importance level set by {@link Mailable.priority}, when one was given. */
   priority?: Priority
   /**
-   * Extra message headers, when any were applied — notably the `X-To`/`X-Cc`/`X-Bcc` debug
+   * Extra message headers, when any were applied - notably the `X-To`/`X-Cc`/`X-Bcc` debug
    * headers the {@link Mailer} records when a global "to" override is trapped onto the message,
    * mirroring the usual `Message::addAddressDebugHeader`.
    */
@@ -242,7 +242,7 @@ export class Mailable {
   }
 
   /**
-   * The message's envelope, in the modern declarative style — the `Mailable::envelope()`
+   * The message's envelope, in the modern declarative style - the `Mailable::envelope()`
    * equivalent. Override to return an {@link Envelope}; it is read once at send time (see
    * {@link Mailable.prepareForDelivery}) and fed into the fluent internals. Explicit fluent calls
    * win over envelope values: recipients/tags accumulate, while scalar fields (`from`, `subject`,
@@ -253,7 +253,7 @@ export class Mailable {
   }
 
   /**
-   * The message's content, in the modern declarative style — the `Mailable::content()`
+   * The message's content, in the modern declarative style - the `Mailable::content()`
    * equivalent. Override to return a {@link Content}; it is read once at send time and fed into
    * the fluent internals, with explicit fluent calls taking precedence (each body field applies
    * only when unset, and `with` props merge under existing ones). The base returns `null`.
@@ -288,7 +288,7 @@ export class Mailable {
     this.attachMany(this.attachments())
   }
 
-  /** Hydrate `envelope` into the fluent state — lists append; scalars fill only unset fields. */
+  /** Hydrate `envelope` into the fluent state - lists append; scalars fill only unset fields. */
   private applyEnvelope(envelope: Envelope | null): void {
     if (envelope === null) return
     if (this._from === null && envelope.from !== null) this._from = { ...envelope.from }
@@ -303,7 +303,7 @@ export class Mailable {
     }
   }
 
-  /** Hydrate `content` into the fluent state — each body field applies only where unset. */
+  /** Hydrate `content` into the fluent state - each body field applies only where unset. */
   private applyContent(content: Content | null): void {
     if (content === null) return
     if (content.markdown !== null && this._html === null && this._text === null) {
@@ -393,7 +393,7 @@ export class Mailable {
   }
 
   /**
-   * Append in-memory data as an attachment — the `Mailable::attachData($data, $name,
+   * Append in-memory data as an attachment - the `Mailable::attachData($data, $name,
    * $options)` equivalent. `options.as` overrides the presented filename (defaults to `name`);
    * `options.mime` sets the content type.
    */
@@ -405,7 +405,7 @@ export class Mailable {
   }
 
   /**
-   * Append a list of {@link Attachment}s in one call — handy with the `Attachment.fromPath`/
+   * Append a list of {@link Attachment}s in one call - handy with the `Attachment.fromPath`/
    * `fromData`/`fromUrl` factories. Each attachment is copied, so later mutation of the inputs
    * never leaks into the mailable.
    */
@@ -426,9 +426,9 @@ export class Mailable {
     return this
   }
 
-  /** Bind a single view "prop" under `key` — the `Mailable::with($key, $value)` form. */
+  /** Bind a single view "prop" under `key` - the `Mailable::with($key, $value)` form. */
   with(key: string, value: unknown): this
-  /** Merge a bag of view "props" — the `Mailable::with($array)` form. */
+  /** Merge a bag of view "props" - the `Mailable::with($array)` form. */
   with(values: ViewData): this
   with(keyOrValues: string | ViewData, value?: unknown): this {
     if (typeof keyOrValues === 'string') {
@@ -441,7 +441,7 @@ export class Mailable {
 
   /**
    * Set the HTML view `template` (recorded on the message as {@link EmailMessage.view}) and, when
-   * given, merge `data` into the view "props" — the `Mailable::view($template, $data)`
+   * given, merge `data` into the view "props" - the `Mailable::view($template, $data)`
    * equivalent. With no view engine wired in, the template name is the rendered HTML body, so this
    * also sets {@link Mailable.html}; bind props with {@link Mailable.with} or the `data` argument.
    */
@@ -515,12 +515,12 @@ export class Mailable {
     return this.assertHasRecipient('to', this._to, expected)
   }
 
-  /** Assert `expected` is among the carbon-copy recipients — `assertHasCc()`. See {@link Mailable.assertHasTo}. */
+  /** Assert `expected` is among the carbon-copy recipients - `assertHasCc()`. See {@link Mailable.assertHasTo}. */
   assertHasCc(expected: string | Address): this {
     return this.assertHasRecipient('cc', this._cc, expected)
   }
 
-  /** Assert `expected` is among the blind-carbon-copy recipients — `assertHasBcc()`. See {@link Mailable.assertHasTo}. */
+  /** Assert `expected` is among the blind-carbon-copy recipients - `assertHasBcc()`. See {@link Mailable.assertHasTo}. */
   assertHasBcc(expected: string | Address): this {
     return this.assertHasRecipient('bcc', this._bcc, expected)
   }

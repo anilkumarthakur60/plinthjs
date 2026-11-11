@@ -2,7 +2,7 @@
  * The `Engine` contract and its deps-free default, the {@link CollectionEngine}. An engine is the
  * the conventional API equivalent: it owns the indexed documents and knows how to upsert
  * ({@link Engine.update}), remove ({@link Engine.delete}), {@link Engine.search}, {@link Engine.paginate},
- * and {@link Engine.flush} them. A {@link Builder} is purely declarative — it collects constraints and
+ * and {@link Engine.flush} them. A {@link Builder} is purely declarative - it collects constraints and
  * hands them to the engine, which does the actual matching.
  *
  * {@link CollectionEngine} keeps everything in memory (a `Map<index, Map<key, document>>`), matching
@@ -31,7 +31,7 @@ export interface WhereInConstraint {
   values: readonly unknown[]
 }
 
-/** A sort direction — `'asc'` (default) or `'desc'`, the `orderBy` direction. */
+/** A sort direction - `'asc'` (default) or `'desc'`, the `orderBy` direction. */
 export type OrderDirection = 'asc' | 'desc'
 
 /** An `orderBy(field, direction)` clause applied after matching/ranking. */
@@ -43,7 +43,7 @@ export interface OrderClause {
 }
 
 /**
- * The fully-resolved query an engine executes — the declarative state a {@link Builder} accumulates.
+ * The fully-resolved query an engine executes - the declarative state a {@link Builder} accumulates.
  * Engines read this; they never see the builder itself.
  */
 export interface SearchQuery {
@@ -70,7 +70,7 @@ export interface EngineHit {
   key: ScoutKey
   /** The matched document. */
   document: SearchableDocument
-  /** Relevance — the number of query tokens that matched (0 for an empty/match-all query). */
+  /** Relevance - the number of query tokens that matched (0 for an empty/match-all query). */
   score: number
 }
 
@@ -78,12 +78,12 @@ export interface EngineHit {
 export interface EngineResults {
   /** The ordered, `take`-limited hits. */
   hits: readonly EngineHit[]
-  /** Total matches before `take`/pagination — what a length-aware paginator needs. */
+  /** Total matches before `take`/pagination - what a length-aware paginator needs. */
   total: number
 }
 
 /**
- * The `Engine` contract — the document store + matcher a {@link Builder} runs against. Methods are
+ * The `Engine` contract - the document store + matcher a {@link Builder} runs against. Methods are
  * synchronous here (the in-memory engine needs no IO) but return concrete values a remote engine
  * could just as well produce.
  */
@@ -96,7 +96,7 @@ export interface Engine {
   search: (index: string, query: SearchQuery) => EngineResults
   /**
    * Match `query` against `index` and return just the `perPage` slice for `page` (1-based) plus the
-   * grand total — the engine half of {@link Builder.paginate}.
+   * grand total - the engine half of {@link Builder.paginate}.
    */
   paginate: (index: string, query: SearchQuery, perPage: number, page: number) => EngineResults
   /** Drop every document in `index`. The `flush` of Scout. */
@@ -156,7 +156,7 @@ function matchesConstraints(document: SearchableDocument, query: SearchQuery): b
 
 /**
  * Score `document` against the query tokens: 0 when the query is empty (match-all), otherwise the
- * number of tokens found in the haystack — but `-1` (a sentinel "no match") if any token is missing,
+ * number of tokens found in the haystack - but `-1` (a sentinel "no match") if any token is missing,
  * since a document must contain *all* tokens to match at all.
  */
 function score(document: SearchableDocument, tokens: readonly string[]): number {
@@ -191,7 +191,7 @@ function compareHits(a: EngineHit, b: EngineHit, orders: readonly OrderClause[])
 }
 
 /**
- * `CollectionEngine` — the deps-free, in-memory default engine, the conventional API
+ * `CollectionEngine` - the deps-free, in-memory default engine, the conventional API
  * equivalent. Documents live in a `Map<index, Map<key, document>>`; matching is token-based with
  * `where`/`whereIn` filtering, relevance ranking, and a deterministic stable order.
  */

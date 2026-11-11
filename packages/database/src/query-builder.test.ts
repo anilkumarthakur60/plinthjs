@@ -8,7 +8,7 @@ import { sqliteConnection } from '.'
 const db = sqliteConnection()
 const table = () => db.table('users')
 
-describe('QueryBuilder — SQL compilation', () => {
+describe('QueryBuilder - SQL compilation', () => {
   it('selects all by default', () => {
     expect(table().toSql()).toEqual({ sql: 'select * from "users"', bindings: [] })
   })

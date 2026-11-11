@@ -1,5 +1,5 @@
 /**
- * `HttpKernel` — the request lifecycle.
+ * `HttpKernel` - the request lifecycle.
  * {@link HttpKernel.handle} runs a request through the global middleware stack, matches it against
  * the {@link Router}, runs any route middleware, invokes the handler (resolving controller classes
  * through the `@plinthjs/core` container), and coerces the result to a {@link Response}.
@@ -162,7 +162,7 @@ export class HttpKernel {
     }
 
     if (req.method() === 'HEAD') response.body = null
-    // Terminators run global-stack first, then the matched route's — the combined-stack order.
+    // Terminators run global-stack first, then the matched route's - the combined-stack order.
     if (this.middleware.length > 0) {
       await terminateMiddleware(req, response, [...this.middleware, ...routeTerminables])
     } else if (routeTerminables.length > 0) {
@@ -175,7 +175,7 @@ export class HttpKernel {
    * The composed pipeline for `route` (its resolved middleware stack ending in the route action).
    * Cached per route so alias/group resolution and closure composition happen once, not per
    * request. A cached entry is reused only while the route's reference list is unchanged
-   * ({@link sameReferences} — `route.middleware(...)` can append after registration), and stacks
+   * ({@link sameReferences} - `route.middleware(...)` can append after registration), and stacks
    * containing `string` references are never cached: their alias/group registrations live in
    * mutable router registries and must be re-resolved each dispatch.
    */

@@ -39,7 +39,7 @@ export interface CacheSessionStoreOptions {
 const DEFAULT_LIFETIME_SECONDS = 7200
 
 /**
- * `CacheSessionStore` —. Serializes
+ * `CacheSessionStore`. Serializes
  * the attribute bag to JSON (exactly the payload {@link import('./store').FileSessionStore} writes,
  * minus the gc envelope) and stores it through the injected {@link SessionCache} with the
  * configured lifetime, so the cache backend's own TTL handles expiry. Reads of a missing, corrupt,

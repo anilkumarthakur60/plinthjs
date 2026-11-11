@@ -1,6 +1,6 @@
 # @plinthjs/rate-limiter
 
-Plinth's rate limiter —. Tracks attempt counts per
+Plinth's rate limiter. Tracks attempt counts per
 string key inside a decay window, reports lockout, and resets automatically once the window passes.
 Time is injected (`{ now }`, epoch ms) so window expiry is deterministic in tests.
 

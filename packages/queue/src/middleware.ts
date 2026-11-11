@@ -1,5 +1,5 @@
 /**
- * Named job middleware —, expressed as factory
+ * Named job middleware, expressed as factory
  * functions producing this package's {@link JobMiddleware} shape: {@link withoutOverlapping}
  * (`WithoutOverlapping`), {@link rateLimited} (`RateLimited`), {@link throttlesExceptions}
  * (`ThrottlesExceptions`), {@link skip} (`Skip`) and {@link skipIfBatchCancelled}
@@ -199,7 +199,7 @@ export interface RateLimitedMiddleware {
 }
 
 /**
- * Rate limit how often the job runs —.
+ * Rate limit how often the job runs.
  * Pass a limiter *name* to use a shared in-memory limiter under that name (the `RateLimited('backups')`
  * style), or inject any {@link RateLimiterLike} seam (`@plinthjs/rate-limiter` fits by shape). While
  * `tooManyAttempts` reports the window is full, the job is released back onto the queue for

@@ -22,7 +22,7 @@ import type { FailedJobStore, Job, QueuedJob } from './job'
 export type Clock = () => number
 
 /**
- * The queue contract —. {@link Queue.push} enqueues
+ * The queue contract. {@link Queue.push} enqueues
  * a job, {@link Queue.later} enqueues it with a recorded delay, {@link Queue.size} reports the depth,
  * and {@link Queue.pop} removes and returns the next {@link QueuedJob} (FIFO) or `undefined` when empty.
  */
@@ -257,7 +257,7 @@ export interface SyncQueueOptions extends DriverOptions {
 }
 
 /**
- * `SyncQueue` —. Runs {@link Job.handle} immediately on
+ * `SyncQueue`. Runs {@link Job.handle} immediately on
  * {@link SyncQueue.push} (awaiting it), applying retries up to {@link Job.tries} and routing each
  * attempt through the job's {@link Job.middleware}. On final failure it fires {@link Job.failed} and
  * either records a {@link FailedJob} into {@link SyncQueue.failed} (and the {@link FailedJobStore}) or

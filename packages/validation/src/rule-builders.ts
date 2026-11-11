@@ -104,7 +104,7 @@ export class UniqueRule extends DatabaseRule implements DatabaseRuleDefinition {
 }
 
 /**
- * The `Rule.enum()` rule object —. Accepts an
+ * The `Rule.enum()` rule object. Accepts an
  * array of allowed values or a TypeScript enum object (numeric reverse-mappings are filtered out)
  * and validates that the value is one of them. Numeric-string input is coerced like a backed enum.
  */
@@ -138,7 +138,7 @@ function enumValues(source: Record<string, string | number>): readonly unknown[]
 }
 
 /**
- * The `Password` rule builder —. Build with
+ * The `Password` rule builder. Build with
  * `Password.min(8).max(64).letters().mixedCase().numbers().symbols()`; configure an app-wide
  * default via `Password.defaults(() => Password.min(10).numbers())` and reuse it with
  * `Password.default()`.
@@ -337,7 +337,7 @@ export class FileRule implements RuleConvertible {
 }
 
 /**
- * The `Rule` facade —. Static constructors for the
+ * The `Rule` facade. Static constructors for the
  * fluent rule objects; every product composes with plain string rules in the same rules array.
  */
 export const Rule = {

@@ -95,7 +95,7 @@ function stringifyIdentifier(identifier: unknown): string {
 }
 
 /**
- * `FeatureManager` —. Registers feature resolvers
+ * `FeatureManager`. Registers feature resolvers
  * and answers `active`/`inactive`/`value` per scope, caching each resolution so a resolver runs
  * once per scope. Overrides and a fluent {@link FeatureManager.for} accessor round out the surface.
  */

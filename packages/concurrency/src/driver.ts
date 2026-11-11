@@ -1,5 +1,5 @@
 /**
- * The {@link ConcurrencyDriver} contract —.
+ * The {@link ConcurrencyDriver} contract.
  *
  * A driver runs a batch of work concurrently (`run`) or schedules it to run after the current
  * response (`defer`). The two built-in drivers are the {@link AsyncDriver} (cooperative, on the event

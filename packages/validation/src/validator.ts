@@ -1,5 +1,5 @@
 /**
- * The {@link Validator} —. Construct one with
+ * The {@link Validator}. Construct one with
  * {@link Validator.make}, passing the data, a rule map, and optional message overrides; then ask
  * whether it {@link Validator.passes} / {@link Validator.fails}, pull the {@link ErrorBag} via
  * {@link Validator.errors}, or {@link Validator.validate} to extract only the validated fields
@@ -71,7 +71,7 @@ interface SometimesRegistration {
 export type AfterCallback = (validator: Validator) => void | Promise<void>
 
 /**
- * `ValidationError` —. Carries the full
+ * `ValidationError`. Carries the full
  * `field → messages` bag so callers (e.g. an HTTP layer) can render a 422 response.
  */
 export class ValidationError extends Error {

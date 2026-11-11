@@ -72,7 +72,7 @@
 > deferred providers + asset-publishing helpers; the register→boot lifecycle itself is shipped.
 >
 > **`@plinthjs/contracts` shipped (new foundation, 23 tests):** an interfaces/types-only, zero-runtime,
-> dependency-free package —. It holds the cross-package
+> dependency-free package. It holds the cross-package
 > interfaces (`Arrayable`/`Jsonable`/`Renderable`; `HasHttpStatus`/`HasErrorBag`; `Hasher`,
 > `Encrypter`; `Authenticatable`/`Guard`/`UserProvider`/`Rememberable`; `CacheStore`/`CacheRepository`;
 > `ShouldQueue`/`QueueJob`; `Mailer`/`MailableContract`; `Disk`; `Container`/`Newable`;

@@ -53,7 +53,7 @@ export interface UploadedFileLike {
 export type PutableFile = string | Buffer | UploadedFileLike
 
 /**
- * The filesystem contract —. Every
+ * The filesystem contract. Every
  * method is async so a driver may be backed by network or disk I/O. Paths are relative to the
  * disk's root; {@link Disk.path} resolves a relative path to its absolute/normalized form.
  */

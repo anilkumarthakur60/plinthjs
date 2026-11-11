@@ -1,5 +1,5 @@
 /**
- * The built-in rule set —.
+ * The built-in rule set.
  *
  * Each rule is a pure predicate `(value, params, data, context?) => boolean`: it answers "does
  * this value satisfy the rule?" given any colon-parameters (`min:3` → `['3']`), the full data set

@@ -30,7 +30,7 @@ interface FlashBag {
 }
 
 /**
- * `Session` —. Holds the session id and attribute bag and
+ * `Session`. Holds the session id and attribute bag and
  * exposes attribute access, flash data, CSRF token management, and id rotation. Construct it with an
  * id and an initial bag (typically from a {@link import('./store').SessionStore}); a manager calls
  * {@link Session.ageFlashData} right after loading so flash lifetimes advance exactly once per

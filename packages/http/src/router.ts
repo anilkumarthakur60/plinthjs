@@ -1185,7 +1185,7 @@ export class Router {
   /**
    * Resolve a middleware reference list to concrete {@link MiddlewareEntry entries}, expanding
    * `string` names: a name resolves first as an **alias** (→ its single entry), else as a **group**
-   * (→ its references, expanded recursively). An unknown name **throws** —, which
+   * (→ its references, expanded recursively). An unknown name **throws**, which
    * raises when a route references a middleware that is neither an alias nor a group. Cyclic group
    * references (a group that, directly or transitively, contains itself) also throw rather than
    * recursing without bound. Function/class entries pass through unchanged and in order.

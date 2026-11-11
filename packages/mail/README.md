@@ -1,6 +1,6 @@
 # @plinthjs/mail
 
-The Plinth mail layer —. Mailables (fluent or subclassed),
+The Plinth mail layer. Mailables (fluent or subclassed),
 a swappable transport contract, and the mailer that drives the send lifecycle.
 
 No transport here touches the network: `ArrayTransport` captures messages in memory for

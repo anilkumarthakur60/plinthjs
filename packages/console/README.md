@@ -1,6 +1,6 @@
 # @plinthjs/console
 
-The Plinth console layer —. A command base whose
+The Plinth console layer. A command base whose
 `signature` is parsed into typed arguments and options, an injectable output writer, and a kernel
 that registers, resolves, and dispatches commands.
 

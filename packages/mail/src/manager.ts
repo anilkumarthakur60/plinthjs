@@ -1,5 +1,5 @@
 /**
- * The `MailManager` —. It resolves named mailers to
+ * The `MailManager`. It resolves named mailers to
  * {@link Mailer} instances (building each on first use and caching it) and tracks a default,
  * mirroring the usual `Mail::mailer('postmark')` / `Mail::driver()` surface and the shape of
  * Plinth's `CacheManager`.

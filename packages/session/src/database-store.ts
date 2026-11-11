@@ -69,7 +69,7 @@ export interface DatabaseSessionStoreOptions {
 const DEFAULT_LIFETIME_SECONDS = 7200
 
 /**
- * `DatabaseSessionStore` —. Each write
+ * `DatabaseSessionStore`. Each write
  * upserts one row keyed by the session id: the bag is JSON-serialized then base64-encoded into
  * `payload` and `last_activity` is set to the injected clock's
  * epoch-second reading, refreshing the row's lifetime. Reads decode the payload back into the bag

@@ -1,5 +1,5 @@
 /**
- * The `ScoutManager` —. It resolves named search engines
+ * The `ScoutManager`. It resolves named search engines
  * to {@link Engine} instances (building each on first use and caching it) and tracks a default engine,
  * following the usual `app(EngineManager::class)->engine('algolia')` surface. The built-in
  * `collection` driver (the deps-free {@link CollectionEngine}) is registered up front; an application

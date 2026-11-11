@@ -1,5 +1,5 @@
 /**
- * The {@link ConcurrencyManager} —,
+ * The {@link ConcurrencyManager},
  * shaped like the repo's other managers (e.g. `@plinthjs/cache`'s `CacheManager`). It resolves named
  * {@link ConcurrencyDriver}s from a registry of factories (building each on first use and caching the
  * instance) and tracks a default driver, mirroring the usual `Concurrency::driver('process')`.

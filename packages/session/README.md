@@ -1,6 +1,6 @@
 # @plinthjs/session
 
-Plinth's session layer —. A swappable store contract with an
+Plinth's session layer. A swappable store contract with an
 in-memory implementation, a `Session` value object (attribute bag + flash + CSRF token), a manager
 that loads/ages/saves sessions, and cookie + CSRF helpers. Everything that observes time or entropy
 is injected, so flash lifetimes, garbage collection, and id rotation are deterministic in tests.

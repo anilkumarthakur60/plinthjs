@@ -10,7 +10,7 @@
  */
 
 /**
- * A public broadcast channel —. Its
+ * A public broadcast channel. Its
  * {@link Channel.name} (the wire name) equals its {@link Channel.baseName}; a public channel needs no
  * authorization. {@link PrivateChannel} / {@link PresenceChannel} extend this with a name prefix.
  */
@@ -41,7 +41,7 @@ export class Channel {
 }
 
 /**
- * A private broadcast channel —. Its
+ * A private broadcast channel. Its
  * {@link PrivateChannel.name} is the base name prefixed with `private-`, and clients must pass an
  * authorization check (see the channel registry) before subscribing.
  */
@@ -53,7 +53,7 @@ export class PrivateChannel extends Channel {
 }
 
 /**
- * A presence broadcast channel —. Its
+ * A presence broadcast channel. Its
  * {@link PresenceChannel.name} is the base name prefixed with `presence-`. Like a private channel it
  * requires authorization, and the auth callback's returned object becomes the member's presence data.
  */

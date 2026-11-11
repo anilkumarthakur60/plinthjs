@@ -1,7 +1,7 @@
 /**
  * Trait-equivalent mixins: `Macroable`, `Conditionable`, `Tappable`.
  *
- * the reference framework uses PHP traits to share these behaviours; Plinth uses the TypeScript mixin pattern —
+ * PHP frameworks use traits to share these behaviours; Plinth uses the TypeScript mixin pattern —
  * `class Foo extends Conditionable(Tappable(Macroable())) {}` — plus ready-made base classes for
  * the common single-trait case.
  */

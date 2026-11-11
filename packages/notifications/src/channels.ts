@@ -1,5 +1,5 @@
 /**
- * The delivery channels —. A
+ * The delivery channels. A
  * {@link NotificationChannel} takes a built {@link Notification} plus its {@link Notifiable} and
  * actually delivers it; the {@link NotificationSender} owns a registry of these keyed by the channel
  * names a notification's `via()` returns.

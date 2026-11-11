@@ -1,6 +1,6 @@
 # @plinthjs/storage
 
-Plinth's filesystem abstraction —. A uniform async `Disk`
+Plinth's filesystem abstraction. A uniform async `Disk`
 contract with two drivers, plus a `FilesystemManager` for named disks.
 
 ## Disks

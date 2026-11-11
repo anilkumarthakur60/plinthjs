@@ -1,5 +1,5 @@
 /**
- * The `LogManager` —. It resolves named channels to
+ * The `LogManager`. It resolves named channels to
  * {@link Logger}s (creating each on first use and caching it), tracks a default channel, can
  * {@link LogManager.stack} several channels' handlers into one combined logger, and can
  * {@link LogManager.shareContext} a context across every channel.

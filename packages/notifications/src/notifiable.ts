@@ -31,7 +31,7 @@ export interface Notifiable {
 }
 
 /**
- * `AnonymousNotifiable` —. A
+ * `AnonymousNotifiable`. A
  * route-only recipient with no backing model: it carries a `{ channel: target }` map and resolves
  * {@link Notifiable.routeNotificationFor} straight out of it, so you can notify a raw address (e.g.
  * `{ mail: 'a@b.c' }`). Construct via {@link onDemand} for the `Notification::route(...)`

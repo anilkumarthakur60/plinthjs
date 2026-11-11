@@ -55,7 +55,7 @@ export interface JobBatch {
 }
 
 /**
- * The failed-jobs store —. A
+ * The failed-jobs store. A
  * driver calls {@link FailedJobStore.log} once a job exhausts its {@link Job.tries}, handing over the
  * job and the error that finally killed it so they can be persisted (a `failed_jobs` row) and later
  * inspected or retried. Kept to a single method so an in-memory array, a database, or a log file can

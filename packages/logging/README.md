@@ -1,6 +1,6 @@
 # @plinthjs/logging
 
-The Plinth logging layer —. A PSR-3 / Monolog-style severity ladder,
+The Plinth logging layer. A PSR-3 / Monolog-style severity ladder,
 a swappable handler contract (with an in-memory test handler and a console handler), per-channel
 loggers with shared context, and a manager that resolves named channels and stacks them.
 

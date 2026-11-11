@@ -1,5 +1,5 @@
 /**
- * Queue lifecycle events —. Drivers accept an optional
+ * Queue lifecycle events. Drivers accept an optional
  * {@link EventsDispatcher} seam (`{ dispatch(e) }`, satisfied by `@plinthjs/events`' dispatcher without
  * importing it) and announce each job's journey: {@link JobQueued} when an envelope is stored,
  * {@link JobProcessing} before every attempt, {@link JobProcessed} after a successful one,
@@ -20,7 +20,7 @@ export interface EventsDispatcher {
   dispatch(event: object): void
 }
 
-/** A job's envelope was stored on a queue —. */
+/** A job's envelope was stored on a queue. */
 export class JobQueued {
   /** The job that was enqueued. */
   readonly job: Job
@@ -33,7 +33,7 @@ export class JobQueued {
   }
 }
 
-/** An attempt is about to run —. */
+/** An attempt is about to run. */
 export class JobProcessing {
   /** The job about to be attempted. */
   readonly job: Job
@@ -46,7 +46,7 @@ export class JobProcessing {
   }
 }
 
-/** An attempt completed successfully —. */
+/** An attempt completed successfully. */
 export class JobProcessed {
   /** The job that completed. */
   readonly job: Job
@@ -75,7 +75,7 @@ export class JobReleased {
   }
 }
 
-/** A job exhausted its attempts —. */
+/** A job exhausted its attempts. */
 export class JobFailed {
   /** The job whose attempts were exhausted. */
   readonly job: Job

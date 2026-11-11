@@ -104,7 +104,7 @@ export interface FileSessionStoreOptions {
 }
 
 /**
- * `FileSessionStore` —. Persists each
+ * `FileSessionStore`. Persists each
  * session's attribute bag as a JSON file `<dir>/<id><ext>` wrapping an
  * `{ touchedAt, data }` envelope, where `touchedAt` is the epoch-ms instant of the last write taken
  * from the injected clock so {@link FileSessionStore.gc} can age files out deterministically. The

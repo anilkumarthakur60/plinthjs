@@ -1,5 +1,5 @@
 /**
- * The `QueueManager` —. It resolves named queue
+ * The `QueueManager`. It resolves named queue
  * connections to {@link Queue} instances (building each on first use and caching it) and tracks a
  * default connection, mirroring the usual `Queue::connection('redis')` surface. Modelled on Plinth's
  * other managers (the cache `CacheManager` / core `LogManager`): a registry of factories

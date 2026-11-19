@@ -2,7 +2,7 @@
 /**
  * End-to-end check of the product a user touches first: scaffold an application with
  * create-plinthjs-app, install it against the workspace packages, then typecheck it, migrate and
- * seed its database through the `plinth` CLI, run its tests, build it, boot it and request `/`.
+ * seed its database through the `plinth` CLI, run its tests, build it, boot it and request its `/up` health route.
  *
  * The apps are generated inside `apps/` (a workspace folder, git-ignored) so `workspace:*`
  * dependencies resolve. Build the packages first (`pnpm build`).
@@ -38,7 +38,7 @@ function run(label, command, args, options = {}) {
 }
 
 async function boot(app, port) {
-  step(`${app}: boot and request /`)
+  step(`${app}: boot and request /up`)
   const child = spawn('node', ['--import', 'tsx', 'public/index.ts'], {
     cwd: `apps/${app}`,
     env: { ...process.env, PORT: String(port), NODE_ENV: 'production' },
@@ -48,7 +48,7 @@ async function boot(app, port) {
   for (let attempt = 0; attempt < 60 && status === 0; attempt += 1) {
     await sleep(500)
     try {
-      status = (await fetch(`http://127.0.0.1:${port}/`)).status
+      status = (await fetch(`http://127.0.0.1:${port}/up`)).status
     } catch {
       // not listening yet
     }
@@ -56,10 +56,10 @@ async function boot(app, port) {
   child.kill('SIGTERM')
   await new Promise((resolve) => child.once('close', resolve))
   if (status === 200) {
-    console.log(`GET / -> ${status}`)
+    console.log(`GET /up -> ${status}`)
     return
   }
-  console.error(`GET / -> ${status === 0 ? 'no response' : status}`)
+  console.error(`GET /up -> ${status === 0 ? 'no response' : status}`)
   failures.push(`${app}: boot`)
 }
 

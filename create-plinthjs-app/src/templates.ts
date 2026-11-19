@@ -3476,8 +3476,8 @@ const sharedCore: readonly TemplateFile[] = [
   { path: 'storage/framework/sessions/.gitignore', contents: storageGitignore },
   { path: 'storage/framework/views/.gitignore', contents: storageGitignore },
   { path: 'storage/logs/.gitignore', contents: storageGitignore },
-  { path: 'tests/Feature/ExampleTest.ts', contents: featureTest },
-  { path: 'tests/Unit/ExampleTest.ts', contents: unitTest },
+  { path: 'tests/Feature/Example.test.ts', contents: featureTest },
+  { path: 'tests/Unit/Example.test.ts', contents: unitTest },
 ]
 
 /**

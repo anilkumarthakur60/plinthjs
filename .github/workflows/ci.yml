@@ -1,7 +1,7 @@
 name: CI
 
-# Typecheck, lint, format and test. Runs in parallel with the Release workflow (which only builds
-# and publishes), so a release is not held up by the test suite.
+# Every check runs as its own job, in parallel, on pull requests and pushes to main. The Release
+# workflow only builds and publishes, so a release is never held up by this suite.
 
 on:
   pull_request:
@@ -16,22 +16,76 @@ permissions:
   contents: read
 
 jobs:
-  check:
+  lint:
+    name: Lint and format
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - run: pnpm lint
+      - run: pnpm format:check
 
-      - uses: pnpm/action-setup@v4
+  typecheck:
+    name: Typecheck
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - run: pnpm typecheck
 
-      - uses: actions/setup-node@v4
+  test:
+    name: Test (Node ${{ matrix.node }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ['22', '24']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
         with:
-          node-version: 24
-          cache: pnpm
-
-      - run: pnpm install --frozen-lockfile
-
-      - run: pnpm build
-
-      - run: pnpm check
-
+          node-version: ${{ matrix.node }}
       - run: pnpm test
+
+  packages:
+    name: Package exports and types
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - run: pnpm build
+      - run: node scripts/validate-packages.mjs
+
+  scaffold:
+    name: Scaffolded app end to end
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - run: pnpm build
+      - run: node scripts/e2e-scaffold.mjs
+
+  docs:
+    name: Docs build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - run: pnpm docs:build
+
+  # A single status to require in branch protection.
+  ci:
+    name: CI passed
+    if: always()
+    needs: [lint, typecheck, test, packages, scaffold, docs]
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          echo '${{ toJSON(needs) }}'
+          if [ "${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}" = "true" ]; then exit 1; fi

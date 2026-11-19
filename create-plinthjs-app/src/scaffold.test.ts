@@ -45,7 +45,8 @@ describe('scaffold', () => {
     expect(written).toContain('resources/views/welcome.plinth')
     expect(written).toContain('storage/logs/.gitignore')
     expect(written).toContain('public/robots.txt')
-    expect(written).toContain('tests/Feature/ExampleTest.ts')
+    expect(written).toContain('tests/Feature/Example.test.ts')
+    expect(written).toContain('tests/Unit/Example.test.ts')
 
     // A ready-to-run .env is generated with a fresh base64 APP_KEY (no manual key:generate).
     expect(written).toContain('.env')

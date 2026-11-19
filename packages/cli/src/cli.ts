@@ -4,8 +4,12 @@ import path from 'node:path'
 import { declaredPlinthPackages, findProject, readJson } from './project.js'
 import { chooseRunner, hasTsx } from './runner.js'
 
-/** The CLI's own version, kept in step with the package. */
-export const CLI_VERSION = '0.1.1'
+/** Injected from package.json by the build (tsup `define`); undefined when run from source. */
+declare const __CLI_VERSION__: string | undefined
+
+/** The CLI's own version: the package version at build time, `0.0.0-dev` when run from source. */
+export const CLI_VERSION: string =
+  typeof __CLI_VERSION__ === 'string' ? __CLI_VERSION__ : '0.0.0-dev'
 
 /** Where the CLI writes text. Injected so the whole thing is testable. */
 export interface Io {

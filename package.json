@@ -28,7 +28,9 @@
     "docs:dev": "pnpm docs:api && vitepress dev docs",
     "docs:build": "pnpm docs:api && vitepress build docs",
     "docs:preview": "vitepress preview docs",
-    "release:harden": "node scripts/harden-packages.mjs"
+    "release:harden": "node scripts/harden-packages.mjs",
+    "validate:packages": "node scripts/validate-packages.mjs",
+    "e2e:scaffold": "node scripts/e2e-scaffold.mjs"
   },
   "pnpm": {
     "onlyBuiltDependencies": [
@@ -37,6 +39,7 @@
     ]
   },
   "devDependencies": {
+    "@arethetypeswrong/cli": "^0.18.5",
     "@changesets/cli": "^2.27.10",
     "@eslint/js": "^10.0.1",
     "@types/node": "^22.19.19",
@@ -47,6 +50,7 @@
     "eslint-plugin-import-x": "^4.16.2",
     "eslint-plugin-unicorn": "^64.0.0",
     "prettier": "^3.8.3",
+    "publint": "^0.3.25",
     "tsup": "^8.3.5",
     "turbo": "^2.3.3",
     "typedoc": "^0.28.20",

@@ -4,7 +4,7 @@ import path from 'node:path'
 
 import { afterEach, describe, expect, it } from 'vitest'
 
-import plinth from '.'
+import defaultExport, { plinth } from '.'
 
 import type { ConfigEnv, Plugin, ResolvedConfig, UserConfig, ViteDevServer } from 'vite'
 
@@ -140,5 +140,9 @@ describe('manifest relocation', () => {
     const target = path.join(outDir, 'manifest.json')
     expect(existsSync(target)).toBe(true)
     expect(JSON.parse(readFileSync(target, 'utf8'))).toEqual({ 'a.ts': { file: 'x.js' } })
+  })
+
+  it('exports the plugin both by name and as the default export', () => {
+    expect(defaultExport).toBe(plinth)
   })
 })

@@ -66,7 +66,7 @@ const DEFAULT_DEV_URL = 'http://localhost:5173'
  * export default defineConfig({ plugins: [plinth({ input: ['resources/js/app.tsx'], refresh: true })] })
  * ```
  */
-export default function plinth(config: string | string[] | PlinthViteOptions): Plugin[] {
+export function plinth(config: string | string[] | PlinthViteOptions): Plugin[] {
   const options = resolveOptions(config)
   const plugins: Plugin[] = [plinthPlugin(options)]
   if (options.refresh.length > 0) plugins.push(fullReloadPlugin(options.refresh))
@@ -230,3 +230,5 @@ function globToRegExp(glob: string): RegExp {
   }
   return new RegExp(`^${pattern}$`)
 }
+
+export default plinth

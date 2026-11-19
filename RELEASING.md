@@ -47,6 +47,20 @@ repository secret for that when it is set.
    Then run `pnpm release:trust` again so the new packages trust the workflow too, and
    delete the `NPM_TOKEN` secret.
 
+## Locking down publishing (optional, after the first successful release)
+
+Once a release has gone out through the workflow, disallow tokens on every package so that only the
+workflow (trusted publishing) or a 2FA-approved manual publish can release them:
+
+```bash
+node scripts/harden-packages.mjs --dry-run   # list what would change
+pnpm release:harden                          # apply (approve in the browser with your passkey)
+```
+
+This sets each package to "Require two-factor authentication and disallow tokens". The workflow
+keeps working because trusted publishing does not use tokens. Packages that are not on npm yet are
+skipped; publish them once, run `pnpm release:trust`, then run this again.
+
 ## Checking what would be published
 
 ```bash

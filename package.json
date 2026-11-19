@@ -27,7 +27,8 @@
     "docs:api": "typedoc",
     "docs:dev": "pnpm docs:api && vitepress dev docs",
     "docs:build": "pnpm docs:api && vitepress build docs",
-    "docs:preview": "vitepress preview docs"
+    "docs:preview": "vitepress preview docs",
+    "release:harden": "node scripts/harden-packages.mjs"
   },
   "pnpm": {
     "onlyBuiltDependencies": [

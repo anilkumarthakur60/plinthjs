@@ -1,6 +1,6 @@
 /**
  * WebSocket frame codec (RFC 6455 §5) - the wire format every message rides on after the
- * {@link "./handshake" | handshake}. This is the byte-level layer beneath Reverb's Pusher-style JSON
+ * {@link "./handshake" | handshake}. This is the byte-level layer beneath the Pusher-style JSON
  * protocol. Dependency-free: Node `Buffer` only.
  *
  * Frame layout (most significant bit first):

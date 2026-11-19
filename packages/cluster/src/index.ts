@@ -5,24 +5,24 @@
  *
  * A conventional runtime boots the framework on **every** request and discards it; the persistent server boots the
  * {@link import('@plinthjs/core').Application} **once** and reuses that warm instance across many
- * requests. The {@link OctaneWorker} is the testable core of that model - it runs each request
+ * requests. The {@link ClusterWorker} is the testable core of that model - it runs each request
  * through the warm {@link import('@plinthjs/http').HttpKernel} without re-bootstrapping and then flushes
  * per-request container state (scoped/request-bound instances) so requests stay isolated. That flush
  * is the central correctness property of a long-lived server and runs after every request, success or
- * failure. The {@link OctaneServer} serves a warm worker over `node:http`, optionally forking a pool
+ * failure. The {@link ClusterServer} serves a warm worker over `node:http`, optionally forking a pool
  * of worker processes with `node:cluster`.
  */
 
-/** The Plinth version this build of `octane` ships with. */
+/** The Plinth version this build of `cluster` ships with. */
 export const VERSION = '0.1.0'
 
-export { OctaneServer, type OctaneServeOptions } from './server'
+export { ClusterServer, type ClusterServeOptions } from './server'
 export {
   type BootHook,
-  type OctaneContext,
-  type OctaneContextFactory,
-  OctaneWorker,
-  type OctaneWorkerInit,
+  type ClusterContext,
+  type ClusterContextFactory,
+  ClusterWorker,
+  type ClusterWorkerInit,
   type RequestHandledHook,
   type RequestHook,
   type TerminateHook,

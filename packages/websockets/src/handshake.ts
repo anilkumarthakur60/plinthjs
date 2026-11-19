@@ -1,5 +1,5 @@
 /**
- * WebSocket opening handshake (RFC 6455 §4.2.2) - the part of Reverb's connection setup
+ * WebSocket opening handshake (RFC 6455 §4.2.2) - the part of connection setup
  * that upgrades a plain HTTP request to a WebSocket. Built on `node:crypto` only.
  *
  * A client sends `GET … Upgrade: websocket` with a random `Sec-WebSocket-Key`. The server proves it

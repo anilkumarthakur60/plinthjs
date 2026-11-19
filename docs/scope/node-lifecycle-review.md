@@ -10,7 +10,7 @@
 ## The one-sentence verdict
 
 The feature surface is at framework-style and the per-request machinery is genuinely well built,
-but the framework still _assumes PHP's die-after-each-request world_: state scoping, connection
+but the framework still _assumes a process that dies after each request_: state scoping, connection
 handling, shutdown, supervision, and the generated config tree all need the long-lived-Node-process
 treatment before a scaffolded app is honest in production.
 
@@ -33,7 +33,7 @@ typecheck CI step is still recommended so template/API drift cannot ship again (
 1. Graceful shutdown helper in @plinthjs/http (SIGTERM/SIGINT → stop accepting → drain in-flight → close DB → `app.terminate()`), wired into every generated entry.
 1. Errors must land somewhere by default: report sink defaults to `console.error`, scaffold wires `config/logging.ts` to a real @plinthjs/logging channel, APP_DEBUG drives a dev error page.
 1. Fix the malformed-Cookie-header 500 and the malformed-request-target 500 (parse defensively → 400).
-1. HTTP throttle middleware on @plinthjs/rate-limiter; apply to login/register in the starter (Breeze parity: 5/min).
+1. HTTP throttle middleware on @plinthjs/rate-limiter; apply to login/register in the starter (5/min).
 1. Wire `config/session.ts` into `SessionManager`/`startSession` (driver, lifetime, cookie name, Secure, SameSite, domain) + trust-proxy so Secure works behind TLS terminators; add session GC lottery; exempt `/up` from sessions.
 1. Validate APP_KEY at boot (fail closed in production), use it for cookie integrity / `SESSION_ENCRYPT`.
 
@@ -42,7 +42,7 @@ typecheck CI step is still recommended so template/API drift cannot ship again (
 1. A durable queue driver - the scaffold already migrates a `jobs` table; add a database-backed queue + a redis driver, and make the Queue contract async-friendly so durable drivers are possible.
 1. A real `queue:work` daemon: poll/sleep/backoff loop, job timeout, SIGTERM drain (finish current job), max-jobs/max-time/memory-limit recycling - then a scaffolded worker entry.
 1. A scheduler driver: `schedule:run` console command + a minute loop (`schedule:work`), overlap locks that work cross-process, timezone support.
-1. Octane worker recycling (max-requests/memory) and a supervised-restart backoff.
+1. Cluster worker recycling (max-requests/memory) and a supervised-restart backoff.
 
 **P2 - productize:**
 
@@ -62,7 +62,7 @@ typecheck CI step is still recommended so template/API drift cannot ship again (
 - The generated bootstrap gets dotenv-before-config right for the HTTP path: `import './env.js'` is the first statement of bootstrap/app.ts (templates.ts:189) so config modules' module-scope env() reads see .env values, and real environment variables correctly take precedence over the file (templates.ts:244).
 - HttpKernel renders errors inside the pipeline so global middleware always receive a real Response from next() and can still save sessions/set cookies on failure, and report() is isolated from render() so a throwing reporter cannot break rendering (packages/http/src/kernel.ts:91-98, 104-126) - robust design for an always-on process.
 - The deferred-provider sync-resolution deviation is explicitly documented at the API surface rather than hidden (packages/core/src/application.ts:192-197).
-- Octane's worker flushes per-request container state in a finally block so flushing survives a throwing kernel/hook (packages/cluster/src/worker.ts:189-192) - the right instinct about long-lived Node processes, even though the scope granularity is wrong (see findings).
+- Cluster's worker flushes per-request container state in a finally block so flushing survives a throwing kernel/hook (packages/cluster/src/worker.ts:189-192) - the right instinct about long-lived Node processes, even though the scope granularity is wrong (see findings).
 - Config cache snapshots are structuredClone'd both on hydrate and produce (packages/core/src/config.ts:36, 197) so the live repository never shares mutable structure with the cache artifact.
 - Lifecycle callback firing iterates by fixed length, deliberately preventing reentrant callback registration from extending the current pass (packages/core/src/application.ts:441-448, 309-315).
 - The node:http adapter's dispatch catch distinguishes headersSent stream failures (destroy the socket) from pre-header failures (clean 500) (packages/http/src/server.ts:33-41).
@@ -72,7 +72,7 @@ typecheck CI step is still recommended so template/API drift cannot ship again (
 ### [CRITICAL] Request 'scope' is container-global, not async-context-scoped: scoped() bindings leak across concurrent requests in a long-lived Node process
 
 - **Where:** `packages/cluster/src/worker.ts:202-204`
-- **Problem:** a request-per-process runtime gets per-request isolation for free because the process dies per request; Node does not, and Plinth keys 'scope' to the shared container instead of the async execution context. (1) In the default scaffolded server (public/index.ts -> serve(kernel)), forgetScopedInstances is never called, so the documented per-request `scoped()` API silently behaves as a process-wide `singleton()` - a scoped 'current user'/'request context' service is shared across all users' requests. (2) Even under Octane, node:http interleaves concurrent requests on one Application: two in-flight requests share the same scoped instance, and request A's finally-flush drops cached scoped instances out from under still-running request B, which then lazily rebuilds a fresh instance mid-request (torn state). Both modes can cross-contaminate per-user state - corruption, potentially a security issue.
+- **Problem:** a request-per-process runtime gets per-request isolation for free because the process dies per request; Node does not, and Plinth keys 'scope' to the shared container instead of the async execution context. (1) In the default scaffolded server (public/index.ts -> serve(kernel)), forgetScopedInstances is never called, so the documented per-request `scoped()` API silently behaves as a process-wide `singleton()` - a scoped 'current user'/'request context' service is shared across all users' requests. (2) Even under Cluster, node:http interleaves concurrent requests on one Application: two in-flight requests share the same scoped instance, and request A's finally-flush drops cached scoped instances out from under still-running request B, which then lazily rebuilds a fresh instance mid-request (torn state). Both modes can cross-contaminate per-user state - corruption, potentially a security issue.
 - **Fix:** Make scope async-context-based, the Node idiom (Adonis/Nest request scope): back scoped instance storage with AsyncLocalStorage (core already ships Context over ALS in context.ts) - Container.make stores/reads scoped instances from an ALS store, and HttpKernel.handle (and queue job execution) opens a fresh store per request via storage.run(). Remove the global flush-after-response model, or at minimum document loudly that scoped() is unsafe under the default server and only valid with serialized request handling.
 - **Verifier:** Confirmed on every cited point, plus empirically reproduced.
 
@@ -165,7 +165,7 @@ typecheck CI step is still recommended so template/API drift cannot ship again (
 - The SPA stack's /build asset fallback does proper path-traversal containment (normalize + startsWith(BUILD_DIR + sep), templates.ts:2695-2697) instead of naive joins.
 - The `plinth` command (`@plinthjs/cli`) finds the project from any folder and runs the console entry through tsx.
 - The scaffolder CLI itself is well engineered: pure scaffold() behind an injectable FsSeam, --dry-run via a plan filesystem, refusal to overwrite non-empty directories, npm-name validation, non-interactive TTY fallback with explicit defaulting notes, and best-effort git/install that degrades to printed hints (index.ts:408-499, scaffold.ts:119-146).
-- The console entry explicitly closes the DB after kernel.run so a pooled MySQL driver doesn't keep the process alive (templates.ts:1655-1659) - a real Node lifecycle detail most ports from PHP-style frameworks miss.
+- The console entry explicitly closes the DB after kernel.run so a pooled MySQL driver doesn't keep the process alive (templates.ts:1655-1659) - a real Node lifecycle detail ports of request-per-process frameworks often miss.
 - The framework's ExceptionHandler architecture (report/render split, reportable callbacks, exception mapping, duplicate suppression, container-resolvable handler) is production-grade - the problem is only that the scaffold never wires it.
 
 **Verified critical/high findings** (each survived an adversarial re-check):
@@ -194,7 +194,7 @@ typecheck CI step is still recommended so template/API drift cannot ship again (
 ### [HIGH] No production run or migrate path: `start` and `plinth` require tsx (a devDependency); the tsup `build` output is never used by anything
 
 - **Where:** `create-plinth-app/src/templates.ts:3016`
-- **Problem:** A standard production deploy (`npm ci --omit=dev && npm start`) fails: tsx is absent. The `build` script's dist/index.js is referenced by no script and no README section, so it is decorative. Worse, even if you run the bundle with `node dist/index.js`, migrations are impossible in production: plinth and loadMigrations() both depend on tsx transpiling `.ts` sources that tsup did not bundle. There is no documented or working answer to 'how do I run this app and its migrations on a server' - the very first question of any real deployment. The reference skeleton has no such gap (PHP needs no build), so this is precisely where the port needed Node-specific design.
+- **Problem:** A standard production deploy (`npm ci --omit=dev && npm start`) fails: tsx is absent. The `build` script's dist/index.js is referenced by no script and no README section, so it is decorative. Worse, even if you run the bundle with `node dist/index.js`, migrations are impossible in production: plinth and loadMigrations() both depend on tsx transpiling `.ts` sources that tsup did not bundle. There is no documented or working answer to 'how do I run this app and its migrations on a server' - the very first question of any real deployment. The reference skeleton has no such gap, so this is precisely where the port needed Node-specific design.
 - **Fix:** Either commit to the tsx runtime (move tsx to dependencies, document `NODE_ENV=production tsx public/index.ts` + `tsx plinth migrate`, drop tsup) or commit to a build (add `start:prod`: `node dist/index.js`, build plinth/console + migrations as additional tsup entries with a static migration manifest instead of readdirSync of .ts). Today the scaffold half-does both and neither works.
 - **Verifier:** Confirmed in full; refutation attempts failed.
 
@@ -231,12 +231,12 @@ typecheck CI step is still recommended so template/API drift cannot ship again (
 | low    | Registration has a select-then-insert race on email uniqueness that surfaces as an unlogged 500                                                       | Wrap the insertGetId in try/catch and translate a constraint violation into the same flashError('That email address is already registered.') redirect - also a good teaching example in starter code.                            |
 | low    | mysql2 is a hard dependency of every generated stack, including pure-SQLite apps                                                                      | Move mysql2 to an install-on-demand path: either prompt for the database in create-plinth-app and only add mysql2 when MySQL is chosen, or document `npm install mysql2` in config/database.ts and make MySqlDriver's requ…      |
 
-## Long-running processes (queue, scheduler, octane, console)
+## Long-running processes (queue, scheduler, cluster, console)
 
 **Done right:**
 
-- OctaneWorker's per-request isolation is genuinely correct for a warm-boot Node server: the scoped-instance flush runs in a `finally` so it happens even when the kernel throws (packages/cluster/src/worker.ts:189-193), and tick timers are `unref()`d so they never hold the process open (worker.ts:239).
-- Octane's cluster path is carefully guarded: `node:cluster` is lazily imported only when workers > 1 and never forks under a test runner (packages/cluster/src/server.ts:56-62, 82-85), and the worker is booted before the socket opens so the first request is served warm (server.ts:89-95).
+- ClusterWorker's per-request isolation is genuinely correct for a warm-boot Node server: the scoped-instance flush runs in a `finally` so it happens even when the kernel throws (packages/cluster/src/worker.ts:189-193), and tick timers are `unref()`d so they never hold the process open (worker.ts:239).
+- Cluster's cluster path is carefully guarded: `node:cluster` is lazily imported only when workers > 1 and never forks under a test runner (packages/cluster/src/server.ts:56-62, 82-85), and the worker is booted before the socket opens so the first request is served warm (server.ts:89-95).
 - Queue retry semantics (tries, maxExceptions, backoff arrays, release-does-not-consume-an-attempt) are factored into shared helpers (`runWithRetries`/`runOnce`, packages/queue/src/queue.ts:126-194) used by both drivers so semantics cannot drift, and time is injected everywhere via a Clock seam - deterministic and testable, very Node-idiomatic.
 - ArrayQueue.work() measures due-ness against the instant the drain started (queue.ts:413-427), so a job that perpetually releases itself cannot spin a drain forever - a real footgun pre-empted.
 - The cron engine implements the obscure dom/dow 'either field matches when both are restricted' convention correctly and bounds nextRunDate scanning so an impossible expression throws instead of spinning (packages/scheduling/src/cron.ts:157-162, 174-183).
@@ -259,10 +259,10 @@ typecheck CI step is still recommended so template/API drift cannot ship again (
 - **Fix:** Make the Queue contract async (pop(): Promise<QueuedJob | undefined>, size(): Promise<number>), add a job registry + JSON payload serialization, and implement the database driver against the already-scaffolded jobs table. Until then, remove the phantom `database` connection from the scaffold.
 - **Verifier:** Every element verified against source.
 
-### [HIGH] No SIGTERM/SIGINT handling or graceful drain in any long-running surface - workers, octane, scheduler all die mid-flight
+### [HIGH] No SIGTERM/SIGINT handling or graceful drain in any long-running surface - workers, cluster, scheduler all die mid-flight
 
 - **Where:** `packages/cluster/src/server.ts:146`
-- **Problem:** Under pm2/systemd/k8s, shutdown is a SIGTERM followed by SIGKILL after a grace period. Node's default SIGTERM behavior terminates the process immediately: in-flight HTTP responses are cut, a job in the middle of handle() is killed without firing failed()/JobFailed, and Application.terminate()/worker terminate hooks never run. The reference Worker traps SIGTERM and finishes the current job ($shouldQuit); Octane drains workers. Additionally, even when stop() is called manually, `server.close()` without `closeIdleConnections()` waits forever on keep-alive sockets (Node ≥18.2 provides it), so a clean drain can stall past the kill deadline.
+- **Problem:** Under pm2/systemd/k8s, shutdown is a SIGTERM followed by SIGKILL after a grace period. Node's default SIGTERM behavior terminates the process immediately: in-flight HTTP responses are cut, a job in the middle of handle() is killed without firing failed()/JobFailed, and Application.terminate()/worker terminate hooks never run. The reference Worker traps SIGTERM and finishes the current job ($shouldQuit); Cluster drains workers. Additionally, even when stop() is called manually, `server.close()` without `closeIdleConnections()` waits forever on keep-alive sockets (Node ≥18.2 provides it), so a clean drain can stall past the kill deadline.
 - **Fix:** Add a shutdown coordinator: process.once('SIGTERM'|'SIGINT') → stop accepting (server.close() + server.closeIdleConnections()), let the in-flight job/request finish, run terminate hooks, exit 0 - with a hard deadline (e.g. 30s) that force-exits non-zero. Expose the same hook for the worker loop ('finish current job, then stop').
 - **Verifier:** CONFIRMED.
 
@@ -291,7 +291,7 @@ typecheck CI step is still recommended so template/API drift cannot ship again (
 
 | Sev    | Finding                                                                                                                                                                             | Fix                                                                                                                                                                                                                              |
 | ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| medium | Octane has no worker recycling (max-requests/memory), and the cluster respawn is an unconditional refork with no backoff and no shutdown path                                       | Recycle the worker (or child) after N requests / RSS threshold via a clean exit the primary detects; add exponential backoff + a max-respawns-per-minute cap on the exit handler; implement primary-side stop() that remo…       |
+| medium | Cluster has no worker recycling (max-requests/memory), and the cluster respawn is an unconditional refork with no backoff and no shutdown path                                      | Recycle the worker (or child) after N requests / RSS threshold via a clean exit the primary detects; add exponential backoff + a max-respawns-per-minute cap on the exit handler; implement primary-side stop() that remo…       |
 | medium | The scaffolded app cannot run a queue worker or scheduler at all - no queue:work, no worker entry, no @plinthjs/queue wiring despite shipping queue config and a jobs migration     | Once findings 1/2/5 land in @plinthjs/queue and @plinthjs/scheduling, scaffold QueueWorkCommand and ScheduleRunCommand/ScheduleWorkCommand registered in routes/console.ts, plus README guidance for pm2/systemd/k8s (stop sign… |
 | medium | Console entry has no error boundary: a throwing or unknown command rejects the top-level await - raw stack trace, exit via unhandled-rejection path, and closeDatabase() is skipped | Wrap kernel.run in try/catch/finally in the console entry (render the message via Output, set exitCode = 1, always await closeDatabase()), and/or have Kernel.run catch command throws and unknown names, print, and retu…       |
 | low    | Scheduler is UTC-only: no timezone support on events or the schedule, so dailyAt('13:30') means 13:30 UTC regardless of app timezone                                                | Add event.timezone(tz: string) implemented dependency-free with Intl.DateTimeFormat('en-US', { timeZone, ... }).formatToParts to extract local minute/hour/day fields for matching - no library needed, and DST-correct.         |

@@ -1,7 +1,7 @@
 /**
  * The `Searchable` contract - the conventional API trait equivalent. A searchable model
  * exposes three things to the search subsystem: the index it lives in ({@link Searchable.searchableAs}),
- * its stable primary key ({@link Searchable.getScoutKey}), and the flat document that actually gets
+ * its stable primary key ({@link Searchable.getSearchKey}), and the flat document that actually gets
  * indexed ({@link Searchable.toSearchableArray}). Engines never touch the model directly; they only
  * ever see these three projections, so the same record can back any engine.
  *
@@ -10,8 +10,8 @@
  * from the model's table name and key, expressed for plain objects.
  */
 
-/** A scout key - a record's stable identity within its index. Follows the usual `getScoutKey()`. */
-export type ScoutKey = string | number
+/** A search key - a record's stable identity within its index. Follows the usual `getSearchKey()`. */
+export type SearchKey = string | number
 
 /** A single indexed document: a flat bag of field values, the `toSearchableArray()` return shape. */
 export type SearchableDocument = Record<string, unknown>
@@ -24,7 +24,7 @@ export interface Searchable {
   /** The index this record belongs to - e.g. a table/collection name. */
   searchableAs: () => string
   /** This record's stable key within its index - the value engines store and return from `keys()`. */
-  getScoutKey: () => ScoutKey
+  getSearchKey: () => SearchKey
   /** The flat document to index for this record - the fields matching/constraints run against. */
   toSearchableArray: () => SearchableDocument
 }
@@ -45,11 +45,11 @@ export interface MakeSearchableOptions {
   toDocument?: (record: SearchableDocument) => SearchableDocument
 }
 
-/** Reads the `key` field from a record and coerces it to a {@link ScoutKey}, erroring when absent. */
-function deriveKey(record: SearchableDocument, key: string): ScoutKey {
+/** Reads the `key` field from a record and coerces it to a {@link SearchKey}, erroring when absent. */
+function deriveKey(record: SearchableDocument, key: string): SearchKey {
   const raw = record[key]
   if (typeof raw === 'string' || typeof raw === 'number') return raw
-  throw new Error(`Searchable record is missing a [${key}] scout key.`)
+  throw new Error(`Searchable record is missing a [${key}] search key.`)
 }
 
 /**
@@ -66,7 +66,7 @@ export function makeSearchable(
     options.toDocument ?? ((value: SearchableDocument): SearchableDocument => ({ ...value }))
   return {
     searchableAs: (): string => options.index,
-    getScoutKey: (): ScoutKey => deriveKey(record, keyField),
+    getSearchKey: (): SearchKey => deriveKey(record, keyField),
     toSearchableArray: (): SearchableDocument => project(record),
   }
 }

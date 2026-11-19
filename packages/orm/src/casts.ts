@@ -41,7 +41,7 @@ function isCastObject(cast: CastType): cast is Cast {
 
 /**
  * Apply the read side of a cast. `null`/`undefined` pass
- * through untouched for every built-in cast, mirroring Eloquent.
+ * through untouched for every built-in cast.
  */
 export function castGet(cast: CastType, value: unknown, model: Model): unknown {
   if (isCastObject(cast)) return cast.get(value, model)

@@ -1,8 +1,8 @@
 /**
- * Recorders and entry builders - the Pulse `Recorders\*Recorder` equivalents, headless.
+ * Recorders and entry builders - the Monitor `Recorders\*Recorder` equivalents, headless.
  *
  * Typically, a recorder subscribes to a framework event (a query run, a request handled, an
- * exception reported) and translates it into one or more Pulse entries. Plinth is a library, so wiring
+ * exception reported) and translates it into one or more Monitor entries. Plinth is a library, so wiring
  * a recorder to a live framework signal is the **application's** job - here we provide the pure entry
  * builders a recorder is made of.
  *
@@ -11,14 +11,14 @@
  * never touches the clock - given the same input it produces the same draft, so it is trivially
  * testable. Several builders take a **threshold** and return `undefined` for measurements below it
  *: only the *interesting* slow
- * outliers are worth recording. To record, hand a draft to {@link Pulse.ingest}.
+ * outliers are worth recording. To record, hand a draft to {@link Monitor.ingest}.
  *
  * Wiring these to live events - subscribing to the query/request/exception signals and calling the
  * recorder - is the host application's job; this package only supplies the builders.
  */
 
 /**
- * The `type` + `key` + optional `value`/`tags` half of a `PulseEntry` - everything a builder can
+ * The `type` + `key` + optional `value`/`tags` half of a `MonitorEntry` - everything a builder can
  * determine from its domain input, before the recorder stamps the `timestamp`.
  */
 export interface EntryDraft {
@@ -44,8 +44,8 @@ export interface ThresholdOptions {
 /** */
 export const DEFAULT_SLOW_THRESHOLD = 1000
 
-/** The metric {@link PulseEntry.type} each builder records under - the Pulse entry types. */
-export const PulseType = {
+/** The metric {@link MonitorEntry.type} each builder records under - the Monitor entry types. */
+export const MonitorType = {
   /** A query slower than its threshold. */
   SlowQuery: 'slow_query',
   /** A request slower than its threshold. */
@@ -64,7 +64,7 @@ export const PulseType = {
 
 /**
  * Build a `slow_query` entry draft for a query that took `durationMs`, keyed by the `sql` - the
- * Pulse `SlowQueries` recorder equivalent. Returns `undefined` when `durationMs` is below
+ * Monitor `SlowQueries` recorder equivalent. Returns `undefined` when `durationMs` is below
  * `options.threshold` (default {@link DEFAULT_SLOW_THRESHOLD}), so only genuinely slow queries are
  * recorded; the `value` is the duration so `max`/`p95` aggregates surface the worst offenders.
  */
@@ -75,12 +75,12 @@ export function slowQuery(
 ): EntryDraft | undefined {
   const threshold = options?.threshold ?? DEFAULT_SLOW_THRESHOLD
   if (durationMs < threshold) return undefined
-  return { type: PulseType.SlowQuery, key: sql, value: durationMs }
+  return { type: MonitorType.SlowQuery, key: sql, value: durationMs }
 }
 
 /**
  * Build a `slow_request` entry draft for a request that took `durationMs`, keyed by the `route` - the
- * Pulse `SlowRequests` recorder equivalent. Returns `undefined` when `durationMs` is below
+ * Monitor `SlowRequests` recorder equivalent. Returns `undefined` when `durationMs` is below
  * `options.threshold` (default {@link DEFAULT_SLOW_THRESHOLD}); the `value` is the duration.
  */
 export function slowRequest(
@@ -90,7 +90,7 @@ export function slowRequest(
 ): EntryDraft | undefined {
   const threshold = options?.threshold ?? DEFAULT_SLOW_THRESHOLD
   if (durationMs < threshold) return undefined
-  return { type: PulseType.SlowRequest, key: route, value: durationMs }
+  return { type: MonitorType.SlowRequest, key: route, value: durationMs }
 }
 
 /**
@@ -100,32 +100,32 @@ export function slowRequest(
  */
 export function exceptionEntry(error: Error): EntryDraft {
   const name = error.name
-  return { type: PulseType.Exception, key: name, tags: [name] }
+  return { type: MonitorType.Exception, key: name, tags: [name] }
 }
 
 /**
- * Build a cache-interaction entry draft, keyed by the cache `key` - the Pulse `CacheInteractions`
- * recorder equivalent. The {@link PulseEntry.type} is `cache_hit` when `hit` is `true`, else
+ * Build a cache-interaction entry draft, keyed by the cache `key` - the Monitor `CacheInteractions`
+ * recorder equivalent. The {@link MonitorEntry.type} is `cache_hit` when `hit` is `true`, else
  * `cache_miss`, so hit and miss rates aggregate separately. An occurrence metric (no value).
  */
 export function cacheInteraction(key: string, hit: boolean): EntryDraft {
-  return { type: hit ? PulseType.CacheHit : PulseType.CacheMiss, key }
+  return { type: hit ? MonitorType.CacheHit : MonitorType.CacheMiss, key }
 }
 
 /**
- * Build a `user_request` entry draft attributing a request to `userId` - the Pulse
+ * Build a `user_request` entry draft attributing a request to `userId` - the Monitor
  * `UserRequests` recorder equivalent. Keyed by the user id so `count` aggregates surface the busiest
  * users. An occurrence metric (no value).
  */
 export function userRequest(userId: string | number): EntryDraft {
-  return { type: PulseType.UserRequest, key: String(userId) }
+  return { type: MonitorType.UserRequest, key: String(userId) }
 }
 
 /**
  * Build a `queue` entry draft for a processed job that took `durationMs`, keyed by the `queue` name -
- * the Pulse `Queues` recorder equivalent. The `value` is the processing duration so
+ * the Monitor `Queues` recorder equivalent. The `value` is the processing duration so
  * `avg`/`p95`/`max` aggregates describe queue throughput.
  */
 export function queueEntry(queue: string, durationMs: number): EntryDraft {
-  return { type: PulseType.Queue, key: queue, value: durationMs }
+  return { type: MonitorType.Queue, key: queue, value: durationMs }
 }

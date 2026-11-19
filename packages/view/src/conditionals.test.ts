@@ -37,7 +37,7 @@ describe('@empty / @endempty', () => {
     }
   })
 
-  it('pairs with @isset as the Blade idiom', () => {
+  it('pairs with @isset as the usual idiom', () => {
     const template = '@isset(x)set@endisset@empty(x)empty@endempty'
     expect(render(template, { x: 'v' })).toBe('set')
     expect(render(template, {})).toBe('empty')

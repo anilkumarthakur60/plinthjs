@@ -1,20 +1,20 @@
 /**
- * `OctaneServer` - serves a warm {@link OctaneWorker} over Node's built-in `node:http`, the conventional
- * Octane *server* (the `swoole:start` / `frankenphp` equivalent, here over plain `node:http`). It
+ * `ClusterServer` - serves a warm {@link ClusterWorker} over Node's built-in `node:http`, the conventional
+ * Cluster *server* (the `swoole:start` / `frankenphp` equivalent, here over plain `node:http`). It
  * reuses `@plinthjs/http`'s {@link serve}/{@link createServer} adapter verbatim: that adapter drains a
  * Node request into a {@link Request}, calls `.handle(request)`, and flushes the {@link Response}.
- * Because an {@link OctaneWorker} exposes the very same `handle(request): Promise<Response>` contract
+ * Because an {@link ClusterWorker} exposes the very same `handle(request): Promise<Response>` contract
  * as an {@link HttpKernel}, the worker is dropped in where the kernel would go - so every served
  * request flows through the worker's warm-boot + per-request-flush path.
  *
  * Single-process mode (`workers: 1`) is the default and is all the tests use - no real socket or
- * cluster is touched until {@link OctaneServer.start} is called. For `workers > 1` the primary uses
+ * cluster is touched until {@link ClusterServer.start} is called. For `workers > 1` the primary uses
  * `node:cluster` to fork children that each boot their own warm worker over the shared listening
  * socket; the cluster path is a thin, guarded wrapper that never forks under a test runner.
  */
 import { createServer, serve } from '@plinthjs/http'
 
-import type { OctaneWorker } from './worker'
+import type { ClusterWorker } from './worker'
 import type { HttpKernel, Request, Response } from '@plinthjs/http'
 import type { Server } from 'node:http'
 
@@ -33,8 +33,8 @@ function asKernel(handler: RequestHandler): HttpKernel {
   return handler as unknown as HttpKernel
 }
 
-/** Options for {@link OctaneServer.start}. */
-export interface OctaneServeOptions {
+/** Options for {@link ClusterServer.start}. */
+export interface ClusterServeOptions {
   /** Port to listen on (`0` binds an ephemeral port, useful for tests). Defaults to `8000`. */
   port?: number
   /** Host/interface to bind. Defaults to `node:http`'s own default when omitted. */
@@ -61,23 +61,23 @@ function isUnderTestRunner(): boolean {
   )
 }
 
-export class OctaneServer {
-  private readonly worker: OctaneWorker
+export class ClusterServer {
+  private readonly worker: ClusterWorker
   private server: Server | undefined
 
-  /** Wrap a warm {@link OctaneWorker}; nothing is booted or bound until {@link OctaneServer.start}. */
-  constructor(worker: OctaneWorker) {
+  /** Wrap a warm {@link ClusterWorker}; nothing is booted or bound until {@link ClusterServer.start}. */
+  constructor(worker: ClusterWorker) {
     this.worker = worker
   }
 
   /**
    * Boot the worker and start serving it over `node:http`, resolving with the listening
    * {@link Server}. With `workers > 1` (and not under a test runner) the primary forks children via
-   * {@link OctaneServer.startCluster} and this resolves with `undefined` in the primary (children do
+   * {@link ClusterServer.startCluster} and this resolves with `undefined` in the primary (children do
    * the listening); single-worker mode always resolves with the live server. The worker is booted
    * before the socket opens so the first request is served warm, and its tick timers are started.
    */
-  async start(options: OctaneServeOptions = {}): Promise<Server | undefined> {
+  async start(options: ClusterServeOptions = {}): Promise<Server | undefined> {
     const workers = options.workers ?? 1
     if (workers > 1 && !isUnderTestRunner()) {
       return this.startCluster(options, workers)
@@ -86,7 +86,7 @@ export class OctaneServer {
   }
 
   /** Boot the worker, start its tick timers, and serve it in-process over `node:http`. */
-  private async startSingle(options: OctaneServeOptions): Promise<Server> {
+  private async startSingle(options: ClusterServeOptions): Promise<Server> {
     await this.worker.boot()
     this.worker.startTicking()
     const port = options.port ?? 8000
@@ -105,14 +105,14 @@ export class OctaneServer {
 
   /**
    * The primary side of multi-worker mode: fork `workers` children with `node:cluster`, each of which
-   * re-enters this process and (as a non-primary) runs {@link OctaneServer.startSingle} over the
+   * re-enters this process and (as a non-primary) runs {@link ClusterServer.startSingle} over the
    * shared socket. A child that exits is re-forked so the pool stays full. `node:cluster` is imported
-   * lazily and behind the {@link isUnderTestRunner} guard in {@link OctaneServer.start}, so it is
+   * lazily and behind the {@link isUnderTestRunner} guard in {@link ClusterServer.start}, so it is
    * never loaded or exercised by the test suite. Resolves with `undefined` in the primary; in a
    * child it serves and resolves with that child's server.
    */
   private async startCluster(
-    options: OctaneServeOptions,
+    options: ClusterServeOptions,
     workers: number,
   ): Promise<Server | undefined> {
     const clusterModule = await import('node:cluster')
@@ -129,18 +129,18 @@ export class OctaneServer {
     return this.startSingle(options)
   }
 
-  /** The live `node:http` server once {@link OctaneServer.start}ed in-process, else `undefined`. */
+  /** The live `node:http` server once {@link ClusterServer.start}ed in-process, else `undefined`. */
   getServer(): Server | undefined {
     return this.server
   }
 
   /** The warm worker this server drives. */
-  getWorker(): OctaneWorker {
+  getWorker(): ClusterWorker {
     return this.worker
   }
 
   /**
-   * Stop serving: close the listening socket (if any) and {@link OctaneWorker.terminate terminate}
+   * Stop serving: close the listening socket (if any) and {@link ClusterWorker.terminate terminate}
    * the worker (clearing tick timers and running terminate hooks). Safe to call when never started.
    */
   async stop(): Promise<void> {

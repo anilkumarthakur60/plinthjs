@@ -53,7 +53,7 @@ export type ColumnType =
   | 'macAddress'
   | 'enum'
   | 'set'
-  // The increments family (Blueprint.php 764-819): `increments()`/`integerIncrements()` share the
+  // The increments family: `increments()`/`integerIncrements()` share the
   // existing `increments` type; these four cover the sizes `increments` alone couldn't express - `tinyIncrements` for
   // TINYINT, up through `bigIncrements` for the 8-byte key `id()` now delegates to.
   | 'tinyIncrements'
@@ -66,7 +66,7 @@ export type ColumnType =
   | 'dateTimeTz'
   | 'timestampTz'
   | 'timeTz'
-  // Spatial/vector types (Blueprint.php 1477-1527). `geometry`/`geography` need PostGIS on
+  // Spatial/vector types. `geometry`/`geography` need PostGIS on
   // Postgres and MySQL's/MariaDB's native spatial extensions elsewhere; `vector` needs pgvector
   // on Postgres - see each grammar's `columnType()` class docs for what this port does, and does
   // not do, about the extension itself (an `ensureExtensionExists`-style helper vs. documenting
@@ -160,13 +160,13 @@ export class ColumnDefinition {
    * is implemented and every other grammar's throws.
    */
   computedExpression: string | undefined
-  /** Whether the column is hidden from `SELECT *` (MySQL only; the `->invisible()` equivalent). */
+  /** Whether the column is hidden from `SELECT *` (MySQL only). */
   isInvisible = false
-  /** The DDL lock mode for this column operation (`'none'|'shared'|'default'|'exclusive'`; MySQL only - the `->lock()` equivalent). */
+  /** The DDL lock mode for this column operation (`'none'|'shared'|'default'|'exclusive'`; MySQL only). */
   lockMode: string | undefined
-  /** Use MySQL's instant-DDL algorithm for this column operation (the `->instant()` equivalent). */
+  /** Use MySQL's instant-DDL algorithm for this column operation. */
   isInstant = false
-  /** Mark a virtual generated column as persisted on disk (SQL Server only; the `->persisted()` equivalent). */
+  /** Mark a virtual generated column as persisted on disk (SQL Server only). */
   isPersisted = false
   /**
    * A Postgres identity-column expression (`->generatedAs()`): `true` for a bare
@@ -174,7 +174,7 @@ export class ColumnDefinition {
    * `GENERATED ... AS IDENTITY (...)`.
    */
   generatedAsExpression: string | boolean | undefined
-  /** Whether {@link generatedAsExpression} is `GENERATED ALWAYS` rather than `BY DEFAULT` (the `->always()` equivalent). */
+  /** Whether {@link generatedAsExpression} is `GENERATED ALWAYS` rather than `BY DEFAULT`. */
   isAlways = false
   /** Seed an auto-incrementing/identity column's next value (MySQL/Postgres; the `->startingValue()`/`->from()` equivalent). */
   startingValueNumber: number | undefined
@@ -186,20 +186,20 @@ export class ColumnDefinition {
     readonly parameters: ColumnParameters = {},
   ) {}
 
-  /** Mark the column NULL-able (the `->nullable()` equivalent). */
+  /** Mark the column NULL-able. */
   nullable(value = true): this {
     this.isNullable = value
     return this
   }
 
-  /** Set the column's literal DEFAULT (the `->default()` equivalent). */
+  /** Set the column's literal DEFAULT. */
   default(value: DefaultValue): this {
     this.defaultValue = value
     return this
   }
 
   /**
-   * Add a UNIQUE constraint (the `->unique()` equivalent). Bare, this stays the existing inline,
+   * Add a UNIQUE constraint. Bare, this stays the existing inline,
    * unnamed `UNIQUE` column constraint - every dialect's `compileColumn` still special-cases
    * `isUnique` exactly as before, so nothing already relying on that inline SQL changes. Given a
    * name, it instead becomes a genuinely named table-level unique index (see
@@ -217,7 +217,7 @@ export class ColumnDefinition {
     return this
   }
 
-  /** Mark the column as the PRIMARY KEY (the `->primary()` equivalent). */
+  /** Mark the column as the PRIMARY KEY. */
   primary(): this {
     this.isPrimary = true
     return this
@@ -248,19 +248,19 @@ export class ColumnDefinition {
     return this
   }
 
-  /** Mark the column UNSIGNED - a no-op on SQLite/Postgres (the `->unsigned()` equivalent). */
+  /** Mark the column UNSIGNED - a no-op on SQLite/Postgres. */
   unsigned(): this {
     this.isUnsigned = true
     return this
   }
 
-  /** Mark the integer primary key as AUTOINCREMENT (the `->autoIncrement()` equivalent). */
+  /** Mark the integer primary key as AUTOINCREMENT. */
   autoIncrement(): this {
     this.isAutoIncrement = true
     return this
   }
 
-  /** Default the column to `CURRENT_TIMESTAMP` (the `->useCurrent()` equivalent). */
+  /** Default the column to `CURRENT_TIMESTAMP`. */
   useCurrent(): this {
     this.isUseCurrent = true
     return this
@@ -318,7 +318,7 @@ export class ColumnDefinition {
   }
 
   /**
-   * Alter the existing column to this definition (the `->change()` equivalent). Compiles to
+   * Alter the existing column to this definition. Compiles to
    * `ALTER TABLE … MODIFY` on MySQL; SQLite cannot alter columns and throws a clear error.
    */
   change(): this {
@@ -326,20 +326,20 @@ export class ColumnDefinition {
     return this
   }
 
-  /** Hide the column from `SELECT *` (MySQL only; the `->invisible()` equivalent; a documented no-op elsewhere). */
+  /** Hide the column from `SELECT *` (MySQL only; a documented no-op elsewhere). */
   invisible(): this {
     this.isInvisible = true
     return this
   }
 
-  /** Set the DDL lock mode for this column operation (MySQL only; the `->lock()` equivalent; a documented no-op elsewhere). */
+  /** Set the DDL lock mode for this column operation (MySQL only; a documented no-op elsewhere). */
   lock(mode: string): this {
     this.lockMode = mode
     return this
   }
 
   /**
-   * Use MySQL's instant-DDL algorithm for this column operation (the `->instant()` equivalent) -
+   * Use MySQL's instant-DDL algorithm for this column operation -
    * the knob for altering a large production table without an exclusive, table-rewriting lock. A
    * documented no-op elsewhere.
    */
@@ -350,7 +350,7 @@ export class ColumnDefinition {
 
   /**
    * Mark a {@link virtualAs} generated column as persisted on disk, matching {@link storedAs}'s
-   * behaviour (SQL Server only; the `->persisted()` equivalent) - a documented no-op elsewhere,
+   * behaviour (SQL Server only; a documented no-op elsewhere,
    * where a virtual/stored distinction already exists independently of this flag.
    */
   persisted(): this {
@@ -359,7 +359,7 @@ export class ColumnDefinition {
   }
 
   /**
-   * Make this a SQL-standard IDENTITY column (Postgres only; the `->generatedAs()` equivalent).
+   * Make this a SQL-standard IDENTITY column (Postgres only).
    * Bare (`true`, the default) compiles to `GENERATED {ALWAYS|BY DEFAULT} AS IDENTITY`; a string
    * supplies sequence options (`GENERATED ... AS IDENTITY (start with 1000)`). Pair with
    * {@link always} to choose `ALWAYS` over the default `BY DEFAULT`.
@@ -371,7 +371,7 @@ export class ColumnDefinition {
 
   /**
    * Modifier for {@link generatedAs}: `GENERATED ALWAYS AS IDENTITY` instead of the default
-   * `GENERATED BY DEFAULT AS IDENTITY` (Postgres only; the `->always()` equivalent).
+   * `GENERATED BY DEFAULT AS IDENTITY` (Postgres only).
    */
   always(value = true): this {
     this.isAlways = value
@@ -409,11 +409,11 @@ export interface ForeignKeyDefinition {
   name: string
   onDeleteAction?: ForeignAction
   onUpdateAction?: ForeignAction
-  /** Whether the constraint is DEFERRABLE (Postgres only; the `->deferrable()` equivalent). */
+  /** Whether the constraint is DEFERRABLE (Postgres only). */
   isDeferrable?: boolean
   /** `INITIALLY IMMEDIATE` (true) vs. `INITIALLY DEFERRED` (false) - meaningful only alongside {@link isDeferrable}. */
   initiallyImmediateValue?: boolean
-  /** The DDL lock mode for this constraint operation (MySQL only; the `->lock()` equivalent). */
+  /** The DDL lock mode for this constraint operation (MySQL only). */
   lockMode?: string
 }
 
@@ -491,7 +491,7 @@ export class ForeignKeyBuilder {
   }
 
   /**
-   * Mark the constraint DEFERRABLE (Postgres only; the `->deferrable()` equivalent) - the check
+   * Mark the constraint DEFERRABLE (Postgres only; the check
    * can then be postponed to end-of-transaction via `SET CONSTRAINTS ... DEFERRED`, instead of
    * failing immediately on a statement that momentarily violates it mid-transaction.
    */
@@ -502,7 +502,7 @@ export class ForeignKeyBuilder {
 
   /**
    * Set whether a {@link deferrable} constraint checks immediately (`true`) or is deferred to
-   * commit by default (`false`) - the `->initiallyImmediate()` equivalent; a no-op unless
+   * commit by default (`false`) -; a no-op unless
    * {@link deferrable} was also called.
    */
   initiallyImmediate(value = true): this {
@@ -510,7 +510,7 @@ export class ForeignKeyBuilder {
     return this
   }
 
-  /** Set the DDL lock mode for this constraint operation (MySQL only; the `->lock()` equivalent). */
+  /** Set the DDL lock mode for this constraint operation (MySQL only). */
   lock(mode: string): this {
     this.definition.lockMode = mode
     return this
@@ -742,7 +742,7 @@ export class Blueprint {
   collationName: string | undefined
   /** The table's comment (`->comment()`) - MySQL/Postgres only; see {@link SchemaGrammar.compileTableComment}. */
   commentText: string | undefined
-  /** The new name this table should be renamed to (the `->rename()` equivalent), or `undefined`. */
+  /** The new name this table should be renamed to, or `undefined`. */
   renameToTable: string | undefined
 
   constructor(readonly table: string) {}
@@ -770,7 +770,7 @@ export class Blueprint {
   // --- Column types ----------------------------------------------------------
 
   /**
-   * A big (8-byte) auto-incrementing primary key column (the `->id()` equivalent) - an alias for
+   * A big (8-byte) auto-incrementing primary key column - an alias for
    * {@link bigIncrements}, matching the reference implementation's own `id() { return $this->bigIncrements($column); }`.
    */
   id(name = 'id'): ColumnDefinition {
@@ -785,7 +785,7 @@ export class Blueprint {
     return this.addColumn(name, 'increments').primary().autoIncrement().unsigned()
   }
 
-  /** Alias for {@link increments} (the `->integerIncrements()` equivalent). */
+  /** Alias for {@link increments}. */
   integerIncrements(name: string): ColumnDefinition {
     return this.increments(name)
   }
@@ -822,93 +822,93 @@ export class Blueprint {
     return this.addColumn(name, 'bigIncrements').primary().autoIncrement().unsigned()
   }
 
-  /** An INTEGER column (the `->integer()` equivalent). */
+  /** An INTEGER column. */
   integer(name: string): ColumnDefinition {
     return this.addColumn(name, 'integer')
   }
 
-  /** A big INTEGER column (the `->bigInteger()` equivalent). */
+  /** A big INTEGER column. */
   bigInteger(name: string): ColumnDefinition {
     return this.addColumn(name, 'bigInteger')
   }
 
-  /** A TINYINT column (the `->tinyInteger()` equivalent; plain INTEGER affinity on SQLite). */
+  /** A TINYINT column; plain INTEGER affinity on SQLite). */
   tinyInteger(name: string): ColumnDefinition {
     return this.addColumn(name, 'tinyInteger')
   }
 
-  /** A SMALLINT column (the `->smallInteger()` equivalent). */
+  /** A SMALLINT column. */
   smallInteger(name: string): ColumnDefinition {
     return this.addColumn(name, 'smallInteger')
   }
 
-  /** A MEDIUMINT column (the `->mediumInteger()` equivalent; INTEGER on SQLite/Postgres). */
+  /** A MEDIUMINT column; INTEGER on SQLite/Postgres). */
   mediumInteger(name: string): ColumnDefinition {
     return this.addColumn(name, 'mediumInteger')
   }
 
-  /** An unsigned TINYINT (the `->unsignedTinyInteger()` equivalent). */
+  /** An unsigned TINYINT. */
   unsignedTinyInteger(name: string): ColumnDefinition {
     return this.tinyInteger(name).unsigned()
   }
 
-  /** An unsigned SMALLINT (the `->unsignedSmallInteger()` equivalent). */
+  /** An unsigned SMALLINT. */
   unsignedSmallInteger(name: string): ColumnDefinition {
     return this.smallInteger(name).unsigned()
   }
 
-  /** An unsigned MEDIUMINT (the `->unsignedMediumInteger()` equivalent). */
+  /** An unsigned MEDIUMINT. */
   unsignedMediumInteger(name: string): ColumnDefinition {
     return this.mediumInteger(name).unsigned()
   }
 
-  /** An unsigned INTEGER (the `->unsignedInteger()` equivalent). */
+  /** An unsigned INTEGER. */
   unsignedInteger(name: string): ColumnDefinition {
     return this.integer(name).unsigned()
   }
 
-  /** An unsigned BIGINT (the `->unsignedBigInteger()` equivalent). */
+  /** An unsigned BIGINT. */
   unsignedBigInteger(name: string): ColumnDefinition {
     return this.bigInteger(name).unsigned()
   }
 
-  /** A variable-length string column (the `->string()` equivalent). */
+  /** A variable-length string column. */
   string(name: string, length = 255): ColumnDefinition {
     return this.addColumn(name, 'string', { length })
   }
 
-  /** A fixed-length CHAR column (the `->char()` equivalent). */
+  /** A fixed-length CHAR column. */
   char(name: string, length = 255): ColumnDefinition {
     return this.addColumn(name, 'char', { length })
   }
 
-  /** A TEXT column (the `->text()` equivalent). */
+  /** A TEXT column. */
   text(name: string): ColumnDefinition {
     return this.addColumn(name, 'text')
   }
 
-  /** A TINYTEXT column (the `->tinyText()` equivalent; plain TEXT on SQLite). */
+  /** A TINYTEXT column; plain TEXT on SQLite). */
   tinyText(name: string): ColumnDefinition {
     return this.addColumn(name, 'tinyText')
   }
 
-  /** A MEDIUMTEXT column (the `->mediumText()` equivalent; plain TEXT on SQLite). */
+  /** A MEDIUMTEXT column; plain TEXT on SQLite). */
   mediumText(name: string): ColumnDefinition {
     return this.addColumn(name, 'mediumText')
   }
 
-  /** A LONGTEXT column (the `->longText()` equivalent; plain TEXT on SQLite). */
+  /** A LONGTEXT column; plain TEXT on SQLite). */
   longText(name: string): ColumnDefinition {
     return this.addColumn(name, 'longText')
   }
 
-  /** A BOOLEAN column stored as INTEGER affinity (the `->boolean()` equivalent). */
+  /** A BOOLEAN column stored as INTEGER affinity. */
   boolean(name: string): ColumnDefinition {
     return this.addColumn(name, 'boolean')
   }
 
   /**
-   * A floating-point column with REAL affinity (the `->float()` equivalent). `precision` is a bit
+   * A floating-point column with REAL affinity. `precision` is a bit
    * precision (MySQL/SQL Server/Postgres `FLOAT(p)`), left unset by default so the column keeps
    * this port's existing plain-`DOUBLE`/`FLOAT` mapping; SQLite ignores it.
    */
@@ -916,33 +916,33 @@ export class Blueprint {
     return this.addColumn(name, 'float', precision === undefined ? {} : { precision })
   }
 
-  /** A double-precision column (the `->double()` equivalent). */
+  /** A double-precision column. */
   double(name: string): ColumnDefinition {
     return this.addColumn(name, 'double')
   }
 
-  /** A fixed-precision decimal column with REAL affinity (the `->decimal()` equivalent). */
+  /** A fixed-precision decimal column with REAL affinity. */
   decimal(name: string, precision = 8, scale = 2): ColumnDefinition {
     return this.addColumn(name, 'decimal', { precision, scale })
   }
 
-  /** An unsigned decimal (the `->unsignedDecimal()` equivalent; `DECIMAL … UNSIGNED` on MySQL). */
+  /** An unsigned decimal; `DECIMAL … UNSIGNED` on MySQL). */
   unsignedDecimal(name: string, precision = 8, scale = 2): ColumnDefinition {
     return this.decimal(name, precision, scale).unsigned()
   }
 
-  /** A DATE column stored as TEXT (the `->date()` equivalent). */
+  /** A DATE column stored as TEXT. */
   date(name: string): ColumnDefinition {
     return this.addColumn(name, 'date')
   }
 
-  /** A DATETIME column stored as TEXT (the `->dateTime()` equivalent). `precision` is fractional-second digits (`DATETIME(3)`); SQLite ignores it. */
+  /** A DATETIME column stored as TEXT. `precision` is fractional-second digits (`DATETIME(3)`); SQLite ignores it. */
   dateTime(name: string, precision?: number): ColumnDefinition {
     return this.addColumn(name, 'dateTime', precision === undefined ? {} : { precision })
   }
 
   /**
-   * A timezone-aware DATETIME (the `->dateTimeTz()` equivalent) - a distinct {@link ColumnType}
+   * A timezone-aware DATETIME - a distinct {@link ColumnType}
    * from {@link dateTime}, not an alias of it.
    *
    * This used to call `this.dateTime(name)` directly, which meant every dialect's grammar saw the
@@ -957,13 +957,13 @@ export class Blueprint {
     return this.addColumn(name, 'dateTimeTz', precision === undefined ? {} : { precision })
   }
 
-  /** A TIMESTAMP column stored as TEXT (the `->timestamp()` equivalent). `precision` is fractional-second digits (`TIMESTAMP(3)`); SQLite ignores it. */
+  /** A TIMESTAMP column stored as TEXT. `precision` is fractional-second digits (`TIMESTAMP(3)`); SQLite ignores it. */
   timestamp(name: string, precision?: number): ColumnDefinition {
     return this.addColumn(name, 'timestamp', precision === undefined ? {} : { precision })
   }
 
   /**
-   * A timezone-aware TIMESTAMP (the `->timestampTz()` equivalent) - a distinct {@link ColumnType}
+   * A timezone-aware TIMESTAMP - a distinct {@link ColumnType}
    * from {@link timestamp}; see {@link dateTimeTz} for why aliasing it was the wrong call on
    * Postgres specifically (`TIMESTAMP(p) WITH TIME ZONE` there, not `WITHOUT`).
    */
@@ -971,13 +971,13 @@ export class Blueprint {
     return this.addColumn(name, 'timestampTz', precision === undefined ? {} : { precision })
   }
 
-  /** A TIME column (the `->time()` equivalent; TEXT affinity on SQLite). `precision` is fractional-second digits. */
+  /** A TIME column; TEXT affinity on SQLite). `precision` is fractional-second digits. */
   time(name: string, precision?: number): ColumnDefinition {
     return this.addColumn(name, 'time', precision === undefined ? {} : { precision })
   }
 
   /**
-   * A timezone-aware TIME (the `->timeTz()` equivalent) - `TIME(p) WITH TIME ZONE` on Postgres;
+   * A timezone-aware TIME - `TIME(p) WITH TIME ZONE` on Postgres;
    * elsewhere a distinct type that still maps to the same keyword as {@link time} (no dialect here
    * other than Postgres has a tz-aware TIME).
    */
@@ -985,13 +985,13 @@ export class Blueprint {
     return this.addColumn(name, 'timeTz', precision === undefined ? {} : { precision })
   }
 
-  /** A YEAR column (the `->year()` equivalent; plain INTEGER outside MySQL). */
+  /** A YEAR column; plain INTEGER outside MySQL). */
   year(name: string): ColumnDefinition {
     return this.addColumn(name, 'year')
   }
 
   /**
-   * A binary/BLOB column (the `->binary()` equivalent). With `length`, MySQL/SQL Server emit a
+   * A binary/BLOB column. With `length`, MySQL/SQL Server emit a
    * sized `VARBINARY(length)` (or `BINARY(length)` when `fixed` is set); Postgres/SQLite have no
    * sized binary type and ignore both.
    */
@@ -999,38 +999,38 @@ export class Blueprint {
     return this.addColumn(name, 'binary', length === undefined ? {} : { length, fixed })
   }
 
-  /** A JSON column stored as TEXT (the `->json()` equivalent). */
+  /** A JSON column stored as TEXT. */
   json(name: string): ColumnDefinition {
     return this.addColumn(name, 'json')
   }
 
-  /** A JSONB column (the `->jsonb()` equivalent; native on Postgres, JSON/TEXT elsewhere). */
+  /** A JSONB column; native on Postgres, JSON/TEXT elsewhere). */
   jsonb(name: string): ColumnDefinition {
     return this.addColumn(name, 'jsonb')
   }
 
-  /** A UUID column stored as TEXT (the `->uuid()` equivalent). */
+  /** A UUID column stored as TEXT. */
   uuid(name: string): ColumnDefinition {
     return this.addColumn(name, 'uuid')
   }
 
-  /** A ULID column - a 26-character string (the `->ulid()` equivalent). */
+  /** A ULID column - a 26-character string. */
   ulid(name = 'ulid'): ColumnDefinition {
     return this.addColumn(name, 'ulid', { length: 26 })
   }
 
-  /** An IP-address column (the `->ipAddress()` equivalent; `VARCHAR(45)` on MySQL, INET on PG). */
+  /** An IP-address column; `VARCHAR(45)` on MySQL, INET on PG). */
   ipAddress(name = 'ip_address'): ColumnDefinition {
     return this.addColumn(name, 'ipAddress')
   }
 
-  /** A MAC-address column (the `->macAddress()` equivalent). */
+  /** A MAC-address column. */
   macAddress(name = 'mac_address'): ColumnDefinition {
     return this.addColumn(name, 'macAddress')
   }
 
   /**
-   * A spatial GEOMETRY column (the `->geometry()` equivalent). `subtype` restricts it to one
+   * A spatial GEOMETRY column. `subtype` restricts it to one
    * spatial subtype (`point`, `linestring`, `polygon`, …) on MySQL/MariaDB/Postgres; `srid` sets
    * its spatial reference system. Needs PostGIS
    * on Postgres - see {@link PostgresSchemaGrammar}'s class docs for what this port does about it.
@@ -1040,7 +1040,7 @@ export class Blueprint {
   }
 
   /**
-   * A spatial GEOGRAPHY column (the `->geography()` equivalent) - see {@link geometry}. `srid`
+   * A spatial GEOGRAPHY column - see {@link geometry}. `srid`
    * defaults to `4326` (WGS 84, plain lat/long).
    */
   geography(name: string, subtype?: string, srid = 4326): ColumnDefinition {
@@ -1048,7 +1048,7 @@ export class Blueprint {
   }
 
   /**
-   * A fixed-dimension VECTOR column for embeddings (the `->vector()` equivalent) - Postgres only,
+   * A fixed-dimension VECTOR column for embeddings - Postgres only,
    * via pgvector; MySQL/MariaDB/SQL Server/SQLite have no equivalent here and throw at compile
    * time (see each grammar's `columnType()`).
    */
@@ -1056,13 +1056,13 @@ export class Blueprint {
     return this.addColumn(name, 'vector', dimensions === undefined ? {} : { dimensions })
   }
 
-  /** A Postgres TSVECTOR column for full-text search (the `->tsvector()` equivalent). */
+  /** A Postgres TSVECTOR column for full-text search. */
   tsvector(name: string): ColumnDefinition {
     return this.addColumn(name, 'tsvector')
   }
 
   /**
-   * An ENUM column restricted to `values` (the `->enum()` equivalent). Native `ENUM(...)` on
+   * An ENUM column restricted to `values`. Native `ENUM(...)` on
    * MySQL; `TEXT CHECK (col IN (...))` on SQLite.
    */
   enum(name: string, values: readonly string[]): ColumnDefinition {
@@ -1070,7 +1070,7 @@ export class Blueprint {
   }
 
   /**
-   * A SET column allowing combinations of `values` (the `->set()` equivalent). Native `SET(...)`
+   * A SET column allowing combinations of `values`. Native `SET(...)`
    * on MySQL; plain TEXT on SQLite (unenforced, as documented).
    */
   set(name: string, values: readonly string[]): ColumnDefinition {
@@ -1078,8 +1078,7 @@ export class Blueprint {
   }
 
   /**
-   * A column whose entire type/definition is emitted verbatim (the `->rawColumn()` equivalent,
-   * Blueprint.php:1707) - the escape hatch for a vendor-specific column type or anything else the
+   * A column whose entire type/definition is emitted verbatim - the escape hatch for a vendor-specific column type or anything else the
    * fluent API doesn't model. `definition` is trusted, raw SQL - the same trust boundary as
    * `virtualAs()`/`storedAs()`/`default(raw(...))`. The placeholder `'string'` type tag is never
    * consulted: every grammar's `compileColumn` checks `rawDefinition` before it would call
@@ -1092,8 +1091,7 @@ export class Blueprint {
   }
 
   /**
-   * A generated column with no declared base type (the `->computed()` equivalent,
-   * Blueprint.php:1502) - SQL Server's `AS (expr)` form. Every other dialect requires a real
+   * A generated column with no declared base type - SQL Server's `AS (expr)` form. Every other dialect requires a real
    * column type for a generated column (see {@link storedAs}/{@link virtualAs} via a normal
    * column-type method), so this throws there at compile time rather than silently doing nothing. Only SQL Server
    * implements it.
@@ -1106,41 +1104,41 @@ export class Blueprint {
 
   // --- Composites -------------------------------------------------------------
 
-  /** Add nullable `created_at` + `updated_at` timestamp columns (the `->timestamps()` equivalent). */
+  /** Add nullable `created_at` + `updated_at` timestamp columns. */
   timestamps(precision?: number): void {
     this.timestamp('created_at', precision).nullable()
     this.timestamp('updated_at', precision).nullable()
   }
 
-  /** Alias for {@link timestamps} (the `->nullableTimestamps()` equivalent). */
+  /** Alias for {@link timestamps}. */
   nullableTimestamps(precision?: number): void {
     this.timestamps(precision)
   }
 
-  /** Add nullable, timezone-aware `created_at` + `updated_at` columns (the `->timestampsTz()` equivalent). */
+  /** Add nullable, timezone-aware `created_at` + `updated_at` columns. */
   timestampsTz(precision?: number): void {
     this.timestampTz('created_at', precision).nullable()
     this.timestampTz('updated_at', precision).nullable()
   }
 
-  /** Alias for {@link timestampsTz} (the `->nullableTimestampsTz()` equivalent). */
+  /** Alias for {@link timestampsTz}. */
   nullableTimestampsTz(precision?: number): void {
     this.timestampsTz(precision)
   }
 
-  /** Add nullable `created_at` + `updated_at` DATETIME columns (the `->datetimes()` equivalent). */
+  /** Add nullable `created_at` + `updated_at` DATETIME columns. */
   datetimes(precision?: number): void {
     this.dateTime('created_at', precision).nullable()
     this.dateTime('updated_at', precision).nullable()
   }
 
-  /** A nullable `deleted_at` timestamp for soft deletes (the `->softDeletes()` equivalent). */
+  /** A nullable `deleted_at` timestamp for soft deletes. */
   softDeletes(column = 'deleted_at', precision?: number): ColumnDefinition {
     return this.timestamp(column, precision).nullable()
   }
 
   /**
-   * The tz-aware twin of {@link softDeletes} (the `->softDeletesTz()` equivalent) - now backed by
+   * The tz-aware twin of {@link softDeletes} - now backed by
    * {@link timestampTz}'s own column type rather than aliasing {@link softDeletes}, so it carries
    * the same Postgres `WITH TIME ZONE` fix {@link timestampTz} does.
    */
@@ -1148,18 +1146,18 @@ export class Blueprint {
     return this.timestampTz(column, precision).nullable()
   }
 
-  /** A nullable `deleted_at` DATETIME column for soft deletes (the `->softDeletesDatetime()` equivalent). */
+  /** A nullable `deleted_at` DATETIME column for soft deletes. */
   softDeletesDatetime(column = 'deleted_at', precision?: number): ColumnDefinition {
     return this.dateTime(column, precision).nullable()
   }
 
-  /** A nullable `remember_token` VARCHAR(100) (the `->rememberToken()` equivalent). */
+  /** A nullable `remember_token` VARCHAR(100). */
   rememberToken(): ColumnDefinition {
     return this.string('remember_token', 100).nullable()
   }
 
   /**
-   * `{name}_type` + `{name}_id` columns with a composite index (the `->morphs()` equivalent).
+   * `{name}_type` + `{name}_id` columns with a composite index.
    * `after` (MySQL only elsewhere) positions `{name}_type` after that column and `{name}_id` right
    * after `{name}_type`; omitted, both columns fall in wherever they were
    * declared, same as before this parameter existed.
@@ -1168,7 +1166,7 @@ export class Blueprint {
     this.numericMorphs(name, indexName, after)
   }
 
-  /** The nullable twin of {@link morphs} (the `->nullableMorphs()` equivalent). */
+  /** The nullable twin of {@link morphs}. */
   nullableMorphs(name: string, indexName?: string, after?: string): void {
     this.nullableNumericMorphs(name, indexName, after)
   }
@@ -1186,7 +1184,7 @@ export class Blueprint {
     this.index([`${name}_type`, `${name}_id`], indexName)
   }
 
-  /** The nullable twin of {@link numericMorphs} (the `->nullableNumericMorphs()` equivalent). */
+  /** The nullable twin of {@link numericMorphs}. */
   nullableNumericMorphs(name: string, indexName?: string, after?: string): void {
     const typeColumn = this.string(`${name}_type`).nullable()
     const idColumn = this.unsignedBigInteger(`${name}_id`).nullable()
@@ -1197,7 +1195,7 @@ export class Blueprint {
     this.index([`${name}_type`, `${name}_id`], indexName)
   }
 
-  /** Morphs keyed by UUID (the `->uuidMorphs()` equivalent). */
+  /** Morphs keyed by UUID. */
   uuidMorphs(name: string, indexName?: string, after?: string): void {
     const typeColumn = this.string(`${name}_type`)
     const idColumn = this.uuid(`${name}_id`)
@@ -1208,7 +1206,7 @@ export class Blueprint {
     this.index([`${name}_type`, `${name}_id`], indexName)
   }
 
-  /** The nullable twin of {@link uuidMorphs} (the `->nullableUuidMorphs()` equivalent). */
+  /** The nullable twin of {@link uuidMorphs}. */
   nullableUuidMorphs(name: string, indexName?: string, after?: string): void {
     const typeColumn = this.string(`${name}_type`).nullable()
     const idColumn = this.uuid(`${name}_id`).nullable()
@@ -1219,7 +1217,7 @@ export class Blueprint {
     this.index([`${name}_type`, `${name}_id`], indexName)
   }
 
-  /** Morphs keyed by ULID (the `->ulidMorphs()` equivalent). */
+  /** Morphs keyed by ULID. */
   ulidMorphs(name: string, indexName?: string, after?: string): void {
     const typeColumn = this.string(`${name}_type`)
     const idColumn = this.ulid(`${name}_id`)
@@ -1230,7 +1228,7 @@ export class Blueprint {
     this.index([`${name}_type`, `${name}_id`], indexName)
   }
 
-  /** The nullable twin of {@link ulidMorphs} (the `->nullableUlidMorphs()` equivalent). */
+  /** The nullable twin of {@link ulidMorphs}. */
   nullableUlidMorphs(name: string, indexName?: string, after?: string): void {
     const typeColumn = this.string(`${name}_type`).nullable()
     const idColumn = this.ulid(`${name}_id`).nullable()
@@ -1241,25 +1239,25 @@ export class Blueprint {
     this.index([`${name}_type`, `${name}_id`], indexName)
   }
 
-  /** An unsigned big-integer foreign-key column (the `->foreignId()` equivalent). */
+  /** An unsigned big-integer foreign-key column. */
   foreignId(name: string): ForeignIdColumnDefinition {
     const column = this.addForeignColumn(name, 'bigInteger')
     column.unsigned()
     return column
   }
 
-  /** A UUID foreign-key column (the `->foreignUuid()` equivalent). */
+  /** A UUID foreign-key column. */
   foreignUuid(name: string): ForeignIdColumnDefinition {
     return this.addForeignColumn(name, 'uuid')
   }
 
-  /** A ULID foreign-key column (the `->foreignUlid()` equivalent). */
+  /** A ULID foreign-key column. */
   foreignUlid(name: string): ForeignIdColumnDefinition {
     return this.addForeignColumn(name, 'ulid', { length: 26 })
   }
 
   /**
-   * Begin a foreign-key constraint on `columns` (the `->foreign()` equivalent) - a single column
+   * Begin a foreign-key constraint on `columns` - a single column
    * name for the ordinary case, or an array for a composite key, plus an optional explicit
    * constraint `name`. Defaults `references` to `'id'`, same as the conventional `ForeignKeyDefinition`;
    * call {@link ForeignKeyBuilder.references} to override it.
@@ -1308,7 +1306,7 @@ export class Blueprint {
 
   /**
    * Declare an HNSW approximate-nearest-neighbour index over a {@link Blueprint.vector} column
-   * (Postgres/pgvector only; the `->vectorIndex()` equivalent) - defaults to the `hnsw` algorithm
+   * (Postgres/pgvector only - defaults to the `hnsw` algorithm
    * and `vector_cosine_ops` operator class; other dialects throw at compile
    * time (see {@link PostgresSchemaGrammar.compileIndex}).
    */
@@ -1317,7 +1315,7 @@ export class Blueprint {
   }
 
   /**
-   * Declare a raw-expression index (the `->rawIndex()` equivalent, Blueprint.php:724) - a
+   * Declare a raw-expression index - a
    * functional index (`LOWER(email)`) or anything else a plain column list can't express.
    * `expression` is inlined as-is (raw SQL), the same trust boundary as `virtualAs()`/
    * `default(raw(...))`. Always a plain (non-unique) index, matching the reference framework's
@@ -1424,7 +1422,7 @@ export class Blueprint {
 
   // --- Structural commands ------------------------------------------------------
 
-  /** Drop one or more columns (the `->dropColumn()` equivalent). */
+  /** Drop one or more columns. */
   dropColumn(columns: string | string[]): void {
     this.commands.push({
       type: 'dropColumn',
@@ -1432,32 +1430,32 @@ export class Blueprint {
     })
   }
 
-  /** Rename a column (the `->renameColumn()` equivalent; both dialects support RENAME COLUMN). */
+  /** Rename a column; both dialects support RENAME COLUMN). */
   renameColumn(from: string, to: string): void {
     this.commands.push({ type: 'renameColumn', from, to })
   }
 
-  /** Drop an index by name, or by columns using the default naming (the `->dropIndex()` equivalent). */
+  /** Drop an index by name, or by columns using the default naming. */
   dropIndex(index: string | string[]): void {
     this.commands.push({ type: 'dropIndex', name: this.resolveIndexName(index, 'index') })
   }
 
-  /** Drop a unique index by name or columns (the `->dropUnique()` equivalent). */
+  /** Drop a unique index by name or columns. */
   dropUnique(index: string | string[]): void {
     this.commands.push({ type: 'dropUnique', name: this.resolveIndexName(index, 'unique') })
   }
 
-  /** Drop the primary key (MySQL; SQLite throws at compile time) - the `->dropPrimary()` equivalent. */
+  /** Drop the primary key (MySQL; SQLite throws at compile time) -. */
   dropPrimary(name?: string): void {
     this.commands.push({ type: 'dropPrimary', name: name ?? null })
   }
 
-  /** Drop a foreign key by name or columns (MySQL; SQLite throws) - the `->dropForeign()` equivalent. */
+  /** Drop a foreign key by name or columns (MySQL; SQLite throws) -. */
   dropForeign(index: string | string[]): void {
     this.commands.push({ type: 'dropForeign', name: this.resolveIndexName(index, 'foreign') })
   }
 
-  /** Rename an index (MySQL `RENAME INDEX`; SQLite throws) - the `->renameIndex()` equivalent. */
+  /** Rename an index (MySQL `RENAME INDEX`; SQLite throws) -. */
   renameIndex(from: string, to: string): void {
     this.commands.push({ type: 'renameIndex', from, to })
   }
@@ -1468,7 +1466,7 @@ export class Blueprint {
 
   // --- Table options -----------------------------------------------------------
 
-  /** Create the table as TEMPORARY (the `->temporary()` equivalent). */
+  /** Create the table as TEMPORARY. */
   temporary(): void {
     this.isTemporary = true
   }
@@ -1489,7 +1487,7 @@ export class Blueprint {
   }
 
   /**
-   * Rename this table to `to` (the `->rename()` equivalent) - bread-and-butter DDL the port had no
+   * Rename this table to `to` - bread-and-butter DDL the port had no
    * workaround for until now. {@link Schema.table} runs the rename first, before any other queued
    * column/foreign-key/index/command work, since those must address the table by whichever name it
    * has at that point and every other queued action here is keyed off the *old* name.
@@ -1504,7 +1502,7 @@ export class Blueprint {
   // Without these, a `down()` that undoes one of those
   // composites had to spell out its column names by hand.
 
-  /** Drop the `created_at`/`updated_at` columns (the `->dropTimestamps()` equivalent). */
+  /** Drop the `created_at`/`updated_at` columns. */
   dropTimestamps(): void {
     this.dropColumn(['created_at', 'updated_at'])
   }
@@ -1514,7 +1512,7 @@ export class Blueprint {
     this.dropTimestamps()
   }
 
-  /** Drop the soft-delete column (the `->dropSoftDeletes()` equivalent). */
+  /** Drop the soft-delete column. */
   dropSoftDeletes(column = 'deleted_at'): void {
     this.dropColumn(column)
   }
@@ -1524,7 +1522,7 @@ export class Blueprint {
     this.dropSoftDeletes(column)
   }
 
-  /** Drop the `remember_token` column (the `->dropRememberToken()` equivalent). */
+  /** Drop the `remember_token` column. */
   dropRememberToken(): void {
     this.dropColumn('remember_token')
   }
@@ -1550,12 +1548,12 @@ export class Blueprint {
     this.dropColumn(column)
   }
 
-  /** Drop a FULLTEXT index by name or columns (MySQL/Postgres; SQLite/SQL Server throw at compile time) - the `->dropFullText()` equivalent. */
+  /** Drop a FULLTEXT index by name or columns (MySQL/Postgres; SQLite/SQL Server throw at compile time) -. */
   dropFullText(index: string | string[]): void {
     this.commands.push({ type: 'dropFullText', name: this.resolveIndexName(index, 'fulltext') })
   }
 
-  /** Drop a SPATIAL index by name or columns (MySQL/Postgres/SQL Server; SQLite throws) - the `->dropSpatialIndex()` equivalent. */
+  /** Drop a SPATIAL index by name or columns (MySQL/Postgres/SQL Server; SQLite throws) -. */
   dropSpatialIndex(index: string | string[]): void {
     this.commands.push({
       type: 'dropSpatialIndex',
@@ -1564,7 +1562,7 @@ export class Blueprint {
   }
 
   /**
-   * Set the table's comment (the `->comment()` equivalent) - compiled as its own statement, run
+   * Set the table's comment - compiled as its own statement, run
    * right after CREATE (see {@link compileCreateStatements}), on MySQL/Postgres only; every other
    * dialect has no table-comment DDL and throws a clear error at compile time instead of silently
    * doing nothing (see {@link SchemaGrammar.compileTableComment}).

@@ -7,7 +7,7 @@
  * `<link rel="modulepreload">` tags. Filesystem access goes through the injectable
  * {@link ViteFileSystem} seam, so it is fully unit-testable.
  *
- * It is renderer-agnostic; in a Plinth Blade template, share a `Vite` instance and emit its tags raw:
+ * It is renderer-agnostic; in a Plinth template, share a `Vite` instance and emit its tags raw:
  * `{!! vite.tags(['resources/js/app.ts']) !!}`.
  */
 

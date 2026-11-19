@@ -1,6 +1,5 @@
 /**
- * Grants - the four OAuth2 flows, each the Passport / `league/oauth2-server` grant
- * equivalent. A grant validates a token request and issues the resulting tokens:
+ * Grants - the four OAuth2 flows, each a standard grant type. A grant validates a token request and issues the resulting tokens:
  *
  * - {@link AuthorizationCodeGrant} (with mandatory-capable PKCE S256): a two-step flow. The
  *   authorize step ({@link AuthorizationCodeGrant.issueAuthCode}) binds a single-use code to the
@@ -54,7 +53,7 @@ export const GRANT_PASSWORD = 'password'
 /** One second in milliseconds - the unit TTL config is expressed in. */
 const SECOND_MS = 1000
 
-/** Default access-token lifetime: one hour, as in Passport's defaults. */
+/** Default access-token lifetime: one hour. */
 const DEFAULT_ACCESS_TTL_SECONDS = 60 * 60
 /** Default refresh-token lifetime: 30 days. */
 const DEFAULT_REFRESH_TTL_SECONDS = 60 * 60 * 24 * 30
@@ -81,7 +80,7 @@ export function deriveCodeChallenge(verifier: string): string {
   return createHash('sha256').update(verifier).digest('base64url')
 }
 
-/** Lifetimes (in SECONDS) for the credentials a grant issues; all optional with Passport defaults. */
+/** Lifetimes (in SECONDS) for the credentials a grant issues; all optional. */
 export interface GrantTtlConfig {
   /** Access-token lifetime in seconds. Defaults to one hour. */
   accessTokenTtlSeconds?: number
@@ -113,7 +112,7 @@ export interface GrantDependencies {
   authCodes: AuthCodeStore
   /** The server-wide scope catalogue. */
   scopes: ScopeRegistry
-  /** Token/code lifetimes; omitted fields fall back to Passport defaults. */
+  /** Token/code lifetimes; omitted fields fall back to the defaults. */
   ttl?: GrantTtlConfig
   /** Deterministic clock/id/secret seams; omitted fields fall back to runtime defaults. */
   seams?: GrantSeams
@@ -363,7 +362,6 @@ export class AuthorizationCodeGrant extends Grant {
    * Exchange an authorization code for an access+refresh pair. Validates the code's secret
    * (constant-time), its client, redirect URI, expiry, and single-use state; enforces PKCE (S256)
    * when the code carries a challenge; then issues tokens and CONSUMES the code (marks it revoked).
-   * The Passport `AuthCodeGrant` token step equivalent.
    */
   exchangeAuthCode(params: ExchangeAuthCodeParams): IssuedTokens {
     const client = this.authenticateClient(params.clientId, params.clientSecret, this.grantType)
@@ -466,8 +464,7 @@ export interface RefreshTokenParams {
 
 /**
  * The refresh token grant. Validates a refresh token and ROTATES it: the presented refresh token and
- * its paired access token are revoked, and a brand-new access+refresh pair is issued (Passport's
- * rotating-refresh behaviour). Scopes default to the original token's; a narrower subset may be
+ * its paired access token are revoked, and a brand-new access+refresh pair is issued.. Scopes default to the original token's; a narrower subset may be
  * requested but never a broader one.
  */
 export class RefreshTokenGrant extends Grant {
@@ -554,7 +551,7 @@ export interface PasswordParams {
 /**
  * The password grant - first-party username/password exchange. Authenticates the client, then
  * verifies the user's credentials via an injected {@link CredentialVerifier} seam, and issues an
- * access+refresh pair. Deprecated in OAuth 2.1, included for Passport parity.
+ * access+refresh pair. Deprecated in OAuth 2.1, included for completeness.
  */
 export class PasswordGrant extends Grant {
   /** The `grant_type` value this grant handles. */

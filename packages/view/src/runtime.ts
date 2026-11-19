@@ -1,5 +1,5 @@
 /**
- * Pure runtime helpers the compiled templates call - the data-side counterparts of Blade's
+ * Pure runtime helpers the compiled templates call - the data-side counterparts of the compiler's
  * the conventional API runtime (`Factory` loop management, `Js::from`, `json_encode` with HEX flags,
  * `Gate` checks for `@can`, the session accessor for `@session`, and `app()->environment()` for
  * `@env`). They are bundled into the {@link import('./compiler').Runtime} threaded through every
@@ -59,7 +59,7 @@ export function isLoop(value: unknown): value is LoopVariable {
 
 /**
  * Normalize a `@foreach (items as item)` collection to an array of values: arrays pass through,
- * iterables are spread, plain objects yield their values (PHP `foreach` semantics), strings their
+ * iterables are spread, plain objects yield their values, strings their
  * characters, and nullish collections iterate zero times.
  */
 export function loopItems(value: unknown): unknown[] {
@@ -86,7 +86,7 @@ export function loopEntries(value: unknown): [unknown, unknown][] {
   return []
 }
 
-/** Escape the JSON-significant HTML characters into `\uXXXX` sequences (PHP's `JSON_HEX_*` flags). */
+/** Escape the JSON-significant HTML characters into `\uXXXX` sequences. */
 function escapeJsonForHtml(json: string): string {
   return json
     .replaceAll(/\\([\s\S])/g, (match, escaped: string) =>

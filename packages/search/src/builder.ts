@@ -15,7 +15,7 @@ import type {
   WhereConstraint,
   WhereInConstraint,
 } from './engine'
-import type { ScoutKey, SearchableDocument } from './searchable'
+import type { SearchKey, SearchableDocument } from './searchable'
 
 /** A raw refinement callback - receives the matched documents and returns the kept/reordered subset. */
 export type QueryCallback = (documents: SearchableDocument[]) => SearchableDocument[]
@@ -37,7 +37,7 @@ export interface SearchPaginatedResults {
 }
 
 /**
- * `Builder` - the fluent, declarative scout query. Chainable refinements mutate the builder in place
+ * `Builder` - the fluent, declarative search query. Chainable refinements mutate the builder in place
  * and return `this`; terminal methods execute against the bound {@link Engine}.
  */
 export class Builder {
@@ -76,13 +76,13 @@ export class Builder {
     return this
   }
 
-  /** Limit the result set to `count` hits - the `take` of Scout. Returns `this`. */
+  /** Limit the result set to `count` hits - the `take` of Search. Returns `this`. */
   take(count: number): this {
     this.limit = count
     return this
   }
 
-  /** Register a raw refinement callback over the matched documents - the `query(cb)` of Scout. Returns `this`. */
+  /** Register a raw refinement callback over the matched documents - the `query(cb)` of Search. Returns `this`. */
   query(callback: QueryCallback): this {
     this.callbacks.push(callback)
     return this
@@ -100,24 +100,24 @@ export class Builder {
     }
   }
 
-  /** The raw {@link EngineResults} (hits with keys/scores + grand total) - the `raw()` of Scout. */
+  /** The raw {@link EngineResults} (hits with keys/scores + grand total) - the `raw()` of Search. */
   raw(): EngineResults {
     return this.engine.search(this.index, this.toSearchQuery())
   }
 
-  /** The matched documents' keys, in result order - the `keys()` of Scout. */
-  keys(): ScoutKey[] {
+  /** The matched documents' keys, in result order - the `keys()` of Search. */
+  keys(): SearchKey[] {
     return this.raw().hits.map((hit) => hit.key)
   }
 
-  /** The matched documents, in result order - the `get()` of Scout. */
+  /** The matched documents, in result order - the `get()` of Search. */
   get(): SearchableDocument[] {
     return this.raw().hits.map((hit) => hit.document)
   }
 
   /**
    * Run the search and return the `perPage` page (1-based `page`, default `1`) plus length-aware meta
-   * - the `paginate()` of Scout.
+   * - the `paginate()` of Search.
    */
   paginate(perPage: number, page?: number): SearchPaginatedResults {
     const results = this.engine.paginate(this.index, this.toSearchQuery(), perPage, page ?? 1)

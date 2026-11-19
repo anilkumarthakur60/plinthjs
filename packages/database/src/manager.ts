@@ -38,7 +38,7 @@ export interface ConnectionConfig {
  */
 export type ConnectionFactory = (config: ConnectionConfig | undefined) => Connection
 
-/** Options for constructing a {@link DatabaseManager} - the `database.php` config equivalent. */
+/** Options for constructing a {@link DatabaseManager}. */
 export interface DatabaseManagerConfig {
   /** Name of the connection used when {@link DatabaseManager.connection} is called without one. */
   default?: string

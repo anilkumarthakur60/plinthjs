@@ -1,8 +1,8 @@
 /**
- * Scopes and OAuth error shapes - the Passport `Scope` registry and OAuth error equivalents.
+ * Scopes and OAuth error shapes - the scope registry and OAuth error types.
  *
  * A {@link ScopeRegistry} is the server-wide catalogue of scopes an application understands (the
- * Passport `Passport::tokensCan()` equivalent). Requested scopes are validated against BOTH this
+ * defined scopes). Requested scopes are validated against BOTH this
  * registry (the scope must exist) and the client's own allowance ({@link Client.scopes}) before any
  * token is issued. The wildcard `'*'` means "every scope" and is always permitted.
  *
@@ -11,7 +11,7 @@
  * can serialise it straight to the spec's JSON body.
  */
 
-/** The wildcard scope: grants every defined scope, exactly as Passport's `*` does. */
+/** The wildcard scope: grants every defined scope. */
 export const WILDCARD_SCOPE = '*'
 
 /**
@@ -108,7 +108,7 @@ export class OAuthError extends Error {
   }
 }
 
-/** A single scope definition - its id and a human-readable description, as in Passport. */
+/** A single scope definition - its id and a human-readable description. */
 export interface ScopeDefinition {
   /** The scope identifier requested by clients (e.g. `users:read`). */
   id: string
@@ -117,7 +117,7 @@ export interface ScopeDefinition {
 }
 
 /**
- * The catalogue of scopes the server understands - the Passport `Passport::tokensCan()`
+ * The catalogue of scopes the server understands -
  * store. Scopes are registered with {@link define}, listed with {@link all}, and checked with
  * {@link has}. The wildcard `'*'` is implicitly known and need not be defined.
  */
@@ -133,7 +133,7 @@ export class ScopeRegistry {
 
   /**
    * Register a scope (insert or replace by id) and return `this` for chaining. `description`
-   * defaults to the id when omitted. The Passport `Passport::tokensCan(['id' => 'desc'])` equivalent.
+   * defaults to the id when omitted.
    */
   define(id: string, description?: string): this {
     this.scopes.set(id, { id, description: description ?? id })
@@ -171,7 +171,7 @@ export class ScopeRegistry {
  * resolved scope list to grant. Throws {@link OAuthError} `invalid_scope` if any requested scope is
  * unknown to `registry` or not permitted for `allowed`.
  *
- * Resolution rules (Passport parity):
+ * Resolution rules :
  * - No requested scopes → grant the client's full allowance ({@link allowed}).
  * - The wildcard `'*'` may only be requested if the client itself is allowed `'*'`; it resolves to
  *   the wildcard.

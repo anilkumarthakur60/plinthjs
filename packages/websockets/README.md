@@ -17,23 +17,23 @@ npm install @plinthjs/websockets
 ```ts
 import { createServer } from 'node:http'
 
-import { ReverbServer } from '@plinthjs/websockets'
+import { WebSocketServer } from '@plinthjs/websockets'
 
-const reverb = new ReverbServer({
+const server = new WebSocketServer({
   // Optional: gate private/presence channels. Return false to reject with pusher:error 4009.
   authorizeSubscription: (connection, channel, auth) =>
     !channel.startsWith('private-') || verifySignature(connection.id, channel, auth),
 })
 
 const http = createServer()
-reverb.attach(http) // handles 'upgrade' requests; bad handshakes are destroyed
+server.attach(http) // handles 'upgrade' requests; bad handshakes are destroyed
 http.listen(8080)
 
 // From anywhere in the app: deliver an event to every subscriber of a channel.
-const delivered = reverb.broadcast('orders', 'OrderShipped', { id: 42 }) // number of recipients
+const delivered = server.broadcast('orders', 'OrderShipped', { id: 42 }) // number of recipients
 ```
 
-`WebSocketServer` is an alias of `ReverbServer`.
+`WebSocketServer` is an alias of `WebSocketServer`.
 
 ## Protocol
 
@@ -51,12 +51,12 @@ from every channel.
 ## Channels and connections
 
 ```ts
-reverb.channels.count('orders') // subscriber count
-reverb.channels.members('orders') // Set<Connection> (a copy)
-reverb.channels.channelNames() // every channel with at least one member
-reverb.connections.get(socketId) // live connections keyed by socket id
+server.channels.count('orders') // subscriber count
+server.channels.members('orders') // Set<Connection> (a copy)
+server.channels.channelNames() // every channel with at least one member
+server.connections.get(socketId) // live connections keyed by socket id
 
-for (const connection of reverb.channels.members('orders')) {
+for (const connection of server.channels.members('orders')) {
   connection.sendJson({ event: 'Ping', channel: 'orders', data: {} })
   connection.channels // the channels this connection has joined
 }
@@ -77,4 +77,4 @@ const { frames, rest } = decodeFrames(buffer) // complete frames plus leftover b
 
 `upgrade(req, socket)` completes a handshake on a raw `upgrade` socket (throwing `HandshakeError`
 on an invalid request), `closeFrame`, `pingFrame` and `pongFrame` build control frames, and
-`reverb.handleConnection(socket)` adopts an already-upgraded socket, which is handy in tests.
+`server.handleConnection(socket)` adopts an already-upgraded socket, which is handy in tests.

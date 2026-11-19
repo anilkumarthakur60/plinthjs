@@ -70,7 +70,7 @@ so the foundation stays usable and testable on its own.
 **Superseding the runtime choice above:** `@plinthjs/http` builds its own HTTP layer - Router,
 Request/Response wrappers, and a middleware pipeline over Node's built-in `node:http` - wired to
 the existing `@plinthjs/core` container, rather than adopting NestJS. Decided at the Tier-3 gate,
-consistent with the [ADR-0002 amendment](0002-eloquent-on-typeorm.md) (own query builder over
+consistent with the [ADR-0002 amendment](0002-orm-on-typeorm.md) (own query builder over
 TypeORM) and the user's standing preference to _build_ the framework rather than wrap a foreign
 one.
 

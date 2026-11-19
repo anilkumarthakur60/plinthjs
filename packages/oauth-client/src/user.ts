@@ -1,9 +1,9 @@
 /**
- * `SocialiteUser` - the normalised OAuth user returned by every provider, the conventional
+ * `OAuthUser` - the normalised OAuth user returned by every provider, the conventional
  * the conventional API (and `Contracts\User`) equivalent. A provider maps the raw profile
  * JSON it fetched into this common shape via {@link AbstractProvider.mapUserToObject}, so callers see
  * the same `id`/`name`/`email`/`avatar` fields no matter which provider issued them, plus the OAuth
- * `token`/`refreshToken`/`expiresIn` and the untouched provider payload under {@link SocialiteUser.raw}.
+ * `token`/`refreshToken`/`expiresIn` and the untouched provider payload under {@link OAuthUser.raw}.
  */
 
 /**
@@ -11,7 +11,7 @@
  * `User::map([...])` attribute set, minus the token fields (those are attached separately from the
  * token-exchange response). Every field is optional except - by convention - the provider `id`.
  */
-export interface SocialiteUserAttributes {
+export interface OAuthUserAttributes {
   /** The provider's unique user id (stringified). */
   id: string
   /** The user's handle/login, when the provider exposes one. */
@@ -25,7 +25,7 @@ export interface SocialiteUserAttributes {
 }
 
 /** The OAuth token fields attached to a user from the token-exchange response. */
-export interface SocialiteUserToken {
+export interface OAuthUserToken {
   /** The OAuth access token. */
   token: string
   /** The OAuth refresh token, when the provider issues one. */
@@ -35,12 +35,12 @@ export interface SocialiteUserToken {
 }
 
 /**
- * `SocialiteUser` - a plain, immutable view of an authenticated OAuth user. Built from a
- * {@link SocialiteUserAttributes} map (the mapped profile), the {@link SocialiteUserToken} fields, and
+ * `OAuthUser` - a plain, immutable view of an authenticated OAuth user. Built from a
+ * {@link OAuthUserAttributes} map (the mapped profile), the {@link OAuthUserToken} fields, and
  * the raw provider payload. Optional fields are simply absent (never `undefined`-valued) so the shape
  * round-trips cleanly under `exactOptionalPropertyTypes`.
  */
-export class SocialiteUser {
+export class OAuthUser {
   /** The provider's unique user id. */
   readonly id: string
   /** The user's handle/login, if any. */
@@ -66,8 +66,8 @@ export class SocialiteUser {
    * carries `undefined`-valued optionals (required for `exactOptionalPropertyTypes`).
    */
   constructor(
-    attributes: SocialiteUserAttributes,
-    token: SocialiteUserToken,
+    attributes: OAuthUserAttributes,
+    token: OAuthUserToken,
     raw: Record<string, unknown>,
   ) {
     this.id = attributes.id

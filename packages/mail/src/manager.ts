@@ -4,8 +4,7 @@
  * mirroring the usual `Mail::mailer('postmark')` / `Mail::driver()` surface and the shape of
  * Plinth's `CacheManager`.
  *
- * Mailers are defined by a registry of factories (`name -> () => Mailer`), the `config/mail.php`
- * `mailers` array equivalent. The built-in `array` and `log` drivers are registered up front (the
+ * Mailers are defined by a registry of factories (`name -> () => Mailer`) (the `mailers` config). The built-in `array` and `log` drivers are registered up front (the
  * two dependency-free transports this package ships); an application adds its own with
  * {@link MailManager.extend}. The shared queue/event seams are forwarded to the built-in drivers
  * so every resolved mailer participates in the same lifecycle.
@@ -17,7 +16,7 @@ import { ArrayTransport, LogTransport } from './transport'
 import type { MailEventDispatcher } from './events'
 import type { MailerOptions, MailQueueSeam } from './mailer'
 
-/** Builds a {@link Mailer} for a named mailer on demand - the `config/mail.php` driver closure. */
+/** Builds a {@link Mailer} for a named mailer on demand. */
 export type MailerFactory = () => Mailer
 
 /** Options for a {@link MailManager}. Injects the default name, seams, and extra factories. */

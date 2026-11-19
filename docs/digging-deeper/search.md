@@ -12,13 +12,13 @@ Three pieces work together:
 
 - A **searchable record**: anything that can report which index it belongs to, its stable key, and the flat document to index.
 - An **engine**: stores documents per index and answers queries.
-- The **`ScoutManager`**: resolves named engines, imports records, and flushes indexes.
+- The **`SearchManager`**: resolves named engines, imports records, and flushes indexes.
 
 The package does not hook into the ORM automatically. Nothing indexes a model when you save it; you decide when to import records and when to delete them.
 
 ## Making records searchable
 
-A searchable record implements three methods. `searchableAs()` names the index (think of it as a table name), `getScoutKey()` returns the record's stable identity within that index, and `toSearchableArray()` returns the flat document that is actually indexed. Only fields you return from `toSearchableArray()` can be matched or filtered on.
+A searchable record implements three methods. `searchableAs()` names the index (think of it as a table name), `getSearchKey()` returns the record's stable identity within that index, and `toSearchableArray()` returns the flat document that is actually indexed. Only fields you return from `toSearchableArray()` can be matched or filtered on.
 
 ```ts
 import type { Searchable } from '@plinthjs/search'
@@ -35,7 +35,7 @@ class Post implements Searchable {
     return 'posts'
   }
 
-  getScoutKey(): number {
+  getSearchKey(): number {
     return this.id
   }
 
@@ -62,22 +62,22 @@ const record = makeSearchable(row, {
 })
 
 record.searchableAs() // => 'posts'
-record.getScoutKey() // => 1
+record.getSearchKey() // => 1
 record.toSearchableArray() // => { id: 1, title: 'Intro to Plinth', status: 'published' }
 ```
 
-`getScoutKey()` throws `Searchable record is missing a [id] scout key.` when the key field is absent or is not a string or number.
+`getSearchKey()` throws `Searchable record is missing a [id] search key.` when the key field is absent or is not a string or number.
 
 ## Importing records
 
-Create a `ScoutManager` and import records into it. The manager starts with the `collection` driver already registered, and `import` groups records by the index each one reports, so a single call can span several indexes.
+Create a `SearchManager` and import records into it. The manager starts with the `collection` driver already registered, and `import` groups records by the index each one reports, so a single call can span several indexes.
 
 ```ts
-import { ScoutManager, search } from '@plinthjs/search'
+import { SearchManager, search } from '@plinthjs/search'
 
-const scout = new ScoutManager()
+const search = new SearchManager()
 
-scout.import(undefined, [
+search.import(undefined, [
   new Post(1, 'Intro to Plinth', 'Getting started', 'published'),
   new Post(2, 'Plinth routing guide', 'How routes work', 'draft'),
   new Post(3, 'Caching guide', 'Remember things', 'published'),
@@ -87,7 +87,7 @@ scout.import(undefined, [
 The first argument is the engine name; pass `undefined` for the default engine. `import` returns the manager, so calls chain. To remove an entire index, call `flush(name, index)`:
 
 ```ts
-scout.flush(undefined, 'posts')
+search.flush(undefined, 'posts')
 ```
 
 To remove individual documents, call `delete` on the engine itself (see [Using an engine directly](#using-an-engine-directly)).
@@ -97,7 +97,7 @@ To remove individual documents, call `delete` on the engine itself (see [Using a
 `search(engine, index, phrase)` starts a `Builder`. The phrase is optional; an empty phrase matches every document in the index. Resolve the engine from the manager and run the query with one of the terminal methods.
 
 ```ts
-const engine = scout.engine()
+const engine = search.engine()
 
 search(engine, 'posts', 'plinth').keys() // => [1, 2]
 search(engine, 'posts', 'plinth').get() // => the matching documents, in result order
@@ -184,27 +184,27 @@ const page = search(engine, 'posts').orderBy('id', 'desc').paginate(2, 2)
 
 ## Resolving engines by name
 
-The manager builds each engine on first use and caches it, so `scout.engine()` returns the same instance every time. Configure the default and register extra engines through the constructor:
+The manager builds each engine on first use and caches it, so `search.engine()` returns the same instance every time. Configure the default and register extra engines through the constructor:
 
 ```ts
-const scout = new ScoutManager({
+const search = new SearchManager({
   default: 'collection',
   engines: {
     typesense: () => new MyTypesenseEngine(),
   },
 })
 
-scout.engine('typesense') // built once, then cached
-scout.getDefaultEngine() // => 'collection'
+search.engine('typesense') // built once, then cached
+search.getDefaultEngine() // => 'collection'
 ```
 
 You can also register a driver later with `extend(name, factory)`, which replaces any engine already registered under that name and discards its cached instance:
 
 ```ts
-scout.extend('typesense', () => new MyTypesenseEngine())
+search.extend('typesense', () => new MyTypesenseEngine())
 ```
 
-Asking for a name with no factory throws `Scout engine [name] is not defined.`
+Asking for a name with no factory throws `Search engine [name] is not defined.`
 
 ## Writing an engine
 
@@ -223,12 +223,12 @@ The `SearchQuery` you receive is the builder's state: `query` (the raw phrase), 
 The simplest useful engine delegates to a `CollectionEngine`, which is a convenient way to add logging or metrics:
 
 ```ts
-import { CollectionEngine, ScoutManager, search } from '@plinthjs/search'
+import { CollectionEngine, SearchManager, search } from '@plinthjs/search'
 import type {
   Engine,
   EngineResults,
   IndexedDocument,
-  ScoutKey,
+  SearchKey,
   SearchQuery,
 } from '@plinthjs/search'
 
@@ -241,7 +241,7 @@ class LoggingEngine implements Engine {
     this.inner.update(index, documents)
   }
 
-  delete(index: string, keys: readonly ScoutKey[]): void {
+  delete(index: string, keys: readonly SearchKey[]): void {
     this.calls.push('delete')
     this.inner.delete(index, keys)
   }
@@ -260,13 +260,13 @@ class LoggingEngine implements Engine {
   }
 }
 
-const scout = new ScoutManager({
+const search = new SearchManager({
   default: 'logging',
   engines: { logging: () => new LoggingEngine() },
 })
 
-scout.import(undefined, [new Post(1, 'Hello World', 'first post', 'published')])
-const engine = scout.engine() as LoggingEngine
+search.import(undefined, [new Post(1, 'Hello World', 'first post', 'published')])
+const engine = search.engine() as LoggingEngine
 
 search(engine, 'posts', 'hello').keys() // => [1]
 engine.calls // => ['update:1', 'search:hello']
@@ -290,18 +290,20 @@ search(engine, 'posts').keys() // => [2]
 
 ## Testing
 
-Because `CollectionEngine` lives entirely in memory, tests need no setup beyond creating a fresh `ScoutManager`. See [Testing](/testing/overview) for the other in-memory drivers and fakes the framework ships with.
+Because `CollectionEngine` lives entirely in memory, tests need no setup beyond creating a fresh `SearchManager`. See [Testing](/testing/overview) for the other in-memory drivers and fakes the framework ships with.
 
 ```ts
 import { expect, it } from 'vitest'
 
 it('finds published posts', () => {
-  const scout = new ScoutManager()
-  scout.import(undefined, [
+  const search = new SearchManager()
+  search.import(undefined, [
     new Post(1, 'Plinth', 'a', 'published'),
     new Post(2, 'Plinth', 'b', 'draft'),
   ])
 
-  expect(search(scout.engine(), 'posts', 'plinth').where('status', 'published').keys()).toEqual([1])
+  expect(search(search.engine(), 'posts', 'plinth').where('status', 'published').keys()).toEqual([
+    1,
+  ])
 })
 ```

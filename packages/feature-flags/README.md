@@ -50,5 +50,5 @@ Pass your own via `new FeatureManager({ serializer })`.
 
 ## Determinism
 
-Pennant never reads the wall clock; caching is keyed purely on the serialized scope. Resolvers may
+Feature flags never read the wall clock; caching is keyed purely on the serialized scope. Resolvers may
 be sync or async - `active`/`value`/etc. always return a `Promise`.

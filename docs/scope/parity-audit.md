@@ -24,7 +24,7 @@ Highlights per hotspot:
 1. **Validation** - full rule catalogue (date/file/database/comparison/acceptance/string
    families, `exists`/`unique` over a `PresenceVerifier` seam, `Password` + `Rule`/`File`
    builders, `sometimes/after/stopOnFirstFailure/bail/safe`), async closure rules, wildcards.
-2. **View/Blade** - the `@`-literal **throw bug is fixed** (unknown directives pass through;
+2. **View/templates** - the `@`-literal **throw bug is fixed** (unknown directives pass through;
    `@@` escapes), plus `$loop`, `@forelse`, `@csrf`/`@method`, `@auth`/`@guest`,
    `@can`/`@cannot`/`@canany`, `@json`/`@js`, `@session`,
    `@env`/`@production`, include variants, once-stacks, `@verbatim`, custom-directive API.
@@ -43,7 +43,7 @@ Highlights per hotspot:
 The five hotspots, as originally found (historical):
 
 1. **Validation rule catalogue** - ✅ closed
-2. **View/Blade directive coverage** (+ the `@`-literal compiler bug) - ✅ closed
+2. **View/templates directive coverage** (+ the `@`-literal compiler bug) - ✅ closed
 3. **Query-builder long tail + schema-builder column types/indexes** - ✅ closed
 4. **Scaffolder skeleton completeness** (default migrations, .env keys) - ✅ closed
 5. **Cross-cutting: events emission + transaction-awareness (afterCommit)** - ✅ closed
@@ -56,7 +56,7 @@ the scaffolder are at or near practical parity. The real distance to "complete f
 framework" is concentrated in **five hotspots**, in priority order:
 
 1. **Validation rule catalogue**
-2. **View/Blade directive coverage** (+ the `@`-literal compiler bug)
+2. **View/templates directive coverage** (+ the `@`-literal compiler bug)
 3. **Query-builder long tail + schema-builder column types/indexes**
 4. **Scaffolder skeleton completeness** (default migrations, .env keys)
 5. **Cross-cutting: events emission + transaction-awareness (afterCommit)**
@@ -83,7 +83,7 @@ The reference framework ships ~111 rules. Missing families, by impact:
 | Password            | `password/current_password` + the `Password` builder (min/letters/mixedCase/numbers/symbols)                                                                                                                                             | Medium - hasher exists in `@plinthjs/encryption`   |
 | Validator API       | `sometimes(field, rules, cb)`, `after()`, `stopOnFirstFailure()`, `bail`, `safe().only/except`                                                                                                                                           | Low-medium                                         |
 
-## 2. View/Blade - second biggest gap (verified)
+## 2. View/templates - second biggest gap (verified)
 
 Compiler supports 46 directives (if/elseif/else/unless/isset/empty/switch-case-default/
 for/foreach/while/break/once/extends/section/yield/include/push/prepend/stack/component/slot/
@@ -91,9 +91,9 @@ error/class/style/checked/selected/disabled/readonly/required + end-pairs), `{{ 
 echoes, and `@{{` escaping.
 
 **Confirmed bug:** unknown directives **throw** (`Unknown template directive: @example`),
-where Blade leaves them as literal text - so `test@example.com` in a template crashes the
+where the reference framework leaves them as literal text - so `test@example.com` in a template crashes the
 render. (Bit us in the auth starter; we worked around via view data.) Fix: pass unknown
-directives through as text (Blade behaviour), keep an opt-in strict mode if desired.
+directives through as text, keep an opt-in strict mode if desired.
 
 Missing directives, by impact:
 
@@ -106,8 +106,7 @@ Missing directives, by impact:
 - **Data:** `@json`, `@js`.
 - **Env:** `@env/@production`; sections: `@hasSection/@sectionMissing/@parent`;
   stacks: `@pushOnce/@prependOnce`.
-- **Extensibility:** custom directive registration (`Blade::directive`/`Blade::if`
-  equivalents) - would let apps fill remaining gaps themselves.
+- **Extensibility:** custom directive registration (a directive and a conditional registration hook) - would let apps fill remaining gaps themselves.
 - i18n: `@lang/@choice` (translator exists in `@plinthjs/localization`).
 
 ## 3. Database - query/schema long tail (verified)
@@ -167,7 +166,7 @@ vue/react stacks already generate one wired to `@plinthjs/vite-plugin`.)
 - **Events emission:** auth (Login/Logout/Attempting/Failed/Registered/PasswordReset),
   queue/job lifecycle, cache hit/miss, mail/notification sent, MessageLogged - none are
   dispatched even though `@plinthjs/events` exists. One wiring pass would light up
-  telescope/pulse/horizon-style observability across the board.
+  inspector/monitor/queue-supervisor-style observability across the board.
 - **Transaction-awareness:** no `afterCommit` / `ShouldDispatchAfterCommit` /
   `ShouldQueueAfterCommit` anywhere (verified no hits in queue). Jobs/events fired inside an
   uncommitted transaction can observe uncommitted data.
@@ -179,7 +178,7 @@ vue/react stacks already generate one wired to `@plinthjs/vite-plugin`.)
 - **Queue:** job contract + middleware seam + unique jobs + batches exist; missing the named
   middleware (`WithoutOverlapping`, `RateLimited`, `ThrottlesExceptions`, `Skip`), batch
   `cancel()/progress()/allowFailures()/add()`, persistent `BatchRepository`, a standalone
-  database/redis queue driver (ArrayQueue.work() + horizon supervisor cover in-process).
+  database/redis queue driver (ArrayQueue.work() + queue-supervisor cover in-process).
 - **Auth:** `attemptWhen`, `logoutOtherDevices`, `logoutCurrentDevice`, HTTP Basic,
   `viaRequest`/RequestGuard, `rehashPasswordIfRequired`; Gate `allowIf/denyIf/has`,
   `denyWithStatus/denyAsNotFound`.
@@ -189,7 +188,7 @@ streamJson`), `action()`/`asset()` URL helpers; client `attach()` (multipart),
   `withBody()`, `connectTimeout()`, `withUserAgent()`. (`bearerToken`/`wantsJson`/
   `expectsJson` exist - earlier reports wrong.)
 - **Support:** missing classes `Fluent`, `MessageBag`/`ViewErrorBag`, `Uri`, `Js`, `Sleep`,
-  `Benchmark`, `Timebox`, `Lottery`, `ValidatedInput` (verified by class grep). `Optional`
+  `Benchmark`, `Timebox`, `Chance`, `ValidatedInput` (verified by class grep). `Optional`
   is arguably N/A in TS (`?.`). Method-level Str/Arr/Collection coverage is far better than
   the sweep claimed - re-enumerate before adding anything there.
 - **Core:** typed config getters (`config.string()/integer()/boolean()`), exception-handler

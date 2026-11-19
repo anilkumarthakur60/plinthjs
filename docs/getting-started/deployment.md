@@ -200,16 +200,16 @@ By default each process runs the application you booted at startup and handles r
 pnpm add @plinthjs/cluster
 ```
 
-You replace `serve` in `public/index.ts` with an `OctaneWorker` and an `OctaneServer`. The worker takes a factory that returns the booted application and its kernel:
+You replace `serve` in `public/index.ts` with an `ClusterWorker` and an `ClusterServer`. The worker takes a factory that returns the booted application and its kernel:
 
 ```ts
-import { OctaneServer, OctaneWorker } from '@plinthjs/cluster'
+import { ClusterServer, ClusterWorker } from '@plinthjs/cluster'
 import { HttpKernel, Router } from '@plinthjs/http'
 
 import { createApplication, ensureAppKey } from '../src/bootstrap/app.js'
 import { registerWebRoutes } from '../src/routes/web.js'
 
-const worker = new OctaneWorker({
+const worker = new ClusterWorker({
   factory: async () => {
     const app = await createApplication()
     ensureAppKey(app)
@@ -220,7 +220,7 @@ const worker = new OctaneWorker({
   },
 })
 
-const server = new OctaneServer(worker)
+const server = new ClusterServer(worker)
 await server.start({ port: 3000, workers: 4 })
 
 process.on('SIGTERM', () => {

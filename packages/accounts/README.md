@@ -3,7 +3,7 @@
 Plinth's headless authentication backend. A set of framework-agnostic
 auth actions (register, log in, log out, reset, update password, update profile, confirm password)
 built on the `@plinthjs/auth` contracts and a small `UserRepository` / `Hasher` seam, plus RFC 6238
-two-factor authentication (TOTP) with recovery codes. `Fortify` ties them together over one set of
+two-factor authentication (TOTP) with recovery codes. `Accounts` ties them together over one set of
 injected dependencies. There are no routes or views: wire the actions into your own controllers.
 
 ## Install
@@ -16,26 +16,26 @@ npm install @plinthjs/accounts
 
 ```ts
 import { Hasher } from '@plinthjs/encryption'
-import { ArrayUserRepository, Fortify, ValidationError } from '@plinthjs/accounts'
+import { ArrayUserRepository, Accounts, ValidationError } from '@plinthjs/accounts'
 
-const fortify = new Fortify({
+const accounts = new Accounts({
   repository: new ArrayUserRepository(), // or your own UserRepository
   hasher: new Hasher(), // anything with make(value) and check(value, hashed)
 })
 
-const user = await fortify.createNewUser().handle({
+const user = await accounts.createNewUser().handle({
   name: 'Ada',
   email: 'ada@example.com',
   password: 'secret',
 }) // the password is stored hashed
 
-const signedIn = await fortify.attemptToAuthenticate().handle({
+const signedIn = await accounts.attemptToAuthenticate().handle({
   email: 'ada@example.com',
   password: 'secret',
-}) // the FortifyUser, or null on bad credentials
+}) // the AccountUser, or null on bad credentials
 
 try {
-  await fortify.createNewUser().handle({ email: 'missing-fields@example.com' })
+  await accounts.createNewUser().handle({ email: 'missing-fields@example.com' })
 } catch (error) {
   if (error instanceof ValidationError) error.errors // { name: [...], password: [...] }
 }
@@ -56,12 +56,12 @@ Each action is also exported as a class you can construct directly.
 | `resetUserPassword()`            | `({ email, token, password })`: returns a `PasswordStatus` |
 
 `resetUserPassword()` needs a `passwordBroker` (a `@plinthjs/auth` `PasswordBroker`) in the
-`Fortify` options and throws without one. A wrong `current_password` raises a `ValidationError`.
+`Accounts` options and throws without one. A wrong `current_password` raises a `ValidationError`.
 
 ## Two-factor authentication
 
 ```ts
-const twoFactor = fortify.twoFactor()
+const twoFactor = accounts.twoFactor()
 
 const secret = await twoFactor.enable(user) // pending, not yet active
 const url = twoFactor.getProvider().qrCodeUrl('Plinth', 'ada@example.com', secret)
@@ -75,7 +75,7 @@ await twoFactor.challenge(user, codeOrRecoveryCode) // a used recovery code is r
 await twoFactor.disable(user)
 ```
 
-Pass `twoFactorProvider`, `now` or `recoveryCodeCount` to `Fortify` to customize the flow.
+Pass `twoFactorProvider`, `now` or `recoveryCodeCount` to `Accounts` to customize the flow.
 
 ## TOTP building blocks
 

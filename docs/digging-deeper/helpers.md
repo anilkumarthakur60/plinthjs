@@ -574,29 +574,29 @@ The padding goes through `Sleep`, so `Sleep.fake()` makes `Timebox` instant in t
 
 ## Random chances
 
-`Lottery` runs a callback with some probability. `Lottery.odds(1, 100)` is a one in one hundred chance. Use it for sampling, such as pruning old data on a small fraction of requests.
+`Chance` runs a callback with some probability. `Chance.odds(1, 100)` is a one in one hundred chance. Use it for sampling, such as pruning old data on a small fraction of requests.
 
 ```ts
-import { Lottery } from '@plinthjs/support'
+import { Chance } from '@plinthjs/support'
 
-Lottery.odds(1, 100)
+Chance.odds(1, 100)
   .winner(() => pruneOldRecords())
   .loser(() => undefined)
   .choose()
 ```
 
-`choose()` returns what the winning or losing callback returned. `choose(5)` draws five times and returns an array. With one argument, `Lottery.odds(0.25)` is read as a probability between 0 and 1.
+`choose()` returns what the winning or losing callback returned. `choose(5)` draws five times and returns an array. With one argument, `Chance.odds(0.25)` is read as a probability between 0 and 1.
 
 To make draws deterministic in tests, force them:
 
 ```ts
-Lottery.alwaysWin(() => {
+Chance.alwaysWin(() => {
   // every draw in here wins; normal randomness is restored afterwards
 })
 
-Lottery.alwaysLose() // without a callback, stays forced until you reset it
-Lottery.fix([true, false]) // the next draws win, then lose
-Lottery.determineResultsNormally() // back to real randomness
+Chance.alwaysLose() // without a callback, stays forced until you reset it
+Chance.fix([true, false]) // the next draws win, then lose
+Chance.determineResultsNormally() // back to real randomness
 ```
 
 ## Mixins

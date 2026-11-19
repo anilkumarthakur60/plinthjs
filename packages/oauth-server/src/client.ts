@@ -1,5 +1,5 @@
 /**
- * OAuth clients - the Passport `Client` model and repository equivalents.
+ * OAuth clients: the client record and its repository.
  *
  * A {@link Client} is a registered consumer of the authorization server: a first-party SPA, a
  * mobile app, a third-party integration, or a machine. Confidential clients ({@link Client.confidential})
@@ -30,7 +30,7 @@ export function hashesMatch(a: string, b: string): boolean {
   return timingSafeEqual(left, right)
 }
 
-/** The persisted shape of an OAuth client - the columns of Passport's `oauth_clients` table. */
+/** The persisted shape of an OAuth client - the `oauth_clients` columns. */
 export interface ClientAttributes {
   /** The client id (the public `client_id`). */
   id: string
@@ -94,7 +94,7 @@ export class Client implements ClientAttributes {
   /**
    * Whether `secret` matches this client's stored hash, compared in CONSTANT TIME. Always `false`
    * for a public client (one with no stored secret) - such a client authenticates via PKCE, not a
-   * secret. The Passport secret-verification equivalent.
+   * secret.
    */
   verifySecret(secret: string): boolean {
     if (this.secretHash === null) return false
@@ -106,7 +106,7 @@ export class Client implements ClientAttributes {
     return this.grantTypes.includes(grantType)
   }
 
-  /** Whether `redirectUri` is in the client's whitelist (exact string match, as Passport requires). */
+  /** Whether `redirectUri` is in the client's whitelist (exact string match). */
   allowsRedirectUri(redirectUri: string): boolean {
     return this.redirectUris.includes(redirectUri)
   }
@@ -136,7 +136,7 @@ export class Client implements ClientAttributes {
 }
 
 /**
- * The persistence seam for clients - the Passport `ClientRepository` equivalent. Lookups are by
+ * The persistence seam for clients - a repository of clients. Lookups are by
  * `client_id`. {@link ArrayClientStore} ships an in-memory implementation.
  */
 export interface ClientStore {

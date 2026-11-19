@@ -1,6 +1,6 @@
 # @plinthjs/view
 
-The Plinth view layer, the conventional API equivalent: a Blade-style template compiler and
+The Plinth view layer: a template compiler and
 a `ViewEngine` (the `View` factory) for named templates, shared data, partials, layouts, stacks and
 components. Template expressions are plain JavaScript evaluated against the view data.
 
@@ -39,22 +39,19 @@ views.has('home') // true
 
 `{{ }}` HTML-escapes its value, `{!! !!}` outputs raw HTML, and `{{-- --}}` is a comment. Wrap a
 value in `HtmlString` to mark it as already safe. Unknown `@word` text passes through unchanged (so
-`test@example.com` is safe), and `@@if` or `@{{ x }}` escape Blade syntax literally.
+`test@example.com` is safe), and `@@if` or `@{{ x }}` escape directive syntax literally.
 
 ## Control flow
 
-```blade
-@if (n > 0) positive @elseif (n < 0) negative @else zero @endif
-
-@foreach (users as user)
-  <li class="@class(['row', { first: loop.first }])">{{ loop.iteration }}. {{ user.name }}</li>
-@endforeach
-
-@forelse (items as item) <li>{{ item }}</li> @empty <p>None</p> @endforelse
-
-@auth Welcome back @else Please sign in @endauth
-@can('edit', post) <a href="/edit">Edit</a> @endcan
-@error("email") <span>{{ $message }}</span> @enderror
+```html
+@if (n > 0) positive @elseif (n < 0) negative @else zero @endif @foreach (users as user)
+<li class="@class(['row', { first: loop.first }])">{{ loop.iteration }}. {{ user.name }}</li>
+@endforeach @forelse (items as item)
+<li>{{ item }}</li>
+@empty
+<p>None</p>
+@endforelse @auth Welcome back @else Please sign in @endauth @can('edit', post)
+<a href="/edit">Edit</a> @endcan @error("email") <span>{{ $message }}</span> @enderror
 ```
 
 Also supported: `@unless`, `@isset`, `@empty`, `@switch`, `@once`, `@session`, `@for`, `@while`,
@@ -65,14 +62,15 @@ from the view data, and `@error` reads an `errors` bag.
 
 ## Forms, data and attributes
 
-```blade
+```html
 <form method="POST">
-  @csrf              {{-- reads the csrf view variable --}}
-  @method('PUT')
-  <input type="checkbox" @checked(remember)>
-  <option @selected(value === current)>...</option>
+  @csrf {{-- reads the csrf view variable --}} @method('PUT')
+  <input type="checkbox" @checked(remember) />
+  <option @selected(value="" ="" ="current)">...</option>
 </form>
-<script>const data = @json(payload)</script>
+<script>
+  const data = @json(payload)
+</script>
 ```
 
 `@style`, `@disabled`, `@readonly`, `@required` and `@js` are also available. The same helpers are
@@ -99,17 +97,17 @@ Components render in an isolated scope with their props, a default `slot`, named
 `AttributeBag` as `attributes` (`get`, `has`, `merge`, `class`, `only`, `except`). Partials also
 support `@includeIf`, `@includeWhen`, `@includeUnless`, `@includeFirst` and `@each`.
 
-## Extending Blade
+## Extending the engine
 
 Register extensions before the templates that use them, since templates compile at registration:
 
 ```ts
 const views = new ViewEngine({ env: 'local' }) // @env/@production check this
 
-// Blade::directive: return JS statements; __append(html) emits, __escape(value) escapes.
+// `directive`: return JS statements; __append(html) emits, __escape(value) escapes.
 views.directive('upper', (expr) => `__append(__escape(String(${expr}).toUpperCase()));`)
 
-// Blade::if: enables @admin(...) / @elseadmin(...) / @else / @endadmin.
+// `if`: enables @admin(...) / @elseadmin(...) / @else / @endadmin.
 views.if('admin', (user) => (user as { role?: string })?.role === 'admin')
 
 views.register('t', '@upper(name) @admin(user)[admin]@endadmin')

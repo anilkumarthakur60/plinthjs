@@ -4,7 +4,7 @@ import { MasterSupervisor } from './master'
 import { MetricsRecorder } from './metrics'
 import { pendingSizeFor, Supervisor, workLoopFor } from './supervisor'
 
-import * as horizon from '.'
+import * as queueSupervisor from '.'
 
 import type { WorkLoop } from './supervisor'
 import type { WorkSummary } from '@plinthjs/queue'
@@ -530,14 +530,14 @@ describe('MetricsRecorder', () => {
 
 describe('@plinthjs/queue-supervisor barrel', () => {
   it('exposes the version', () => {
-    expect(horizon.VERSION).toBe('0.1.0')
+    expect(queueSupervisor.VERSION).toBe('0.1.0')
   })
 
   it('re-exports the public API', () => {
-    expect(typeof horizon.Supervisor).toBe('function')
-    expect(typeof horizon.MasterSupervisor).toBe('function')
-    expect(typeof horizon.MetricsRecorder).toBe('function')
-    expect(typeof horizon.workLoopFor).toBe('function')
-    expect(typeof horizon.pendingSizeFor).toBe('function')
+    expect(typeof queueSupervisor.Supervisor).toBe('function')
+    expect(typeof queueSupervisor.MasterSupervisor).toBe('function')
+    expect(typeof queueSupervisor.MetricsRecorder).toBe('function')
+    expect(typeof queueSupervisor.workLoopFor).toBe('function')
+    expect(typeof queueSupervisor.pendingSizeFor).toBe('function')
   })
 })

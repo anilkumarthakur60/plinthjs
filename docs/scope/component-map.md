@@ -84,7 +84,7 @@
 > assertions, deferred `push`/`flush`, and queued listeners over an injectable queue seam (93 tests).
 > **`authorization`** gained `authorize()` (403), `any`/`none`, resource abilities, and `getPolicyFor`
 > (82). **`view`** gained `@isset`/`@empty`/`@switch`/`@once`/`@error`, `@class`/`@style` + boolean
-> attribute directives, `@verbatim`, and component `AttributeBag`s - Blade is now comprehensive (96).
+> attribute directives, `@verbatim`, and component `AttributeBag`s - the template engine is now comprehensive (96).
 > **`bus`** gained `fake()` assertions, command chaining, `dispatchSync`/`dispatchNow`, and per-command
 > middleware (83). All dependency-free.
 >
@@ -163,10 +163,10 @@
 | Seeding                                                                                     | `Seeder` base (run + nested `call`) + `runSeeders`/`Seeder.call` runner with once-dedup (plinth CLI later)                                                              | Build      | database     | ✅     |
 | DB connections (read/write split, multiple, transactions, deadlock retry)                   | `Connection` + driver seam + transactions/savepoints + deadlock retry + read/write split (sticky) + `DatabaseManager` (named connections, extend)                       | Build      | database     | ✅     |
 | Redis integration                                                                           | `/redis`: deps-free RESP client over node:net (incremental parser, pipeline, MULTI/EXEC, pub/sub) + command sugar + `RedisManager` (no external client)                 | Build      | redis        | ✅     |
-| Eloquent - models, mass assignment, defaults                                                | `Model` active record: fillable/guarded, fill/create/forceFill                                                                                                          | Build      | orm          | ✅     |
+| ORM models, mass assignment, defaults                                                       | `Model` active record: fillable/guarded, fill/create/forceFill                                                                                                          | Build      | orm          | ✅     |
 | Timestamps, soft deletes, pruning                                                           | created_at/updated_at + soft deletes (trashed/restore/withTrashed) + pruning (prunable/pruneAll)                                                                        | Build      | orm          | ✅     |
 | CRUD, replicate, upsert                                                                     | save/create/find/all/update/delete/fresh + replicate + touch + firstOrCreate/updateOrCreate/firstOrNew + upsert + chunk/cursor/lazy + pruning                           | Build      | orm          | ✅     |
-| Query scopes (local + global)                                                               | global scopes + named local scopes via `EloquentBuilder`                                                                                                                | Build      | orm          | ✅     |
+| Query scopes (local + global)                                                               | global scopes + named local scopes via `ModelBuilder`                                                                                                                   | Build      | orm          | ✅     |
 | Model events / observers                                                                    | Lifecycle events (creating/created/…/restored) + `observe()` observers, cancelable via `false`                                                                          | Build      | orm          | ✅     |
 | Relationships (hasOne/Many, belongsTo(Many), through, all morphs)                           | Relation classes (async - ADR-0003); all types shipped: has/belongs, belongsToMany, through, every morph                                                                | Build      | orm          | ✅     |
 | Eager / lazy-eager / nested / constrained loading; withCount/withSum                        | `with` / `load` API + `withCount`/`withSum`/`withAvg`/`withMin`/`withMax` aggregates                                                                                    | Build      | orm          | ✅     |
@@ -180,7 +180,7 @@
 > (SQL compiler) + fluent `QueryBuilder` over a `Driver` seam, first driver Node's built-in
 > `node:sqlite` (zero native deps). where/joins/groups/having/orders/limits, aggregates,
 > insert/update/delete/insertGetId, transactions, `raw()` - 38 tests (compilation + real
-> execution). Engine choice recorded in the [ADR-0002 amendment](../adr/0002-eloquent-on-typeorm.md).
+> execution). Engine choice recorded in the [ADR-0002 amendment](../adr/0002-orm-on-typeorm.md).
 > **Now also shipped:** `Schema`/`Blueprint`/`SchemaGrammar` + `Migration`/`Migrator` (DDL,
 > foreign keys, ALTER ADD COLUMN, batched run/rollback), `LengthAwarePaginator`/`Paginator` +
 > `paginate`/`simplePaginate`, and `DatabaseManager` (named/lazy/cached connections) - **194
@@ -199,7 +199,7 @@
 > timestamps (injected clock), soft deletes (trashed/restore/withTrashed/onlyTrashed), CRUD over
 > `@plinthjs/database` (`save`/`create`/`find`/`findOrFail`/`all`/`update`/`delete`/`fresh`) with
 > dirty-tracking, global + local scopes, and serialization (hidden/visible/appends). `Model.query()`
-> stays the relationship builder; `Model.newQuery()` returns the new `EloquentBuilder` - the
+> stays the relationship builder; `Model.newQuery()` returns the new `ModelBuilder` - the
 > relationship layer is untouched (16 original tests still green). **Shipped:** factories (`Factory` +
 > `defineFactory`/`factoryFor`, 11 tests), API resources (`JsonResource`/`ResourceCollection` -
 > when/whenLoaded, wrapping, nesting, 7 tests), model events/observers (creating…restored, cancelable,
@@ -210,7 +210,7 @@
 > → related as two batched, N+1-safe queries over the no-join seam) and `morphToMany`/`morphedByMany`
 > (polymorphic many-to-many - a `belongsToMany` whose pivot carries a `*_type` discriminator that
 > scopes every read, delete, and insert, so one pivot table relates many model types). With these the
-> Eloquent relationship surface is feature-complete: has/belongs-to, belongsToMany, both throughs, and
+> ORM relationship surface is feature-complete: has/belongs-to, belongsToMany, both throughs, and
 > every morph (`morphOne`/`morphMany`/`morphTo`/`morphToMany`/`morphedByMany`).
 >
 > **Association mutation shipped (14 tests):** the read-only `DataSource` seam grew `insert`/`delete`,
@@ -276,7 +276,7 @@
 > drivers + chains/batches/retries, 43), `@plinthjs/mail` (Mailable + transports + array/log, 46),
 > `@plinthjs/console` (command base + signature parser + Kernel, 81), `@plinthjs/scheduling`
 > (`CronExpression` + fluent `Schedule`, 75), `@plinthjs/authorization` (Gate + policies, 62),
-> `@plinthjs/feature-flags` (feature flags: per-scope, rich values, variants/Lottery, 103), `@plinthjs/bus` (command bus + middleware, 40),
+> `@plinthjs/feature-flags` (feature flags: per-scope, rich values, variants/Chance, 103), `@plinthjs/bus` (command bus + middleware, 40),
 > `@plinthjs/rate-limiter` (`RateLimiter` + `Limit`, 52). Each depends only on `@plinthjs/support`.
 > **Workspace total: 23 packages, 1,286 tests, all green.**
 >
@@ -316,10 +316,10 @@
 
 ## Frontend / full-stack rendering
 
-| Reference component                                                             | Plinth approach                                                                                                                                                                                                    | Difficulty | Pkg  | Status |
-| ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------- | ---- | ------ |
-| Blade (directives, components, slots, layouts, stacks, dynamic, attribute bags) | Own compiler: interpolation, full control flow (incl. isset/empty/switch/once/error), class/style + boolean attrs, verbatim, includes, layouts, stacks, components/slots with AttributeBag (dynamic `<x-*>` later) | Build      | view | ✅     |
-| Vite integration (HMR, manifest, `@vite`-equiv)                                 | `Vite`: manifest reader + `@vite` tag rendering (build + hot/dev), modulepreload, react-refresh, `asset`/`content`, CSP nonce, SRI integrity, tag-attribute seams                                                  | Build      | vite | ✅     |
+| Reference component                                                                       | Plinth approach                                                                                                                                                                                                    | Difficulty | Pkg  | Status |
+| ----------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------- | ---- | ------ |
+| Template engine (directives, components, slots, layouts, stacks, dynamic, attribute bags) | Own compiler: interpolation, full control flow (incl. isset/empty/switch/once/error), class/style + boolean attrs, verbatim, includes, layouts, stacks, components/slots with AttributeBag (dynamic `<x-*>` later) | Build      | view | ✅     |
+| Vite integration (HMR, manifest, `@vite`-equiv)                                           | `Vite`: manifest reader + `@vite` tag rendering (build + hot/dev), modulepreload, react-refresh, `asset`/`content`, CSP nonce, SRI integrity, tag-attribute seams                                                  | Build      | vite | ✅     |
 
 > **`view` Tier-7 down-payment shipped (`@plinthjs/view` 0.1.0):** a template compiler -
 > `{{ }}` (HTML-escaped) / `{!! !!}` (raw) / `{{-- --}}` interpolation and `@if`/`@elseif`/`@else`/
@@ -336,27 +336,27 @@
 > CSS, `<link rel="modulepreload">` for static imports, optional CDN `assetUrl`) and **hot/dev**
 > (dev-server URLs + the `@vite/client` runtime + a `@viteReactRefresh` preamble). Filesystem access is
 > an injectable seam, so it is fully unit-tested without disk (18 tests). Renderer-agnostic - emit it
-> from a Blade template with `{!! vite.tags(['resources/js/app.ts']) !!}`.
+> from a template with `{!! vite.tags(['resources/js/app.ts']) !!}`.
 
 ## First-party ecosystem packages
 
-| Reference package | Plinth equivalent                                                                                                                                                                                                       | Difficulty | Pkg          | Status |
-| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- | ------------ | ------ |
-| Fortify           | Headless auth: register/login/logout/reset/update-password/profile/confirm actions + TOTP 2FA (RFC 6238) + recovery codes; over `@plinthjs/auth`                                                                        | Build      | fortify      | ✅     |
-| Sanctum           | Token/SPA auth: `PersonalAccessToken` + `TokenGuard` (SHA-256, constant-time, abilities, expiry) + `ArrayTokenStore` seam + `HasApiTokens`                                                                              | Build      | sanctum      | ✅     |
-| Passport          | OAuth2 server: authorization_code (+PKCE), client_credentials, refresh_token, password grants; opaque hashed tokens; scopes; `ResourceServer`                                                                           | Hard       | passport     | ✅     |
-| Socialite         | OAuth2 authorization-code client over `@plinthjs/http-client`: `redirect`/`user`, PKCE, GitHub/Google presets, driver manager                                                                                           | Build      | socialite    | ✅     |
-| Scout             | Search: `Searchable` + `Builder` (where/orderBy/take/paginate) + in-memory `CollectionEngine` (Algolia/Meili/DB drivers need deps, out of scope)                                                                        | Build      | scout        | ✅     |
-| Reverb            | WebSocket server (RFC 6455) over node:http: handshake + frame codec + Pusher-style channel protocol (subscribe/broadcast/client-events), deps-free                                                                      | Hard       | reverb       | ✅     |
-| Echo              | Server-side broadcasting ships as `@plinthjs/broadcasting` (public/private/presence channels, drivers, channel auth, fake); pairs with `@plinthjs/websockets`. Browser Echo client is a frontend concern (out of scope) | Build      | broadcasting | ✅     |
-| Horizon           | Headless queue supervisor + metrics over `@plinthjs/queue`: `Supervisor`/`MasterSupervisor` (scale, simple/auto balancing, pause/continue/terminate) + `MetricsRecorder` (throughput/runtime/wait); web UI out of scope | Build      | horizon      | ✅     |
-| Telescope         | Headless recorder: `Telescope` + watchers + `EntryStore` (record/batch/tag/filter/prune; query by type/tag/batch); web UI out of scope                                                                                  | Build      | telescope    | ✅     |
-| Pulse             | Headless performance recorder: `Pulse` + recorders (slow query/request/exception/cache/usage) + `PulseStore` aggregates (count/min/max/sum/avg/p95, period buckets, top-N); web UI out of scope                         | Build      | pulse        | ✅     |
-| Pennant           | `FeatureManager` (feature flags: per-scope resolution, caching/resolve-once, overrides, rich values, deterministic variants/Lottery)                                                                                    | Build      | pennant      | ✅     |
-| Tinker            | REPL over `node:vm`: persistent shared scope, `evaluate`/`register`/`setVariable`, app-as-`app` binding, cross-realm error re-hosting; `node:repl` interactive wrapper                                                  | Build      | tinker       | ✅     |
-| Octane            | Warm-boot `OctaneWorker` (boot once, per-request scoped-state flush) + lifecycle hooks/ticks + `node:cluster` `OctaneServer` over the http kernel                                                                       | Build      | octane       | ✅     |
+| Reference package | Plinth equivalent                                                                                                                                                                                                       | Difficulty | Pkg              | Status |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- | ---------------- | ------ |
+| accounts          | Headless auth: register/login/logout/reset/update-password/profile/confirm actions + TOTP 2FA (RFC 6238) + recovery codes; over `@plinthjs/auth`                                                                        | Build      | accounts         | ✅     |
+| api-tokens        | Token/SPA auth: `PersonalAccessToken` + `TokenGuard` (SHA-256, constant-time, abilities, expiry) + `ArrayTokenStore` seam + `HasApiTokens`                                                                              | Build      | api-tokens       | ✅     |
+| oauth-server      | OAuth2 server: authorization_code (+PKCE), client_credentials, refresh_token, password grants; opaque hashed tokens; scopes; `ResourceServer`                                                                           | Hard       | oauth-server     | ✅     |
+| oauth-client      | OAuth2 authorization-code client over `@plinthjs/http-client`: `redirect`/`user`, PKCE, GitHub/Google presets, driver manager                                                                                           | Build      | oauth-client     | ✅     |
+| search            | Search: `Searchable` + `Builder` (where/orderBy/take/paginate) + in-memory `CollectionEngine` (Algolia/Meili/DB drivers need deps, out of scope)                                                                        | Build      | search           | ✅     |
+| websockets        | WebSocket server (RFC 6455) over node:http: handshake + frame codec + Pusher-style channel protocol (subscribe/broadcast/client-events), deps-free                                                                      | Hard       | websockets       | ✅     |
+| Echo              | Server-side broadcasting ships as `@plinthjs/broadcasting` (public/private/presence channels, drivers, channel auth, fake); pairs with `@plinthjs/websockets`. Browser Echo client is a frontend concern (out of scope) | Build      | broadcasting     | ✅     |
+| queue-supervisor  | Headless queue supervisor + metrics over `@plinthjs/queue`: `Supervisor`/`MasterSupervisor` (scale, simple/auto balancing, pause/continue/terminate) + `MetricsRecorder` (throughput/runtime/wait); web UI out of scope | Build      | queue-supervisor | ✅     |
+| inspector         | Headless recorder: `Inspector` + watchers + `EntryStore` (record/batch/tag/filter/prune; query by type/tag/batch); web UI out of scope                                                                                  | Build      | inspector        | ✅     |
+| monitor           | Headless performance recorder: `Monitor` + recorders (slow query/request/exception/cache/usage) + `MonitorStore` aggregates (count/min/max/sum/avg/p95, period buckets, top-N); web UI out of scope                     | Build      | monitor          | ✅     |
+| feature-flags     | `FeatureManager` (feature flags: per-scope resolution, caching/resolve-once, overrides, rich values, deterministic variants/Chance)                                                                                     | Build      | feature-flags    | ✅     |
+| repl              | REPL over `node:vm`: persistent shared scope, `evaluate`/`register`/`setVariable`, app-as-`app` binding, cross-realm error re-hosting; `node:repl` interactive wrapper                                                  | Build      | repl             | ✅     |
+| cluster           | Warm-boot `ClusterWorker` (boot once, per-request scoped-state flush) + lifecycle hooks/ticks + `node:cluster` `ClusterServer` over the http kernel                                                                     | Build      | cluster          | ✅     |
 
-## Platform / commercial horizon (products, not packages)
+## Platform / commercial outlook (products, not packages)
 
 Optional, post-everything ventures - these are **businesses**, not framework packages.
 

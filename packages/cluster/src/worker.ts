@@ -1,6 +1,6 @@
 /**
- * `OctaneWorker` - the warm-boot, state-isolated request runner at the heart of Plinth Octane. A traditional PHP/Node request lifecycle boots the whole
- * framework, serves one request, and throws everything away. Octane inverts that: the
+ * `ClusterWorker` - the warm-boot, state-isolated request runner at the heart of Plinth Cluster. A traditional request lifecycle boots the whole
+ * framework, serves one request, and throws everything away. Cluster inverts that: the
  * {@link Application} is booted **once** and the same booted instance + {@link HttpKernel} are reused
  * across many requests for the lifetime of the process.
  *
@@ -9,12 +9,12 @@
  * property this class guarantees is therefore: after every request (success or failure) the
  * per-request state is flushed - at minimum the container's
  * {@link Application.forgetScopedInstances scoped instances} - so requests are isolated from one
- * another. See {@link OctaneWorker.handle}, which performs that flush in a `finally` so it runs even
+ * another. See {@link ClusterWorker.handle}, which performs that flush in a `finally` so it runs even
  * when the kernel throws.
  *
  * The worker is deliberately socket-free and synchronous to test: it drives the kernel via
  * `kernel.handle(request)` with synthetic {@link Request}s, exactly like the HTTP layer's own tests.
- * The {@link import('./server').OctaneServer} wraps a warm worker behind `node:http`.
+ * The {@link import('./server').ClusterServer} wraps a warm worker behind `node:http`.
  */
 import type { Application } from '@plinthjs/core'
 import type { HttpKernel, Request, Response } from '@plinthjs/http'
@@ -28,32 +28,32 @@ export type RequestHook = (request: Request) => void | Promise<void>
 /** A per-request callback fired with the request and the {@link Response} the kernel produced. */
 export type RequestHandledHook = (request: Request, response: Response) => void | Promise<void>
 
-/** A callback fired on each {@link OctaneWorker.tick}, periodically while the server runs. */
+/** A callback fired on each {@link ClusterWorker.tick}, periodically while the server runs. */
 export type TickHook = () => void | Promise<void>
 
-/** A callback fired once when the worker {@link OctaneWorker.terminate terminates}. */
+/** A callback fired once when the worker {@link ClusterWorker.terminate terminates}. */
 export type TerminateHook = (app: Application) => void | Promise<void>
 
 /**
  * The two halves a worker drives: the booted {@link Application} (the container whose per-request
  * state is flushed) and the {@link HttpKernel} that runs the request pipeline.
  */
-export interface OctaneContext {
+export interface ClusterContext {
   /** The long-lived application/container, booted once and reused across requests. */
   readonly app: Application
   /** The kernel that runs each request through the middleware + routing pipeline. */
   readonly kernel: HttpKernel
 }
 
-/** Builds the {@link OctaneContext} (app + kernel). Used when each worker process must boot its own. */
-export type OctaneContextFactory = () => OctaneContext | Promise<OctaneContext>
+/** Builds the {@link ClusterContext} (app + kernel). Used when each worker process must boot its own. */
+export type ClusterContextFactory = () => ClusterContext | Promise<ClusterContext>
 
 /**
- * How an {@link OctaneWorker} is constructed: either with an already-built {@link OctaneContext}
+ * How an {@link ClusterWorker} is constructed: either with an already-built {@link ClusterContext}
  * (`{ app, kernel }`) or with a `factory` that builds one. A factory is what cluster workers use, so
  * each forked process boots its own application over the shared socket.
  */
-export type OctaneWorkerInit = OctaneContext | { readonly factory: OctaneContextFactory }
+export type ClusterWorkerInit = ClusterContext | { readonly factory: ClusterContextFactory }
 
 /** A registered tick task: the callback plus its requested interval in milliseconds. */
 interface TickTask {
@@ -61,14 +61,16 @@ interface TickTask {
   readonly intervalMs: number
 }
 
-/** Narrow an {@link OctaneWorkerInit} to its factory-bearing form. */
-function isFactoryInit(init: OctaneWorkerInit): init is { readonly factory: OctaneContextFactory } {
+/** Narrow an {@link ClusterWorkerInit} to its factory-bearing form. */
+function isFactoryInit(
+  init: ClusterWorkerInit,
+): init is { readonly factory: ClusterContextFactory } {
   return 'factory' in init
 }
 
-export class OctaneWorker {
-  private readonly factory: OctaneContextFactory
-  private context: OctaneContext | undefined
+export class ClusterWorker {
+  private readonly factory: ClusterContextFactory
+  private context: ClusterContext | undefined
 
   private readonly bootHooks: BootHook[] = []
   private readonly requestHooks: RequestHook[] = []
@@ -76,19 +78,19 @@ export class OctaneWorker {
   private readonly tickTasks: TickTask[] = []
   private readonly terminateHooks: TerminateHook[] = []
 
-  /** Live `setInterval` handles created by {@link OctaneWorker.startTicking}, cleared on stop. */
+  /** Live `setInterval` handles created by {@link ClusterWorker.startTicking}, cleared on stop. */
   private readonly timers: ReturnType<typeof setInterval>[] = []
 
   private booted = false
   private requests = 0
 
   /**
-   * Construct from either a ready {@link OctaneContext} (`{ app, kernel }`) or `{ factory }` that
-   * builds one on {@link OctaneWorker.boot}. With a direct context the app may already be booted -
-   * the worker never re-bootstraps it; {@link OctaneWorker.boot} only fires the {@link onBoot} hooks
+   * Construct from either a ready {@link ClusterContext} (`{ app, kernel }`) or `{ factory }` that
+   * builds one on {@link ClusterWorker.boot}. With a direct context the app may already be booted -
+   * the worker never re-bootstraps it; {@link ClusterWorker.boot} only fires the {@link onBoot} hooks
    * (and `app.boot()`, which is itself idempotent) exactly once.
    */
-  constructor(init: OctaneWorkerInit) {
+  constructor(init: ClusterWorkerInit) {
     if (isFactoryInit(init)) {
       this.factory = init.factory
     } else {
@@ -119,8 +121,8 @@ export class OctaneWorker {
 
   /**
    * Register a periodic task plus the interval (ms) at which it should run. The task is only driven
-   * automatically once {@link OctaneWorker.startTicking} schedules real timers; tests fire every
-   * registered task synchronously via {@link OctaneWorker.tick}. Chains.
+   * automatically once {@link ClusterWorker.startTicking} schedules real timers; tests fire every
+   * registered task synchronously via {@link ClusterWorker.tick}. Chains.
    */
   onTick(hook: TickHook, intervalMs: number): this {
     this.tickTasks.push({ hook, intervalMs })
@@ -136,12 +138,12 @@ export class OctaneWorker {
   // --- Boot ----------------------------------------------------------------
 
   /**
-   * Boot the worker: build the {@link OctaneContext} via the factory, ensure the application is
+   * Boot the worker: build the {@link ClusterContext} via the factory, ensure the application is
    * booted (idempotent), and fire every {@link onBoot} hook - all exactly once. Subsequent calls are
    * a no-op and return the same context, so the application is never re-bootstrapped (the whole point
-   * of Octane). Returns the booted context.
+   * of Cluster). Returns the booted context.
    */
-  async boot(): Promise<OctaneContext> {
+  async boot(): Promise<ClusterContext> {
     if (this.context !== undefined) return this.context
     const context = await this.factory()
     // `Application.boot()` is itself idempotent; calling it here makes a factory that returns an
@@ -195,7 +197,7 @@ export class OctaneWorker {
    * Flush all per-request container state on the long-lived application - the key correctness step.
    * Drops every {@link Application.forgetScopedInstances scoped} instance (request-bound singletons
    * registered via `scoped()`), so the next request rebuilds them fresh and cannot observe a previous
-   * request's values. This is the documented per-request reset Octane relies on; it is the inverse of
+   * request's values. This is the documented per-request reset Cluster relies on; it is the inverse of
    * the per-request bootstrap a non-persistent runtime would otherwise do.
    */
   private flushRequestState(app: Application): void {
@@ -212,7 +214,7 @@ export class OctaneWorker {
   /**
    * Fire every registered {@link onTick} task once, in registration order, awaiting each. Exposed so
    * tests (and any external scheduler) can drive ticks deterministically without real timers; the
-   * running server uses {@link OctaneWorker.startTicking} for wall-clock scheduling.
+   * running server uses {@link ClusterWorker.startTicking} for wall-clock scheduling.
    */
   async tick(): Promise<void> {
     for (const task of this.tickTasks) {
@@ -224,7 +226,7 @@ export class OctaneWorker {
    * Schedule every registered tick task on a real `setInterval` at its requested interval, returning
    * `this`. A task whose callback rejects has the rejection swallowed (a periodic task must not crash
    * the worker). Timers are `unref`'d where supported so they never keep the process alive on their
-   * own. Idempotent-safe to pair with {@link OctaneWorker.stopTicking}, which clears them.
+   * own. Idempotent-safe to pair with {@link ClusterWorker.stopTicking}, which clears them.
    */
   startTicking(): this {
     for (const task of this.tickTasks) {
@@ -241,7 +243,7 @@ export class OctaneWorker {
     return this
   }
 
-  /** Clear every interval started by {@link OctaneWorker.startTicking}. Chains. */
+  /** Clear every interval started by {@link ClusterWorker.startTicking}. Chains. */
   stopTicking(): this {
     for (const timer of this.timers) {
       clearInterval(timer)

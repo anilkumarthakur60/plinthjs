@@ -10,10 +10,10 @@ pnpm add @plinthjs/cluster
 
 The package depends only on Node built-ins (`node:http`, `node:cluster`), `@plinthjs/core` and `@plinthjs/http`.
 
-The two classes you use are named `OctaneWorker` and `OctaneServer`:
+The two classes you use are named `ClusterWorker` and `ClusterServer`:
 
-- `OctaneWorker` wraps an `Application` and an `HttpKernel`, boots them once, runs each request through the kernel, flushes per-request state, and manages lifecycle hooks and periodic ticks. It has no sockets, so you can test it in-process.
-- `OctaneServer` serves a worker over `node:http` and optionally forks several worker processes.
+- `ClusterWorker` wraps an `Application` and an `HttpKernel`, boots them once, runs each request through the kernel, flushes per-request state, and manages lifecycle hooks and periodic ticks. It has no sockets, so you can test it in-process.
+- `ClusterServer` serves a worker over `node:http` and optionally forks several worker processes.
 
 The server created by `serve()` in a generated application's `public/index.ts` also boots the application once and keeps it. The worker adds the guaranteed per-request flush, lifecycle hooks, ticks, and the multi-process mode. Reach for it when you run in production and need those.
 
@@ -24,7 +24,7 @@ Build the application and kernel exactly as you would for a normal entry point, 
 ```ts
 import { Application } from '@plinthjs/core'
 import { HttpKernel, Response, Router } from '@plinthjs/http'
-import { OctaneServer, OctaneWorker } from '@plinthjs/cluster'
+import { ClusterServer, ClusterWorker } from '@plinthjs/cluster'
 
 const app = new Application({ runningInConsole: false })
 
@@ -33,8 +33,8 @@ router.get('/ping', () => Response.json({ pong: true }))
 
 const kernel = new HttpKernel(router, { container: app })
 
-const worker = new OctaneWorker({ app, kernel })
-const server = new OctaneServer(worker)
+const worker = new ClusterWorker({ app, kernel })
+const server = new ClusterServer(worker)
 
 await server.start({ port: 8000, host: '0.0.0.0' })
 ```
@@ -56,12 +56,12 @@ In a generated application the entry point calls `createApplication()` from `src
 ```ts
 import { env } from '@plinthjs/core'
 import { HttpKernel, Router } from '@plinthjs/http'
-import { OctaneServer, OctaneWorker } from '@plinthjs/cluster'
+import { ClusterServer, ClusterWorker } from '@plinthjs/cluster'
 
 import { createApplication } from '../src/bootstrap/app.js'
 import { registerWebRoutes } from '../src/routes/web.js'
 
-const worker = new OctaneWorker({
+const worker = new ClusterWorker({
   factory: async () => {
     const app = await createApplication()
     const router = new Router()
@@ -70,7 +70,7 @@ const worker = new OctaneWorker({
   },
 })
 
-await new OctaneServer(worker).start({ port: Number(env('PORT', '3000')) })
+await new ClusterServer(worker).start({ port: Number(env('PORT', '3000')) })
 ```
 
 Keep the generated entry's other wiring (security headers, graceful shutdown, closing the database) when you adapt it. The `factory` form is what you want for cluster mode, described below.
@@ -79,8 +79,8 @@ Keep the generated entry's other wiring (security headers, graceful shutdown, cl
 
 A worker needs a context: an `Application` and the `HttpKernel` that runs the request pipeline. You supply it in one of two ways:
 
-- `new OctaneWorker({ app, kernel })` when you already built both.
-- `new OctaneWorker({ factory })` where `factory` is a function (sync or async) that returns `{ app, kernel }`. It is called once, on the first boot.
+- `new ClusterWorker({ app, kernel })` when you already built both.
+- `new ClusterWorker({ factory })` where `factory` is a function (sync or async) that returns `{ app, kernel }`. It is called once, on the first boot.
 
 `await worker.boot()` builds the context, calls `app.boot()` (which is idempotent, so a factory may return an unbooted app or an already booted one), then fires the `onBoot` hooks. Calling it again does nothing and returns the same context. `worker.isBooted()` tells you whether it has happened. You rarely call `boot()` yourself, because `handle()` and `server.start()` call it for you.
 
@@ -145,8 +145,8 @@ Use ticks for housekeeping that must happen regularly in a long-lived process: f
 
 ```ts
 worker
-  .onTick(() => pulse.flush(), 5_000)
-  .onTick(() => void telescope.prune(Date.now() - 86_400_000), 60_000)
+  .onTick(() => monitor.flush(), 5_000)
+  .onTick(() => void inspector.prune(Date.now() - 86_400_000), 60_000)
 ```
 
 `worker.stopTicking()` clears the timers. `await worker.tick()` runs every registered tick task once, in order, which is how you drive them in tests without waiting.
@@ -168,7 +168,7 @@ With `workers` greater than 1, the primary process forks that many child process
 Because every child executes your entry file, use the `factory` form so that the application is built inside each child rather than in the primary:
 
 ```ts
-const worker = new OctaneWorker({
+const worker = new ClusterWorker({
   factory: async () => {
     const app = await createApplication()
     // ...build router and kernel
@@ -176,7 +176,7 @@ const worker = new OctaneWorker({
   },
 })
 
-const server = new OctaneServer(worker)
+const server = new ClusterServer(worker)
 await server.start({ port: 8000, workers: 4 })
 // In the primary, start() resolves undefined and nothing else needs to run.
 ```
@@ -201,12 +201,12 @@ The usual rules for a short-lived request lifecycle no longer hold, because noth
 
 ## Testing
 
-`OctaneWorker` has no sockets, so you can test it by calling `handle` with a request built in memory. Nothing binds a port.
+`ClusterWorker` has no sockets, so you can test it by calling `handle` with a request built in memory. Nothing binds a port.
 
 ```ts
 import { Application } from '@plinthjs/core'
 import { HttpKernel, Request, Response, Router } from '@plinthjs/http'
-import { OctaneWorker } from '@plinthjs/cluster'
+import { ClusterWorker } from '@plinthjs/cluster'
 import { expect, it } from 'vitest'
 
 it('isolates scoped state between requests', async () => {
@@ -217,7 +217,7 @@ it('isolates scoped state between requests', async () => {
   const router = new Router()
   router.get('/ticket', () => Response.json(app.make('ticket')))
 
-  const worker = new OctaneWorker({ app, kernel: new HttpKernel(router, { container: app }) })
+  const worker = new ClusterWorker({ app, kernel: new HttpKernel(router, { container: app }) })
   const get = () => worker.handle(new Request({ method: 'GET', url: '/ticket' }))
 
   expect(JSON.parse((await get()).body ?? '{}')).toEqual({ n: 1 })

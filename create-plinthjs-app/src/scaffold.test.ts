@@ -77,7 +77,7 @@ describe('scaffold', () => {
       fs,
     })
 
-    // Auth wiring: provider, database user provider, middleware, and the Breeze-style controllers.
+    // Auth wiring: provider, database user provider, middleware, and the auth controllers.
     expect(written).toContain('src/app/Providers/AuthServiceProvider.ts')
     expect(written).toContain('src/app/Auth/DatabaseUserProvider.ts')
     expect(written).toContain('src/app/Http/Middleware/Authenticate.ts')
@@ -257,10 +257,10 @@ describe('scaffold', () => {
       expect(fs.files.get(`/p/${dir}/.gitignore`)).toBe('*\n!.gitignore\n')
     }
 
-    // .gitattributes is enriched (line endings, .plinth as Blade, lockfiles undiffed).
+    // .gitattributes is enriched (line endings, .plinth as its own language, lockfiles undiffed).
     const attributes = fs.files.get('/p/.gitattributes') ?? ''
     expect(attributes).toContain('* text=auto eol=lf')
-    expect(attributes).toContain('*.plinth linguist-language=Blade diff=html')
+    expect(attributes).toContain('*.plinth linguist-language=HTML diff=html')
     expect(attributes).toContain('pnpm-lock.yaml -diff')
 
     // The SPA web routes and the api routes expose /up too.

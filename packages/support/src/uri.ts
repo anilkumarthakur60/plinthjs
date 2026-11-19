@@ -3,7 +3,7 @@
  * wraps League\Uri; here the components are parsed and re-assembled directly so relative
  * references work too). Every `with*` method returns a new instance.
  *
- * Query strings follow PHP-ish conventions: `key[]=a&key[]=b` round-trips as an array, bare
+ * Query strings follow common conventions: `key[]=a&key[]=b` round-trips as an array, bare
  * repeated keys keep the last value, and default ports (http:80, https:443) are elided.
  */
 import { Collection } from './collection'

@@ -3,15 +3,15 @@
  *
  * A record of an issued API token. The plaintext token is NEVER stored; only its SHA-256 hash
  * ({@link PersonalAccessToken.tokenHash}) is. A token also carries an ability list that scopes what
- * it may do - {@link PersonalAccessToken.can} mirrors Sanctum's `tokenCan()`, where the wildcard
+ * it may do - {@link PersonalAccessToken.can} checks an ability, where the wildcard
  * `'*'` grants every ability and any other ability requires an exact string match.
  */
 
-/** The wildcard ability that grants every permission, as in Sanctum. */
+/** The wildcard ability that grants every permission. */
 export const WILDCARD_ABILITY = '*'
 
 /**
- * The persisted shape of a personal access token - the columns of Sanctum's
+ * The persisted shape of a personal access token - the columns of the
  * `personal_access_tokens` table. The plaintext is intentionally absent: only {@link tokenHash} is
  * kept. Optional columns are omitted entirely when unset (never present-but-`undefined`) so the
  * record round-trips cleanly under `exactOptionalPropertyTypes`.

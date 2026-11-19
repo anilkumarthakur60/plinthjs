@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import {
   defaultScopeSerializer,
   FeatureManager,
-  Lottery,
+  Chance,
   seedFraction,
   variant,
 } from './feature-manager'
@@ -364,38 +364,38 @@ describe('variant - deterministic weighted selection', () => {
   })
 })
 
-describe('Lottery - deterministic odds', () => {
+describe('Chance - deterministic odds', () => {
   it('odds(1, 1) always wins and odds(0, 1) never wins', () => {
-    expect(Lottery.odds(1, 1).wins('anyone')).toBe(true)
-    expect(Lottery.odds(0, 1).wins('anyone')).toBe(false)
+    expect(Chance.odds(1, 1).wins('anyone')).toBe(true)
+    expect(Chance.odds(0, 1).wins('anyone')).toBe(false)
   })
 
   it('is deterministic per seed and loses is the inverse of wins', () => {
-    const lottery = Lottery.odds(1, 3)
-    const verdict = lottery.wins('user:1')
-    expect(lottery.wins('user:1')).toBe(verdict)
-    expect(lottery.loses('user:1')).toBe(!verdict)
+    const chance = Chance.odds(1, 3)
+    const verdict = chance.wins('user:1')
+    expect(chance.wins('user:1')).toBe(verdict)
+    expect(chance.loses('user:1')).toBe(!verdict)
   })
 
   it('odds default denominator is 100', () => {
-    expect(Lottery.odds(100).wins('x')).toBe(true)
-    expect(Lottery.odds(0).wins('x')).toBe(false)
+    expect(Chance.odds(100).wins('x')).toBe(true)
+    expect(Chance.odds(0).wins('x')).toBe(false)
   })
 
   it('chance builds from a probability and validates range', () => {
-    expect(Lottery.chance(1).wins('x')).toBe(true)
-    expect(Lottery.chance(0).wins('x')).toBe(false)
-    expect(() => Lottery.chance(2)).toThrow(RangeError)
+    expect(Chance.chance(1).wins('x')).toBe(true)
+    expect(Chance.chance(0).wins('x')).toBe(false)
+    expect(() => Chance.chance(2)).toThrow(RangeError)
   })
 
   it('odds validates its arguments', () => {
-    expect(() => Lottery.odds(1, 0)).toThrow(RangeError)
-    expect(() => Lottery.odds(2, 1)).toThrow(RangeError)
-    expect(() => Lottery.odds(-1, 10)).toThrow(RangeError)
+    expect(() => Chance.odds(1, 0)).toThrow(RangeError)
+    expect(() => Chance.odds(2, 1)).toThrow(RangeError)
+    expect(() => Chance.odds(-1, 10)).toThrow(RangeError)
   })
 
   it('a ~10% rollout selects a strict subset of scopes', () => {
-    const rollout = Lottery.odds(10, 100)
+    const rollout = Chance.odds(10, 100)
     const seeds = Array.from({ length: 200 }, (_, index) => `scope:${index}`)
     const winners = seeds.filter((seed) => rollout.wins(seed)).length
     expect(winners).toBeGreaterThan(0)

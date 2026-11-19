@@ -13,7 +13,7 @@
  * break by key for a deterministic, stable order.
  */
 
-import type { ScoutKey, SearchableDocument } from './searchable'
+import type { SearchKey, SearchableDocument } from './searchable'
 
 /** A `where(field, value)` equality constraint, the engine-level shape a {@link Builder} emits. */
 export interface WhereConstraint {
@@ -67,7 +67,7 @@ export interface SearchQuery {
  */
 export interface EngineHit {
   /** The matched document's key. */
-  key: ScoutKey
+  key: SearchKey
   /** The matched document. */
   document: SearchableDocument
   /** Relevance - the number of query tokens that matched (0 for an empty/match-all query). */
@@ -88,10 +88,10 @@ export interface EngineResults {
  * could just as well produce.
  */
 export interface Engine {
-  /** Upsert `documents` into `index`, keyed by each document's scout key. The `update` of Scout. */
+  /** Upsert `documents` into `index`, keyed by each document's search key. The `update` of Search. */
   update: (index: string, documents: readonly IndexedDocument[]) => void
-  /** Remove the documents with `keys` from `index`. The `delete` of Scout. */
-  delete: (index: string, keys: readonly ScoutKey[]) => void
+  /** Remove the documents with `keys` from `index`. The `delete` of Search. */
+  delete: (index: string, keys: readonly SearchKey[]) => void
   /** Match `query` against `index` and return ranked, ordered, limited {@link EngineResults}. */
   search: (index: string, query: SearchQuery) => EngineResults
   /**
@@ -99,14 +99,14 @@ export interface Engine {
    * grand total - the engine half of {@link Builder.paginate}.
    */
   paginate: (index: string, query: SearchQuery, perPage: number, page: number) => EngineResults
-  /** Drop every document in `index`. The `flush` of Scout. */
+  /** Drop every document in `index`. The `flush` of Search. */
   flush: (index: string) => void
 }
 
 /** A document paired with its key, the unit {@link Engine.update} stores. */
 export interface IndexedDocument {
   /** The document's stable key. */
-  key: ScoutKey
+  key: SearchKey
   /** The document body to index. */
   document: SearchableDocument
 }
@@ -196,13 +196,13 @@ function compareHits(a: EngineHit, b: EngineHit, orders: readonly OrderClause[])
  * `where`/`whereIn` filtering, relevance ranking, and a deterministic stable order.
  */
 export class CollectionEngine implements Engine {
-  private readonly indexes = new Map<string, Map<ScoutKey, SearchableDocument>>()
+  private readonly indexes = new Map<string, Map<SearchKey, SearchableDocument>>()
 
   /** The index's document map, created empty on first access. */
-  private indexFor(index: string): Map<ScoutKey, SearchableDocument> {
+  private indexFor(index: string): Map<SearchKey, SearchableDocument> {
     let store = this.indexes.get(index)
     if (store === undefined) {
-      store = new Map<ScoutKey, SearchableDocument>()
+      store = new Map<SearchKey, SearchableDocument>()
       this.indexes.set(index, store)
     }
     return store
@@ -217,7 +217,7 @@ export class CollectionEngine implements Engine {
   }
 
   /** Remove the documents with `keys` from `index` (no-op for keys that are absent). */
-  delete(index: string, keys: readonly ScoutKey[]): void {
+  delete(index: string, keys: readonly SearchKey[]): void {
     const store = this.indexes.get(index)
     if (store === undefined) return
     for (const key of keys) {

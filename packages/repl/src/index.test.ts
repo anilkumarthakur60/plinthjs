@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { start, Tinker, VERSION } from '.'
+import { start, Repl, VERSION } from '.'
 
 describe('@plinthjs/repl barrel', () => {
   it('exposes a VERSION string', () => {
@@ -8,10 +8,10 @@ describe('@plinthjs/repl barrel', () => {
     expect(VERSION).toBe('0.1.0')
   })
 
-  it('re-exports a usable Tinker class', () => {
-    const tinker = new Tinker()
-    expect(tinker).toBeInstanceOf(Tinker)
-    expect(tinker.evaluate('1 + 1')).toBe(2)
+  it('re-exports a usable Repl class', () => {
+    const repl = new Repl()
+    expect(repl).toBeInstanceOf(Repl)
+    expect(repl.evaluate('1 + 1')).toBe(2)
   })
 
   it('re-exports start, which refuses to launch under the test runner', () => {

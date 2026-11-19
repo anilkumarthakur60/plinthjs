@@ -1,18 +1,18 @@
 /**
- * `Tinker` - the Plinth REPL engine.
+ * `Repl` - the Plinth REPL engine.
  *
  * The package splits the REPL into two halves so the interesting half is unit-testable:
  *
- * - {@link Tinker} owns a persistent `node:vm` context (the shared scope) and the bindings exposed
- *   to evaluated code. {@link Tinker.evaluate} compiles a snippet and runs it in that context,
+ * - {@link Repl} owns a persistent `node:vm` context (the shared scope) and the bindings exposed
+ *   to evaluated code. {@link Repl.evaluate} compiles a snippet and runs it in that context,
  *   returning the value of its last expression. Declarations (`const x = 1`, `function f() {}`)
  *   persist across calls, exactly like an interactive REPL session - this is the "casters"/scope
  *   machinery, and it is fully covered by tests.
  * - {@link start} is a thin wrapper that boots an interactive `node:repl` whose `eval` hook routes
- *   every line through the same {@link Tinker.evaluate}, so the live REPL and the tested engine share
+ *   every line through the same {@link Repl.evaluate}, so the live REPL and the tested engine share
  *   one evaluation path. It is guarded against starting under the test runner and is not unit-tested.
  *
- * Bindings (`app`, framework helpers, anything {@link Tinker.register}ed or {@link Tinker.setVariable}
+ * Bindings (`app`, framework helpers, anything {@link Repl.register}ed or {@link Repl.setVariable}
  * set) live on the vm context's global object, so evaluated code references them as bare identifiers
  * (`app`, `foo`) with no `this`/`globalThis` ceremony.
  */
@@ -24,29 +24,29 @@ import type { Application } from '@plinthjs/core'
  * The bindings exposed to evaluated code: a flat record of name → value placed on the vm context's
  * global object. Bracket access is used internally (`noPropertyAccessFromIndexSignature`).
  */
-export type TinkerContext = Record<string, unknown>
+export type ReplContext = Record<string, unknown>
 
-/** Options for constructing a {@link Tinker}. */
-export interface TinkerOptions {
+/** Options for constructing a {@link Repl}. */
+export interface ReplOptions {
   /**
    * A `@plinthjs/core` {@link Application} to expose to evaluated code as `app`. Omit for a bare REPL.
    */
   app?: Application
   /**
    * Extra bindings to seed the shared scope with, in addition to (and overriding, on name clash)
-   * the framework defaults. Equivalent to Tinker's configured casters/aliases.
+   * the framework defaults. Equivalent to Repl's configured casters/aliases.
    */
-  context?: TinkerContext
+  context?: ReplContext
 }
 
 /**
  * A persistent REPL evaluation engine over `node:vm`.
  *
- * Construct it with optional {@link TinkerOptions.app app} and seed {@link TinkerOptions.context
+ * Construct it with optional {@link ReplOptions.app app} and seed {@link ReplOptions.context
  * bindings}; then call {@link evaluate} repeatedly. State accumulates across calls because every
  * snippet runs in the same {@link vm.Context}.
  */
-export class Tinker {
+export class Repl {
   /**
    * The live vm context. Its global object carries the bindings *and* receives every top-level
    * declaration made by evaluated code, which is what makes the scope persist between
@@ -55,9 +55,9 @@ export class Tinker {
   private readonly vmContext: vm.Context
 
   /** The bindings record (the same object that backs {@link vmContext}'s globals). */
-  private readonly bindings: TinkerContext
+  private readonly bindings: ReplContext
 
-  constructor(options: TinkerOptions = {}) {
+  constructor(options: ReplOptions = {}) {
     // One record backs both the public `context()` view and the vm globals: `createContext`
     // contextifies this object in place, so later writes to it (register/setVariable) and writes
     // from evaluated code both land here, keeping the two views in sync. Host built-ins are seeded
@@ -117,7 +117,7 @@ export class Tinker {
   }
 
   /**
-   * Register a helper/binding under `name` - the Tinker casters/aliases equivalent. Identical to
+   * Register a helper/binding under `name` - the Repl casters/aliases equivalent. Identical to
    * {@link setVariable} in mechanics; named separately to read intentionally at call sites (helpers
    * and services vs. plain variables).
    */
@@ -131,17 +131,17 @@ export class Tinker {
    * including top-level declarations made by evaluated code. Mutating the returned object mutates
    * the scope; prefer {@link setVariable}/{@link register} for clarity.
    */
-  context(): TinkerContext {
+  context(): ReplContext {
     return this.bindings
   }
 }
 
 /**
- * The default bindings every Tinker session starts with. Currently just `app` (when one is
+ * The default bindings every Repl session starts with. Currently just `app` (when one is
  * supplied) - the seam where framework helpers/aliases would be added as the framework grows.
  */
-function defaultBindings(app?: Application): TinkerContext {
-  const bindings: TinkerContext = {}
+function defaultBindings(app?: Application): ReplContext {
+  const bindings: ReplContext = {}
   if (app !== undefined) bindings['app'] = app
   return bindings
 }
@@ -154,7 +154,7 @@ function defaultBindings(app?: Application): TinkerContext {
  * and gives the REPL a usable standard library. The async timer/`fetch` globals are included so
  * snippets can `await` and do I/O like a real session. Only present globals are forwarded.
  */
-function hostGlobals(): TinkerContext {
+function hostGlobals(): ReplContext {
   const names = [
     // I/O & diagnostics
     'console',
@@ -209,7 +209,7 @@ function hostGlobals(): TinkerContext {
   ] as const
 
   const host = globalThis as unknown as Record<string, unknown>
-  const out: TinkerContext = {}
+  const out: ReplContext = {}
   for (const name of names) {
     if (name in host) out[name] = host[name]
   }

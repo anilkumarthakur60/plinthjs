@@ -63,7 +63,7 @@ const gitattributes = `* text=auto eol=lf
 *.css diff=css
 *.html diff=html
 *.md diff=markdown
-*.plinth linguist-language=Blade diff=html
+*.plinth linguist-language=HTML diff=html
 
 package-lock.json -diff
 pnpm-lock.yaml -diff
@@ -181,7 +181,7 @@ Allow: /
 // ── src/bootstrap, src/config (shared) ──────────────────────────────────────────
 
 const bootstrapApp = `/**
- * Create and bootstrap the application - the bootstrap/app.php equivalent. Merges the config tree,
+ * Create and bootstrap the application. Merges the config tree,
  * constructs the Application (container + config + provider lifecycle), registers and boots the
  * service providers, and returns the ready application. Shared by the HTTP entry (public/index.ts)
  * and the console entry (plinth).
@@ -295,7 +295,7 @@ export function buildRouter(): Router {
 `
 
 const bootstrapProviders = `/**
- * The application's service providers - the bootstrap/providers.php equivalent. Add your providers
+ * The application's service providers. Add your providers
  * here; createApplication() registers (then boots) them in order.
  */
 import { AppServiceProvider } from '../app/Providers/AppServiceProvider.js'
@@ -306,7 +306,7 @@ export const providers: ServiceProviderClass[] = [AppServiceProvider]
 `
 
 const bootstrapProvidersPlinth = `/**
- * The application's service providers - the bootstrap/providers.php equivalent. Add your providers
+ * The application's service providers. Add your providers
  * here; createApplication() registers (then boots) them in order. The AuthServiceProvider binds the
  * password hasher, session manager, and database-backed user provider that power authentication.
  */
@@ -319,7 +319,7 @@ export const providers: ServiceProviderClass[] = [AppServiceProvider, AuthServic
 `
 
 const configApp = `/**
- * Application configuration - the config/app.php equivalent. Read via the container's Config, e.g.
+ * Application configuration. Read via the container's Config, e.g.
  * \`app.config.get('app.name')\`.
  */
 import { env } from '@plinthjs/core'
@@ -344,7 +344,7 @@ export default {
 `
 
 const configDatabase = `/**
- * Database configuration - the config/database.php equivalent.
+ * Database configuration.
  *
  * The default connection is SQLite via Node's built-in node:sqlite (zero native dependencies), so a
  * freshly scaffolded app runs with no setup. A full MySQL/MariaDB connection is configured and ready:
@@ -402,7 +402,7 @@ export default {
 `
 
 const configAuth = `/**
- * Authentication configuration - the config/auth.php equivalent. Defines the default guard, the
+ * Authentication configuration. Defines the default guard, the
  * guards (session for web, token for API), the user provider (database-backed), and password-reset
  * settings.
  */
@@ -435,7 +435,7 @@ export default {
 `
 
 const configCache = `/**
- * Cache configuration - the config/cache.php equivalent.
+ * Cache configuration.
  */
 import { env } from '@plinthjs/core'
 
@@ -453,7 +453,7 @@ export default {
 `
 
 const configFilesystems = `/**
- * Filesystem configuration - the config/filesystems.php equivalent.
+ * Filesystem configuration.
  */
 import { env } from '@plinthjs/core'
 
@@ -483,7 +483,7 @@ export default {
 `
 
 const configLogging = `/**
- * Logging configuration - the config/logging.php equivalent.
+ * Logging configuration.
  */
 import { env } from '@plinthjs/core'
 
@@ -509,7 +509,7 @@ export default {
 `
 
 const configMail = `/**
- * Mail configuration - the config/mail.php equivalent.
+ * Mail configuration.
  */
 import { env } from '@plinthjs/core'
 
@@ -537,7 +537,7 @@ export default {
 `
 
 const configQueue = `/**
- * Queue configuration - the config/queue.php equivalent.
+ * Queue configuration.
  */
 import { env } from '@plinthjs/core'
 
@@ -560,7 +560,7 @@ export default {
 `
 
 const configServices = `/**
- * Third-party service credentials - the config/services.php equivalent. Add entries as you wire up
+ * Third-party service credentials. Add entries as you wire up
  * external services, e.g.:
  *
  *   import { env } from '@plinthjs/core'
@@ -572,7 +572,7 @@ export default {}
 `
 
 const configSession = `/**
- * Session configuration - the config/session.php equivalent.
+ * Session configuration.
  */
 import { env } from '@plinthjs/core'
 
@@ -594,7 +594,7 @@ export default {
 `
 
 const configHashing = `/**
- * Hashing configuration - the config/hashing.php equivalent. Plinth hashes passwords with scrypt (a
+ * Hashing configuration. Plinth hashes passwords with scrypt (a
  * memory-hard KDF built into node:crypto), the dependency-free stand-in for bcrypt/argon2.
  */
 export default {
@@ -697,8 +697,7 @@ function formatDateTime(date: Date): string {
 // ── src/app (shared: base controller, model, provider) ──────────────────────────
 
 const baseController = `/**
- * The base controller all application controllers extend - the app/Http/Controllers/Controller
- * equivalent. Extend it to share behaviour across your controllers.
+ * The base controller all application controllers extend Extend it to share behaviour across your controllers.
  */
 import { Controller as PlinthController } from '@plinthjs/http'
 
@@ -706,7 +705,7 @@ export abstract class Controller extends PlinthController {}
 `
 
 const userModel = `/**
- * The User model - the app/Models/User equivalent. Plinth has no Eloquent ORM yet, so a "model" is a
+ * The User model. Here a "model" is a
  * thin, typed helper over @plinthjs/database's query builder. Use it as:
  *   const user = await users(db).where('email', email).first()
  */
@@ -731,7 +730,7 @@ export function users(db: Connection): QueryBuilder {
 `
 
 const appServiceProvider = `/**
- * The application's primary service provider - the app/Providers/AppServiceProvider equivalent.
+ * The application's primary service provider.
  * Binds the database {@link Connection} as a container singleton so controllers, commands, and
  * seeders can resolve it via \`app.make(DB)\`. The connection is built from config/database.ts: the
  * default is SQLite (zero-config), and setting DB_CONNECTION=mysql swaps in the mysql2-backed driver.
@@ -981,7 +980,7 @@ export default class extends Migration {
 `
 
 const databaseSeeder = `/**
- * The root database seeder - the DatabaseSeeder equivalent. Inserts records (via the user factory).
+ * The root database seeder. Inserts records (via the user factory).
  */
 import { Seeder } from '@plinthjs/database'
 
@@ -1002,7 +1001,7 @@ export class DatabaseSeeder extends Seeder {
 `
 
 const databaseSeederPlinth = `/**
- * The root database seeder - the DatabaseSeeder equivalent. Creates a ready-to-use demo account with
+ * The root database seeder. Creates a ready-to-use demo account with
  * a scrypt-hashed password so you can sign in immediately:
  *
  *   Email:    test@example.com
@@ -1039,7 +1038,7 @@ export class DatabaseSeeder extends Seeder {
 `
 
 const userFactory = `/**
- * The user factory - the database/factories/UserFactory.php equivalent. Plinth is dependency-free (no
+ * The user factory. Plinth is dependency-free (no
  * Faker), so this generates simple sequential data; pass overrides to customise any field.
  */
 import type { Row } from '@plinthjs/database'
@@ -1621,7 +1620,7 @@ export class MakeMiddlewareCommand extends GeneratorCommand {
 `
 
 const routesConsole = `/**
- * Console routes - the routes/console.ts equivalent. Registers the
+ * Console routes. Registers the
  * application's console commands on the kernel. Database-aware commands resolve services through the
  * \`app()\` helper, which the console entry binds before dispatch.
  */
@@ -1720,7 +1719,7 @@ describe('UserFactory', () => {
 // ── HTTP entry (public/index.ts) ────────────────────────────────────────────────
 
 const publicIndexWeb = `/**
- * The HTTP entry point - the public/index.php equivalent. Bootstraps the application, builds the
+ * The HTTP entry point. Bootstraps the application, builds the
  * router from the web routes, and serves it over node:http.
  */
 import { env } from '@plinthjs/core'
@@ -1757,7 +1756,7 @@ bootstrap().catch((error: unknown) => {
 `
 
 const publicIndexApi = `/**
- * The HTTP entry point - the public/index.php equivalent. Bootstraps the application, builds the
+ * The HTTP entry point. Bootstraps the application, builds the
  * router from the API routes, and serves JSON over node:http.
  */
 import { env } from '@plinthjs/core'
@@ -1801,7 +1800,7 @@ bootstrap().catch((error: unknown) => {
 // ── PLINTH frontend (server-rendered .plinth views) ───────────────────────────────
 
 const routesWebPlinth = `/**
- * Web routes - the routes/web.ts equivalent. The landing page is public;
+ * Web routes. The landing page is public;
  * the dashboard requires authentication; the login/register pages are for guests only. Auth state is
  * shared with every request by the ShareCurrentUser global middleware (see public/index.ts).
  */
@@ -1842,7 +1841,7 @@ export function registerWebRoutes(router: Router): void {
 `
 
 const homeControllerPlinth = `/**
- * Serves the welcome page - the app/Http/Controllers/HomeController equivalent. Renders the
+ * Serves the welcome page. Renders the
  * resources/views/welcome.plinth template (which extends layouts/app) through the shared view helper,
  * so the navigation reflects whether the visitor is signed in.
  */
@@ -2155,7 +2154,7 @@ const dashboardPlinth = `@extends('layouts.app')
 // ── PLINTH auth wiring (providers, user provider, middleware, controllers, helpers) ──
 
 const authServiceProvider = `/**
- * Wires authentication services into the container - the app/Providers/AuthServiceProvider equivalent.
+ * Wires authentication services into the container.
  * Binds the password hasher (scrypt), the session manager (file-backed sessions in
  * storage/framework/sessions), and the database-backed user provider used by the auth guards.
  */
@@ -2445,7 +2444,7 @@ import type { Middleware, Request } from '@plinthjs/http'
 const limiter = new RateLimiter()
 
 /**
- * Throttle the auth endpoints by client IP - the Breeze \`throttle:…\` on login/register
+ * Throttle the auth endpoints by client IP - applied to login/register
  * (5 attempts/minute by default). Returns 429 with \`Retry-After\` once the window is full.
  */
 export function throttleAuth(max = 5, decaySeconds = 60): Middleware {
@@ -2678,7 +2677,7 @@ export class AuthenticatedSessionController extends Controller {
 `
 
 const publicIndexPlinth = `/**
- * The HTTP entry point - the public/index.php equivalent. Bootstraps the application, registers the
+ * The HTTP entry point. Bootstraps the application, registers the
  * global middleware (session, CSRF, and current-user sharing), builds the router from the web routes,
  * and serves it over node:http.
  */
@@ -2741,7 +2740,7 @@ bootstrap().catch((error: unknown) => {
 // ── SPA frontends (Vue / React via @plinthjs/vite) ─────────────────────────────────
 
 const routesWebSpa = `/**
- * Web routes - the routes/web.ts equivalent. Serves the SPA at "/", the JSON endpoint the frontend
+ * Web routes. Serves the SPA at "/", the JSON endpoint the frontend
  * fetches at "/api/message", and a fallback that serves Vite's built assets from public/build (the
  * Vite dev server serves them during development).
  */
@@ -3039,7 +3038,7 @@ const vueResourcesTsconfig = `{
 // ── API stack ───────────────────────────────────────────────────────────────────
 
 const routesApi = `/**
- * API routes - the routes/api.ts equivalent. Registered under the /api prefix; everything returns JSON.
+ * API routes. Registered under the /api prefix; everything returns JSON.
  */
 import { Response } from '@plinthjs/http'
 
@@ -3059,7 +3058,7 @@ export function registerApiRoutes(router: Router): void {
 `
 
 const healthController = `/**
- * Health + greeting endpoints - the app/Http/Controllers/HealthController equivalent. Returns JSON
+ * Health + greeting endpoints. Returns JSON
  * via Response.json and demonstrates request validation with @plinthjs/validation.
  */
 import { Response } from '@plinthjs/http'
@@ -3254,13 +3253,13 @@ const structureBlurb = `## Structure
 ├── src/
 │   ├── app/
 │   │   ├── Http/Controllers/    # base Controller + your controllers
-│   │   ├── Models/User.ts       # typed query-builder helper (no Eloquent yet)
+│   │   ├── Models/User.ts       # typed query-builder helper (a thin query-builder helper)
 │   │   └── Providers/AppServiceProvider.ts
 │   ├── bootstrap/{app.ts, providers.ts}
 │   ├── config/{app.ts, database.ts}
 │   ├── database/{migrations, seeders, factories}/
 │   └── routes/                  # web.ts / api.ts + console.ts
-├── public/index.ts              # HTTP entry (the public/index.php equivalent)
+├── public/index.ts              # HTTP entry (public/index.ts)
 ├── storage/{app, framework, logs}/
 ├── tests/{Feature, Unit}/
 \`\`\`
@@ -3484,7 +3483,7 @@ const sharedCore: readonly TemplateFile[] = [
 /**
  * The `plinth` web stack: server-rendered `.plinth` templates via the {@link ViewEngine}, plus a
  * beautiful landing page, full session authentication (register / login / logout), and a protected
- * dashboard - the Breeze starter, baked in.
+ * dashboard - baked in.
  */
 const plinthFiles: readonly TemplateFile[] = [
   ...sharedCore,

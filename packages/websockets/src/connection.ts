@@ -1,5 +1,5 @@
 /**
- * A single client connection - the Reverb `Connection` equivalent. Wraps the upgraded socket and
+ * A single client connection Wraps the upgraded socket and
  * speaks frames (via the {@link "./frame" | codec}) on top of it, while tracking which channels the
  * client is subscribed to.
  *
@@ -25,7 +25,7 @@ export interface SocketLike {
 }
 
 /**
- * Generate a Pusher-style socket id of the form `<digits>.<digits>`. Reverb hands one to every
+ * Generate a Pusher-style socket id of the form `<digits>.<digits>`. The server hands one to every
  * client in the `pusher:connection_established` payload; the format is opaque but conventionally
  * two dot-separated random integers.
  */

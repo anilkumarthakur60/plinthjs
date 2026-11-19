@@ -1,6 +1,7 @@
 import { ArrayTokenRepository, PasswordBroker } from '@plinthjs/auth'
 import { describe, expect, it } from 'vitest'
 
+import { Accounts } from './accounts'
 import {
   AttemptToAuthenticate,
   ConfirmPassword,
@@ -11,8 +12,7 @@ import {
   UpdateUserProfileInformation,
   ValidationError,
 } from './actions'
-import { Fortify } from './fortify'
-import { ArrayUserRepository, FortifyUser } from './repository'
+import { ArrayUserRepository, AccountUser } from './repository'
 
 import type { Hasher } from './repository'
 import type {
@@ -33,7 +33,7 @@ const seedUser = async (
   repo: ArrayUserRepository,
   email: string,
   password: string,
-): Promise<FortifyUser> => repo.create({ name: 'Ada', email, password: hasher.make(password) })
+): Promise<AccountUser> => repo.create({ name: 'Ada', email, password: hasher.make(password) })
 
 describe('CreateNewUser', () => {
   it('creates a user with a hashed (not plaintext) password', async () => {
@@ -142,7 +142,7 @@ describe('UpdateUserProfileInformation', () => {
 
 describe('ConfirmPassword', () => {
   it('returns true for the right password and false for the wrong one', () => {
-    const user = new FortifyUser({
+    const user = new AccountUser({
       id: 1,
       email: 'ada@example.com',
       password: hasher.make('secret'),
@@ -153,12 +153,12 @@ describe('ConfirmPassword', () => {
   })
 
   it('throws when no password is supplied', () => {
-    const user = new FortifyUser({ id: 1, password: hasher.make('secret') })
+    const user = new AccountUser({ id: 1, password: hasher.make('secret') })
     expect(() => new ConfirmPassword(hasher).handle(user, {})).toThrow(ValidationError)
   })
 })
 
-// A UserProvider over the ArrayUserRepository, so the auth PasswordBroker resolves FortifyUsers.
+// A UserProvider over the ArrayUserRepository, so the auth PasswordBroker resolves AccountUsers.
 class RepoUserProvider implements UserProvider {
   constructor(private readonly repo: ArrayUserRepository) {}
   async retrieveById(id: string | number): Promise<Authenticatable | null> {
@@ -224,19 +224,19 @@ describe('ResetUserPassword', () => {
   })
 })
 
-describe('Fortify registry', () => {
+describe('Accounts registry', () => {
   it('resolves working actions wired to the shared repository and hasher', async () => {
     const repo = new ArrayUserRepository()
-    const fortify = new Fortify({ repository: repo, hasher })
+    const accounts = new Accounts({ repository: repo, hasher })
 
-    const created = await fortify.createNewUser().handle({
+    const created = await accounts.createNewUser().handle({
       name: 'Ada',
       email: 'ada@example.com',
       password: 'secret',
     })
     expect(created.getAuthPassword()).toBe('hashed:secret')
 
-    const authed = await fortify.attemptToAuthenticate().handle({
+    const authed = await accounts.attemptToAuthenticate().handle({
       email: 'ada@example.com',
       password: 'secret',
     })
@@ -244,14 +244,14 @@ describe('Fortify registry', () => {
   })
 
   it('exposes a two-factor manager and a fresh action per call', () => {
-    const fortify = new Fortify({ repository: new ArrayUserRepository(), hasher })
-    expect(fortify.twoFactor()).toBe(fortify.twoFactor())
-    expect(fortify.createNewUser()).not.toBe(fortify.createNewUser())
+    const accounts = new Accounts({ repository: new ArrayUserRepository(), hasher })
+    expect(accounts.twoFactor()).toBe(accounts.twoFactor())
+    expect(accounts.createNewUser()).not.toBe(accounts.createNewUser())
   })
 
   it('throws when resetUserPassword is used without a broker', () => {
-    const fortify = new Fortify({ repository: new ArrayUserRepository(), hasher })
-    expect(() => fortify.resetUserPassword()).toThrow(/passwordBroker/)
+    const accounts = new Accounts({ repository: new ArrayUserRepository(), hasher })
+    expect(() => accounts.resetUserPassword()).toThrow(/passwordBroker/)
   })
 
   it('wires resetUserPassword end-to-end when a broker is supplied', async () => {
@@ -260,14 +260,14 @@ describe('Fortify registry', () => {
     // One shared broker instance: the registry resolves the action against it, and we use the same
     // instance to mint the token, so the token repository state lines up.
     const broker = buildBroker(repo)
-    const fortify = new Fortify({ repository: repo, hasher, passwordBroker: broker })
+    const accounts = new Accounts({ repository: repo, hasher, passwordBroker: broker })
 
     let token = ''
     await broker.sendResetLink({ email: 'ada@example.com' }, (_u, issued) => {
       token = issued
     })
 
-    const status = await fortify.resetUserPassword().handle({
+    const status = await accounts.resetUserPassword().handle({
       email: 'ada@example.com',
       token,
       password: 'brand-new',

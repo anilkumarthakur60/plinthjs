@@ -1,48 +1,48 @@
 import { describe, expect, it } from 'vitest'
 
-import { Pulse } from './pulse'
+import { Monitor } from './monitor'
 import {
   cacheInteraction,
   DEFAULT_SLOW_THRESHOLD,
   exceptionEntry,
-  PulseType,
+  MonitorType,
   queueEntry,
   slowQuery,
   slowRequest,
   userRequest,
 } from './recorders'
-import { ArrayPulseStore } from './store'
+import { ArrayMonitorStore } from './store'
 
-import type { PulseEntry } from './entry'
-import type { PulseStore } from './store'
+import type { MonitorEntry } from './entry'
+import type { MonitorStore } from './store'
 
-/** A {@link Pulse} wired to a fixed clock and a fresh array store, returning both for assertions. */
-function makePulse(at = 1000, lazy = false): { pulse: Pulse; store: ArrayPulseStore } {
-  const store = new ArrayPulseStore()
-  const pulse = new Pulse({ store, now: () => at, lazy })
-  return { pulse, store }
+/** A {@link Monitor} wired to a fixed clock and a fresh array store, returning both for assertions. */
+function makeMonitor(at = 1000, lazy = false): { monitor: Monitor; store: ArrayMonitorStore } {
+  const store = new ArrayMonitorStore()
+  const monitor = new Monitor({ store, now: () => at, lazy })
+  return { monitor, store }
 }
 
-/** A store spy counting how many times {@link PulseStore.record} is called, to prove batched writes. */
-class CountingStore implements PulseStore {
-  readonly inner = new ArrayPulseStore()
+/** A store spy counting how many times {@link MonitorStore.record} is called, to prove batched writes. */
+class CountingStore implements MonitorStore {
+  readonly inner = new ArrayMonitorStore()
   recordCalls = 0
   lastBatchSize = 0
 
-  record(entries: PulseEntry[]): void {
+  record(entries: MonitorEntry[]): void {
     this.recordCalls += 1
     this.lastBatchSize = entries.length
     this.inner.record(entries)
   }
 
-  entries(filter?: Parameters<PulseStore['entries']>[0]): PulseEntry[] {
+  entries(filter?: Parameters<MonitorStore['entries']>[0]): MonitorEntry[] {
     return this.inner.entries(filter)
   }
 
   aggregate(
     type: string,
-    options: Parameters<PulseStore['aggregate']>[1],
-  ): ReturnType<PulseStore['aggregate']> {
+    options: Parameters<MonitorStore['aggregate']>[1],
+  ): ReturnType<MonitorStore['aggregate']> {
     return this.inner.aggregate(type, options)
   }
 
@@ -55,10 +55,10 @@ class CountingStore implements PulseStore {
   }
 }
 
-describe('Pulse.record', () => {
+describe('Monitor.record', () => {
   it('stamps the clock instant and stores type/key/value/tags', () => {
-    const { pulse } = makePulse(4242)
-    const entry = pulse.record('slow_query', 'select 1', 12, ['db'])
+    const { monitor } = makeMonitor(4242)
+    const entry = monitor.record('slow_query', 'select 1', 12, ['db'])
 
     expect(entry).toEqual({
       type: 'slow_query',
@@ -67,14 +67,14 @@ describe('Pulse.record', () => {
       timestamp: 4242,
       tags: ['db'],
     })
-    expect(pulse.entries()).toHaveLength(1)
+    expect(monitor.entries()).toHaveLength(1)
   })
 
   it('omits value and tags when not supplied and copies the tags array', () => {
-    const { pulse } = makePulse()
+    const { monitor } = makeMonitor()
     const tags = ['t']
-    const withTags = pulse.record('exception', 'TypeError', undefined, tags)
-    const bare = pulse.record('cache_hit', 'user:1')
+    const withTags = monitor.record('exception', 'TypeError', undefined, tags)
+    const bare = monitor.record('cache_hit', 'user:1')
 
     expect(bare).toStrictEqual({ type: 'cache_hit', key: 'user:1', timestamp: 1000 })
     // Mutating the caller's array must not affect the stored entry.
@@ -83,29 +83,29 @@ describe('Pulse.record', () => {
   })
 })
 
-describe('Pulse.aggregate by key', () => {
+describe('Monitor.aggregate by key', () => {
   it('computes count/min/max grouped by key', () => {
-    const { pulse } = makePulse()
-    pulse.record('q', 'a', 10)
-    pulse.record('q', 'a', 30)
-    pulse.record('q', 'b', 50)
+    const { monitor } = makeMonitor()
+    monitor.record('q', 'a', 10)
+    monitor.record('q', 'a', 30)
+    monitor.record('q', 'b', 50)
 
-    const counts = pulse.aggregate('q', { aggregate: 'count' })
+    const counts = monitor.aggregate('q', { aggregate: 'count' })
     expect(counts).toContainEqual({ key: 'a', value: 2, count: 2 })
     expect(counts).toContainEqual({ key: 'b', value: 1, count: 1 })
 
     const a = (agg: 'min' | 'max'): number =>
-      pulse.aggregate('q', { aggregate: agg }).find((r) => r.key === 'a')!.value
+      monitor.aggregate('q', { aggregate: agg }).find((r) => r.key === 'a')!.value
     expect(a('min')).toBe(10)
     expect(a('max')).toBe(30)
   })
 
   it('computes sum/avg/p95 grouped by key', () => {
-    const { pulse } = makePulse()
-    for (const v of [10, 20, 30, 40]) pulse.record('q', 'a', v)
+    const { monitor } = makeMonitor()
+    for (const v of [10, 20, 30, 40]) monitor.record('q', 'a', v)
 
     const value = (agg: 'sum' | 'avg' | 'p95'): number =>
-      pulse.aggregate('q', { aggregate: agg }).find((r) => r.key === 'a')!.value
+      monitor.aggregate('q', { aggregate: agg }).find((r) => r.key === 'a')!.value
     expect(value('sum')).toBe(100)
     expect(value('avg')).toBe(25)
     // Nearest-rank p95 over 4 sorted values picks the largest.
@@ -113,103 +113,103 @@ describe('Pulse.aggregate by key', () => {
   })
 
   it('computes the 95th percentile by nearest rank over a larger sample', () => {
-    const { pulse } = makePulse()
-    for (let i = 1; i <= 100; i++) pulse.record('q', 'a', i)
+    const { monitor } = makeMonitor()
+    for (let i = 1; i <= 100; i++) monitor.record('q', 'a', i)
 
-    const p95 = pulse.aggregate('q', { aggregate: 'p95' }).find((r) => r.key === 'a')!.value
+    const p95 = monitor.aggregate('q', { aggregate: 'p95' }).find((r) => r.key === 'a')!.value
     expect(p95).toBe(95)
-    const max = pulse.aggregate('q', { aggregate: 'max' }).find((r) => r.key === 'a')!.value
+    const max = monitor.aggregate('q', { aggregate: 'max' }).find((r) => r.key === 'a')!.value
     expect(max).toBe(100)
   })
 
   it('defaults to count when no aggregate is given', () => {
-    const { pulse } = makePulse()
-    pulse.record('hit', 'k')
-    pulse.record('hit', 'k')
+    const { monitor } = makeMonitor()
+    monitor.record('hit', 'k')
+    monitor.record('hit', 'k')
 
-    const rows = pulse.aggregate('hit')
+    const rows = monitor.aggregate('hit')
     expect(rows).toHaveLength(1)
     expect(rows[0]).toEqual({ key: 'k', value: 2, count: 2 })
   })
 })
 
-describe('Pulse.aggregate period bucketing', () => {
+describe('Monitor.aggregate period bucketing', () => {
   it('buckets entries into fixed windows aligned to the epoch', () => {
-    const store = new ArrayPulseStore()
+    const store = new ArrayMonitorStore()
     let clock = 0
-    const pulse = new Pulse({ store, now: () => clock })
+    const monitor = new Monitor({ store, now: () => clock })
 
     clock = 1000 // window [0, 60_000)
-    pulse.record('q', 'a', 5)
+    monitor.record('q', 'a', 5)
     clock = 59_000 // same window
-    pulse.record('q', 'a', 15)
+    monitor.record('q', 'a', 15)
     clock = 61_000 // window [60_000, 120_000)
-    pulse.record('q', 'a', 100)
+    monitor.record('q', 'a', 100)
 
-    const rows = pulse.aggregate('q', { aggregate: 'sum', period: 60 })
+    const rows = monitor.aggregate('q', { aggregate: 'sum', period: 60 })
     expect(rows).toHaveLength(2)
     expect(rows).toContainEqual({ key: 'a', value: 20, count: 2, bucket: 0 })
     expect(rows).toContainEqual({ key: 'a', value: 100, count: 1, bucket: 60_000 })
   })
 
   it('omits the bucket field entirely when no period is given', () => {
-    const { pulse } = makePulse(1000)
-    pulse.record('q', 'a', 5)
+    const { monitor } = makeMonitor(1000)
+    monitor.record('q', 'a', 5)
 
-    const [row] = pulse.aggregate('q', { aggregate: 'sum' })
+    const [row] = monitor.aggregate('q', { aggregate: 'sum' })
     expect(row).toBeDefined()
     expect(row && 'bucket' in row).toBe(false)
   })
 })
 
-describe('Pulse.aggregate top-N (orderBy + limit)', () => {
+describe('Monitor.aggregate top-N (orderBy + limit)', () => {
   it('orders rows by aggregated value descending by default and applies limit', () => {
-    const { pulse } = makePulse()
-    pulse.record('q', 'a', 10)
-    pulse.record('q', 'b', 50)
-    pulse.record('q', 'c', 30)
+    const { monitor } = makeMonitor()
+    monitor.record('q', 'a', 10)
+    monitor.record('q', 'b', 50)
+    monitor.record('q', 'c', 30)
 
-    const top2 = pulse.aggregate('q', { aggregate: 'max', orderBy: 'desc', limit: 2 })
+    const top2 = monitor.aggregate('q', { aggregate: 'max', orderBy: 'desc', limit: 2 })
     expect(top2.map((r) => r.key)).toEqual(['b', 'c'])
     expect(top2).toHaveLength(2)
   })
 
   it('orders ascending when orderBy is asc', () => {
-    const { pulse } = makePulse()
-    pulse.record('q', 'a', 10)
-    pulse.record('q', 'b', 50)
-    pulse.record('q', 'c', 30)
+    const { monitor } = makeMonitor()
+    monitor.record('q', 'a', 10)
+    monitor.record('q', 'b', 50)
+    monitor.record('q', 'c', 30)
 
-    const rows = pulse.aggregate('q', { aggregate: 'max', orderBy: 'asc' })
+    const rows = monitor.aggregate('q', { aggregate: 'max', orderBy: 'asc' })
     expect(rows.map((r) => r.key)).toEqual(['a', 'c', 'b'])
     expect(rows.map((r) => r.value)).toEqual([10, 30, 50])
   })
 })
 
-describe('Pulse.values', () => {
+describe('Monitor.values', () => {
   it('returns the recorded values of a type, skipping value-less entries', () => {
-    const { pulse } = makePulse()
-    pulse.record('q', 'a', 10)
-    pulse.record('q', 'b', 20)
-    pulse.record('q', 'c') // no value
+    const { monitor } = makeMonitor()
+    monitor.record('q', 'a', 10)
+    monitor.record('q', 'b', 20)
+    monitor.record('q', 'c') // no value
 
     // Newest-first: c has no value (skipped), then b=20, then a=10.
-    expect(pulse.values('q')).toEqual([20, 10])
-    expect(pulse.values('other')).toEqual([])
+    expect(monitor.values('q')).toEqual([20, 10])
+    expect(monitor.values('other')).toEqual([])
   })
 })
 
-describe('Pulse buffering (flush / ingest / lazy)', () => {
+describe('Monitor buffering (flush / ingest / lazy)', () => {
   it('lazy mode buffers until flush, which writes the whole batch in one store call', () => {
     const store = new CountingStore()
-    const pulse = new Pulse({ store, now: () => 1, lazy: true })
+    const monitor = new Monitor({ store, now: () => 1, lazy: true })
 
-    pulse.record('q', 'a', 1)
-    pulse.record('q', 'b', 2)
+    monitor.record('q', 'a', 1)
+    monitor.record('q', 'b', 2)
     expect(store.recordCalls).toBe(0) // nothing written yet
-    expect(pulse.pending()).toBe(2)
+    expect(monitor.pending()).toBe(2)
 
-    const flushed = pulse.flush()
+    const flushed = monitor.flush()
     expect(flushed).toBe(2)
     expect(store.recordCalls).toBe(1) // single batched write
     expect(store.lastBatchSize).toBe(2)
@@ -217,112 +217,112 @@ describe('Pulse buffering (flush / ingest / lazy)', () => {
 
   it('eager mode flushes through on each record and ingest is an alias of flush', () => {
     const store = new CountingStore()
-    const pulse = new Pulse({ store, now: () => 1 })
+    const monitor = new Monitor({ store, now: () => 1 })
 
-    pulse.record('q', 'a', 1)
+    monitor.record('q', 'a', 1)
     expect(store.recordCalls).toBe(1)
-    expect(pulse.pending()).toBe(0)
+    expect(monitor.pending()).toBe(0)
     // Nothing buffered, so ingest is a no-op returning 0.
-    expect(pulse.ingest()).toBe(0)
+    expect(monitor.ingest()).toBe(0)
   })
 })
 
-describe('Pulse enable / disable', () => {
+describe('Monitor enable / disable', () => {
   it('disable halts recording and enable resumes it', () => {
-    const { pulse } = makePulse()
-    expect(pulse.recording()).toBe(true)
+    const { monitor } = makeMonitor()
+    expect(monitor.recording()).toBe(true)
 
-    pulse.disable()
-    expect(pulse.recording()).toBe(false)
-    expect(pulse.record('q', 'a', 1)).toBeUndefined()
-    expect(pulse.entries()).toHaveLength(0)
+    monitor.disable()
+    expect(monitor.recording()).toBe(false)
+    expect(monitor.record('q', 'a', 1)).toBeUndefined()
+    expect(monitor.entries()).toHaveLength(0)
 
-    pulse.enable()
-    expect(pulse.record('q', 'a', 1)).toBeDefined()
-    expect(pulse.entries()).toHaveLength(1)
+    monitor.enable()
+    expect(monitor.record('q', 'a', 1)).toBeDefined()
+    expect(monitor.entries()).toHaveLength(1)
   })
 })
 
-describe('Pulse.filter gate', () => {
+describe('Monitor.filter gate', () => {
   it('rejects entries when a filter returns false', () => {
-    const { pulse } = makePulse()
-    pulse.filter((entry) => entry.key !== 'blocked')
+    const { monitor } = makeMonitor()
+    monitor.filter((entry) => entry.key !== 'blocked')
 
-    expect(pulse.record('q', 'blocked', 1)).toBeUndefined()
-    expect(pulse.record('q', 'allowed', 1)).toBeDefined()
-    expect(pulse.entries()).toHaveLength(1)
+    expect(monitor.record('q', 'blocked', 1)).toBeUndefined()
+    expect(monitor.record('q', 'allowed', 1)).toBeDefined()
+    expect(monitor.entries()).toHaveLength(1)
   })
 
   it('records only when every registered filter passes', () => {
-    const { pulse } = makePulse()
-    pulse.filter((entry) => (entry.value ?? 0) >= 10)
-    pulse.filter((entry) => entry.type === 'q')
+    const { monitor } = makeMonitor()
+    monitor.filter((entry) => (entry.value ?? 0) >= 10)
+    monitor.filter((entry) => entry.type === 'q')
 
-    expect(pulse.record('q', 'a', 5)).toBeUndefined() // fails first filter
-    expect(pulse.record('other', 'a', 50)).toBeUndefined() // fails second filter
-    expect(pulse.record('q', 'a', 50)).toBeDefined()
-    expect(pulse.entries()).toHaveLength(1)
+    expect(monitor.record('q', 'a', 5)).toBeUndefined() // fails first filter
+    expect(monitor.record('other', 'a', 50)).toBeUndefined() // fails second filter
+    expect(monitor.record('q', 'a', 50)).toBeDefined()
+    expect(monitor.entries()).toHaveLength(1)
   })
 })
 
-describe('Pulse.prune (fixed clock)', () => {
+describe('Monitor.prune (fixed clock)', () => {
   it('removes entries recorded strictly before the cutoff and returns the count', () => {
-    const store = new ArrayPulseStore()
+    const store = new ArrayMonitorStore()
     let clock = 100
-    const pulse = new Pulse({ store, now: () => clock })
+    const monitor = new Monitor({ store, now: () => clock })
 
-    pulse.record('q', 'a', 1) // timestamp 100
+    monitor.record('q', 'a', 1) // timestamp 100
     clock = 200
-    pulse.record('q', 'a', 2) // timestamp 200
+    monitor.record('q', 'a', 2) // timestamp 200
 
-    expect(pulse.prune(150)).toBe(1)
-    expect(pulse.entries()).toHaveLength(1)
+    expect(monitor.prune(150)).toBe(1)
+    expect(monitor.entries()).toHaveLength(1)
   })
 
   it('keeps entries recorded exactly at the cutoff', () => {
-    const { pulse } = makePulse(500)
-    pulse.record('q', 'a', 1)
+    const { monitor } = makeMonitor(500)
+    monitor.record('q', 'a', 1)
 
-    expect(pulse.prune(500)).toBe(0)
-    expect(pulse.entries()).toHaveLength(1)
+    expect(monitor.prune(500)).toBe(0)
+    expect(monitor.entries()).toHaveLength(1)
   })
 })
 
-describe('Pulse.clear', () => {
+describe('Monitor.clear', () => {
   it('discards buffered entries and empties the store', () => {
-    const { pulse } = makePulse(1, true)
-    pulse.record('q', 'a', 1) // buffered (lazy)
-    pulse.clear()
+    const { monitor } = makeMonitor(1, true)
+    monitor.record('q', 'a', 1) // buffered (lazy)
+    monitor.clear()
 
-    expect(pulse.pending()).toBe(0)
-    expect(pulse.entries()).toHaveLength(0)
+    expect(monitor.pending()).toBe(0)
+    expect(monitor.entries()).toHaveLength(0)
   })
 })
 
-describe('Pulse.entries filtering', () => {
+describe('Monitor.entries filtering', () => {
   it('narrows by type and key', () => {
-    const { pulse } = makePulse()
-    pulse.record('q', 'a', 1)
-    pulse.record('q', 'b', 2)
-    pulse.record('r', 'a', 3)
+    const { monitor } = makeMonitor()
+    monitor.record('q', 'a', 1)
+    monitor.record('q', 'b', 2)
+    monitor.record('r', 'a', 3)
 
-    expect(pulse.entries({ type: 'q' })).toHaveLength(2)
-    expect(pulse.entries({ type: 'q', key: 'a' })).toHaveLength(1)
+    expect(monitor.entries({ type: 'q' })).toHaveLength(2)
+    expect(monitor.entries({ type: 'q', key: 'a' })).toHaveLength(1)
   })
 
   it('narrows by tag and time window and honours limit (newest first)', () => {
-    const store = new ArrayPulseStore()
+    const store = new ArrayMonitorStore()
     let clock = 100
-    const pulse = new Pulse({ store, now: () => clock })
-    pulse.record('q', 'a', 1, ['x'])
+    const monitor = new Monitor({ store, now: () => clock })
+    monitor.record('q', 'a', 1, ['x'])
     clock = 200
-    pulse.record('q', 'b', 2, ['y'])
+    monitor.record('q', 'b', 2, ['y'])
     clock = 300
-    pulse.record('q', 'c', 3, ['x'])
+    monitor.record('q', 'c', 3, ['x'])
 
-    expect(pulse.entries({ tag: 'x' }).map((e) => e.key)).toEqual(['c', 'a'])
-    expect(pulse.entries({ since: 200 }).map((e) => e.key)).toEqual(['c', 'b'])
-    expect(pulse.entries({ limit: 1 })[0]?.key).toBe('c')
+    expect(monitor.entries({ tag: 'x' }).map((e) => e.key)).toEqual(['c', 'a'])
+    expect(monitor.entries({ since: 200 }).map((e) => e.key)).toEqual(['c', 'b'])
+    expect(monitor.entries({ limit: 1 })[0]?.key).toBe('c')
   })
 })
 
@@ -334,7 +334,7 @@ describe('recorder thresholds', () => {
       key: 'select 1',
       value: 100,
     })
-    // Default threshold is the Pulse 1s default.
+    // Default threshold is the Monitor 1s default.
     expect(slowQuery('select 1', DEFAULT_SLOW_THRESHOLD - 1)).toBeUndefined()
     expect(slowQuery('select 1', DEFAULT_SLOW_THRESHOLD)?.value).toBe(DEFAULT_SLOW_THRESHOLD)
   })
@@ -346,14 +346,14 @@ describe('recorder thresholds', () => {
   })
 
   it('only over-threshold slow queries reach the store when ingested', () => {
-    const { pulse } = makePulse()
+    const { monitor } = makeMonitor()
     const below = slowQuery('select 1', 5, { threshold: 100 })
     const above = slowQuery('select 2', 250, { threshold: 100 })
-    if (below) pulse.ingestDraft(below)
-    if (above) pulse.ingestDraft(above)
+    if (below) monitor.ingestDraft(below)
+    if (above) monitor.ingestDraft(above)
 
-    expect(pulse.entries({ type: PulseType.SlowQuery })).toHaveLength(1)
-    expect(pulse.entries({ type: PulseType.SlowQuery })[0]?.key).toBe('select 2')
+    expect(monitor.entries({ type: MonitorType.SlowQuery })).toHaveLength(1)
+    expect(monitor.entries({ type: MonitorType.SlowQuery })[0]?.key).toBe('select 2')
   })
 })
 
@@ -376,9 +376,9 @@ describe('recorder entry builders', () => {
   })
 })
 
-describe('ArrayPulseStore', () => {
+describe('ArrayMonitorStore', () => {
   it('records and returns entries most-recent-first', () => {
-    const store = new ArrayPulseStore()
+    const store = new ArrayMonitorStore()
     store.record([
       { type: 'q', key: 'a', value: 1, timestamp: 1 },
       { type: 'q', key: 'b', value: 2, timestamp: 2 },
@@ -389,7 +389,7 @@ describe('ArrayPulseStore', () => {
   })
 
   it('aggregates value-less entries with count but skips them in value folds', () => {
-    const store = new ArrayPulseStore()
+    const store = new ArrayMonitorStore()
     store.record([
       { type: 'hit', key: 'k', timestamp: 1 },
       { type: 'hit', key: 'k', timestamp: 2 },
@@ -403,7 +403,7 @@ describe('ArrayPulseStore', () => {
   })
 
   it('clear empties the store and prune reports removals', () => {
-    const store = new ArrayPulseStore()
+    const store = new ArrayMonitorStore()
     store.record([{ type: 'q', key: 'a', value: 1, timestamp: 1 }])
 
     expect(store.prune(5)).toBe(1)

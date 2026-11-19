@@ -12,12 +12,12 @@ All network calls go through the `HttpClient` from [HTTP Client](/digging-deeper
 
 ## Configuring providers
 
-Providers are resolved by name from a `Socialite` manager. Give it one configuration entry per provider you use. For GitHub and Google you only supply your credentials, because the endpoints are built in:
+Providers are resolved by name from a `OAuthClient` manager. Give it one configuration entry per provider you use. For GitHub and Google you only supply your credentials, because the endpoints are built in:
 
 ```ts
-import { Socialite } from '@plinthjs/oauth-client'
+import { OAuthClient } from '@plinthjs/oauth-client'
 
-const socialite = new Socialite({
+const oauthClient = new OAuthClient({
   config: {
     github: {
       clientId: process.env['GITHUB_CLIENT_ID'] ?? '',
@@ -32,10 +32,10 @@ const socialite = new Socialite({
   },
 })
 
-const github = socialite.driver('github')
+const github = oauthClient.driver('github')
 ```
 
-The `redirectUrl` must match the callback URL you registered with the provider. `driver(name)` builds the provider on first use and returns the same instance afterwards. Asking for a name with no registered driver throws `Socialite driver [name] is not supported.`, and a driver with no configuration entry throws `Socialite driver [name] has no configuration.` `hasDriver(name)` reports whether a driver is registered.
+The `redirectUrl` must match the callback URL you registered with the provider. `driver(name)` builds the provider on first use and returns the same instance afterwards. Asking for a name with no registered driver throws `OAuthClient driver [name] is not supported.`, and a driver with no configuration entry throws `OAuthClient driver [name] has no configuration.` `hasDriver(name)` reports whether a driver is registered.
 
 Each credentials entry also accepts optional `scopes`, `scopeSeparator`, and `http` (a custom `HttpClient`).
 
@@ -52,7 +52,7 @@ import { Response } from '@plinthjs/http'
 import { session } from '@plinthjs/session'
 
 router.get('/auth/github', (request) => {
-  const provider = socialite.driver('github')
+  const provider = oauthClient.driver('github')
   const url = provider.redirect()
 
   session(request).put('oauth.state', provider.getState())
@@ -73,7 +73,7 @@ router.get('/auth/github/callback', async (request) => {
     return Response.make('Invalid state.', 400)
   }
 
-  const user = await socialite.driver('github').user(request.string('code'))
+  const user = await oauthClient.driver('github').user(request.string('code'))
 
   user.id // => '42'
   user.nickname // => 'ada'
@@ -93,14 +93,14 @@ router.get('/auth/github/callback', async (request) => {
 `user(code, state)` does not compare the state itself. The state check is a seam that does nothing by default, because only your application knows where it stored the value. Always compare it yourself as above, or override `validateState()` in a subclass. Skipping this check leaves the callback open to cross-site request forgery.
 :::
 
-The `SocialiteUser` has `id`, `nickname`, `name`, `email`, `avatar`, `token`, `refreshToken`, `expiresIn`, and `raw`, the untouched profile payload from the provider. Optional fields are simply absent when the provider did not supply them. Getter methods (`getId()`, `getName()`, `getEmail()`, and so on) are also available.
+The `OAuthUser` has `id`, `nickname`, `name`, `email`, `avatar`, `token`, `refreshToken`, `expiresIn`, and `raw`, the untouched profile payload from the provider. Optional fields are simply absent when the provider did not supply them. Getter methods (`getId()`, `getName()`, `getEmail()`, and so on) are also available.
 
 After you have the profile, find or create a user in your own database and log them in with a guard from [Authentication](/security/authentication), remembering to regenerate the session.
 
 If you already hold an access token, skip the code exchange with `userFromToken(token)`:
 
 ```ts
-const user = await socialite.driver('github').userFromToken(existingAccessToken)
+const user = await oauthClient.driver('github').userFromToken(existingAccessToken)
 ```
 
 ## Scopes and extra parameters
@@ -108,13 +108,13 @@ const user = await socialite.driver('github').userFromToken(existingAccessToken)
 GitHub requests `user:email` by default and Google requests `openid`, `profile`, and `email`. Add more with `scopes()` or replace the list with `setScopes()`. `with()` adds arbitrary query parameters to the authorization URL:
 
 ```ts
-const url = socialite
+const url = oauthClient
   .driver('google')
   .scopes('https://www.googleapis.com/auth/calendar.readonly')
   .with({ prompt: 'consent', access_type: 'offline' })
   .redirect()
 
-socialite.driver('google').getScopes() // => ['openid', 'profile', 'email', 'https://www.googleapis.com/auth/calendar.readonly']
+oauthClient.driver('google').getScopes() // => ['openid', 'profile', 'email', 'https://www.googleapis.com/auth/calendar.readonly']
 ```
 
 ::: warning
@@ -126,7 +126,7 @@ socialite.driver('google').getScopes() // => ['openid', 'profile', 'email', 'htt
 Use `stateless()` to omit the `state` parameter. This suits APIs that cannot keep a session, but it gives up the forgery protection that state provides, so reserve it for cases where you have another defence:
 
 ```ts
-const url = socialite.driver('github').stateless().redirect() // no state in the URL
+const url = oauthClient.driver('github').stateless().redirect() // no state in the URL
 ```
 
 ## PKCE
@@ -134,13 +134,13 @@ const url = socialite.driver('github').stateless().redirect() // no state in the
 PKCE (Proof Key for Code Exchange) protects the code exchange by tying it to a secret that only your client knows. Turn it on with `enablePkce()`. The authorization URL then carries an S256 `code_challenge`, and the token request sends the matching `code_verifier`:
 
 ```ts
-const provider = socialite.driver('github').enablePkce()
+const provider = oauthClient.driver('github').enablePkce()
 const url = provider.redirect()
 
 const pair = provider.getPkce() // => { verifier, challenge }
 ```
 
-The provider remembers the verifier from its most recent `redirect()` and sends it when you call `user()`. Because `Socialite` caches provider instances, two sign-ins that overlap would share that value. For production PKCE, keep the verifier in the session and use a fresh provider per request. A small subclass can restore it:
+The provider remembers the verifier from its most recent `redirect()` and sends it when you call `user()`. Because `OAuthClient` caches provider instances, two sign-ins that overlap would share that value. For production PKCE, keep the verifier in the session and use a fresh provider per request. A small subclass can restore it:
 
 ```ts
 import { GithubProvider } from '@plinthjs/oauth-client'
@@ -175,7 +175,7 @@ const user = await new RestorablePkceGithub(credentials).restorePkce(pair).user(
 For a service without a built-in provider, use the `oauth2` driver and supply every endpoint:
 
 ```ts
-const socialite = new Socialite({
+const oauthClient = new OAuthClient({
   config: {
     oauth2: {
       clientId: 'id',
@@ -191,10 +191,10 @@ const socialite = new Socialite({
   },
 })
 
-socialite.driver('oauth2').redirect()
+oauthClient.driver('oauth2').redirect()
 ```
 
-The generic provider maps the common profile fields (`id` or `sub`, `name`, `email`, and `picture`, `avatar_url`, or `avatar`) into the `SocialiteUser`. The token request is form encoded by default, as OAuth 2.0 requires. Set `tokenRequestFormat: 'json'` for providers that want a JSON body.
+The generic provider maps the common profile fields (`id` or `sub`, `name`, `email`, and `picture`, `avatar_url`, or `avatar`) into the `OAuthUser`. The token request is form encoded by default, as OAuth 2.0 requires. Set `tokenRequestFormat: 'json'` for providers that want a JSON body.
 
 ## Writing a custom provider
 
@@ -203,7 +203,7 @@ When the profile shape needs custom mapping, subclass `AbstractProvider`. Preset
 ```ts
 import { AbstractProvider, stringField } from '@plinthjs/oauth-client'
 import type { HttpClient } from '@plinthjs/http-client'
-import type { SocialiteUserAttributes } from '@plinthjs/oauth-client'
+import type { OAuthUserAttributes } from '@plinthjs/oauth-client'
 
 class DiscordProvider extends AbstractProvider {
   constructor(config: {
@@ -221,8 +221,8 @@ class DiscordProvider extends AbstractProvider {
     })
   }
 
-  override mapUserToObject(raw: Record<string, unknown>): SocialiteUserAttributes {
-    const attributes: SocialiteUserAttributes = { id: stringField(raw, 'id') ?? '' }
+  override mapUserToObject(raw: Record<string, unknown>): OAuthUserAttributes {
+    const attributes: OAuthUserAttributes = { id: stringField(raw, 'id') ?? '' }
     const username = stringField(raw, 'username')
     const email = stringField(raw, 'email')
     if (username !== undefined) attributes.nickname = username
@@ -235,12 +235,12 @@ class DiscordProvider extends AbstractProvider {
 Register it with `extend()`. The factory receives the configuration entry for that name and the shared `HttpClient`:
 
 ```ts
-socialite.extend('discord', (config, http) => {
+oauthClient.extend('discord', (config, http) => {
   const credentials = config as { clientId: string; clientSecret: string; redirectUrl: string }
   return new DiscordProvider({ ...credentials, ...(http === undefined ? {} : { http }) })
 })
 
-socialite.driver('discord').redirect()
+oauthClient.driver('discord').redirect()
 ```
 
 For finer control, `AbstractProvider` exposes protected hooks you can override: `tokenFields()` to change the token request body, `getUserByToken()` to change how the profile is fetched, `parseTokenResponse()`, `validateState()`, `generateState()`, and `generatePkce()`.
@@ -253,7 +253,7 @@ Pass an `HttpClient` wired to a `FakeHttp` as the manager's `http` option, queue
 import { FakeHttp, HttpClient } from '@plinthjs/http-client'
 
 const fake = new FakeHttp()
-const socialite = new Socialite({
+const oauthClient = new OAuthClient({
   config: {
     github: { clientId: 'id', clientSecret: 'secret', redirectUrl: 'https://app.test/cb' },
   },
@@ -269,7 +269,7 @@ fake.respond(
   { method: 'GET' },
 )
 
-const user = await socialite.driver('github').user('the-code')
+const user = await oauthClient.driver('github').user('the-code')
 user.id // => '42'
 user.nickname // => 'ada'
 user.token // => 'at'

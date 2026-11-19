@@ -70,8 +70,8 @@ export class UploadedFile {
   }
 
   /**
-   * Whether the upload is valid - here, simply that it carries a non-empty filename. Mirrors the
-   * `$file->isValid()` predicate at this layer (no PHP upload-error codes exist in Node).
+   * Whether the upload is valid - here, simply that it carries a non-empty filename. There are no
+   * upload-error codes at this layer.
    */
   isValid(): boolean {
     return this.clientOriginalName.length > 0

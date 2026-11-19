@@ -164,26 +164,26 @@ Overrides live in the manager's memory only. They are lost when the process rest
 
 ## Percentage rollouts
 
-To release a feature to a share of your users, use `Lottery`. It decides from a seed string, so the same seed always gets the same answer. A user who is in the rollout stays in it, and raising the percentage only adds people.
+To release a feature to a share of your users, use `Chance`. It decides from a seed string, so the same seed always gets the same answer. A user who is in the rollout stays in it, and raising the percentage only adds people.
 
 ```ts
-import { FeatureManager, Lottery } from '@plinthjs/feature-flags'
+import { FeatureManager, Chance } from '@plinthjs/feature-flags'
 
 const feature = new FeatureManager()
 
-feature.define('beta', (user) => Lottery.odds(20).wins(`beta:${(user as { id: number }).id}`))
+feature.define('beta', (user) => Chance.odds(20).wins(`beta:${(user as { id: number }).id}`))
 ```
 
-`Lottery.odds(wins, outOf = 100)` means "wins out of outOf", so `Lottery.odds(20)` is twenty percent and `Lottery.odds(1, 1000)` is one in a thousand. `Lottery.chance(0.2)` takes a probability between 0 and 1. Invalid values throw a `RangeError`.
+`Chance.odds(wins, outOf = 100)` means "wins out of outOf", so `Chance.odds(20)` is twenty percent and `Chance.odds(1, 1000)` is one in a thousand. `Chance.chance(0.2)` takes a probability between 0 and 1. Invalid values throw a `RangeError`.
 
 ```ts
-Lottery.odds(20).wins('beta:7') // => false (the same every time for this seed)
-Lottery.chance(0.5).loses('beta:7') // => true (the opposite of wins)
+Chance.odds(20).wins('beta:7') // => false (the same every time for this seed)
+Chance.chance(0.5).loses('beta:7') // => true (the opposite of wins)
 ```
 
 Include the feature name in the seed, as above. Otherwise the same users would land in every rollout you run, which skews experiments.
 
-Over a thousand users, `Lottery.odds(20)` lands very close to twenty percent in practice:
+Over a thousand users, `Chance.odds(20)` lands very close to twenty percent in practice:
 
 ```ts
 let on = 0

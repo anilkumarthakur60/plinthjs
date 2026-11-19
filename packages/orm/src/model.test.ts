@@ -5,7 +5,7 @@ import { ConnectionDataSource } from './connection-data-source'
 import { Model, ModelNotFoundError } from './model'
 
 import type { Cast } from './casts'
-import type { EloquentBuilder } from './eloquent'
+import type { ModelBuilder } from './model-builder'
 import type { Connection } from '@plinthjs/database'
 
 // A deterministic clock the timestamp tests advance by hand.
@@ -62,10 +62,10 @@ class Account extends Model {
   static override now = () => clock
   static override globalScopes = []
   static override scopes = {
-    active: (b: EloquentBuilder<Model>) => {
+    active: (b: ModelBuilder<Model>) => {
       b.where('active', 1)
     },
-    named: (b: EloquentBuilder<Model>, name: unknown) => {
+    named: (b: ModelBuilder<Model>, name: unknown) => {
       b.where('name', name as string)
     },
   }
@@ -751,7 +751,7 @@ describe('scopes', () => {
       static override timestamps = false
       static override globalScopes = [
         // eslint-disable-next-line unicorn/consistent-function-scoping -- inline scope kept with its test-local model for readability
-        (b: EloquentBuilder<Model>) => {
+        (b: ModelBuilder<Model>) => {
           b.where('age', '>', 18)
         },
       ]
@@ -772,9 +772,9 @@ describe('scopes', () => {
   })
 })
 
-// --- EloquentBuilder reads -------------------------------------------------
+// --- ModelBuilder reads -------------------------------------------------
 
-describe('EloquentBuilder', () => {
+describe('ModelBuilder', () => {
   it('where + orderBy + limit hydrate models', async () => {
     await Article.create({ title: 'A', views: 1 })
     await Article.create({ title: 'B', views: 2 })

@@ -46,7 +46,7 @@ export class TokenGuard {
   /**
    * Resolve a plaintext bearer token to its record, or `null` if it is malformed, unknown, the
    * secret does not match (constant-time), or it has expired. On success the record's `lastUsedAt`
-   * is set to the current clock time and persisted. The Sanctum token-resolution equivalent.
+   * is set to the current clock time and persisted.
    */
   authenticate(bearer: string): PersonalAccessToken | null {
     const parts = parseToken(bearer)

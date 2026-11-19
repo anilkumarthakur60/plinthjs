@@ -32,7 +32,7 @@ export interface CookieOptions {
 /**
  * Parse a request `Cookie:` header into a name/value record - the `$_COOKIE` populate equivalent.
  * Splits on `;`, trims surrounding whitespace, URL-decodes each value, and ignores malformed pairs
- * (no `=`). On duplicate names the first occurrence wins, matching browser/PHP behaviour.
+ * (no `=`). On duplicate names the first occurrence wins, matching browser behaviour.
  */
 export function parseCookies(header: string): Record<string, string> {
   const out: Record<string, string> = {}

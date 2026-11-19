@@ -92,7 +92,7 @@ blog/
 ├── src/
 │   ├── app/
 │   │   ├── Http/Controllers/        # base Controller + HomeController / HealthController
-│   │   ├── Models/User.ts           # typed query-builder helper (Plinth has no Eloquent yet)
+│   │   ├── Models/User.ts           # typed query-builder helper
 │   │   ├── Database/MySqlDriver.ts   # mysql2-backed driver (used when DB_CONNECTION=mysql)
 │   │   └── Providers/AppServiceProvider.ts
 │   ├── bootstrap/{env.ts, app.ts, providers.ts}   # loads .env, then boots the app

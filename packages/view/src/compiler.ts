@@ -8,7 +8,7 @@
  * a function via the `Function` constructor with the view data in scope; only interpolated *data* is
  * escaped.
  *
- * Like Blade, unknown `@word` sequences are left in the
+ * Unknown `@word` sequences are left in the
  * output verbatim (so `test@example.com` is just text), `@@directive` compiles to a literal
  * `@directive`, and `@{{ … }}` / `@{!! … !!}` emit the braces untouched for client-side frameworks.
  */
@@ -82,7 +82,7 @@ export type ComponentResolver = (
  */
 export type DirectiveHandler = (expression: string) => string
 
-/** A runtime predicate backing a `Blade::if`-style conditional family (see `ViewEngine.if`). */
+/** A runtime predicate backing a `if`-style conditional family (see `ViewEngine.if`). */
 export type ConditionPredicate = (...args: unknown[]) => boolean
 
 /** Per-render context the engine threads into a compiled template (environment, lookups). */
@@ -91,7 +91,7 @@ export interface ViewContext {
   exists(name: string): boolean
   /** The application environment `@env`/`@production` test against. */
   env: string
-  /** The registered `Blade::if`-style condition predicates, by name. */
+  /** The registered `if`-style condition predicates, by name. */
   conditions: Record<string, ConditionPredicate>
 }
 
@@ -278,9 +278,9 @@ interface CompileContext {
   loopCount: number
   /** The stack of open loops (innermost last). */
   loops: LoopFrame[]
-  /** Custom `Blade::directive`-style directives (checked before built-ins). */
+  /** Custom `directive`-style directives (checked before built-ins). */
   directives: ReadonlyMap<string, DirectiveHandler>
-  /** Names registered through `Blade::if`-style conditions (`@name`/`@unlessname`/…). */
+  /** Names registered through `if`-style conditions (`@name`/`@unlessname`/…). */
   conditions: ReadonlySet<string>
 }
 
@@ -302,7 +302,7 @@ function popLoop(ctx: CompileContext, kind: LoopFrame['kind'], directive: string
 
 /**
  * Compile a `@foreach`/`@forelse` header (`items as item` or `items as key => value`) to a JS
- * loop that exposes the `$loop` variable as `loop` (`Concerns/CompilesLoops.php`).
+ * loop that exposes the `$loop` variable as `loop`.
  */
 function emitLoopHeader(args: string, ctx: CompileContext, forelse: boolean): string {
   const directive = forelse ? 'forelse' : 'foreach'
@@ -332,9 +332,9 @@ function emitLoopHeader(args: string, ctx: CompileContext, forelse: boolean): st
 }
 
 /**
- * Compile `@break`/`@continue`, with the full Blade matrix (`Concerns/CompilesLoops.php`): bare,
+ * Compile `@break`/`@continue`, with the full matrix: bare,
  * `(condition)` guards the jump, and an integer literal `(n)` jumps `n` loop levels out (via the
- * labels loops are compiled with; values below 1 clamp to the innermost loop, like Blade's `max`).
+ * labels loops are compiled with; values below 1 clamp to the innermost loop).
  */
 function emitLoopJump(keyword: 'break' | 'continue', args: string, ctx: CompileContext): string {
   const trimmed = args.trim()
@@ -351,7 +351,7 @@ function gateArguments(args: string): string {
   return args.trim() === '' ? '(can)' : `(can, ${args})`
 }
 
-/** Build a `__condition('name', …args)` call for a `Blade::if`-style conditional. */
+/** Build a `__condition('name', …args)` call for a `if`-style conditional. */
 function conditionCall(name: string, args: string): string {
   const tail = args.trim() === '' ? '' : `, ${args}`
   return `__condition(${JSON.stringify(name)}${tail})`
@@ -392,7 +392,7 @@ function emitDirective(name: string, args: string, ctx: CompileContext): string 
     }
     case 'empty': {
       // With an expression this is the emptiness conditional; bare, it is the
-      // `@forelse` "no items" branch (Blade disambiguates the same way).
+      // `@forelse` "no items" branch.
       if (args.trim() !== '') return `if (__empty(${args})) {\n`
       const frame = ctx.loops.at(-1)
       if (frame?.kind !== 'forelse' || frame.emptySeen) {
@@ -545,7 +545,7 @@ function emitDirective(name: string, args: string, ctx: CompileContext): string 
       return `__append(__rt.attr('required', ${args}));\n`
     }
     case 'section': {
-      // `@section('name', value)` is the inline shorthand (value escaped, like Blade's
+      // `@section('name', value)` is the inline shorthand (value escaped,
       // `startSection` with content); `@section('name')` opens a capture frame.
       return `{ const __sa = [${args}]; if (__sa.length > 1) __endSection({ name: __sa[0], buf: __escape(__sa[1]) }); else __stack.push({ name: __sa[0], buf: "" }); }\n`
     }
@@ -631,7 +631,7 @@ function emitDirective(name: string, args: string, ctx: CompileContext): string 
   }
 }
 
-/** Compile a `Blade::if`-style conditional family (`@name`/`@unlessname`/`@elsename`/`@endname`). */
+/** Compile a `if`-style conditional family (`@name`/`@unlessname`/`@elsename`/`@endname`). */
 function emitCondition(name: string, args: string, ctx: CompileContext): string | undefined {
   if (ctx.conditions.has(name)) return `if (${conditionCall(name, args)}) {\n`
   if (name.startsWith('unless') && ctx.conditions.has(name.slice(6))) {
@@ -728,7 +728,7 @@ function splitVerbatim(template: string): Segment[] {
   return segments
 }
 
-/** Compile one non-verbatim source segment, tracking `@switch` so stray text is dropped (Blade). */
+/** Compile one non-verbatim source segment, tracking `@switch` so stray text is dropped. */
 function compileSegment(template: string, ctx: CompileContext): string {
   let body = ''
   // Each entry tracks one open `@switch`: `true` until its first `@case`/`@default` is seen, so
@@ -768,7 +768,7 @@ function compileSegment(template: string, ctx: CompileContext): string {
       const custom = ctx.directives.get(directive)
       if (custom === undefined) {
         const code = emitSwitchAware(directive, args, ctx, switchStack)
-        // Unknown directives stay in the output verbatim (Blade leaves `test@example.com` alone).
+        // Unknown directives stay in the output verbatim (so `test@example.com` is left alone).
         if (code === undefined) append(`__append(${JSON.stringify(match[0])});\n`)
         else body += code
       } else {
@@ -814,7 +814,7 @@ function emitSwitchAware(
 }
 
 /**
- * Wrap data so `with()` resolves unknown identifiers to `undefined` (Blade-lenient) while letting
+ * Wrap data so `with()` resolves unknown identifiers to `undefined` while letting
  * real globals (e.g. `Object`) and the `__`-prefixed runtime parameters resolve normally.
  */
 function makeScope(data: Record<string, unknown>): Record<string, unknown> {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
+import { Inspector } from './inspector'
 import { ArrayEntryStore } from './store'
-import { Telescope } from './telescope'
 import {
   cacheEntry,
   eventEntry,
@@ -14,7 +14,7 @@ import {
   requestEntry,
 } from './watchers'
 
-import type { IdGenerator } from './telescope'
+import type { IdGenerator } from './inspector'
 import type { Watcher } from './watchers'
 
 /** A deterministic id seam yielding `e1`, `e2`, … so recorded ids are predictable in assertions. */
@@ -26,17 +26,17 @@ function sequentialIds(prefix = 'e'): IdGenerator {
   }
 }
 
-/** A {@link Telescope} wired to a fixed clock and deterministic ids, returning both for assertions. */
-function makeTelescope(at = 1000): { telescope: Telescope; store: ArrayEntryStore } {
+/** A {@link Inspector} wired to a fixed clock and deterministic ids, returning both for assertions. */
+function makeInspector(at = 1000): { inspector: Inspector; store: ArrayEntryStore } {
   const store = new ArrayEntryStore()
-  const telescope = new Telescope({ store, now: () => at, ids: sequentialIds() })
-  return { telescope, store }
+  const inspector = new Inspector({ store, now: () => at, ids: sequentialIds() })
+  return { inspector, store }
 }
 
-describe('Telescope.record + retrieval', () => {
+describe('Inspector.record + retrieval', () => {
   it('records an entry stamped with id, batch, type, content, tags, and clock instant', () => {
-    const { telescope } = makeTelescope(4242)
-    const entry = telescope.record('cache', { key: 'a' }, ['x'])
+    const { inspector } = makeInspector(4242)
+    const entry = inspector.record('cache', { key: 'a' }, ['x'])
 
     expect(entry).toMatchObject({
       id: 'e1',
@@ -49,10 +49,10 @@ describe('Telescope.record + retrieval', () => {
   })
 
   it('defaults tags to an empty array and copies the supplied tags array', () => {
-    const { telescope } = makeTelescope()
+    const { inspector } = makeInspector()
     const tags = ['t']
-    const withTags = telescope.record('log', { msg: 'hi' }, tags)
-    const noTags = telescope.record('log', { msg: 'bye' })
+    const withTags = inspector.record('log', { msg: 'hi' }, tags)
+    const noTags = inspector.record('log', { msg: 'bye' })
 
     expect(noTags?.tags).toEqual([])
     // Mutating the caller's array must not affect the stored entry.
@@ -61,252 +61,252 @@ describe('Telescope.record + retrieval', () => {
   })
 
   it('retrieves entries by type', () => {
-    const { telescope } = makeTelescope()
-    telescope.record('query', { sql: 'select 1' })
-    telescope.record('cache', { key: 'k' })
+    const { inspector } = makeInspector()
+    inspector.record('query', { sql: 'select 1' })
+    inspector.record('cache', { key: 'k' })
 
-    const queries = telescope.entries({ type: 'query' })
+    const queries = inspector.entries({ type: 'query' })
     expect(queries).toHaveLength(1)
     expect(queries[0]?.type).toBe('query')
   })
 
   it('retrieves entries by tag', () => {
-    const { telescope } = makeTelescope()
-    telescope.record('event', { name: 'a' }, ['important'])
-    telescope.record('event', { name: 'b' }, ['trivial'])
+    const { inspector } = makeInspector()
+    inspector.record('event', { name: 'a' }, ['important'])
+    inspector.record('event', { name: 'b' }, ['trivial'])
 
-    const tagged = telescope.entries({ tag: 'important' })
+    const tagged = inspector.entries({ tag: 'important' })
     expect(tagged).toHaveLength(1)
     expect(tagged[0]?.content['name']).toBe('a')
   })
 
   it('retrieves entries by batchId', () => {
-    const { telescope } = makeTelescope()
-    telescope.withBatch('batch-A', () => telescope.record('log', { n: 1 }))
-    telescope.withBatch('batch-B', () => telescope.record('log', { n: 2 }))
+    const { inspector } = makeInspector()
+    inspector.withBatch('batch-A', () => inspector.record('log', { n: 1 }))
+    inspector.withBatch('batch-B', () => inspector.record('log', { n: 2 }))
 
-    const inA = telescope.entries({ batchId: 'batch-A' })
+    const inA = inspector.entries({ batchId: 'batch-A' })
     expect(inA).toHaveLength(1)
     expect(inA[0]?.content['n']).toBe(1)
   })
 
   it('returns entries most-recent-first and honours limit', () => {
-    const { telescope } = makeTelescope()
-    telescope.record('log', { n: 1 })
-    telescope.record('log', { n: 2 })
-    telescope.record('log', { n: 3 })
+    const { inspector } = makeInspector()
+    inspector.record('log', { n: 1 })
+    inspector.record('log', { n: 2 })
+    inspector.record('log', { n: 3 })
 
-    const limited = telescope.entries({ limit: 2 })
+    const limited = inspector.entries({ limit: 2 })
     expect(limited).toHaveLength(2)
     expect(limited.map((entry) => entry.content['n'])).toEqual([3, 2])
   })
 })
 
-describe('Telescope.withBatch', () => {
+describe('Inspector.withBatch', () => {
   it('groups every entry recorded inside the callback under one batch id', () => {
-    const { telescope } = makeTelescope()
-    telescope.withBatch('req-1', () => {
-      telescope.record('request', { uri: '/' })
-      telescope.record('query', { sql: 'select 1' })
+    const { inspector } = makeInspector()
+    inspector.withBatch('req-1', () => {
+      inspector.record('request', { uri: '/' })
+      inspector.record('query', { sql: 'select 1' })
     })
 
-    const batch = telescope.entries({ batchId: 'req-1' })
+    const batch = inspector.entries({ batchId: 'req-1' })
     expect(batch).toHaveLength(2)
     expect(batch.every((entry) => entry.batchId === 'req-1')).toBe(true)
   })
 
   it('restores the previous batch after the callback and reports the current batch', () => {
-    const { telescope } = makeTelescope()
-    expect(telescope.currentBatch()).toBe('default')
+    const { inspector } = makeInspector()
+    expect(inspector.currentBatch()).toBe('default')
 
-    const inside = telescope.withBatch('inner', () => telescope.currentBatch())
+    const inside = inspector.withBatch('inner', () => inspector.currentBatch())
     expect(inside).toBe('inner')
-    expect(telescope.currentBatch()).toBe('default')
+    expect(inspector.currentBatch()).toBe('default')
   })
 
   it('restores the previous batch even when the callback throws', () => {
-    const { telescope } = makeTelescope()
+    const { inspector } = makeInspector()
     expect(() =>
-      telescope.withBatch('boom', () => {
+      inspector.withBatch('boom', () => {
         throw new Error('fail')
       }),
     ).toThrow('fail')
-    expect(telescope.currentBatch()).toBe('default')
+    expect(inspector.currentBatch()).toBe('default')
   })
 
   it('newBatch starts and activates a fresh generated batch id', () => {
     const store = new ArrayEntryStore()
-    const telescope = new Telescope({
+    const inspector = new Inspector({
       store,
       now: () => 0,
       ids: sequentialIds(),
       batchIds: sequentialIds('b'),
     })
 
-    const id = telescope.newBatch()
+    const id = inspector.newBatch()
     expect(id).toBe('b1')
-    expect(telescope.currentBatch()).toBe('b1')
-    expect(telescope.record('log', {})?.batchId).toBe('b1')
+    expect(inspector.currentBatch()).toBe('b1')
+    expect(inspector.record('log', {})?.batchId).toBe('b1')
   })
 })
 
-describe('Telescope.tag', () => {
+describe('Inspector.tag', () => {
   it('merges a global tagger callback tags onto every entry', () => {
-    const { telescope } = makeTelescope()
-    telescope.tag((entry) => [`type:${entry.type}`])
-    const entry = telescope.record('query', { sql: 'select 1' }, ['own'])
+    const { inspector } = makeInspector()
+    inspector.tag((entry) => [`type:${entry.type}`])
+    const entry = inspector.record('query', { sql: 'select 1' }, ['own'])
 
     expect(entry?.tags).toContain('own')
     expect(entry?.tags).toContain('type:query')
   })
 
   it('de-duplicates merged tags and stacks multiple taggers', () => {
-    const { telescope } = makeTelescope()
-    telescope.tag(() => ['shared'])
-    telescope.tag(() => ['shared', 'extra'])
-    const entry = telescope.record('log', {}, ['shared'])
+    const { inspector } = makeInspector()
+    inspector.tag(() => ['shared'])
+    inspector.tag(() => ['shared', 'extra'])
+    const entry = inspector.record('log', {}, ['shared'])
 
     expect(entry?.tags).toEqual(['shared', 'extra'])
-    expect(telescope.tag(() => [])).toBe(telescope)
+    expect(inspector.tag(() => [])).toBe(inspector)
   })
 })
 
-describe('Telescope.filter', () => {
+describe('Inspector.filter', () => {
   it('prevents recording when a filter callback returns false', () => {
-    const { telescope } = makeTelescope()
-    telescope.filter((entry) => entry.type !== 'query')
+    const { inspector } = makeInspector()
+    inspector.filter((entry) => entry.type !== 'query')
 
-    expect(telescope.record('query', { sql: 'select 1' })).toBeUndefined()
-    expect(telescope.entries({ type: 'query' })).toHaveLength(0)
+    expect(inspector.record('query', { sql: 'select 1' })).toBeUndefined()
+    expect(inspector.entries({ type: 'query' })).toHaveLength(0)
   })
 
   it('records when every filter passes and sees the merged tags', () => {
-    const { telescope } = makeTelescope()
-    telescope.tag(() => ['auto'])
+    const { inspector } = makeInspector()
+    inspector.tag(() => ['auto'])
     let seenTags: string[] = []
-    telescope.filter((entry) => {
+    inspector.filter((entry) => {
       seenTags = entry.tags
       return true
     })
 
-    const entry = telescope.record('log', {}, ['own'])
+    const entry = inspector.record('log', {}, ['own'])
     expect(entry).toBeDefined()
     expect(seenTags).toEqual(['own', 'auto'])
   })
 })
 
-describe('Telescope recording toggle', () => {
+describe('Inspector recording toggle', () => {
   it('stopRecording halts capture and recording() reflects the state', () => {
-    const { telescope } = makeTelescope()
-    expect(telescope.recording()).toBe(true)
+    const { inspector } = makeInspector()
+    expect(inspector.recording()).toBe(true)
 
-    telescope.stopRecording()
-    expect(telescope.recording()).toBe(false)
-    expect(telescope.record('log', {})).toBeUndefined()
-    expect(telescope.entries()).toHaveLength(0)
+    inspector.stopRecording()
+    expect(inspector.recording()).toBe(false)
+    expect(inspector.record('log', {})).toBeUndefined()
+    expect(inspector.entries()).toHaveLength(0)
   })
 
   it('startRecording resumes capture after a stop', () => {
-    const { telescope } = makeTelescope()
-    telescope.stopRecording()
-    telescope.record('log', { dropped: true })
+    const { inspector } = makeInspector()
+    inspector.stopRecording()
+    inspector.record('log', { dropped: true })
 
-    telescope.startRecording()
-    const entry = telescope.record('log', { kept: true })
+    inspector.startRecording()
+    const entry = inspector.record('log', { kept: true })
     expect(entry).toBeDefined()
-    expect(telescope.entries()).toHaveLength(1)
+    expect(inspector.entries()).toHaveLength(1)
   })
 
   it('withoutRecording suspends capture for the callback and restores the prior state', () => {
-    const { telescope } = makeTelescope()
-    const result = telescope.withoutRecording(() => {
-      telescope.record('log', { dropped: true })
+    const { inspector } = makeInspector()
+    const result = inspector.withoutRecording(() => {
+      inspector.record('log', { dropped: true })
       return 'value'
     })
 
     expect(result).toBe('value')
-    expect(telescope.recording()).toBe(true)
-    expect(telescope.entries()).toHaveLength(0)
+    expect(inspector.recording()).toBe(true)
+    expect(inspector.entries()).toHaveLength(0)
   })
 })
 
-describe('Telescope.prune (fixed clock)', () => {
+describe('Inspector.prune (fixed clock)', () => {
   it('removes entries recorded strictly before the cutoff and returns the count', () => {
     const store = new ArrayEntryStore()
     let clock = 100
-    const telescope = new Telescope({ store, now: () => clock, ids: sequentialIds() })
+    const inspector = new Inspector({ store, now: () => clock, ids: sequentialIds() })
 
-    telescope.record('log', { n: 1 }) // createdAt 100
+    inspector.record('log', { n: 1 }) // createdAt 100
     clock = 200
-    telescope.record('log', { n: 2 }) // createdAt 200
+    inspector.record('log', { n: 2 }) // createdAt 200
 
-    const removed = telescope.prune(150)
+    const removed = inspector.prune(150)
     expect(removed).toBe(1)
-    expect(telescope.entries()).toHaveLength(1)
+    expect(inspector.entries()).toHaveLength(1)
   })
 
   it('keeps entries recorded exactly at the cutoff', () => {
-    const { telescope } = makeTelescope(500)
-    telescope.record('log', {})
+    const { inspector } = makeInspector(500)
+    inspector.record('log', {})
 
-    expect(telescope.prune(500)).toBe(0)
-    expect(telescope.entries()).toHaveLength(1)
+    expect(inspector.prune(500)).toBe(0)
+    expect(inspector.entries()).toHaveLength(1)
   })
 })
 
-describe('Telescope.find', () => {
+describe('Inspector.find', () => {
   it('finds a recorded entry by its id', () => {
-    const { telescope } = makeTelescope()
-    const recorded = telescope.record('cache', { key: 'a' })
+    const { inspector } = makeInspector()
+    const recorded = inspector.record('cache', { key: 'a' })
 
-    const found = telescope.find('e1')
+    const found = inspector.find('e1')
     expect(found).toBeDefined()
     expect(found?.id).toBe(recorded?.id)
   })
 
   it('returns undefined for an unknown id', () => {
-    const { telescope } = makeTelescope()
-    telescope.record('cache', { key: 'a' })
+    const { inspector } = makeInspector()
+    inspector.record('cache', { key: 'a' })
 
-    expect(telescope.find('missing')).toBeUndefined()
-    expect(telescope.find('e1')).toBeDefined()
+    expect(inspector.find('missing')).toBeUndefined()
+    expect(inspector.find('e1')).toBeDefined()
   })
 })
 
-describe('Telescope.clear', () => {
+describe('Inspector.clear', () => {
   it('removes every recorded entry', () => {
-    const { telescope } = makeTelescope()
-    telescope.record('log', {})
-    telescope.record('log', {})
+    const { inspector } = makeInspector()
+    inspector.record('log', {})
+    inspector.record('log', {})
 
-    telescope.clear()
-    expect(telescope.entries()).toHaveLength(0)
-    expect(telescope.find('e1')).toBeUndefined()
+    inspector.clear()
+    expect(inspector.entries()).toHaveLength(0)
+    expect(inspector.find('e1')).toBeUndefined()
   })
 })
 
-describe('Telescope typed record helpers', () => {
+describe('Inspector typed record helpers', () => {
   it('recordRequest builds a request entry and merges caller tags', () => {
-    const { telescope } = makeTelescope()
-    const entry = telescope.recordRequest({ method: 'GET', uri: '/users', status: 200 }, ['api'])
+    const { inspector } = makeInspector()
+    const entry = inspector.recordRequest({ method: 'GET', uri: '/users', status: 200 }, ['api'])
 
     expect(entry?.type).toBe('request')
     expect(entry?.tags).toEqual(['method:GET', 'status:200', 'api'])
   })
 
   it('recordQuery / recordException / recordEvent produce their entry types', () => {
-    const { telescope } = makeTelescope()
-    expect(telescope.recordQuery('select 1', [1], 5)?.type).toBe('query')
-    expect(telescope.recordException(new Error('x'))?.type).toBe('exception')
-    expect(telescope.recordEvent('user.created', { id: 1 })?.type).toBe('event')
+    const { inspector } = makeInspector()
+    expect(inspector.recordQuery('select 1', [1], 5)?.type).toBe('query')
+    expect(inspector.recordException(new Error('x'))?.type).toBe('exception')
+    expect(inspector.recordEvent('user.created', { id: 1 })?.type).toBe('event')
   })
 
   it('recordJob / recordCache / recordMail / recordLog produce their entry types', () => {
-    const { telescope } = makeTelescope()
-    expect(telescope.recordJob({ name: 'SendMail' })?.type).toBe('job')
-    expect(telescope.recordCache('hit', 'k')?.type).toBe('cache')
-    expect(telescope.recordMail({ to: 'a@b.c' })?.type).toBe('mail')
-    expect(telescope.recordLog('error', 'boom')?.type).toBe('log')
+    const { inspector } = makeInspector()
+    expect(inspector.recordJob({ name: 'SendMail' })?.type).toBe('job')
+    expect(inspector.recordCache('hit', 'k')?.type).toBe('cache')
+    expect(inspector.recordMail({ to: 'a@b.c' })?.type).toBe('mail')
+    expect(inspector.recordLog('error', 'boom')?.type).toBe('log')
   })
 })
 

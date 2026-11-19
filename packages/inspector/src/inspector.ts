@@ -1,20 +1,20 @@
 /**
- * `Telescope` - the Plinth debug recorder, the headless, conventional
+ * `Inspector` - the Plinth debug recorder, the headless, conventional
  * equivalent. It is the front door watchers and application code call to record observations: each
  * call builds an {@link Entry} (stamping a unique id, the current batch id, and the clock's instant)
  * and hands it to the injected {@link EntryStore}.
  *
- * Three behaviours mirror Telescope:
+ * Three behaviours mirror Inspector:
  *
- * - **Recording toggle** - {@link Telescope.stopRecording} suspends capture (so framework internals
- *   that run "around" Telescope are not themselves recorded) and {@link Telescope.startRecording}
- *   resumes it; {@link Telescope.record} is a no-op while paused.
- * - **Batches** - every entry belongs to a batch (a unit of work). {@link Telescope.withBatch} runs
+ * - **Recording toggle** - {@link Inspector.stopRecording} suspends capture (so framework internals
+ *   that run "around" Inspector are not themselves recorded) and {@link Inspector.startRecording}
+ *   resumes it; {@link Inspector.record} is a no-op while paused.
+ * - **Batches** - every entry belongs to a batch (a unit of work). {@link Inspector.withBatch} runs
  *   a callback with a given batch id active so all entries recorded inside it share that id, exactly
- *   as a request or job groups its downstream entries in Telescope.
- * - **Taggers and filters** - {@link Telescope.tag} registers a global tagger whose tags are merged
- *   onto every entry, and {@link Telescope.filter} registers a gate that can reject an entry before
- *   it is stored. Both mirror `Telescope::tag()` / `Telescope::filter()`.
+ *   as a request or job groups its downstream entries in Inspector.
+ * - **Taggers and filters** - {@link Inspector.tag} registers a global tagger whose tags are merged
+ *   onto every entry, and {@link Inspector.filter} registers a gate that can reject an entry before
+ *   it is stored. Both mirror `Inspector::tag()` / `Inspector::filter()`.
  *
  * Everything observable is injected - the store, an epoch-millisecond {@link Clock}, and an id seam -
  * so a test can drive the recorder with a fixed clock and deterministic ids and assert exact output.
@@ -56,15 +56,15 @@ export type EntryFilterCallback = (entry: TaggableEntry) => boolean
  */
 export type TaggableEntry = Entry
 
-/** Options for constructing a {@link Telescope} - every seam is injectable and defaulted. */
-export interface TelescopeOptions {
+/** Options for constructing a {@link Inspector} - every seam is injectable and defaulted. */
+export interface InspectorOptions {
   /** Where recorded entries are persisted. Defaults to a fresh {@link ArrayEntryStore}. */
   store?: EntryStore
   /** Epoch-millisecond clock. Defaults to `Date.now`. */
   now?: Clock
   /** Unique entry-id generator. Defaults to a process-local monotonic counter (`'entry-1'`, …). */
   ids?: IdGenerator
-  /** Batch-id generator used by {@link Telescope.withBatch} when no id is supplied. Defaults to ids. */
+  /** Batch-id generator used by {@link Inspector.withBatch} when no id is supplied. Defaults to ids. */
   batchIds?: IdGenerator
 }
 
@@ -77,7 +77,7 @@ function counterIds(prefix: string): IdGenerator {
   }
 }
 
-/** The batch id used for entries recorded outside any {@link Telescope.withBatch} scope. */
+/** The batch id used for entries recorded outside any {@link Inspector.withBatch} scope. */
 const DEFAULT_BATCH_ID = 'default'
 
 /**
@@ -86,7 +86,7 @@ const DEFAULT_BATCH_ID = 'default'
  * watchers and application code call {@link record} (or the typed `record*` helpers) to capture
  * observations.
  */
-export class Telescope {
+export class Inspector {
   private readonly store: EntryStore
   private readonly now: Clock
   private readonly ids: IdGenerator
@@ -107,9 +107,9 @@ export class Telescope {
   /**
    * @param options Injects the {@link EntryStore}, the {@link Clock}, and the id seams. All default:
    *                an in-memory {@link ArrayEntryStore}, `Date.now`, and monotonic counter ids - so
-   *                `new Telescope()` is a usable in-process recorder, while tests pass fakes.
+   *                `new Inspector()` is a usable in-process recorder, while tests pass fakes.
    */
-  constructor(options: TelescopeOptions = {}) {
+  constructor(options: InspectorOptions = {}) {
     this.store = options.store ?? new ArrayEntryStore()
     this.now = options.now ?? Date.now
     this.ids = options.ids ?? counterIds('entry')
@@ -157,7 +157,7 @@ export class Telescope {
 
   /**
    * Run `callback` with `batchId` active so every entry recorded inside it shares that batch id - the
-   * Telescope per-request/per-job batching equivalent. The previous batch is restored
+   * Inspector per-request/per-job batching equivalent. The previous batch is restored
    * afterwards (even if `callback` throws), and nested calls are honoured. Returns the callback's
    * result.
    */
@@ -194,7 +194,7 @@ export class Telescope {
 
   /**
    * Register a global `tagger` whose returned tags are merged (de-duplicated) onto every entry - the
-   * `Telescope::tag(callback)` equivalent. Multiple taggers stack in registration order.
+   * `Inspector::tag(callback)` equivalent. Multiple taggers stack in registration order.
    * Returns `this`.
    */
   tag(tagger: Tagger): this {
@@ -318,7 +318,7 @@ export class Telescope {
     return this.store.prune(before)
   }
 
-  /** Remove every recorded entry - delegates to {@link EntryStore.clear}. The `telescope:clear`. */
+  /** Remove every recorded entry - delegates to {@link EntryStore.clear}. The `inspector:clear`. */
   clear(): void {
     this.store.clear()
   }

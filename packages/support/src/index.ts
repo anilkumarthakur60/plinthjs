@@ -26,7 +26,7 @@ export {
   whenBlank,
 } from './helpers'
 export { Js } from './js'
-export { Lottery, type LotteryCallback, type LotteryResultFactory } from './lottery'
+export { Chance, type ChanceCallback, type ChanceResultFactory } from './chance'
 export { MessageBag, type MessageBagInput } from './message-bag'
 export { Conditionable, type Constructor, type Macro, Macroable, Tappable } from './mixins'
 export { Num } from './number'

@@ -8,7 +8,7 @@
 pnpm add @plinthjs/inspector
 ```
 
-The recorder class is called `Telescope`. It is headless: it has no UI and no routes. It records entries into an `EntryStore` (an in-memory `ArrayEntryStore` by default) and offers methods to read them back. Building a dashboard, or an endpoint that returns entries as JSON, is up to you.
+The recorder class is called `Inspector`. It is headless: it has no UI and no routes. It records entries into an `EntryStore` (an in-memory `ArrayEntryStore` by default) and offers methods to read them back. Building a dashboard, or an endpoint that returns entries as JSON, is up to you.
 
 ::: info
 The inspector does not subscribe to framework events on its own. Nothing is recorded until your code calls the recorder, typically from a [middleware](/basics/middleware), an [event](/digging-deeper/events) listener, or a log or database hook that you register. This page shows how to wire that up.
@@ -16,20 +16,20 @@ The inspector does not subscribe to framework events on its own. Nothing is reco
 
 ## Creating a recorder
 
-Create one `Telescope` per application and share it, for example by binding it in a [service provider](/concepts/providers) so the [container](/concepts/container) hands the same instance to everyone.
+Create one `Inspector` per application and share it, for example by binding it in a [service provider](/concepts/providers) so the [container](/concepts/container) hands the same instance to everyone.
 
 ```ts
-import { Telescope } from '@plinthjs/inspector'
+import { Inspector } from '@plinthjs/inspector'
 
-const telescope = new Telescope()
+const inspector = new Inspector()
 ```
 
 All options are optional:
 
 ```ts
-import { ArrayEntryStore, Telescope } from '@plinthjs/inspector'
+import { ArrayEntryStore, Inspector } from '@plinthjs/inspector'
 
-const telescope = new Telescope({
+const inspector = new Inspector({
   store: new ArrayEntryStore(), // where entries are kept
   now: () => Date.now(), // epoch-millisecond clock
   ids: () => crypto.randomUUID(), // entry id generator
@@ -44,17 +44,17 @@ By default entry ids are `entry-1`, `entry-2` and so on, from a counter that liv
 The recorder has a typed method for each common kind of observation. Every method returns the stored `Entry`, or `undefined` when nothing was recorded (recording is paused or a filter rejected the entry).
 
 ```ts
-telescope.recordRequest({ method: 'GET', uri: '/users', status: 200, durationMs: 12 })
-telescope.recordQuery('select * from users where id = ?', [1], 3.2)
-telescope.recordException(new Error('Payment gateway timed out'))
-telescope.recordEvent('user.created', { id: 1 })
-telescope.recordJob({ name: 'SendWelcomeEmail', queue: 'default', status: 'processed' })
-telescope.recordCache('hit', 'users:1')
-telescope.recordMail({ to: ['ada@example.com'], subject: 'Welcome' })
-telescope.recordLog('error', 'Could not charge card', { orderId: 5 })
+inspector.recordRequest({ method: 'GET', uri: '/users', status: 200, durationMs: 12 })
+inspector.recordQuery('select * from users where id = ?', [1], 3.2)
+inspector.recordException(new Error('Payment gateway timed out'))
+inspector.recordEvent('user.created', { id: 1 })
+inspector.recordJob({ name: 'SendWelcomeEmail', queue: 'default', status: 'processed' })
+inspector.recordCache('hit', 'users:1')
+inspector.recordMail({ to: ['ada@example.com'], subject: 'Welcome' })
+inspector.recordLog('error', 'Could not charge card', { orderId: 5 })
 ```
 
-Every method also accepts a trailing `tags` array to attach extra tags, for example `telescope.recordCache('hit', 'users:1', undefined, ['hot'])`.
+Every method also accepts a trailing `tags` array to attach extra tags, for example `inspector.recordCache('hit', 'users:1', undefined, ['hot'])`.
 
 ### What each entry contains
 
@@ -76,7 +76,7 @@ Optional fields you leave out are stored as `null` (or an empty object for `head
 The types `notification`, `schedule`, `model` and `redis` exist in the vocabulary but have no dedicated method. Record them with the generic `record(type, content, tags)`:
 
 ```ts
-telescope.record('notification', { channel: 'mail', notifiable: 'user:1' }, ['mail'])
+inspector.record('notification', { channel: 'mail', notifiable: 'user:1' }, ['mail'])
 ```
 
 ## Entry builders
@@ -90,7 +90,7 @@ queryEntry('select 1', [], 250, 500) // => { type: 'query', content: { ..., slow
 queryEntry('select 1', [], 250) // slowMs defaults to 100: tagged 'slow'
 
 const draft = requestEntry({ method: 'POST', uri: '/orders' })
-telescope.record(draft.type, draft.content, draft.tags)
+inspector.record(draft.type, draft.content, draft.tags)
 ```
 
 `queryEntry(sql, bindings, timeMs, slowMs = 100)` is the only builder with a tunable threshold. `recordQuery` always uses the default of 100 ms.
@@ -104,13 +104,13 @@ Entries that belong to one unit of work, such as a request and everything it tri
 `withBatch(id, callback)` runs a callback with that batch active and restores the previous batch afterwards, even if the callback throws:
 
 ```ts
-telescope.withBatch('req-1', () => {
-  telescope.recordRequest({ method: 'GET', uri: '/users', status: 200 })
-  telescope.recordQuery('select * from users', [], 4)
+inspector.withBatch('req-1', () => {
+  inspector.recordRequest({ method: 'GET', uri: '/users', status: 200 })
+  inspector.recordQuery('select * from users', [], 4)
 })
 
-telescope.entries({ batchId: 'req-1' }) // => the two entries above, newest first
-telescope.currentBatch() // => 'default' again
+inspector.entries({ batchId: 'req-1' }) // => the two entries above, newest first
+inspector.currentBatch() // => 'default' again
 ```
 
 `newBatch()` generates an id, makes it the current batch and returns it. Unlike `withBatch` it never switches back, so use it only when something else manages the scope.
@@ -124,13 +124,13 @@ The current batch is a single value on the recorder, not tied to an async contex
 Register a tagger with `tag()` to add tags to every entry. It receives the fully stamped entry and returns an array of extra tags, which are merged with the entry's own tags (duplicates are removed).
 
 ```ts
-telescope.tag((entry) => (entry.type === 'request' ? ['api'] : []))
+inspector.tag((entry) => (entry.type === 'request' ? ['api'] : []))
 ```
 
 Register a filter with `filter()` to decide whether an entry is stored. Return `false` to drop it. A filter sees the entry after taggers have run, and every registered filter must return `true`.
 
 ```ts
-telescope.filter((entry) => !(entry.type === 'cache' && entry.content['key'] === 'health'))
+inspector.filter((entry) => !(entry.type === 'cache' && entry.content['key'] === 'health'))
 ```
 
 Both methods return the recorder, so they chain.
@@ -140,8 +140,8 @@ Both methods return the recorder, so they chain.
 Use `stopRecording()` and `startRecording()` to switch capture off and on, and `recording()` to check. While stopped, `record` returns `undefined` and stores nothing. `withoutRecording(callback)` pauses around a callback and restores the previous state afterwards, even on error, which is the right tool for code that would otherwise record itself (for instance, the code that stores or reads entries).
 
 ```ts
-telescope.withoutRecording(() => {
-  telescope.recordLog('info', 'never stored')
+inspector.withoutRecording(() => {
+  inspector.recordLog('info', 'never stored')
 })
 ```
 
@@ -150,12 +150,12 @@ telescope.withoutRecording(() => {
 `entries(filter?)` returns stored entries, most recent first. The filter fields are combined with AND, and an omitted field imposes no constraint.
 
 ```ts
-telescope.entries() // everything
-telescope.entries({ type: 'query' }) // only queries
-telescope.entries({ tag: 'slow' }) // only entries tagged "slow"
-telescope.entries({ batchId: 'req-1' }) // one unit of work
-telescope.entries({ type: 'request', limit: 20 }) // the 20 most recent requests
-telescope.find('entry-3') // one entry by id, or undefined
+inspector.entries() // everything
+inspector.entries({ type: 'query' }) // only queries
+inspector.entries({ tag: 'slow' }) // only entries tagged "slow"
+inspector.entries({ batchId: 'req-1' }) // one unit of work
+inspector.entries({ type: 'request', limit: 20 }) // the 20 most recent requests
+inspector.find('entry-3') // one entry by id, or undefined
 ```
 
 ## Pruning and clearing
@@ -164,9 +164,9 @@ Entries accumulate, so remove old ones regularly. `prune(before)` removes every 
 
 ```ts
 const oneDayAgo = Date.now() - 24 * 60 * 60 * 1000
-telescope.prune(oneDayAgo) // => 128
+inspector.prune(oneDayAgo) // => 128
 
-telescope.clear()
+inspector.clear()
 ```
 
 Running `prune` on a schedule is a good fit for [task scheduling](/digging-deeper/scheduling).
@@ -186,7 +186,7 @@ interface QuerySource {
 const queryWatcher: Watcher<QuerySource> = {
   name: 'queries',
   register(source) {
-    source.onQuery((sql, bindings, ms) => telescope.recordQuery(sql, bindings, ms))
+    source.onQuery((sql, bindings, ms) => inspector.recordQuery(sql, bindings, ms))
   },
 }
 
@@ -201,7 +201,7 @@ import type { Middleware } from '@plinthjs/http'
 const recordRequests: Middleware = async (request, next) => {
   const started = Date.now()
   const response = await next(request)
-  telescope.recordRequest({
+  inspector.recordRequest({
     method: request.method(),
     uri: request.path(),
     status: response.status,
@@ -245,16 +245,16 @@ The recorder takes its clock and id generators as options, so tests can assert e
 
 ```ts
 import { expect, it } from 'vitest'
-import { Telescope } from '@plinthjs/inspector'
+import { Inspector } from '@plinthjs/inspector'
 
 it('records slow queries', () => {
   let n = 0
-  const telescope = new Telescope({ now: () => 1000, ids: () => `e${++n}` })
+  const inspector = new Inspector({ now: () => 1000, ids: () => `e${++n}` })
 
-  telescope.recordQuery('select 1', [], 250)
+  inspector.recordQuery('select 1', [], 250)
 
-  expect(telescope.entries({ tag: 'slow' })).toHaveLength(1)
-  expect(telescope.find('e1')?.createdAt).toBe(1000)
+  expect(inspector.entries({ tag: 'slow' })).toHaveLength(1)
+  expect(inspector.find('e1')?.createdAt).toBe(1000)
 })
 ```
 

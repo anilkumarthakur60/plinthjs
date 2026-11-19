@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { ArrayUserRepository, FortifyUser } from './repository'
+import { ArrayUserRepository, AccountUser } from './repository'
 import {
   base32Decode,
   base32Encode,
@@ -123,8 +123,8 @@ describe('recovery codes', () => {
   })
 })
 
-const buildManager = (): { manager: TwoFactorManager; user: FortifyUser } => {
-  const user = new FortifyUser({ id: 1, email: 'ada@example.com' })
+const buildManager = (): { manager: TwoFactorManager; user: AccountUser } => {
+  const user = new AccountUser({ id: 1, email: 'ada@example.com' })
   const repository = new ArrayUserRepository({ users: [user] })
   const provider = new TwoFactorAuthenticationProvider({ now: () => FIXED_TS })
   const manager = new TwoFactorManager({

@@ -5,7 +5,7 @@ Plinth's queue supervisor and metrics built on
 or more queues, a `MasterSupervisor` coordinates several supervisors, and a `MetricsRecorder` reports
 throughput, runtimes, wait times and processed/failed counts.
 
-Plinth models a Horizon "process" as a logical concurrency slot over an injected work loop, so
+Plinth models a "process" as a logical concurrency slot over an injected work loop, so
 scaling, load balancing and the `running` / `paused` / `terminated` lifecycle are deterministic and
 testable without spawning OS processes.
 

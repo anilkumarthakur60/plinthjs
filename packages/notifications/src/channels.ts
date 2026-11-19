@@ -77,7 +77,7 @@ export interface DatabaseNotificationRecord {
 
 /**
  * The persistence seam for {@link DatabaseChannel} - the injected store it writes rows through. A
- * thin stand-in for the Eloquent `notifications` table; provide any backend with an `insert`.
+ * thin stand-in for a `notifications` table; provide any backend with an `insert`.
  */
 export interface DatabaseNotificationStore {
   /**

@@ -9,14 +9,14 @@
  * function), `@env`/`@production`, form helpers (`@csrf`/`@method`), data helpers (`@json`/`@js`),
  * HTML-attribute helpers (`@class`/`@style`/`@checked`/`@selected`/`@disabled`/`@readonly`/
  * `@required`), and `@verbatim`. Unknown `@word` text passes through verbatim (so
- * `test@example.com` is safe), and `@@directive` / `@{{ … }}` escape Blade syntax literally.
+ * `test@example.com` is safe), and `@@directive` / `@{{ … }}` escape directive syntax literally.
  *
  * {@link ViewEngine} adds a named-template registry, shared data, `@include` partials (plus
  * `@includeIf`/`@includeWhen`/`@includeUnless`/`@includeFirst`/`@each`), `@extends`/`@section`/
  * `@yield`/`@show`/`@parent`/`@hasSection`/`@sectionMissing` layout inheritance,
  * `@push`/`@prepend`/`@pushOnce`/`@prependOnce`/`@stack` named stacks, `@component`/`@slot`
- * components (each given an {@link AttributeBag} as `attributes`), and the Blade extension points
- * `ViewEngine.directive` (`Blade::directive`) and `ViewEngine.if` (`Blade::if`). {@link render} is
+ * components (each given an {@link AttributeBag} as `attributes`), and the extension points
+ * `ViewEngine.directive` and `ViewEngine.if`. {@link render} is
  * a one-off compile-and-render helper; {@link HtmlString} marks a string as already-safe HTML so
  * `{{ }}` emits it raw.
  */

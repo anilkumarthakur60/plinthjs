@@ -1,5 +1,5 @@
 /**
- * `Model` - the Eloquent-equivalent active record.
+ * `Model` - the active record base class.
  *
  * Two layers coexist on the one class:
  *
@@ -14,15 +14,15 @@
  *
  * 2. **Active record (Tier 2).** Mass assignment, attribute casting, timestamps, soft deletes,
  *    dirty-tracked CRUD, scopes, and serialization, persisting through a `@plinthjs/database`
- *    {@link Connection} via the {@link EloquentBuilder}.
+ *    {@link Connection} via the {@link ModelBuilder}.
  *
  * The two layers are kept independent on purpose: `Model.query()` still returns the relationship
- * {@link QueryBuilder} over the `DataSource`; `Model.newQuery()` returns the {@link EloquentBuilder}
+ * {@link QueryBuilder} over the `DataSource`; `Model.newQuery()` returns the {@link ModelBuilder}
  * over the `Connection`. A model with no casts/hidden/visible/appends behaves exactly as the
  * relationship prototype did.
  */
 import { castGet, castSet } from './casts'
-import { EloquentBuilder } from './eloquent'
+import { ModelBuilder } from './model-builder'
 import { eagerLoad, QueryBuilder } from './query-builder'
 import {
   BelongsTo,
@@ -40,7 +40,7 @@ import { resolveRelation } from './resolve-relation'
 
 import type { CastType } from './casts'
 import type { DataSource } from './data-source'
-import type { GlobalScope, LocalScope } from './eloquent'
+import type { GlobalScope, LocalScope } from './model-builder'
 import type { EagerLoadSpec } from './query-builder'
 import type { Relation } from './relations'
 import type { Binding, Connection, Row } from '@plinthjs/database'
@@ -68,11 +68,11 @@ export type ModelStatic<M extends Model = Model> = (new (attributes?: Row) => M)
   scopes: Record<string, LocalScope>
   hydrate(attributes: Row): M
   query(): QueryBuilder<M>
-  newQuery(): EloquentBuilder<M>
-  where(column: string, operatorOrValue?: Binding, value?: Binding): EloquentBuilder<M>
-  scope(name: string, ...args: unknown[]): EloquentBuilder<M>
-  withTrashed(): EloquentBuilder<M>
-  onlyTrashed(): EloquentBuilder<M>
+  newQuery(): ModelBuilder<M>
+  where(column: string, operatorOrValue?: Binding, value?: Binding): ModelBuilder<M>
+  scope(name: string, ...args: unknown[]): ModelBuilder<M>
+  withTrashed(): ModelBuilder<M>
+  onlyTrashed(): ModelBuilder<M>
   all(): Promise<M[]>
   first(): Promise<M | null>
   find(id: unknown): Promise<M | null>
@@ -91,7 +91,7 @@ export type ModelStatic<M extends Model = Model> = (new (attributes?: Row) => M)
   each(fn: (model: M, index: number) => unknown, size?: number): Promise<boolean>
   cursor(chunkSize?: number): AsyncIterableIterator<M>
   lazy(chunkSize?: number): AsyncIterableIterator<M>
-  prunable(): EloquentBuilder<Model>
+  prunable(): ModelBuilder<Model>
   pruneAll(chunkSize?: number): Promise<number>
   on(event: ModelEvent, listener: ModelEventListener<M>): void
   observe(observer: ModelObserver<M>): void
@@ -196,7 +196,7 @@ export abstract class Model {
   /** Injectable clock; default returns the current system time. Tests override for determinism. */
   static now: () => Date = () => new Date()
 
-  /** Global scopes applied to every {@link EloquentBuilder} (SoftDeletes registers one). */
+  /** Global scopes applied to every {@link ModelBuilder} (SoftDeletes registers one). */
   static globalScopes: GlobalScope[] = []
   /** Named local scopes callable via `builder.scope(name)`. */
   static scopes: Record<string, LocalScope> = {}
@@ -212,7 +212,7 @@ export abstract class Model {
     this.$attributes = {}
     this.$original = {}
     Model.bootRelationAccessors(this.constructor as ModelStatic)
-    // Constructor fill respects mass-assignment, matching `new Model(attrs)` in Eloquent.
+    // Constructor fill respects mass-assignment.
     this.fill(attributes)
   }
 
@@ -251,7 +251,7 @@ export abstract class Model {
   // --- Attributes ----------------------------------------------------------
 
   /**
-   * Read an attribute. Resolution order mirrors Eloquent: a
+   * Read an attribute. Resolution order: a
    * `get<Name>Attribute()` accessor wins, then a declared cast, then the raw stored value. A model
    * with no accessor and no cast for the key returns the raw value untouched.
    */
@@ -345,8 +345,8 @@ export abstract class Model {
   }
 
   /** The active-record builder over the {@link Connection} - hydrates models. */
-  static newQuery<M extends Model>(this: ModelStatic<M>): EloquentBuilder<M> {
-    return new EloquentBuilder<M>(this, requireConnection(this).table(this.table))
+  static newQuery<M extends Model>(this: ModelStatic<M>): ModelBuilder<M> {
+    return new ModelBuilder<M>(this, requireConnection(this).table(this.table))
   }
 
   /** Start a constrained active-record query. */
@@ -355,7 +355,7 @@ export abstract class Model {
     column: string,
     operatorOrValue?: Binding,
     value?: Binding,
-  ): EloquentBuilder<M> {
+  ): ModelBuilder<M> {
     const builder = this.newQuery()
     return builder.where(column, operatorOrValue, value)
   }
@@ -365,17 +365,17 @@ export abstract class Model {
     this: ModelStatic<M>,
     name: string,
     ...args: unknown[]
-  ): EloquentBuilder<M> {
+  ): ModelBuilder<M> {
     return this.newQuery().scope(name, ...args)
   }
 
   /** Begin a query that includes soft-deleted rows. */
-  static withTrashed<M extends Model>(this: ModelStatic<M>): EloquentBuilder<M> {
+  static withTrashed<M extends Model>(this: ModelStatic<M>): ModelBuilder<M> {
     return this.newQuery().withTrashed()
   }
 
   /** Begin a query restricted to soft-deleted rows. */
-  static onlyTrashed<M extends Model>(this: ModelStatic<M>): EloquentBuilder<M> {
+  static onlyTrashed<M extends Model>(this: ModelStatic<M>): ModelBuilder<M> {
     return this.newQuery().onlyTrashed()
   }
 
@@ -522,10 +522,10 @@ export abstract class Model {
    * A query for the records eligible for pruning. The base
    * implementation matches nothing; override it on a model - e.g. return
    * `this.newQuery().where('expires_at', '<', cutoff)` - to make `pruneAll` remove stale rows.
-   * The return type is `EloquentBuilder<Model>` (not `<M>`) so subclasses can
-   * `static override prunable(): EloquentBuilder<Model>` cleanly.
+   * The return type is `ModelBuilder<Model>` (not `<M>`) so subclasses can
+   * `static override prunable(): ModelBuilder<Model>` cleanly.
    */
-  static prunable<M extends Model>(this: ModelStatic<M>): EloquentBuilder<Model> {
+  static prunable<M extends Model>(this: ModelStatic<M>): ModelBuilder<Model> {
     return this.newQuery().whereRaw('1 = 0')
   }
 

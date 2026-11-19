@@ -1,10 +1,10 @@
 import { FakeHttp, HttpClient } from '@plinthjs/http-client'
 import { describe, expect, it } from 'vitest'
 
-import { Socialite } from './manager'
+import { OAuthClient } from './manager'
 import { AbstractProvider } from './provider'
 import { GithubProvider, GoogleProvider } from './providers'
-import { SocialiteUser } from './user'
+import { OAuthUser } from './user'
 
 import type { ProviderConfig } from './provider'
 
@@ -194,14 +194,14 @@ describe('AbstractProvider.user', () => {
     expect(userReq?.headers['accept']).toBe('application/json')
   })
 
-  it('maps the profile and token into a SocialiteUser', async () => {
+  it('maps the profile and token into a OAuthUser', async () => {
     const { http, fake } = fakeClient()
     stubOAuth(fake)
     const provider = new AbstractProvider(genericConfig(http))
 
     const user = await provider.user('auth-code')
 
-    expect(user).toBeInstanceOf(SocialiteUser)
+    expect(user).toBeInstanceOf(OAuthUser)
     expect(user.id).toBe('42')
     expect(user.name).toBe('Ada')
     expect(user.email).toBe('ada@test.dev')
@@ -359,10 +359,10 @@ describe('GoogleProvider preset', () => {
   })
 })
 
-describe('Socialite manager', () => {
+describe('OAuthClient manager', () => {
   it('resolves the github driver to a GithubProvider', () => {
     const { http } = fakeClient()
-    const manager = new Socialite({
+    const manager = new OAuthClient({
       http,
       config: {
         github: {
@@ -381,7 +381,7 @@ describe('Socialite manager', () => {
 
   it('resolves the google driver to a GoogleProvider', () => {
     const { http } = fakeClient()
-    const manager = new Socialite({
+    const manager = new OAuthClient({
       http,
       config: {
         google: {
@@ -400,7 +400,7 @@ describe('Socialite manager', () => {
 
   it('resolves the generic oauth2 driver from a full provider config', () => {
     const { http } = fakeClient()
-    const manager = new Socialite({
+    const manager = new OAuthClient({
       http,
       config: { oauth2: genericConfig(http) },
     })
@@ -413,7 +413,7 @@ describe('Socialite manager', () => {
 
   it('caches the resolved provider (same instance on repeated driver() calls)', () => {
     const { http } = fakeClient()
-    const manager = new Socialite({
+    const manager = new OAuthClient({
       http,
       config: { github: { clientId: 'gh', clientSecret: 's', redirectUrl: 'https://app.test/gh' } },
     })
@@ -425,7 +425,7 @@ describe('Socialite manager', () => {
   })
 
   it('throws on an unknown driver', () => {
-    const manager = new Socialite()
+    const manager = new OAuthClient()
 
     expect(manager.hasDriver('twitter')).toBe(false)
     expect(() => manager.driver('twitter')).toThrow(/not supported/)
@@ -433,7 +433,7 @@ describe('Socialite manager', () => {
 
   it('extend() registers a custom driver factory', () => {
     const { http } = fakeClient()
-    const manager = new Socialite({ http, config: { custom: genericConfig(http) } })
+    const manager = new OAuthClient({ http, config: { custom: genericConfig(http) } })
 
     const chained = manager.extend('custom', (config, sharedHttp) => {
       const full = config as ProviderConfig
@@ -447,9 +447,9 @@ describe('Socialite manager', () => {
   })
 })
 
-describe('SocialiteUser', () => {
+describe('OAuthUser', () => {
   it('omits absent optional fields and exposes getters', () => {
-    const user = new SocialiteUser({ id: '1', name: 'Solo' }, { token: 't' }, { id: 1 })
+    const user = new OAuthUser({ id: '1', name: 'Solo' }, { token: 't' }, { id: 1 })
 
     expect(user.getId()).toBe('1')
     expect(user.getName()).toBe('Solo')
@@ -461,11 +461,7 @@ describe('SocialiteUser', () => {
   })
 
   it('carries the token fields', () => {
-    const user = new SocialiteUser(
-      { id: '2' },
-      { token: 't', refreshToken: 'r', expiresIn: 60 },
-      {},
-    )
+    const user = new OAuthUser({ id: '2' }, { token: 't', refreshToken: 'r', expiresIn: 60 }, {})
 
     expect(user.token).toBe('t')
     expect(user.refreshToken).toBe('r')

@@ -4,7 +4,7 @@
 
 `@plinthjs/accounts` is a headless account backend. It gives you the actions every application ends up writing (register, log in, log out, reset a password, change a password, edit a profile, confirm a password) and a complete TOTP two-factor authentication flow with recovery codes. It has no routes, controllers, or views. Each action is a small class with one method, so you decide how it is called over HTTP and how its result is rendered.
 
-The actions work over two small seams: a `UserRepository` that stores users, and a `Hasher` that hashes passwords. The `Fortify` class wires them together once so you can ask it for ready-to-run actions.
+The actions work over two small seams: a `UserRepository` that stores users, and a `Hasher` that hashes passwords. The `Accounts` class wires them together once so you can ask it for ready-to-run actions.
 
 ```bash
 pnpm add @plinthjs/accounts @plinthjs/auth @plinthjs/encryption
@@ -16,16 +16,16 @@ The actions do only required-field checks. Format rules, uniqueness, password st
 
 ## Setting up
 
-Create one `Fortify` instance for your application. It needs a repository and a hasher; the real `Hasher` from `@plinthjs/encryption` satisfies the hasher seam.
+Create one `Accounts` instance for your application. It needs a repository and a hasher; the real `Hasher` from `@plinthjs/encryption` satisfies the hasher seam.
 
 ```ts
-import { ArrayUserRepository, Fortify } from '@plinthjs/accounts'
+import { ArrayUserRepository, Accounts } from '@plinthjs/accounts'
 import { Hasher } from '@plinthjs/encryption'
 
 const hasher = new Hasher()
 const repository = new ArrayUserRepository()
 
-const fortify = new Fortify({ repository, hasher })
+const accounts = new Accounts({ repository, hasher })
 ```
 
 `ArrayUserRepository` keeps users in memory, which is perfect for tests and prototypes. For a real database, implement `UserRepository` (see below).
@@ -41,14 +41,14 @@ The options are:
 | `now`               | A clock in epoch milliseconds for the two-factor manager. Handy in tests.        |
 | `recoveryCodeCount` | How many recovery codes to issue when two-factor is confirmed. Default 8.        |
 
-Every method on `Fortify` builds a fresh action, so nothing leaks between requests.
+Every method on `Accounts` builds a fresh action, so nothing leaks between requests.
 
 ## Registering users
 
 `createNewUser()` requires `name`, `email`, and `password`, hashes the password, and stores the user. Extra attributes pass through to the repository as they are:
 
 ```ts
-const user = await fortify.createNewUser().handle({
+const user = await accounts.createNewUser().handle({
   name: 'Ada',
   email: 'ada@example.com',
   password: 'secret-pass',
@@ -64,7 +64,7 @@ A missing field throws a `ValidationError` whose `errors` property maps each fie
 import { ValidationError } from '@plinthjs/accounts'
 
 try {
-  await fortify.createNewUser().handle({ name: 'Ada' })
+  await accounts.createNewUser().handle({ name: 'Ada' })
 } catch (error) {
   if (error instanceof ValidationError) {
     error.errors // => { email: ['The email field is required.'], password: ['The password field is required.'] }
@@ -72,14 +72,14 @@ try {
 }
 ```
 
-The action returns a `FortifyUser`, an `Authenticatable` record wrapper, so you can log the user straight in with a guard from [Authentication](/security/authentication).
+The action returns a `AccountUser`, an `Authenticatable` record wrapper, so you can log the user straight in with a guard from [Authentication](/security/authentication).
 
 ## Logging in and out
 
 `attemptToAuthenticate()` looks a user up by email (case-insensitively in the in-memory repository) and checks the password in constant time. It returns the user, or `null` for an unknown email or wrong password. A missing `email` or `password` throws a `ValidationError`.
 
 ```ts
-const user = await fortify
+const user = await accounts
   .attemptToAuthenticate()
   .handle({ email: 'ada@example.com', password: 'secret-pass' })
 
@@ -97,7 +97,7 @@ if (user !== null) guard.login(user)
 `logoutUser()` delegates to a `StatefulGuard` from `@plinthjs/auth`:
 
 ```ts
-await fortify.logoutUser().handle(guard)
+await accounts.logoutUser().handle(guard)
 ```
 
 ## Updating a password or profile
@@ -105,7 +105,7 @@ await fortify.logoutUser().handle(guard)
 `updateUserPassword()` verifies the user's `current_password`, then hashes and stores the new `password`. A wrong current password throws a `ValidationError` keyed by `current_password`.
 
 ```ts
-await fortify.updateUserPassword().handle(user, {
+await accounts.updateUserPassword().handle(user, {
   current_password: 'secret-pass',
   password: 'a-new-password',
 })
@@ -114,7 +114,7 @@ await fortify.updateUserPassword().handle(user, {
 `updateUserProfileInformation()` requires `name` and `email` and merges every supplied attribute onto the user:
 
 ```ts
-const updated = await fortify.updateUserProfileInformation().handle(user, {
+const updated = await accounts.updateUserProfileInformation().handle(user, {
   name: 'Ada Lovelace',
   email: 'ada@example.com',
 })
@@ -131,21 +131,21 @@ The profile action does not hash anything. If a `password` key slips into the in
 `confirmPassword()` returns whether a supplied password matches the user's stored hash. It does not touch any session. Record the confirmation yourself on success, for example with `confirmPassword()` from `@plinthjs/auth`, which also stamps the session for the `requirePassword` middleware:
 
 ```ts
-fortify.confirmPassword().handle(user, { password: 'a-new-password' }) // => true
-fortify.confirmPassword().handle(user, { password: 'wrong' }) // => false
+accounts.confirmPassword().handle(user, { password: 'a-new-password' }) // => true
+accounts.confirmPassword().handle(user, { password: 'wrong' }) // => false
 ```
 
 ## Resetting a forgotten password
 
-`resetUserPassword()` verifies a reset token through a `PasswordBroker` and stores the new hashed password. You must pass the broker when you build `Fortify`; otherwise calling `resetUserPassword()` throws `Fortify: a passwordBroker is required to reset passwords.`
+`resetUserPassword()` verifies a reset token through a `PasswordBroker` and stores the new hashed password. You must pass the broker when you build `Accounts`; otherwise calling `resetUserPassword()` throws `Accounts: a passwordBroker is required to reset passwords.`
 
 ```ts
 import { ArrayTokenRepository, PasswordBroker } from '@plinthjs/auth'
 
 const broker = new PasswordBroker(userProvider, new ArrayTokenRepository({ hasher }))
-const fortify = new Fortify({ repository, hasher, passwordBroker: broker })
+const accounts = new Accounts({ repository, hasher, passwordBroker: broker })
 
-const status = await fortify.resetUserPassword().handle({
+const status = await accounts.resetUserPassword().handle({
   email: 'ada@example.com',
   token: tokenFromTheEmailedLink,
   password: 'brand-new-password',
@@ -172,14 +172,14 @@ const userProvider: UserProvider = {
 
 ## Two-factor authentication
 
-Two-factor authentication adds a one-time code from an authenticator app to the login. `fortify.twoFactor()` returns a `TwoFactorManager` that drives the whole lifecycle: enable, confirm, challenge, disable. The codes are standard RFC 6238 TOTP (SHA-1, 6 digits, 30 second steps), so any authenticator app works.
+Two-factor authentication adds a one-time code from an authenticator app to the login. `accounts.twoFactor()` returns a `TwoFactorManager` that drives the whole lifecycle: enable, confirm, challenge, disable. The codes are standard RFC 6238 TOTP (SHA-1, 6 digits, 30 second steps), so any authenticator app works.
 
 ### Enrolling a user
 
 Enrollment has two steps so a user cannot lock themselves out with a mis-scanned code. `enable()` stores a fresh secret in an unconfirmed state and returns it. You show it as a QR code and ask for a code. `confirm()` verifies that code and only then turns two-factor on.
 
 ```ts
-const twoFactor = fortify.twoFactor()
+const twoFactor = accounts.twoFactor()
 
 const secret = await twoFactor.enable(user)
 
@@ -227,17 +227,17 @@ twoFactor.isEnabled(user) // => false
 Inject a clock into both the provider and the manager and you can compute valid codes in tests:
 
 ```ts
-import { Fortify, TwoFactorAuthenticationProvider } from '@plinthjs/accounts'
+import { Accounts, TwoFactorAuthenticationProvider } from '@plinthjs/accounts'
 
 let now = Date.UTC(2026, 0, 1)
-const fortify = new Fortify({
+const accounts = new Accounts({
   repository,
   hasher,
   now: () => now,
   twoFactorProvider: new TwoFactorAuthenticationProvider({ now: () => now }),
 })
 
-const twoFactor = fortify.twoFactor()
+const twoFactor = accounts.twoFactor()
 const secret = await twoFactor.enable(user)
 const code = twoFactor.getProvider().getCurrentOtp(secret)
 
@@ -251,19 +251,19 @@ await twoFactor.confirm(user, code) // => { user, recoveryCodes: [...] }
 `UserRepository` has four methods. Implement it over your database or ORM:
 
 ```ts
-import type { FortifyUser, UserAttributes, UserRepository } from '@plinthjs/accounts'
+import type { AccountUser, UserAttributes, UserRepository } from '@plinthjs/accounts'
 
 class DatabaseUserRepository implements UserRepository {
-  findByEmail(email: string): Promise<FortifyUser | null> {
-    // query by email, wrap the row in new FortifyUser(row)
+  findByEmail(email: string): Promise<AccountUser | null> {
+    // query by email, wrap the row in new AccountUser(row)
   }
-  findById(id: string | number): Promise<FortifyUser | null> {
+  findById(id: string | number): Promise<AccountUser | null> {
     // query by primary key
   }
-  create(attributes: UserAttributes): Promise<FortifyUser> {
+  create(attributes: UserAttributes): Promise<AccountUser> {
     // insert and return the stored user
   }
-  update(id: string | number, attributes: UserAttributes): Promise<FortifyUser | null> {
+  update(id: string | number, attributes: UserAttributes): Promise<AccountUser | null> {
     // merge the attributes into the row and return the updated user
   }
 }
@@ -272,7 +272,7 @@ class DatabaseUserRepository implements UserRepository {
 The actions always hand the repository an already-hashed password. `ArrayUserRepository` also accepts `users`, `nextId`, and `emailField` options, and exposes `all()` for assertions.
 
 ::: warning
-The two-factor manager keeps its state (secret, hashed recovery codes, confirmation time) on the `FortifyUser` object's `twoFactor` property and then calls `repository.update(id, {})` with an empty attribute set. The in-memory repository keeps the same object, so it just works. A database-backed repository must persist `user.twoFactor` itself, for example by keeping a reference to the user it loaded, or by writing `twoFactor` in `findById()`/`update()`. Treat this as a requirement when you implement the repository, and test the round trip.
+The two-factor manager keeps its state (secret, hashed recovery codes, confirmation time) on the `AccountUser` object's `twoFactor` property and then calls `repository.update(id, {})` with an empty attribute set. The in-memory repository keeps the same object, so it just works. A database-backed repository must persist `user.twoFactor` itself, for example by keeping a reference to the user it loaded, or by writing `twoFactor` in `findById()`/`update()`. Treat this as a requirement when you implement the repository, and test the round trip.
 :::
 
 ## Wiring it to routes
@@ -287,7 +287,7 @@ import { validate } from '@plinthjs/validation'
 router.post('/login', async (request) => {
   await validate(request, { email: 'required|email', password: 'required|string' })
 
-  const user = await fortify.attemptToAuthenticate().handle({
+  const user = await accounts.attemptToAuthenticate().handle({
     email: request.string('email'),
     password: request.string('password'),
   })
@@ -295,8 +295,8 @@ router.post('/login', async (request) => {
     return Response.json({ message: 'These credentials do not match our records.' }, 422)
   }
 
-  if (fortify.twoFactor().isEnabled(user)) {
-    if (!(await fortify.twoFactor().challenge(user, request.string('code', '')))) {
+  if (accounts.twoFactor().isEnabled(user)) {
+    if (!(await accounts.twoFactor().challenge(user, request.string('code', '')))) {
       return Response.json({ message: 'A valid authentication code is required.' }, 422)
     }
   }

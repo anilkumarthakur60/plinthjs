@@ -1,13 +1,13 @@
 /**
  * The recorded-metric vocabulary.
  *
- * Where Telescope records rich, individually-inspected events, Pulse records a high volume of small,
+ * Where Inspector records rich, individually-inspected events, Monitor records a high volume of small,
  * numeric **measurements** that are interesting only in aggregate: how many requests hit a route, the
  * 95th-percentile duration of a query, the slowest job on a queue. Each measurement is normalised
- * into a single {@link PulseEntry} - a typed `(type, key, value)` triple stamped with the instant it
+ * into a single {@link MonitorEntry} - a typed `(type, key, value)` triple stamped with the instant it
  * was taken - and the store rolls many of them up into {@link AggregateRow}s.
  *
- * The recorder ({@link Pulse}) produces entries; a {@link PulseStore} persists them and computes the
+ * The recorder ({@link Monitor}) produces entries; a {@link MonitorStore} persists them and computes the
  * aggregates.
  */
 
@@ -20,7 +20,7 @@
  * count contribution - omitted for pure occurrence metrics), the {@link timestamp} (epoch
  * milliseconds) it was taken at, and optional searchable {@link tags}.
  */
-export interface PulseEntry {
+export interface MonitorEntry {
   /** The kind of metric captured - the dimension aggregates and filters select on. */
   readonly type: string
   /** The measured subject (SQL, route, queue, user id, …) that aggregates group by. */
@@ -29,19 +29,19 @@ export interface PulseEntry {
   readonly value?: number
   /** When the measurement was taken, in epoch milliseconds (from the recorder's clock). */
   readonly timestamp: number
-  /** Searchable tags attached to the entry, used to narrow {@link PulseStore.entries}. */
+  /** Searchable tags attached to the entry, used to narrow {@link MonitorStore.entries}. */
   readonly tags?: string[]
 }
 
 /**
- * A query narrowing which entries a {@link PulseStore} returns - the Pulse entry-query
+ * A query narrowing which entries a {@link MonitorStore} returns - the Monitor entry-query
  * equivalent. Every field is optional and combined with logical AND: an entry is returned only when
  * it matches every supplied criterion. An omitted field imposes no constraint.
  */
 export interface EntryFilter {
-  /** Keep only entries of this {@link PulseEntry.type}. */
+  /** Keep only entries of this {@link MonitorEntry.type}. */
   type?: string
-  /** Keep only entries with this {@link PulseEntry.key}. */
+  /** Keep only entries with this {@link MonitorEntry.key}. */
   key?: string
   /** Keep only entries carrying this tag. */
   tag?: string
@@ -54,8 +54,8 @@ export interface EntryFilter {
 }
 
 /**
- * The supported aggregation functions - the Pulse aggregate types. `count` ignores
- * {@link PulseEntry.value} (it tallies occurrences); the rest operate on the numeric values of the
+ * The supported aggregation functions - the Monitor aggregate types. `count` ignores
+ * {@link MonitorEntry.value} (it tallies occurrences); the rest operate on the numeric values of the
  * grouped entries (entries without a value are skipped by the value-based functions). `p95` is the
  * 95th-percentile value (the smallest value at least 95% of the group is at or below).
  */
@@ -63,12 +63,12 @@ export type Aggregate = 'count' | 'min' | 'max' | 'sum' | 'avg' | 'p95'
 
 /**
  * A single aggregated group. Produced by
- * {@link PulseStore.aggregate}: the {@link key} the group is for, the computed {@link value}, how many
+ * {@link MonitorStore.aggregate}: the {@link key} the group is for, the computed {@link value}, how many
  * entries {@link count} fell into the group, and - when the query bucketed by a `period` - the
  * {@link bucket} (the window's start instant in epoch milliseconds) the group belongs to.
  */
 export interface AggregateRow {
-  /** The {@link PulseEntry.key} this group aggregates. */
+  /** The {@link MonitorEntry.key} this group aggregates. */
   readonly key: string
   /** The aggregated value, computed by the requested {@link Aggregate} function. */
   readonly value: number
@@ -79,7 +79,7 @@ export interface AggregateRow {
 }
 
 /**
- * Options for {@link PulseStore.aggregate} - which {@link Aggregate} function to apply and, when set,
+ * Options for {@link MonitorStore.aggregate} - which {@link Aggregate} function to apply and, when set,
  * the {@link period} (in **seconds**) to bucket entries into fixed time windows before aggregating.
  */
 export interface AggregateOptions {

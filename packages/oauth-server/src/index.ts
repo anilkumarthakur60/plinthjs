@@ -20,7 +20,7 @@
  * error_description }`.
  */
 
-/** The Plinth version this build of `passport` ships with. */
+/** The Plinth version this build of `oauth-server` ships with. */
 export const VERSION = '0.1.0'
 
 export {

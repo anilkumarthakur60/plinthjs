@@ -1,4 +1,4 @@
-# ADR 0002 - Eloquent on TypeORM (active-record mode)
+# ADR 0002 - The ORM on TypeORM (active-record mode)
 
 - **Status:** Accepted, **engine amended 2026-06-04** (own builder + driver seam - see the
   amendment at the end; the original TypeORM-as-engine decision is superseded)
@@ -7,22 +7,22 @@
 
 ## Context
 
-Eloquent is the reference framework's centerpiece and the single biggest reason people reach for the
-reference framework. A faithful port needs the full Eloquent surface: models, mass assignment, scopes,
+The ORM is the centerpiece of a full-stack framework and the single biggest reason people reach for
+it. Plinth needs a full ORM surface: models, mass assignment, scopes,
 casts, events/observers, relationships, eager loading, factories, serialization, and API
 resources.
 
 Building a SQL engine and a cross-dialect query builder from scratch is a multi-year effort on
 its own. TypeORM already provides connection management, a cross-dialect QueryBuilder, schema
-and migration primitives, and an active-record mode whose shape is close to Eloquent's.
+and migration primitives, and an active-record mode whose shape is close to the familiar active-record shape.
 
 ## Decision
 
-Build **Eloquent on top of TypeORM in active-record mode**. TypeORM's QueryBuilder is the
-engine; Plinth exposes the full Eloquent surface on top of it (`@plinthjs/orm` over
+Build **the ORM on top of TypeORM in active-record mode**. TypeORM's QueryBuilder is the
+engine; Plinth exposes the full ORM surface on top of it (`@plinthjs/orm` over
 `@plinthjs/database`).
 
-**Always keep a raw-TypeORM / raw-SQL escape hatch.** Whenever the Eloquent abstraction would
+**Always keep a raw-TypeORM / raw-SQL escape hatch.** Whenever the ORM abstraction would
 trap a user, they must be able to drop down to the underlying QueryBuilder or raw SQL.
 
 ## Consequences
@@ -39,8 +39,8 @@ trap a user, they must be able to drop down to the underlying QueryBuilder or ra
 - **Build the query builder + ORM from scratch.** Maximal fidelity and control, but enormous
   and duplicative; defers the flagship by years.
 - **Drizzle / Kysely / Prisma as the engine.** Excellent tools, but their data-mapper /
-  typed-query philosophies are further from Eloquent's active-record ergonomics, making a
-  faithful Eloquent surface a worse fit. TypeORM's active-record mode is the closest match.
+  typed-query philosophies are further from active-record ergonomics, making a
+  full active-record surface a worse fit. TypeORM's active-record mode is the closest match.
 
 ## Amendment - own builder + driver seam (2026-06-04, Tier 2)
 
@@ -52,7 +52,7 @@ relationship prototype's `DataSource` seam.
 
 Why the change:
 
-- **It mirrors the reference architecture.** Eloquent sits on a `Connection` + per-dialect
+- **It mirrors the reference architecture.** The ORM sits on a `Connection` + per-dialect
   `Grammar` + a fluent builder that the reference framework built itself. Porting that structure is more faithful
   than wrapping a foreign QueryBuilder, and the scope contract already marks the query
   builder / schema / migrations as **"Build"**.

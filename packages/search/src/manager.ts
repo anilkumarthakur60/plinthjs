@@ -1,12 +1,12 @@
 /**
- * The `ScoutManager`. It resolves named search engines
+ * The `SearchManager`. It resolves named search engines
  * to {@link Engine} instances (building each on first use and caching it) and tracks a default engine,
  * following the usual `app(EngineManager::class)->engine('algolia')` surface. The built-in
  * `collection` driver (the deps-free {@link CollectionEngine}) is registered up front; an application
- * adds its own with {@link ScoutManager.extend}.
+ * adds its own with {@link SearchManager.extend}.
  *
- * It also exposes two indexing helpers as methods: {@link ScoutManager.import} (push {@link Searchable} records into their index) and
- * {@link ScoutManager.flush} (empty an index).
+ * It also exposes two indexing helpers as methods: {@link SearchManager.import} (push {@link Searchable} records into their index) and
+ * {@link SearchManager.flush} (empty an index).
  */
 
 import { CollectionEngine } from './engine'
@@ -14,23 +14,23 @@ import { CollectionEngine } from './engine'
 import type { Engine, IndexedDocument } from './engine'
 import type { Searchable } from './searchable'
 
-/** Builds an {@link Engine} for a named driver on demand - the `config/scout.php` driver closure. */
+/** Builds an {@link Engine} for a named driver on demand */
 export type EngineFactory = () => Engine
 
-/** Options for a {@link ScoutManager}: the default engine name and any extra engine factories. */
-export interface ScoutManagerOptions {
-  /** The engine name {@link ScoutManager.engine} resolves when called with no argument. Defaults to `'collection'`. */
+/** Options for a {@link SearchManager}: the default engine name and any extra engine factories. */
+export interface SearchManagerOptions {
+  /** The engine name {@link SearchManager.engine} resolves when called with no argument. Defaults to `'collection'`. */
   default?: string
   /** Named engine factories registered up front, alongside the built-in `collection` driver. */
   engines?: Record<string, EngineFactory>
 }
 
 /**
- * `ScoutManager` - resolves and caches named search engines, the conventional API
+ * `SearchManager` - resolves and caches named search engines, the conventional API
  * equivalent. Application code asks for `engine(name)`; the manager builds the backing {@link Engine}
  * from the registered factory once and reuses it thereafter.
  */
-export class ScoutManager {
+export class SearchManager {
   private readonly defaultEngine: string
   private readonly factories = new Map<string, EngineFactory>()
   private readonly resolved = new Map<string, Engine>()
@@ -38,7 +38,7 @@ export class ScoutManager {
   /**
    * @param options The default engine name (`'collection'` when omitted) and any extra factories.
    */
-  constructor(options: ScoutManagerOptions = {}) {
+  constructor(options: SearchManagerOptions = {}) {
     this.defaultEngine = options.default ?? 'collection'
     this.factories.set('collection', () => new CollectionEngine())
     for (const [name, factory] of Object.entries(options.engines ?? {})) {
@@ -46,13 +46,13 @@ export class ScoutManager {
     }
   }
 
-  /** The name of the engine {@link ScoutManager.engine} returns when called with no argument. */
+  /** The name of the engine {@link SearchManager.engine} returns when called with no argument. */
   getDefaultEngine(): string {
     return this.defaultEngine
   }
 
   /**
-   * Register (or replace) an engine factory under `name` - the `Scout::extend` equivalent. Drops any
+   * Register (or replace) an engine factory under `name` - the `Search::extend` equivalent. Drops any
    * previously resolved engine for that name so the next resolution rebuilds it. Returns `this`.
    */
   extend(name: string, factory: EngineFactory): this {
@@ -73,7 +73,7 @@ export class ScoutManager {
 
     const factory = this.factories.get(resolvedName)
     if (factory === undefined) {
-      throw new Error(`Scout engine [${resolvedName}] is not defined.`)
+      throw new Error(`Search engine [${resolvedName}] is not defined.`)
     }
     const engine = factory()
     this.resolved.set(resolvedName, engine)
@@ -81,8 +81,8 @@ export class ScoutManager {
   }
 
   /**
-   * Import `records` into their index on the engine `name` - the `scout:import` / `make:searchable`
-   * flow. Each {@link Searchable} reports its own `searchableAs()` index and `getScoutKey()`, so a
+   * Import `records` into their index on the engine `name` - the `search:import` / `make:searchable`
+   * flow. Each {@link Searchable} reports its own `searchableAs()` index and `getSearchKey()`, so a
    * single call can span multiple indexes; documents are grouped by index and upserted per index.
    * Returns `this`.
    */
@@ -92,7 +92,7 @@ export class ScoutManager {
     for (const record of records) {
       const index = record.searchableAs()
       const bucket = grouped.get(index) ?? []
-      bucket.push({ key: record.getScoutKey(), document: record.toSearchableArray() })
+      bucket.push({ key: record.getSearchKey(), document: record.toSearchableArray() })
       grouped.set(index, bucket)
     }
     for (const [index, documents] of grouped) {
@@ -101,7 +101,7 @@ export class ScoutManager {
     return this
   }
 
-  /** Empty `index` on the engine `name` - the `scout:flush` equivalent. Returns `this`. */
+  /** Empty `index` on the engine `name` - the `search:flush` equivalent. Returns `this`. */
   flush(name: string | undefined, index: string): this {
     this.engine(name).flush(index)
     return this

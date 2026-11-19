@@ -1,7 +1,7 @@
 # @plinthjs/monitor
 
-A headless application performance recorder for Plinth. `Pulse` records small `{ type, key, value?, tags? }` measurements into a swappable
-`PulseStore`, and rolls them up with `count`, `min`, `max`, `sum`, `avg` and `p95` aggregates,
+A headless application performance recorder for Plinth. `Monitor` records small `{ type, key, value?, tags? }` measurements into a swappable
+`MonitorStore`, and rolls them up with `count`, `min`, `max`, `sum`, `avg` and `p95` aggregates,
 optionally bucketed into fixed time windows. Recorder helpers turn slow queries, slow requests,
 exceptions, cache hits, user activity and queue jobs into entries.
 
@@ -16,20 +16,20 @@ npm install @plinthjs/monitor
 ## Usage
 
 ```ts
-import { Pulse } from '@plinthjs/monitor'
+import { Monitor } from '@plinthjs/monitor'
 
-const pulse = new Pulse() // ArrayPulseStore + Date.now by default
+const monitor = new Monitor() // ArrayMonitorStore + Date.now by default
 
-pulse.record('slow_query', 'select * from users', 1450)
-pulse.record('slow_query', 'select * from users', 1200)
-pulse.record('slow_query', 'select * from orders', 2100)
+monitor.record('slow_query', 'select * from users', 1450)
+monitor.record('slow_query', 'select * from users', 1200)
+monitor.record('slow_query', 'select * from orders', 2100)
 
-pulse.aggregate('slow_query', { aggregate: 'max', limit: 5 })
+monitor.aggregate('slow_query', { aggregate: 'max', limit: 5 })
 // [{ key: 'select * from orders', value: 2100, count: 1 }, { key: 'select * from users', value: 1450, count: 2 }]
 
-pulse.aggregate('slow_query', { aggregate: 'sum', period: 60 }) // one row per key per 60s bucket
-pulse.values('slow_query') // [1450, 1200, 2100]
-pulse.entries({ type: 'slow_query', since: Date.now() - 3_600_000 }) // most recent first
+monitor.aggregate('slow_query', { aggregate: 'sum', period: 60 }) // one row per key per 60s bucket
+monitor.values('slow_query') // [1450, 1200, 2100]
+monitor.entries({ type: 'slow_query', since: Date.now() - 3_600_000 }) // most recent first
 ```
 
 `aggregate()` defaults to `count`, ordered by value descending (`orderBy: 'asc'` flips it), and
@@ -42,7 +42,7 @@ start instant.
 import {
   cacheInteraction,
   exceptionEntry,
-  PulseType,
+  MonitorType,
   queueEntry,
   slowQuery,
   slowRequest,
@@ -51,31 +51,31 @@ import {
 
 // Threshold recorders return undefined below the threshold (default 1000 ms).
 const draft = slowQuery(sql, durationMs, { threshold: 500 })
-if (draft) pulse.ingestDraft(draft)
+if (draft) monitor.ingestDraft(draft)
 
-pulse.ingestDraft(slowRequest('GET /reports', 1800))
-pulse.ingestDraft(exceptionEntry(new TypeError('boom'))) // keyed by error name
-pulse.ingestDraft(cacheInteraction('user:1', true)) // cache_hit or cache_miss
-pulse.ingestDraft(userRequest(42))
-pulse.ingestDraft(queueEntry('emails', 320))
+monitor.ingestDraft(slowRequest('GET /reports', 1800))
+monitor.ingestDraft(exceptionEntry(new TypeError('boom'))) // keyed by error name
+monitor.ingestDraft(cacheInteraction('user:1', true)) // cache_hit or cache_miss
+monitor.ingestDraft(userRequest(42))
+monitor.ingestDraft(queueEntry('emails', 320))
 
-pulse.aggregate(PulseType.CacheMiss) // most-missed keys
+monitor.aggregate(MonitorType.CacheMiss) // most-missed keys
 ```
 
 ## Filtering, buffering and toggling
 
 ```ts
-const pulse = new Pulse({ lazy: true }) // buffer entries until flush()
+const monitor = new Monitor({ lazy: true }) // buffer entries until flush()
 
-pulse.filter((entry) => !entry.key.startsWith('/health')) // drop matching entries
+monitor.filter((entry) => !entry.key.startsWith('/health')) // drop matching entries
 
-pulse.record('user_request', '7')
-pulse.pending() // 1
-pulse.flush() // writes the buffer to the store, returns the count
+monitor.record('user_request', '7')
+monitor.pending() // 1
+monitor.flush() // writes the buffer to the store, returns the count
 
-pulse.disable() // record() becomes a no-op
-pulse.recording() // false
-pulse.enable()
+monitor.disable() // record() becomes a no-op
+monitor.recording() // false
+monitor.enable()
 ```
 
 Reads (`aggregate`, `values`, `entries`) flush the buffer first, so they always see every recorded
@@ -84,14 +84,14 @@ entry.
 ## Storage and retention
 
 ```ts
-import { ArrayPulseStore, Pulse } from '@plinthjs/monitor'
+import { ArrayMonitorStore, Monitor } from '@plinthjs/monitor'
 
 let now = 0
-const pulse = new Pulse({ store: new ArrayPulseStore(), now: () => now })
+const monitor = new Monitor({ store: new ArrayMonitorStore(), now: () => now })
 
-pulse.prune(now - 7 * 24 * 3_600_000) // remove entries older than a week, returns the count
-pulse.clear() // drop the buffer and every stored entry
+monitor.prune(now - 7 * 24 * 3_600_000) // remove entries older than a week, returns the count
+monitor.clear() // drop the buffer and every stored entry
 ```
 
-Implement the `PulseStore` interface (`record`, `entries`, `aggregate`, `prune`, `clear`) to persist
+Implement the `MonitorStore` interface (`record`, `entries`, `aggregate`, `prune`, `clear`) to persist
 entries elsewhere.

@@ -18,15 +18,15 @@ npm install @plinthjs/cluster
 ```ts
 import { Application } from '@plinthjs/core'
 import { HttpKernel, Response, Router } from '@plinthjs/http'
-import { OctaneServer, OctaneWorker } from '@plinthjs/cluster'
+import { ClusterServer, ClusterWorker } from '@plinthjs/cluster'
 
 const app = new Application({ runningInConsole: false })
 const router = new Router()
 router.get('/ping', () => Response.json({ pong: true }))
 const kernel = new HttpKernel(router, { container: app })
 
-const worker = new OctaneWorker({ app, kernel })
-const server = new OctaneServer(worker)
+const worker = new ClusterWorker({ app, kernel })
+const server = new ClusterServer(worker)
 
 await server.start({ port: 8000, host: '0.0.0.0' })
 
@@ -36,11 +36,11 @@ await server.stop()
 
 ## The worker
 
-`OctaneWorker` is the testable core. Give it a ready `{ app, kernel }` context, or a factory that is
+`ClusterWorker` is the testable core. Give it a ready `{ app, kernel }` context, or a factory that is
 invoked once on first boot:
 
 ```ts
-const worker = new OctaneWorker({ factory: async () => buildContext() })
+const worker = new ClusterWorker({ factory: async () => buildContext() })
 
 await worker.boot() // idempotent; also boots the Application
 const response = await worker.handle(request) // runs through the warm HttpKernel

@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import { Model } from './model'
 
-import type { EloquentBuilder } from './eloquent'
+import type { ModelBuilder } from './model-builder'
 import type { Connection } from '@plinthjs/database'
 
 // A deterministic clock the timestamp-sensitive tests advance by hand.
@@ -31,7 +31,7 @@ class Token extends Model {
   static override fillable = ['name', 'expired']
   static override casts = { expired: 'boolean' as const }
 
-  static override prunable(): EloquentBuilder<Model> {
+  static override prunable(): ModelBuilder<Model> {
     return this.newQuery().where('expired', 1)
   }
 }
@@ -162,7 +162,7 @@ describe('updateOrCreate', () => {
     expect(await User.newQuery().count()).toBe(1)
   })
 
-  it('works through the EloquentBuilder directly', async () => {
+  it('works through the ModelBuilder directly', async () => {
     await User.create({ email: 'a@b.com', name: 'Ada' })
     const result = await User.newQuery().updateOrCreate({ email: 'a@b.com' }, { name: 'Renamed' })
     expect(result.getAttribute('name')).toBe('Renamed')
@@ -399,7 +399,7 @@ describe('pruning', () => {
       static override connection: Connection | undefined
       static override timestamps = false
       static override fillable = ['message']
-      static override prunable(): EloquentBuilder<Model> {
+      static override prunable(): ModelBuilder<Model> {
         return this.newQuery()
       }
     }

@@ -1,5 +1,5 @@
 /**
- * Two-factor authentication - the Fortify TOTP layer, implemented over `node:crypto` with no
+ * Two-factor authentication - the Accounts TOTP layer, implemented over `node:crypto` with no
  * extra dependencies.
  *
  * {@link TwoFactorAuthenticationProvider} is a standards-compliant RFC 6238 TOTP engine: it mints a
@@ -14,7 +14,7 @@
  */
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
 
-import type { FortifyUser, Hasher, UserRepository } from './repository'
+import type { AccountUser, Hasher, UserRepository } from './repository'
 
 /** RFC 4648 base32 alphabet (no padding emitted for secrets). */
 const BASE32_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'
@@ -227,15 +227,15 @@ export interface TwoFactorManagerOptions {
 /** The result of a successful {@link TwoFactorManager.confirm} - the user and their plaintext codes. */
 export interface TwoFactorConfirmation {
   /** The now-confirmed user. */
-  user: FortifyUser
+  user: AccountUser
   /** The plaintext recovery codes to show the user once (only hashes are persisted). */
   recoveryCodes: string[]
 }
 
 /**
  * Drives the enroll → confirm → challenge → disable two-factor lifecycle over a
- * {@link UserRepository}, the Fortify two-factor controllers' server side. Secrets and
- * recovery-code hashes are written onto each {@link FortifyUser}'s `twoFactor` state.
+ * {@link UserRepository}, the Accounts two-factor controllers' server side. Secrets and
+ * recovery-code hashes are written onto each {@link AccountUser}'s `twoFactor` state.
  */
 export class TwoFactorManager {
   private readonly repository: UserRepository
@@ -261,7 +261,7 @@ export class TwoFactorManager {
    * Begin enrollment: generate and store a secret in the *unconfirmed* state (no recovery codes
    * yet). The user must then verify a code via {@link confirm} before 2FA takes effect.
    */
-  async enable(user: FortifyUser): Promise<string> {
+  async enable(user: AccountUser): Promise<string> {
     const secret = this.provider.generateSecretKey()
     user.twoFactor = { secret, recoveryCodes: null, confirmedAt: null }
     await this.repository.update(user.getAuthIdentifier(), {})
@@ -273,7 +273,7 @@ export class TwoFactorManager {
    * confirmed, issues hashed recovery codes, and returns the plaintext codes to display once. Returns
    * `null` if there is no pending secret or the code is wrong.
    */
-  async confirm(user: FortifyUser, code: string): Promise<TwoFactorConfirmation | null> {
+  async confirm(user: AccountUser, code: string): Promise<TwoFactorConfirmation | null> {
     const state = user.twoFactor
     if (state?.secret == null || !this.provider.verify(state.secret, code)) return null
 
@@ -288,7 +288,7 @@ export class TwoFactorManager {
   }
 
   /** Whether `user` has completed two-factor enrollment (a confirmed secret). */
-  isEnabled(user: FortifyUser): boolean {
+  isEnabled(user: AccountUser): boolean {
     const state = user.twoFactor
     return state?.secret != null && state.confirmedAt !== null
   }
@@ -298,7 +298,7 @@ export class TwoFactorManager {
    * code (which, on a match, is consumed and replaced). Returns `false` if 2FA is not confirmed or
    * nothing matches.
    */
-  async challenge(user: FortifyUser, code: string): Promise<boolean> {
+  async challenge(user: AccountUser, code: string): Promise<boolean> {
     const state = user.twoFactor
     if (state?.secret == null || state.confirmedAt === null) return false
     if (this.provider.verify(state.secret, code)) return true
@@ -306,14 +306,14 @@ export class TwoFactorManager {
   }
 
   /** Disable two-factor for `user`, clearing the secret and recovery codes. */
-  async disable(user: FortifyUser): Promise<void> {
+  async disable(user: AccountUser): Promise<void> {
     user.twoFactor = { secret: null, recoveryCodes: null, confirmedAt: null }
     await this.repository.update(user.getAuthIdentifier(), {})
   }
 
   /** Find a matching hashed recovery code; if found, replace it with a fresh one and persist. */
   private async consumeRecoveryCode(
-    user: FortifyUser,
+    user: AccountUser,
     hashes: string[],
     code: string,
   ): Promise<boolean> {

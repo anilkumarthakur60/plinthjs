@@ -8,7 +8,7 @@
 
 In the reference framework, `$user->posts` can transparently hit the database mid-expression: PHP blocks on
 I/O, so property access can lazily fire a query and return rows synchronously. This is the
-single most pervasive idiom in Eloquent.
+single most pervasive idiom in active-record ORMs.
 
 **Node cannot do this.** I/O is asynchronous; a property getter cannot transparently run a
 query and return resolved rows. Any attempt to fake synchronous lazy loading (sync-over-async,

@@ -6,7 +6,7 @@
  *
  * - A {@link Supervisor} (coordinated by a {@link MasterSupervisor}) that manages a pool of logical
  *   worker "slots" draining one or more queues through an injected {@link WorkLoop} - Plinth models a
- *   Horizon "process" as a logical concurrency slot over the `@plinthjs/queue` worker loop, so scaling
+ *   "process" as a logical concurrency slot over the `@plinthjs/queue` worker loop, so scaling
  *   ({@link Supervisor.scale}), load-aware {@link SupervisorOptions.balance | balancing} (via a
  *   {@link PendingSize} probe), and the `running`/`paused`/`terminated` lifecycle all run without real
  *   processes. {@link workLoopFor}/{@link pendingSizeFor} wrap a real `@plinthjs/queue` queue for production.
@@ -37,5 +37,5 @@ export {
   workLoopFor,
 } from './supervisor'
 
-/** The Plinth version this build of `horizon` ships with. */
+/** The Plinth version this build of `queue-supervisor` ships with. */
 export const VERSION = '0.1.0'

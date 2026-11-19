@@ -1,5 +1,5 @@
 /**
- * @plinthjs/orm - the Eloquent-equivalent ORM (Tier-2 flagship).
+ * @plinthjs/orm - the ORM (Tier-2 flagship).
  *
  * **Current scope:** the async relationship layer (ADR-0003) - the explicit `with`/`load`/
  * `related` API and batched eager loading - running over a pluggable {@link DataSource}. The
@@ -22,7 +22,7 @@ export {
   type SelectQuery,
   type Write,
 } from './data-source'
-export { EloquentBuilder, type GlobalScope, type LocalScope } from './eloquent'
+export { ModelBuilder, type GlobalScope, type LocalScope } from './model-builder'
 export {
   defineFactory,
   Factory,

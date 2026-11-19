@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { search } from './builder'
 import { CollectionEngine } from './engine'
-import { ScoutManager } from './manager'
+import { SearchManager } from './manager'
 import { makeSearchable } from './searchable'
 
 import type { Engine, IndexedDocument, SearchQuery } from './engine'
@@ -66,7 +66,7 @@ describe('makeSearchable', () => {
     const searchable = makeSearchable(record, { index: 'posts' })
 
     expect(searchable.searchableAs()).toBe('posts')
-    expect(searchable.getScoutKey()).toBe(7)
+    expect(searchable.getSearchKey()).toBe(7)
     expect(searchable.toSearchableArray()).toStrictEqual({ id: 7, title: 'X' })
   })
 
@@ -78,14 +78,14 @@ describe('makeSearchable', () => {
       toDocument: (value): SearchableDocument => ({ title: value['title'] }),
     })
 
-    expect(searchable.getScoutKey()).toBe('abc')
+    expect(searchable.getSearchKey()).toBe('abc')
     expect(searchable.toSearchableArray()).toStrictEqual({ title: 'Hidden' })
     expect(searchable.toSearchableArray()['secret']).toBeUndefined()
   })
 
   it('throws when the key field is missing', () => {
-    expect(() => makeSearchable({ title: 'x' }, { index: 'posts' }).getScoutKey()).toThrow(
-      /scout key/,
+    expect(() => makeSearchable({ title: 'x' }, { index: 'posts' }).getSearchKey()).toThrow(
+      /search key/,
     )
   })
 })
@@ -369,16 +369,16 @@ describe('Builder', () => {
   })
 })
 
-describe('ScoutManager', () => {
+describe('SearchManager', () => {
   it('resolves the default collection engine', () => {
-    const manager = new ScoutManager()
+    const manager = new SearchManager()
 
     expect(manager.getDefaultEngine()).toBe('collection')
     expect(manager.engine()).toBeInstanceOf(CollectionEngine)
   })
 
   it('caches the resolved engine instance', () => {
-    const manager = new ScoutManager()
+    const manager = new SearchManager()
 
     expect(manager.engine('collection')).toBe(manager.engine('collection'))
     expect(manager.engine()).toBe(manager.engine('collection'))
@@ -386,7 +386,7 @@ describe('ScoutManager', () => {
 
   it('honors a custom default engine name', () => {
     const custom: Engine = new CollectionEngine()
-    const manager = new ScoutManager({
+    const manager = new SearchManager({
       default: 'memory',
       engines: { memory: (): Engine => custom },
     })
@@ -396,7 +396,7 @@ describe('ScoutManager', () => {
   })
 
   it('extend registers a new engine and rebuilds on re-resolution', () => {
-    const manager = new ScoutManager()
+    const manager = new SearchManager()
     const first = new CollectionEngine()
     const second = new CollectionEngine()
     let next = first
@@ -412,14 +412,14 @@ describe('ScoutManager', () => {
   })
 
   it('throws on an unknown engine', () => {
-    const manager = new ScoutManager()
+    const manager = new SearchManager()
 
     expect(() => manager.engine('algolia')).toThrow(/\[algolia\]/)
     expect(() => manager.engine('algolia')).toThrow(/not defined/)
   })
 
   it('import pushes searchable records into their index', () => {
-    const manager = new ScoutManager()
+    const manager = new SearchManager()
     const records: Searchable[] = POSTS.map((post) =>
       makeSearchable({ ...post }, { index: 'posts' }),
     )
@@ -432,7 +432,7 @@ describe('ScoutManager', () => {
   })
 
   it('import groups records across multiple indexes', () => {
-    const manager = new ScoutManager()
+    const manager = new SearchManager()
     manager.import(undefined, [
       makeSearchable({ id: 1, name: 'apple' }, { index: 'fruits' }),
       makeSearchable({ id: 2, name: 'carrot' }, { index: 'veggies' }),
@@ -443,7 +443,7 @@ describe('ScoutManager', () => {
   })
 
   it('flush empties an index on the engine', () => {
-    const manager = new ScoutManager()
+    const manager = new SearchManager()
     manager.import('collection', [makeSearchable({ id: 1, name: 'apple' }, { index: 'fruits' })])
     const returned = manager.flush('collection', 'fruits')
 

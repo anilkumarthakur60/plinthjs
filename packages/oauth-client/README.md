@@ -1,8 +1,8 @@
 # @plinthjs/oauth-client
 
 An OAuth2 authorization-code client for Plinth. Resolve a provider
-through the `Socialite` manager (`github`, `google`, a generic `oauth2` driver, or your own via
-`extend`), send the user to `redirect()`, then exchange the returned code for a `SocialiteUser`.
+through the `OAuthClient` manager (`github`, `google`, a generic `oauth2` driver, or your own via
+`extend`), send the user to `redirect()`, then exchange the returned code for a `OAuthUser`.
 
 All HTTP runs through an injectable `@plinthjs/http-client` `HttpClient`, and all randomness (`state`,
 PKCE verifiers) comes from `node:crypto`.
@@ -16,9 +16,9 @@ npm install @plinthjs/oauth-client
 ## Usage
 
 ```ts
-import { Socialite } from '@plinthjs/oauth-client'
+import { OAuthClient } from '@plinthjs/oauth-client'
 
-const socialite = new Socialite({
+const oauthClient = new OAuthClient({
   config: {
     github: {
       clientId: process.env.GITHUB_CLIENT_ID!,
@@ -29,12 +29,12 @@ const socialite = new Socialite({
 })
 
 // Step 1: send the user to the provider.
-const github = socialite.driver('github')
+const github = oauthClient.driver('github')
 const url = github.scopes('read:org').redirect()
 session.put('oauth_state', github.getState()) // persist and compare on callback
 
 // Step 2: on the callback, exchange the code for a user.
-const user = await socialite.driver('github').user(code, state)
+const user = await oauthClient.driver('github').user(code, state)
 user.getId() // '42'
 user.getEmail() // 'ada@test.dev'
 user.token // the OAuth access token
@@ -47,7 +47,7 @@ compare it against the `state` returned to your callback.
 ## Configuring the authorize URL
 
 ```ts
-const provider = socialite
+const provider = oauthClient
   .driver('google')
   .setScopes(['openid', 'email']) // replace the default scopes
   .scopes('profile') // or merge more in (de-duplicated)
@@ -58,7 +58,7 @@ const url = provider.redirect()
 provider.getPkce() // { verifier, challenge } for this redirect
 
 // Skip the state parameter entirely.
-socialite.driver('github').stateless().redirect()
+oauthClient.driver('github').stateless().redirect()
 ```
 
 An existing access token can be turned into a user without the code exchange:
@@ -71,9 +71,9 @@ An existing access token can be turned into a user without the code exchange:
 driver, or a bare `AbstractProvider`, takes a full `ProviderConfig`:
 
 ```ts
-import { AbstractProvider, Socialite, type ProviderConfig } from '@plinthjs/oauth-client'
+import { AbstractProvider, OAuthClient, type ProviderConfig } from '@plinthjs/oauth-client'
 
-const socialite = new Socialite({
+const oauthClient = new OAuthClient({
   config: {
     oauth2: {
       clientId: 'client-123',
@@ -88,9 +88,9 @@ const socialite = new Socialite({
   },
 })
 
-// Register a custom driver (the `Socialite::extend` equivalent).
-socialite.extend('acme', (config) => new AbstractProvider(config as ProviderConfig))
-socialite.hasDriver('acme') // true
+// Register a custom driver (the `OAuthClient::extend` equivalent).
+oauthClient.extend('acme', (config) => new AbstractProvider(config as ProviderConfig))
+oauthClient.hasDriver('acme') // true
 ```
 
 Subclass `AbstractProvider` and override `mapUserToObject(raw)` to map a provider's profile shape.
@@ -107,5 +107,5 @@ const fake = new FakeHttp()
 fake.respond({ body: { access_token: 'tok', expires_in: 3600 } }, { method: 'POST' })
 fake.respond({ body: { id: 42, name: 'Ada' } }, { method: 'GET' })
 
-const socialite = new Socialite({ config, http: new HttpClient({ fetch: fake.fetch }) })
+const oauthClient = new OAuthClient({ config, http: new HttpClient({ fetch: fake.fetch }) })
 ```

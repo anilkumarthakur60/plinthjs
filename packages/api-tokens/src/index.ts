@@ -8,10 +8,10 @@
  * constant time and honours per-token {@link PersonalAccessToken.can | abilities} and expiry.
  *
  * TOKEN SCHEME: plaintext = `${id}|${secret}`; the stored hash is `sha256(secret)` in hex - the
- * secret being only the part AFTER the `|`, exactly as Sanctum hashes it.
+ * secret being only the part AFTER the `|`.
  */
 
-/** The Plinth version this build of `sanctum` ships with. */
+/** The Plinth version this build of `api-tokens` ships with. */
 export const VERSION = '0.1.0'
 
 export {

@@ -32,7 +32,7 @@ It prompts for a starter **stack** - `web` (routes + controllers + a frontend) o
 validation) - or pass `--web` / `--api`. The **web** stack then offers a **frontend**: `--plinth`
 (server-rendered `.plinth` views, the default), `--vue`, or `--react` (a Vite-bundled SPA wired
 through `@plinthjs/vite`). A frontend flag implies `--web`, so `create-plinthjs-app blog --react` is
-enough. The default **plinth** stack isn't a hello-world - it's a Breeze-style starter with a
+enough. The default **plinth** stack isn't a hello-world - it's a full starter with a
 beautiful landing page, complete session authentication (register / login / logout, CSRF-protected
 and validated, scrypt-hashed passwords), and a protected dashboard, all baked in. Every generated
 app mirrors a conventional full-stack layout
@@ -63,13 +63,13 @@ SMTP transport) are left as seams to implement, not bundled.
 | **HTTP**              | `http` (router, request/response, middleware, kernel, controllers, uploads), `session`, `validation`, `http-client`                                         |
 | **Data**              | `database` (query builder + grammar, transactions, pagination, seeding), `orm` (active-record models, relations, casts, factories, API resources)           |
 | **Queueing & events** | `queue`, `bus` (command bus), `events`, `notifications`                                                                                                     |
-| **Services**          | `cache`, `mail`, `logging`, `localization`, `scheduling`, `storage`, `rate-limiter`, `pennant` (feature flags), `redis` (RESP client over node:net)         |
+| **Services**          | `cache`, `mail`, `logging`, `localization`, `scheduling`, `storage`, `rate-limiter`, `feature-flags`, `redis` (RESP client over node:net)                   |
 | **System**            | `process` (OS processes), `concurrency` (async + worker drivers), `console`                                                                                 |
 | **Security**          | `auth` (guards, providers, password reset, email verification), `authorization` (gates/policies), `encryption` (AES-GCM, scrypt hashing)                    |
 | **Rendering**         | `view` (template compiler), `vite` (manifest + `@vite` tags), `vite-plugin`                                                                                 |
-| **Auth ecosystem**    | `sanctum` (API tokens), `passport` (OAuth2 server), `fortify` (headless auth + TOTP 2FA), `socialite` (OAuth2 client)                                       |
-| **Ops ecosystem**     | `octane` (warm-boot server), `horizon` (queue supervisor + metrics), `pulse` (perf recorder), `telescope` (debug recorder)                                  |
-| **Realtime / search** | `broadcasting` (channels + drivers), `reverb` (WebSocket server), `scout` (search), `tinker` (REPL)                                                         |
+| **Auth ecosystem**    | `api-tokens` (API tokens), `oauth-server` (OAuth2 server), `accounts` (headless auth + TOTP 2FA), `oauth-client` (OAuth2 client)                            |
+| **Ops ecosystem**     | `cluster` (warm-boot server), `queue-supervisor` (queue supervisor + metrics), `monitor` (perf recorder), `inspector` (debug recorder)                      |
+| **Realtime / search** | `broadcasting` (channels + drivers), `websockets` (WebSocket server), `search`, `repl`                                                                      |
 
 Dependency floor: `support` → `core` → everything; `http` → `core`; `orm` → `database`;
 `session`/`validation` → `http`. The graph stays acyclic.

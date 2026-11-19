@@ -8,10 +8,10 @@
 import { AbstractProvider, stringField } from './provider'
 
 import type { ProviderConfig } from './provider'
-import type { SocialiteUserAttributes } from './user'
+import type { OAuthUserAttributes } from './user'
 
 /**
- * The per-app credentials a concrete driver needs - the `config/services.php` entry for that provider.
+ * The per-app credentials a concrete driver needs.
  * Endpoints are supplied by the driver itself; an {@link HttpClient} may be injected for tests.
  */
 export type DriverCredentials = Pick<ProviderConfig, 'clientId' | 'clientSecret' | 'redirectUrl'> &
@@ -59,8 +59,8 @@ export class GithubProvider extends AbstractProvider {
   }
 
   /** Map GitHub's profile shape (`id`/`login`/`name`/`email`/`avatar_url`) to the common attributes. */
-  override mapUserToObject(raw: Record<string, unknown>): SocialiteUserAttributes {
-    const attributes: SocialiteUserAttributes = { id: stringField(raw, 'id') ?? '' }
+  override mapUserToObject(raw: Record<string, unknown>): OAuthUserAttributes {
+    const attributes: OAuthUserAttributes = { id: stringField(raw, 'id') ?? '' }
     const nickname = stringField(raw, 'login')
     const name = stringField(raw, 'name')
     const email = stringField(raw, 'email')
@@ -92,8 +92,8 @@ export class GoogleProvider extends AbstractProvider {
   }
 
   /** Map Google's profile shape (`sub`/`name`/`email`/`picture`) to the common attributes. */
-  override mapUserToObject(raw: Record<string, unknown>): SocialiteUserAttributes {
-    const attributes: SocialiteUserAttributes = {
+  override mapUserToObject(raw: Record<string, unknown>): OAuthUserAttributes {
+    const attributes: OAuthUserAttributes = {
       id: stringField(raw, 'sub') ?? stringField(raw, 'id') ?? '',
     }
     const name = stringField(raw, 'name')

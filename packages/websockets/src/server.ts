@@ -1,8 +1,8 @@
 /**
- * The WebSocket server and Pusher-style channel protocol - the heart of Reverb, ported to
+ * The WebSocket server and Pusher-style channel protocol on
  * Node's `node:http` + the frame codec in this package. Dependency-free.
  *
- * ## Protocol (Pusher channels, the dialect Reverb implements)
+ * ## Protocol (Pusher channels)
  * Every message is JSON `{ event, data?, channel? }`. On connect the server sends
  * `pusher:connection_established` carrying a socket id. Clients then exchange:
  *
@@ -12,16 +12,16 @@
  * - `pusher:ping` → server replies `pusher:pong`.
  * - `client-*` events → re-broadcast to the *other* members of the named channel (client events).
  *
- * Server-originated broadcasts use {@link ReverbServer.broadcast}, which delivers
+ * Server-originated broadcasts use {@link WebSocketServer.broadcast}, which delivers
  * `{ event, channel, data }` to every subscriber of a channel - this is what the broadcasting layer
- * (`@plinthjs/broadcasting`'s Reverb driver) calls.
+ * (`@plinthjs/broadcasting`'s WebSocket driver) calls.
  *
  * ## Auth seam (not enforced in this core build)
  * Pusher private (`private-`) and presence (`presence-`) channels require the client to present an
  * HMAC signature (computed from the socket id + channel + app secret) on subscribe, and presence
  * channels additionally carry member info and emit `member_added`/`member_removed`. This core build
  * accepts those subscriptions without verifying the signature; signature verification and presence
- * membership are a deliberate extension point - see {@link ReverbServerOptions.authorizeSubscription}.
+ * membership are a deliberate extension point - see {@link WebSocketServerOptions.authorizeSubscription}.
  */
 
 import { Connection } from './connection'
@@ -50,13 +50,13 @@ interface SubscriptionData {
 }
 
 /**
- * Decision returned by an {@link ReverbServerOptions.authorizeSubscription} hook. Returning `false`
+ * Decision returned by an {@link WebSocketServerOptions.authorizeSubscription} hook. Returning `false`
  * (or a rejection) declines the subscription; `true` accepts it.
  */
 export type SubscriptionDecision = boolean
 
-/** Construction options for {@link ReverbServer}. */
-export interface ReverbServerOptions {
+/** Construction options for {@link WebSocketServer}. */
+export interface WebSocketServerOptions {
   /**
    * Optional authorisation seam for `private-`/`presence-` channels. Invoked on every
    * `pusher:subscribe`; return `false` to reject (the client gets a `pusher:error`). When omitted,
@@ -72,7 +72,7 @@ export interface ReverbServerOptions {
 
 /**
  * Tracks the `channel → Set<Connection>` mapping and offers the membership operations the protocol
- * needs. The Reverb `ChannelManager` equivalent. Kept separate from {@link ReverbServer} so the
+ * needs. Kept separate from {@link WebSocketServer} so the
  * routing logic is unit-testable without a transport.
  */
 export class ChannelManager {
@@ -151,20 +151,20 @@ function authOf(data: unknown): string | undefined {
 }
 
 /**
- * A WebSocket server speaking the Pusher channel protocol - Reverb in TypeScript. Attach it
+ * A WebSocket server speaking the Pusher channel protocol Attach it
  * to a `node:http` server with {@link attach}, or drive it directly in tests by handing
  * {@link handleConnection} a fake socket.
  */
-export class ReverbServer {
+export class WebSocketServer {
   /** The channel membership registry. Exposed for inspection/tests. */
   readonly channels: ChannelManager = new ChannelManager()
 
   /** All currently open connections, keyed by socket id. */
   readonly connections: Map<string, Connection> = new Map<string, Connection>()
 
-  private readonly options: ReverbServerOptions
+  private readonly options: WebSocketServerOptions
 
-  constructor(options?: ReverbServerOptions) {
+  constructor(options?: WebSocketServerOptions) {
     this.options = options ?? {}
   }
 
@@ -323,6 +323,3 @@ export class ReverbServer {
     return members.size
   }
 }
-
-/** Alias matching the generic name in the brief; identical to {@link ReverbServer}. */
-export const WebSocketServer: typeof ReverbServer = ReverbServer

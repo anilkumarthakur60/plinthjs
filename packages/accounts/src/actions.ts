@@ -1,15 +1,15 @@
 /**
- * The headless authentication actions - the Fortify `Actions\*` classes (`CreateNewUser`,
+ * The headless authentication actions - the Accounts `Actions\*` classes (`CreateNewUser`,
  * `AttemptToAuthenticate`, `UpdateUserPassword`, …). Each is a small single-method class
  * (`handle`/`run`) that operates over the {@link UserRepository} and {@link Hasher} seams (and, for
  * password resets, the `@plinthjs/auth` `PasswordBroker`), so an app wires them to HTTP however it likes.
  *
  * VALIDATION: these actions do only minimal *required-field* checks (throwing {@link ValidationError}
  * for missing inputs). Full validation - formats, uniqueness, password policy, confirmation matching -
- * is the application's responsibility via `@plinthjs/validation`, exactly as Fortify delegates to
+ * is the application's responsibility via `@plinthjs/validation`, exactly as Accounts delegates to
  * Form Requests / validators. Inputs are plain objects so any validation layer can pre-process them.
  */
-import type { FortifyUser, Hasher, UserAttributes, UserRepository } from './repository'
+import type { AccountUser, Hasher, UserAttributes, UserRepository } from './repository'
 import type {
   Authenticatable,
   PasswordBroker,
@@ -52,7 +52,7 @@ export type CreateNewUserInput = UserAttributes & {
 }
 
 /**
- * Register a new user - the Fortify `CreateNewUser` action. Requires `name`, `email`, and
+ * Register a new user - the Accounts `CreateNewUser` action. Requires `name`, `email`, and
  * `password`; hashes the password (the plaintext is never persisted) and stores the user. Any other
  * supplied attributes are carried through.
  */
@@ -62,7 +62,7 @@ export class CreateNewUser {
     private readonly hasher: Hasher,
   ) {}
 
-  async handle(input: CreateNewUserInput): Promise<FortifyUser> {
+  async handle(input: CreateNewUserInput): Promise<AccountUser> {
     requireFields(input, ['name', 'email', 'password'])
     const attributes: UserAttributes = {
       ...input,
@@ -79,9 +79,9 @@ export type LoginInput = Record<string, unknown> & {
 }
 
 /**
- * Attempt to authenticate a login - the Fortify `AttemptToAuthenticate` action. Looks the
+ * Attempt to authenticate a login - the Accounts `AttemptToAuthenticate` action. Looks the
  * user up by email and verifies the password in constant time, returning the user on success or
- * `null` on an unknown email or wrong password (callers map `null` to a 422, mirroring Fortify's
+ * `null` on an unknown email or wrong password (callers map `null` to a 422, mirroring Accounts's
  * failed-login response). Returning a value rather than throwing keeps it composable.
  */
 export class AttemptToAuthenticate {
@@ -90,7 +90,7 @@ export class AttemptToAuthenticate {
     private readonly hasher: Hasher,
   ) {}
 
-  async handle(input: LoginInput): Promise<FortifyUser | null> {
+  async handle(input: LoginInput): Promise<AccountUser | null> {
     requireFields(input, ['email', 'password'])
     const user = await this.repository.findByEmail(str(input, 'email'))
     if (user === null) return null
@@ -99,7 +99,7 @@ export class AttemptToAuthenticate {
 }
 
 /**
- * Log the current user out - the Fortify `LogoutUser`. Delegates to a `@plinthjs/auth`
+ * Log the current user out - the Accounts `LogoutUser`. Delegates to a `@plinthjs/auth`
  * `StatefulGuard` (the auth package owns session/token teardown).
  */
 export class LogoutUser {
@@ -116,7 +116,7 @@ export type ResetPasswordInput = Record<string, unknown> & {
 }
 
 /**
- * Reset a password from a reset token - the Fortify `ResetUserPassword`. Delegates the whole
+ * Reset a password from a reset token - the Accounts `ResetUserPassword`. Delegates the whole
  * token-verification flow to the `@plinthjs/auth` `PasswordBroker`; the persist callback hashes the new
  * password and writes it through the {@link UserRepository}. Returns the broker's `PasswordStatus`.
  */
@@ -148,7 +148,7 @@ export type UpdatePasswordInput = Record<string, unknown> & {
 }
 
 /**
- * Update the authenticated user's password - the Fortify `UpdateUserPassword`. Verifies the
+ * Update the authenticated user's password - the Accounts `UpdateUserPassword`. Verifies the
  * `current_password` against the stored hash before hashing and persisting the new `password`. Throws
  * {@link ValidationError} (`current_password`) if the current password is wrong.
  */
@@ -158,7 +158,7 @@ export class UpdateUserPassword {
     private readonly hasher: Hasher,
   ) {}
 
-  async handle(user: FortifyUser, input: UpdatePasswordInput): Promise<FortifyUser> {
+  async handle(user: AccountUser, input: UpdatePasswordInput): Promise<AccountUser> {
     requireFields(input, ['current_password', 'password'])
     if (!this.hasher.check(str(input, 'current_password'), user.getAuthPassword())) {
       throw new ValidationError({ current_password: ['The provided password does not match.'] })
@@ -174,14 +174,14 @@ export class UpdateUserPassword {
 export type UpdateProfileInput = UserAttributes & { name?: unknown; email?: unknown }
 
 /**
- * Update the authenticated user's profile - the Fortify `UpdateUserProfileInformation`.
+ * Update the authenticated user's profile - the Accounts `UpdateUserProfileInformation`.
  * Requires `name` and `email` and merges all supplied attributes onto the user. (Password fields, if
  * any slip in, are not hashed here - use {@link UpdateUserPassword} for credentials.)
  */
 export class UpdateUserProfileInformation {
   constructor(private readonly repository: UserRepository) {}
 
-  async handle(user: FortifyUser, input: UpdateProfileInput): Promise<FortifyUser> {
+  async handle(user: AccountUser, input: UpdateProfileInput): Promise<AccountUser> {
     requireFields(input, ['name', 'email'])
     const updated = await this.repository.update(user.getAuthIdentifier(), input)
     return updated ?? user
@@ -194,7 +194,7 @@ export type ConfirmPasswordInput = Record<string, unknown> & {
 }
 
 /**
- * Confirm a user's password for the password-confirmation timeout flow - the Fortify
+ * Confirm a user's password for the password-confirmation timeout flow - the Accounts
  * `ConfirmPassword` / `RedirectIfTwoFactorAuthenticatable` re-auth gate. Returns whether the supplied
  * `password` matches the user's stored hash; the caller records the confirmation timestamp (e.g. in
  * the session) on `true`.

@@ -24,7 +24,7 @@ export interface Notifiable {
   routeNotificationFor(channel: string): unknown
 
   /**
-   * The recipient's primary key - the Eloquent `getKey()` equivalent. Stamped onto database
+   * The recipient's primary key Stamped onto database
    * notifications so a stored record can be tied back to who received it.
    */
   getKey(): string | number

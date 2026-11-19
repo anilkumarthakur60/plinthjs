@@ -4,7 +4,7 @@
  * credentials, then drive the conventional flow: {@link AbstractProvider.redirect} builds the authorize
  * URL (with an anti-forgery `state` and optional PKCE challenge), and {@link AbstractProvider.user}
  * exchanges the returned `code` for an access token at the token endpoint, fetches the profile from
- * the user endpoint, and maps it to a {@link SocialiteUser}.
+ * the user endpoint, and maps it to a {@link OAuthUser}.
  *
  * All HTTP goes through an injected {@link HttpClient} from `@plinthjs/http-client` (a real one by
  * default; tests pass one wired to {@link FakeHttp}), and all randomness comes from `node:crypto`, so
@@ -16,16 +16,16 @@ import { createHash, randomBytes } from 'node:crypto'
 
 import { HttpClient } from '@plinthjs/http-client'
 
-import { SocialiteUser } from './user'
+import { OAuthUser } from './user'
 
-import type { SocialiteUserAttributes } from './user'
+import type { OAuthUserAttributes } from './user'
 
 /** How the token-exchange request body is encoded. OAuth2 mandates form; some providers accept JSON. */
 export type TokenRequestFormat = 'form' | 'json'
 
 /**
  * Configuration for an {@link AbstractProvider} - the credentials, endpoints, and scope settings that
- * Conventional implementations read from `config/services.php` plus the provider's hard-coded endpoint constants.
+ * Conventional implementations read from application config plus the provider's hard-coded endpoint constants.
  */
 export interface ProviderConfig {
   /** The OAuth client id. */
@@ -44,7 +44,7 @@ export interface ProviderConfig {
   scopes?: readonly string[]
   /** Separator joining scopes in the authorize URL. Defaults to `' '`. */
   scopeSeparator?: string
-  /** Token-exchange body encoding. Defaults to `'form'` (OAuth2 standard), matching Socialite. */
+  /** Token-exchange body encoding. Defaults to `'form'` (OAuth2 standard), matching OAuthClient. */
   tokenRequestFormat?: TokenRequestFormat
   /** The {@link HttpClient} used for token/profile requests. Defaults to a real one; inject a fake in tests. */
   http?: HttpClient
@@ -217,7 +217,7 @@ export class AbstractProvider {
    * profile. The optional `state` is the value returned to the callback; it is forwarded to
    * {@link AbstractProvider.validateState} (a no-op seam by default - the caller owns the comparison).
    */
-  async user(code: string, state?: string): Promise<SocialiteUser> {
+  async user(code: string, state?: string): Promise<OAuthUser> {
     this.validateState(state)
     const token = await this.getAccessToken(code)
     return this.userFromTokenResponse(token)
@@ -226,7 +226,7 @@ export class AbstractProvider {
   /**
    * Fetch and map a user from an existing access `token`, skipping the code exchange.
    */
-  userFromToken(token: string): Promise<SocialiteUser> {
+  userFromToken(token: string): Promise<OAuthUser> {
     return this.userFromTokenResponse({ accessToken: token })
   }
 
@@ -245,12 +245,12 @@ export class AbstractProvider {
   }
 
   /**
-   * Map a raw provider profile to a {@link SocialiteUserAttributes}.
+   * Map a raw provider profile to a {@link OAuthUserAttributes}.
    * The generic base pulls the conventional OpenID-ish fields (`id`/`sub`, `name`, `email`,
    * `picture`/`avatar_url`/`avatar`) so the bare `oauth2` driver still yields a usable user.
    */
-  mapUserToObject(raw: Record<string, unknown>): SocialiteUserAttributes {
-    const attributes: SocialiteUserAttributes = {
+  mapUserToObject(raw: Record<string, unknown>): OAuthUserAttributes {
+    const attributes: OAuthUserAttributes = {
       id: stringField(raw, 'id') ?? stringField(raw, 'sub') ?? '',
     }
     const nickname = stringField(raw, 'nickname') ?? stringField(raw, 'login')
@@ -269,13 +269,13 @@ export class AbstractProvider {
 
   /**
    * Fetch the raw profile from the user endpoint with the access token and assemble a
-   * {@link SocialiteUser} (mapped attributes + token fields + raw payload). The shared tail of
+   * {@link OAuthUser} (mapped attributes + token fields + raw payload). The shared tail of
    * {@link AbstractProvider.user} and {@link AbstractProvider.userFromToken}.
    */
-  protected async userFromTokenResponse(token: TokenResponse): Promise<SocialiteUser> {
+  protected async userFromTokenResponse(token: TokenResponse): Promise<OAuthUser> {
     const raw = await this.getUserByToken(token.accessToken)
     const attributes = this.mapUserToObject(raw)
-    return new SocialiteUser(attributes, this.tokenFor(token), raw)
+    return new OAuthUser(attributes, this.tokenFor(token), raw)
   }
 
   /**
@@ -311,7 +311,7 @@ export class AbstractProvider {
     return result
   }
 
-  /** Narrow a {@link TokenResponse} into the {@link SocialiteUser} token fields, dropping absent ones. */
+  /** Narrow a {@link TokenResponse} into the {@link OAuthUser} token fields, dropping absent ones. */
   protected tokenFor(token: TokenResponse): {
     token: string
     refreshToken?: string

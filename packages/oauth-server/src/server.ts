@@ -1,6 +1,5 @@
 /**
- * The authorization and resource servers - the Passport `AuthorizationServer` and
- * token-guard equivalents, tying the clients, scopes, grants, and stores together.
+ * The authorization and resource servers - tying the clients, scopes, grants, and stores together.
  *
  * {@link AuthorizationServer} drives the OAuth2 endpoints: it validates an authorize request, turns
  * an approval/denial into a redirect URL carrying the `code` (or an `error`), dispatches a token
@@ -81,7 +80,7 @@ export interface AuthorizationServerConfig {
    * grant (requesting it then yields `unsupported_grant_type`).
    */
   verifyCredentials?: CredentialVerifier
-  /** Token/code lifetimes; omitted fields fall back to Passport defaults. */
+  /** Token/code lifetimes; omitted fields fall back to the defaults. */
   ttl?: GrantTtlConfig
   /** Deterministic clock/id/secret seams; omitted fields fall back to runtime defaults. */
   seams?: GrantSeams
@@ -208,8 +207,7 @@ export class AuthorizationServer {
   /**
    * Complete a validated authorize request once the user has decided. On approval, issues an auth
    * code and returns the redirect URL with `code` (and `state` if present). On denial, returns the
-   * redirect URL with `error=access_denied` (and `state`). The Passport `completeAuthorizationRequest`
-   * equivalent.
+   * redirect URL with `error=access_denied` (and `state`).
    */
   completeAuthorizationRequest(params: CompleteAuthorizationParams): { redirectTo: string } {
     const { request } = params
@@ -404,8 +402,7 @@ export interface ResourceServerConfig {
 }
 
 /**
- * The resource server - protects APIs by resolving a bearer token to its live record. The Passport
- * token-guard equivalent: it parses the `id.secret` bearer, looks the record up by id, verifies the
+ * The resource server - protects APIs by resolving a bearer token to its live record. It parses the `id.secret` bearer, looks the record up by id, verifies the
  * secret against the stored hash in CONSTANT TIME, and rejects revoked or expired tokens.
  */
 export class ResourceServer {

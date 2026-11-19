@@ -2,9 +2,9 @@ import { Application } from '@plinthjs/core'
 import { HttpKernel, Request, Response, Router } from '@plinthjs/http'
 import { describe, expect, it } from 'vitest'
 
-import { concurrently, OctaneWorker } from '.'
+import { concurrently, ClusterWorker } from '.'
 
-import type { OctaneContext } from '.'
+import type { ClusterContext } from '.'
 
 /** A counter object distinguishable by identity + value, used to detect scoped-state leakage. */
 interface Ticket {
@@ -17,7 +17,7 @@ interface Ticket {
  * `request-id` is a **scoped** binding that mints a fresh {@link Ticket} each time it is rebuilt;
  * `app-id` is a plain **singleton** minted once - the control that must survive a per-request flush.
  */
-function makeContext(): OctaneContext {
+function makeContext(): ClusterContext {
   const app = new Application({ runningInConsole: false })
 
   let scopedCount = 0
@@ -43,10 +43,10 @@ function makeContext(): OctaneContext {
 
 const get = (url: string): Request => new Request({ method: 'GET', url })
 
-describe('OctaneWorker - warm boot', () => {
+describe('ClusterWorker - warm boot', () => {
   it('fires onBoot exactly once across a boot and many requests', async () => {
     const apps: Application[] = []
-    const worker = new OctaneWorker(makeContext()).onBoot((app) => {
+    const worker = new ClusterWorker(makeContext()).onBoot((app) => {
       apps.push(app)
     })
 
@@ -62,7 +62,7 @@ describe('OctaneWorker - warm boot', () => {
   it('reuses the one booted application across requests (never re-bootstraps)', async () => {
     const seen = new Set<Application>()
     const context = makeContext()
-    const worker = new OctaneWorker(context).onRequest(() => {
+    const worker = new ClusterWorker(context).onRequest(() => {
       seen.add(context.app)
     })
 
@@ -78,7 +78,7 @@ describe('OctaneWorker - warm boot', () => {
 
   it('accepts a context factory and only invokes it once', async () => {
     let built = 0
-    const worker = new OctaneWorker({
+    const worker = new ClusterWorker({
       factory: () => {
         built += 1
         return makeContext()
@@ -94,11 +94,11 @@ describe('OctaneWorker - warm boot', () => {
   })
 })
 
-describe('OctaneWorker - per-request hooks', () => {
+describe('ClusterWorker - per-request hooks', () => {
   it('fires onRequest and onRequestHandled once per request', async () => {
     const requested: string[] = []
     const handled: number[] = []
-    const worker = new OctaneWorker(makeContext())
+    const worker = new ClusterWorker(makeContext())
       .onRequest((req) => {
         requested.push(req.path())
       })
@@ -116,7 +116,7 @@ describe('OctaneWorker - per-request hooks', () => {
 
   it('passes the produced response to onRequestHandled', async () => {
     const bodies: (string | null)[] = []
-    const worker = new OctaneWorker(makeContext()).onRequestHandled((_req, res) => {
+    const worker = new ClusterWorker(makeContext()).onRequestHandled((_req, res) => {
       bodies.push(res.body)
     })
 
@@ -127,9 +127,9 @@ describe('OctaneWorker - per-request hooks', () => {
   })
 })
 
-describe('OctaneWorker - per-request state isolation', () => {
+describe('ClusterWorker - per-request state isolation', () => {
   it('does NOT leak scoped container state across requests', async () => {
-    const worker = new OctaneWorker(makeContext())
+    const worker = new ClusterWorker(makeContext())
 
     const first = await worker.handle(get('/scoped'))
     const second = await worker.handle(get('/scoped'))
@@ -141,7 +141,7 @@ describe('OctaneWorker - per-request state isolation', () => {
   })
 
   it('preserves genuine singletons across requests (only scoped state is flushed)', async () => {
-    const worker = new OctaneWorker(makeContext())
+    const worker = new ClusterWorker(makeContext())
 
     const first = await worker.handle(get('/singleton'))
     const second = await worker.handle(get('/singleton'))
@@ -154,7 +154,7 @@ describe('OctaneWorker - per-request state isolation', () => {
 
   it('still flushes scoped state when a request throws inside a hook', async () => {
     let calls = 0
-    const worker = new OctaneWorker(makeContext()).onRequest(() => {
+    const worker = new ClusterWorker(makeContext()).onRequest(() => {
       calls += 1
       if (calls === 1) throw new Error('boom')
     })
@@ -166,10 +166,10 @@ describe('OctaneWorker - per-request state isolation', () => {
   })
 })
 
-describe('OctaneWorker - stats', () => {
+describe('ClusterWorker - stats', () => {
   it('increments requestsHandled per request, including failed ones', async () => {
     let calls = 0
-    const worker = new OctaneWorker(makeContext()).onRequest(() => {
+    const worker = new ClusterWorker(makeContext()).onRequest(() => {
       calls += 1
       if (calls === 2) throw new Error('boom')
     })
@@ -183,10 +183,10 @@ describe('OctaneWorker - stats', () => {
   })
 })
 
-describe('OctaneWorker - ticks', () => {
+describe('ClusterWorker - ticks', () => {
   it('fires every registered tick task on tick()', async () => {
     const fired: string[] = []
-    const worker = new OctaneWorker(makeContext())
+    const worker = new ClusterWorker(makeContext())
       .onTick(() => {
         fired.push('a')
       }, 1000)
@@ -203,7 +203,7 @@ describe('OctaneWorker - ticks', () => {
 
   it('awaits async tick tasks', async () => {
     let done = false
-    const worker = new OctaneWorker(makeContext()).onTick(async () => {
+    const worker = new ClusterWorker(makeContext()).onTick(async () => {
       await Promise.resolve()
       done = true
     }, 1000)
@@ -215,14 +215,14 @@ describe('OctaneWorker - ticks', () => {
   })
 })
 
-describe('OctaneWorker - termination', () => {
+describe('ClusterWorker - termination', () => {
   it('runs terminate hooks and the application terminating callbacks', async () => {
     const order: string[] = []
     const context = makeContext()
     context.app.terminating(() => {
       order.push('app-terminating')
     })
-    const worker = new OctaneWorker(context).onTerminate(() => {
+    const worker = new ClusterWorker(context).onTerminate(() => {
       order.push('worker-terminate')
     })
 

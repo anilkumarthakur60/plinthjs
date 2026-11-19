@@ -47,7 +47,7 @@ describe('@auth / @elseauth / @endauth and @guest / @elseguest / @endguest', () 
     expect(render(template, { user: 'ada' })).toBe(' known')
   })
 
-  it('@elseguest re-checks the guest state, as Blade does for another guard', () => {
+  it('@elseguest re-checks the guest state', () => {
     const template = '@guest anon@elseguest known@endguest'
     expect(render(template, {})).toBe(' anon')
     expect(render(template, { user: 'ada' })).toBe('')

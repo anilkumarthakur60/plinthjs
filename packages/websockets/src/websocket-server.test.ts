@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { Connection, generateSocketId } from './connection'
 import { closeFrame, decodeFrames, encodeFrame, OPCODES, pingFrame, pongFrame } from './frame'
 import { computeAcceptKey, HandshakeError, upgrade } from './handshake'
-import { ChannelManager, ReverbServer, WebSocketServer } from './server'
+import { ChannelManager, WebSocketServer } from './server'
 
 import type { SocketLike } from './connection'
 import type { Frame } from './frame'
@@ -297,9 +297,9 @@ describe('ChannelManager', () => {
   })
 })
 
-describe('ReverbServer', () => {
+describe('WebSocketServer', () => {
   it('sends pusher:connection_established on connect with a socket id', () => {
-    const server = new ReverbServer()
+    const server = new WebSocketServer()
     const socket = new FakeSocket()
     const connection = server.handleConnection(socket, '111.222')
 
@@ -310,7 +310,7 @@ describe('ReverbServer', () => {
   })
 
   it('subscribe adds to a channel and acks subscription_succeeded', () => {
-    const server = new ReverbServer()
+    const server = new WebSocketServer()
     const socket = new FakeSocket()
     const connection = server.handleConnection(socket)
     socket.emitData(
@@ -331,7 +331,7 @@ describe('ReverbServer', () => {
   })
 
   it('broadcast reaches every subscriber of a channel', () => {
-    const server = new ReverbServer()
+    const server = new WebSocketServer()
     const a = new FakeSocket()
     const b = new FakeSocket()
     server.handleConnection(a)
@@ -357,7 +357,7 @@ describe('ReverbServer', () => {
   })
 
   it('unsubscribe removes the connection from the channel', () => {
-    const server = new ReverbServer()
+    const server = new WebSocketServer()
     const socket = new FakeSocket()
     const connection = server.handleConnection(socket)
     socket.emitData(
@@ -385,7 +385,7 @@ describe('ReverbServer', () => {
   })
 
   it('relays client-* events to other channel members but not the sender', () => {
-    const server = new ReverbServer()
+    const server = new WebSocketServer()
     const sender = new FakeSocket()
     const other = new FakeSocket()
     server.handleConnection(sender)
@@ -423,7 +423,7 @@ describe('ReverbServer', () => {
   })
 
   it('answers pusher:ping with pusher:pong', () => {
-    const server = new ReverbServer()
+    const server = new WebSocketServer()
     const socket = new FakeSocket()
     server.handleConnection(socket)
     socket.emitData(maskedFrame(OPCODES.text, JSON.stringify({ event: 'pusher:ping' })))
@@ -433,7 +433,7 @@ describe('ReverbServer', () => {
   })
 
   it('answers a ping control frame with a pong control frame', () => {
-    const server = new ReverbServer()
+    const server = new WebSocketServer()
     const socket = new FakeSocket()
     server.handleConnection(socket)
     socket.emitData(pingFrame(Buffer.from('hb')))
@@ -445,7 +445,7 @@ describe('ReverbServer', () => {
   })
 
   it('removes a connection on a close frame', () => {
-    const server = new ReverbServer()
+    const server = new WebSocketServer()
     const socket = new FakeSocket()
     const connection = server.handleConnection(socket)
     expect(server.connections.has(connection.id)).toBe(true)
@@ -455,7 +455,7 @@ describe('ReverbServer', () => {
   })
 
   it('honours the authorizeSubscription seam by rejecting unauthorised channels', () => {
-    const server = new ReverbServer({
+    const server = new WebSocketServer({
       authorizeSubscription: (_conn, channel) => !channel.startsWith('private-'),
     })
     const socket = new FakeSocket()
@@ -474,10 +474,5 @@ describe('ReverbServer', () => {
     const error = decodeJsonAt(socket)
     expect(error.event).toBe('pusher:error')
     expect(error.data.code).toBe(4009)
-  })
-
-  it('WebSocketServer is an alias of ReverbServer', () => {
-    expect(WebSocketServer).toBe(ReverbServer)
-    expect(new WebSocketServer()).toBeInstanceOf(ReverbServer)
   })
 })

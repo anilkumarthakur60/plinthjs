@@ -107,7 +107,7 @@ Constructing a `Hasher` with a bad cost does not throw. The error surfaces on th
 
 ## Using hashes elsewhere
 
-The same `Hasher` is what the rest of the framework expects. Pass it to `ArrayUserProvider` and `ArrayTokenRepository` from `@plinthjs/auth` and to the `Fortify` options in `@plinthjs/accounts`:
+The same `Hasher` is what the rest of the framework expects. Pass it to `ArrayUserProvider` and `ArrayTokenRepository` from `@plinthjs/auth` and to the `Accounts` options in `@plinthjs/accounts`:
 
 ```ts
 import { ArrayUserProvider, GenericUser } from '@plinthjs/auth'

@@ -2,7 +2,7 @@
  * User providers - the conventional API and array/database providers.
  * {@link GenericUser} is a record-backed {@link Authenticatable}; {@link ArrayUserProvider} resolves
  * users from an in-memory list, validating passwords through an injected {@link Hasher}. A
- * database/Eloquent provider implements the same {@link UserProvider} seam against `@plinthjs/orm`.
+ * database provider implements the same {@link UserProvider} seam against `@plinthjs/orm`.
  */
 import { timingSafeEqual } from 'node:crypto'
 

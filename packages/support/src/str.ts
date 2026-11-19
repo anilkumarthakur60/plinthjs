@@ -340,7 +340,7 @@ export const Str = {
 
   // --- substrings ---------------------------------------------------------------------------------
 
-  /** PHP `mb_substr`: negative `start` counts from the end; negative `length` trims from the end. */
+  /** Multibyte-safe substring: negative `start` counts from the end; negative `length` trims from the end. */
   substr(value: string, start: number, length?: number): string {
     const chars = toCodePoints(value)
     const from = start < 0 ? Math.max(chars.length + start, 0) : start

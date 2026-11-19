@@ -6,7 +6,7 @@
  * nested layouts), accumulates `@push`/`@prepend` content for `@stack` placeholders across the whole
  * render tree, and renders `@component`/`@slot` as isolated views fed their slots as raw HTML.
  *
- * Where Blade leans on the framework container, the engine uses view-data conventions instead:
+ * Instead of a framework container, the engine uses view-data conventions instead:
  * - `@auth`/`@guest` test the truthiness of the `user` view variable (guard arguments are ignored);
  * - `@can`/`@cannot`/`@canany` call a `can(ability, ...args)` function from the view data when one
  *   is present (its boolean result decides the block) and deny everything otherwise;
@@ -16,8 +16,8 @@
  * - `@env`/`@production` test the engine's configured environment
  *   ({@link ViewEngineOptions.env}, default `process.env['APP_ENV'] ?? 'production'`).
  *
- * The Blade extension points are {@link ViewEngine.directive} (`Blade::directive`) and
- * {@link ViewEngine.if} (`Blade::if`); register them *before* the templates that use them, since
+ * The extension points are {@link ViewEngine.directive} and
+ * {@link ViewEngine.if}; register them *before* the templates that use them, since
  * templates compile at registration.
  */
 import { AttributeBag } from './attributes'
@@ -90,7 +90,7 @@ export class ViewEngine {
   }
 
   /**
-   * Register a `Blade::if`-style conditional: `views.if('disk', (value) => …)` enables the
+   * Register a `if`-style conditional: `views.if('disk', (value) => …)` enables the
    * `@disk(…)` / `@unlessdisk(…)` / `@elsedisk(…)` / `@else` / `@enddisk` family, with the
    * directive arguments passed to the predicate at render time. Register conditions before the
    * templates that use them.

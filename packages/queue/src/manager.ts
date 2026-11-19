@@ -16,7 +16,7 @@ import type { EventsDispatcher } from './events'
 import type { FailedJobStore, Job } from './job'
 import type { Clock, Queue } from './queue'
 
-/** Builds a {@link Queue} for a named connection on demand - the `config/queue.php` driver closure. */
+/** Builds a {@link Queue} for a named connection on demand */
 export type QueueFactory = () => Queue
 
 /**

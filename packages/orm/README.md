@@ -1,6 +1,6 @@
 # @plinthjs/orm
 
-The Eloquent-equivalent ORM - Plinth's **Tier-2 flagship**. Depends on
+The Plinth ORM, Plinth's **Tier-2 flagship**. Depends on
 [`@plinthjs/support`](../support).
 
 > **Current scope: the async relationship-layer prototype.** Per

@@ -1,10 +1,10 @@
 /**
  * The recorded-entry vocabulary.
  *
- * Every observation Telescope makes (a request, a query, a thrown exception, …) is normalised into a
+ * Every observation Inspector makes (a request, a query, a thrown exception, …) is normalised into a
  * single {@link Entry} shape: a typed envelope carrying a free-form `content` bag plus searchable
  * `tags`. The {@link EntryType} union enumerates the kinds Plinth records, mirroring the conventional
- * Telescope's `EntryType` constants. The recorder ({@link Telescope}) produces entries; an
+ * Inspector's `EntryType` constants. The recorder ({@link Inspector}) produces entries; an
  * {@link EntryStore} persists and queries them.
  */
 
@@ -52,7 +52,7 @@ export interface Entry {
 }
 
 /**
- * A query narrowing which entries an {@link EntryStore} returns - the Telescope
+ * A query narrowing which entries an {@link EntryStore} returns - the Inspector
  * `EntryQueryOptions` equivalent. Every field is optional and combined with logical AND: an entry is
  * returned only when it matches every supplied criterion. An omitted field imposes no constraint.
  */

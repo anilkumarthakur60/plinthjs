@@ -153,7 +153,7 @@ describe('@continue / @break', () => {
     expect(render(template, { rows: [[1, 2], [3]] })).toBe('1;3;!')
   })
 
-  it('clamps a too-large level to the outermost loop (like Blade max())', () => {
+  it('clamps a too-large level to the outermost loop', () => {
     const template =
       '@foreach (rows as row)@foreach (row as cell)@break(9){{ cell }}@endforeach@endforeach'
     expect(render(template, { rows: [[1], [2]] })).toBe('')

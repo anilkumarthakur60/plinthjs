@@ -1,10 +1,10 @@
 /**
- * The persistence seams the Fortify actions operate over - the Fortify "you bring your own
+ * The persistence seams the Accounts actions operate over - the Accounts "you bring your own
  * user model" boundary. {@link UserRepository} is the four-method storage seam every action talks to
  * ({@link UserRepository.findByEmail | findByEmail}, {@link UserRepository.findById | findById},
  * {@link UserRepository.create | create}, {@link UserRepository.update | update}); {@link Hasher} is
  * the password-hashing seam (structurally the `@plinthjs/encryption` `Hasher`, kept local so this
- * package stays dependency-free). {@link FortifyUser} is the record-backed user the in-memory
+ * package stays dependency-free). {@link AccountUser} is the record-backed user the in-memory
  * {@link ArrayUserRepository} returns - it implements the `@plinthjs/auth` `Authenticatable` contract so
  * the same users flow straight into auth's guards and {@link PasswordBroker} without adaptation.
  */
@@ -39,7 +39,7 @@ export interface TwoFactorState {
  * A record-backed user returned by {@link ArrayUserRepository}. Implements the `@plinthjs/auth`
  * `Authenticatable` contract so it can be handed to auth's guards / {@link PasswordBroker} directly.
  */
-export class FortifyUser implements Authenticatable {
+export class AccountUser implements Authenticatable {
   /** Two-factor enrollment state; absent until {@link TwoFactorManager.enable} runs. */
   twoFactor: TwoFactorState | undefined
 
@@ -71,24 +71,24 @@ export class FortifyUser implements Authenticatable {
 }
 
 /**
- * The storage seam every Fortify action reads and writes through - the Fortify user
+ * The storage seam every Accounts action reads and writes through - the Accounts user
  * repository boundary. Implementations may be backed by an ORM, an external service, or memory.
  */
 export interface UserRepository {
   /** Find a user by email, or `null`. */
-  findByEmail(email: string): Promise<FortifyUser | null>
+  findByEmail(email: string): Promise<AccountUser | null>
   /** Find a user by primary key, or `null`. */
-  findById(id: string | number): Promise<FortifyUser | null>
+  findById(id: string | number): Promise<AccountUser | null>
   /** Persist a new user from `attributes`, returning the created record. */
-  create(attributes: UserAttributes): Promise<FortifyUser>
+  create(attributes: UserAttributes): Promise<AccountUser>
   /** Merge `attributes` into the user with `id`, returning the updated record (or `null` if absent). */
-  update(id: string | number, attributes: UserAttributes): Promise<FortifyUser | null>
+  update(id: string | number, attributes: UserAttributes): Promise<AccountUser | null>
 }
 
 /** Options for {@link ArrayUserRepository}. */
 export interface ArrayUserRepositoryOptions {
   /** Seed users to start with. Default none. */
-  users?: FortifyUser[]
+  users?: AccountUser[]
   /** Generator for a new user's id when `create` is called without one. Default an incrementing int. */
   nextId?: () => string | number
   /** Attribute name holding the email used by {@link ArrayUserRepository.findByEmail}. Default `email`. */
@@ -100,7 +100,7 @@ export interface ArrayUserRepositoryOptions {
  * Lookups are case-insensitive on email, matching the usual database collation.
  */
 export class ArrayUserRepository implements UserRepository {
-  private readonly store = new Map<string | number, FortifyUser>()
+  private readonly store = new Map<string | number, AccountUser>()
   private readonly emailField: string
   private readonly makeId: () => string | number
   private sequence = 0
@@ -113,7 +113,7 @@ export class ArrayUserRepository implements UserRepository {
     }
   }
 
-  findByEmail(email: string): Promise<FortifyUser | null> {
+  findByEmail(email: string): Promise<AccountUser | null> {
     const wanted = email.toLowerCase()
     for (const user of this.store.values()) {
       const value = user.getAttribute(this.emailField)
@@ -122,19 +122,19 @@ export class ArrayUserRepository implements UserRepository {
     return Promise.resolve(null)
   }
 
-  findById(id: string | number): Promise<FortifyUser | null> {
+  findById(id: string | number): Promise<AccountUser | null> {
     return Promise.resolve(this.store.get(id) ?? null)
   }
 
-  create(attributes: UserAttributes): Promise<FortifyUser> {
+  create(attributes: UserAttributes): Promise<AccountUser> {
     const attrs: UserAttributes = { ...attributes }
     if (attrs['id'] === undefined) attrs['id'] = this.makeId()
-    const user = new FortifyUser(attrs)
+    const user = new AccountUser(attrs)
     this.store.set(user.getAuthIdentifier(), user)
     return Promise.resolve(user)
   }
 
-  update(id: string | number, attributes: UserAttributes): Promise<FortifyUser | null> {
+  update(id: string | number, attributes: UserAttributes): Promise<AccountUser | null> {
     const user = this.store.get(id)
     if (user === undefined) return Promise.resolve(null)
     Object.assign(user.attributes, attributes)
@@ -142,7 +142,7 @@ export class ArrayUserRepository implements UserRepository {
   }
 
   /** Every stored user, in insertion order - convenience for assertions and seeding. */
-  all(): FortifyUser[] {
+  all(): AccountUser[] {
     return [...this.store.values()]
   }
 }

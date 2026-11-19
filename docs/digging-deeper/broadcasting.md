@@ -177,10 +177,10 @@ The package does not ship a driver that talks to the WebSocket server, but the s
 
 ```ts
 import type { Broadcaster, Channel } from '@plinthjs/broadcasting'
-import type { ReverbServer } from '@plinthjs/websockets'
+import type { WebSocketServer } from '@plinthjs/websockets'
 
 class WebSocketBroadcaster implements Broadcaster {
-  constructor(private readonly server: ReverbServer) {}
+  constructor(private readonly server: WebSocketServer) {}
 
   broadcast(channels: Channel[], event: string, payload: Record<string, unknown>) {
     for (const channel of channels) {

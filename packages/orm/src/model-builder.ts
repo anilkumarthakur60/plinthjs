@@ -1,5 +1,5 @@
 /**
- * `EloquentBuilder` - the persistence/read builder. It wraps a `@plinthjs/database` {@link DbQueryBuilder} so the full fluent surface
+ * `ModelBuilder` - the persistence/read builder. It wraps a `@plinthjs/database` {@link DbQueryBuilder} so the full fluent surface
  * (`where`/`orderBy`/`limit`/…) is available, while its terminal reads (`get`/`first`) **hydrate
  * model instances** - applying the model's global scopes (soft-delete excluded by default), any
  * registered local scopes, and eager `with()` loads.
@@ -14,13 +14,13 @@ import type { Model, ModelStatic } from './model'
 import type { EagerLoadSpec } from './query-builder'
 import type { Binding, QueryBuilder as DbQueryBuilder, Row } from '@plinthjs/database'
 
-/** A global scope: mutates every {@link EloquentBuilder} for the model. */
-export type GlobalScope = (builder: EloquentBuilder<Model>) => void
+/** A global scope: mutates every {@link ModelBuilder} for the model. */
+export type GlobalScope = (builder: ModelBuilder<Model>) => void
 
-/** A local scope: invoked by name via {@link EloquentBuilder.scope}. */
-export type LocalScope = (builder: EloquentBuilder<Model>, ...args: unknown[]) => void
+/** A local scope: invoked by name via {@link ModelBuilder.scope}. */
+export type LocalScope = (builder: ModelBuilder<Model>, ...args: unknown[]) => void
 
-export class EloquentBuilder<M extends Model> {
+export class ModelBuilder<M extends Model> {
   private readonly eager: EagerLoadSpec[] = []
   /** Soft-delete trash filtering: `default` excludes, `with` includes, `only` restricts. */
   private trashMode: 'default' | 'with' | 'only' = 'default'

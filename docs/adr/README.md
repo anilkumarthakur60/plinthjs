@@ -8,7 +8,7 @@ deleted.
 | ADR                                               | Title                                                                                | Status                 |
 | ------------------------------------------------- | ------------------------------------------------------------------------------------ | ---------------------- |
 | [0001](0001-nestjs-as-runtime.md)                 | Build on NestJS as the runtime                                                       | Accepted               |
-| [0002](0002-eloquent-on-typeorm.md)               | Eloquent on TypeORM (active-record mode)                                             | Accepted               |
+| [0002](0002-orm-on-typeorm.md)                    | The ORM on TypeORM (active-record mode)                                              | Accepted               |
 | [0003](0003-explicit-async-relationships.md)      | Relationships are explicit and async                                                 | Accepted               |
 | [0004](0004-build-full-stack-rendering.md)        | Build the full-stack rendering layer                                                 | Accepted               |
 | [0005](0005-ship-both-facades-and-di.md)          | Ship both facades and DI                                                             | Accepted               |

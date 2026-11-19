@@ -3,7 +3,7 @@
  *
  * A {@link FeatureManager} holds named feature definitions whose value is computed by a resolver
  * that may depend on a *scope* (a user, a team, a request - anything). Resolved values are cached
- * per (feature, scope) so a resolver runs **once per scope**, mirroring Pennant's in-request
+ * per (feature, scope) so a resolver runs **once per scope**, like an in-request
  * resolved-value store. Overrides ({@link FeatureManager.activate}/{@link FeatureManager.deactivate})
  * force a stored value regardless of the resolver, and {@link FeatureManager.for} mints a scoped
  * accessor bound to a single scope.
@@ -50,10 +50,9 @@ const NULL_SCOPE_KEY = '__plinth_null_scope__'
  *  - `undefined`/`null`: the global/null scope (a shared sentinel key).
  *  - primitives (`string`/`number`/`boolean`/`bigint`): keyed by `type:value` so `1` and `"1"`
  *    never collide.
- *  - objects exposing a `featureScopeIdentifier()` method: keyed by its return value (Pennant's
- *    `FeatureScopeable::toFeatureIdentifier` convention), checked first.
+ *  - objects exposing a `featureScopeIdentifier()` method: keyed by its return value (checked first).
  *  - objects exposing a `featureScopeId` or `id` property: keyed by that identifier (the
- *    Eloquent-model convention).
+ *    model convention).
  *  - anything else: keyed by `JSON.stringify`.
  */
 export function defaultScopeSerializer(scope?: unknown): string {
@@ -65,9 +64,9 @@ export function defaultScopeSerializer(scope?: unknown): string {
   }
 
   if (typeof scope === 'object') {
-    // Plain objects, Maps-as-bags, and class instances (e.g. an Eloquent-style model) alike: read
+    // Plain objects, Maps-as-bags, and class instances (e.g. an ORM model) alike: read
     // the identity convention reflectively before falling back to JSON. A `featureScopeIdentifier()`
-    // method (Pennant's `FeatureScopeable`) wins over the `featureScopeId`/`id` property.
+    // method wins over the `featureScopeId`/`id` property.
     const record = scope as Record<string, unknown>
     const method = record['featureScopeIdentifier']
     if (typeof method === 'function') {
@@ -286,9 +285,8 @@ export class FeatureManager {
   }
 
   /**
-   * Eagerly resolve and cache `names` (default: every defined feature) for `scope` - the
-   * `Feature::load` equivalent. Re-resolves and overwrites any value already cached for those
-   * features, mirroring Pennant's bulk hydration; use {@link FeatureManager.loadMissing} to skip
+   * Eagerly resolve and cache `names` (default: every defined feature) for `scope` Re-resolves and overwrites any value already cached for those
+   * features, in bulk; use {@link FeatureManager.loadMissing} to skip
    * ones already resolved. Returns the resolved name→value record for convenience.
    */
   async load(names?: readonly string[], scope?: unknown): Promise<Record<string, unknown>> {
@@ -437,7 +435,7 @@ export class ScopedFeatures {
  * first 48 bits of a SHA-256 digest are read as an unsigned integer and divided by `2 ** 48`; SHA-256
  * spreads its input evenly, so fractions are well-distributed and - crucially - the same seed always
  * yields the same fraction. 48 bits sits safely inside `Number.MAX_SAFE_INTEGER` (53 bits), so no
- * precision is lost. This is the deterministic core both {@link variant} and {@link Lottery} share.
+ * precision is lost. This is the deterministic core both {@link variant} and {@link Chance} share.
  */
 export function seedFraction(seed: string): number {
   const digest = createHash('sha256').update(seed).digest()
@@ -447,7 +445,7 @@ export function seedFraction(seed: string): number {
 
 /**
  * Deterministically pick one of `values` for a given `seed` (typically a serialized scope key) - a
- * dependency-free, `Lottery`-style weighted selector. The same `seed` always returns the same
+ * dependency-free, `Chance`-style weighted selector. The same `seed` always returns the same
  * element, so a feature resolver can assign a stable variant per scope:
  *
  * ```ts
@@ -504,17 +502,17 @@ export function variant<T>(values: readonly T[], seed: string, weights?: readonl
 }
 
 /**
- * A deterministic two-outcome lottery - the conventional API analogue, minus the
- * randomness. Constructed from odds (e.g. `Lottery.odds(1, 100)` for a 1-in-100 chance), it reports
+ * A deterministic two-outcome chance - the conventional API analogue, minus the
+ * randomness. Constructed from odds (e.g. `Chance.odds(1, 100)` for a 1-in-100 chance), it reports
  * whether a given `seed` *wins*. Because the verdict comes from {@link seedFraction}, the same seed
  * always wins or always loses - ideal for a stable per-scope rollout inside a feature resolver:
  *
  * ```ts
- * const rollout = Lottery.odds(1, 10) // 10% of scopes
+ * const rollout = Chance.odds(1, 10) // 10% of scopes
  * feature.define('beta', (scope) => rollout.wins(defaultScopeSerializer(scope)))
  * ```
  */
-export class Lottery {
+export class Chance {
   /**
    * @param chance The win probability in `[0, 1]`. A `seed` wins when its {@link seedFraction} falls
    *   below this value, so `0` never wins and `1` always wins.
@@ -522,25 +520,25 @@ export class Lottery {
   private constructor(private readonly chance: number) {}
 
   /**
-   * Build a lottery from integer-ish odds - `Lottery.odds(1, 100)` is a 1-in-100 (1%) chance, the
-   * `Lottery::odds` equivalent. `outOf` defaults to `100`, so `Lottery.odds(25)` is 25%.
+   * Build a chance from integer-ish odds - `Chance.odds(1, 100)` is a 1-in-100 (1%) chance, the
+   * `Chance::odds` equivalent. `outOf` defaults to `100`, so `Chance.odds(25)` is 25%.
    *
    * @throws RangeError if `outOf` is not positive or `wins` is negative/greater than `outOf`.
    */
-  static odds(wins: number, outOf = 100): Lottery {
-    if (outOf <= 0) throw new RangeError('Lottery.odds() denominator must be positive.')
+  static odds(wins: number, outOf = 100): Chance {
+    if (outOf <= 0) throw new RangeError('Chance.odds() denominator must be positive.')
     if (wins < 0 || wins > outOf) {
-      throw new RangeError('Lottery.odds() winning count must be within [0, outOf].')
+      throw new RangeError('Chance.odds() winning count must be within [0, outOf].')
     }
-    return new Lottery(wins / outOf)
+    return new Chance(wins / outOf)
   }
 
-  /** Build a lottery directly from a probability in `[0, 1]`. @throws RangeError if out of range. */
-  static chance(probability: number): Lottery {
+  /** Build a chance directly from a probability in `[0, 1]`. @throws RangeError if out of range. */
+  static chance(probability: number): Chance {
     if (probability < 0 || probability > 1) {
-      throw new RangeError('Lottery.chance() probability must be within [0, 1].')
+      throw new RangeError('Chance.chance() probability must be within [0, 1].')
     }
-    return new Lottery(probability)
+    return new Chance(probability)
   }
 
   /** Whether `seed` (typically a serialized scope key) wins. Deterministic per seed. */
@@ -548,7 +546,7 @@ export class Lottery {
     return seedFraction(seed) < this.chance
   }
 
-  /** The negation of {@link Lottery.wins}. */
+  /** The negation of {@link Chance.wins}. */
   loses(seed: string): boolean {
     return !this.wins(seed)
   }

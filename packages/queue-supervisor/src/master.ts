@@ -38,8 +38,8 @@ function aggregateState(states: readonly SupervisorState[]): SupervisorState {
 }
 
 /**
- * `MasterSupervisor` - supervises a collection of named {@link Supervisor}s, the Horizon
- * `MasterSupervisor` equivalent (headless). Add child supervisors with {@link MasterSupervisor.add};
+ * `MasterSupervisor` - supervises a collection of named {@link Supervisor}s
+ * (headless). Add child supervisors with {@link MasterSupervisor.add};
  * drive them all together with {@link MasterSupervisor.start}, {@link MasterSupervisor.pause},
  * {@link MasterSupervisor.continue}, and {@link MasterSupervisor.terminate}; observe the rolled-up
  * phase via {@link MasterSupervisor.state}. {@link MasterSupervisor.tick} ticks every child once and

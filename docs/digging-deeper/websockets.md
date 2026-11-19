@@ -16,14 +16,14 @@ The server implements the core of the protocol: connecting, subscribing, unsubsc
 
 ## Running the server
 
-Create a `ReverbServer` (also exported as `WebSocketServer`) and attach it to a `node:http` server. It listens for the `upgrade` event, completes the handshake, and manages each connection from then on. A request with a bad handshake has its socket destroyed.
+Create a `WebSocketServer` (also exported as `WebSocketServer`) and attach it to a `node:http` server. It listens for the `upgrade` event, completes the handshake, and manages each connection from then on. A request with a bad handshake has its socket destroyed.
 
 ```ts
 import { createServer } from 'node:http'
 
-import { ReverbServer } from '@plinthjs/websockets'
+import { WebSocketServer } from '@plinthjs/websockets'
 
-const websockets = new ReverbServer()
+const websockets = new WebSocketServer()
 
 const http = createServer()
 websockets.attach(http)
@@ -75,7 +75,7 @@ The client obtains its `auth` string from your application's authorization route
 ```ts
 import { createHmac, timingSafeEqual } from 'node:crypto'
 
-import { ReverbServer } from '@plinthjs/websockets'
+import { WebSocketServer } from '@plinthjs/websockets'
 
 const APP_KEY = 'app-key'
 const APP_SECRET = 'app-secret'
@@ -85,7 +85,7 @@ function sign(socketId: string, channel: string): string {
   return `${APP_KEY}:${hmac}`
 }
 
-const websockets = new ReverbServer({
+const websockets = new WebSocketServer({
   authorizeSubscription(connection, channel, auth) {
     const isProtected = channel.startsWith('private-') || channel.startsWith('presence-')
     if (!isProtected) return true
@@ -154,7 +154,7 @@ import {
   decodeFrames,
   encodeFrame,
   OPCODES,
-  ReverbServer,
+  WebSocketServer,
   type SocketLike,
 } from '@plinthjs/websockets'
 
@@ -184,7 +184,7 @@ class FakeSocket implements SocketLike {
   }
 }
 
-const websockets = new ReverbServer()
+const websockets = new WebSocketServer()
 const socket = new FakeSocket()
 websockets.handleConnection(socket)
 

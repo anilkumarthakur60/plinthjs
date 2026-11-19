@@ -10,7 +10,7 @@ import { dataGet, dataSet, isPlainObject, value as resolve } from './helpers'
 
 import type { Thunkable } from './helpers'
 
-/** Coerce any value into a `Fluent`-shaped attribute record (PHP's `(array)` cast, roughly). */
+/** Coerce any value into a `Fluent`-shaped attribute record. */
 function toAttributes(val: unknown): Record<string, unknown> {
   if (val === null || val === undefined) return {}
   if (isPlainObject(val)) return { ...val }
@@ -100,7 +100,7 @@ export class Fluent<T = unknown> implements Iterable<[string, T]> {
     return fallback
   }
 
-  /** The attribute at `key` as a truncated integer (parsing numeric strings, like PHP `intval`). */
+  /** The attribute at `key` as a truncated integer (parsing numeric strings). */
   integer(key: string, fallback = 0): number {
     const val = this.get(key)
     if (typeof val === 'number') return Number.isFinite(val) ? Math.trunc(val) : fallback
@@ -112,7 +112,7 @@ export class Fluent<T = unknown> implements Iterable<[string, T]> {
     return fallback
   }
 
-  /** The attribute at `key` as a float (parsing numeric strings, like PHP `floatval`). */
+  /** The attribute at `key` as a float (parsing numeric strings). */
   float(key: string, fallback = 0): number {
     const val = this.get(key)
     if (typeof val === 'number') return Number.isFinite(val) ? val : fallback
@@ -123,7 +123,7 @@ export class Fluent<T = unknown> implements Iterable<[string, T]> {
     return fallback
   }
 
-  /** The attribute at `key` as a boolean, with PHP `filter_var` semantics ('1', 'true', 'on', 'yes'). */
+  /** The attribute at `key` as a boolean, (accepts '1', 'true', 'on', 'yes'). */
   boolean(key: string, fallback = false): boolean {
     const val = this.get(key)
     if (typeof val === 'boolean') return val

@@ -1,6 +1,6 @@
 /**
  * The entry-store seam. A store is where
- * recorded {@link Entry} objects live: the recorder ({@link Telescope}) writes batches to it with
+ * recorded {@link Entry} objects live: the recorder ({@link Inspector}) writes batches to it with
  * {@link EntryStore.store}, and tooling reads them back with {@link EntryStore.get} /
  * {@link EntryStore.find}. Exposed as an interface so an in-memory array (the shipped
  * {@link ArrayEntryStore}), a database, or a test spy all satisfy it.
@@ -12,7 +12,7 @@
 import type { Entry, EntryFilter } from './entry'
 
 /**
- * Persists and queries recorded {@link Entry} objects - the Telescope `EntriesRepository`
+ * Persists and queries recorded {@link Entry} objects - the Inspector `EntriesRepository`
  * equivalent. The recorder appends batches via {@link store}; consumers read them back with
  * {@link get} / {@link find}; {@link prune} and {@link clear} reclaim space.
  */
@@ -54,7 +54,7 @@ export class ArrayEntryStore implements EntryStore {
 
   /** {@inheritDoc EntryStore.get} */
   get(filter?: EntryFilter): Entry[] {
-    // Walk newest-to-oldest so the result is reverse-chronological, matching Telescope's listing.
+    // Walk newest-to-oldest so the result is reverse-chronological, matching Inspector's listing.
     let result: Entry[] = []
     for (let i = this.entries.length - 1; i >= 0; i--) {
       result.push(this.entries[i]!)

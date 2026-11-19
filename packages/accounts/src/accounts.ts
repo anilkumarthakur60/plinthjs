@@ -1,10 +1,10 @@
 /**
- * `Fortify` - the registry that wires the headless auth actions and the two-factor manager to a single
+ * `Accounts` - the registry that wires the headless auth actions and the two-factor manager to a single
  * set of injected seams (a {@link UserRepository}, a {@link Hasher}, an optional `@plinthjs/auth`
- * `PasswordBroker`, and a clock). The Fortify service-provider equivalent: build it once, then
- * resolve ready-to-run actions ({@link Fortify.createNewUser | createNewUser},
- * {@link Fortify.attemptToAuthenticate | attemptToAuthenticate}, …) and the shared
- * {@link Fortify.twoFactor | twoFactor} manager from it. Every action is constructed fresh per call so
+ * `PasswordBroker`, and a clock). The Accounts service-provider equivalent: build it once, then
+ * resolve ready-to-run actions ({@link Accounts.createNewUser | createNewUser},
+ * {@link Accounts.attemptToAuthenticate | attemptToAuthenticate}, …) and the shared
+ * {@link Accounts.twoFactor | twoFactor} manager from it. Every action is constructed fresh per call so
  * nothing leaks state between requests.
  */
 import {
@@ -21,13 +21,13 @@ import { TwoFactorAuthenticationProvider, TwoFactorManager } from './two-factor'
 import type { Hasher, UserRepository } from './repository'
 import type { PasswordBroker } from '@plinthjs/auth'
 
-/** Construction options for {@link Fortify}. */
-export interface FortifyOptions {
+/** Construction options for {@link Accounts}. */
+export interface AccountsOptions {
   /** The storage seam every action reads and writes through. */
   repository: UserRepository
   /** The password-hashing seam (structurally the `@plinthjs/encryption` `Hasher`). */
   hasher: Hasher
-  /** The `@plinthjs/auth` password-reset broker; required only for {@link Fortify.resetUserPassword}. */
+  /** The `@plinthjs/auth` password-reset broker; required only for {@link Accounts.resetUserPassword}. */
   passwordBroker?: PasswordBroker
   /** The TOTP engine. Default a fresh {@link TwoFactorAuthenticationProvider}. */
   twoFactorProvider?: TwoFactorAuthenticationProvider
@@ -37,14 +37,14 @@ export interface FortifyOptions {
   recoveryCodeCount?: number
 }
 
-/** Wires Fortify's actions and two-factor manager to one set of injected seams. */
-export class Fortify {
+/** Wires Accounts's actions and two-factor manager to one set of injected seams. */
+export class Accounts {
   private readonly repository: UserRepository
   private readonly hasher: Hasher
   private readonly passwordBroker: PasswordBroker | undefined
   private readonly twoFactorManager: TwoFactorManager
 
-  constructor(options: FortifyOptions) {
+  constructor(options: AccountsOptions) {
     this.repository = options.repository
     this.hasher = options.hasher
     this.passwordBroker = options.passwordBroker
@@ -95,7 +95,7 @@ export class Fortify {
    */
   resetUserPassword(): ResetUserPassword {
     if (this.passwordBroker === undefined) {
-      throw new Error('Fortify: a passwordBroker is required to reset passwords.')
+      throw new Error('Accounts: a passwordBroker is required to reset passwords.')
     }
     return new ResetUserPassword(this.passwordBroker, this.repository, this.hasher)
   }

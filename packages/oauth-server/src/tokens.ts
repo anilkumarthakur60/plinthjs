@@ -1,16 +1,16 @@
 /**
- * Tokens and authorization codes - the Passport `Token`, `RefreshToken`, and `AuthCode`
- * model and repository equivalents.
+ * Tokens and authorization codes: the access token, refresh token, and authorization code
+ * records and their repositories.
  *
  * TOKEN SCHEME (deliberately OPAQUE, not JWT - to stay dependency-free): every issued credential is
  * a high-entropy random secret. Its PLAINTEXT is `${id}.${secret}` and is returned EXACTLY ONCE; at
  * rest only `sha256(secret)` is stored ({@link hashTokenSecret}). On presentation the id locates the
- * record and the secret is verified against the hash in constant time. This mirrors how Sanctum
- * stores personal access tokens, and unlike a JWT it requires no signing library - but it also means
+ * record and the secret is verified against the hash in constant time. Personal access tokens
+ * are stored the same way, and unlike a JWT this requires no signing library - but it also means
  * tokens are only meaningful to THIS server (no offline verification), which is the documented
  * trade-off for zero dependencies.
  *
- * The `.` separator is used (not Sanctum's `|`) so values are URL-safe with no escaping. Access and
+ * The `.` separator is used (not `|`, which personal access tokens use) so values are URL-safe with no escaping. Access and
  * refresh tokens, and authorization codes, all use the same opaque scheme.
  */
 import { createHash, randomBytes } from 'node:crypto'
@@ -56,7 +56,7 @@ export function formatTokenValue(id: string, secret: string): string {
 
 // ── Access tokens ─────────────────────────────────────────────────────────────
 
-/** The persisted shape of an access token - the columns of Passport's `oauth_access_tokens` table. */
+/** The persisted shape of an access token - the `oauth_access_tokens` columns. */
 export interface AccessTokenAttributes {
   /** The token id (the part before the `.` in the plaintext, used to look the record up). */
   id: string
@@ -117,7 +117,7 @@ export class AccessToken implements AccessTokenAttributes {
 
   /**
    * Whether the token is granted `scope`. The wildcard `'*'` grants every scope; any other scope
-   * must match an entry exactly. The Passport `tokenCan()` equivalent.
+   * must match an entry exactly.
    */
   can(scope: string): boolean {
     return this.scopes.includes('*') || this.scopes.includes(scope)
@@ -156,7 +156,7 @@ export class AccessToken implements AccessTokenAttributes {
 
 // ── Refresh tokens ────────────────────────────────────────────────────────────
 
-/** The persisted shape of a refresh token - the columns of Passport's `oauth_refresh_tokens`. */
+/** The persisted shape of a refresh token - the `oauth_refresh_tokens` columns. */
 export interface RefreshTokenAttributes {
   /** The refresh token id (the part before the `.` in the plaintext). */
   id: string
@@ -229,7 +229,7 @@ export class RefreshToken implements RefreshTokenAttributes {
 
 // ── Authorization codes ───────────────────────────────────────────────────────
 
-/** The persisted shape of an authorization code - the columns of Passport's `oauth_auth_codes`. */
+/** The persisted shape of an authorization code - the `oauth_auth_codes` columns. */
 export interface AuthCodeAttributes {
   /** The auth code id (the part before the `.` in the plaintext). */
   id: string
@@ -331,7 +331,7 @@ export class AuthCode implements AuthCodeAttributes {
 
 // ── Stores ────────────────────────────────────────────────────────────────────
 
-/** The persistence seam for access tokens - the Passport `TokenRepository` equivalent. */
+/** The persistence seam for access tokens. */
 export interface TokenStore {
   /** Find an access token by id, or `undefined`. */
   find(id: string): AccessToken | undefined

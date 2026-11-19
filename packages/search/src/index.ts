@@ -1,6 +1,6 @@
 /**
  * `@plinthjs/search` - Plinth's full-text search abstraction. A {@link Builder}
- * describes a search; an {@link Engine} executes it; a {@link ScoutManager} resolves named engines.
+ * describes a search; an {@link Engine} executes it; a {@link SearchManager} resolves named engines.
  * Ships a deps-free in-memory {@link CollectionEngine} as the default `collection` driver.
  */
 
@@ -20,11 +20,11 @@ export type {
   WhereInConstraint,
 } from './engine'
 
-export { ScoutManager } from './manager'
-export type { EngineFactory, ScoutManagerOptions } from './manager'
+export { SearchManager } from './manager'
+export type { EngineFactory, SearchManagerOptions } from './manager'
 
 export { makeSearchable } from './searchable'
-export type { MakeSearchableOptions, ScoutKey, Searchable, SearchableDocument } from './searchable'
+export type { MakeSearchableOptions, SearchKey, Searchable, SearchableDocument } from './searchable'
 
 /** The package version. */
 export const VERSION = '0.1.0'

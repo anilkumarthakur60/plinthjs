@@ -1,7 +1,7 @@
 # @plinthjs/search
 
 Plinth's full-text search abstraction. A `Builder` describes a
-search, an `Engine` executes it, and a `ScoutManager` resolves named engines. The package ships a
+search, an `Engine` executes it, and a `SearchManager` resolves named engines. The package ships a
 dependency-free, in-memory `CollectionEngine` as the default `collection` driver.
 
 ## Install
@@ -13,9 +13,9 @@ npm install @plinthjs/search
 ## Usage
 
 ```ts
-import { ScoutManager, makeSearchable, search } from '@plinthjs/search'
+import { SearchManager, makeSearchable, search } from '@plinthjs/search'
 
-const scout = new ScoutManager() // default engine: 'collection'
+const search = new SearchManager() // default engine: 'collection'
 
 // Wrap plain records so the engine knows their index, key and document.
 const posts = [
@@ -24,22 +24,22 @@ const posts = [
   { id: 3, title: 'Hello Again', status: 'published', views: 20 },
 ].map((post) => makeSearchable(post, { index: 'posts' }))
 
-// The `scout:import` equivalent. `undefined` targets the default engine.
-scout.import(undefined, posts)
+// The `search:import` equivalent. `undefined` targets the default engine.
+search.import(undefined, posts)
 
 // The `Post::search('hello')` equivalent.
-const results = search(scout.engine(), 'posts', 'hello')
+const results = search(search.engine(), 'posts', 'hello')
   .where('status', 'published')
   .orderBy('views', 'desc')
   .take(10)
   .get() // matched documents, in result order
 
-search(scout.engine(), 'posts', 'world').keys() // [1, 2]
+search(search.engine(), 'posts', 'world').keys() // [1, 2]
 ```
 
 ## Searchable records
 
-`makeSearchable(record, options)` returns a `Searchable` (`searchableAs()`, `getScoutKey()`,
+`makeSearchable(record, options)` returns a `Searchable` (`searchableAs()`, `getSearchKey()`,
 `toSearchableArray()`). The key field defaults to `'id'`, and the document defaults to a shallow copy
 of the record:
 
@@ -50,7 +50,7 @@ const doc = makeSearchable(
 )
 ```
 
-Any object implementing those three methods can be imported directly. `getScoutKey()` throws when
+Any object implementing those three methods can be imported directly. `getSearchKey()` throws when
 the key field is missing.
 
 ## The builder
@@ -67,7 +67,7 @@ const builder = search(engine, 'posts', 'widgets')
   .query((docs) => docs.filter((d) => Number(d['views']) > 5)) // raw refinement
 
 builder.raw() // { hits: [{ key, document, score }], total }
-builder.keys() // ScoutKey[]
+builder.keys() // SearchKey[]
 builder.get() // SearchableDocument[]
 
 const page = builder.paginate(15, 2)
@@ -77,19 +77,19 @@ const page = builder.paginate(15, 2)
 ## Engines and the manager
 
 ```ts
-import { CollectionEngine, ScoutManager, type Engine } from '@plinthjs/search'
+import { CollectionEngine, SearchManager, type Engine } from '@plinthjs/search'
 
-const scout = new ScoutManager({
+const search = new SearchManager({
   default: 'memory',
   engines: { memory: () => new CollectionEngine() },
 })
 
-// Register a custom driver (the `Scout::extend` equivalent).
-scout.extend('remote', (): Engine => new MyRemoteEngine())
+// Register a custom driver (the `Search::extend` equivalent).
+search.extend('remote', (): Engine => new MyRemoteEngine())
 
-scout.engine() // the default engine, built once and cached
-scout.engine('remote')
-scout.flush('remote', 'posts') // the `scout:flush` equivalent
+search.engine() // the default engine, built once and cached
+search.engine('remote')
+search.flush('remote', 'posts') // the `search:flush` equivalent
 ```
 
 An `Engine` implements `update(index, documents)`, `delete(index, keys)`, `search(index, query)`,

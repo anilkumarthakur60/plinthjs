@@ -378,12 +378,12 @@ Queries made with `Model.query()` (the relationship builder) and relations loade
 A global scope is a function added to the `globalScopes` array. It receives the builder and runs for every query on the model, just before execution:
 
 ```ts
-import type { EloquentBuilder } from '@plinthjs/orm'
+import type { ModelBuilder } from '@plinthjs/orm'
 
 class ActiveUser extends Model {
   static override table = 'users'
   static override globalScopes = [
-    (query: EloquentBuilder<Model>) => {
+    (query: ModelBuilder<Model>) => {
       query.where('active', true)
     },
   ]
@@ -402,10 +402,10 @@ A local scope is a named function in the `scopes` map. Call it with `scope(name,
 class Post extends Model {
   static override table = 'posts'
   static override scopes = {
-    popular: (query: EloquentBuilder<Model>) => {
+    popular: (query: ModelBuilder<Model>) => {
       query.where('votes', '>', 100)
     },
-    ofAuthor: (query: EloquentBuilder<Model>, authorId: unknown) => {
+    ofAuthor: (query: ModelBuilder<Model>, authorId: unknown) => {
       query.where('user_id', authorId as number)
     },
   }
@@ -428,7 +428,7 @@ class Session extends Model {
 
   static override prunable() {
     const cutoff = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString()
-    return this.newQuery().where('last_seen_at', '<', cutoff) as unknown as EloquentBuilder<Model>
+    return this.newQuery().where('last_seen_at', '<', cutoff) as unknown as ModelBuilder<Model>
   }
 }
 

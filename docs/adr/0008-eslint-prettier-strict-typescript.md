@@ -26,7 +26,7 @@ correctness only; `eslint-config-prettier` disables every stylistic rule Prettie
 **Linting - ESLint**, type-aware:
 
 - `typescript-eslint` `strictTypeChecked` + `stylisticTypeChecked`
-- `eslint-plugin-import-x` - notably `no-cycle` (caught a real ORM `model ↔ eloquent ↔ query-builder`
+- `eslint-plugin-import-x` - notably `no-cycle` (caught a real ORM `model ↔ model-builder ↔ query-builder`
   cycle) and import ordering
 - `eslint-plugin-unicorn` (recommended, minus a few rules that fight idiomatic / DI code)
 - `@vitest/eslint-plugin` for tests (blocks stray `.only`)

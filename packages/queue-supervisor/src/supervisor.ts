@@ -6,12 +6,12 @@
  *
  * ## Logical workers, not OS processes
  *
- * Horizon supervises real `queue:work` *processes*. Spawning OS processes is heavy and
+ * Spawning real OS processes is heavy and
  * non-deterministic, so Plinth models a "worker" as a **logical concurrency slot** over an injected
  * {@link WorkLoop} - a function `(queue) => Promise<WorkSummary>`. Each "process" is one allotment in
  * the per-queue allocation; one {@link Supervisor.tick} fans out exactly that many concurrent
  * work-loop calls. This keeps the whole supervisor - scaling, balancing, lifecycle - fully testable
- * with a fake work loop and no real processes, while preserving Horizon's semantics. The default
+ * with a fake work loop and no real processes, The default
  * {@link workLoopFor} wraps a real `@plinthjs/queue` {@link Queue.work}.
  *
  * ## Lifecycle
@@ -48,18 +48,18 @@ export type WorkLoop = (queue: string) => Promise<WorkSummary>
 
 /**
  * Reports the number of jobs currently pending on a queue - the seam the auto-balancer reads load
- * from (the Horizon `AutoScaler` "size" probe). The default ({@link pendingSizeFor}) reads a real
+ * from. The default ({@link pendingSizeFor}) reads a real
  * {@link Queue.size}; tests inject a fake to script load and assert the resulting allocation.
  */
 export type PendingSize = (queue: string) => number
 
-/** How a {@link Supervisor} distributes its process pool across its queues - Horizon's `balance`. */
+/** How a {@link Supervisor} distributes its process pool across its queues */
 export type BalanceStrategy = 'simple' | 'auto' | 'off'
 
 /** Lifecycle phase of a {@link Supervisor} - the `running`/`paused`/`terminated` state machine. */
 export type SupervisorState = 'running' | 'paused' | 'terminated'
 
-/** Construction options for a {@link Supervisor} - the Horizon `SupervisorOptions` equivalent. */
+/** Construction options for a {@link Supervisor} */
 export interface SupervisorOptions {
   /** Queues this supervisor drains, in priority order - the `--queue` list. Must be non-empty. */
   queues: string[]
@@ -71,7 +71,7 @@ export interface SupervisorOptions {
    */
   minProcesses?: number
   /**
-   * How to spread {@link SupervisorOptions.maxProcesses} across the queues - Horizon's `balance`:
+   * How to spread {@link SupervisorOptions.maxProcesses} across the queues:
    * `'off'` puts the whole pool on the first queue; `'simple'` splits it evenly; `'auto'` shifts
    * slots toward busier queues each rebalance. Defaults to `'off'`.
    */
@@ -83,8 +83,8 @@ export interface SupervisorOptions {
    */
   balanceMaxShift?: number
   /**
-   * Minimum milliseconds between `'auto'` rebalances - the `balanceCooldown` equivalent (seconds in
-   * Horizon, milliseconds here to match the injected {@link Clock}). A {@link Supervisor.tick} within
+   * Minimum milliseconds between `'auto'` rebalances - the `balanceCooldown` equivalent (in
+   * milliseconds, to match the injected {@link Clock}). A {@link Supervisor.tick} within
    * the cooldown of the last rebalance leaves the allocation untouched. Defaults to `0` (rebalance
    * every tick). Ignored unless `balance` is `'auto'`.
    */
@@ -128,7 +128,7 @@ function sumSummaries(summaries: readonly WorkSummary[]): WorkSummary {
 
 /**
  * `Supervisor` - manages a pool of logical worker slots draining one or more queues through an
- * injected {@link WorkLoop}, the Horizon `Supervisor` equivalent (headless). It tracks a per-queue
+ * injected {@link WorkLoop} (headless). It tracks a per-queue
  * allocation ({@link Supervisor.processes}), supports manual {@link Supervisor.scale} and an automatic
  * {@link SupervisorOptions.balance | balancer} that shifts slots toward busier queues, and exposes a
  * `running`/`paused`/`terminated` lifecycle.
@@ -253,7 +253,7 @@ export class Supervisor {
   }
 
   /**
-   * The current per-queue slot allocation as a plain map (queue name → slot count) - the Horizon
+   * The current per-queue slot allocation as a plain map (queue name → slot count) - the
    * "processes per queue" view. A defensive copy: mutating it does not affect the supervisor.
    */
   processes(): Record<string, number> {

@@ -98,7 +98,7 @@ router.post('/reset-password', async (request) => {
 
 The credentials you pass, minus `token` and `password`, are used to find the user, so `{ email, token, password }` looks the user up by email. A token is single use: a second `reset()` with the same token returns `PasswordStatus.InvalidToken`.
 
-Your callback does the actual persistence. Hash the password with your `Hasher` and write it through your user storage. With the actions from [Accounts](/security/accounts), `fortify.resetUserPassword().handle(...)` wraps this call for you and uses your repository.
+Your callback does the actual persistence. Hash the password with your `Hasher` and write it through your user storage. With the actions from [Accounts](/security/accounts), `accounts.resetUserPassword().handle(...)` wraps this call for you and uses your repository.
 
 ### Token lifetime and throttling
 

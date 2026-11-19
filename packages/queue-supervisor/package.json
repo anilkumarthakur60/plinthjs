@@ -1,6 +1,6 @@
 {
   "name": "@plinthjs/queue-supervisor",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "description": "Plinth queue supervisor and metrics.",
   "keywords": [
     "plinth",

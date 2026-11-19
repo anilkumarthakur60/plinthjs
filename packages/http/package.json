@@ -1,6 +1,6 @@
 {
   "name": "@plinthjs/http",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "description": "Plinth HTTP layer: router, request/response, middleware, kernel over node:http.",
   "keywords": [
     "plinth",

@@ -3092,6 +3092,9 @@ const plinthPackageJson = `{
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "dev": "tsx watch public/index.ts",
     "start": "tsx public/index.ts",
@@ -3131,6 +3134,9 @@ const apiPackageJson = `{
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "dev": "tsx watch public/index.ts",
     "start": "tsx public/index.ts",
@@ -3166,6 +3172,9 @@ const reactPackageJson = `{
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "dev": "tsx watch public/index.ts",
     "start": "tsx public/index.ts",
@@ -3210,6 +3219,9 @@ const vuePackageJson = `{
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "dev": "tsx watch public/index.ts",
     "start": "tsx public/index.ts",

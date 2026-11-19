@@ -465,10 +465,12 @@ describe('the plinth command', () => {
       const pkg = JSON.parse(fs.files.get('/cli/package.json') ?? '{}') as {
         scripts?: Record<string, string>
         devDependencies?: Record<string, string>
+        engines?: Record<string, string>
       }
       expect(pkg.scripts?.['plinth']).toBe('plinth')
       expect(pkg.devDependencies?.['@plinthjs/cli']).toBeDefined()
       expect(pkg.devDependencies?.['tsx']).toBeDefined()
+      expect(pkg.engines?.['node']).toBe('>=22')
       expect(written).not.toContain('plinth')
       expect(written).toContain('src/console.ts')
       expect(allContents(fs)).not.toContain('tsx plinth')

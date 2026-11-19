@@ -3,9 +3,9 @@ name: Release
 # On every push to main:
 #   - pending changesets -> open/refresh the "Version Packages" PR
 #   - no pending changesets -> publish every package version not yet on npm
-# Publishing uses npm trusted publishing (OIDC): no npm token or OTP. Packages that are not
-# on npm yet cannot have a trusted publisher, so their first publish falls back to the
-# NPM_TOKEN secret when it is set.
+# Publishing uses npm trusted publishing (OIDC): there is no npm token or OTP anywhere. A
+# brand-new package cannot have a trusted publisher until it exists, so its very first publish is
+# done once by hand (see RELEASING.md).
 
 on:
   push:
@@ -58,5 +58,3 @@ jobs:
           createGithubReleases: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          # Only used for packages without a trusted publisher yet (first publish).
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}

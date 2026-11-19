@@ -6,7 +6,7 @@ There are two ways to start with Plinth. The scaffolder, `create-plinthjs-app`, 
 
 ## Requirements
 
-Plinth runs on Node.js. Every package declares `node >= 20` in its `engines` field, but the generated application uses SQLite by default through Node's built-in `node:sqlite` module, which is only available in Node 22 and newer. Use a current Node 22 (or newer) release if you want the default setup to work with no extra steps.
+Plinth runs on Node.js 22 or newer. Every package declares `node >= 22` in its `engines` field: Node 20 reached end of life in April 2026, and the generated application uses SQLite by default through Node's built-in `node:sqlite` module, which needs Node 22.
 
 You also need a package manager. The scaffolder detects whether it was started by npm, pnpm, or yarn and uses the same one to install dependencies.
 

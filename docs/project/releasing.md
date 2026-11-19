@@ -26,8 +26,8 @@ The workflow uses npm **trusted publishing** (OIDC). GitHub proves to npm that t
 comes from `.github/workflows/release.yml` in this repo, so there is no npm token or OTP.
 
 npm only lets you register a trusted publisher on a package that already exists, so a
-**brand-new package** needs one first publish another way. The workflow uses the `NPM_TOKEN`
-repository secret for that when it is set.
+**brand-new package** needs its very first publish by hand, once (see below). After that it is
+released by the workflow like every other package.
 
 ## One-time setup
 
@@ -36,16 +36,18 @@ repository secret for that when it is set.
    ```bash
    pnpm release:trust
    ```
-   npm asks for 2FA once. Packages not on npm yet are listed as skipped.
-2. **First publish of packages that are not on npm yet.** Either:
-   - add an npm **granular access token** as the repository secret `NPM_TOKEN`
-     (npmjs.com, Access Tokens, Generate New Token, Granular: read and write on the
-     `@plinthjs` scope and `create-plinthjs-app`, short expiry), then run the workflow
-     (Actions, Release, Run workflow); or
-   - publish them once locally with `pnpm release`.
+   npm asks you to approve in the browser (a passkey is enough). Packages that are not on npm
+   yet are listed as skipped. A trust entry must be used by a successful workflow publish within
+   2 days, or it expires; if it does, run the command again.
+2. **First publish of a brand-new package.** Build it, then publish it once by hand and trust it:
+   ```bash
+   pnpm --filter <package> build
+   cd packages/<package> && npm publish --access public   # approve in the browser
+   cd ../.. && pnpm release:trust
+   ```
+   The next release publishes its following version through the workflow.
 
-   Then run `pnpm release:trust` again so the new packages trust the workflow too, and
-   delete the `NPM_TOKEN` secret.
+There is no npm token in the repository settings, and none should be added.
 
 ## Locking down publishing (optional, after the first successful release)
 

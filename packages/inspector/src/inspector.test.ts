@@ -390,3 +390,55 @@ describe('registerWatcher', () => {
     expect(returned).toBe(watcher)
   })
 })
+
+describe('async batches and ids', () => {
+  it('withBatch follows async work past the first await and isolates concurrent batches', async () => {
+    const store = new ArrayEntryStore()
+    const inspector = new Inspector({ store })
+    const run = (batch: string, delay: number): Promise<void> =>
+      inspector.withBatch(batch, async () => {
+        inspector.record('log', { batch, at: 'before' })
+        await new Promise((resolve) => setTimeout(resolve, delay))
+        inspector.record('log', { batch, at: 'after' })
+      })
+    await Promise.all([run('a', 5), run('b', 1)])
+    for (const entry of store.get()) {
+      expect(entry.batchId).toBe(entry.content['batch'])
+    }
+    expect(store.get()).toHaveLength(4)
+    expect(inspector.currentBatch()).toBe('default')
+  })
+
+  it('newBatch can be ended', () => {
+    const inspector = new Inspector({ batchIds: () => 'b-1' })
+    expect(inspector.newBatch()).toBe('b-1')
+    expect(inspector.currentBatch()).toBe('b-1')
+    inspector.endBatch()
+    expect(inspector.currentBatch()).toBe('default')
+  })
+
+  it('default ids are unique and not a per-process counter', () => {
+    const a = new Inspector().record('log', {})!
+    const b = new Inspector().record('log', {})!
+    expect(a.id).not.toBe(b.id)
+    expect(a.id).toMatch(/^[0-9a-f-]{36}$/)
+  })
+
+  it('batch ids do not reuse the entry id generator state when only ids is given', () => {
+    let n = 0
+    const inspector = new Inspector({ ids: () => `e${String(++n)}` })
+    const batch = inspector.newBatch()
+    inspector.record('log', {})
+    expect(n).toBe(1)
+    expect(batch).not.toMatch(/^e\d+$/)
+  })
+})
+
+describe('recordQuery slow threshold', () => {
+  it('uses the per-call slowMs, then the constructor default, then 100', () => {
+    const inspector = new Inspector({ slowQueryMs: 500 })
+    expect(inspector.recordQuery('select 1', [], 200)?.tags).toEqual([])
+    expect(inspector.recordQuery('select 1', [], 200, undefined, 50)?.tags).toEqual(['slow'])
+    expect(new Inspector().recordQuery('select 1', [], 100)?.tags).toEqual(['slow'])
+  })
+})

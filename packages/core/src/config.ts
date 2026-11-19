@@ -202,12 +202,21 @@ function describeType(value: unknown): string {
   return typeof value
 }
 
+/** The result of {@link parseDotenvDetailed}: the values plus which keys were written in quotes. */
+export interface ParsedDotenv {
+  values: Record<string, string>
+  /** Keys whose value was wrapped in single or double quotes in the file. */
+  quoted: Set<string>
+}
+
 /**
- * Parse `.env`-style content into a flat record. Supports `KEY=value`, `export KEY=value`,
- * `#` comments, blank lines, single/double quoting, and `\n`/`\t` escapes inside double quotes.
+ * Parse `.env`-style content into a flat record plus the set of quoted keys. Supports `KEY=value`,
+ * `export KEY=value`, `#` comments, blank lines, single/double quoting, and `\n`/`\t` escapes inside
+ * double quotes.
  */
-export function parseDotenv(content: string): Record<string, string> {
-  const out: Record<string, string> = {}
+export function parseDotenvDetailed(content: string): ParsedDotenv {
+  const values: Record<string, string> = {}
+  const quoted = new Set<string>()
   for (const rawLine of content.split(/\r?\n/)) {
     const line = rawLine.trim()
     if (line === '' || line.startsWith('#')) continue
@@ -226,16 +235,43 @@ export function parseDotenv(content: string): Record<string, string> {
         .replaceAll(String.raw`\n`, '\n')
         .replaceAll(String.raw`\t`, '\t')
         .replaceAll(String.raw`\"`, '"')
+      quoted.add(key)
     } else if (value.length >= 2 && value.startsWith("'") && value.endsWith("'")) {
       value = value.slice(1, -1)
+      quoted.add(key)
     } else {
       // strip trailing inline comment on unquoted values
       const hash = value.indexOf(' #')
       if (hash !== -1) value = value.slice(0, hash).trim()
     }
-    out[key] = value
+    values[key] = value
   }
-  return out
+  return { values, quoted }
+}
+
+/** Parse `.env`-style content into a flat record (see {@link parseDotenvDetailed}). */
+export function parseDotenv(content: string): Record<string, string> {
+  return parseDotenvDetailed(content).values
+}
+
+/** Keys loaded from quoted `.env` values; {@link env} returns these verbatim as strings. */
+const quotedEnvKeys = new Set<string>()
+
+/**
+ * Load `.env` content into `target` (default `process.env`) without overriding variables that are
+ * already set, and remember which keys were quoted so {@link env} keeps them as strings
+ * (`ZIP="00123"` stays `"00123"`). Returns the keys that were applied.
+ */
+export function loadDotenv(content: string, target: EnvSource = defaultSource()): string[] {
+  const { values, quoted } = parseDotenvDetailed(content)
+  const applied: string[] = []
+  for (const [key, value] of Object.entries(values)) {
+    if (target[key] !== undefined) continue
+    target[key] = value
+    applied.push(key)
+    if (quoted.has(key)) quotedEnvKeys.add(key)
+  }
+  return applied
 }
 
 /** A loose environment source (defaults to `process.env` when available). */
@@ -247,9 +283,11 @@ function defaultSource(): EnvSource {
 }
 
 /**
- * Read an environment variable with conventional coercion: `true`/`false` → boolean,
- * `null`/`(null)` → null, `empty`/`(empty)` → '', numeric strings → number. Returns `def`
- * (resolved if a thunk) when unset.
+ * Read an environment variable with conventional coercion (case-insensitive): `true`/`false` to
+ * boolean, `null`/`(null)` to null, `empty`/`(empty)` to `''`, and strings matching
+ * `^-?\d+(\.\d+)?$` to number, except integers with a leading zero (`007`, `00123`), which stay
+ * strings so zip codes and ids keep their digits. Values loaded from a quoted `.env` entry via
+ * {@link loadDotenv} are never coerced. Returns `def` (resolved if a thunk) when unset.
  */
 export function env<T = string>(
   key: string,
@@ -259,6 +297,10 @@ export function env<T = string>(
   const raw = source[key]
   if (raw === undefined) {
     return typeof def === 'function' ? (def as () => T)() : def
+  }
+
+  if (quotedEnvKeys.has(key)) {
+    return raw
   }
 
   switch (raw.toLowerCase()) {
@@ -278,7 +320,7 @@ export function env<T = string>(
     }
   }
 
-  if (raw !== '' && !Number.isNaN(Number(raw)) && /^-?\d+(\.\d+)?$/.test(raw)) {
+  if (/^-?\d+(\.\d+)?$/.test(raw) && !/^-?0\d/.test(raw)) {
     return Number(raw)
   }
   return raw

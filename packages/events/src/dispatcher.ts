@@ -107,6 +107,20 @@ export const runInlineQueue: QueueSeam = {
   },
 }
 
+/**
+ * An event class (constructor). Passing one to `listen`/`once`/`forget`/`hasListeners` addresses
+ * the event by its class name, the same name `dispatch(instance)` uses.
+ */
+export type EventClass = abstract new (...args: never[]) => object
+
+/** An event addressed either by its string name or by its class. */
+export type EventName = string | EventClass
+
+/** Resolve an event name or class to the string key listeners are stored under. */
+function eventKey(event: EventName): string {
+  return typeof event === 'string' ? event : event.name
+}
+
 /** Internal record pairing a concrete listener with its one-shot and queued flags. */
 interface ListenerEntry {
   readonly listener: Listener
@@ -121,6 +135,12 @@ interface WildcardEntry {
   readonly listener: WildcardListener
   readonly once: boolean
   readonly queued: boolean
+}
+
+/** Split a `dispatch`/`until` argument into `[name, payload]`: an object event is its own payload. */
+function resolveEvent(event: string | object, payload: unknown): [string, unknown] {
+  if (typeof event === 'string') return [event, payload]
+  return [event.constructor.name, event]
 }
 
 /** Returns `true` when an event name contains a `*` segment and must be treated as a pattern. */
@@ -176,24 +196,35 @@ export class Dispatcher {
   /**
    * Register a `listener` for one or more events. A `*` anywhere in the event name registers a
    * wildcard listener (which receives `(eventName, payload)`); otherwise the listener is concrete
-   * (receiving `(payload, eventName)`).
+   * (receiving `(payload, eventName)`). When `event` is an event class, the listener receives the
+   * event instance typed as that class.
    */
-  listen(event: string | string[], listener: EventListener): this {
+  listen<TEvent extends object>(
+    event: abstract new (...args: never[]) => TEvent,
+    listener: (event: TEvent, eventName: string) => unknown,
+  ): this
+  listen(event: EventName | EventName[], listener: EventListener): this
+  listen(event: EventName | EventName[], listener: (...args: never[]) => unknown): this {
     const events = Array.isArray(event) ? event : [event]
     for (const name of events) {
-      this.addListener(name, listener, false)
+      this.addListener(eventKey(name), listener as EventListener, false)
     }
     return this
   }
 
   /**
    * Register a `listener` that is removed immediately after its first invocation. Wildcard
-   * patterns are supported.
+   * patterns are supported. Like {@link listen}, an event class types the listener's event.
    */
-  once(event: string | string[], listener: EventListener): this {
+  once<TEvent extends object>(
+    event: abstract new (...args: never[]) => TEvent,
+    listener: (event: TEvent, eventName: string) => unknown,
+  ): this
+  once(event: EventName | EventName[], listener: EventListener): this
+  once(event: EventName | EventName[], listener: (...args: never[]) => unknown): this {
     const events = Array.isArray(event) ? event : [event]
     for (const name of events) {
-      this.addListener(name, listener, true)
+      this.addListener(eventKey(name), listener as EventListener, true)
     }
     return this
   }
@@ -204,11 +235,19 @@ export class Dispatcher {
    *
    * If any listener returns `false`, propagation stops and the results collected so far are
    * returned.
+   *
+   * An event object (a class instance) may be passed as the only argument: its class name is the
+   * event name and the instance is the payload. That is the `dispatch(event: object)` shape the
+   * cache, auth, logging, mail, queue and notifications seams expect, so a `Dispatcher` can be
+   * handed to them directly.
    */
-  async dispatch(event: string, payload?: unknown): Promise<unknown[]> {
+  dispatch(event: string, payload?: unknown): Promise<unknown[]>
+  dispatch(event: object): Promise<unknown[]>
+  async dispatch(event: string | object, payload?: unknown): Promise<unknown[]> {
+    const [name, data] = resolveEvent(event, payload)
     const results: unknown[] = []
-    for (const invoke of this.matchingListeners(event)) {
-      const result = await invoke(event, payload)
+    for (const invoke of this.matchingListeners(name)) {
+      const result = await invoke(name, data)
       if (result === false) {
         return results
       }
@@ -222,9 +261,12 @@ export class Dispatcher {
    * value (later listeners are not invoked). Returns `undefined` when no listener yields a value.
    *
    */
-  async until(event: string, payload?: unknown): Promise<unknown> {
-    for (const invoke of this.matchingListeners(event)) {
-      const result = await invoke(event, payload)
+  until(event: string, payload?: unknown): Promise<unknown>
+  until(event: object): Promise<unknown>
+  async until(event: string | object, payload?: unknown): Promise<unknown> {
+    const [name, data] = resolveEvent(event, payload)
+    for (const invoke of this.matchingListeners(name)) {
+      const result = await invoke(name, data)
       if (result !== null && result !== undefined) {
         return result
       }
@@ -236,10 +278,11 @@ export class Dispatcher {
    * Remove every listener - concrete and wildcard - registered for the exact event name (or
    * wildcard pattern) `event`.
    */
-  forget(event: string): this {
-    this.listeners.delete(event)
+  forget(event: EventName): this {
+    const key = eventKey(event)
+    this.listeners.delete(key)
     for (let i = this.wildcards.length - 1; i >= 0; i--) {
-      if (this.wildcards[i]!.pattern === event) {
+      if (this.wildcards[i]!.pattern === key) {
         this.wildcards.splice(i, 1)
       }
     }
@@ -250,7 +293,7 @@ export class Dispatcher {
    * Whether any listener would fire for `event` - including wildcard listeners whose pattern
    * matches.
    */
-  hasListeners(event: string): boolean {
+  hasListeners(event: EventName): boolean {
     return this.listenerCount(event) > 0
   }
 
@@ -259,11 +302,12 @@ export class Dispatcher {
    * `event` is itself a wildcard pattern, the concrete listeners registered under that exact
    * pattern string are counted (mirroring how {@link forget} addresses them).
    */
-  listenerCount(event: string): number {
-    const direct = this.listeners.get(event)?.length ?? 0
+  listenerCount(event: EventName): number {
+    const key = eventKey(event)
+    const direct = this.listeners.get(key)?.length ?? 0
     let wildcard = 0
     for (const entry of this.wildcards) {
-      if (entry.matches(event)) wildcard++
+      if (entry.matches(key)) wildcard++
     }
     return direct + wildcard
   }

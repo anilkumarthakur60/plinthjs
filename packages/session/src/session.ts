@@ -44,6 +44,9 @@ export class Session {
   /** Mints fresh ids for {@link Session.regenerate}/{@link Session.invalidate} with no explicit id. */
   private idGenerator: (() => string) | undefined
 
+  /** Ids this session has rotated away from; the manager destroys them in the store on save. */
+  private retiredIds: string[] = []
+
   constructor(
     private id: string,
     private attributes: Record<string, unknown> = {},
@@ -326,6 +329,7 @@ export class Session {
    * is minted from the generator the {@link SessionManager} installed on start.
    */
   regenerate(newId: string = this.freshId()): void {
+    this.retire()
     this.setId(newId)
     this.regenerateToken()
   }
@@ -337,7 +341,24 @@ export class Session {
    */
   invalidate(newId: string = this.freshId()): void {
     this.flush()
+    this.retire()
     this.setId(newId)
+  }
+
+  /**
+   * Take (and clear) the ids this session rotated away from, so the {@link SessionManager} can
+   * destroy their store entries. Without this the pre-rotation session would stay readable by
+   * anyone who held the old id (the fixation window regenerate exists to close).
+   */
+  takeRetiredIds(): string[] {
+    const ids = this.retiredIds
+    this.retiredIds = []
+    return ids
+  }
+
+  /** Remember the current id as retired (once) before it is replaced. */
+  private retire(): void {
+    if (!this.retiredIds.includes(this.id)) this.retiredIds.push(this.id)
   }
 
   // --- Previous URL ---------------------------------------------------------

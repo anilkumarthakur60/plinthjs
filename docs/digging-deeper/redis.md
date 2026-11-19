@@ -30,7 +30,7 @@ const connection = redis.connection() // the default connection
 await connection.connect() // open the socket
 ```
 
-You must call `connect()` before running commands. A command issued on a connection that is not open rejects with `RedisError: Connection is not open. Call connect() first.` `connect()` is safe to call more than once: concurrent calls share the same attempt.
+Calling `connect()` is optional: the first command on a connection that is not open connects it first (and does so again after the connection was closed). Call it explicitly to fail fast at startup. `connect()` is safe to call more than once: concurrent calls share the same attempt.
 
 The connection options are:
 

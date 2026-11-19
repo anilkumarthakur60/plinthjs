@@ -358,12 +358,17 @@ export class RedisConnection {
   /**
    * Send a raw command and resolve with its parsed reply - the `Redis::command` equivalent. The
    * command is encoded to RESP, written to the socket, and a resolver is queued; the next inbound
-   * frame settles it (an error frame rejects with the {@link RedisError}). Auto-connects on first use.
+   * frame settles it (an error frame rejects with the {@link RedisError}). Connects lazily: the first
+   * command on a connection that is not open (never connected, or closed since) runs
+   * {@link RedisConnection.connect} first, so an explicit `connect()` is optional.
    *
    * @param args The command name followed by its arguments.
    * @returns The parsed reply, or a rejection carrying the server's {@link RedisError}.
    */
   command(...args: (string | number | Buffer)[]): Promise<RedisReply> {
+    if (this.socket === undefined) {
+      return this.connect().then(() => this.command(...args))
+    }
     return new Promise<RedisReply>((resolve, reject) => {
       const socket = this.socket
       if (socket === undefined) {
@@ -384,6 +389,9 @@ export class RedisConnection {
    * @returns The replies, one per command, in the same order.
    */
   pipeline(commands: (string | number | Buffer)[][]): Promise<RedisReply[]> {
+    if (this.socket === undefined) {
+      return this.connect().then(() => this.pipeline(commands))
+    }
     const replies = commands.map(
       (args) =>
         new Promise<RedisReply>((resolve, reject) => {

@@ -4,7 +4,7 @@
  * events fired without any listener actually running.
  */
 
-import type { EventListener, QueueSeam, Subscriber } from './dispatcher'
+import type { EventListener, EventName, QueueSeam, Subscriber } from './dispatcher'
 
 /** A predicate refining an {@link FakeDispatcher} assertion by inspecting the recorded payload. */
 export type DispatchedPredicate = (payload: unknown, eventName: string) => boolean
@@ -31,12 +31,12 @@ export class FakeDispatcher {
   private readonly pushed = new Map<string, RecordedEvent[]>()
 
   /** Accepted for drop-in compatibility but inert - a fake never invokes listeners. No-op. */
-  listen(_event: string | string[], _listener: EventListener): this {
+  listen(_event: EventName | EventName[], _listener: EventListener): this {
     return this
   }
 
   /** Accepted for drop-in compatibility but inert. */
-  once(_event: string | string[], _listener: EventListener): this {
+  once(_event: EventName | EventName[], _listener: EventListener): this {
     return this
   }
 
@@ -54,8 +54,14 @@ export class FakeDispatcher {
    * Record `event` instead of dispatching it. No
    * listener runs. Always resolves to `[]` since a fake collects no listener return values.
    */
-  async dispatch(event: string, payload?: unknown): Promise<unknown[]> {
-    this.events.push({ event, payload })
+  dispatch(event: string, payload?: unknown): Promise<unknown[]>
+  dispatch(event: object): Promise<unknown[]>
+  async dispatch(event: string | object, payload?: unknown): Promise<unknown[]> {
+    this.events.push(
+      typeof event === 'string'
+        ? { event, payload }
+        : { event: event.constructor.name, payload: event },
+    )
     return []
   }
 

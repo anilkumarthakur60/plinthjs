@@ -92,7 +92,7 @@ schedule.call(() => sync(), 'sync').cron('*/15 9-17 * * 1-5') // every 15 minute
 ```
 
 ::: warning
-All times are UTC. `dailyAt('13:30')` fires at 13:30 UTC, not at 13:30 in the server's local time zone. Convert before you choose the time.
+Times are UTC unless you set a time zone. `dailyAt('13:30')` fires at 13:30 UTC, not in the server's local zone. To use another zone, give the event (or the whole schedule) an IANA name: `schedule.call(task).dailyAt('09:00').timezone('America/New_York')` or `schedule.useTimezone('Asia/Kolkata')`. The cadence helpers and the `between`, `unlessBetween` and `lastDayOfMonth` checks are then evaluated in that zone, daylight saving included.
 :::
 
 ### Refining a frequency
@@ -153,7 +153,7 @@ schedule
 
 ### Time windows
 
-`between(start, end)` runs the task only inside the window, and `unlessBetween(start, end)` skips it inside the window. Both are inclusive and take `HH:MM` strings in UTC. A window may cross midnight.
+`between(start, end)` runs the task only inside the window, and `unlessBetween(start, end)` skips it inside the window. Both are inclusive and take `HH:MM` strings in the event's time zone (UTC by default). A window may cross midnight.
 
 ```ts
 schedule
@@ -186,7 +186,7 @@ schedule
 If no environment is set, the restriction does not apply.
 
 ::: warning
-`when()`, `skip()`, `between()`, `unlessBetween()` and `environments()` are all checks that run through `Schedule.runDueEvents()`. The bare `Schedule.run()` and `Event.run()` do not evaluate them. Always drive the schedule with `runDueEvents()`.
+`when()`, `skip()`, `between()`, `unlessBetween()` and `environments()` are checks. `Schedule.runIfDue(now)` (also available as `runDueEvents(now)`) and `Event.runIfDue(now)` evaluate them. `Schedule.run()` and `Event.run()` are unconditional: `Event.run()` ignores the cron expression and every check, and `Schedule.run()` ignores the checks. Drive the schedule with `runIfDue()`.
 :::
 
 ## Preventing overlap
@@ -233,7 +233,7 @@ schedule
   .onOneServer()
 ```
 
-With the default in-memory store each server has its own locks, so `onOneServer()` only does its job when you pass a shared `LockStore`.
+With the default in-memory store each process has its own locks, so `onOneServer()` and `withoutOverlapping()` only work across processes or servers when you pass a shared `LockStore` to `new Schedule(store)`. Using either with the default store emits a one-time `PlinthSchedulingWarning` (route it elsewhere with `setSchedulingWarningHandler`).
 
 ## Lifecycle hooks
 
@@ -302,7 +302,7 @@ schedule
 
 ## Running the scheduler
 
-`runDueEvents(now)` finds every task due at `now`, checks its conditions, and runs it. A task that throws does not stop the others: after its `onFailure` hooks run, the error is swallowed and the loop moves on. Tasks run one after another, in the order you defined them.
+`runIfDue(now)` (alias `runDueEvents`) finds every task due at `now`, checks its conditions, and runs it. A task that throws does not stop the others: after its `onFailure` hooks run, the loop moves on, and once every task has run the failures are rethrown together as an `AggregateError` (`error.errors` lists them in order). Tasks run one after another, in the order you defined them.
 
 ```ts
 await schedule.runDueEvents(new Date())

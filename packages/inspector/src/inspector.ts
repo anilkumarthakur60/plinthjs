@@ -20,6 +20,9 @@
  * so a test can drive the recorder with a fixed clock and deterministic ids and assert exact output.
  */
 
+import { AsyncLocalStorage } from 'node:async_hooks'
+import { randomUUID } from 'node:crypto'
+
 import { ArrayEntryStore } from './store'
 import {
   cacheEntry,
@@ -62,20 +65,22 @@ export interface InspectorOptions {
   store?: EntryStore
   /** Epoch-millisecond clock. Defaults to `Date.now`. */
   now?: Clock
-  /** Unique entry-id generator. Defaults to a process-local monotonic counter (`'entry-1'`, …). */
+  /**
+   * Unique entry-id generator. Defaults to random UUIDs, so ids stay unique across processes
+   * (cluster workers, several app instances writing to one store). Inject a counter for tests.
+   */
   ids?: IdGenerator
-  /** Batch-id generator used by {@link Inspector.withBatch} when no id is supplied. Defaults to ids. */
+  /**
+   * Batch-id generator used by {@link Inspector.newBatch}. Defaults to random UUIDs and never shares
+   * state with `ids`, so supplying only `ids` does not make batch ids come from the entry sequence.
+   */
   batchIds?: IdGenerator
+  /** Default threshold in ms at or above which {@link Inspector.recordQuery} tags a query `slow`. Default `100`. */
+  slowQueryMs?: number
 }
 
-/** Build the default id generator: a monotonic counter yielding `entry-1`, `entry-2`, … */
-function counterIds(prefix: string): IdGenerator {
-  let n = 0
-  return () => {
-    n += 1
-    return `${prefix}-${n}`
-  }
-}
+/** Stored by {@link Inspector.endBatch} to clear the async batch (`enterWith` needs an explicit value). */
+const NO_BATCH: string | undefined = undefined as string | undefined
 
 /** The batch id used for entries recorded outside any {@link Inspector.withBatch} scope. */
 const DEFAULT_BATCH_ID = 'default'
@@ -91,12 +96,12 @@ export class Inspector {
   private readonly now: Clock
   private readonly ids: IdGenerator
   private readonly batchIds: IdGenerator
+  private readonly slowQueryMs: number
+  /** Carries the active batch id through async work (awaits, timers, promise chains). */
+  private readonly batchStorage = new AsyncLocalStorage<string | undefined>()
 
   /** Whether capture is currently active; toggled by start/stopRecording. */
   private isRecording = true
-
-  /** The batch id active for the current scope, or `null` to use {@link DEFAULT_BATCH_ID}. */
-  private currentBatchId: string | null = null
 
   /** Global taggers whose tags are merged onto every recorded entry, in registration order. */
   private readonly taggers: Tagger[] = []
@@ -112,8 +117,9 @@ export class Inspector {
   constructor(options: InspectorOptions = {}) {
     this.store = options.store ?? new ArrayEntryStore()
     this.now = options.now ?? Date.now
-    this.ids = options.ids ?? counterIds('entry')
-    this.batchIds = options.batchIds ?? options.ids ?? counterIds('batch')
+    this.ids = options.ids ?? randomUUID
+    this.batchIds = options.batchIds ?? randomUUID
+    this.slowQueryMs = options.slowQueryMs ?? 100
   }
 
   // --- recording toggle ---------------------------------------------------------------------------
@@ -157,18 +163,14 @@ export class Inspector {
 
   /**
    * Run `callback` with `batchId` active so every entry recorded inside it shares that batch id - the
-   * Inspector per-request/per-job batching equivalent. The previous batch is restored
-   * afterwards (even if `callback` throws), and nested calls are honoured. Returns the callback's
+   * Inspector per-request/per-job batching equivalent. The batch id is held in
+   * `AsyncLocalStorage`, so it follows async work: entries recorded after an `await` inside an async
+   * `callback` still land in this batch, and concurrent `withBatch` calls never see each other's id.
+   * Nested calls are honoured and the previous batch is restored afterwards. Returns the callback's
    * result.
    */
   withBatch<T>(batchId: string, callback: () => T): T {
-    const previous = this.currentBatchId
-    this.currentBatchId = batchId
-    try {
-      return callback()
-    } finally {
-      this.currentBatchId = previous
-    }
+    return this.batchStorage.run(batchId, callback)
   }
 
   /**
@@ -176,18 +178,24 @@ export class Inspector {
    * {@link DEFAULT_BATCH_ID} (`'default'`) when none is active.
    */
   currentBatch(): string {
-    return this.currentBatchId ?? DEFAULT_BATCH_ID
+    return this.batchStorage.getStore() ?? DEFAULT_BATCH_ID
   }
 
   /**
-   * Start a fresh batch with a generated id, make it the current batch, and return the id - a
-   * convenience over {@link withBatch} for callers that manage scope manually (e.g. a long-running
-   * worker beginning a new job). The id comes from the injected batch-id seam.
+   * Start a fresh batch with a generated id, make it the current batch for the current async
+   * context (it follows awaits made from here on), and return the id - for callers that manage scope
+   * manually, e.g. a long-running worker beginning a new job. It stays current until
+   * {@link endBatch} or the next `newBatch()`; prefer {@link withBatch} when a scope has a clear end.
    */
   newBatch(): string {
     const id = this.batchIds()
-    this.currentBatchId = id
+    this.batchStorage.enterWith(id)
     return id
+  }
+
+  /** Leave the batch started by {@link newBatch}, so later entries use the default batch again. */
+  endBatch(): void {
+    this.batchStorage.enterWith(NO_BATCH)
   }
 
   // --- taggers & filters --------------------------------------------------------------------------
@@ -247,14 +255,18 @@ export class Inspector {
     return this.recordDraft(requestEntry(request), tags)
   }
 
-  /** Record a database query via {@link queryEntry}. The `QueryWatcher` record path. */
+  /**
+   * Record a database query via {@link queryEntry}. The `QueryWatcher` record path. `slowMs` sets
+   * the slow threshold for this call; it defaults to the `slowQueryMs` constructor option (100).
+   */
   recordQuery(
     sql: string,
     bindings: unknown[],
     timeMs: number,
     tags?: string[],
+    slowMs: number = this.slowQueryMs,
   ): Entry | undefined {
-    return this.recordDraft(queryEntry(sql, bindings, timeMs), tags)
+    return this.recordDraft(queryEntry(sql, bindings, timeMs, slowMs), tags)
   }
 
   /** Record a thrown error via {@link exceptionEntry}. The `ExceptionWatcher` record path. */

@@ -45,8 +45,16 @@ describe('securityHeaders', () => {
 
   it('adds HSTS only when the request is secure (X-Forwarded-Proto)', async () => {
     const kernel = kernelWith([securityHeaders({ hsts: true })])
-    const res = await kernel.handle(get('/x', { 'x-forwarded-proto': 'https' }))
+    const trusted = new Request({
+      url: '/x',
+      headers: { 'x-forwarded-proto': 'https' },
+      trustedProxies: true,
+    })
+    const res = await kernel.handle(trusted)
     expect(res.headers['Strict-Transport-Security']).toContain('max-age=31536000')
+    // A client cannot claim TLS through an untrusted peer.
+    const forged = await kernel.handle(get('/x', { 'x-forwarded-proto': 'https' }))
+    expect(forged.headers['Strict-Transport-Security']).toBeUndefined()
   })
 
   it('never overwrites a header a route already set', async () => {

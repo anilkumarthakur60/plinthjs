@@ -59,7 +59,11 @@ describe('Blueprint composite drop helpers - commands queued', () => {
     const blueprint = new Blueprint('posts')
     blueprint.dropMorphs('taggable')
     expect(blueprint.commands).toEqual([
-      { type: 'dropIndex', name: 'posts_taggable_type_taggable_id_index' },
+      {
+        type: 'dropIndex',
+        name: 'posts_taggable_type_taggable_id_index',
+        columns: ['taggable_type', 'taggable_id'],
+      },
       { type: 'dropColumn', columns: ['taggable_type', 'taggable_id'] },
     ])
   })

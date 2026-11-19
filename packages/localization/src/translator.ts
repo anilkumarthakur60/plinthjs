@@ -433,10 +433,17 @@ function selectPluralForm(line: string, count: number, locale: string): string {
     }
   }
 
-  // No interval applied: strip prefixes and pick by the locale's plural rule.
-  const stripped = segments.map((raw) => parseSegment(raw).text)
-  if (stripped.length === 1) return stripped[0]!
-  return stripped[getPluralIndex(locale, count)] ?? stripped[0]!
+  // No interval applied: pick among the positional (unprefixed) forms by the locale's plural rule.
+  // Interval segments never consume a positional slot, so `{0} none|one|few|many` still maps
+  // 1/2-4/5+ onto one/few/many in Russian.
+  const positional = segments.filter((raw) => !INTERVAL_PATTERN.test(raw)).map((raw) => raw.trim())
+  if (positional.length === 0) {
+    // Only interval segments and none matched: choose among them by position.
+    const stripped = segments.map((raw) => parseSegment(raw).text)
+    return stripped[getPluralIndex(locale, count)] ?? stripped[0]!
+  }
+  if (positional.length === 1) return positional[0]!
+  return positional[getPluralIndex(locale, count)] ?? positional[0]!
 }
 
 /**

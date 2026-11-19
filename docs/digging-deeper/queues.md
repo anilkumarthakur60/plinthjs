@@ -266,19 +266,21 @@ To keep draining on a schedule and scale the number of workers, hand the queue t
 
 ## Chains
 
-`dispatchChain` runs jobs one after another and stops at the first one that throws. It resolves with how it went.
+`dispatchChain` runs jobs one after another and stops at the first one that fails for good. Only the first job is pushed onto the queue, and the rest of the chain travels with it: when a job succeeds, the worker pushes the next one. Every chained job therefore goes through the normal worker path, with its own queue, `tries`, backoff, middleware, `failed()` hook and failed-job store.
 
 ```ts
-const result = await dispatcher.dispatchChain([new StepOne(), new StepTwo(), new StepThree()])
+const result = await dispatcher.dispatchChain([new StepOne(), new StepTwo(), new StepThree()], {
+  onFailure: (error) => console.error('chain stopped', error),
+})
 
 result.completed // => true when every job ran
-result.ran // => how many jobs finished before stopping
-result.error // => the error from the job that threw, if any
+result.ran // => how many jobs finished so far
+result.error // => the error from the job that failed for good, if any
 ```
 
-::: warning
-A chain calls each job's `handle()` directly, in the current process. It does not go through a queue, so retries, backoff, job middleware, and failed-job recording do not apply to chained jobs. Use it for simple sequential steps; for jobs that need those features, push them individually.
-:::
+When a job exhausts its attempts the chain stops, the remaining jobs never run, and `onFailure` (the chain's catch handler) is called with the error. A job that retries stays in place: the next job is pushed only after it finally succeeds.
+
+The returned `result` is live. With the default `sync` queue the chain has finished by the time `dispatchChain` resolves. With the `array` driver, `dispatchChain` only queues the first job, and `result` updates as `work()` advances the chain (the next job is pushed during the same drain while the clock has not moved, otherwise on the next `work()`). Pass `{ queue }` to use a queue other than the dispatcher's default.
 
 ## Batches
 
@@ -315,6 +317,20 @@ await batch.dispatch()
 batch.failedJobs // => 1 if B threw, and C still ran
 ```
 
+`dispatch()` pushes every job onto the queue, so batch jobs get the driver's retries, backoff, middleware, `failed()` hook and failed-job store. The worker counts each job as it finishes and fires `onSuccess`, `onFailure` and `onFinally` when the last one is done. With the default `sync` queue that has all happened by the time `dispatch()` resolves; with the `array` driver `dispatch()` only queues the jobs and the callbacks fire from `work()`:
+
+```ts
+const queue = new ArrayQueue()
+const batch = new Dispatcher(queue)
+  .batch([new SendInvoice(1), new SendInvoice(2)])
+  .onFinally((batch) => console.log('done', batch.progress()))
+
+await batch.dispatch() // jobs are queued, nothing has run
+await queue.work() // runs both, then fires onFinally
+```
+
+A job that calls `release()` inside a batch is put back on the queue without being counted, so the batch finishes only when that job eventually succeeds or fails for good. Jobs added with `batch.add()` after dispatch are pushed to the queue straight away.
+
 Inside a job, `this.batch()` returns the batch it belongs to (or `undefined`). A job can cancel the batch, check its progress, or add follow-up jobs:
 
 ```ts
@@ -329,10 +345,6 @@ class ImportRow extends Job {
 ```
 
 `dispatcher.findBatch(id)` looks a batch up in the repository you passed in. `ArrayBatchRepository` keeps batches in memory; implement `BatchRepository` (`store`, `find`, `delete`) to keep them elsewhere.
-
-::: warning
-`Batch.dispatch()` runs the jobs inline, one after another, through their middleware. It does not push them onto a queue driver, and a job that calls `release()` while in a batch has the release discarded.
-:::
 
 ## Job middleware
 
@@ -624,7 +636,7 @@ await bus.dispatchToQueue(new CreateUser('queued'))
 bus.queued.length // => 1
 ```
 
-`chain` dispatches commands in order and returns the results. A failure calls the `catch` callback and then rethrows, so the remaining commands do not run. `onQueue` and `onConnection` set those properties on each command (through `onQueue()`/`onConnection()` methods when the command has them, otherwise as plain properties).
+`chain` dispatches commands in order through the bus (its handlers and middleware) in the current process, and returns the results. It does not push anything onto a queue; to run a sequence of queue jobs with retries and failure handling, use the dispatcher's `dispatchChain` above. A failure calls the `catch` callback and then rethrows, so the remaining commands do not run. `onQueue` and `onConnection` set those properties on each command (through `onQueue()`/`onConnection()` methods when the command has them, otherwise as plain properties).
 
 ```ts
 const results = await bus
@@ -634,7 +646,7 @@ const results = await bus
 // => ['A', 'B']
 ```
 
-`bus.batch(jobs)` creates a queue `Batch`, and `Batch`, `ArrayBatchRepository` and the callback types are re-exported from `@plinthjs/bus`.
+`bus.batch(jobs, queue?)` creates a queue `Batch` (pass the queue its jobs should run on, or give one to `batch.dispatch(queue)`), and `Batch`, `ArrayBatchRepository` and the callback types are re-exported from `@plinthjs/bus`.
 
 ### Faking the bus
 

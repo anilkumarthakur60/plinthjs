@@ -21,7 +21,7 @@ const store = new ArrayTokenStore()
 
 // Issue a token for a user (the HasApiTokens trait equivalent).
 const user = hasApiTokens(store, { id: 42, type: 'User' })
-const { plainTextToken, accessToken } = user.createToken({
+const { plainTextToken, accessToken } = await user.createToken({
   name: 'cli',
   abilities: ['servers:read', 'servers:deploy'],
   expiresAt: Date.now() + 30 * 24 * 3_600_000, // optional
@@ -33,13 +33,13 @@ const { plainTextToken, accessToken } = user.createToken({
 const guard = new TokenGuard(store)
 const bearer = request.headers.authorization?.replace(/^Bearer /, '') ?? ''
 
-const token = guard.authenticate(bearer) // PersonalAccessToken | null
+const token = await guard.authenticate(bearer) // PersonalAccessToken | null
 if (token?.can('servers:deploy')) {
   // ...
 }
 
-guard.check(bearer) // boolean
-guard.authenticateToken(bearer) // the owner id (42), or null
+await guard.check(bearer) // boolean
+await guard.authenticateToken(bearer) // the owner id (42), or null
 ```
 
 `authenticate` returns `null` for a malformed, unknown, mismatched or expired token, and stamps
@@ -54,8 +54,8 @@ token.can('servers:read') // true
 token.cant('billing:write') // true
 token.isExpired(Date.now()) // false
 
-user.tokens() // every token this owner holds
-user.tokenCan('servers:deploy') // true if any of the owner's tokens grants it
+await user.tokens() // every token this owner holds
+await user.tokenCan('servers:deploy') // true if any of the owner's tokens grants it
 ```
 
 ## Issuing tokens directly
@@ -63,7 +63,7 @@ user.tokenCan('servers:deploy') // true if any of the owner's tokens grants it
 ```ts
 import { createToken, parseToken } from '@plinthjs/api-tokens'
 
-const { plainTextToken } = createToken(store, {
+const { plainTextToken } = await createToken(store, {
   name: 'deploy-bot',
   abilities: ['servers:deploy'],
   tokenableId: 'bot-1',
@@ -74,7 +74,8 @@ parseToken(plainTextToken) // { id, secret }, or null when malformed
 ```
 
 `issueToken` is an alias of `createToken`. Revoke a token by deleting it from the store:
-`store.delete(accessToken.id)`.
+`await store.delete(accessToken.id)`. `TokenStore` methods may return values or promises, so a database-backed
+store works as is.
 
 ## Stores and deterministic tests
 
@@ -84,14 +85,14 @@ round-trips through `token.toAttributes()` and `PersonalAccessToken.from(attribu
 ```ts
 let now = 1_000
 let n = 0
-const { plainTextToken } = createToken(
+const { plainTextToken } = await createToken(
   store,
   { name: 'test', expiresAt: 2_000 },
   { now: () => now, generateId: () => `id-${n++}`, generateSecret: () => 'secret' },
 )
 
 const guard = new TokenGuard(store, () => now)
-guard.check(plainTextToken) // true
+await guard.check(plainTextToken) // true
 now = 2_000
-guard.check(plainTextToken) // false: expired
+await guard.check(plainTextToken) // false: expired
 ```

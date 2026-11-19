@@ -7,7 +7,7 @@ import { pendingSizeFor, Supervisor, workLoopFor } from './supervisor'
 import * as queueSupervisor from '.'
 
 import type { WorkLoop } from './supervisor'
-import type { WorkSummary } from '@plinthjs/queue'
+import type { Queue, WorkSummary } from '@plinthjs/queue'
 
 /**
  * A fake {@link WorkLoop} that records every queue it was asked to drain and returns a scripted
@@ -539,5 +539,130 @@ describe('@plinthjs/queue-supervisor barrel', () => {
     expect(typeof queueSupervisor.MetricsRecorder).toBe('function')
     expect(typeof queueSupervisor.workLoopFor).toBe('function')
     expect(typeof queueSupervisor.pendingSizeFor).toBe('function')
+  })
+})
+
+/** A work loop that returns scripted summaries, then idle ones. */
+function scripted(...summaries: WorkSummary[]): WorkLoop {
+  let i = 0
+  return () => Promise.resolve(summaries[i++] ?? { processed: 0, failed: 0 })
+}
+
+describe('Supervisor.run idle polling and stop options', () => {
+  it('sleeps for the idle interval after an empty tick instead of spinning', async () => {
+    const sleeps: number[] = []
+    const supervisor = new Supervisor(scripted({ processed: 1, failed: 0 }), {
+      queues: ['q'],
+      maxProcesses: 1,
+      idleSleepMs: 250,
+      sleep: (ms) => {
+        sleeps.push(ms)
+        if (sleeps.length === 3) supervisor.terminate()
+        return Promise.resolve()
+      },
+    })
+    supervisor.start()
+
+    const totals = await supervisor.run()
+
+    expect(totals).toEqual({ processed: 1, failed: 0 })
+    expect(sleeps).toEqual([250, 250, 250])
+  })
+
+  it('does not sleep while jobs are being found', async () => {
+    const sleeps: number[] = []
+    const loop = scripted(...Array.from({ length: 3 }, () => ({ processed: 1, failed: 0 })))
+    const supervisor = new Supervisor(loop, {
+      queues: ['q'],
+      maxProcesses: 1,
+      maxJobs: 3,
+      sleep: (ms) => {
+        sleeps.push(ms)
+        return Promise.resolve()
+      },
+    })
+    supervisor.start()
+    await supervisor.run()
+    expect(sleeps).toEqual([])
+  })
+
+  it('stops after maxJobs processed or failed jobs', async () => {
+    const supervisor = new Supervisor(() => Promise.resolve({ processed: 1, failed: 1 }), {
+      queues: ['q'],
+      maxProcesses: 1,
+      maxJobs: 5,
+      sleep: () => Promise.resolve(),
+    })
+    supervisor.start()
+    const totals = await supervisor.run()
+    expect(totals).toEqual({ processed: 3, failed: 3 })
+  })
+
+  it('stops after maxTimeSeconds on the injected clock', async () => {
+    let at = 0
+    const supervisor = new Supervisor(() => Promise.resolve({ processed: 0, failed: 0 }), {
+      queues: ['q'],
+      maxProcesses: 1,
+      maxTimeSeconds: 3,
+      idleSleepMs: 1000,
+      now: () => at,
+      sleep: (ms) => {
+        at += ms
+        return Promise.resolve()
+      },
+    })
+    supervisor.start()
+    await supervisor.run()
+    expect(at).toBe(3000)
+  })
+})
+
+describe('workLoopFor queue names', () => {
+  it('routes each configured queue name to its own driver', async () => {
+    const worked: string[] = []
+    const driver = (name: string, processed: number): { work: () => Promise<WorkSummary> } => ({
+      work: () => {
+        worked.push(name)
+        return Promise.resolve({ processed, failed: 0 })
+      },
+    })
+    const loop = workLoopFor({ high: driver('high', 2), low: driver('low', 1) })
+    const supervisor = new Supervisor(loop, {
+      queues: ['high', 'low'],
+      maxProcesses: 2,
+      balance: 'simple',
+    })
+    supervisor.start()
+
+    const summary = await supervisor.tick()
+
+    expect(worked).toEqual(['high', 'low'])
+    expect(summary).toEqual({ processed: 3, failed: 0 })
+  })
+
+  it('accepts a resolver function and throws for an unknown name', async () => {
+    const loop = workLoopFor((name) =>
+      name === 'known' ? { work: () => Promise.resolve({ processed: 1, failed: 0 }) } : undefined,
+    )
+    await expect(loop('known')).resolves.toEqual({ processed: 1, failed: 0 })
+    expect(() => loop('other')).toThrow('No queue is configured for [other]')
+  })
+})
+
+function sized(n: number): Queue {
+  return {
+    push: () => Promise.resolve(),
+    later: () => Promise.resolve(),
+    size: () => n,
+    pop: () => void 0,
+  }
+}
+
+describe('pendingSizeFor queue names', () => {
+  it('reads each named queue from a record and reports 0 for an unknown name', () => {
+    const probe = pendingSizeFor({ high: sized(5), low: sized(2) })
+    expect(probe('high')).toBe(5)
+    expect(probe('low')).toBe(2)
+    expect(probe('missing')).toBe(0)
   })
 })

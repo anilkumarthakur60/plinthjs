@@ -3,7 +3,8 @@ import nodeProcess from 'node:process'
 import { Collection } from '@plinthjs/support'
 import { describe, expect, it } from 'vitest'
 
-import { Event } from './event'
+import { Event, resetSchedulingWarnings, setSchedulingWarningHandler } from './event'
+import { InMemoryLockStore } from './lock'
 import { Schedule } from './schedule'
 
 import type { LockStore } from './lock'
@@ -246,9 +247,14 @@ describe('Schedule.runDueEvents', () => {
       })
     schedule.call(() => ran.push('second'), 'second').everyMinute()
 
-    await schedule.runDueEvents(at(2026, 6, 4, 9, 0))
+    const error = await schedule
+      .runDueEvents(at(2026, 6, 4, 9, 0))
+      .catch((error_: unknown) => error_)
     expect(ran).toEqual(['first', 'second'])
     expect(received).toBe(boom)
+    // The failure is reported after every event ran, not swallowed.
+    expect(error).toBeInstanceOf(AggregateError)
+    expect((error as AggregateError).errors).toEqual([boom])
   })
 
   it('skips an overlapping event across the shared lock store', async () => {
@@ -369,5 +375,76 @@ describe('Schedule.exec', () => {
 
     await expect(event.run(at(2026, 6, 4, 9, 0))).rejects.toThrow(/exit code 3/)
     expect(String(failure)).toContain('boom')
+  })
+})
+
+describe('timezones, runIfDue and the default lock store warning', () => {
+  it('dailyAt is evaluated in the event timezone (DST aware)', () => {
+    const event = new Event(() => {}).dailyAt('09:00').timezone('America/New_York')
+    // June: UTC-4, so 09:00 local is 13:00 UTC.
+    expect(event.isDue(at(2026, 6, 4, 13, 0))).toBe(true)
+    expect(event.isDue(at(2026, 6, 4, 9, 0))).toBe(false)
+    // January: UTC-5, so 09:00 local is 14:00 UTC.
+    expect(event.isDue(at(2026, 1, 15, 14, 0))).toBe(true)
+    expect(event.nextRunDate(at(2026, 1, 15, 15, 0)).toISOString()).toBe('2026-01-16T14:00:00.000Z')
+    expect(event.getTimezone()).toBe('America/New_York')
+    expect(new Event(() => {}).getTimezone()).toBe('UTC')
+  })
+
+  it('between and lastDayOfMonth use the zone', async () => {
+    let now = at(2026, 6, 4, 2, 30) // 22:30 the previous evening in New York
+    const event = new Event(() => 'x')
+      .timezone('America/New_York')
+      .useClock(() => now)
+      .between('22:00', '23:00')
+    expect(await event.filtersPass()).toBe(true)
+    now = at(2026, 6, 4, 15, 0)
+    expect(await event.filtersPass()).toBe(false)
+
+    // 2026-07-01 03:00 UTC is still June 30 (the last day) in New York.
+    const last = new Event(() => 'x').timezone('America/New_York').lastDayOfMonth('23:00')
+    const clock = at(2026, 7, 1, 3, 0)
+    last.useClock(() => clock)
+    expect(await last.filtersPass()).toBe(true)
+  })
+
+  it('rejects an unknown timezone and Schedule.useTimezone applies to all events', () => {
+    expect(() => new Event(() => {}).timezone('Mars/Base')).toThrow(RangeError)
+    const schedule = new Schedule().useTimezone('Asia/Kolkata')
+    const event = schedule.call(() => {}).dailyAt('05:30')
+    expect(event.isDue(at(2026, 6, 4, 0, 0))).toBe(true)
+  })
+
+  it('runIfDue honours cadence and conditions while run() is unconditional', async () => {
+    let calls = 0
+    const event = new Event(() => {
+      calls++
+    })
+      .dailyAt('10:00')
+      .when(() => false)
+    expect(await event.runIfDue(at(2026, 6, 4, 10, 0))).toEqual({ ran: false })
+    await event.run()
+    expect(calls).toBe(1)
+    const open = new Event(() => 'v').dailyAt('10:00')
+    expect(await open.runIfDue(at(2026, 6, 4, 11, 0))).toEqual({ ran: false })
+    expect(await open.runIfDue(at(2026, 6, 4, 10, 0))).toEqual({ ran: true, result: 'v' })
+  })
+
+  it('warns once when onOneServer/withoutOverlapping use the default store', () => {
+    const messages: string[] = []
+    resetSchedulingWarnings()
+    setSchedulingWarningHandler((m) => messages.push(m))
+    try {
+      new Event(() => {}).withoutOverlapping()
+      new Event(() => {}).onOneServer()
+      expect(messages).toHaveLength(1)
+      expect(messages[0]).toContain('shared LockStore')
+      resetSchedulingWarnings()
+      new Event(() => {}, '* * * * *', new InMemoryLockStore()).onOneServer()
+      expect(messages).toHaveLength(1)
+    } finally {
+      setSchedulingWarningHandler(undefined)
+      resetSchedulingWarnings()
+    }
   })
 })

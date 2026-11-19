@@ -154,21 +154,15 @@ const status = await accounts.resetUserPassword().handle({
 status // => 'passwords.reset' on success, 'passwords.token' for a bad or expired token
 ```
 
-The result is a `PasswordStatus` string from the broker. Creating the reset token and sending the link is the broker's `sendResetLink()`; both are covered in [Passwords and email verification](/security/passwords-and-verification). The `userProvider` above is a `UserProvider` that looks users up through the same repository. A short adapter does it:
+The result is a `PasswordStatus` string from the broker. Creating the reset token and sending the link is the broker's `sendResetLink()`; both are covered in [Passwords and email verification](/security/passwords-and-verification). `ArrayUserProvider` from `@plinthjs/auth` accepts any `Authenticatable`, so the `AccountUser` objects of an `ArrayUserRepository` work with it directly:
 
 ```ts
-import type { UserProvider } from '@plinthjs/auth'
+import { ArrayUserProvider } from '@plinthjs/auth'
 
-const userProvider: UserProvider = {
-  retrieveById: (id) => repository.findById(id),
-  retrieveByToken: async () => null,
-  updateRememberToken: async () => {},
-  retrieveByCredentials: async (credentials) =>
-    typeof credentials['email'] === 'string' ? repository.findByEmail(credentials['email']) : null,
-  validateCredentials: async (user, credentials) =>
-    hasher.check(String(credentials['password']), user.getAuthPassword()),
-}
+const userProvider = new ArrayUserProvider(repository.all(), hasher)
 ```
+
+With a database-backed repository, implement `UserProvider` over the same tables, as shown in [Authentication](/security/authentication).
 
 ## Two-factor authentication
 
@@ -271,9 +265,7 @@ class DatabaseUserRepository implements UserRepository {
 
 The actions always hand the repository an already-hashed password. `ArrayUserRepository` also accepts `users`, `nextId`, and `emailField` options, and exposes `all()` for assertions.
 
-::: warning
-The two-factor manager keeps its state (secret, hashed recovery codes, confirmation time) on the `AccountUser` object's `twoFactor` property and then calls `repository.update(id, {})` with an empty attribute set. The in-memory repository keeps the same object, so it just works. A database-backed repository must persist `user.twoFactor` itself, for example by keeping a reference to the user it loaded, or by writing `twoFactor` in `findById()`/`update()`. Treat this as a requirement when you implement the repository, and test the round trip.
-:::
+The two-factor manager passes its state to `repository.update(id, attributes)` as three attributes: `two_factor_secret` (string or `null`), `two_factor_recovery_codes` (a JSON string of the hashed codes, or `null`) and `two_factor_confirmed_at` (epoch milliseconds or `null`). Their names are available as `TWO_FACTOR_ATTRIBUTES`. A database-backed repository only has to store every attribute it receives (add the three nullable columns) and return them in the attributes of the `AccountUser` it builds: `new AccountUser(row)` restores `user.twoFactor` from them.
 
 ## Wiring it to routes
 
@@ -281,7 +273,6 @@ The actions are transport-agnostic, so a route is mostly validation and mapping 
 
 ```ts
 import { Response } from '@plinthjs/http'
-import { session } from '@plinthjs/session'
 import { validate } from '@plinthjs/validation'
 
 router.post('/login', async (request) => {
@@ -301,8 +292,7 @@ router.post('/login', async (request) => {
     }
   }
 
-  guard(request).login(user)
-  session(request).regenerate()
+  guard(request).login(user) // also rotates the session id
   return Response.json({ ok: true })
 })
 ```

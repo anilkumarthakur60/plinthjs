@@ -16,12 +16,20 @@
  * `{ event, channel, data }` to every subscriber of a channel - this is what the broadcasting layer
  * (`@plinthjs/broadcasting`'s WebSocket driver) calls.
  *
- * ## Auth seam (not enforced in this core build)
+ * ## Auth and presence
  * Pusher private (`private-`) and presence (`presence-`) channels require the client to present an
- * HMAC signature (computed from the socket id + channel + app secret) on subscribe, and presence
- * channels additionally carry member info and emit `member_added`/`member_removed`. This core build
- * accepts those subscriptions without verifying the signature; signature verification and presence
- * membership are a deliberate extension point - see {@link WebSocketServerOptions.authorizeSubscription}.
+ * HMAC signature on subscribe. The server leaves verification to
+ * {@link WebSocketServerOptions.authorizeSubscription}, which may be async and receives the
+ * connection, the channel name and the client's `auth` string; without it every subscription is
+ * accepted.
+ *
+ * Presence channels track members. The member identity comes from the authorize hook when it
+ * returns a `{ user_id, user_info }` object, otherwise from the client's `channel_data`
+ * (`{ user_id, user_info }`), otherwise the connection's socket id is the user id. The
+ * `pusher_internal:subscription_succeeded` payload then carries the current member list
+ * (`presence.count/ids/hash` in the Pusher shape, plus a `members` array), existing members get
+ * `pusher_internal:member_added`, and `pusher_internal:member_removed` fires when the last
+ * connection of a user leaves (unsubscribe or disconnect).
  */
 
 import { Connection } from './connection'
@@ -49,25 +57,35 @@ interface SubscriptionData {
   auth?: unknown
 }
 
+/** A member of a presence channel, as announced to the other members. */
+export interface PresenceMember {
+  /** Stable identifier of the user (the same user on two tabs is one member). Always a string. */
+  user_id: string
+  /** Optional free-form data shown to the other members, e.g. a display name. */
+  user_info?: unknown
+}
+
 /**
  * Decision returned by an {@link WebSocketServerOptions.authorizeSubscription} hook. Returning `false`
  * (or a rejection) declines the subscription; `true` accepts it.
  */
-export type SubscriptionDecision = boolean
+export type SubscriptionDecision = boolean | { user_id: string | number; user_info?: unknown }
 
 /** Construction options for {@link WebSocketServer}. */
 export interface WebSocketServerOptions {
   /**
    * Optional authorisation seam for `private-`/`presence-` channels. Invoked on every
-   * `pusher:subscribe`; return `false` to reject (the client gets a `pusher:error`). When omitted,
-   * all subscriptions are accepted - matching this build's "auth is a seam" contract. This is where
-   * a full implementation would verify the Pusher HMAC signature against the app secret.
+   * `pusher:subscribe` and may be async. It receives the connection, the channel name and the
+   * client's `auth` string. Return `false` (or reject) to decline (the client gets a `pusher:error`),
+   * `true` to accept, or for a presence channel a `{ user_id, user_info }` object to also set who the
+   * member is. When omitted, all subscriptions are accepted. This is where the Pusher HMAC
+   * signature would be verified against the app secret.
    */
   authorizeSubscription?: (
     connection: Connection,
     channel: string,
     auth: string | undefined,
-  ) => SubscriptionDecision
+  ) => SubscriptionDecision | Promise<SubscriptionDecision>
 }
 
 /**
@@ -150,6 +168,38 @@ function authOf(data: unknown): string | undefined {
   return typeof auth === 'string' ? auth : undefined
 }
 
+/** Pull the presence member out of a subscribe message's `channel_data` (object or JSON string). */
+function memberOf(data: unknown, fallbackId: string): PresenceMember {
+  if (typeof data === 'object' && data !== null) {
+    let raw = (data as { channel_data?: unknown }).channel_data
+    if (typeof raw === 'string') {
+      try {
+        raw = JSON.parse(raw)
+      } catch {
+        raw = undefined
+      }
+    }
+    if (typeof raw === 'object' && raw !== null) {
+      const id = (raw as { user_id?: unknown }).user_id
+      if (typeof id === 'string' || typeof id === 'number') {
+        return { user_id: String(id), user_info: (raw as { user_info?: unknown }).user_info }
+      }
+    }
+  }
+  return { user_id: fallbackId }
+}
+
+/** Whether `value` is a promise-like (the authorize hook may be async). */
+function isThenable(value: unknown): value is PromiseLike<unknown> {
+  return typeof (value as { then?: unknown } | null)?.then === 'function'
+}
+
+/** The fragments of a message being reassembled from continuation frames. */
+interface Fragments {
+  opcode: number
+  chunks: Buffer[]
+}
+
 /**
  * A WebSocket server speaking the Pusher channel protocol Attach it
  * to a `node:http` server with {@link attach}, or drive it directly in tests by handing
@@ -163,6 +213,12 @@ export class WebSocketServer {
   readonly connections: Map<string, Connection> = new Map<string, Connection>()
 
   private readonly options: WebSocketServerOptions
+
+  /** Presence members per channel, keyed by connection id. */
+  private readonly presence = new Map<string, Map<string, PresenceMember>>()
+
+  /** In-progress fragmented messages per connection. */
+  private readonly fragments = new WeakMap<Connection, Fragments>()
 
   constructor(options?: WebSocketServerOptions) {
     this.options = options ?? {}
@@ -233,12 +289,25 @@ export class WebSocketServer {
       }
       case OPCODES.text:
       case OPCODES.binary: {
-        const message = parseMessage(frame.payload)
-        if (message !== null) this.handleMessage(connection, message)
+        if (frame.fin) {
+          this.fragments.delete(connection)
+          this.handlePayload(connection, frame.payload)
+        } else {
+          // First fragment of a fragmented message: hold it until the FIN continuation arrives.
+          this.fragments.set(connection, { opcode: frame.opcode, chunks: [frame.payload] })
+        }
         return
       }
-      // Continuation/pong frames need no protocol action in this core build.
-      case OPCODES.continuation:
+      case OPCODES.continuation: {
+        const pending = this.fragments.get(connection)
+        if (pending === undefined) return // stray continuation: nothing to extend
+        pending.chunks.push(frame.payload)
+        if (frame.fin) {
+          this.fragments.delete(connection)
+          this.handlePayload(connection, Buffer.concat(pending.chunks))
+        }
+        return
+      }
       case OPCODES.pong: {
         return
       }
@@ -246,6 +315,12 @@ export class WebSocketServer {
         return
       }
     }
+  }
+
+  /** Parse a complete (reassembled) data payload as a protocol message and route it. */
+  private handlePayload(connection: Connection, payload: Buffer): void {
+    const message = parseMessage(payload)
+    if (message !== null) this.handleMessage(connection, message)
   }
 
   /** Route a parsed protocol message to the matching handler. */
@@ -260,7 +335,7 @@ export class WebSocketServer {
     }
     if (message.event === 'pusher:unsubscribe') {
       const channel = channelOf(message.data)
-      if (channel !== undefined) this.channels.unsubscribe(channel, connection)
+      if (channel !== undefined) this.leave(connection, channel)
       return
     }
     if (message.event.startsWith('client-')) {
@@ -270,26 +345,131 @@ export class WebSocketServer {
     // Unknown events are ignored, mirroring Pusher's lenient server behaviour.
   }
 
-  /** Handle `pusher:subscribe`: optionally authorise, add to the channel, and acknowledge. */
+  /** Handle `pusher:subscribe`: optionally authorise (sync or async), join, and acknowledge. */
   private handleSubscribe(connection: Connection, message: ClientMessage): void {
     const channel = channelOf(message.data)
     if (channel === undefined) return
 
     const authorize = this.options.authorizeSubscription
-    if (authorize !== undefined && !authorize(connection, channel, authOf(message.data))) {
+    if (authorize === undefined) {
+      this.completeSubscribe(connection, channel, message.data, true)
+      return
+    }
+    let decision: SubscriptionDecision | Promise<SubscriptionDecision>
+    try {
+      decision = authorize(connection, channel, authOf(message.data))
+    } catch {
+      decision = false
+    }
+    if (isThenable(decision)) {
+      decision.then(
+        (resolved) => {
+          this.completeSubscribe(connection, channel, message.data, resolved)
+        },
+        () => {
+          this.completeSubscribe(connection, channel, message.data, false)
+        },
+      )
+      return
+    }
+    this.completeSubscribe(connection, channel, message.data, decision)
+  }
+
+  /** Finish a subscribe once the auth decision is known: reject, or join and acknowledge. */
+  private completeSubscribe(
+    connection: Connection,
+    channel: string,
+    data: unknown,
+    decision: SubscriptionDecision,
+  ): void {
+    if (decision === false || !this.connections.has(connection.id)) {
+      if (this.connections.has(connection.id)) {
+        connection.sendJson({
+          event: 'pusher:error',
+          data: { code: 4009, message: `Subscription to "${channel}" was rejected.` },
+        })
+      }
+      return
+    }
+    const alreadyIn = connection.channels.has(channel)
+    this.channels.subscribe(channel, connection)
+
+    if (!channel.startsWith('presence-')) {
       connection.sendJson({
-        event: 'pusher:error',
-        data: { code: 4009, message: `Subscription to "${channel}" was rejected.` },
+        event: 'pusher_internal:subscription_succeeded',
+        channel,
+        data: JSON.stringify({}),
       })
       return
     }
 
-    this.channels.subscribe(channel, connection)
+    let members = this.presence.get(channel)
+    if (members === undefined) {
+      members = new Map<string, PresenceMember>()
+      this.presence.set(channel, members)
+    }
+    const member =
+      typeof decision === 'object'
+        ? { user_id: String(decision.user_id), user_info: decision.user_info }
+        : memberOf(data, connection.id)
+    const isNewUser = ![...members.values()].some((m) => m.user_id === member.user_id)
+    members.set(connection.id, member)
+
+    const roster = this.roster(channel)
     connection.sendJson({
       event: 'pusher_internal:subscription_succeeded',
       channel,
-      data: JSON.stringify({}),
+      data: JSON.stringify({
+        presence: {
+          count: roster.length,
+          ids: roster.map((m) => m.user_id),
+          hash: Object.fromEntries(roster.map((m) => [m.user_id, m.user_info ?? null])),
+        },
+        members: roster,
+      }),
     })
+    if (isNewUser && !alreadyIn) {
+      for (const other of this.channels.members(channel)) {
+        if (other === connection) continue
+        other.sendJson({
+          event: 'pusher_internal:member_added',
+          channel,
+          data: JSON.stringify(member),
+        })
+      }
+    }
+  }
+
+  /** The distinct members currently present on `channel`, one entry per user id. */
+  private roster(channel: string): PresenceMember[] {
+    const byUser = new Map<string, PresenceMember>()
+    for (const member of this.presence.get(channel)?.values() ?? []) {
+      if (!byUser.has(member.user_id)) byUser.set(member.user_id, member)
+    }
+    return [...byUser.values()]
+  }
+
+  /** The presence members of `channel` (distinct users); empty for a non-presence channel. */
+  members(channel: string): PresenceMember[] {
+    return this.roster(channel)
+  }
+
+  /** Remove `connection` from `channel`, announcing `member_removed` when its user fully leaves. */
+  private leave(connection: Connection, channel: string): void {
+    this.channels.unsubscribe(channel, connection)
+    const members = this.presence.get(channel)
+    const member = members?.get(connection.id)
+    if (members === undefined || member === undefined) return
+    members.delete(connection.id)
+    if (members.size === 0) this.presence.delete(channel)
+    if ([...members.values()].some((m) => m.user_id === member.user_id)) return
+    for (const other of this.channels.members(channel)) {
+      other.sendJson({
+        event: 'pusher_internal:member_removed',
+        channel,
+        data: JSON.stringify({ user_id: member.user_id }),
+      })
+    }
   }
 
   /**
@@ -307,7 +487,9 @@ export class WebSocketServer {
 
   /** Remove a connection from all channels and the registry. Safe to call more than once. */
   handleDisconnect(connection: Connection): void {
-    this.channels.unsubscribeAll(connection)
+    // Snapshot: leave() mutates connection.channels.
+    const joined = [...connection.channels]
+    for (const channel of joined) this.leave(connection, channel)
     this.connections.delete(connection.id)
   }
 

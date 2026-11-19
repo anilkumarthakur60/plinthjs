@@ -20,7 +20,8 @@ export { Command, type CommandClass, type CommandRunner } from './command'
 export { type Filesystem, InMemoryFilesystem, NodeFilesystem } from './filesystem'
 export { GeneratorCommand, renderStub } from './generator-command'
 export { ArrayInput, Input, type InputOptions, type InputSource } from './input'
-export { createKernel, Kernel } from './kernel'
+export { StdinInput, type StdinInputOptions } from './stdin-input'
+export { createKernel, Kernel, type KernelOptions } from './kernel'
 export { MakeClassCommand } from './make-class-command'
 export {
   BufferedOutput,

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
-import { Cursor, CursorPaginator } from './paginator'
+import { Cursor, CursorPaginator, InvalidCursorError } from './paginator'
 
 import { sqliteConnection } from '.'
 
@@ -32,6 +32,12 @@ describe('Cursor - opaque codec', () => {
     expect(Cursor.fromEncoded('')).toBeNull()
   })
 
+  it('decode throws a clear error for a malformed cursor', () => {
+    expect(() => Cursor.decode('not-valid-base64-$$$')).toThrow(InvalidCursorError)
+    expect(() => Cursor.decode('')).toThrow(/malformed/)
+    expect(Cursor.decode(new Cursor({ id: 3 }).encode()).parameter('id')).toBe(3)
+  })
+
   it('reports null for an unknown parameter', () => {
     expect(new Cursor({ id: 1 }).parameter('missing')).toBeNull()
   })
@@ -59,6 +65,22 @@ describe('CursorPaginator - accessors', () => {
     expect(p.nextCursor()).toBeNull()
     expect(p.previousCursor()).toBeNull()
     expect(p.toJSON().next_cursor).toBeNull()
+  })
+})
+
+describe('cursorPaginate - malformed cursors', () => {
+  it('throws on a malformed cursor string and treats null/undefined/empty as the first page', async () => {
+    const db = sqliteConnection()
+    await db.statement('create table t (id integer primary key)')
+    await db.table('t').insert([{ id: 1 }, { id: 2 }])
+    await expect(db.table('t').orderBy('id').cursorPaginate(1, 'garbage$$')).rejects.toThrow(
+      InvalidCursorError,
+    )
+    for (const none of [null, undefined, '']) {
+      const page = await db.table('t').orderBy('id').cursorPaginate(1, none)
+      expect(page.items()).toEqual([{ id: 1 }])
+    }
+    await db.close()
   })
 })
 

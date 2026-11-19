@@ -476,3 +476,197 @@ describe('WebSocketServer', () => {
     expect(error.data.code).toBe(4009)
   })
 })
+
+/** All JSON messages a fake socket has received so far. */
+function messagesOf(socket: FakeSocket): any[] {
+  return decodeFrames(socket.all())
+    .frames.filter((f) => f.opcode === OPCODES.text)
+    .map((f) => JSON.parse(f.payload.toString('utf8')))
+}
+
+describe('WebSocketServer async authorization', () => {
+  it('awaits an async authorizeSubscription and passes connection, channel and auth', async () => {
+    const calls: [string, string, string | undefined][] = []
+    const server = new WebSocketServer({
+      authorizeSubscription: async (connection, channel, auth) => {
+        calls.push([connection.id, channel, auth])
+        await Promise.resolve()
+        return auth === 'good'
+      },
+    })
+    const ok = new FakeSocket()
+    const bad = new FakeSocket()
+    const okConn = server.handleConnection(ok, 'a.1')
+    server.handleConnection(bad, 'b.2')
+
+    ok.emitData(
+      maskedFrame(
+        OPCODES.text,
+        JSON.stringify({
+          event: 'pusher:subscribe',
+          data: { channel: 'private-x', auth: 'good' },
+        }),
+      ),
+    )
+    bad.emitData(
+      maskedFrame(
+        OPCODES.text,
+        JSON.stringify({ event: 'pusher:subscribe', data: { channel: 'private-x', auth: 'nope' } }),
+      ),
+    )
+    // Nothing joined until the promise settles.
+    expect(server.channels.count('private-x')).toBe(0)
+    await new Promise((resolve) => setImmediate(resolve))
+
+    expect(calls).toEqual([
+      ['a.1', 'private-x', 'good'],
+      ['b.2', 'private-x', 'nope'],
+    ])
+    expect(server.channels.members('private-x')).toEqual(new Set([okConn]))
+    expect(messagesOf(ok).at(-1).event).toBe('pusher_internal:subscription_succeeded')
+    expect(messagesOf(bad).at(-1).event).toBe('pusher:error')
+  })
+
+  it('rejects the subscription when the async hook throws', async () => {
+    const server = new WebSocketServer({
+      authorizeSubscription: () => Promise.reject(new Error('boom')),
+    })
+    const socket = new FakeSocket()
+    server.handleConnection(socket)
+    socket.emitData(
+      maskedFrame(
+        OPCODES.text,
+        JSON.stringify({ event: 'pusher:subscribe', data: { channel: 'private-x' } }),
+      ),
+    )
+    await new Promise((resolve) => setImmediate(resolve))
+    expect(messagesOf(socket).at(-1).event).toBe('pusher:error')
+    expect(server.channels.count('private-x')).toBe(0)
+  })
+})
+
+function subscribe(socket: FakeSocket, channel: string, channelData?: unknown): void {
+  socket.emitData(
+    maskedFrame(
+      OPCODES.text,
+      JSON.stringify({
+        event: 'pusher:subscribe',
+        data: {
+          channel,
+          ...(channelData === undefined ? {} : { channel_data: JSON.stringify(channelData) }),
+        },
+      }),
+    ),
+  )
+}
+
+describe('WebSocketServer presence channels', () => {
+  it('sends the member list on subscribe and announces joins and leaves', () => {
+    const server = new WebSocketServer()
+    const alice = new FakeSocket()
+    const bob = new FakeSocket()
+    server.handleConnection(alice, 'a.1')
+    const bobConn = server.handleConnection(bob, 'b.2')
+
+    subscribe(alice, 'presence-room', { user_id: 'alice', user_info: { name: 'Alice' } })
+    const first = messagesOf(alice).at(-1)
+    expect(first.event).toBe('pusher_internal:subscription_succeeded')
+    expect(JSON.parse(first.data).members).toEqual([
+      { user_id: 'alice', user_info: { name: 'Alice' } },
+    ])
+
+    subscribe(bob, 'presence-room', { user_id: 'bob' })
+    const second = JSON.parse(messagesOf(bob).at(-1).data)
+    expect(second.presence.count).toBe(2)
+    expect(second.presence.ids).toEqual(['alice', 'bob'])
+    expect(second.members.map((m: any) => m.user_id)).toEqual(['alice', 'bob'])
+
+    const added = messagesOf(alice).at(-1)
+    expect(added.event).toBe('pusher_internal:member_added')
+    expect(added.channel).toBe('presence-room')
+    expect(JSON.parse(added.data)).toEqual({ user_id: 'bob' })
+    expect(server.members('presence-room')).toHaveLength(2)
+
+    server.handleDisconnect(bobConn)
+    const removed = messagesOf(alice).at(-1)
+    expect(removed.event).toBe('pusher_internal:member_removed')
+    expect(JSON.parse(removed.data)).toEqual({ user_id: 'bob' })
+    expect(server.members('presence-room')).toHaveLength(1)
+  })
+
+  it('announces member_removed on explicit unsubscribe and falls back to the socket id', () => {
+    const server = new WebSocketServer()
+    const alice = new FakeSocket()
+    const anon = new FakeSocket()
+    server.handleConnection(alice, 'a.1')
+    server.handleConnection(anon, 'z.9')
+    subscribe(alice, 'presence-room', { user_id: 'alice' })
+    subscribe(anon, 'presence-room')
+
+    expect(server.members('presence-room').map((m) => m.user_id)).toEqual(['alice', 'z.9'])
+
+    anon.emitData(
+      maskedFrame(
+        OPCODES.text,
+        JSON.stringify({ event: 'pusher:unsubscribe', data: { channel: 'presence-room' } }),
+      ),
+    )
+    expect(messagesOf(alice).at(-1).event).toBe('pusher_internal:member_removed')
+  })
+
+  it('lets the authorize hook set the member identity', async () => {
+    const server = new WebSocketServer({
+      authorizeSubscription: async () => ({ user_id: 7, user_info: { role: 'admin' } }),
+    })
+    const socket = new FakeSocket()
+    server.handleConnection(socket)
+    subscribe(socket, 'presence-room', { user_id: 'spoofed' })
+    await new Promise((resolve) => setImmediate(resolve))
+    expect(server.members('presence-room')).toEqual([
+      { user_id: '7', user_info: { role: 'admin' } },
+    ])
+  })
+
+  it('does not treat private or public channels as presence', () => {
+    const server = new WebSocketServer()
+    const socket = new FakeSocket()
+    server.handleConnection(socket)
+    subscribe(socket, 'private-x')
+    expect(JSON.parse(messagesOf(socket).at(-1).data)).toEqual({})
+  })
+})
+
+describe('WebSocketServer fragmented frames', () => {
+  it('reassembles a text message split across a text and continuation frames', () => {
+    const server = new WebSocketServer()
+    const socket = new FakeSocket()
+    server.handleConnection(socket)
+    const json = JSON.stringify({ event: 'pusher:subscribe', data: { channel: 'room' } })
+    const half = Math.floor(json.length / 2)
+
+    socket.emitData(encodeFrame(OPCODES.text, json.slice(0, half), { mask: true, fin: false }))
+    expect(server.channels.count('room')).toBe(0)
+    // A control frame may be interleaved between fragments.
+    socket.emitData(encodeFrame(OPCODES.ping, '', { mask: true }))
+    socket.emitData(encodeFrame(OPCODES.continuation, json.slice(half), { mask: true, fin: true }))
+
+    expect(server.channels.count('room')).toBe(1)
+    expect(
+      messagesOf(socket).some((m) => m.event === 'pusher_internal:subscription_succeeded'),
+    ).toBe(true)
+  })
+
+  it('reassembles three fragments and ignores a stray continuation', () => {
+    const server = new WebSocketServer()
+    const socket = new FakeSocket()
+    server.handleConnection(socket)
+    socket.emitData(encodeFrame(OPCODES.continuation, 'junk', { mask: true }))
+    const json = JSON.stringify({ event: 'pusher:subscribe', data: { channel: 'abc' } })
+    socket.emitData(encodeFrame(OPCODES.text, json.slice(0, 10), { mask: true, fin: false }))
+    socket.emitData(
+      encodeFrame(OPCODES.continuation, json.slice(10, 20), { mask: true, fin: false }),
+    )
+    socket.emitData(encodeFrame(OPCODES.continuation, json.slice(20), { mask: true }))
+    expect(server.channels.count('abc')).toBe(1)
+  })
+})

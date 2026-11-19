@@ -32,8 +32,10 @@ Response.json({ id: 1 }, 201) // custom status
 Response.text('plain') // text/plain; charset=utf-8
 Response.html('<h1>Hi</h1>') // text/html; charset=utf-8
 Response.noContent() // 204
-Response.make('body', 202) // body and status, no Content-Type
-Response.make('') // build up with the fluent methods
+Response.make('body', 202) // text/html; charset=utf-8
+Response.make({ ok: true }) // object: JSON, application/json; charset=utf-8
+Response.make(null) // no body, no Content-Type; build up with the fluent methods
+Response.make('x', 200, { 'Content-Type': 'text/plain' }) // headers win
 ```
 
 `status`, `headers` and `body` are public properties, so middleware can also change them directly. `setStatus()` changes the status code and chains.
@@ -88,11 +90,13 @@ Use [named routes](/basics/urls) to avoid hard coded paths: `Response.redirectTo
 
 ### Redirecting back
 
-`Response.back(fallback)` redirects to the fallback path, which defaults to `/`. As a static method it has no request to consult, so pass the referring URL yourself:
+Pass the request and `Response.back(request, fallback)` redirects to the `Referer` header when it points at the same host as the request, and to the fallback (default `/`) otherwise. A foreign or malformed referer is ignored, so a forged header cannot turn it into an open redirect.
 
 ```ts
-router.post('/posts', (req) => Response.back(req.header('referer') ?? '/posts'))
+router.post('/posts', (req) => Response.back(req, '/posts'))
 ```
+
+The older `Response.back(fallback)` form still works but has no request to consult, so it always redirects to the fallback.
 
 The scaffolded application's `src/app/Support/http.ts` wraps that as a `back(request)` helper, and the `redirect(url)` helper there is a thin wrapper over `Response.redirectTo`.
 
@@ -112,7 +116,7 @@ router.post(
 router.post(
   '/signup',
   (req) =>
-    Response.back(req.header('referer') ?? '/signup')
+    Response.back(req, '/signup')
       .withErrors({ email: ['That email is taken.'] }) // a validation error bag
       .withInput(req.except(['password'])), // repopulates the form
 )

@@ -10,7 +10,7 @@ import { spawn } from 'node:child_process'
 import { Collection } from '@plinthjs/support'
 
 import { Event } from './event'
-import { InMemoryLockStore } from './lock'
+import { DefaultLockStore } from './lock'
 
 import type { EventCallback } from './event'
 import type { LockStore } from './lock'
@@ -24,6 +24,9 @@ export class Schedule {
   /** Every registered event, in registration order. */
   private readonly registered: Event[] = []
 
+  /** The IANA zone applied to every event, or `undefined` for UTC. */
+  private zone: string | undefined
+
   /** The current environment name applied to every event, or `null` when unset. */
   private environment: string | null = null
 
@@ -33,7 +36,19 @@ export class Schedule {
    *                  {@link InMemoryLockStore}; inject a cross-process store to coordinate overlap
    *                  across machines. The Plinth analogue of the scheduler's `EventMutex`.
    */
-  constructor(private readonly lockStore: LockStore = new InMemoryLockStore()) {}
+  constructor(private readonly lockStore: LockStore = new DefaultLockStore()) {}
+
+  /**
+   * Evaluate every event (already registered and added later) in the IANA zone `timeZone`, unless
+   * the event sets its own with {@link Event.timezone}. Default: UTC.
+   */
+  useTimezone(timeZone: string): this {
+    this.zone = timeZone
+    for (const event of this.registered) {
+      event.timezone(timeZone)
+    }
+    return this
+  }
 
   /**
    * Set the current environment name for the schedule, propagated to every already-registered event
@@ -101,6 +116,9 @@ export class Schedule {
     if (this.environment !== null) {
       event.useEnvironment(this.environment)
     }
+    if (this.zone !== undefined) {
+      event.timezone(this.zone)
+    }
     this.registered.push(event)
     return event
   }
@@ -125,8 +143,8 @@ export class Schedule {
 
   /**
    * Run every event due at `now`, awaiting each callback in registration order, propagating the
-   * first error. The bare `Schedule::run` analogue - it ignores run-time gates and overlap locks;
-   * reach for {@link Schedule.runDueEvents} for the full kernel tick.
+   * first error. **Unconditional** for due events: it ignores run-time gates (`when`, `skip`,
+   * `between`, `environments`); use {@link Schedule.runIfDue} for the full kernel tick.
    */
   async run(now: Date): Promise<void> {
     for (const event of this.dueEvents(now)) {
@@ -136,31 +154,31 @@ export class Schedule {
 
   /**
    * The kernel tick: run every event due at `now`, in registration order, honouring each event's
-   * run-time gates ({@link Event.when} / {@link Event.skip}) and overlap lock
-   * ({@link Event.withoutOverlapping}). A failure in one event is routed to its
-   * {@link Event.onFailure} hooks and then swallowed so the remaining events still run - matching how
-   * the usual `ScheduleRunCommand` reports a failed task and carries on.
+   * run-time gates ({@link Event.when} / {@link Event.skip}) and locks. A failing event goes to its
+   * {@link Event.onFailure} hooks and does not stop the remaining events; once all have run, the
+   * failures are rethrown together as an `AggregateError` (one entry per failed event, in order) so
+   * a caller or the process exit code sees them instead of the tick looking successful.
    */
-  async runDueEvents(now: Date): Promise<void> {
+  async runIfDue(now: Date): Promise<void> {
+    const failures: unknown[] = []
     for (const event of this.dueEvents(now)) {
-      if (!(await event.filtersPass())) {
-        continue
-      }
       try {
-        await event.run(now)
-      } catch {
-        // The event's onFailure hooks have already received the error; keep the tick going.
+        await event.runIfDue(now)
+      } catch (error) {
+        failures.push(error)
       }
     }
+    if (failures.length > 0) {
+      throw new AggregateError(failures, `${String(failures.length)} scheduled event(s) failed.`)
+    }
+  }
+
+  /** Alias of {@link Schedule.runIfDue}, kept for existing callers. */
+  runDueEvents(now: Date): Promise<void> {
+    return this.runIfDue(now)
   }
 }
 
-/**
- * Spawn `commandLine` through a shell, resolving its captured stdout once it exits cleanly. The
- * run-time half of {@link Schedule.exec}: stdout/stderr are accumulated as they stream, a spawn
- * failure rejects with the underlying error, and a non-zero (or signal-killed `null`) exit rejects
- * with a message carrying the exit code and any stderr.
- */
 function execShell(commandLine: string): Promise<string> {
   return new Promise<string>((resolve, reject) => {
     const child = spawn(commandLine, { shell: true, stdio: ['ignore', 'pipe', 'pipe'] })

@@ -12,6 +12,14 @@ export type OutputSink = (line: string) => void
 export interface OutputOptions {
   /** Receives each rendered line. Defaults to `(line) => console.log(line)`. */
   sink?: OutputSink
+  /**
+   * Whether the destination is an interactive terminal. When true (and a {@link OutputOptions.live}
+   * writer exists) progress bars and spinners redraw one line in place instead of printing a new
+   * line per update. Default false, so piped output and tests keep deterministic line output.
+   */
+  isTTY?: boolean
+  /** Raw text writer used for in-place redraws (carriage return, no newline). Required for `isTTY`. */
+  live?: (text: string) => void
 }
 
 /** The verbosity/severity styles an {@link Output} can render - the Symfony style tag equivalents. */
@@ -23,6 +31,9 @@ export type OutputStyle = 'line' | 'info' | 'comment' | 'warn' | 'error'
  */
 export class Output {
   protected readonly sink: OutputSink
+  private readonly live: ((text: string) => void) | undefined
+  /** Whether a live (in-place) line is currently on screen and needs a newline to close it. */
+  private liveOpen = false
 
   /**
    * @param options Injects the `sink`; defaults to `console.log` so production prints to stdout
@@ -34,6 +45,50 @@ export class Output {
       ((line: string) => {
         console.log(line)
       })
+    this.live = options.isTTY === true ? options.live : undefined
+  }
+
+  /**
+   * An {@link Output} bound to the process's stdout: lines go to `process.stdout`, and when stdout
+   * is a TTY progress bars and spinners redraw in place.
+   */
+  static forStdout(): Output {
+    return new Output({
+      sink: (line: string): void => {
+        process.stdout.write(`${line}\n`)
+      },
+      isTTY: process.stdout.isTTY,
+      live: (text: string): void => {
+        process.stdout.write(text)
+      },
+    })
+  }
+
+  /** Whether updates redraw one line in place (a TTY with a live writer) rather than append lines. */
+  get isLive(): boolean {
+    return this.live !== undefined
+  }
+
+  /**
+   * Show `line` as the current in-place status: on a live terminal it overwrites the previous
+   * redraw (carriage return + clear line); otherwise it is an ordinary line. Close it with
+   * {@link Output.endLive} once the status is final.
+   */
+  redraw(line: string): void {
+    if (this.live === undefined) {
+      this.write(line)
+      return
+    }
+    this.live(`\r\u001B[2K${line}`)
+    this.liveOpen = true
+  }
+
+  /** Finish an in-place status started with {@link Output.redraw} by moving to the next line. */
+  endLive(): void {
+    if (this.live !== undefined && this.liveOpen) {
+      this.live('\n')
+    }
+    this.liveOpen = false
   }
 
   /** Write a plain, unstyled line. The `$this->line()` equivalent. */
@@ -168,7 +223,7 @@ const PROGRESS_BAR_WIDTH = 20
  * renderer so it can be asserted on in tests rather than driven by ANSI cursor moves.
  *
  * Each of {@link ProgressBar.start}, {@link ProgressBar.advance}, and {@link ProgressBar.finish}
- * writes one line of the form `[====>               ] 1/4 ( 25%)`; the current step is clamped to the
+ * writes (or, on a TTY output, redraws in place) one line of the form `[====>               ] 1/4 ( 25%)`; the current step is clamped to the
  * `[0, total]` range, and a zero-`total` bar reads as complete (`100%`) from the first render.
  */
 export class ProgressBar {
@@ -220,6 +275,7 @@ export class ProgressBar {
   finish(): void {
     this.current = this.max
     this.render()
+    this.output.endLive()
   }
 
   /** Build and write the current bar line. */
@@ -233,6 +289,6 @@ export class ProgressBar {
       ' '.repeat(PROGRESS_BAR_WIDTH - filled)
     ).slice(0, PROGRESS_BAR_WIDTH)
     const percent = `${String(Math.round(ratio * 100)).padStart(3)}%`
-    this.output.line(`[${bar}] ${String(this.current)}/${String(this.max)} (${percent})`)
+    this.output.redraw(`[${bar}] ${String(this.current)}/${String(this.max)} (${percent})`)
   }
 }

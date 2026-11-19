@@ -542,7 +542,7 @@ export async function spin<TResult>(
   callback: () => TResult | Promise<TResult>,
   message?: string,
 ): Promise<TResult> {
-  const output = new Output()
+  const output = process.stdout.isTTY ? Output.forStdout() : new Output()
   return spinThrough(output, callback, message ?? 'Working...')
 }
 
@@ -565,10 +565,21 @@ const spinThrough = async <TResult>(
   callback: () => TResult | Promise<TResult>,
   message: string,
 ): Promise<TResult> => {
-  output.line(`⠋ ${message}`)
-  const result = await callback()
-  output.info(`✔ ${message}`)
-  return result
+  // On a TTY the spinner line is replaced by the done line; elsewhere both lines are printed.
+  output.redraw(`⠋ ${message}`)
+  try {
+    const result = await callback()
+    if (output.isLive) {
+      output.redraw(`✔ ${message}`)
+      output.endLive()
+    } else {
+      output.info(`✔ ${message}`)
+    }
+    return result
+  } catch (error) {
+    output.endLive()
+    throw error
+  }
 }
 
 /**

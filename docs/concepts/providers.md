@@ -155,7 +155,7 @@ A deferred provider must list every token it binds in `provides()`. If the appli
 You can override `isDeferred()` instead of setting the `deferred` field when the decision is dynamic, and load a deferred provider by hand with `await app.registerDeferredProvider(provider)`.
 
 ::: warning
-`make` is synchronous, so when a deferred provider is loaded by resolving one of its tokens, Plinth cannot wait for an `async` `register()`. Bindings must be established synchronously inside it. Deferral is also keyed on string and symbol tokens, so a provider that binds a class token should be registered normally, or loaded explicitly with `registerDeferredProvider`.
+`provides()` may list string, symbol and class tokens. `make` is synchronous, so when a deferred provider is loaded by `app.make(token)`, its `register()` (and its `boot()`, if the app has booted) must be synchronous: if either returns a promise, `make` throws an error that names the provider. Resolve such a provider with `await app.makeAsync(token)` instead, which awaits it.
 :::
 
 ## Merging default configuration
@@ -226,7 +226,7 @@ if (this.app.isProduction()) {
 }
 ```
 
-`runningInConsole()` is detected from `process.argv`, which is non-empty in any Node process, so it returns true by default. Pass the `runningInConsole` option to the `Application` constructor (or call `setRunningInConsole(false)`) to control it explicitly. See [Configuration](/getting-started/configuration) for the environment helpers.
+`runningInConsole()` is an explicit flag, `false` by default (`process.argv` cannot tell a console run from a web run). The console entry sets it: pass `runningInConsole: true` to the `Application` constructor or call `setRunningInConsole(true)`; the generated `src/console.ts` does this. The path helpers `configPath()`, `databasePath()` and `bootstrapPath()` resolve under an optional `srcPath` (`new Application({ basePath, srcPath: 'src' })`, as in the generated app); `storagePath()`, `publicPath()` and `resourcePath()` always resolve from `basePath`. See [Configuration](/getting-started/configuration) for the environment helpers.
 
 ## Testing providers
 

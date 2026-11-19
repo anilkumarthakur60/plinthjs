@@ -67,7 +67,7 @@ describe('renderMarkdown', () => {
 
     it('renders list items as dash-prefixed lines in the text body', () => {
       const { text } = renderMarkdown(['- one', '- two'])
-      expect(text).toBe('- one\n\n- two')
+      expect(text).toBe('- one\n- two')
     })
 
     it('closes a list when a paragraph follows', () => {

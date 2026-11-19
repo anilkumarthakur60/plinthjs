@@ -221,23 +221,39 @@ An accessor can also override the value of a real column. Accessors are plain me
 
 ## Mutators
 
-There is no `set<Name>Attribute` hook. To transform a value on write, use a custom cast as shown above, or override `setAttribute()` in your model:
+A mutator transforms a value as it is written. Define a method named `set<StudlyName>Attribute(value)`. `setAttribute()` calls it before any cast, and stores the value it returns:
 
 ```ts
 class Subscriber extends Model {
   static override table = 'accounts'
   static override fillable = ['email']
 
-  override setAttribute(key: string, value: unknown): this {
-    if (key === 'email' && typeof value === 'string') value = value.toLowerCase()
-    return super.setAttribute(key, value)
+  setEmailAttribute(value: unknown): string {
+    return String(value).toLowerCase().trim()
   }
 }
 
-new Subscriber({ email: 'ANN@Example.com' }).getAttribute('email') // => 'ann@example.com'
+new Subscriber({ email: ' ANN@Example.com ' }).getAttribute('email') // => 'ann@example.com'
 ```
 
-`fill()`, `create()` and `update()` all route through `setAttribute()`, so the override covers mass assignment too.
+`fill()`, `create()` and `update()` all route through `setAttribute()`, so the mutator covers mass assignment too. Models hydrated from the database skip mutators, since the stored value is already in its stored form.
+
+Return the value to store; do not call `setAttribute()` with the same key inside the mutator, which would recurse. A mutator that returns `undefined` stores nothing for its own key, which lets it write other attributes itself:
+
+```ts
+class Article extends Model {
+  static override table = 'posts'
+  static override fillable = ['title']
+
+  setTitleAttribute(value: unknown): undefined {
+    this.$attributes['title'] = String(value)
+    this.$attributes['slug'] = String(value).toLowerCase().replaceAll(' ', '-')
+    return undefined
+  }
+}
+```
+
+A custom cast `set`, or overriding `setAttribute()`, still works and is the better choice when one transformation should apply to a column everywhere.
 
 ## Appending Accessors
 
@@ -260,9 +276,7 @@ new AppendedPerson({ first_name: 'Ann', last_name: 'Lee' }).toJSON()
 
 See [Serialization](/orm/serialization) for how `appends` interacts with `hidden` and `visible`.
 
-::: warning
-When serializing, accessors are applied to stored columns only if the model declares at least one cast. A model with no casts writes the raw values of its columns. To expose a computed value reliably, give it its own name and list it in `appends`.
-:::
+When a model is serialized, an accessor is applied to its stored column the same way, whether or not the model declares casts, so an accessor that overrides a real column changes the JSON output too.
 
 ## Mass Assignment and Attribute Handling
 

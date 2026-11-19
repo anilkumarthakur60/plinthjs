@@ -451,3 +451,75 @@ describe('SearchManager', () => {
     expect(search(manager.engine('collection'), 'fruits').keys()).toHaveLength(0)
   })
 })
+
+describe('relevance, key re-pairing and async engines', () => {
+  const docs = [
+    { key: 1, document: { id: 1, title: 'Cooking pasta at home' } },
+    { key: 2, document: { id: 2, title: 'Pasta' } },
+    { key: 3, document: { id: 3, title: 'Pastanaga stories' } },
+    { key: 4, document: { id: 4, title: 'Spaghetti and pasta salad' } },
+  ]
+
+  it('ranks exact words above prefixes above substrings', () => {
+    const engine = new CollectionEngine()
+    engine.update('t', docs)
+    const results = search(engine, 't', 'pasta').raw()
+    // exact: 1, 2, 4 (3 each, key order), then prefix match (3)
+    expect(results.hits.map((h) => h.key)).toEqual([1, 2, 4, 3])
+    expect(results.hits.map((h) => h.score)).toEqual([3, 3, 3, 2])
+  })
+
+  it('match any returns partial matches ranked by how much they match', () => {
+    const engine = new CollectionEngine({ match: 'any' })
+    engine.update('t', docs)
+    const hits = search(engine, 't', 'pasta salad').raw().hits
+    expect(hits[0]?.key).toBe(4)
+    expect(hits.map((h) => h.key)).toEqual([4, 1, 2, 3])
+    expect(search(new CollectionEngine(), 't', 'pasta salad').keys()).toEqual([])
+  })
+
+  it('query callbacks may return new objects', () => {
+    const engine = new CollectionEngine()
+    engine.update('t', docs)
+    const keys = search(engine, 't', 'pasta')
+      .query((documents) => documents.map((d) => ({ ...d })))
+      .keys()
+    expect(keys).toEqual([1, 2, 4, 3])
+  })
+
+  it('async engines work through the *Async terminals and sync terminals fail clearly', async () => {
+    const inner = new CollectionEngine()
+    const remote: Engine = {
+      update: async (i, d) => {
+        await Promise.resolve()
+        inner.update(i, d)
+      },
+      delete: async (i, k) => {
+        await Promise.resolve()
+        inner.delete(i, k)
+      },
+      search: async (i, q) => {
+        await Promise.resolve()
+        return inner.search(i, q)
+      },
+      paginate: async (i, q, p, n) => {
+        await Promise.resolve()
+        return inner.paginate(i, q, p, n)
+      },
+      flush: async (i) => {
+        await Promise.resolve()
+        inner.flush(i)
+      },
+    }
+    const manager = new SearchManager({ engines: { remote: () => remote } })
+    const records = docs.map(({ document }) => makeSearchable(document, { index: 't', key: 'id' }))
+    await manager.importAsync('remote', records)
+    expect(await search(remote, 't', 'pasta').keysAsync()).toEqual([1, 2, 4, 3])
+    const page = await search(remote, 't', 'pasta').paginateAsync(2, 2)
+    expect(page.data.map((d) => d['id'])).toEqual([4, 3])
+    expect(() => search(remote, 't', 'pasta').keys()).toThrow(/asynchronous/)
+    expect(() => manager.import('remote', records)).toThrow(/asynchronous/)
+    await manager.flushAsync('remote', 't')
+    expect(await search(remote, 't').getAsync()).toEqual([])
+  })
+})

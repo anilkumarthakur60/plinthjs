@@ -73,6 +73,10 @@ yarn.lock -diff
 const envExample = `# The HTTP port the dev server listens on.
 PORT=3000
 
+# Reverse proxies allowed to set X-Forwarded-* headers: a comma list of their IPs, or * for any.
+# Leave empty when the app is reachable directly; req.ip() is then the socket address.
+TRUSTED_PROXIES=
+
 # Application.
 APP_NAME={{name}}
 APP_ENV=local
@@ -85,6 +89,8 @@ APP_FALLBACK_LOCALE=en
 
 APP_MAINTENANCE_DRIVER=file
 
+# LOG_CHANNEL: stack, single, daily or stderr (stack fans out to the channels in LOG_STACK,
+# e.g. LOG_STACK=single,stderr).
 LOG_CHANNEL=stack
 LOG_STACK=single
 LOG_LEVEL=debug
@@ -94,6 +100,9 @@ LOG_LEVEL=debug
 # DB_CONNECTION=mysql and fill in the connection details below (the app ships a
 # mysql2-backed driver), then run: npx plinth migrate
 DB_CONNECTION=sqlite
+# DB_DATABASE means different things per driver: a FILE PATH for sqlite
+# (storage/database.sqlite) and a DATABASE NAME for mysql/mariadb (e.g. my_app).
+# Supported drivers: sqlite, mysql, mariadb. Any other driver (such as pgsql) throws at boot.
 DB_DATABASE=storage/database.sqlite
 
 # MySQL / MariaDB (used when DB_CONNECTION=mysql or mariadb).
@@ -203,10 +212,17 @@ import servicesConfig from '../config/services.js'
 import sessionConfig from '../config/session.js'
 import { providers } from './providers.js'
 
-/** Build a fully-booted {@link Application}. */
-export async function createApplication(): Promise<Application> {
+/**
+ * Build a fully-booted {@link Application}. The console entry passes \`runningInConsole: true\`;
+ * sources live in \`src/\`, so \`app.configPath()\` and friends resolve under it.
+ */
+export async function createApplication(
+  options: { runningInConsole?: boolean } = {},
+): Promise<Application> {
   const app = new Application({
     basePath: process.cwd(),
+    srcPath: 'src',
+    runningInConsole: options.runningInConsole ?? false,
     config: {
       app: appConfig,
       auth: authConfig,
@@ -249,16 +265,14 @@ const bootstrapEnv = `/**
  * bootstrap/app.ts (before any config module is evaluated) so \`env()\` reads the .env values. Real
  * environment variables take precedence over the file, and a missing .env is fine (defaults apply).
  */
-import { parseDotenv } from '@plinthjs/core'
+import { loadDotenv } from '@plinthjs/core'
 
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 try {
-  const parsed = parseDotenv(readFileSync(join(process.cwd(), '.env'), 'utf8'))
-  for (const [key, value] of Object.entries(parsed)) {
-    if (process.env[key] === undefined) process.env[key] = value
-  }
+  // loadDotenv remembers quoted values, so ZIP="00123" stays a string when read through env().
+  loadDotenv(readFileSync(join(process.cwd(), '.env'), 'utf8'))
 } catch {
   // No .env file (or it could not be read) - fall back to the real environment + config defaults.
 }
@@ -738,14 +752,12 @@ const appServiceProvider = `/**
 import { ServiceProvider } from '@plinthjs/core'
 import { Connection, sqliteConnection } from '@plinthjs/database'
 import { ExceptionHandler, EXCEPTION_HANDLER } from '@plinthjs/http'
-import { ConsoleHandler, Logger, SingleFileHandler } from '@plinthjs/logging'
+import { handlersFromConfig, Logger } from '@plinthjs/logging'
 
 import { mkdirSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 
 import { MySqlDriver } from '../Database/MySqlDriver.js'
-
-import type { Handler, LogLevel } from '@plinthjs/logging'
 
 /** The container token the database {@link Connection} is bound under. */
 export const DB = Symbol.for('app.db')
@@ -777,20 +789,20 @@ export class AppServiceProvider extends ServiceProvider {
   }
 
   /**
-   * Build the application {@link Logger} from config/logging - the \`single\` file channel (plus stderr
-   * in local) so unhandled errors and \`Log\` calls land in storage/logs. The HTTP kernel resolves
+   * Build the application {@link Logger} from config/logging, honouring LOG_CHANNEL
+   * (single, daily, stderr or stack) so unhandled errors and \`Log\` calls land where it says. The HTTP kernel resolves
    * {@link EXCEPTION_HANDLER}, which reports through this logger.
    */
   private makeLogger(): Logger {
     const config = this.app.config
-    const channels = config.get<Record<string, Record<string, unknown>>>('logging.channels', {})
-    const single = channels['single'] ?? {}
-    const path = resolve(String(single['path'] ?? 'storage/logs/plinth.log'))
-    const level = String(single['level'] ?? 'debug') as LogLevel
-    const handlers: Handler[] = [new SingleFileHandler(path, level)]
-    if (config.string('app.env', 'production') !== 'production') {
-      handlers.push(new ConsoleHandler(level))
-    }
+    // LOG_CHANNEL picks the channel (single, daily, stderr or stack); an unknown name throws.
+    const handlers = handlersFromConfig(
+      {
+        default: config.string('logging.default', 'single'),
+        channels: config.get<Record<string, Record<string, unknown>>>('logging.channels', {}),
+      },
+      config.string('logging.default', 'single'),
+    )
     return new Logger('app', handlers)
   }
 
@@ -819,6 +831,11 @@ export class AppServiceProvider extends ServiceProvider {
     )
     const connection = connections[name] ?? {}
     const driver = String(connection['driver'] ?? 'sqlite')
+    if (driver !== 'sqlite' && driver !== 'mysql' && driver !== 'mariadb') {
+      throw new Error(
+        \`Unsupported database driver [\${driver}] for connection [\${name}]. This app ships sqlite, mysql and mariadb drivers; add a driver in AppServiceProvider.buildConnection() to use another.\`,
+      )
+    }
 
     activeConnection = this.buildConnection(driver, connection)
     return activeConnection
@@ -1127,15 +1144,17 @@ import { loadMigrations } from '../migrations.js'
 
 import type { Connection } from '@plinthjs/database'
 
-/** \`plinth migrate:rollback\` - reverse the most recent migration batch(es). */
+/** \`plinth migrate:rollback\` - reverse the last batch, or the last N migrations with --step=N. */
 export class MigrateRollbackCommand extends Command {
-  static override signature = 'migrate:rollback {--step=1}'
+  static override signature = 'migrate:rollback {--step=}'
   static override description = 'Rollback the last database migration batch'
 
   override async handle(): Promise<number> {
     const db = app().make<Connection>(DB)
-    const steps = Number(this.option('step') ?? 1) || 1
-    const rolledBack = await new Migrator(db).rollback(await loadMigrations(), steps)
+    const step = Number(this.option('step'))
+    // Same contract as the packaged command and Migrator: no --step means the whole last batch.
+    const options = Number.isInteger(step) && step > 0 ? { step } : {}
+    const rolledBack = await new Migrator(db).rollback(await loadMigrations(), options)
     if (rolledBack.length === 0) {
       this.info('Nothing to rollback.')
     } else {
@@ -1480,6 +1499,25 @@ export default class extends Migration {
 }
 \`
 
+const UPDATE_STUB = \`import { Migration } from '@plinthjs/database'
+
+import type { Schema } from '@plinthjs/database'
+
+export default class extends Migration {
+  async up(schema: Schema): Promise<void> {
+    await schema.table('{{ table }}', (table) => {
+      // ...
+    })
+  }
+
+  async down(schema: Schema): Promise<void> {
+    await schema.table('{{ table }}', (table) => {
+      // ...
+    })
+  }
+}
+\`
+
 const BLANK_STUB = \`import { Migration } from '@plinthjs/database'
 
 import type { Schema } from '@plinthjs/database'
@@ -1501,7 +1539,9 @@ export class MakeMigrationCommand extends GeneratorCommand {
   static override description = 'Create a new migration file'
 
   protected override stub(): string {
-    return this.tableName() === '' ? BLANK_STUB : CREATE_STUB
+    if (this.tableName() === '') return BLANK_STUB
+    // --table=x alone alters an existing table; --create=x (or --create --table) creates it.
+    return this.isCreate() ? CREATE_STUB : UPDATE_STUB
   }
 
   protected override getPath(name: string): string {
@@ -1514,6 +1554,12 @@ export class MakeMigrationCommand extends GeneratorCommand {
 
   protected override type(): string {
     return 'Migration'
+  }
+
+  /** Whether the migration creates its table: --create was given with a table name. */
+  private isCreate(): boolean {
+    const create = this.option('create')
+    return typeof create === 'string' && create !== ''
   }
 
   /** The target table from --create or --table (empty when neither is given). */
@@ -1663,26 +1709,26 @@ const consoleEntry = `/**
  * The console application entry. Boots the application, wires
  * the command kernel (from routes/console.ts), and dispatches the argv command. Invoked by the \`plinth\` command (@plinthjs/cli), which runs it with tsx.
  */
-import { createKernel, Output } from '@plinthjs/console'
+import { createKernel, Output, StdinInput } from '@plinthjs/console'
 
 import { closeDatabase } from './app/Providers/AppServiceProvider.js'
 import { setApplication } from './app/Support/container.js'
 import { createApplication } from './bootstrap/app.js'
 import { registerConsole } from './routes/console.js'
 
-const app = await createApplication()
+const app = await createApplication({ runningInConsole: true })
 setApplication(app)
 
 const kernel = createKernel()
 registerConsole(kernel)
 
-const output = new Output({
-  sink: (line: string) => {
-    process.stdout.write(\`\${line}\\n\`)
-  },
-})
+// Output.forStdout() redraws progress bars and spinners in place on a terminal and prints plain
+// lines when output is piped.
+const output = Output.forStdout()
 
-process.exitCode = await kernel.run(process.argv.slice(2), output)
+// StdinInput reads answers from the terminal; when stdin is not a TTY (CI, pipes) every prompt
+// falls back to its default instead of hanging.
+process.exitCode = await kernel.run(process.argv.slice(2), output, new StdinInput())
 
 // Close the database connection (if one was opened) so a pooled driver like MySQL lets the
 // process exit instead of hanging on an open connection.
@@ -1744,7 +1790,10 @@ async function bootstrap(): Promise<void> {
     middleware: [securityHeaders({ hsts: production })],
   })
   const port = Number(env('PORT', '3000'))
-  const server = await serve(kernel, port)
+  // Only honour X-Forwarded-* headers from proxies you list ('*' trusts every peer).
+  const proxies = String(env('TRUSTED_PROXIES', '')).trim()
+  const trustedProxies = proxies === '*' ? true : proxies.split(',').map((entry) => entry.trim()).filter(Boolean)
+  const server = await serve(kernel, port, undefined, { trustedProxies })
   gracefulShutdown(server, { onShutdown: closeDatabase })
   console.log(\`{{name}} is running at http://localhost:\${String(port)}\`)
 }
@@ -1786,7 +1835,10 @@ async function bootstrap(): Promise<void> {
     ],
   })
   const port = Number(env('PORT', '3000'))
-  const server = await serve(kernel, port)
+  // Only honour X-Forwarded-* headers from proxies you list ('*' trusts every peer).
+  const proxies = String(env('TRUSTED_PROXIES', '')).trim()
+  const trustedProxies = proxies === '*' ? true : proxies.split(',').map((entry) => entry.trim()).filter(Boolean)
+  const server = await serve(kernel, port, undefined, { trustedProxies })
   gracefulShutdown(server, { onShutdown: closeDatabase })
   console.log(\`{{name}} API is running at http://localhost:\${String(port)}/api/health\`)
 }
@@ -2456,9 +2508,9 @@ export function redirect(url: string, status = 302): Response {
   return Response.redirectTo(url, status)
 }
 
-/** Redirect back to the previous page (the \`Referer\`, falling back to \`/\`) - like a conventional \`back()\`. */
+/** Redirect back to the previous page (a same-origin \`Referer\`, else \`/\`) - like a conventional \`back()\`. */
 export function back(request: Request, status = 302): Response {
-  return Response.redirectTo(request.header('referer') ?? '/', status)
+  return Response.back(request, '/', status)
 }
 
 /**
@@ -2725,7 +2777,10 @@ async function bootstrap(): Promise<void> {
   })
 
   const port = Number(env('PORT', '3000'))
-  const server = await serve(kernel, port)
+  // Only honour X-Forwarded-* headers from proxies you list ('*' trusts every peer).
+  const proxies = String(env('TRUSTED_PROXIES', '')).trim()
+  const trustedProxies = proxies === '*' ? true : proxies.split(',').map((entry) => entry.trim()).filter(Boolean)
+  const server = await serve(kernel, port, undefined, { trustedProxies })
   // Drain in-flight requests and close the DB on SIGTERM/SIGINT (k8s/systemd rolling deploys).
   gracefulShutdown(server, { onShutdown: closeDatabase })
   console.log(\`{{name}} is running at http://localhost:\${String(port)}\`)
@@ -3104,6 +3159,7 @@ const plinthPackageJson = `{
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "tsx": "^4.19.2",
     "@plinthjs/auth": "{{plinthVersion}}",
     "@plinthjs/console": "{{plinthVersion}}",
     "@plinthjs/core": "{{plinthVersion}}",
@@ -3122,7 +3178,6 @@ const plinthPackageJson = `{
     "@types/node": "^22.10.0",
     "tsup": "^8.3.5",
     "@plinthjs/cli": "{{plinthVersion}}",
-    "tsx": "^4.19.2",
     "typescript": "^5.7.2",
     "vitest": "^3.0.0"
   }
@@ -3146,6 +3201,7 @@ const apiPackageJson = `{
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "tsx": "^4.19.2",
     "@plinthjs/console": "{{plinthVersion}}",
     "@plinthjs/core": "{{plinthVersion}}",
     "@plinthjs/database": "{{plinthVersion}}",
@@ -3160,7 +3216,6 @@ const apiPackageJson = `{
     "@types/node": "^22.10.0",
     "tsup": "^8.3.5",
     "@plinthjs/cli": "{{plinthVersion}}",
-    "tsx": "^4.19.2",
     "typescript": "^5.7.2",
     "vitest": "^3.0.0"
   }
@@ -3186,6 +3241,7 @@ const reactPackageJson = `{
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "tsx": "^4.19.2",
     "@plinthjs/console": "{{plinthVersion}}",
     "@plinthjs/core": "{{plinthVersion}}",
     "@plinthjs/database": "{{plinthVersion}}",
@@ -3206,7 +3262,6 @@ const reactPackageJson = `{
     "@plinthjs/vite-plugin": "{{plinthVersion}}",
     "tsup": "^8.3.5",
     "@plinthjs/cli": "{{plinthVersion}}",
-    "tsx": "^4.19.2",
     "typescript": "^5.7.2",
     "vite": "^6.0.0",
     "vitest": "^3.0.0"
@@ -3233,6 +3288,7 @@ const vuePackageJson = `{
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "tsx": "^4.19.2",
     "@plinthjs/console": "{{plinthVersion}}",
     "@plinthjs/core": "{{plinthVersion}}",
     "@plinthjs/database": "{{plinthVersion}}",
@@ -3250,7 +3306,6 @@ const vuePackageJson = `{
     "@plinthjs/vite-plugin": "{{plinthVersion}}",
     "tsup": "^8.3.5",
     "@plinthjs/cli": "{{plinthVersion}}",
-    "tsx": "^4.19.2",
     "typescript": "^5.7.2",
     "vite": "^6.0.0",
     "vitest": "^3.0.0"

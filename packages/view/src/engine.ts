@@ -45,6 +45,7 @@ export class ViewEngine {
   private readonly customDirectives = new Map<string, DirectiveHandler>()
   private readonly conditions: Record<string, ConditionPredicate> = {}
   private readonly env: string
+  private readonly declaredProps = new Map<string, ReadonlySet<string>>()
 
   constructor(options: ViewEngineOptions = {}) {
     this.env = options.env ?? defaultEnvironment()
@@ -59,6 +60,16 @@ export class ViewEngine {
         conditions: new Set(Object.keys(this.conditions)),
       }),
     )
+    return this
+  }
+
+  /**
+   * Declare the props a component consumes itself. They are still plain variables in the component,
+   * but are left out of its `attributes` bag, so only the extra attributes a caller passed render
+   * into the markup. Without a declaration every prop is in the bag.
+   */
+  props(component: string, names: readonly string[]): this {
+    this.declaredProps.set(component, new Set(names))
     return this
   }
 
@@ -123,9 +134,14 @@ export class ViewEngine {
     const include: IncludeResolver = (parentData, includeName, extra) =>
       this.renderInto(includeName, { ...parentData, ...extra }, {}, stacks, once)
     const component: ComponentResolver = (componentName, props, slot, slots) => {
+      const declared = this.declaredProps.get(componentName)
+      const undeclared =
+        declared === undefined
+          ? props
+          : Object.fromEntries(Object.entries(props).filter(([key]) => !declared.has(key)))
       const slotData: Record<string, unknown> = {
         slot: new HtmlString(slot),
-        attributes: new AttributeBag(props),
+        attributes: new AttributeBag(undeclared),
       }
       for (const [key, value] of Object.entries(slots)) slotData[key] = new HtmlString(value)
       return this.renderInto(componentName, { ...props, ...slotData }, {}, stacks, once)

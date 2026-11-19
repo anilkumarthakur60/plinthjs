@@ -39,6 +39,10 @@ await guard.attemptWhen({ email: 'ada@example.com', password: 'secret' }, [
 await guard.logout() // also cycles the remember token
 ```
 
+A successful login rotates the session id (defeating session fixation; pass `regenerateSession` in the
+guard options to customise or disable it). `attempt(credentials, true)` also issues a remember-me token;
+read the cookie value once with `pullRecaller()`. `ArrayUserProvider` accepts any `Authenticatable`.
+
 `SessionGuard` also offers `once`, `loginUsingId`, `remember(user)` / `loginUsingRecaller(value)`,
 `basic()` / `onceBasic()` (HTTP Basic, returning a 401 challenge response on failure),
 `logoutCurrentDevice()` and `logoutOtherDevices(password)`.

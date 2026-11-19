@@ -168,14 +168,55 @@ interface ClientState {
   rawBody: RawBody | undefined
   cookies: Record<string, string>
   redirect: 'follow' | 'manual' | undefined
+  /** Max hops followed manually (`maxRedirects(n)`); `undefined` leaves redirects to `redirect`. */
+  maxRedirects: number | undefined
+}
+
+/** Placeholder for an optional callback that has nothing to do. */
+function noop(): void {
+  // intentionally empty
+}
+
+/** Statuses that carry a `Location` to follow. */
+const REDIRECT_STATUSES: ReadonlySet<number> = new Set([301, 302, 303, 307, 308])
+
+/** Thrown by {@link HttpClient.maxRedirects} when a response chain exceeds the allowed hops. */
+export class TooManyRedirects extends Error {
+  override readonly name = 'TooManyRedirects'
+
+  constructor(
+    /** The URL of the original request. */
+    readonly url: string,
+    /** The hop limit that was exceeded. */
+    readonly max: number,
+  ) {
+    super(`HTTP request to ${url} was redirected more than ${String(max)} times.`)
+  }
+}
+
+/** Copy the state so a derived client can change it without touching the original. */
+function cloneState(state: ClientState): ClientState {
+  return {
+    ...state,
+    headers: { ...state.headers },
+    query: { ...state.query },
+    beforeSending: [...state.beforeSending],
+    parts: state.parts.map((part) => ({
+      ...part,
+      headers: part.headers === undefined ? undefined : { ...part.headers },
+    })),
+    cookies: { ...state.cookies },
+  }
 }
 
 /**
- * Fluent HTTP client. Each mutator records configuration on the instance and returns `this`, so
- * calls chain (`Http().withToken(t).asJson().post(...)`).
+ * Fluent HTTP client. Clients are immutable: every configuration method returns a **new** client
+ * and leaves the receiver untouched, so a shared base client never leaks `withToken` or
+ * `withHeaders` settings into other requests (`const api = Http().baseUrl(u); api.withToken(t).get(...)`
+ * does not change `api`). Calls still chain (`Http().withToken(t).asJson().post(...)`).
  */
 export class HttpClient {
-  private readonly state: ClientState
+  private state: ClientState
 
   constructor(options: HttpClientOptions = {}) {
     this.state = {
@@ -194,58 +235,74 @@ export class HttpClient {
       rawBody: undefined,
       cookies: {},
       redirect: undefined,
+      maxRedirects: undefined,
     }
+  }
+
+  /** Clone this client, apply `change` to the clone's state, and return the clone. */
+  private derive(change: (state: ClientState) => void): this {
+    const copy = new HttpClient({ fetch: this.state.fetch })
+    copy.state = cloneState(this.state)
+    change(copy.state)
+    return copy as this
   }
 
   // --- Fluent configuration ------------------------------------------------
 
   /** Merge additional default headers. */
   withHeaders(headers: HeaderBag): this {
-    Object.assign(this.state.headers, headers)
-    return this
+    return this.derive((s) => {
+      Object.assign(s.headers, headers)
+    })
   }
 
   /**
    * Set a Bearer `Authorization` header.
    */
   withToken(token: string, type = 'Bearer'): this {
-    this.state.headers['Authorization'] = `${type} ${token}`
-    return this
+    return this.derive((s) => {
+      s.headers['Authorization'] = `${type} ${token}`
+    })
   }
 
   /**
    * Set a Basic `Authorization` header from a username/password pair.
    */
   withBasicAuth(username: string, password: string): this {
-    const encoded = base64Encode(`${username}:${password}`)
-    this.state.headers['Authorization'] = `Basic ${encoded}`
-    return this
+    return this.derive((s) => {
+      const encoded = base64Encode(`${username}:${password}`)
+      s.headers['Authorization'] = `Basic ${encoded}`
+    })
   }
 
   /**
    * Merge default query parameters sent with every request.
    */
   withQuery(query: QueryParams): this {
-    Object.assign(this.state.query, query)
-    return this
+    return this.derive((s) => {
+      Object.assign(s.query, query)
+    })
   }
 
   /** Register a hook run before each dispatch. */
   beforeSending(middleware: RequestMiddleware): this {
-    this.state.beforeSending.push(middleware)
-    return this
+    return this.derive((s) => {
+      s.beforeSending.push(middleware)
+    })
   }
 
   /** Set the base URL prepended to relative paths. */
   baseUrl(url: string): this {
-    this.state.baseUrl = url
-    return this
+    return this.derive((s) => {
+      s.baseUrl = url
+    })
   }
 
   /** Set the per-request timeout in milliseconds. */
   timeout(ms: number): this {
-    this.state.timeout = ms
-    return this
+    return this.derive((s) => {
+      s.timeout = ms
+    })
   }
 
   /**
@@ -254,39 +311,45 @@ export class HttpClient {
    * (e.g. `(n) => 2 ** (n - 1) * 100` for exponential backoff).
    */
   retry(times: number, backoff: Backoff = 0): this {
-    this.state.retries = times
-    this.state.retryDelay = backoff
-    return this
+    return this.derive((s) => {
+      s.retries = times
+      s.retryDelay = backoff
+    })
   }
 
   /** Send the body as JSON. */
   asJson(): this {
-    this.state.bodyFormat = 'json'
-    return this
+    return this.derive((s) => {
+      s.bodyFormat = 'json'
+    })
   }
 
   /** Send the body as `application/x-www-form-urlencoded`. */
   asForm(): this {
-    this.state.bodyFormat = 'form'
-    return this
+    return this.derive((s) => {
+      s.bodyFormat = 'form'
+    })
   }
 
   /** Set the `Accept` header. */
   accept(type: string): this {
-    this.state.headers['Accept'] = type
-    return this
+    return this.derive((s) => {
+      s.headers['Accept'] = type
+    })
   }
 
   /** Set the `Accept` header to `application/json`. */
   acceptJson(): this {
-    this.state.headers['Accept'] = 'application/json'
-    return this
+    return this.derive((s) => {
+      s.headers['Accept'] = 'application/json'
+    })
   }
 
   /** Send the body as `multipart/form-data`. Implied by {@link HttpClient.attach}. */
   asMultipart(): this {
-    this.state.bodyFormat = 'multipart'
-    return this
+    return this.derive((s) => {
+      s.bodyFormat = 'multipart'
+    })
   }
 
   /**
@@ -295,14 +358,15 @@ export class HttpClient {
    * form's text fields alongside the attached parts; the boundary is generated per request.
    */
   attach(name: string, contents: AttachmentContents, filename?: string, headers?: HeaderBag): this {
-    this.state.parts.push({
-      name,
-      contents,
-      filename,
-      headers: headers === undefined ? undefined : { ...headers },
+    return this.derive((s) => {
+      s.parts.push({
+        name,
+        contents,
+        filename,
+        headers: headers === undefined ? undefined : { ...headers },
+      })
+      s.bodyFormat = 'multipart'
     })
-    this.state.bodyFormat = 'multipart'
-    return this
   }
 
   /**
@@ -311,26 +375,29 @@ export class HttpClient {
    * equivalent. Accepts text or raw bytes.
    */
   withBody(raw: string | Uint8Array, contentType: string): this {
-    this.state.rawBody = { body: raw, contentType }
-    return this
+    return this.derive((s) => {
+      s.rawBody = { body: raw, contentType }
+    })
   }
 
   /**
-   * Set a connection timeout in **seconds**.
-   * Best-effort: `fetch` exposes no connect-phase hook, so the timeout is enforced via an
-   * `AbortSignal` that fires when no response (headers) has arrived within the window - it bounds
-   * time-to-first-response rather than the TCP connect alone. The overall
-   * {@link HttpClient.timeout} still applies independently.
+   * Set the time allowed until response headers arrive, in **milliseconds** (like
+   * {@link HttpClient.timeout}). `fetch` exposes no connect-phase hook, so this bounds
+   * time-to-first-response (connect, TLS and the server's first byte); once headers are in, it stops
+   * applying, so a slow download is not aborted by it. Use {@link HttpClient.timeout} to bound the
+   * whole request including the body.
    */
-  connectTimeout(seconds: number): this {
-    this.state.connectTimeout = seconds * 1000
-    return this
+  connectTimeout(ms: number): this {
+    return this.derive((s) => {
+      s.connectTimeout = ms
+    })
   }
 
   /** Set the `User-Agent` header. */
   withUserAgent(ua: string): this {
-    this.state.headers['User-Agent'] = ua
-    return this
+    return this.derive((s) => {
+      s.headers['User-Agent'] = ua
+    })
   }
 
   /**
@@ -339,27 +406,32 @@ export class HttpClient {
    * domain scoping). An explicit `Cookie` header set by the caller wins.
    */
   withCookies(cookies: Record<string, string>): this {
-    Object.assign(this.state.cookies, cookies)
-    return this
+    return this.derive((s) => {
+      Object.assign(s.cookies, cookies)
+    })
   }
 
   /**
-   * Cap redirect-following at `max`,
-   * best-effort: `fetch` only distinguishes "follow" from "don't follow", so `0` disables
-   * redirects entirely (`redirect: 'manual'`) while any positive value keeps `fetch`'s default
-   * following (whose internal cap, typically 20, cannot be tuned).
+   * Follow at most `max` redirects. `0` returns the 3xx response as-is. A positive value follows
+   * the hops itself (so the count is enforced) and throws {@link TooManyRedirects} when the chain
+   * is longer. 301/302 on POST and every 303 switch to GET without a body; the `Authorization` and
+   * `Cookie` headers are dropped when a hop leaves the original origin.
    */
   maxRedirects(max: number): this {
-    this.state.redirect = max <= 0 ? 'manual' : 'follow'
-    return this
+    return this.derive((s) => {
+      s.redirect = 'manual'
+      s.maxRedirects = max <= 0 ? undefined : max
+    })
   }
 
   /**
    * Do not follow redirects: 3xx responses are returned as-is (`redirect: 'manual'`).
    */
   withoutRedirecting(): this {
-    this.state.redirect = 'manual'
-    return this
+    return this.derive((s) => {
+      s.redirect = 'manual'
+      s.maxRedirects = undefined
+    })
   }
 
   // --- Verb helpers --------------------------------------------------------
@@ -424,8 +496,7 @@ export class HttpClient {
       const init = this.toInit(upperMethod, request)
 
       try {
-        const response = await this.dispatch(request.url, init)
-        const wrapped = await HttpResponse.fromResponse(response)
+        const wrapped = await this.dispatch(request, init)
 
         // Retry on 5xx (server error) only - 4xx is the caller's problem and won't change.
         if (wrapped.serverError() && attempt < attempts - 1) {
@@ -460,43 +531,100 @@ export class HttpClient {
   // --- Internals -----------------------------------------------------------
 
   /**
-   * Run a single fetch, wiring up the optional timeout/connect-timeout `AbortController`. Both
-   * timers abort the same request; they are cleared once the response (headers) has arrived, which
-   * is also why the connect timeout is best-effort (see {@link HttpClient.connectTimeout}).
+   * Run one attempt: fetch, follow redirects when `maxRedirects(n)` is set, and read the body.
+   * `timeout` covers the whole attempt including the body; `connectTimeout` is cleared as soon as
+   * headers arrive.
    */
-  private async dispatch(url: string, init: RequestInit): Promise<Response> {
-    if (this.state.timeout <= 0 && this.state.connectTimeout <= 0) {
-      return this.state.fetch(url, init)
+  private async dispatch(request: OutgoingRequest, init: RequestInit): Promise<HttpResponse> {
+    const { timeout, connectTimeout } = this.state
+    if (timeout <= 0 && connectTimeout <= 0) {
+      return this.fetchFollowing(request, init, undefined, noop)
     }
 
     const controller = new AbortController()
-    const timers: ReturnType<typeof setTimeout>[] = []
-    if (this.state.timeout > 0) {
-      timers.push(
-        setTimeout(() => {
-          controller.abort(
-            new Error(`HTTP request to ${url} timed out after ${this.state.timeout}ms.`),
-          )
-        }, this.state.timeout),
-      )
+    let connectTimer: ReturnType<typeof setTimeout> | undefined
+    let totalTimer: ReturnType<typeof setTimeout> | undefined
+    if (timeout > 0) {
+      totalTimer = setTimeout(() => {
+        controller.abort(new Error(`HTTP request to ${request.url} timed out after ${timeout}ms.`))
+      }, timeout)
     }
-    if (this.state.connectTimeout > 0) {
-      timers.push(
-        setTimeout(() => {
+    const armConnect = (): void => {
+      if (connectTimeout > 0) {
+        connectTimer = setTimeout(() => {
           controller.abort(
             new Error(
-              `HTTP request to ${url} exceeded the ${this.state.connectTimeout}ms connect timeout.`,
+              `HTTP request to ${request.url} exceeded the ${connectTimeout}ms connect timeout.`,
             ),
           )
-        }, this.state.connectTimeout),
-      )
+        }, connectTimeout)
+      }
+    }
+    const disarmConnect = (): void => {
+      if (connectTimer !== undefined) clearTimeout(connectTimer)
+      connectTimer = undefined
     }
 
     try {
-      return await this.state.fetch(url, { ...init, signal: controller.signal })
+      return await this.fetchFollowing(request, init, controller.signal, disarmConnect, armConnect)
     } finally {
-      for (const timer of timers) clearTimeout(timer)
+      disarmConnect()
+      if (totalTimer !== undefined) clearTimeout(totalTimer)
     }
+  }
+
+  /** Fetch (re-arming the connect timer per hop), following redirects up to `maxRedirects`. */
+  private async fetchFollowing(
+    request: OutgoingRequest,
+    init: RequestInit,
+    signal: AbortSignal | undefined,
+    disarmConnect: () => void,
+    armConnect: () => void = noop,
+  ): Promise<HttpResponse> {
+    const limit = this.state.maxRedirects
+    let current = { url: request.url, init: { ...init } }
+    for (let hop = 0; ; hop++) {
+      armConnect()
+      const raw = await this.state.fetch(
+        current.url,
+        signal === undefined ? current.init : { ...current.init, signal },
+      )
+      disarmConnect()
+      const location = raw.headers.get('location')
+      const redirecting = limit !== undefined && REDIRECT_STATUSES.has(raw.status) && location
+      if (!redirecting) {
+        return HttpResponse.fromResponse(raw)
+      }
+      if (hop >= limit) {
+        throw new TooManyRedirects(request.url, limit)
+      }
+      current = this.nextHop(current, raw.status, location)
+    }
+  }
+
+  /** Build the request for the next redirect hop. */
+  private nextHop(
+    current: { url: string; init: RequestInit },
+    status: number,
+    location: string,
+  ): { url: string; init: RequestInit } {
+    const next = new URL(location, current.url)
+    const from = new URL(current.url)
+    const init: RequestInit = { ...current.init }
+    const method = (init.method ?? 'GET').toUpperCase()
+    if (status === 303 || ((status === 301 || status === 302) && method === 'POST')) {
+      init.method = method === 'HEAD' ? 'HEAD' : 'GET'
+      delete init.body
+    }
+    if (next.origin !== from.origin && init.headers !== undefined) {
+      const kept: HeaderBag = {}
+      for (const [name, value] of Object.entries(init.headers as HeaderBag)) {
+        const lower = name.toLowerCase()
+        if (lower !== 'authorization' && lower !== 'cookie') kept[name] = value
+      }
+      init.headers = kept
+    }
+    return { url: next.toString(), init }
   }
 
   /** Join the base URL with a path and serialize query parameters into the final URL string. */

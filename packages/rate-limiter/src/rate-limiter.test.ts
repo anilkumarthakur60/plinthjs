@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { Limit } from './limit'
 import { RateLimiter } from './rate-limiter'
+import { throttleUsing } from './throttle'
 
 /** A controllable fake clock so window expiry is deterministic. `at` is mutated by tests. */
 function fakeClock(start = 1_000_000): { now: () => number; at: number } {
@@ -345,5 +346,41 @@ describe('RateLimiter', () => {
       expect(left).toBeGreaterThan(0)
       expect(left).toBeLessThanOrEqual(60)
     })
+  })
+})
+
+describe('named limiter enforcement', () => {
+  it('consume enforces Limit.by keys, layered limits and Limit.response', () => {
+    let t = 0
+    const limiter = new RateLimiter({ now: () => t })
+    limiter.for('api', (req) => {
+      const who = (req as { ip: string }).ip
+      return [
+        Limit.perMinute(2)
+          .by(who)
+          .response((_p, retry) => `slow down ${String(retry)}`),
+      ]
+    })
+    const check = throttleUsing(limiter, 'api')
+    expect(check({ ip: 'a' })).toMatchObject({ allowed: true, remaining: 1, maxAttempts: 2 })
+    expect(check({ ip: 'a' }).remaining).toBe(0)
+    const blocked = check({ ip: 'a' })
+    expect(blocked).toMatchObject({ allowed: false, retryAfter: 60, response: 'slow down 60' })
+    // a different key has its own window
+    expect(check({ ip: 'b' }).allowed).toBe(true)
+    t = 61_000
+    expect(check({ ip: 'a' }).allowed).toBe(true)
+  })
+
+  it('an unregistered name allows everything', () => {
+    expect(new RateLimiter().consume('missing').allowed).toBe(true)
+  })
+
+  it('hit with a different decaySeconds on a live window throws', () => {
+    const limiter = new RateLimiter({ now: () => 0 })
+    limiter.hit('k', 60)
+    expect(() => limiter.hit('k', 3600)).toThrow(RangeError)
+    limiter.resetAttempts('k')
+    expect(limiter.hit('k', 3600)).toBe(1)
   })
 })

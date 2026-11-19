@@ -86,21 +86,26 @@ Attributes that are not fillable are dropped without an error. Use `forceFill()`
 
 ## Connecting a Model to a Database
 
-Models need two things to talk to a database, and you set both once at startup:
+A model needs a database connection, which you set once at startup:
 
 ```ts
 const db = sqliteConnection() // in memory; pass { filename: 'app.db' } for a file
 
 Model.connection = db
-Model.dataSource = new ConnectionDataSource(db)
 ```
 
-They exist because the ORM has two query paths:
+That one assignment is enough. The ORM has two query paths, and both are derived from the connection:
 
-- `Model.connection` powers the active-record API: `Model.all()`, `find()`, `where()`, `newQuery()`, `create()`, `save()`, `update()`, `delete()`, soft deletes, scopes, chunking, upserts and events.
-- `Model.dataSource` powers relationships: `Model.query()`, `with()`, `load()`, `related()` and the relationship aggregates. A `ConnectionDataSource` wraps the same connection.
+- The active-record API (`Model.all()`, `find()`, `where()`, `newQuery()`, `create()`, `save()`, `update()`, `delete()`, soft deletes, scopes, chunking, upserts and events) uses `Model.connection` directly.
+- The relationship API (`Model.query()`, `with()`, `load()`, `related()` and the relationship aggregates) reads through `Model.dataSource`. When you do not set it, a `ConnectionDataSource` over `Model.connection` is created for you.
 
-Set both. If `connection` is missing, active-record calls throw `Model [User] has no connection. Set static connection...`. If `dataSource` is missing, `User.query().with('posts').get()` fails with `Cannot read properties of undefined (reading 'select')`.
+Set `Model.dataSource` only to override that, for example with the in-memory `ArrayDataSource` in fast tests, or with a `ConnectionDataSource` over a different connection:
+
+```ts
+Model.dataSource = new ConnectionDataSource(db) // optional; same as the default
+```
+
+If `connection` is missing, active-record calls throw `Model [User] has no connection. Set static connection...`. If neither `dataSource` nor `connection` is set, `User.query()` throws `Model [User] has no data source. Set Model.connection ... or set Model.dataSource to a ConnectionDataSource`.
 
 Both are static properties, so setting them on `Model` applies to every model. A subclass can assign its own (for example `Report.connection = analyticsDb`) to use a different connection.
 
@@ -168,12 +173,26 @@ try {
 }
 ```
 
-There is no `firstOrFail()` method. To fail on an empty query, check the result of `first()` and throw the same error yourself:
+`firstOrFail()` does the same for the first row of a query, on both `Model.where(...)` builders and `Model.query()`:
 
 ```ts
-const user = await User.where('email', 'nobody@example.com').first()
-if (user === null) throw new ModelNotFoundError('User')
+const user = await User.where('email', 'nobody@example.com').firstOrFail()
+// throws ModelNotFoundError: No query results for model [User].
 ```
+
+### Pagination
+
+`paginate(page, perPage)` and `simplePaginate(page, perPage)` return paginators whose items are models. They exist on the model and on every builder, and respect scopes, soft deletes and eager loads:
+
+```ts
+const page = await User.where('active', true).orderBy('id').paginate(2, 15, { path: '/users' })
+
+page.items() // => User instances
+page.total() // => the total number of matching rows
+page.nextPageUrl() // => '/users?page=3'
+```
+
+See [Pagination](/database/pagination) for the paginator API and the `path`, `pageName` and `query` options.
 
 ### Chunking and streaming
 
@@ -279,7 +298,7 @@ copy.exists // => false
 await copy.save()
 ```
 
-`touch()` updates only `updated_at`. It returns `false` when timestamps are off or the model does not exist yet.
+`touch()` updates only `updated_at`, and fires `updating` and `updated` with the timestamp as the dirty attribute. It returns `false` when timestamps are off, the model does not exist yet, or an `updating` listener cancels it.
 
 ```ts
 await ann.touch() // => true
@@ -327,7 +346,7 @@ const cy = (await User.find(3))!
 await cy.delete() // => true
 cy.exists // => false
 
-await User.where('votes', 0).delete() // bulk delete, returns the row count
+await User.where('votes', 0).delete() // bulk delete, returns the row count (fires no events)
 ```
 
 ## Soft Deleting
@@ -363,13 +382,20 @@ await flight.forceDelete() // really removes the row
 
 `withTrashed()` and `onlyTrashed()` are available on the model and on any builder, so `Flight.where('seats', '>', 100).withTrashed()` works. `find()` skips trashed rows too; `fresh()` and `refresh()` include them.
 
-::: warning
-Bulk `builder.delete()` always issues a real `DELETE`, even on a soft deleting model. Only `model.delete()` soft deletes.
-:::
+A bulk `builder.delete()` on a soft deleting model also sets `deleted_at` (and `updated_at`) instead of deleting. Use `forceDelete()` on the builder for a real `DELETE`:
 
-::: warning
-Queries made with `Model.query()` (the relationship builder) and relations loaded with `with()` do not apply the soft delete filter. Trashed related rows are loaded unless you constrain them yourself.
-:::
+```ts
+await Flight.where('seats', 0).delete() // soft deletes every matching flight
+await Flight.onlyTrashed().forceDelete() // really removes the trashed ones
+```
+
+The soft delete filter applies on every read path: `Model.newQuery()`, `Model.query()`, relations loaded with `with()` or `load()`, `related()`, `withCount()` and the other relationship aggregates. Call `withTrashed()` or `onlyTrashed()` on the builder to change it, including inside an eager constraint:
+
+```ts
+await User.query()
+  .with({ flights: (query) => query.withTrashed() })
+  .get()
+```
 
 ## Query Scopes
 

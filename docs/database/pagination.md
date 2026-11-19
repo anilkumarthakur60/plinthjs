@@ -22,7 +22,7 @@ await db
 
 ## Paginating with page numbers
 
-`paginate(query, page = 1, perPage = 15)` takes a query builder and returns a `LengthAwarePaginator`. It runs one `count()` and one windowed select, each against a clone of your query, so the query you pass in is untouched.
+`paginate(query, page = 1, perPage = 15)` takes a query builder and returns a `LengthAwarePaginator`. It runs one count and one windowed select, each against a clone of your query, so the query you pass in is untouched. A query with `groupBy()` is counted by group (through a wrapping subquery), so `total()` is the number of groups.
 
 ```ts
 const page = await paginate(db.table('posts').orderBy('id'), 2, 3)
@@ -58,15 +58,40 @@ A paginator has a `toJSON()` method, so `JSON.stringify(page)` (and returning it
   "current_page": 2,
   "last_page": 3,
   "from": 4,
-  "to": 6
+  "to": 6,
+  "path": null,
+  "first_page_url": null,
+  "last_page_url": null,
+  "next_page_url": null,
+  "prev_page_url": null
 }
 ```
 
-For an empty result you get `data: []`, `total: 0`, `last_page: 1`, and `from` and `to` of `null`.
+For an empty result you get `data: []`, `total: 0`, `last_page: 1`, and `from` and `to` of `null`. The URL keys are `null` until you give the paginator a `path`; see below.
+
+### Page URLs
+
+Pass `path`, `pageName` and `query` as a fourth argument (`options`) to fill the URL keys and use the URL helpers:
+
+```ts
+const page = await paginate(db.table('posts').orderBy('id'), 2, 3, {
+  path: '/posts', // the base path or absolute URL
+  pageName: 'page', // the query parameter that carries the page number (the default)
+  query: { sort: 'new' }, // kept on every link; undefined and null values are dropped
+})
+
+page.url(3) // => '/posts?sort=new&page=3'
+page.nextPageUrl() // => '/posts?sort=new&page=3'
+page.previousPageUrl() // => '/posts?sort=new&page=1'
+page.path() // => '/posts'
+page.links() // => [{ url, label: 'Previous', page: 1, active: false }, { label: '1', ... }, ..., { label: 'Next', ... }]
+```
+
+`links()` returns the entries to render a pager: a previous arrow, the page numbers (the first, the last and a window around the current page, with `'...'` gaps that have a `null` url) and a next arrow. Every helper returns `null` without a `path`, and `nextPageUrl()` and `previousPageUrl()` return `null` at the ends. `toJSON()` then includes `path`, `first_page_url`, `last_page_url`, `next_page_url` and `prev_page_url`. `simplePaginate()` accepts the same options and offers `url()`, `nextPageUrl()`, `previousPageUrl()`, `path()` and a two-entry `links()`; its JSON gains `path`, `first_page_url`, `next_page_url` and `prev_page_url`.
 
 ## Simple pagination
 
-`simplePaginate(query, page = 1, perPage = 15)` skips the `count()`. It asks for one row more than a page holds, uses the extra row to learn whether another page exists, and trims it off. That makes it cheaper on big tables, at the cost of not knowing the total.
+`simplePaginate(query, page = 1, perPage = 15, options)` skips the `count()`. It asks for one row more than a page holds, uses the extra row to learn whether another page exists, and trims it off. That makes it cheaper on big tables, at the cost of not knowing the total.
 
 ```ts
 const page = await simplePaginate(db.table('posts').orderBy('id'), 3, 3)
@@ -78,7 +103,8 @@ page.currentPage() // => 3
 page.perPage() // => 3
 
 JSON.stringify(page)
-// => {"data":[{"id":7,"title":"P7","score":0}],"per_page":3,"current_page":3}
+// => {"data":[{"id":7,"title":"P7","score":0}],"per_page":3,"current_page":3,
+//     "path":null,"first_page_url":null,"next_page_url":null,"prev_page_url":null}
 ```
 
 ## Cursor pagination
@@ -122,7 +148,7 @@ const page = await db.table('posts').orderBy('score').orderBy('id').cursorPagina
 page.items().map((row) => row.id) // => [1, 4, 7]
 ```
 
-A cursor string that cannot be decoded is treated as no cursor, so the first page is returned. You can decode one yourself with `Cursor.fromEncoded(token)`, which returns `null` for an invalid string.
+Pass `null`, `undefined` or an empty string for the first page. A cursor string that cannot be decoded (tampered with, truncated) throws an `InvalidCursorError` instead of quietly returning the first page, so catch it where you read the request and answer with a 400. `Cursor.decode(token)` does the same decoding and throws; `Cursor.fromEncoded(token)` returns `null` for an invalid string if you prefer to handle that yourself.
 
 ### The JSON shape
 
@@ -163,9 +189,12 @@ return Response.json(posts.toJSON())
 
 See [Requests](/basics/requests) and [Responses](/basics/responses) for reading input and returning JSON.
 
+## Paginating models
+
+`paginate()` and `simplePaginate()` here return plain rows. With the ORM, the model and its builders have their own `paginate(page, perPage, options)` and `simplePaginate(...)` that return paginators of model instances (scopes, soft deletes and eager loads applied): `User.where('active', true).orderBy('id').paginate(2, 15, { path: '/users' })`. See [ORM Getting Started](/orm/getting-started#pagination).
+
 ## Gotchas
 
 - `paginate()` and `simplePaginate()` are standalone functions that take a query builder. Only `cursorPaginate()` is a builder method.
-- The paginators do not generate page URLs or links. They report numbers and cursors; build links yourself from `currentPage()`, `lastPage()` and the cursors.
-- `paginate()` runs `count()` on your query. With `groupBy()` the database returns one count per group and only the first is used, so `total()` is wrong for grouped queries. Use `simplePaginate()` or `cursorPaginate()` for those, or count the groups yourself.
+- The paginators only know your `path`; they do not read the request. Pass the current path (and the query parameters to keep) in `options` when you want links.
 - Cursor pagination on a column that can be `null` or that is not unique may skip or repeat rows. Order by a unique column last.

@@ -306,7 +306,14 @@ errors.all() // => { name: ['Please tell us your name.'], age: ['age needs 18 or
 Messages can use these placeholders: `:attribute` (the field), `:other` (the other field a rule refers to), `:value`, `:values` (the parameters joined with commas), `:min`, `:max`, `:size`, `:date`, `:digits`, `:decimal` and `:format`. The default messages are English; the table of defaults is exported as `defaultMessages`.
 
 ::: info
-`:attribute` is the field name exactly as it appears in the rules, such as `email` or `items.1.name`. There is no separate attribute-name map, so for a friendlier label, write the label into the message for that field (`'email.required': 'We need your email address.'`).
+By default `:attribute` is the field name exactly as it appears in the rules, such as `email` or `items.1.name`. For friendlier labels pass an attributes map as the fourth argument to `Validator.make` (or call `setAttributeNames()`; a `FormRequest` overrides `attributes()`). It applies to default and custom messages, and to `:other`:
+
+```ts
+const validator = Validator.make(data, { email: 'required' }, {}, { email: 'email address' })
+// "The email address field is required."
+```
+
+The default `required_if` and `required_unless` messages name the other field and values ("The company field is required when type is company."), like `required_with` does.
 :::
 
 For translated messages, build the map from your [localization](/digging-deeper/localization) files before creating the validator.

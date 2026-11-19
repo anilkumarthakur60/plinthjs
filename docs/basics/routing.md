@@ -203,14 +203,28 @@ router.resource('photos', PhotoController).names({ index: 'gallery' })
 router.resource('photos', PhotoController, { only: ['index'], parameters: 'picture' })
 ```
 
-Resource routes are normal routes: you can name them, constrain them and attach middleware, and they honor the group they are declared in. To nest a resource under a parent, declare it inside a group whose prefix carries the parent parameter:
+Resource routes are normal routes: you can name them, constrain them and attach middleware, and they honor the group they are declared in. To nest a resource under a parent, join the names with a dot. The parent gets a `{parent}` segment named after its singular, and the route names keep the dotted form:
 
 ```ts
-router.group({ prefix: '/posts/{post}' }, (r) => {
-  r.resource('comments', CommentController).only(['index', 'store'])
-})
-// GET /posts/{post}/comments
+router.resource('team.members', MemberController)
+// GET    /team/{team}/members              team.members.index
+// GET    /team/{team}/members/create       team.members.create
+// POST   /team/{team}/members              team.members.store
+// GET    /team/{team}/members/{member}     team.members.show
+// GET    /team/{team}/members/{member}/edit team.members.edit
+// PUT    /team/{team}/members/{member}     team.members.update
+// DELETE /team/{team}/members/{member}     team.members.destroy
 ```
+
+Call `.shallow()` to drop the parent prefix from the member routes (`show`, `edit`, `update`, `destroy`), since a member id is already unique. The collection routes stay nested, and the shallow member routes are named after the leaf resource alone:
+
+```ts
+router.resource('team.members', MemberController).shallow()
+// GET /team/{team}/members          team.members.index
+// GET /members/{member}             members.show
+```
+
+`.parameters({ team: 'squad', members: 'm' })` renames the parameters per resource name. A group whose prefix carries a parameter (`router.group({ prefix: '/posts/{post}' }, ...)`) works too when you want full control of the path.
 
 ::: info
 The registration is finalized lazily, the first time the router is matched, listed, asked for a URL or cached. That is why you can chain `only()` and friends after the call.
@@ -239,7 +253,7 @@ router.fallback(() => Response.json({ message: 'Not Found' }, 404))
 
 ## Route model binding
 
-`router.bind()` tells the router how to turn a parameter into an object. The kernel runs the resolver before your handler, and `req.route()` returns the resolved object instead of the raw string. A resolver that returns `null` or `undefined` produces a 404, and it may be async.
+`router.bind()` tells the router how to turn a parameter into an object. The kernel runs the resolver after the route's middleware and just before your handler, so a middleware that rejects the request (authentication, throttling) stops it before any lookup happens. `req.route()` returns the resolved object instead of the raw string. A resolver that returns `null` or `undefined` produces a 404, and it may be async.
 
 ```ts
 router.bind('user', async (id) => users.find(id)) // users is your own data access
@@ -263,7 +277,7 @@ router.post('/subscribe', SubscribeController) // calls its __invoke method
 
 ## Route caching
 
-A router can be serialized to a plain JSON snapshot and rebuilt later, which lets a deployment skip evaluating route files. A snapshot records methods, path, name, domain, middleware names and the `[controller, method]` action. Closures cannot be serialized, so `toCache()` throws if any route uses one. It tells you which route is at fault.
+A router can be serialized to a plain JSON snapshot and rebuilt later, which lets a deployment skip evaluating route files. A snapshot records methods, path, name, domain, middleware names and the `[controller, method]` action. Closures cannot be serialized, so `toCache()` throws if any route uses one, or uses anonymous middleware. It tells you which route is at fault.
 
 ```ts
 const snapshot = router.toCache()
@@ -277,7 +291,7 @@ const rebuilt = Router.fromCache(cached, {
 })
 ```
 
-`Router.fromCache(snapshot, resolver)` also accepts a bare controller resolver function. If you omit the `middleware` resolver, cached middleware is not reattached (the action still dispatches). Middleware is recorded by function name, so give your middleware named functions if you intend to cache.
+`Router.fromCache(snapshot, resolver)` also accepts a bare controller resolver function. If you omit the `middleware` resolver, cached middleware is not reattached (the action still dispatches). Middleware is recorded by name: a string alias, a named function or a class. `toCache()` throws if a route uses anonymous middleware (an inline arrow function or an anonymous class), because it could not be reattached; register it with `router.aliasMiddleware()` and reference it by name, or use a named function.
 
 ::: warning
 Route caching only works when every route uses a `[Controller, 'method']` action or an invokable class. Named controllers must have unique class names, because the cache refers to them by name.

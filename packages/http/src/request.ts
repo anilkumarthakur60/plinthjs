@@ -5,7 +5,7 @@
  * `wantsJson`, …). Instances are immutable: {@link Request.withParams} returns a fresh copy with
  * route parameters attached rather than mutating in place.
  */
-import { Collection, collect, filled as isFilledValue, Str } from '@plinthjs/support'
+import { Collection, collect, dataGet, filled as isFilledValue, Str } from '@plinthjs/support'
 
 import { HttpException } from './exceptions'
 import { boundaryFromContentType, parseMultipart } from './multipart'
@@ -22,6 +22,18 @@ export type JsonValue =
   | null
   | JsonValue[]
   | { [key: string]: JsonValue }
+
+/**
+ * Which peers are trusted to set forwarding headers (`X-Forwarded-For`, `X-Real-IP`,
+ * `X-Forwarded-Proto`, `X-Forwarded-Host`). `true` trusts every peer (only safe when the app is
+ * reachable solely through your proxy), a list trusts those exact socket addresses, and a
+ * predicate receives the socket address and decides. Omitted or `false` trusts nobody, so the
+ * headers are ignored and {@link Request.ip} is the socket address.
+ */
+export type TrustedProxies =
+  | boolean
+  | readonly string[]
+  | ((address: string | undefined) => boolean)
 
 /** The shape used to construct a {@link Request} synthetically (tests build these directly). */
 export interface RequestInit {
@@ -44,10 +56,16 @@ export interface RequestInit {
    * derived from the `Host` header. An explicit value here takes precedence over the header.
    */
   host?: string
+  /** The socket's remote address (what {@link Request.ip} returns unless proxies are trusted). */
+  remoteAddress?: string | undefined
+  /** Which peers may set forwarding headers; see {@link TrustedProxies}. Defaults to nobody. */
+  trustedProxies?: TrustedProxies | undefined
 }
 
 /** Options for {@link Request.fromNode}. */
 export interface FromNodeOptions {
+  /** Which peers may set forwarding headers; see {@link TrustedProxies}. Defaults to nobody. */
+  trustedProxies?: TrustedProxies | undefined
   /**
    * The largest request body, in bytes, {@link Request.fromNode} will buffer before rejecting with
    * a {@link PayloadTooLargeHttpException}. Defaults to 1 MiB. An oversized `Content-Length` is
@@ -87,12 +105,87 @@ function normalizeHeaders(
   return map
 }
 
-/** Parse a `application/x-www-form-urlencoded` body (or query string) into a plain object. */
-function parseUrlEncoded(input: string): Record<string, string> {
-  const out: Record<string, string> = {}
-  const params = new URLSearchParams(input)
-  for (const [key, val] of params.entries()) out[key] = val
+/** Segments that would let a crafted key reach `Object.prototype`. */
+const UNSAFE_KEYS: ReadonlySet<string> = new Set(['__proto__', 'constructor', 'prototype'])
+
+/** Split `a[b][]` into `['a', 'b', '']`, or `undefined` for a key with no (well-formed) brackets. */
+function bracketPath(key: string): string[] | undefined {
+  const match = /^([^[\]]+)((?:\[[^[\]]*\])+)$/.exec(key)
+  if (match === null) return undefined
+  const path = [match[1]!]
+  for (const part of match[2]!.matchAll(/\[([^[\]]*)\]/g)) path.push(part[1]!)
+  return path
+}
+
+/** Whether `value` is a container the nested parser can descend into. */
+function isContainer(value: unknown): value is Record<string, unknown> | unknown[] {
+  return typeof value === 'object' && value !== null
+}
+
+/** Assign `value` at `path` inside `root`, creating objects (or arrays for `[]`) on the way. */
+function assignPath(root: Record<string, unknown>, path: string[], value: string): void {
+  let node: Record<string, unknown> | unknown[] = root
+  for (let i = 0; i < path.length; i++) {
+    const segment = path[i]!
+    if (UNSAFE_KEYS.has(segment)) return
+    const last = i === path.length - 1
+    if (Array.isArray(node)) {
+      if (segment !== '') return
+      if (last) node.push(value)
+      else {
+        const child: Record<string, unknown> | unknown[] = path[i + 1] === '' ? [] : {}
+        node.push(child)
+        node = child
+      }
+      continue
+    }
+    if (last) {
+      node[segment] = value
+      return
+    }
+    let child = node[segment]
+    if (!isContainer(child) || !Object.hasOwn(node, segment)) {
+      child = path[i + 1] === '' ? [] : {}
+      node[segment] = child
+    }
+    node = child as Record<string, unknown> | unknown[]
+  }
+}
+
+/**
+ * Parse a `application/x-www-form-urlencoded` body (or query string) into a plain object.
+ * Bracket keys nest: `a[b]=1` becomes `{ a: { b: '1' } }` and `c[]=3&c[]=4` becomes
+ * `{ c: ['3', '4'] }`. A repeated plain key keeps its last value.
+ */
+function parseUrlEncoded(input: string): Record<string, unknown> {
+  const out: Record<string, unknown> = {}
+  for (const [key, val] of new URLSearchParams(input).entries()) {
+    const path = bracketPath(key)
+    if (path === undefined) {
+      if (!UNSAFE_KEYS.has(key)) out[key] = val
+    } else assignPath(out, path, val)
+  }
   return out
+}
+
+/** Normalize a socket address: strip the IPv4-mapped IPv6 prefix (`::ffff:1.2.3.4`). */
+function normalizeAddress(address: string | undefined): string | undefined {
+  if (address === undefined || address.length === 0) return undefined
+  return address.toLowerCase().startsWith('::ffff:') ? address.slice(7) : address
+}
+
+/** Compile a {@link TrustedProxies} option into a socket-address matcher. */
+function compileTrust(
+  trusted: TrustedProxies | undefined,
+): (address: string | undefined) => boolean {
+  if (trusted === undefined || trusted === false) return () => false
+  if (trusted === true) return () => true
+  if (typeof trusted === 'function') return (address) => trusted(normalizeAddress(address))
+  const list = new Set(trusted.map((entry) => normalizeAddress(entry)))
+  return (address) => {
+    const normalized = normalizeAddress(address)
+    return normalized !== undefined && list.has(normalized)
+  }
 }
 
 /** Read the `host` for resolving relative URLs; a placeholder host keeps `URL` parsing happy. */
@@ -183,6 +276,14 @@ export class Request {
   private _httpHost: string | undefined
   /** The matched route's name, attached by the kernel after a successful match (for `routeIs`). */
   private _routeName: string | undefined
+  /** The socket's remote address (IPv4-mapped prefix stripped), when known. */
+  private _remoteAddress: string | undefined
+  /** Decides whether an address may set forwarding headers (see {@link TrustedProxies}). */
+  private _isTrusted: (address: string | undefined) => boolean
+  /** Whether the direct peer is a trusted proxy, so forwarding headers are honoured. */
+  private _trustForwarded: boolean
+  /** Whether every peer is trusted (`trustedProxies: true`): `X-Forwarded-For` is read leftmost. */
+  private _trustAll: boolean
   private _headers: Map<string, string>
   /** Lazily-decoded utf8 view of {@link Request._rawBuffer} (eager when constructed from a string). */
   private _rawBody: string | undefined
@@ -210,6 +311,10 @@ export class Request {
     this._httpHost = rawHost === undefined || rawHost.length === 0 ? undefined : rawHost
     this._host = stripPort(rawHost)
     this._routeName = undefined
+    this._remoteAddress = normalizeAddress(init.remoteAddress)
+    this._isTrusted = compileTrust(init.trustedProxies)
+    this._trustAll = init.trustedProxies === true
+    this._trustForwarded = this._isTrusted(this._remoteAddress)
     this._rawBody = init.body
     this._rawBuffer =
       init.bodyBuffer ??
@@ -235,6 +340,8 @@ export class Request {
     const headers = req.headers
     const method = req.method ?? 'GET'
     const url = req.url ?? '/'
+    const remoteAddress = req.socket.remoteAddress
+    const trustedProxies = options.trustedProxies
 
     const declared = headers['content-length']
     if (declared !== undefined && Number(declared) > maxBodyBytes) {
@@ -247,7 +354,7 @@ export class Request {
     ) {
       // No declared length and no chunked framing means no body (every GET/HEAD in practice):
       // skip stream consumption entirely. Node completes the message itself, keep-alive intact.
-      return Promise.resolve(new Request({ method, url, headers }))
+      return Promise.resolve(new Request({ method, url, headers, remoteAddress, trustedProxies }))
     }
 
     return new Promise((resolve, reject) => {
@@ -283,7 +390,7 @@ export class Request {
         // A one-chunk body (the common case for small POSTs) is used as-is - no concat copy.
         const bodyBuffer =
           chunks === undefined ? (single ?? EMPTY_BUFFER) : Buffer.concat(chunks, total)
-        resolve(new Request({ method, url, headers, bodyBuffer }))
+        resolve(new Request({ method, url, headers, bodyBuffer, remoteAddress, trustedProxies }))
       })
       req.once('error', (error) => {
         if (settled) return
@@ -422,30 +529,41 @@ export class Request {
   }
 
   /**
-   * The scheme plus host (e.g. `https://acme.myapp.com:8080`) - the `$request->schemeAndHttpHost()`
-   * equivalent. The scheme is read from the first `X-Forwarded-Proto` hop, defaulting to `http`
-   * (Plinth's adapter sits on plain `node:http`; a TLS-terminating proxy sets the header).
+   * The scheme plus host (e.g. `https://acme.myapp.com:8080`). The scheme and host come from the
+   * first `X-Forwarded-Proto` / `X-Forwarded-Host` hop only when the direct peer is a trusted proxy
+   * (see {@link TrustedProxies}); otherwise the scheme is `http` and the host is the `Host` header.
    * `undefined` when no host is known.
    */
   schemeAndHttpHost(): string | undefined {
-    if (this._httpHost === undefined) return undefined
-    return `${this.scheme()}://${this._httpHost}`
+    const host = this.effectiveHost()
+    if (host === undefined) return undefined
+    return `${this.scheme()}://${host}`
   }
 
-  /** The request scheme: the first `X-Forwarded-Proto` hop, defaulting to `http`. */
+  /** The host for building URLs: the trusted `X-Forwarded-Host`, else {@link Request.httpHost}. */
+  private effectiveHost(): string | undefined {
+    if (this._trustForwarded) {
+      const first = this._headers.get('x-forwarded-host')?.split(',')[0]?.trim()
+      if (first !== undefined && first.length > 0) return first
+    }
+    return this._httpHost
+  }
+
+  /** The request scheme: the trusted first `X-Forwarded-Proto` hop, else `http`. */
   private scheme(): string {
-    const forwarded = this._headers.get('x-forwarded-proto')
-    if (forwarded !== undefined) {
-      const first = forwarded.split(',')[0]?.trim().toLowerCase()
-      if (first === 'http' || first === 'https') return first
+    if (this._trustForwarded) {
+      const forwarded = this._headers.get('x-forwarded-proto')
+      if (forwarded !== undefined) {
+        const first = forwarded.split(',')[0]?.trim().toLowerCase()
+        if (first === 'http' || first === 'https') return first
+      }
     }
     return 'http'
   }
 
   /**
-   * Whether the request arrived over HTTPS - the `$request->isSecure()` equivalent. Reads the first
-   * `X-Forwarded-Proto` hop (Plinth sits on plain `node:http` behind a TLS-terminating proxy), so it
-   * is the trust-proxy signal a `secure` cookie or HSTS header should gate on.
+   * Whether the request arrived over HTTPS. `X-Forwarded-Proto` is honoured only from a trusted
+   * proxy (see {@link TrustedProxies}), so an untrusted client cannot claim TLS.
    */
   isSecure(): boolean {
     return this.scheme() === 'https'
@@ -563,7 +681,7 @@ export class Request {
    * values supplied via {@link Request.merge}/{@link Request.mergeIfMissing} (merged values win).
    */
   all(): Record<string, unknown> {
-    const out: Record<string, unknown> = this.queryAll()
+    const out: Record<string, unknown> = parseUrlEncoded(this.searchString().slice(1))
     if (this.isMultipart()) {
       for (const field of this.multipart().fields) out[field.name] = field.value
     }
@@ -572,8 +690,25 @@ export class Request {
 
   /** Read a merged input value by key, or `def` when absent. The `$request->input()` equivalent. */
   input<T = unknown>(key: string, def?: T): T | undefined {
-    const all = this.all()
-    return key in all ? (all[key] as T) : def
+    const hit = Request.lookup(this.all(), key)
+    return hit.found ? (hit.value as T) : def
+  }
+
+  /**
+   * Find `key` in an input bag: a literal key (dots included) wins, otherwise a dotted key such as
+   * `user.address.city` is read as a path into nested JSON/query data (the `dataGet` semantics, so
+   * `items.0.name` indexes arrays). Prototype-reaching segments never resolve.
+   */
+  private static lookup(
+    all: Record<string, unknown>,
+    key: string,
+  ): { found: boolean; value: unknown } {
+    if (key in all) return { found: true, value: all[key] }
+    if (key.includes('.') && !key.split('.').some((part) => UNSAFE_KEYS.has(part))) {
+      const value = dataGet(all, key)
+      if (value !== undefined) return { found: true, value }
+    }
+    return { found: false, value: undefined }
   }
 
   /** Only the named keys from the merged input. The `$request->only()` equivalent. */
@@ -595,7 +730,7 @@ export class Request {
 
   /** Whether the merged input contains the key. The `$request->has()` equivalent. */
   has(key: string): boolean {
-    return key in this.all()
+    return Request.lookup(this.all(), key).found
   }
 
   // --- Typed input (the `InteractsWithInput` coercion family) ---------------
@@ -611,9 +746,9 @@ export class Request {
    * `false`) is returned. The `$request->boolean()` equivalent.
    */
   boolean(key: string, def?: boolean): boolean {
-    const all = this.all()
-    if (!(key in all)) return def ?? false
-    return coerceBoolean(all[key])
+    const hit = Request.lookup(this.all(), key)
+    if (!hit.found) return def ?? false
+    return coerceBoolean(hit.value)
   }
 
   /**
@@ -622,9 +757,9 @@ export class Request {
    * `$request->integer()` equivalent.
    */
   integer(key: string, def?: number): number {
-    const all = this.all()
-    if (!(key in all)) return def ?? 0
-    const num = coerceNumber(all[key])
+    const hit = Request.lookup(this.all(), key)
+    if (!hit.found) return def ?? 0
+    const num = coerceNumber(hit.value)
     return num === undefined ? (def ?? 0) : Math.trunc(num)
   }
 
@@ -633,9 +768,9 @@ export class Request {
    * no numeric reading, `def` (default `0`) is returned. The `$request->float()` equivalent.
    */
   float(key: string, def?: number): number {
-    const all = this.all()
-    if (!(key in all)) return def ?? 0
-    const num = coerceNumber(all[key])
+    const hit = Request.lookup(this.all(), key)
+    if (!hit.found) return def ?? 0
+    const num = coerceNumber(hit.value)
     return num ?? def ?? 0
   }
 
@@ -646,9 +781,9 @@ export class Request {
    * helpers if needed.
    */
   string(key: string, def?: string): string {
-    const all = this.all()
-    if (!(key in all)) return def ?? ''
-    return String(all[key])
+    const hit = Request.lookup(this.all(), key)
+    if (!hit.found) return def ?? ''
+    return String(hit.value)
   }
 
   /**
@@ -678,8 +813,8 @@ export class Request {
    * The `$request->filled()` equivalent.
    */
   filled(key: string): boolean {
-    const all = this.all()
-    return key in all && isFilledValue(all[key])
+    const hit = Request.lookup(this.all(), key)
+    return hit.found && isFilledValue(hit.value)
   }
 
   /** Whether the key is absent OR its value is blank. The inverse of {@link Request.filled}. */
@@ -694,8 +829,7 @@ export class Request {
 
   /** Whether any of the given keys is present in the merged input. The `$request->hasAny()` equivalent. */
   hasAny(keys: string[]): boolean {
-    const all = this.all()
-    return keys.some((key) => key in all)
+    return keys.some((key) => this.has(key))
   }
 
   /**
@@ -719,8 +853,8 @@ export class Request {
    * `def`. The `$request->whenHas()` equivalent.
    */
   whenHas<R>(key: string, cb: (value: unknown) => R, def?: R): R | undefined {
-    const all = this.all()
-    if (key in all) return cb(all[key])
+    const hit = Request.lookup(this.all(), key)
+    if (hit.found) return cb(hit.value)
     return def
   }
 
@@ -729,8 +863,8 @@ export class Request {
    * otherwise return `def`. The `$request->whenFilled()` equivalent.
    */
   whenFilled<R>(key: string, cb: (value: unknown) => R, def?: R): R | undefined {
-    const all = this.all()
-    if (key in all && isFilledValue(all[key])) return cb(all[key])
+    const hit = Request.lookup(this.all(), key)
+    if (hit.found && isFilledValue(hit.value)) return cb(hit.value)
     return def
   }
 
@@ -825,14 +959,31 @@ export class Request {
     return out
   }
 
-  /** The client IP, read from `X-Forwarded-For` (first hop) then `X-Real-IP`. The `$request->ip()` equivalent. */
+  /**
+   * The client IP. By default this is the socket's remote address, which a client cannot forge.
+   * `X-Forwarded-For` (then `X-Real-IP`) is honoured only when the direct peer is a trusted proxy
+   * (see {@link TrustedProxies}); with a list or predicate the chain is walked from the right,
+   * skipping trusted hops, so a client-supplied prefix is never believed. `undefined` for a
+   * synthetic request with no socket address.
+   */
   ip(): string | undefined {
-    const forwarded = this._headers.get('x-forwarded-for')
-    if (forwarded) {
-      const first = forwarded.split(',')[0]
-      if (first) return first.trim()
+    if (this._trustForwarded) {
+      const forwarded = this._headers.get('x-forwarded-for')
+      if (forwarded !== undefined && forwarded.trim().length > 0) {
+        const hops = forwarded
+          .split(',')
+          .map((hop) => hop.trim())
+          .filter((hop) => hop.length > 0)
+        if (this._trustAll) return hops[0]
+        for (let i = hops.length - 1; i >= 0; i--) {
+          if (!this._isTrusted(hops[i])) return hops[i]
+        }
+        return hops[0]
+      }
+      const real = this._headers.get('x-real-ip')
+      if (real !== undefined && real.length > 0) return real
     }
-    return this._headers.get('x-real-ip') ?? undefined
+    return this._remoteAddress
   }
 
   // --- Files (the `multipart/form-data` upload accessors) -------------------
@@ -908,6 +1059,10 @@ export class Request {
     clone._host = this._host
     clone._httpHost = this._httpHost
     clone._routeName = this._routeName
+    clone._remoteAddress = this._remoteAddress
+    clone._isTrusted = this._isTrusted
+    clone._trustAll = this._trustAll
+    clone._trustForwarded = this._trustForwarded
     clone._headers = this._headers
     clone._rawBody = this._rawBody
     clone._rawBuffer = this._rawBuffer

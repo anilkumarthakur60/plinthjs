@@ -35,17 +35,20 @@ class Post extends Model {
 
 A model fires these events, listed with the operation that fires them:
 
-| Event                   | Fires                                                     |
-| ----------------------- | --------------------------------------------------------- |
-| `saving`, `saved`       | Around every `save()`, for both inserts and updates.      |
-| `creating`, `created`   | Around the insert of a model that does not exist yet.     |
-| `updating`, `updated`   | Around the update of a model that already exists.         |
-| `deleting`, `deleted`   | Around `delete()`, whether it is a soft or a hard delete. |
-| `restoring`, `restored` | Around `restore()` on a soft deleted model.               |
+| Event                           | Fires                                                              |
+| ------------------------------- | ------------------------------------------------------------------ |
+| `saving`, `saved`               | Around every `save()`, for both inserts and updates.               |
+| `creating`, `created`           | Around the insert of a model that does not exist yet.              |
+| `updating`, `updated`           | Around the update of a model that already exists.                  |
+| `deleting`, `deleted`           | Around `delete()`, whether it is a soft or a hard delete.          |
+| `restoring`, `restored`         | Around `restore()` on a soft deleted model.                        |
+| `forceDeleting`, `forceDeleted` | Around `forceDelete()`, which also fires `deleting` and `deleted`. |
 
 The "ing" events fire before the database write and can cancel it. The "ed" events fire after it and cannot.
 
-The order for an insert is `saving`, `creating`, `created`, `saved`. For an update it is `saving`, `updating`, `updated`, `saved`.
+The order for an insert is `saving`, `creating`, `created`, `saved`. For an update it is `saving`, `updating`, `updated`, `saved`. `updating` and `updated` fire only when the model has dirty attributes: saving an unchanged model fires `saving` and `saved` and nothing else.
+
+`touch()` fires `updating` and `updated` with `updated_at` as the dirty attribute. `forceDelete()` fires `forceDeleting`, `deleting`, `deleted` and `forceDeleted`, in that order, and a `false` from either "ing" listener cancels it.
 
 ## Listening for Events
 
@@ -63,7 +66,7 @@ Post.on('created', (post) => {
 await Post.create({ title: 'Hello World' })
 ```
 
-Several listeners can be registered for the same event, and they run in the order they were registered.
+Several listeners can be registered for the same event, and they run in the order they were registered. A subclass inherits the listeners of its parent classes: they run first (base class down to the concrete class), then the listeners registered on the subclass itself.
 
 ### Changing the model in a listener
 
@@ -137,7 +140,7 @@ Register observers once at startup, for example from a [service provider](/conce
 
 ## Muting Events
 
-`Model.flushEventListeners()` removes every listener registered for a model class. It is the way to start clean in tests, so that listeners from one test do not run in the next:
+`Model.flushEventListeners()` removes every listener registered on that exact class. Listeners registered on a parent class are not removed by flushing a subclass. It is the way to start clean in tests, so that listeners from one test do not run in the next:
 
 ```ts
 import { afterEach } from 'vitest'
@@ -149,7 +152,5 @@ afterEach(() => {
 
 ## Gotchas
 
-- Listeners belong to the exact class they were registered on. A subclass does not inherit them, so `Post.on(...)` does not fire for `class Draft extends Post {}`.
-- Events fire from model instance methods. Bulk builder operations (`Post.where(...).update(...)`, `.delete()`), `upsert()`, `touch()` and `forceDelete()` do not fire events.
-- `updating` and `updated` fire on every `save()` of an existing model, even when no attribute is dirty. Check `getDirty()` if you only care about real changes.
+- Events fire from model instance methods. Bulk builder operations (`Post.where(...).update(...)`, `.delete()`, `.forceDelete()`) and `upsert()` do not fire events, because no model instance is involved. Load the models and call `save()` or `delete()` on each when you need the events.
 - `pruneAll()` deletes each model individually, so `deleting` and `deleted` fire for every pruned row (see [Pruning Models](/orm/getting-started#pruning-models)).

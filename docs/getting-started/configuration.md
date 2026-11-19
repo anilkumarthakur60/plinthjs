@@ -165,7 +165,7 @@ The conversions apply to the raw string, ignoring case:
 | anything else         | the string unchanged |
 
 ::: warning
-Numeric strings become numbers, and the conversion cannot be turned off by quoting the value. `DB_PASSWORD=12345` is read as the number `12345`, and a value such as `007` becomes `7`. If a setting must stay a string, wrap it when you read it, for example `String(env('DB_PASSWORD', ''))`, and avoid values where leading zeros matter.
+Unquoted numeric strings become numbers. `DB_PASSWORD=12345` is read as the number `12345`. An integer with a leading zero such as `007` or `00123` stays a string, so zip codes and ids keep their digits. A value you wrap in single or double quotes in `.env` is never converted: `ZIP="90210"` reads back as the string `"90210"`. This applies to values loaded with `loadDotenv` (the generated `src/bootstrap/env.ts` uses it); variables set in the real environment are plain strings and follow the table above. If a setting must stay a string regardless, wrap it when you read it, for example `String(env('DB_PASSWORD', ''))`.
 :::
 
 `env` accepts an optional third argument, a plain object to read from instead of `process.env`. That is handy in tests:
@@ -184,6 +184,7 @@ APP_ENV=local
 APP_DEBUG=true
 APP_KEY=base64:...
 DB_CONNECTION=sqlite
+# DB_DATABASE is a file path for sqlite and a database name for mysql/mariadb
 DB_DATABASE=storage/database.sqlite
 SESSION_DRIVER=file
 ```

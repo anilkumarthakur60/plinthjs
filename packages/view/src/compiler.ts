@@ -692,7 +692,11 @@ function compileToBody(template: string, options: CompileOptions): string {
     if (segment.verbatim) {
       if (segment.text !== '') body += `__append(${JSON.stringify(segment.text)});\n`
     } else {
-      body += compileSegment(segment.text, ctx)
+      body += compileSegment(
+        segment.text,
+        ctx,
+        template.slice(0, segment.offset).split('\n').length - 1,
+      )
     }
   }
   body += 'return { out: __out, sections: __sections, layout: __layout };\n'
@@ -703,6 +707,35 @@ function compileToBody(template: string, options: CompileOptions): string {
 interface Segment {
   text: string
   verbatim: boolean
+  /** Character offset of the segment in the original template, for line numbers in errors. */
+  offset: number
+}
+
+/** Block directives whose `@end<name>` must balance (inline forms such as `@section('a', 'b')` are excluded). */
+const BALANCED_BLOCKS: ReadonlySet<string> = new Set([
+  'if',
+  'unless',
+  'foreach',
+  'forelse',
+  'for',
+  'while',
+  'switch',
+  'push',
+  'prepend',
+  'component',
+  'auth',
+  'guest',
+  'env',
+  'production',
+  'can',
+  'cannot',
+])
+
+/** 1-based line number of character `index` within `text`, offset by `base` earlier lines. */
+function lineAt(text: string, index: number, base: number): number {
+  let line = base + 1
+  for (let i = 0; i < index; i++) if (text.codePointAt(i) === 10) line++
+  return line
 }
 
 /** Matches a whole `@verbatim … @endverbatim` block (non-greedy, ignoring its inner content). */
@@ -716,21 +749,28 @@ function splitVerbatim(template: string): Segment[] {
   let match: RegExpExecArray | null = VERBATIM.exec(template)
   while (match !== null) {
     if (match.index > lastIndex) {
-      segments.push({ text: template.slice(lastIndex, match.index), verbatim: false })
+      segments.push({
+        text: template.slice(lastIndex, match.index),
+        verbatim: false,
+        offset: lastIndex,
+      })
     }
-    segments.push({ text: match[1] ?? '', verbatim: true })
+    segments.push({ text: match[1] ?? '', verbatim: true, offset: match.index })
     lastIndex = match.index + match[0].length
     match = VERBATIM.exec(template)
   }
   if (lastIndex < template.length) {
-    segments.push({ text: template.slice(lastIndex), verbatim: false })
+    segments.push({ text: template.slice(lastIndex), verbatim: false, offset: lastIndex })
   }
   return segments
 }
 
 /** Compile one non-verbatim source segment, tracking `@switch` so stray text is dropped. */
-function compileSegment(template: string, ctx: CompileContext): string {
+function compileSegment(template: string, ctx: CompileContext, lineBase = 0): string {
   let body = ''
+  // Open block directives (name + position) so an unclosed one can be named in the error.
+  const open: { name: string; index: number }[] = []
+  let unknownEnd: string | undefined
   // Each entry tracks one open `@switch`: `true` until its first `@case`/`@default` is seen, so
   // text between `@switch(x)` and the first case (illegal in a JS `switch`) is discarded.
   const switchStack: boolean[] = []
@@ -767,10 +807,24 @@ function compileSegment(template: string, ctx: CompileContext): string {
       const args = match[6] ?? ''
       const custom = ctx.directives.get(directive)
       if (custom === undefined) {
+        if (BALANCED_BLOCKS.has(directive)) {
+          open.push({ name: directive, index: match.index })
+        } else if (directive.startsWith('end') && BALANCED_BLOCKS.has(directive.slice(3))) {
+          for (let at = open.length - 1; at >= 0; at--) {
+            if (open[at]!.name === directive.slice(3)) {
+              open.splice(at, 1)
+              break
+            }
+          }
+        }
+      }
+      if (custom === undefined) {
         const code = emitSwitchAware(directive, args, ctx, switchStack)
         // Unknown directives stay in the output verbatim (so `test@example.com` is left alone).
-        if (code === undefined) append(`__append(${JSON.stringify(match[0])});\n`)
-        else body += code
+        if (code === undefined) {
+          if (directive.startsWith('end')) unknownEnd = directive
+          append(`__append(${JSON.stringify(match[0])});\n`)
+        } else body += code
       } else {
         body += `${custom(args.trim())}\n`
       }
@@ -779,6 +833,14 @@ function compileSegment(template: string, ctx: CompileContext): string {
   }
   if (lastIndex < template.length) {
     append(`__append(${JSON.stringify(template.slice(lastIndex))});\n`)
+  }
+  const unclosed = open.at(-1)
+  if (unclosed !== undefined) {
+    const hint =
+      unknownEnd === undefined ? '' : ` (found unknown directive @${unknownEnd}, a typo?)`
+    throw new Error(
+      `Unclosed @${unclosed.name} directive started on line ${String(lineAt(template, unclosed.index, lineBase))}; expected @end${unclosed.name}${hint}.`,
+    )
   }
   return body
 }
@@ -820,7 +882,11 @@ function emitSwitchAware(
 function makeScope(data: Record<string, unknown>): Record<string, unknown> {
   return new Proxy(data, {
     has(target, key): boolean {
-      if (typeof key === 'string' && key.startsWith('__')) return false
+      // `__` itself is the translation helper, so it stays reachable when shared; other
+      // `__`-prefixed names are the compiled template's own runtime parameters.
+      if (typeof key === 'string' && key.startsWith('__') && !(key === '__' && key in target)) {
+        return false
+      }
       return key in target || !(key in globalThis)
     },
     get(target, key): unknown {

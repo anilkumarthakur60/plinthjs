@@ -22,6 +22,7 @@
  * relationship prototype did.
  */
 import { castGet, castSet } from './casts'
+import { ModelNotFoundError } from './errors'
 import { ModelBuilder } from './model-builder'
 import { eagerLoad, QueryBuilder } from './query-builder'
 import {
@@ -36,6 +37,7 @@ import {
   MorphToMany,
   MorphTo,
 } from './relations'
+import { dataSourceFor } from './resolve-data-source'
 import { resolveRelation } from './resolve-relation'
 
 import type { CastType } from './casts'
@@ -43,7 +45,14 @@ import type { DataSource } from './data-source'
 import type { GlobalScope, LocalScope } from './model-builder'
 import type { EagerLoadSpec } from './query-builder'
 import type { Relation } from './relations'
-import type { Binding, Connection, Row } from '@plinthjs/database'
+import type {
+  Binding,
+  Connection,
+  LengthAwarePaginator,
+  Paginator,
+  PaginatorOptions,
+  Row,
+} from '@plinthjs/database'
 
 /** Static shape of a concrete model class (covers both the relationship and active-record APIs). */
 export type ModelStatic<M extends Model = Model> = (new (attributes?: Row) => M) & {
@@ -75,6 +84,13 @@ export type ModelStatic<M extends Model = Model> = (new (attributes?: Row) => M)
   onlyTrashed(): ModelBuilder<M>
   all(): Promise<M[]>
   first(): Promise<M | null>
+  firstOrFail(): Promise<M>
+  paginate(
+    page?: number,
+    perPage?: number,
+    options?: PaginatorOptions,
+  ): Promise<LengthAwarePaginator<M>>
+  simplePaginate(page?: number, perPage?: number, options?: PaginatorOptions): Promise<Paginator<M>>
   find(id: unknown): Promise<M | null>
   findOrFail(id: unknown): Promise<M>
   create(attributes: Row): Promise<M>
@@ -109,18 +125,6 @@ export class RelationNotLoadedError extends Error {
   }
 }
 
-/** Thrown by `findOrFail`/`firstOrFail` when no matching row exists. */
-export class ModelNotFoundError extends Error {
-  constructor(model: string, id?: unknown) {
-    super(
-      id === undefined
-        ? `No query results for model [${model}].`
-        : `No query results for model [${model}] ${stringifyKey(id)}.`,
-    )
-    this.name = 'ModelNotFoundError'
-  }
-}
-
 /** The lifecycle events a {@link Model} fires around persistence. */
 export type ModelEvent =
   | 'creating'
@@ -133,6 +137,8 @@ export type ModelEvent =
   | 'deleted'
   | 'restoring'
   | 'restored'
+  | 'forceDeleting'
+  | 'forceDeleted'
 
 /** A lifecycle listener; returning `false` from a "…ing" event cancels the operation. */
 export type ModelEventListener<M extends Model = Model> = (model: M) => unknown
@@ -154,6 +160,8 @@ const MODEL_EVENTS: readonly ModelEvent[] = [
   'deleted',
   'restoring',
   'restored',
+  'forceDeleting',
+  'forceDeleted',
 ]
 
 /** Per-model-class listeners, keyed by the concrete model constructor. */
@@ -164,9 +172,13 @@ const booted = new WeakSet()
 export abstract class Model {
   static table = ''
   static primaryKey = 'id'
-  // Set globally for the relationship prototype; swapped per-test in CRUD specs.
+  /**
+   * The data source relationships and `Model.query()` read through. Optional in practice: when it
+   * is not set, one is derived from {@link connection}. Set it to override that (for example the
+   * in-memory `ArrayDataSource` in tests).
+   */
   static dataSource: DataSource
-  /** The `@plinthjs/database` connection CRUD persists through. */
+  /** The `@plinthjs/database` connection CRUD persists through (and the default data source). */
   static connection: Connection | undefined
   /** Relation factories, keyed by name. The bare name (`posts`) is the loaded-data property. */
   static relations: Record<string, (model: Model) => Relation> = {}
@@ -207,6 +219,9 @@ export abstract class Model {
   /** Whether this instance corresponds to a row that exists in the database. */
   private $exists = false
   private readonly $relations = new Map<string, unknown>()
+  /** Per-instance serialization overrides set by {@link makeHidden}/{@link makeVisible}. */
+  private readonly $madeHidden = new Set<string>()
+  private readonly $madeVisible = new Set<string>()
 
   constructor(attributes: Row = {}) {
     this.$attributes = {}
@@ -268,8 +283,17 @@ export abstract class Model {
     return castGet(cast, value, this) as T
   }
 
-  /** Write an attribute, applying the cast's `set` side so the stored value is DB-shaped. */
+  /**
+   * Write an attribute. A `set<Name>Attribute(value)` mutator runs first and the value it returns
+   * is what gets stored (a mutator that returns `undefined` stores nothing, so it can write other
+   * attributes itself); then the cast's `set` side makes the stored value DB-shaped.
+   */
   setAttribute(key: string, value: unknown): this {
+    const mutator = (this as unknown as Record<string, unknown>)[mutatorName(key)]
+    if (typeof mutator === 'function') {
+      value = (mutator as (value: unknown) => unknown).call(this, value)
+      if (value === undefined) return this
+    }
     const cast = (this.constructor as ModelStatic).casts[key]
     this.$attributes[key] = cast === undefined ? value : castSet(cast, value, this)
     return this
@@ -341,7 +365,8 @@ export abstract class Model {
   static query<M extends Model>(
     this: (new (attributes?: Row) => M) & { table: string; dataSource: DataSource },
   ): QueryBuilder<M> {
-    return new QueryBuilder<M>(this as unknown as ModelStatic<M>, this.dataSource)
+    const klass = this as unknown as ModelStatic<M>
+    return new QueryBuilder<M>(klass, dataSourceFor(klass))
   }
 
   /** The active-record builder over the {@link Connection} - hydrates models. */
@@ -389,6 +414,31 @@ export abstract class Model {
   /** The first row as a hydrated model, or `null`. */
   static async first<M extends Model>(this: ModelStatic<M>): Promise<M | null> {
     return this.newQuery().first()
+  }
+
+  /** The first row as a hydrated model, or throws {@link ModelNotFoundError}. */
+  static async firstOrFail<M extends Model>(this: ModelStatic<M>): Promise<M> {
+    return this.newQuery().firstOrFail()
+  }
+
+  /** One page of models with the grand total (see `ModelBuilder.paginate`). */
+  static async paginate<M extends Model>(
+    this: ModelStatic<M>,
+    page = 1,
+    perPage = 15,
+    options: PaginatorOptions = {},
+  ): Promise<LengthAwarePaginator<M>> {
+    return this.newQuery().paginate(page, perPage, options)
+  }
+
+  /** One page of models without a total (see `ModelBuilder.simplePaginate`). */
+  static async simplePaginate<M extends Model>(
+    this: ModelStatic<M>,
+    page = 1,
+    perPage = 15,
+    options: PaginatorOptions = {},
+  ): Promise<Paginator<M>> {
+    return this.newQuery().simplePaginate(page, perPage, options)
   }
 
   /** Find a model by primary key, or `null`. */
@@ -573,18 +623,30 @@ export abstract class Model {
     }
   }
 
-  /** Remove every registered listener for this model class. */
+  /** Remove every listener registered on this exact class (listeners on a parent class stay). */
   static flushEventListeners(): void {
     modelListeners.delete(this)
   }
 
   /** Fire a lifecycle event; when `halt`, a listener returning `false` cancels (returns `false`). */
   private async fireModelEvent(event: ModelEvent, halt: boolean): Promise<boolean> {
-    const list = modelListeners.get(this.constructor)?.get(event)
-    if (list === undefined) return true
-    for (const listener of list) {
-      const result = await listener(this)
-      if (halt && result === false) return false
+    // Listeners registered on a parent class apply to its subclasses, so walk the chain from the
+    // base class down and run each level's listeners in registration order.
+    const chain: object[] = []
+    for (
+      let klass: object | null = this.constructor;
+      klass !== null && klass !== Function.prototype;
+      klass = Object.getPrototypeOf(klass) as object | null
+    ) {
+      chain.unshift(klass)
+    }
+    for (const klass of chain) {
+      const list = modelListeners.get(klass)?.get(event)
+      if (list === undefined) continue
+      for (const listener of list) {
+        const result = await listener(this)
+        if (halt && result === false) return false
+      }
     }
     return true
   }
@@ -602,9 +664,12 @@ export abstract class Model {
     if (!(await this.fireModelEvent('saving', true))) return this
 
     if (this.$exists) {
-      if (!(await this.fireModelEvent('updating', true))) return this
-      await this.performUpdate(klass, connection)
-      await this.fireModelEvent('updated', false)
+      // A clean model writes nothing, so it announces no update either (`saving`/`saved` still fire).
+      if (this.isDirty()) {
+        if (!(await this.fireModelEvent('updating', true))) return this
+        await this.performUpdate(klass, connection)
+        await this.fireModelEvent('updated', false)
+      }
     } else {
       if (!(await this.fireModelEvent('creating', true))) return this
       await this.performInsert(klass, connection)
@@ -692,11 +757,15 @@ export abstract class Model {
     const klass = this.constructor as ModelStatic
     const connection = requireConnection(klass)
     if (!this.$exists) return false
+    if (!(await this.fireModelEvent('forceDeleting', true))) return false
+    if (!(await this.fireModelEvent('deleting', true))) return false
     const affected = await connection
       .table(klass.table)
       .where(klass.primaryKey, '=', this.getKey() as never)
       .delete()
     this.$exists = false
+    await this.fireModelEvent('deleted', false)
+    await this.fireModelEvent('forceDeleted', false)
     return affected > 0
   }
 
@@ -775,13 +844,20 @@ export abstract class Model {
   async touch(): Promise<boolean> {
     const klass = this.constructor as ModelStatic
     if (!klass.timestamps || !this.$exists) return false
+    const previous = this.$attributes[klass.updatedAtColumn]
     const now = klass.now().toISOString()
+    // The timestamp is dirty while `updating` runs, like any other update.
     this.$attributes[klass.updatedAtColumn] = now
+    if (!(await this.fireModelEvent('updating', true))) {
+      this.$attributes[klass.updatedAtColumn] = previous
+      return false
+    }
     await requireConnection(klass)
       .table(klass.table)
       .where(klass.primaryKey, '=', this.getKey() as never)
-      .update({ [klass.updatedAtColumn]: now })
-    this.syncOriginal()
+      .update({ [klass.updatedAtColumn]: this.$attributes[klass.updatedAtColumn] })
+    this.$original[klass.updatedAtColumn] = this.$attributes[klass.updatedAtColumn]
+    await this.fireModelEvent('updated', false)
     return true
   }
 
@@ -963,18 +1039,21 @@ export abstract class Model {
   // --- Serialization -------------------------------------------------------
 
   /**
-   * Cast-applied attributes, honouring `hidden`/`visible` and `appends`, plus any *loaded*
-   * relations. With no casts/hidden/visible/appends
-   * this returns the raw attribute bag, matching the relationship prototype.
+   * Attributes as plain JSON, honouring `hidden`/`visible`/`appends` (and {@link makeHidden}/
+   * {@link makeVisible}), plus any *loaded* relations. Every stored column goes through its
+   * `get<Name>Attribute` accessor and cast when it has one; a column with neither is emitted raw.
+   * A loaded relation is skipped when its name is hidden; each related model is serialized with its
+   * own `hidden`/`visible`/`appends`.
    */
   toJSON(): Row {
     const out: Row = {}
     const klass = this.constructor as ModelStatic
-    const hasCasts = Object.keys(klass.casts).length > 0
 
     for (const key of Object.keys(this.$attributes)) {
       if (!this.isVisible(key, klass)) continue
-      out[key] = hasCasts ? this.serializeValue(this.getAttribute(key)) : this.$attributes[key]
+      out[key] = this.hasAccessorOrCast(key, klass)
+        ? this.serializeValue(this.getAttribute(key))
+        : this.$attributes[key]
     }
 
     for (const name of klass.appends) {
@@ -983,6 +1062,7 @@ export abstract class Model {
     }
 
     for (const [name, value] of this.$relations) {
+      if (this.isRelationHidden(name, klass)) continue
       out[name] = serializeRelation(value)
     }
     return out
@@ -993,11 +1073,55 @@ export abstract class Model {
     return this.toJSON()
   }
 
-  /** Whether a key survives the `hidden`/`visible` filters. */
+  /** Alias for {@link toJSON}. */
+  toArray(): Row {
+    return this.toJSON()
+  }
+
+  /** Hide attributes (or loaded relation names) from this instance's serialization only. */
+  makeHidden(...keys: (string | string[])[]): this {
+    for (const key of keys.flat()) {
+      this.$madeVisible.delete(key)
+      this.$madeHidden.add(key)
+    }
+    return this
+  }
+
+  /** Show attributes that the class hides (or that a `visible` allow-list omits), on this instance only. */
+  makeVisible(...keys: (string | string[])[]): this {
+    for (const key of keys.flat()) {
+      this.$madeHidden.delete(key)
+      this.$madeVisible.add(key)
+    }
+    return this
+  }
+
+  /** Whether `key` has an accessor method or a declared cast. */
+  private hasAccessorOrCast(key: string, klass: ModelStatic): boolean {
+    return (
+      typeof (this as unknown as Record<string, unknown>)[accessorName(key)] === 'function' ||
+      klass.casts[key] !== undefined
+    )
+  }
+
+  /** Whether a key survives the `hidden`/`visible` filters and the per-instance overrides. */
   private isVisible(key: string, klass: ModelStatic): boolean {
+    if (this.$madeHidden.has(key)) return false
+    if (this.$madeVisible.has(key)) return true
     if (klass.visible.length > 0) return klass.visible.includes(key)
     if (klass.hidden.length > 0) return !klass.hidden.includes(key)
     return true
+  }
+
+  /**
+   * Whether a loaded relation is left out of the output. Only hiding applies to relation names
+   * (`hidden`, {@link makeHidden}); a `visible` allow-list lists columns, so it does not drop
+   * relations.
+   */
+  private isRelationHidden(name: string, klass: ModelStatic): boolean {
+    if (this.$madeHidden.has(name)) return true
+    if (this.$madeVisible.has(name)) return false
+    return klass.visible.length === 0 && klass.hidden.includes(name)
   }
 
   /** Serialize cast values for JSON (Dates → ISO strings); pass everything else through. */
@@ -1043,22 +1167,21 @@ function serializeRelation(value: unknown): unknown {
   return value
 }
 
-/** Stringify a primary-key value for error messages without falling back to `[object Object]`. */
-function stringifyKey(id: unknown): string {
-  if (typeof id === 'string') return id
-  if (typeof id === 'number' || typeof id === 'bigint' || typeof id === 'boolean') {
-    return id.toString()
-  }
-  return JSON.stringify(id)
-}
-
 /** Map an attribute name to its accessor method: `full_name` → `getFullNameAttribute`. */
 function accessorName(key: string): string {
-  const studly = key
+  return `get${studlyAttribute(key)}Attribute`
+}
+
+function studlyAttribute(key: string): string {
+  return key
     .split(/[_\s-]+/)
     .map((part) => (part ? part.charAt(0).toUpperCase() + part.slice(1) : ''))
     .join('')
-  return `get${studly}Attribute`
+}
+
+/** Map an attribute name to its mutator method: `full_name` → `setFullNameAttribute`. */
+function mutatorName(key: string): string {
+  return `set${studlyAttribute(key)}Attribute`
 }
 
 /** Dirty-comparison: identical primitives, or structurally-equal JSON-serialisable values. */
@@ -1071,5 +1194,6 @@ function sameValue(a: unknown, b: unknown): boolean {
   return false
 }
 
+export { ModelNotFoundError } from './errors'
 export { type CastType, type Cast } from './casts'
 export { resolveRelation } from './resolve-relation'

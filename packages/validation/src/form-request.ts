@@ -57,6 +57,11 @@ export abstract class FormRequest {
     return {}
   }
 
+  /** Display names for fields (`:attribute` in messages); none by default. */
+  attributes(): Record<string, string> {
+    return {}
+  }
+
   /** Whether the current request is authorized; allowed by default. */
   authorize(): boolean {
     return true
@@ -123,7 +128,7 @@ export abstract class FormRequest {
   private validator(): Validator {
     if (this.cachedValidator === undefined) {
       const data = this.prepareForValidation(this.validationData())
-      this.cachedValidator = Validator.make(data, this.rules(), this.messages())
+      this.cachedValidator = Validator.make(data, this.rules(), this.messages(), this.attributes())
       this.withValidator(this.cachedValidator)
     }
     return this.cachedValidator

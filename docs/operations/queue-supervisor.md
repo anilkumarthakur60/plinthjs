@@ -36,33 +36,60 @@ await supervisor.tick()
 
 A supervisor starts `paused`, and `tick()` does nothing until you call `start()`. Each `tick()` runs the work loop once for every slot, in parallel, and sums the `{ processed, failed }` results.
 
-`workLoopFor(queue)` ignores the queue name and always works the one queue you gave it. When your queues are separate objects, write the work loop yourself. It receives the queue name:
+`workLoopFor` takes a single queue, or several. With one queue, every configured queue name is served by it (a driver is one queue, so the name means nothing). With a record keyed by queue name, or a function from a name to a queue, the supervisor's queue name picks the queue, so each name you list in `queues` drains its own queue. An unknown name throws `No queue is configured for [name].` `pendingSizeFor` accepts the same record to probe each queue's depth.
 
 ```ts
 const queues = { default: new ArrayQueue(), emails: new ArrayQueue() }
 
 const supervisor = new Supervisor(
-  (name) => queues[name as keyof typeof queues].work(),
+  workLoopFor(queues),
   { queues: ['default', 'emails'], maxProcesses: 4, balance: 'auto' },
-  (name) => queues[name as keyof typeof queues].size(),
+  pendingSizeFor(queues),
 )
 ```
+
+Which queue gets worked is decided by the supervisor, not the work loop. Each tick visits the queues in the order you listed them (so list them in priority order) and runs as many concurrent drains per queue as that queue's slot allocation says. With `balance: 'off'` the whole pool sits on the first queue (strict priority, later queues are never worked), with `'simple'` slots are split evenly, and with `'auto'` slots shift toward the queues with more pending jobs. There is no round-robin within a tick: every queue with slots is drained in the same tick.
 
 A supervisor needs at least one queue and `maxProcesses` of at least 1, or the constructor throws.
 
 ### Looping until told to stop
 
-`run()` calls `tick()` repeatedly for as long as the supervisor is `running`. Pass a predicate that returns `false` to stop after a round, and it resolves with the totals.
+`run()` calls `tick()` repeatedly for as long as the supervisor is `running`, and resolves with the totals. A tick that worked nothing is followed by an idle sleep (`idleSleepMs`, default 1000) so an empty queue is polled instead of spun on; set it to `0` to poll back to back. Inject `sleep` to control the wait in tests.
 
 ```ts
-let rounds = 0
-const totals = await supervisor.run(() => ++rounds < 10)
+const supervisor = new Supervisor(workLoopFor(queue), {
+  queues: ['default'],
+  maxProcesses: 2,
+  idleSleepMs: 500, // wait this long after an empty tick
+  maxJobs: 1000, // stop after this many jobs (processed + failed)
+  maxTimeSeconds: 3600, // stop after this long, measured with the injected `now`
+})
+supervisor.start()
+const totals = await supervisor.run()
 // => { processed: 12, failed: 0 }
 ```
 
-::: warning
-`run()` does not sleep between rounds. With no predicate it keeps calling `tick()` back to back until the supervisor is paused or terminated, so a work loop that returns immediately on an empty queue will spin. Add a pause inside your work loop, or stop from the predicate, when you drive it against a real queue.
-:::
+The loop ends when the supervisor is paused or terminated, when `maxJobs` jobs have been worked, when `maxTimeSeconds` has elapsed (checked after each tick and idle sleep), or when an optional predicate returns `false` after a round. `maxJobs` is checked after a tick, so the last tick may overshoot it.
+
+```ts
+let rounds = 0
+await supervisor.run(() => ++rounds < 10)
+```
+
+To test a loop without waiting, pass a fake `sleep` (and a fake `now` for `maxTimeSeconds`):
+
+```ts
+const supervisor = new Supervisor(loop, {
+  queues: ['default'],
+  maxProcesses: 1,
+  idleSleepMs: 1000,
+  maxTimeSeconds: 3,
+  now: () => clock,
+  sleep: async (ms) => {
+    clock += ms
+  },
+})
+```
 
 ## Controlling the lifecycle
 

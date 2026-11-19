@@ -75,7 +75,9 @@ await twoFactor.challenge(user, codeOrRecoveryCode) // a used recovery code is r
 await twoFactor.disable(user)
 ```
 
-Pass `twoFactorProvider`, `now` or `recoveryCodeCount` to `Accounts` to customize the flow.
+Pass `twoFactorProvider`, `now` or `recoveryCodeCount` to `Accounts` to customize the flow. The manager
+writes `two_factor_secret`, `two_factor_recovery_codes` and `two_factor_confirmed_at` through
+`UserRepository.update()` (see `TWO_FACTOR_ATTRIBUTES`).
 
 ## TOTP building blocks
 

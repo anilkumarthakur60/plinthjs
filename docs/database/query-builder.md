@@ -236,7 +236,7 @@ await db
 
 `whereNotExists()`, `orWhereExists()` and `orWhereNotExists()` complete the set.
 
-To select a subquery as a column use `selectSub()`. Call `select()` first, because `select()` replaces the column list:
+To select a subquery as a column use `selectSub()`. `select()` and `selectSub()` accumulate, in the order you call them, so either can come first:
 
 ```ts
 db
@@ -570,7 +570,7 @@ Both only describe a `select`. To see every statement that actually runs, includ
 
 ## Gotchas
 
-- `select()` replaces the columns chosen so far, so call it before `selectSub()`.
+- `select()` and `selectSub()` add to the column list. Call `select()` with no arguments to clear it.
 - `where()` supports closures and column values, but there is no subquery form of `whereIn()` or `where()`. Use `whereExists()`, `joinSub()` or `fromSub()` for subqueries.
-- Do not call a terminal method such as `count()` inside a subquery callback. It runs a query immediately instead of describing one.
+- Calling an aggregate such as `count()` or `sum()` inside a subquery callback throws an error that tells you to select the aggregate with `select(raw('count(*) as total'))` or to use `whereExists()`: those methods run a query immediately instead of describing one.
 - `chunk()` and `lazy()` need an `orderBy`. `chunkById()` and `lazyById()` order by the id column for you.

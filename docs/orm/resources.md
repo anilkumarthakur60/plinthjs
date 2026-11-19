@@ -225,17 +225,10 @@ A resource can wrap any value, not only a model. Here the wrapped value is a pla
 
 Pass one of the `@plinthjs/database` paginators to `collection()` and you get a `PaginatedResourceCollection`. It serializes as `{ data, links, meta }`: each page item goes through the resource into `data`, and the paginator's own pagination keys go into `meta`. See [Pagination](/database/pagination).
 
-Build a `LengthAwarePaginator` from models by fetching the page and the total:
+Paginate a model builder to get a paginator of models:
 
 ```ts
-import { LengthAwarePaginator } from '@plinthjs/database'
-
-const page = 2
-const perPage = 2
-
-const total = await User.newQuery().count()
-const models = await User.newQuery().orderBy('id').forPage(page, perPage).get()
-const paginator = new LengthAwarePaginator(models, total, perPage, page)
+const paginator = await User.newQuery().orderBy('id').paginate(2, 2)
 
 JSON.stringify(UserResource.collection(paginator))
 // => {
@@ -245,16 +238,24 @@ JSON.stringify(UserResource.collection(paginator))
 // }
 ```
 
-The three paginators produce different `meta`:
+The three paginators produce different `meta` (a paginator that was given a `path` also reports it as `meta.path`):
 
 - `LengthAwarePaginator`: `total`, `per_page`, `current_page`, `last_page`, `from`, `to`.
 - `Paginator` (simple): `per_page`, `current_page`.
 - `CursorPaginator`: `per_page`, `next_cursor`, `prev_cursor`.
 
-The `links` object receives the paginator's `links`, `first_page_url`, `last_page_url`, `next_page_url` and `prev_page_url` keys when it has them. The built-in paginators do not generate URLs, so `links` is an empty object unless you work with a paginator that does.
+The `links` object receives `first_page_url`, `last_page_url`, `next_page_url` and `prev_page_url` when the paginator was given a `path` (see [Pagination](/database/pagination)); without a `path` it is an empty object.
 
-::: warning
-The `paginate()` helper in `@plinthjs/database` runs a query against a table and returns plain rows, not models. To paginate models, build the paginator as shown above, or map the rows with `Model.hydrate()` first.
+```ts
+const page = await User.newQuery().orderBy('id').paginate(2, 2, { path: '/users' })
+
+JSON.stringify(UserResource.collection(page))
+// => { "data": [...], "links": { "first_page_url": "/users?page=1", "last_page_url": "/users?page=3",
+//      "next_page_url": "/users?page=3", "prev_page_url": "/users?page=1" }, "meta": { ..., "path": "/users" } }
+```
+
+::: tip
+`paginate()` and `simplePaginate()` on a model builder (`User.paginate(2, 15)`, `User.where(...).paginate()`) return paginators of models, so you can pass them straight to `collection()`. The `paginate()` helper in `@plinthjs/database` runs against a table and returns plain rows.
 :::
 
 When a paginated collection is nested inside another resource, only the resolved items are used (the same bare array as `resolveItems()`).

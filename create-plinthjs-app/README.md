@@ -206,6 +206,10 @@ The generated `package.json` pins `@plinthjs/*` at `^0.1.0`, so a plain `npm ins
 - Link the local build into the project's `node_modules/@plinthjs/*` (the framework packages ship a
   built `dist/`) and run with `tsx`.
 
+`npm start` runs the TypeScript sources through `tsx`, which the generated app lists under
+`dependencies` (not `devDependencies`) so a production-only install can still start it. `npm run
+build` bundles `public/index.ts` with tsup if you prefer to run the built output with `node`.
+
 After publishing (`pnpm release`), `npm install && npm run dev` just works, anywhere.
 
 ## How it's built

@@ -34,6 +34,7 @@ export {
   ArrayUserRepository,
   type ArrayUserRepositoryOptions,
   AccountUser,
+  TWO_FACTOR_ATTRIBUTES,
   type Hasher,
   type TwoFactorState,
   type UserAttributes,

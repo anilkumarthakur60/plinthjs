@@ -792,3 +792,126 @@ describe('Dispatcher - fake()', () => {
     expect(events.fake()).toBeInstanceOf(FakeDispatcher)
   })
 })
+
+describe('Dispatcher - event objects', () => {
+  class OrderShipped {
+    constructor(public readonly id: number) {}
+  }
+  class OrderCancelled {
+    readonly reason = 'cancelled'
+  }
+
+  it('dispatches an instance under its class name with the instance as payload', async () => {
+    const events = new Dispatcher()
+    const seen: [unknown, unknown][] = []
+    events.listen('OrderShipped', (payload, name) => {
+      seen.push([payload, name])
+    })
+    const event = new OrderShipped(7)
+
+    await events.dispatch(event)
+
+    expect(seen).toEqual([[event, 'OrderShipped']])
+  })
+
+  it('lets listen/once/forget/hasListeners take the class', async () => {
+    const events = new Dispatcher()
+    const seen: unknown[] = []
+    events.listen(OrderShipped, (event) => seen.push(event))
+    events.once([OrderCancelled], () => seen.push('cancelled'))
+
+    expect(events.hasListeners(OrderShipped)).toBe(true)
+    expect(events.hasListeners('OrderShipped')).toBe(true)
+    expect(events.listenerCount(OrderShipped)).toBe(1)
+
+    await events.dispatch(new OrderCancelled())
+    await events.dispatch(new OrderCancelled())
+    expect(seen).toEqual(['cancelled'])
+
+    events.forget(OrderShipped)
+    expect(events.hasListeners(OrderShipped)).toBe(false)
+  })
+
+  it('mixes class-based and string-based dispatch on the same event', async () => {
+    const events = new Dispatcher()
+    const seen: unknown[] = []
+    events.listen(OrderShipped, (payload) => seen.push(payload))
+
+    const event = new OrderShipped(1)
+    await events.dispatch(event)
+    await events.dispatch('OrderShipped', 'raw')
+
+    expect(seen).toEqual([event, 'raw'])
+  })
+
+  it('delivers class events to wildcard listeners as (name, payload)', async () => {
+    const events = new Dispatcher()
+    const seen: [string, unknown][] = []
+    events.listen('Order*', (name, payload) => seen.push([String(name), payload]))
+    const event = new OrderShipped(2)
+
+    await events.dispatch(event)
+
+    expect(seen).toEqual([['OrderShipped', event]])
+  })
+
+  it('supports until() with an event object', async () => {
+    const events = new Dispatcher()
+    events.listen(OrderShipped, (event) => event.id)
+    await expect(events.until(new OrderShipped(9))).resolves.toBe(9)
+  })
+
+  it('can be passed where a dispatch(event: object) seam is expected', async () => {
+    interface Seam {
+      dispatch(event: object): void
+    }
+    const events = new Dispatcher()
+    const seen: unknown[] = []
+    events.listen(OrderShipped, (e) => seen.push(e))
+    const seam: Seam = events
+    seam.dispatch(new OrderShipped(3))
+    await Promise.resolve()
+    expect(seen).toHaveLength(1)
+  })
+})
+
+describe('FakeDispatcher - event objects', () => {
+  class Ping {
+    readonly n = 1
+  }
+  it('records an object event under its class name', async () => {
+    const fake = new FakeDispatcher()
+    const ping = new Ping()
+    await fake.dispatch(ping)
+    expect(fake.dispatched('Ping')).toEqual([ping])
+  })
+})
+
+describe('Dispatcher - typed class listeners', () => {
+  class Shipped {
+    constructor(readonly orderId: number) {}
+  }
+
+  it('types the listener event as the event class (listen)', async () => {
+    const events = new Dispatcher()
+    const seen: number[] = []
+    // `shipped.orderId` only compiles because the listener receives a `Shipped`.
+    events.listen(Shipped, (shipped) => {
+      seen.push(shipped.orderId)
+    })
+    await events.dispatch(new Shipped(7))
+    expect(seen).toEqual([7])
+  })
+
+  it('types the listener event as the event class (once)', async () => {
+    const events = new Dispatcher()
+    const seen: number[] = []
+    events.once(Shipped, (shipped, name) => {
+      seen.push(shipped.orderId)
+      expect(name).toBe('Shipped')
+    })
+    await events.dispatch(new Shipped(1))
+    await events.dispatch(new Shipped(2))
+    expect(seen).toEqual([1])
+  })
+})

@@ -22,8 +22,26 @@ export interface Hasher {
   check(value: string, hashed: string): boolean
 }
 
+/**
+ * Attribute names {@link TwoFactorManager} writes through {@link UserRepository.update}. A database
+ * repository stores them as columns and hands them back in the `attributes` of the
+ * {@link AccountUser} it builds, which restores {@link AccountUser.twoFactor}.
+ */
+export const TWO_FACTOR_ATTRIBUTES = {
+  /** Base32 TOTP secret (`string | null`). */
+  secret: 'two_factor_secret',
+  /** JSON-encoded array of hashed recovery codes (`string | null`, a text column). */
+  recoveryCodes: 'two_factor_recovery_codes',
+  /** Epoch-ms confirmation instant (`number | null`). */
+  confirmedAt: 'two_factor_confirmed_at',
+} as const
+
 /** A user's stored attributes - an open record, since the app owns the real schema. */
-export type UserAttributes = Record<string, unknown>
+export type UserAttributes = Record<string, unknown> & {
+  two_factor_secret?: string | null
+  two_factor_recovery_codes?: string | null
+  two_factor_confirmed_at?: number | null
+}
 
 /** Two-factor state persisted alongside a user once they begin enrolling. */
 export interface TwoFactorState {
@@ -48,7 +66,9 @@ export class AccountUser implements Authenticatable {
     readonly attributes: UserAttributes,
     private readonly identifierName = 'id',
     private readonly passwordName = 'password',
-  ) {}
+  ) {
+    this.twoFactor = readTwoFactor(attributes)
+  }
 
   getAuthIdentifier(): string | number {
     const id = this.attributes[this.identifierName]
@@ -64,9 +84,64 @@ export class AccountUser implements Authenticatable {
     return typeof password === 'string' ? password : ''
   }
 
+  /** The persisted remember-me token, or `null` (the auth `Rememberable` contract). */
+  getRememberToken(): string | null {
+    const token = this.attributes['remember_token']
+    return typeof token === 'string' ? token : null
+  }
+
+  /** Store a remember-me token on the in-memory record (the auth `Rememberable` contract). */
+  setRememberToken(token: string): void {
+    this.attributes['remember_token'] = token
+  }
+
+  /** Store a new password hash on the in-memory record (the auth `PasswordUpdatable` contract). */
+  setAuthPassword(hashed: string): void {
+    this.attributes[this.passwordName] = hashed
+  }
+
+  /** The attribute values that persist the given two-factor state (see {@link TWO_FACTOR_ATTRIBUTES}). */
+  static twoFactorAttributes(state: TwoFactorState): UserAttributes {
+    return {
+      [TWO_FACTOR_ATTRIBUTES.secret]: state.secret,
+      [TWO_FACTOR_ATTRIBUTES.recoveryCodes]:
+        state.recoveryCodes === null ? null : JSON.stringify(state.recoveryCodes),
+      [TWO_FACTOR_ATTRIBUTES.confirmedAt]: state.confirmedAt,
+    }
+  }
+
   /** Read an arbitrary attribute (used by auth's credential matching). */
   getAttribute(key: string): unknown {
     return this.attributes[key]
+  }
+}
+
+/** Rebuild two-factor state from stored attributes, or `undefined` when none were ever written. */
+function readTwoFactor(attributes: UserAttributes): TwoFactorState | undefined {
+  const secret = attributes[TWO_FACTOR_ATTRIBUTES.secret]
+  const codes = attributes[TWO_FACTOR_ATTRIBUTES.recoveryCodes]
+  const confirmedAt = attributes[TWO_FACTOR_ATTRIBUTES.confirmedAt]
+  if (secret === undefined && codes === undefined && confirmedAt === undefined) return undefined
+  return {
+    secret: typeof secret === 'string' ? secret : null,
+    recoveryCodes: parseCodes(codes),
+    confirmedAt: typeof confirmedAt === 'number' ? confirmedAt : null,
+  }
+}
+
+/** Decode the stored recovery-code list (a JSON string, or an already-decoded array). */
+function parseCodes(value: unknown): string[] | null {
+  const decoded: unknown = typeof value === 'string' ? safeParse(value) : value
+  if (!Array.isArray(decoded)) return null
+  return decoded.filter((code): code is string => typeof code === 'string')
+}
+
+/** `JSON.parse` that yields `null` instead of throwing on a corrupt column. */
+function safeParse(text: string): unknown {
+  try {
+    return JSON.parse(text)
+  } catch {
+    return null
   }
 }
 
@@ -81,7 +156,11 @@ export interface UserRepository {
   findById(id: string | number): Promise<AccountUser | null>
   /** Persist a new user from `attributes`, returning the created record. */
   create(attributes: UserAttributes): Promise<AccountUser>
-  /** Merge `attributes` into the user with `id`, returning the updated record (or `null` if absent). */
+  /**
+   * Merge `attributes` into the user with `id`, returning the updated record (or `null` if absent).
+   * {@link TwoFactorManager} passes the {@link TWO_FACTOR_ATTRIBUTES} keys here, so a database
+   * repository must persist every attribute it receives.
+   */
   update(id: string | number, attributes: UserAttributes): Promise<AccountUser | null>
 }
 

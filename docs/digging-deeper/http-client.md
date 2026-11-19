@@ -198,15 +198,27 @@ await Http().timeout(5000).get('https://api.example.com/slow')
 // rejects: HTTP request to https://api.example.com/slow timed out after 5000ms.
 ```
 
-`connectTimeout(seconds)` takes seconds, not milliseconds, and is measured from the moment the request is started. Use it for a short upper bound on how long to wait to get going.
+`connectTimeout(ms)` also takes milliseconds, like `timeout`. It bounds the time until the response headers arrive (connecting, TLS and the server's first byte) and stops applying once they do, so a long download is never aborted by it. `timeout(ms)` covers the whole attempt including reading the body.
 
 ```ts
-await Http().connectTimeout(2).timeout(10_000).get('https://api.example.com/x')
+await Http().connectTimeout(2000).timeout(10_000).get('https://api.example.com/x')
 ```
 
 ::: info
-Both timers run from the start of the request, and `fetch` exposes no separate connection phase. A request that connects quickly but is still downloading when `connectTimeout` elapses is also aborted. Treat `connectTimeout` as the stricter of the two limits, and use `timeout` for the overall limit.
+`fetch` exposes no separate connection phase, so `connectTimeout` is a time-to-first-response limit rather than a pure TCP connect limit.
 :::
+
+## Reusing a client
+
+Clients are immutable. Every builder method (`withToken`, `withHeaders`, `withQuery`, `timeout`, `retry`, ...) returns a new client and leaves the original untouched, so a shared base client never leaks per-request settings:
+
+```ts
+const api = Http().baseUrl('https://api.example.com')
+await api.withToken(userToken).get('/me') // sends the token
+await api.get('/health') // does not
+```
+
+Keep the result of each call: `const c = Http(); c.withToken('x')` does not change `c`.
 
 Each retry attempt gets its own timers.
 
@@ -257,7 +269,7 @@ response.status() // => 301
 response.header('location') // the redirect target
 ```
 
-`maxRedirects(0)` does the same. Any positive number simply turns following on; the client does not count redirects.
+`maxRedirects(0)` does the same. A positive number follows up to that many hops itself and throws `TooManyRedirects` (exported from `@plinthjs/http-client`) when the chain is longer. A 303, and a 301 or 302 after a POST, are re-sent as GET without a body, and the `Authorization` and `Cookie` headers are dropped when a hop leaves the original origin.
 
 ## Client options
 

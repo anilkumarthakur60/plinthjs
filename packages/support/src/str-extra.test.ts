@@ -263,7 +263,7 @@ describe('Str.pluralStudly', () => {
     expect(Str.pluralStudly('UserGroup')).toBe('UserGroups')
     expect(Str.pluralStudly('UserGroup', 1)).toBe('UserGroup')
     expect(Str.pluralStudly('Category')).toBe('Categories')
-    expect(Str.pluralStudly('Child')).toBe('Childs')
+    expect(Str.pluralStudly('Child')).toBe('Children')
     expect(Str.pluralStudly('Box')).toBe('Boxes')
   })
 })

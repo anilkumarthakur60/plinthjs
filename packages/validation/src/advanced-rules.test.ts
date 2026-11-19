@@ -84,3 +84,37 @@ describe('wildcard / array validation', () => {
     expect(await passes({}, { 'items.*.name': 'required' })).toBe(true)
   })
 })
+
+describe('messages and attribute names', () => {
+  it('required_if and required_unless name the other field and values', async () => {
+    const a = await Validator.make({ a: 'yes' }, { b: 'required_if:a,yes' }).errors()
+    expect(a.first('b')).toBe('The b field is required when a is yes.')
+    const b = await Validator.make(
+      { payment: 'card' },
+      { cvv: 'required_unless:payment,cash,check' },
+    ).errors()
+    expect(b.first('cvv')).toBe('The cvv field is required unless payment is in cash, check.')
+  })
+
+  it('attribute names apply to default and custom messages and to :other', async () => {
+    const validator = Validator.make(
+      { a: 'yes' },
+      { b: 'required_if:a,yes', email: 'required' },
+      { 'email.required': 'Give us your :attribute.' },
+      { email: 'email address', a: 'plan' },
+    )
+    const errors = await validator.errors()
+    expect(errors.first('b')).toBe('The b field is required when plan is yes.')
+    expect(errors.first('email')).toBe('Give us your email address.')
+    const later = Validator.make({}, { email: 'required' }).setAttributeNames({ email: 'e-mail' })
+    const laterErrors = await later.errors()
+    expect(laterErrors.first('email')).toBe('The e-mail field is required.')
+  })
+
+  it('the presence verifier error has no dash and keeps the hint', async () => {
+    const v = Validator.make({ e: 'x' }, { e: 'unique:users,email' })
+    await expect(v.passes()).rejects.toThrow(
+      'A presence verifier is required to use the [unique] rule. Call setPresenceVerifier() on the validator first.',
+    )
+  })
+})

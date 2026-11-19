@@ -203,3 +203,117 @@ describe('Router.resource - dispatch through the kernel', () => {
     expect(res.body).toBe('{"action":"show","photo":"9"}')
   })
 })
+
+const call = async (router: Router, method: string, url: string): Promise<unknown> => {
+  const res = await new HttpKernel(router).handle(new Request({ method, url }))
+  return JSON.parse(res.body ?? 'null')
+}
+
+describe('nested (dot) resources', () => {
+  class MemberController {
+    index(req: Request): Response {
+      return Response.json({ action: 'index', team: req.param('team') ?? null })
+    }
+    create(req: Request): Response {
+      return Response.json({ action: 'create', team: req.param('team') ?? null })
+    }
+    store(req: Request): Response {
+      return Response.json({ action: 'store', team: req.param('team') ?? null })
+    }
+    show(req: Request): Response {
+      return Response.json({
+        action: 'show',
+        team: req.param('team') ?? null,
+        member: req.param('member') ?? null,
+      })
+    }
+    edit(req: Request): Response {
+      return Response.json({
+        action: 'edit',
+        team: req.param('team') ?? null,
+        member: req.param('member') ?? null,
+      })
+    }
+    update(req: Request): Response {
+      return Response.json({
+        action: 'update',
+        team: req.param('team') ?? null,
+        member: req.param('member') ?? null,
+      })
+    }
+    destroy(req: Request): Response {
+      return Response.json({
+        action: 'destroy',
+        team: req.param('team') ?? null,
+        member: req.param('member') ?? null,
+      })
+    }
+  }
+
+  it('registers /team/{team}/members paths with dotted route names', async () => {
+    const router = new Router()
+    router.resource('team.members', MemberController)
+    expect(router.url('team.members.index', { team: 5 })).toBe('/team/5/members')
+    expect(router.url('team.members.show', { team: 5, member: 9 })).toBe('/team/5/members/9')
+    expect(router.url('team.members.edit', { team: 5, member: 9 })).toBe('/team/5/members/9/edit')
+    expect(await call(router, 'GET', '/team/5/members')).toEqual({ action: 'index', team: '5' })
+    expect(await call(router, 'GET', '/team/5/members/create')).toEqual({
+      action: 'create',
+      team: '5',
+    })
+    expect(await call(router, 'POST', '/team/5/members')).toEqual({ action: 'store', team: '5' })
+    expect(await call(router, 'GET', '/team/5/members/9')).toEqual({
+      action: 'show',
+      team: '5',
+      member: '9',
+    })
+    expect(await call(router, 'GET', '/team/5/members/9/edit')).toEqual({
+      action: 'edit',
+      team: '5',
+      member: '9',
+    })
+    expect(await call(router, 'PATCH', '/team/5/members/9')).toEqual({
+      action: 'update',
+      team: '5',
+      member: '9',
+    })
+    expect(await call(router, 'DELETE', '/team/5/members/9')).toEqual({
+      action: 'destroy',
+      team: '5',
+      member: '9',
+    })
+  })
+
+  it('shallow drops the parent prefix from member routes only', async () => {
+    const router = new Router()
+    router.resource('team.members', MemberController).shallow()
+    expect(router.url('team.members.index', { team: 5 })).toBe('/team/5/members')
+    expect(router.url('team.members.store', { team: 5 })).toBe('/team/5/members')
+    expect(router.url('members.show', { member: 9 })).toBe('/members/9')
+    expect(await call(router, 'GET', '/members/9')).toEqual({
+      action: 'show',
+      team: null,
+      member: '9',
+    })
+    expect(await call(router, 'GET', '/members/9/edit')).toEqual({
+      action: 'edit',
+      team: null,
+      member: '9',
+    })
+    expect(await call(router, 'DELETE', '/members/9')).toEqual({
+      action: 'destroy',
+      team: null,
+      member: '9',
+    })
+    const miss = await new HttpKernel(router).handle(
+      new Request({ method: 'GET', url: '/team/5/members/9' }),
+    )
+    expect(miss.status).toBe(404)
+  })
+
+  it('honours a parameters() override for the parent and the leaf', () => {
+    const router = new Router()
+    router.resource('team.members', MemberController).parameters({ team: 'squad', members: 'm' })
+    expect(router.url('team.members.show', { squad: 1, m: 2 })).toBe('/team/1/members/2')
+  })
+})

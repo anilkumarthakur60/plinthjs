@@ -13,6 +13,9 @@ export const VERSION = '0.1.0'
 
 export {
   AbstractProvider,
+  type AuthorizationRequest,
+  type CallbackInput,
+  InvalidStateError,
   numberField,
   type PkcePair,
   type ProviderConfig,

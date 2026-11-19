@@ -4,7 +4,7 @@
   instead of NestJS - see the amendment at the end; the original NestJS-as-runtime decision is
   superseded)
 - **Date:** 2026-06-04
-- **Tier:** 0–1 (foundational; affects every tier)
+- **Tier:** 0-1 (foundational; affects every tier)
 
 ## Context
 

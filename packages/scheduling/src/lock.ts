@@ -70,3 +70,10 @@ export class InMemoryLockStore implements LockStore {
     this.held.delete(key)
   }
 }
+
+/**
+ * The store used when none is injected. A distinct subclass so the scheduler can tell an implicit
+ * per-process default (which warns when paired with `onOneServer()`/`withoutOverlapping()`) from a
+ * store the application chose on purpose.
+ */
+export class DefaultLockStore extends InMemoryLockStore {}

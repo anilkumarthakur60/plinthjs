@@ -1,3 +1,4 @@
+/* eslint-disable unicorn/no-await-expression-member -- tests read one property off a awaited result */
 /**
  * `SqliteSchemaGrammar` - the real SQLite DDL compiler, as opposed to the base `SchemaGrammar`
  * (which throws on anything beyond a plain `ALTER TABLE`). Exact-string assertions throughout:
@@ -489,5 +490,58 @@ describe('SqliteSchemaGrammar - defects the verifier caught', () => {
     // MySQL and Postgres all reject.
     expect(sql).toContain('GENERATED ALWAYS AS ("a" * 2) VIRTUAL')
     expect(sql).not.toContain('DEFAULT')
+  })
+})
+
+describe('Schema on SQLite - comments and renamed-column indexes', () => {
+  let db: Connection
+  beforeEach(() => {
+    db = sqliteConnection()
+  })
+  afterEach(async () => {
+    await db.close()
+  })
+
+  it('ignores Blueprint.comment() silently, like after()', async () => {
+    const schema = new Schema(db)
+    await schema.create('notes', (t) => {
+      t.id()
+      t.string('body').comment('column comment').after('id')
+      t.comment('table comment')
+    })
+    expect(await schema.hasTable('notes')).toBe(true)
+  })
+
+  it('dropIndex(columns) finds the index under its old generated name after renameColumn', async () => {
+    const schema = new Schema(db)
+    await schema.create('users', (t) => {
+      t.id()
+      t.string('old_name')
+      t.index('old_name')
+      t.string('mail')
+      t.unique('mail')
+    })
+    await schema.table('users', (t) => t.renameColumn('old_name', 'name'))
+    expect((await schema.getIndexes('users')).some((i) => i.name === 'users_old_name_index')).toBe(
+      true,
+    )
+    await schema.table('users', (t) => {
+      t.dropIndex(['name'])
+    })
+    expect((await schema.getIndexes('users')).some((i) => i.columns[0] === 'name')).toBe(false)
+  })
+
+  it('resolves a drop queued after a rename in the same blueprint', async () => {
+    const schema = new Schema(db)
+    await schema.create('users', (t) => {
+      t.id()
+      t.string('a')
+      t.unique('a')
+    })
+    await schema.table('users', (t) => {
+      t.renameColumn('a', 'b')
+      t.dropUnique(['b'])
+    })
+    expect((await schema.getIndexes('users')).some((i) => i.unique && !i.primary)).toBe(false)
   })
 })

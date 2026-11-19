@@ -24,7 +24,7 @@ export function uuid(): string {
 const v7Buffer = new Uint8Array(16)
 let lastV7Ms = -1
 
-/** Write a 48-bit big-endian millisecond timestamp into bytes 0–5 of `buf`. */
+/** Write a 48-bit big-endian millisecond timestamp into bytes 0-5 of `buf`. */
 function writeTime48(buf: Uint8Array, ms: number): void {
   buf[0] = Math.floor(ms / 2 ** 40) & 0xff
   buf[1] = Math.floor(ms / 2 ** 32) & 0xff

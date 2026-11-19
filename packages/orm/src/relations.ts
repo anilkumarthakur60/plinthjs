@@ -7,6 +7,8 @@
  * ORM; `hasOne` is included as the cheap single-result variant. `belongsToMany` (pivot) and the
  * morph relations follow in Tier 2.
  */
+import { dataSourceFor } from './resolve-data-source'
+
 import type { Constraint, DataSource, Row } from './data-source'
 import type { Model, ModelStatic } from './model'
 import type { EagerConstraint, EagerLoadSpec, QueryBuilder } from './query-builder'
@@ -70,7 +72,7 @@ export abstract class Relation {
 
   /** The parent model's data source - for relations that must query auxiliary tables (pivots). */
   protected dataSource(): DataSource {
-    return (this.parent.constructor as ModelStatic).dataSource
+    return dataSourceFor(this.parent.constructor as ModelStatic)
   }
 }
 
@@ -225,7 +227,7 @@ export class BelongsTo extends Relation {
 
 /**
  * Many-to-many through a pivot table. Two queries (pivot + related) over the no-join {@link DataSource}
- * seam, so `related()` is unsupported - use eager loading (`with`/`load`) or {@link getResults}.
+ * seam; `related()` returns a builder that runs the pivot lookup first (see {@link toQuery}).
  */
 export class BelongsToMany extends Relation {
   constructor(
@@ -240,10 +242,23 @@ export class BelongsToMany extends Relation {
     super(parent, related)
   }
 
+  /**
+   * The related query for this parent. The seam cannot join, so the pivot lookup runs lazily when
+   * the builder executes and becomes a `whereIn` on the related key; `where()` constraints added
+   * to the builder apply on top of it. `orderBy`/`limit` are not part of this builder.
+   */
   override toQuery(): QueryBuilder<Model> {
-    throw new Error(
-      'belongsToMany does not support related() over the no-join DataSource seam; use with()/load() (eager) or getResults().',
-    )
+    return this.related.query().whereResolved(async () => {
+      const pivot = await this.dataSource().select({
+        table: this.pivotTable,
+        constraints: this.ownerConstraints(),
+      })
+      return {
+        kind: 'whereIn',
+        column: this.relatedKey,
+        values: unique(pivot.map((row) => row[this.relatedPivotKey])),
+      }
+    })
   }
 
   /** Extra pivot constraints applied to every read/delete (the morph-type filter); none by default. */
@@ -343,12 +358,50 @@ export class BelongsToMany extends Relation {
    */
   async sync(ids: unknown, detaching = true): Promise<SyncResult> {
     const desired = this.toSyncMap(ids)
-    const current = await this.currentIds()
+    const rows = await this.currentPivotRows()
+    const current = rows.map((row) => row[this.relatedPivotKey])
     const toAttach = [...desired.keys()].filter((id) => !current.includes(id))
     const toDetach = detaching ? current.filter((id) => !desired.has(id)) : []
     if (toDetach.length > 0) await this.detach(toDetach)
     await this.insertPivot(toAttach.map((id) => ({ id, attributes: desired.get(id) ?? {} })))
-    return { attached: toAttach, detached: toDetach, updated: [] }
+
+    // Rows that stay attached but whose pivot data changed.
+    const updated: unknown[] = []
+    for (const row of rows) {
+      const id = row[this.relatedPivotKey]
+      const attributes = desired.get(id)
+      if (attributes === undefined) continue
+      const changed: Row = {}
+      for (const [column, value] of Object.entries(attributes)) {
+        if (!samePivotValue(row[column], value)) changed[column] = value
+      }
+      if (Object.keys(changed).length === 0) continue
+      await this.updatePivotRow(id, changed)
+      updated.push(id)
+    }
+    return { attached: toAttach, detached: toDetach, updated }
+  }
+
+  /**
+   * Change pivot columns of one attached row. A data source without `update()` gets the row
+   * replaced (deleted, then inserted with the merged values) instead.
+   */
+  private async updatePivotRow(id: unknown, changed: Row): Promise<void> {
+    const source = this.dataSource()
+    const query = {
+      table: this.pivotTable,
+      constraints: [
+        ...this.ownerConstraints(),
+        { kind: 'where', column: this.relatedPivotKey, op: '=', value: id } as const,
+      ],
+    }
+    if (source.update !== undefined) {
+      await source.update(query, changed)
+      return
+    }
+    const [existing] = await source.select(query)
+    await source.delete(query)
+    await source.insert(this.pivotTable, [{ ...existing, ...changed }])
   }
 
   /** Attach the ids that are absent and detach the ids that are present. */
@@ -376,12 +429,17 @@ export class BelongsToMany extends Relation {
     return map
   }
 
-  /** The related ids currently attached to the parent via the pivot. */
-  private async currentIds(): Promise<unknown[]> {
-    const rows = await this.dataSource().select({
+  /** The pivot rows currently attached to the parent. */
+  private async currentPivotRows(): Promise<Row[]> {
+    return this.dataSource().select({
       table: this.pivotTable,
       constraints: this.ownerConstraints(),
     })
+  }
+
+  /** The related ids currently attached to the parent via the pivot. */
+  private async currentIds(): Promise<unknown[]> {
+    const rows = await this.currentPivotRows()
     return rows.map((row) => row[this.relatedPivotKey])
   }
 
@@ -452,6 +510,41 @@ abstract class MorphOneOrMany extends Relation {
   override eagerQuery(parents: Model[]): QueryBuilder<Model> {
     const keys = unique(parents.map((parent) => parent.getAttribute(this.localKey)))
     return this.related.query().whereIn(this.idColumn, keys).where(this.typeColumn, this.morphType)
+  }
+
+  /** Point a child at this parent: its id column and its type column (the parent's morph class). */
+  protected setMorphOn(child: Model): void {
+    child.setAttribute(this.idColumn, this.parent.getAttribute(this.localKey))
+    child.setAttribute(this.typeColumn, this.morphType)
+  }
+
+  /** Persist an existing child against this parent (sets the id and type columns, then saves). */
+  async save<C extends Model>(child: C): Promise<C> {
+    this.setMorphOn(child)
+    await child.save()
+    return child
+  }
+
+  /** Persist many children against this parent. */
+  async saveMany<C extends Model>(children: C[]): Promise<C[]> {
+    for (const child of children) await this.save(child)
+    return children
+  }
+
+  /** Create, fill, and persist a new related model against this parent. */
+  async create(attributes: Row): Promise<Model> {
+    const child = new this.related()
+    child.fill(attributes)
+    this.setMorphOn(child)
+    await child.save()
+    return child
+  }
+
+  /** Create and persist many related models against this parent. */
+  async createMany(records: Row[]): Promise<Model[]> {
+    const created: Model[] = []
+    for (const record of records) created.push(await this.create(record))
+    return created
   }
 
   protected groupById(results: Model[]): Map<unknown, Model[]> {
@@ -588,10 +681,23 @@ abstract class HasManyOrOneThrough extends Relation {
     super(parent, related)
   }
 
+  /**
+   * The related query for this parent. The intermediate rows are looked up lazily, when the builder
+   * executes, and become a `whereIn` on the related `secondKey`; `where()` constraints added to the
+   * builder apply on top of it. `orderBy`/`limit` are not part of this builder.
+   */
   override toQuery(): QueryBuilder<Model> {
-    throw new Error(
-      'hasManyThrough/hasOneThrough does not support related() over the no-join DataSource seam; use with()/load() (eager) or getResults().',
-    )
+    return this.related.query().whereResolved(async () => {
+      const throughs = await this.through
+        .query()
+        .where(this.firstKey, this.parent.getAttribute(this.localKey))
+        .get()
+      return {
+        kind: 'whereIn',
+        column: this.secondKey,
+        values: unique(throughs.map((t) => t.getAttribute(this.secondLocalKey))),
+      }
+    })
   }
 
   /** The related models reachable from this single parent (through, then related). */
@@ -665,6 +771,19 @@ export class HasOneThrough extends HasManyOrOneThrough {
   protected override shape(models: Model[]): Model | null {
     return models[0] ?? null
   }
+}
+
+/** Pivot values compare as equal across the number/string/boolean shapes a driver may return. */
+function samePivotValue(stored: unknown, wanted: unknown): boolean {
+  if (stored === wanted) return true
+  if (stored === null || stored === undefined || wanted === null || wanted === undefined) {
+    return false
+  }
+  if (typeof wanted === 'boolean') return Number(stored) === Number(wanted)
+  if (typeof stored === 'object' || typeof wanted === 'object') {
+    return JSON.stringify(stored) === JSON.stringify(wanted)
+  }
+  return `${stored as string | number}` === `${wanted as string | number}`
 }
 
 function unique<T>(values: T[]): T[] {

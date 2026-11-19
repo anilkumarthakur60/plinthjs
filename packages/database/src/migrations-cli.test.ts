@@ -114,6 +114,14 @@ describe('Migrator - rollback batch/step targeting', () => {
     await db.close()
   })
 
+  it('rollback() with no options rolls back the whole last batch, not a single migration', async () => {
+    await migrator.run([users]) // batch 1
+    await migrator.run([users, posts, comments]) // batch 2: posts and comments
+    const rolledBack = await migrator.rollback([users, posts, comments])
+    expect(rolledBack).toHaveLength(2)
+    expect(rolledBack).toEqual(expect.arrayContaining(['create_comments', 'create_posts']))
+  })
+
   it('rollback({ batch }) rolls back one specific batch, regardless of recency', async () => {
     await migrator.run([users]) // batch 1
     await migrator.run([users, posts]) // batch 2

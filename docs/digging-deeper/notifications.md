@@ -120,7 +120,7 @@ await sender.send(user, new InvoicePaid(42)) // one recipient
 await sender.send([user, otherUser], new InvoicePaid(43)) // several
 ```
 
-If `via()` returns a channel that is not in the map, the sender throws and names the channels it does have: `No notification channel registered for [slack]. Available channels: mail, database.`
+If `via()` returns a channel that is not in the map, the sender dispatches a `NotificationFailed` event for it (when an events object is set) and then throws, naming the channels it does have: `No notification channel registered for [slack]. Available channels: mail, database.` The remaining channels are not attempted, the same as when a channel throws.
 
 When a channel throws, the error propagates and the remaining channels and recipients are not attempted.
 
@@ -205,6 +205,15 @@ const broadcast = new BroadcastChannel({
 })
 ```
 
+The broadcaster above takes channel names as strings. `@plinthjs/broadcasting` drivers take `Channel` objects instead; pass `{ channelObjects: true }` and the channel hands such a driver objects with a `name()` (the wire name, for example `private-users.3`), so a driver from a `BroadcastManager` plugs in directly:
+
+```ts
+import { BroadcastManager } from '@plinthjs/broadcasting'
+
+const manager = new BroadcastManager({ default: 'array' })
+const broadcast = new BroadcastChannel(manager.driver(), { channelObjects: true })
+```
+
 See [Broadcasting](/digging-deeper/broadcasting) for a broadcaster that delivers to connected clients.
 
 ### Recording channel
@@ -234,7 +243,7 @@ Marking sets `readAt` to a timestamp in milliseconds (pass `{ now }` to the cons
 
 ## Queued notifications
 
-Sending to many channels can be slow. Mark a notification as queued with `queueable(notification, delay?)`, and give the sender a queue. For each recipient the sender then pushes a job instead of delivering immediately.
+Sending to many channels can be slow. Mark a notification as queued with `queueable(notification, delaySeconds?)`, and give the sender a queue. For each recipient the sender then pushes a job instead of delivering immediately.
 
 ```ts
 import {
@@ -256,7 +265,7 @@ jobs[0].notification // => 'InvoicePaid'
 await jobs[0].handle() // deliver it now
 ```
 
-A job has `notification` (the class name), `delay` (the number you passed, uninterpreted) and `handle()`. Your queue decides what to do with them, typically by wrapping the job in a [queue](/digging-deeper/queues) `Job` and calling `queue.later(delay, ...)`. Remember that the delay is whatever unit you passed to `queueable`.
+A job has `notification` (the class name), `delay` and `handle()`. The delay is in seconds, the same unit as `later(delaySeconds, job)` in the [queue](/digging-deeper/queues) package, so `queueable(notification, 30)` means "hold for 30 seconds" and `job.delay` is `30`. It is `undefined` when you passed none. Your queue decides what to do with the job, typically by wrapping it in a queue `Job` and calling `queue.later(job.delay, ...)`, as below.
 
 ```ts
 import { ArrayQueue, Job } from '@plinthjs/queue'
@@ -289,7 +298,7 @@ await sender.sendNow(user, queueable(new InvoicePaid(6)))
 
 ## Notification events
 
-Pass an events object (anything with `dispatch(event)`) as the third constructor argument. For every recipient and channel, the sender dispatches `NotificationSending` before the channel runs, then `NotificationSent` afterwards, or `NotificationFailed` (with the `error`) when the channel throws, before rethrowing. Each event has `notifiable`, `notification` and `channel`.
+Pass an events object (anything with `dispatch(event)`) as the third constructor argument. For every recipient and channel, the sender dispatches `NotificationSending` before the channel runs, then `NotificationSent` afterwards, or `NotificationFailed` (with the `error`) when the channel throws or is not registered, before rethrowing. Each event has `notifiable`, `notification` and `channel`.
 
 ```ts
 import { NotificationFailed, NotificationSending, NotificationSent } from '@plinthjs/notifications'

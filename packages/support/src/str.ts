@@ -16,6 +16,44 @@ function toNeedleList(needles: string | readonly string[]): readonly string[] {
   return typeof needles === 'string' ? [needles] : needles
 }
 
+/** Words whose plural equals the singular. */
+const UNCOUNTABLE: ReadonlySet<string> = new Set([
+  'sheep',
+  'fish',
+  'series',
+  'species',
+  'news',
+  'data',
+  'equipment',
+  'information',
+  'rice',
+  'money',
+])
+
+/** Irregular singular to plural pairs (lowercase). */
+const IRREGULAR_PLURALS: ReadonlyMap<string, string> = new Map([
+  ['child', 'children'],
+  ['person', 'people'],
+  ['man', 'men'],
+  ['woman', 'women'],
+  ['tooth', 'teeth'],
+  ['foot', 'feet'],
+  ['mouse', 'mice'],
+  ['goose', 'geese'],
+  ['ox', 'oxen'],
+])
+
+const IRREGULAR_SINGULARS: ReadonlyMap<string, string> = new Map(
+  [...IRREGULAR_PLURALS].map(([one, many]) => [many, one]),
+)
+
+/** Give `word` the same leading capitalisation as `like` (`Child` to `Children`). */
+function matchCase(like: string, word: string): string {
+  if (like === like.toUpperCase() && like.length > 1) return word.toUpperCase()
+  const first = like.charAt(0)
+  return first === first.toLowerCase() ? word : word.charAt(0).toUpperCase() + word.slice(1)
+}
+
 /** Core slug transform; `sep` is the already-resolved separator. */
 function slugify(val: string, sep: string): string {
   return val
@@ -212,16 +250,47 @@ export const Str = {
     return out
   },
 
-  /** Naive English pluralization (handles the common rules; not a full inflector). */
+  /**
+   * English pluralization: irregular nouns (child/children, person/people, ...) and uncountable
+   * words (sheep, news, data, ...) come from a table; everything else follows the common suffix
+   * rules (not a full inflector). The first letter's case is preserved.
+   */
   plural(val: string, count?: number): string {
     if (count === 1) return val
+    const lower = val.toLowerCase()
+    if (UNCOUNTABLE.has(lower)) return val
+    const irregular = IRREGULAR_PLURALS.get(lower)
+    if (irregular !== undefined) return matchCase(val, irregular)
+    for (const [singularWord, pluralWord] of IRREGULAR_PLURALS) {
+      // Compound words keep the irregular tail (grandchild -> grandchildren).
+      if (
+        lower.endsWith(singularWord) &&
+        singularWord.length >= 4 &&
+        lower.length > singularWord.length
+      ) {
+        return val.slice(0, val.length - singularWord.length) + pluralWord
+      }
+    }
     if (/(s|x|z|ch|sh)$/i.test(val)) return `${val}es`
     if (/[^aeiou]y$/i.test(val)) return `${val.slice(0, -1)}ies`
     return `${val}s`
   },
 
-  /** Naive English singularization (inverse of {@link plural}'s common cases). */
+  /** English singularization: the inverse of {@link Str.plural}, using the same irregular table. */
   singular(val: string): string {
+    const lower = val.toLowerCase()
+    if (UNCOUNTABLE.has(lower)) return val
+    const irregular = IRREGULAR_SINGULARS.get(lower)
+    if (irregular !== undefined) return matchCase(val, irregular)
+    for (const [pluralWord, singularWord] of IRREGULAR_SINGULARS) {
+      if (
+        lower.endsWith(pluralWord) &&
+        pluralWord.length >= 5 &&
+        lower.length > pluralWord.length
+      ) {
+        return val.slice(0, val.length - pluralWord.length) + singularWord
+      }
+    }
     if (/ies$/i.test(val)) return `${val.slice(0, -3)}y`
     if (/(ses|xes|zes|ches|shes)$/i.test(val)) return val.slice(0, -2)
     if (/s$/i.test(val) && !/ss$/i.test(val)) return val.slice(0, -1)

@@ -243,13 +243,12 @@ export abstract class Command {
 
   /**
    * Ask the user for a hidden value (e.g. a password).
-   * Without a real TTY the value cannot actually be masked on screen, so this shares {@link ask}'s
-   * read path while keeping the distinct method name and semantics; an empty/exhausted answer reads
-   * back as `undefined`.
+   * Reads through {@link Input.readSecret}: a terminal-backed input disables echo, while scripted
+   * inputs read a plain line. An empty/exhausted answer reads back as `undefined`.
    */
   secret(question: string): string | undefined {
     this.output.line(this.formatQuestion(question))
-    const answer = this.interactiveInput.readLine()
+    const answer = this.interactiveInput.readSecret()
     return answer === undefined || answer === '' ? undefined : answer
   }
 

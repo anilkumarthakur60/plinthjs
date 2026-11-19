@@ -140,7 +140,7 @@ function jpegDimensions(content: Buffer): ImageSize | null {
   while (offset + 9 <= content.length) {
     if (content[offset] !== 0xff) return null
     const marker = content[offset + 1]!
-    // SOF0–SOF15 carry dimensions, except the non-frame markers DHT (C4), JPG (C8), and DAC (CC).
+    // SOF0-SOF15 carry dimensions, except the non-frame markers DHT (C4), JPG (C8), and DAC (CC).
     const isStartOfFrame =
       marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc
     if (isStartOfFrame) {

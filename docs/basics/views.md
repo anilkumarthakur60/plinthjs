@@ -137,7 +137,7 @@ The engine only acts on directive names it knows. Any other `@word` is left in t
 render('Write to test@example.com or @unknown(1)') // => 'Write to test@example.com or @unknown(1)'
 ```
 
-The flip side is that a misspelled directive such as `@endforech` does not raise an error: it is printed into the page. A directive that is known but never closed produces a compile error when the template is registered.
+The flip side is that a misspelled directive such as `@endforech` is printed into the page rather than rejected on its own. The block it was meant to close is then reported when the template is registered: `Unclosed @foreach directive started on line 3; expected @endforeach (found unknown directive @endforech, a typo?).`
 
 ### Rendering JSON
 
@@ -476,7 +476,7 @@ Every component receives an `AttributeBag` named `attributes`, holding every pro
 | `attributes.only(...keys)`      | A bag with just those keys                                                               |
 | `attributes.except(...keys)`    | A bag without those keys                                                                 |
 
-Because the bag contains every prop, use `except` to keep the props you consume yourself out of the markup:
+By default the bag contains every prop. Declare the props a component consumes itself with `views.props('btn', ['label'])`, and only the other (undeclared) attributes land in `attributes`. Without a declaration, use `except` to keep them out of the markup:
 
 ```ts
 views.register(

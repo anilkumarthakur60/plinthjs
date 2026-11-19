@@ -18,7 +18,7 @@ The examples on this page build on the session middleware from [Session](/basics
 
 A user is anything that implements `Authenticatable`: `getAuthIdentifier()`, `getAuthIdentifierName()`, and `getAuthPassword()` (the stored hash). `GenericUser` wraps a plain record and also supports remember tokens and password updates, which is enough for most applications.
 
-A provider implements `UserProvider`. `ArrayUserProvider` keeps a list of `GenericUser` objects in memory and verifies passwords with a `Hasher`. It is ideal for tests and prototypes:
+A provider implements `UserProvider`. `ArrayUserProvider` keeps a list of users in memory (`GenericUser` objects, or any `Authenticatable`, such as the `AccountUser` from `@plinthjs/accounts`) and verifies passwords with a `Hasher`. It is ideal for tests and prototypes:
 
 ```ts
 import { Hasher } from '@plinthjs/encryption'
@@ -121,7 +121,6 @@ function auth(request: Request): SessionGuard {
 
 ```ts
 import { Response } from '@plinthjs/http'
-import { session } from '@plinthjs/session'
 
 router.post('/login', async (request) => {
   const guard = auth(request)
@@ -133,14 +132,11 @@ router.post('/login', async (request) => {
 
   if (!ok) return Response.json({ message: 'These credentials do not match.' }, 422)
 
-  session(request).regenerate()
   return Response.redirectTo('/dashboard')
 })
 ```
 
-::: warning
-Call `session(request).regenerate()` after a successful login. The guard writes to the session but does not change the session id, so without regenerating you are exposed to session fixation. The generated application does this in its login controller.
-:::
+A successful `attempt()`, `login()`, `loginUsingId()` or `loginUsingRecaller()` rotates the session id (the bag is kept and a new CSRF token is minted), which defeats session fixation, and the `startSession` middleware removes the old id's entry from the store. You do not need to call `regenerate()` yourself. The `SessionGuardOptions.regenerateSession` option replaces this with your own function, or turns it off with `false` (not recommended).
 
 Other ways to authenticate:
 
@@ -196,17 +192,19 @@ If you write your own provider, implement `rehashPasswordIfRequired` and persist
 ```ts
 router.post('/login', async (request) => {
   const guard = auth(request)
-  const ok = await guard.attempt({
-    email: request.string('email'),
-    password: request.string('password'),
-  })
+  const ok = await guard.attempt(
+    {
+      email: request.string('email'),
+      password: request.string('password'),
+    },
+    request.boolean('remember'), // the second argument is the remember flag
+  )
   if (!ok) return Response.json({ message: 'Bad credentials.' }, 422)
 
-  session(request).regenerate()
   const response = Response.redirectTo('/dashboard')
 
-  if (request.boolean('remember')) {
-    const recaller = await guard.remember((await guard.user())!)
+  const recaller = guard.pullRecaller()
+  if (recaller !== null) {
     response.cookie('remember_web', recaller, {
       maxAge: guard.getRememberDuration() * 60, // the duration is in minutes
       httpOnly: true,
@@ -217,7 +215,7 @@ router.post('/login', async (request) => {
 })
 ```
 
-`remember(user)` generates a random token, saves it through the provider's `updateRememberToken()`, and returns the recaller. The default lifetime is 576000 minutes (400 days); change it with `guard.setRememberDuration(minutes)`.
+`attempt(credentials, true)` issues the remember token as part of the login and holds the recaller until you read it once with `pullRecaller()` (it returns `null` when no remembered login just happened). To issue one for an already logged-in user, call `remember(user)` instead. It generates a random token, saves it through the provider's `updateRememberToken()`, and returns the recaller. The default lifetime is 576000 minutes (400 days); change it with `guard.setRememberDuration(minutes)`.
 
 To honour the cookie, add a middleware that runs after `startSession` and logs the user in when the session is empty:
 
@@ -508,24 +506,17 @@ Guards and the password broker can dispatch events for logging, auditing, and no
 ```ts
 import { Dispatcher } from '@plinthjs/events'
 import { Login, SessionGuard } from '@plinthjs/auth'
-import type { AuthEvents } from '@plinthjs/auth'
 
 const dispatcher = new Dispatcher()
-const events: AuthEvents = {
-  dispatch: (event) => {
-    void dispatcher.dispatch(event.constructor.name, event)
-  },
-}
 
-dispatcher.listen('Login', (event) => {
-  const login = event as Login
+dispatcher.listen(Login, (login) => {
   console.log(`${login.guard}: user ${login.user.getAuthIdentifier()} signed in`)
 })
 
-const guard = new SessionGuard(provider, session, undefined, { name: 'web', events })
+const guard = new SessionGuard(provider, session, undefined, { name: 'web', events: dispatcher })
 ```
 
-The adapter is needed because the `Dispatcher` from [Events](/digging-deeper/events) is keyed by string names, while auth events are plain classes. Here each event is published under its class name. The guard options also accept `name`, which is carried on every event as `guard`.
+The `Dispatcher` from [Events](/digging-deeper/events) accepts event classes and instances directly, so it can be passed as `events` with no adapter. The guard options also accept `name`, which is carried on every event as `guard`.
 
 | Event                   | Fired when                                                              |
 | ----------------------- | ----------------------------------------------------------------------- |

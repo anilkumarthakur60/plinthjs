@@ -32,7 +32,7 @@ export class FilesystemManager {
     this.defaultName = config.default ?? DEFAULT_DISK_NAME
     if (config.disks) {
       for (const [name, disk] of Object.entries(config.disks)) {
-        this.disks.set(name, disk)
+        this.disks.set(name, nameDisk(name, disk))
       }
     }
   }
@@ -55,7 +55,7 @@ export class FilesystemManager {
 
   /** Register a {@link Disk} under `name`. */
   addDisk(name: string, disk: Disk): this {
-    this.disks.set(name, disk)
+    this.disks.set(name, nameDisk(name, disk))
     return this
   }
 
@@ -86,6 +86,13 @@ export class FilesystemManager {
     const names = [...this.disks.keys()]
     return names.length > 0 ? names.join(', ') : '(none)'
   }
+}
+
+/** Give an unnamed disk the name it was registered under, so its errors can say which disk failed. */
+function nameDisk(name: string, disk: Disk): Disk {
+  const named = disk as { name?: string | undefined }
+  if (Object.hasOwn(named, 'name') && named.name === undefined) named.name = name
+  return disk
 }
 
 /**

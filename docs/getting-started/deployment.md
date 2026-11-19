@@ -35,7 +35,7 @@ npm start
 ```
 
 ::: warning
-`npm start` runs `tsx public/index.ts`, and `tsx` is listed under `devDependencies` in the generated `package.json`. If your deployment installs production dependencies only (`npm install --omit=dev`), `tsx` will be missing. Either run `node dist/index.js`, or move `tsx` into `dependencies`.
+`npm start` runs `tsx public/index.ts`. The generated `package.json` lists `tsx` under `dependencies`, so a production-only install (`npm install --omit=dev`) can still run `npm start`. `node dist/index.js` needs no TypeScript tooling at all.
 :::
 
 Start the process from the project root. The entry point reads `.env`, `resources/views`, and `storage/` relative to the current working directory, so a service manager must set that directory.
@@ -54,7 +54,7 @@ Run migrations as part of your deploy, before the new version starts taking traf
 npx plinth migrate
 ```
 
-This needs `tsx` and your source files, so run it in a build or release step that has your dev dependencies, or install `tsx` as a regular dependency.
+This needs `tsx` (a regular dependency of the generated app) and your source files, plus `@plinthjs/cli` (a dev dependency), so run it in a build or release step that has your dev dependencies.
 
 ## Production settings
 
@@ -156,15 +156,21 @@ The route only proves the process is accepting requests. It does not check the d
 
 ## Running behind a proxy
 
-In production you normally put a reverse proxy (nginx, Caddy, a cloud load balancer) in front of the Node process to terminate TLS. Plinth listens on plain HTTP, so it learns the original scheme and client address from headers the proxy sets:
+In production you normally put a reverse proxy (nginx, Caddy, a cloud load balancer) in front of the Node process to terminate TLS. Plinth listens on plain HTTP, so it learns the original scheme and client address from headers the proxy sets. Plinth only believes those headers when the direct peer is a proxy you declared:
 
-- `request.isSecure()` and the scheme in `request.fullUrl()` come from the first value of `X-Forwarded-Proto`.
-- `request.ip()` comes from the first value of `X-Forwarded-For`, then `X-Real-IP`.
+- `request.ip()` is the socket's remote address by default. From a trusted proxy it is read from `X-Forwarded-For` (then `X-Real-IP`).
+- `request.isSecure()` and the scheme in `request.fullUrl()` follow `X-Forwarded-Proto`, and the host in `fullUrl()` follows `X-Forwarded-Host`, again only from a trusted proxy.
 
-Without a proxy, `request.ip()` returns `undefined`, because the request object is built from headers and does not carry the socket address.
+Declare the proxies with the `trustedProxies` option of `serve()` / `createServer()`: `true` (every peer, only safe when the Node port is reachable solely through your proxy), a list of exact proxy IP addresses (IPv4-mapped `::ffff:` prefixes are normalized), or a predicate that receives the socket address. With a list or predicate, `X-Forwarded-For` is read from the right, skipping trusted hops, so an address the client put at the front of the header is never believed.
+
+```ts
+await serve(kernel, port, undefined, { trustedProxies: ['127.0.0.1', '10.0.0.2'] })
+```
+
+The generated entry point reads this from the `TRUSTED_PROXIES` environment variable: a comma separated list of IPs, or `*` to trust every peer. It is empty by default, so a freshly generated app ignores forwarding headers. Set it to your proxy's address in production, otherwise `request.ip()` is the proxy's address and every visitor shares one login throttle bucket.
 
 ::: warning
-Plinth trusts these headers as sent, and there is no trusted-proxy list. A client that can reach the Node process directly can forge them. Make sure the proxy overwrites `X-Forwarded-For` and `X-Forwarded-Proto` instead of appending to what the client sent, and keep the Node port reachable only from the proxy. The login throttle in the generated app keys on `request.ip()`, so a forged address would let an attacker dodge it.
+Keep the Node port reachable only from the proxy when you use `*`, and make the proxy overwrite `X-Forwarded-For` and `X-Forwarded-Proto` instead of appending to what the client sent. The login throttle in the generated app keys on `request.ip()`.
 :::
 
 A minimal nginx location that does this:
@@ -242,5 +248,5 @@ The persistent server does not install the signal handlers that `gracefulShutdow
 - Set `APP_ENV=production`, `APP_DEBUG=false`, a unique `APP_KEY`, `APP_URL`, and `SESSION_SECURE_COOKIE=true`.
 - Run `npx plinth migrate` before starting the new version.
 - Make `storage/` writable and persistent, or move sessions, cache, and logs to shared services.
-- Put a proxy in front that overwrites the `X-Forwarded-*` headers, and probe `GET /up`.
+- Put a proxy in front that overwrites the `X-Forwarded-*` headers, set `TRUSTED_PROXIES` to its address, and probe `GET /up`.
 - Give the process enough time to drain on `SIGTERM`.

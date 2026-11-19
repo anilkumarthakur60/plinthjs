@@ -35,6 +35,45 @@ export interface Broadcaster {
 }
 
 /**
+ * A channel object as `@plinthjs/broadcasting` models it - all a driver needs is its wire
+ * {@link NamedChannel.name | name}. Declared structurally so this package does not import the
+ * broadcasting package; a real `Channel` satisfies it.
+ */
+export interface NamedChannel {
+  /** The wire name, e.g. `private-orders.1`. */
+  name(): string
+  /** The name without any `private-`/`presence-` prefix. */
+  base(): string
+  /** The wire name. */
+  toString(): string
+}
+
+/**
+ * The delivery seam for brokers that take channel objects instead of plain names - the shape of
+ * `@plinthjs/broadcasting`'s `Broadcaster`, so a driver from its `BroadcastManager` plugs in
+ * directly. Method parameter bivariance lets `Broadcaster.broadcast(channels: Channel[], ...)`
+ * satisfy this without an adapter.
+ */
+export interface ChannelObjectBroadcaster {
+  /** Push one event onto the named channel objects. */
+  broadcast(
+    channels: NamedChannel[],
+    event: string,
+    payload: Record<string, unknown>,
+  ): Promise<void> | void
+}
+
+/** Options for a {@link BroadcastChannel}. */
+export interface BroadcastChannelOptions {
+  /**
+   * Set when the broadcaster takes channel objects (`@plinthjs/broadcasting`'s drivers) rather than
+   * plain name strings. The channel then hands it {@link NamedChannel} objects built from the
+   * resolved names. Defaults to `false` (names as `string[]`).
+   */
+  channelObjects?: boolean
+}
+
+/**
  * `BroadcastMessage` - the broadcastable payload value object. A notification's
  * {@link Notification.toBroadcast} returns one; the default wraps `toArray()`, exactly as most frameworks fall back when no `toBroadcast` is written.
  */
@@ -54,9 +93,15 @@ export class BroadcastMessage {
  */
 export class BroadcastChannel implements NotificationChannel {
   /**
-   * @param broadcaster The realtime seam events are pushed through.
+   * @param broadcaster The realtime seam events are pushed through: a name-based
+   *                    {@link Broadcaster}, or with `{ channelObjects: true }` a
+   *                    {@link ChannelObjectBroadcaster} such as a `@plinthjs/broadcasting` driver.
+   * @param options     See {@link BroadcastChannelOptions}.
    */
-  constructor(private readonly broadcaster: Broadcaster) {}
+  constructor(
+    private readonly broadcaster: Broadcaster | ChannelObjectBroadcaster,
+    private readonly options: BroadcastChannelOptions = {},
+  ) {}
 
   /**
    * Broadcast `notification` for `notifiable` - the `BroadcastChannel::send` equivalent. The event
@@ -68,11 +113,24 @@ export class BroadcastChannel implements NotificationChannel {
   async send(notifiable: Notifiable, notification: Notification): Promise<void> {
     const message = notification.toBroadcast(notifiable)
     const type = notification.constructor.name
-    await this.broadcaster.broadcast(resolveChannels(notifiable), type, {
-      ...message.data,
-      type,
-    })
+    const names = resolveChannels(notifiable)
+    const payload = { ...message.data, type }
+    if (this.options.channelObjects === true) {
+      await (this.broadcaster as ChannelObjectBroadcaster).broadcast(
+        names.map((name) => toNamedChannel(name)),
+        type,
+        payload,
+      )
+      return
+    }
+    await (this.broadcaster as Broadcaster).broadcast(names, type, payload)
   }
+}
+
+/** Build a {@link NamedChannel} for a wire name, deriving the base name by dropping the prefix. */
+function toNamedChannel(name: string): NamedChannel {
+  const base = name.replace(/^(?:private|presence)-/, '')
+  return { name: () => name, base: () => base, toString: () => name }
 }
 
 /**

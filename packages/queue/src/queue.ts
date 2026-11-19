@@ -227,6 +227,36 @@ async function recordFailure(
   failed.push({ job, error: cause, attempts })
   store?.log(job, cause)
   events?.dispatch(new JobFailed(job, cause, attempts))
+  await settleFailure(job, cause)
+}
+
+/**
+ * Bookkeeping after a job finished successfully: count it in its batch (which fires the batch
+ * callbacks when it was the last one) and push the next job of its chain onto the same driver, so
+ * every chained job runs through the normal worker path (retries, middleware, failure handling).
+ */
+async function settleSuccess(job: Job, queue: Queue): Promise<void> {
+  await job.batch()?.recordSuccess?.(job)
+  const link = job.pullChain()
+  if (link === undefined) return
+  link.state.ran += 1
+  const [next, ...rest] = link.rest
+  if (next === undefined) {
+    link.state.completed = true
+    return
+  }
+  next.withChain({ rest, state: link.state })
+  await queue.push(next)
+}
+
+/** Bookkeeping after a job exhausted its attempts: stop its chain and count it in its batch. */
+async function settleFailure(job: Job, cause: unknown): Promise<void> {
+  const link = job.pullChain()
+  if (link !== undefined) {
+    link.state.error = cause
+    await link.state.onFailure?.(cause)
+  }
+  await job.batch()?.recordFailure?.(job, cause)
 }
 
 /** Options shared by both drivers - injects the clock and an optional failed-jobs store. */
@@ -314,10 +344,13 @@ export class SyncQueue implements Queue {
       if (this.rethrow) {
         await job.failed(cause)
         this.events?.dispatch(new JobFailed(job, cause, attempts))
+        await settleFailure(job, cause)
         throw cause
       }
       await recordFailure(job, cause, attempts, this.failed, this.failer, this.events)
+      return
     }
+    await settleSuccess(job, this)
   }
 }
 
@@ -452,6 +485,7 @@ export class ArrayQueue implements Queue {
         return this.requeueReleased(queued.job, outcome.delaySeconds, outcome.attempts)
       }
       this.releaseUnique(queued.job)
+      await settleSuccess(queued.job, this)
       return 'processed'
     } catch (error) {
       const cause = error instanceof AttemptsExhausted ? error.finalError : error
@@ -465,6 +499,7 @@ export class ArrayQueue implements Queue {
     const outcome = await runOnce(queued.job, queued.attempts ?? 0, this.events)
     if (outcome.status === 'processed') {
       this.releaseUnique(queued.job)
+      await settleSuccess(queued.job, this)
       return 'processed'
     }
     if (outcome.status === 'released') {
@@ -495,6 +530,7 @@ export class ArrayQueue implements Queue {
     if (this.rethrow) {
       await job.failed(cause)
       this.events?.dispatch(new JobFailed(job, cause, attempts))
+      await settleFailure(job, cause)
       throw cause
     }
     await recordFailure(job, cause, attempts, this.failed, this.failer, this.events)

@@ -194,12 +194,12 @@ abstract class Grant {
    * grant is permitted, and (for confidential clients) verify the secret in constant time. Public
    * clients must NOT present a secret. Throws {@link OAuthError} on any failure.
    */
-  protected authenticateClient(
+  protected async authenticateClient(
     clientId: string,
     secret: string | undefined,
     grant: string,
-  ): Client {
-    const client = findClient(this.clients, clientId)
+  ): Promise<Client> {
+    const client = await findClient(this.clients, clientId)
     if (client === undefined || client.revoked) {
       throw OAuthError.invalidClient('Client authentication failed.')
     }
@@ -220,11 +220,11 @@ abstract class Grant {
    * Persist a fresh access token and return both the record and its one-time plaintext. `userId` is
    * omitted for client-credentials tokens.
    */
-  protected issueAccessToken(
+  protected async issueAccessToken(
     client: Client,
     scopes: string[],
     userId?: string,
-  ): { record: AccessToken; value: string } {
+  ): Promise<{ record: AccessToken; value: string }> {
     const issuedAt = this.clock()
     const minted = this.mint()
     const attributes: AccessTokenAttributes = {
@@ -237,12 +237,14 @@ abstract class Grant {
     }
     if (userId !== undefined) attributes.userId = userId
     const record = new AccessToken(attributes)
-    this.tokens.save(record)
+    await this.tokens.save(record)
     return { record, value: minted.value }
   }
 
   /** Persist a fresh refresh token paired with `accessTokenId`, returning record and plaintext. */
-  protected issueRefreshToken(accessTokenId: string): { record: RefreshToken; value: string } {
+  protected async issueRefreshToken(
+    accessTokenId: string,
+  ): Promise<{ record: RefreshToken; value: string }> {
     const issuedAt = this.clock()
     const minted = this.mint()
     const record = new RefreshToken({
@@ -252,7 +254,7 @@ abstract class Grant {
       expiresAt: issuedAt + this.refreshTtlSeconds * SECOND_MS,
       createdAt: issuedAt,
     })
-    this.refreshTokens.save(record)
+    await this.refreshTokens.save(record)
     return { record, value: minted.value }
   }
 
@@ -270,13 +272,13 @@ abstract class Grant {
   }
 
   /** Issue an access+refresh pair for a user-bound grant and assemble the response. */
-  protected issueAccessAndRefresh(
+  protected async issueAccessAndRefresh(
     client: Client,
     scopes: string[],
     userId: string | undefined,
-  ): IssuedTokens {
-    const access = this.issueAccessToken(client, scopes, userId)
-    const refresh = this.issueRefreshToken(access.record.id)
+  ): Promise<IssuedTokens> {
+    const access = await this.issueAccessToken(client, scopes, userId)
+    const refresh = await this.issueRefreshToken(access.record.id)
     return this.respond(access.record, access.value, refresh.value)
   }
 }
@@ -331,8 +333,8 @@ export class AuthorizationCodeGrant extends Grant {
    * and user. Called by the authorize endpoint after the user approves. Returns the one-time
    * plaintext code (the stored record holds only its hash) and the record itself.
    */
-  issueAuthCode(params: IssueAuthCodeParams): { code: string; record: AuthCode } {
-    const client = findClient(this.clients, params.clientId)
+  async issueAuthCode(params: IssueAuthCodeParams): Promise<{ code: string; record: AuthCode }> {
+    const client = await findClient(this.clients, params.clientId)
     if (client === undefined || client.revoked) {
       throw OAuthError.invalidClient('Unknown client.')
     }
@@ -354,7 +356,7 @@ export class AuthorizationCodeGrant extends Grant {
     }
     if (params.codeChallenge !== undefined) attributes.codeChallenge = params.codeChallenge
     const record = new AuthCode(attributes)
-    this.authCodes.save(record)
+    await this.authCodes.save(record)
     return { code: minted.value, record }
   }
 
@@ -363,14 +365,18 @@ export class AuthorizationCodeGrant extends Grant {
    * (constant-time), its client, redirect URI, expiry, and single-use state; enforces PKCE (S256)
    * when the code carries a challenge; then issues tokens and CONSUMES the code (marks it revoked).
    */
-  exchangeAuthCode(params: ExchangeAuthCodeParams): IssuedTokens {
-    const client = this.authenticateClient(params.clientId, params.clientSecret, this.grantType)
+  async exchangeAuthCode(params: ExchangeAuthCodeParams): Promise<IssuedTokens> {
+    const client = await this.authenticateClient(
+      params.clientId,
+      params.clientSecret,
+      this.grantType,
+    )
 
     const parsed = parseTokenValue(params.code)
     if (parsed === null) {
       throw OAuthError.invalidGrant('The authorization code is malformed.')
     }
-    const code = findAuthCode(this.authCodes, parsed.id)
+    const code = await findAuthCode(this.authCodes, parsed.id)
     if (
       code === undefined ||
       !constantTimeEquals(hashTokenSecret(parsed.secret), code.secretHash)
@@ -394,9 +400,9 @@ export class AuthorizationCodeGrant extends Grant {
 
     // Consume the code BEFORE issuing tokens so it can never be replayed.
     code.revoked = true
-    this.authCodes.save(code)
+    await this.authCodes.save(code)
 
-    return this.issueAccessAndRefresh(client, code.scopes, code.userId)
+    return await this.issueAccessAndRefresh(client, code.scopes, code.userId)
   }
 
   /**
@@ -440,10 +446,14 @@ export class ClientCredentialsGrant extends Grant {
   readonly grantType: string = GRANT_CLIENT_CREDENTIALS
 
   /** Validate the client and issue a user-less access token. */
-  issue(params: ClientCredentialsParams): IssuedTokens {
-    const client = this.authenticateClient(params.clientId, params.clientSecret, this.grantType)
+  async issue(params: ClientCredentialsParams): Promise<IssuedTokens> {
+    const client = await this.authenticateClient(
+      params.clientId,
+      params.clientSecret,
+      this.grantType,
+    )
     const scopes = resolveScopes(parseScopeString(params.scope), client.scopes, this.scopes)
-    const access = this.issueAccessToken(client, scopes)
+    const access = await this.issueAccessToken(client, scopes)
     return this.respond(access.record, access.value)
   }
 }
@@ -472,14 +482,18 @@ export class RefreshTokenGrant extends Grant {
   readonly grantType: string = GRANT_REFRESH_TOKEN
 
   /** Validate the refresh token, revoke the old pair, and issue a fresh one. */
-  issue(params: RefreshTokenParams): IssuedTokens {
-    const client = this.authenticateClient(params.clientId, params.clientSecret, this.grantType)
+  async issue(params: RefreshTokenParams): Promise<IssuedTokens> {
+    const client = await this.authenticateClient(
+      params.clientId,
+      params.clientSecret,
+      this.grantType,
+    )
 
     const parsed = parseTokenValue(params.refreshToken)
     if (parsed === null) {
       throw OAuthError.invalidGrant('The refresh token is malformed.')
     }
-    const refresh = findRefreshToken(this.refreshTokens, parsed.id)
+    const refresh = await findRefreshToken(this.refreshTokens, parsed.id)
     if (
       refresh === undefined ||
       !constantTimeEquals(hashTokenSecret(parsed.secret), refresh.secretHash)
@@ -490,7 +504,7 @@ export class RefreshTokenGrant extends Grant {
       throw OAuthError.invalidGrant('The refresh token has expired or been revoked.')
     }
 
-    const oldAccess = findAccessToken(this.tokens, refresh.accessTokenId)
+    const oldAccess = await findAccessToken(this.tokens, refresh.accessTokenId)
     if (oldAccess?.clientId !== client.id) {
       throw OAuthError.invalidGrant('The refresh token does not belong to this client.')
     }
@@ -499,11 +513,11 @@ export class RefreshTokenGrant extends Grant {
 
     // Rotate: revoke the presented refresh token and its access token first.
     refresh.revoked = true
-    this.refreshTokens.save(refresh)
+    await this.refreshTokens.save(refresh)
     oldAccess.revoked = true
-    this.tokens.save(oldAccess)
+    await this.tokens.save(oldAccess)
 
-    return this.issueAccessAndRefresh(client, scopes, oldAccess.userId)
+    return await this.issueAccessAndRefresh(client, scopes, oldAccess.userId)
   }
 
   /**
@@ -529,10 +543,13 @@ export class RefreshTokenGrant extends Grant {
 
 /**
  * The resource-owner credential seam: resolves a `(username, password)` pair to a user id, or `null`
- * if the credentials are wrong. The application implements this against its user store. Synchronous
- * to keep the grant synchronous; wrap async verification at the call site if needed.
+ * if the credentials are wrong. The application implements this against its user store; it may be
+ * synchronous or return a promise.
  */
-export type CredentialVerifier = (username: string, password: string) => string | null
+export type CredentialVerifier = (
+  username: string,
+  password: string,
+) => string | null | Promise<string | null>
 
 /** Parameters for the password grant. */
 export interface PasswordParams {
@@ -569,13 +586,17 @@ export class PasswordGrant extends Grant {
   }
 
   /** Validate the client and user credentials, then issue tokens. */
-  issue(params: PasswordParams): IssuedTokens {
-    const client = this.authenticateClient(params.clientId, params.clientSecret, this.grantType)
-    const userId = this.verifyCredentials(params.username, params.password)
+  async issue(params: PasswordParams): Promise<IssuedTokens> {
+    const client = await this.authenticateClient(
+      params.clientId,
+      params.clientSecret,
+      this.grantType,
+    )
+    const userId = await this.verifyCredentials(params.username, params.password)
     if (userId === null) {
       throw OAuthError.invalidGrant('The user credentials are invalid.')
     }
     const scopes = resolveScopes(parseScopeString(params.scope), client.scopes, this.scopes)
-    return this.issueAccessAndRefresh(client, scopes, userId)
+    return await this.issueAccessAndRefresh(client, scopes, userId)
   }
 }

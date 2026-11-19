@@ -99,12 +99,16 @@ export class Validator {
   private presenceVerifier: PresenceVerifier | undefined
   private hasher: HasherSeam | undefined
   private userResolver: (() => Record<string, unknown> | undefined) | undefined
+  private attributeNames: Record<string, string> = {}
 
   private constructor(
     private readonly data: Record<string, unknown>,
     private readonly ruleMap: RulesMap,
     private readonly messages: MessagesMap,
-  ) {}
+    attributes: Record<string, string>,
+  ) {
+    this.attributeNames = { ...attributes }
+  }
 
   /**
    * Build a validator - the `Validator::make()` factory. `data` is the input object, `ruleMap`
@@ -114,8 +118,20 @@ export class Validator {
     data: Record<string, unknown>,
     ruleMap: RulesMap,
     messages: MessagesMap = {},
+    attributes: Record<string, string> = {},
   ): Validator {
-    return new Validator(data, ruleMap, messages)
+    return new Validator(data, ruleMap, messages, attributes)
+  }
+
+  /**
+   * Custom display names for fields, used wherever a message shows `:attribute` (default and custom
+   * messages alike): `{ email: 'email address' }` turns "The email field is required." into
+   * "The email address field is required.". Merges with names already set. The
+   * `Validator::setAttributeNames()` equivalent.
+   */
+  setAttributeNames(names: Record<string, string>): this {
+    this.attributeNames = { ...this.attributeNames, ...names }
+    return this
   }
 
   /**
@@ -370,7 +386,10 @@ export class Validator {
         this.bag.add(field, message)
       }
     } else {
-      this.bag.add(field, formatMessage(override, field, rule.params, rule.name))
+      this.bag.add(
+        field,
+        formatMessage(override, field, rule.params, rule.name, this.attributeNames),
+      )
     }
     return false
   }
@@ -384,7 +403,7 @@ export class Validator {
     const verifier = this.presenceVerifier
     if (!verifier) {
       throw new Error(
-        `A presence verifier is required to use the [${rule.name}] rule - call setPresenceVerifier().`,
+        `A presence verifier is required to use the [${rule.name}] rule. Call setPresenceVerifier() on the validator first.`,
       )
     }
 
@@ -504,7 +523,7 @@ export class Validator {
     const specific = this.messages[`${field}.${rule.name}`]
     const generic = this.messages[rule.name]
     const template = specific ?? generic ?? defaultMessages[rule.name] ?? `The ${field} is invalid.`
-    return formatMessage(template, field, rule.params, rule.name)
+    return formatMessage(template, field, rule.params, rule.name, this.attributeNames)
   }
 
   /** Normalise a field's rule definition into a uniform list of {@link NormalizedRule}. */

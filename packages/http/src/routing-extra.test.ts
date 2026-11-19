@@ -249,3 +249,27 @@ describe('Router - dispatch behavior under interleaved registration and matching
     if (withYear.type === 'matched') expect(withYear.params).toEqual({ year: '2026' })
   })
 })
+
+async function auth(req: Request, next: (r: Request) => Promise<Response>): Promise<Response> {
+  return next(req)
+}
+
+describe('Router.toCache with anonymous middleware', () => {
+  class C {
+    index(): Response {
+      return Response.make('x')
+    }
+  }
+
+  it('fails loudly instead of recording an empty name', () => {
+    const router = new Router()
+    router.get('/a', [C, 'index']).middleware(async (req, next) => next(req))
+    expect(() => router.toCache()).toThrow(/anonymous middleware/)
+  })
+
+  it('records named functions and string aliases', () => {
+    const router = new Router()
+    router.get('/a', [C, 'index']).middleware(auth).middleware('alias')
+    expect(router.toCache().routes[0]?.middleware).toEqual(['auth', 'alias'])
+  })
+})

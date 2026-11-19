@@ -13,28 +13,11 @@
 import { Batch } from './batch'
 import { SyncQueue } from './queue'
 
+export type { ChainResult } from './job'
+
 import type { BatchRepository } from './batch'
-import type { Job } from './job'
+import type { ChainResult, Job } from './job'
 import type { Queue } from './queue'
-
-/**
- * Run a job once, awaiting it. Resolves on success, rejects with the thrown error. Chains use this
- * directly (rather than the queue's retry loop) so a job's own `tries` still governs retries only
- * when dispatched through a driver, while chain sequencing stays explicit.
- */
-async function runJob(job: Job): Promise<void> {
-  await job.handle()
-}
-
-/** The result of running a {@link Dispatcher.dispatchChain} - how far the chain got. */
-export interface ChainResult {
-  /** Whether every job in the chain completed successfully. */
-  completed: boolean
-  /** Number of jobs that ran successfully before the chain stopped (or finished). */
-  ran: number
-  /** The error that stopped the chain, or `undefined` when it completed. */
-  error?: unknown
-}
 
 /**
  * The database-transactions seam {@link Dispatcher.dispatch} consults for {@link Job.afterCommit}
@@ -113,22 +96,33 @@ export class Dispatcher {
   }
 
   /**
-   * Run an ordered list of jobs sequentially, stopping at the first failure - the
-   * `Bus::chain([...])->dispatch()` equivalent. Each job is awaited before the next starts; a throw
-   * halts the chain and the remaining jobs are not run. The thrown error is surfaced on the returned
-   * {@link ChainResult} rather than rethrown, so callers can inspect how far the chain progressed.
+   * Run an ordered list of jobs one after another, stopping at the first failure - the
+   * `Bus::chain([...])->dispatch()` equivalent. Only the first job is pushed onto the queue, with
+   * the rest of the chain carried on it; the worker pushes the next job when the current one
+   * succeeds, so every chained job gets the queue's retries, backoff, middleware, `failed()` hook
+   * and failed-job store. When a job exhausts its attempts the chain stops, the remaining jobs never
+   * run and `onFailure` (if given) is called with the error.
+   *
+   * The returned {@link ChainResult} is live: with the default {@link SyncQueue} it is final when
+   * this resolves, with an asynchronous driver it keeps updating as the worker advances the chain.
+   *
+   * @param jobs    The jobs to run, in order.
+   * @param options `queue` to use instead of the default, `onFailure` as the chain's catch handler.
    */
-  async dispatchChain(jobs: readonly Job[]): Promise<ChainResult> {
-    let ran = 0
-    for (const job of jobs) {
-      try {
-        await runJob(job)
-        ran += 1
-      } catch (error) {
-        return { completed: false, ran, error }
-      }
+  async dispatchChain(
+    jobs: readonly Job[],
+    options: { queue?: Queue; onFailure?: (error: unknown) => void | Promise<void> } = {},
+  ): Promise<ChainResult> {
+    const state: ChainResult = {
+      completed: jobs.length === 0,
+      ran: 0,
+      ...(options.onFailure === undefined ? {} : { onFailure: options.onFailure }),
     }
-    return { completed: true, ran }
+    const [first, ...rest] = jobs
+    if (first === undefined) return state
+    first.withChain({ rest, state })
+    await this.dispatch(first, options.queue)
+    return state
   }
 
   /**
@@ -138,7 +132,7 @@ export class Dispatcher {
    * {@link Batch.onFinally}/{@link Batch.allowFailures} first to configure it.
    */
   batch(jobs: readonly Job[]): Batch {
-    const batch = new Batch(jobs)
+    const batch = new Batch(jobs, undefined, this.defaultQueue)
     this.batches?.store(batch)
     return batch
   }

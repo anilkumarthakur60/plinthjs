@@ -26,7 +26,7 @@ export class Chance {
   /** The number of expected wins. */
   private readonly chances: number
 
-  /** The number of potential opportunities to win (`null` → `chances` is a 0–1 probability). */
+  /** The number of potential opportunities to win (`null` → `chances` is a 0-1 probability). */
   private readonly outOf: number | null
 
   /** The winning callback (defaults to `() => true`). */
@@ -96,21 +96,28 @@ export class Chance {
    * duration and normal randomness is restored afterwards.
    */
   static alwaysWin(callback?: () => void): void {
-    Chance.setResultFactory(() => true)
-
-    if (callback === undefined) return
-
-    callback()
-    Chance.determineResultsNormally()
+    Chance.force(() => true, callback)
   }
 
   /** Force the chance to always lose (scoped to `callback` when given, like {@link alwaysWin}). */
   static alwaysLose(callback?: () => void): void {
-    Chance.setResultFactory(() => false)
+    Chance.force(() => false, callback)
+  }
 
+  /** Set a forced factory; with a callback it is scoped, and restored even if the callback throws. */
+  private static force(factory: ChanceResultFactory, callback?: () => void): void {
+    const previous = resultFactory
+    Chance.setResultFactory(factory)
     if (callback === undefined) return
+    try {
+      callback()
+    } finally {
+      Chance.setResultFactory(previous)
+    }
+  }
 
-    callback()
+  /** Clear any forced result (`alwaysWin()`, `alwaysLose()`, `fix()`); alias of {@link determineResultsNormally}. */
+  static reset(): void {
     Chance.determineResultsNormally()
   }
 

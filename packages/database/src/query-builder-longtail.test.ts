@@ -494,3 +494,23 @@ describe('QueryBuilder - behaviour on node:sqlite', () => {
     expect(rows.map((r) => r['name'])).toEqual(['Grace', 'Linus'])
   })
 })
+
+describe('QueryBuilder - select accumulation and subquery aggregates', () => {
+  it('select() after selectSub() keeps the sub-select', () => {
+    const { sql } = table()
+      .selectSub((q) => q.from('posts').select('id'), 'p')
+      .select('name')
+      .toSql()
+    expect(sql).toContain('as "p"')
+    expect(sql).toContain('"name"')
+  })
+
+  it('select() with no arguments still clears the list', () => {
+    expect(table().select('a').select().toSql().sql).toContain('select *')
+  })
+
+  it('count() inside a subquery callback throws a clear error instead of executing', () => {
+    expect(() => table().selectSub((q) => void q.from('posts').count(), 'n')).toThrow(/select\(raw/)
+    expect(() => table().whereExists((q) => void q.from('posts').sum('views'))).toThrow(/subquery/)
+  })
+})

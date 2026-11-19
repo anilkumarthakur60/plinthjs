@@ -31,8 +31,14 @@ export function renderStub(stub: string, replacements: Record<string, string>): 
  * {@link NodeFilesystem} and can be swapped via {@link GeneratorCommand.usingFilesystem} in tests.
  */
 export abstract class GeneratorCommand extends Command {
+  /**
+   * Filesystem every generator uses when none is injected. Leave unset for the real `node:fs`; set it
+   * (or pass `files` to the {@link Kernel}) so generators run in memory without subclassing.
+   */
+  static defaultFilesystem: Filesystem | undefined
+
   /** The filesystem the generated file is written through; defaults to the real `node:fs`. */
-  protected files: Filesystem = new NodeFilesystem()
+  protected files: Filesystem = GeneratorCommand.defaultFilesystem ?? new NodeFilesystem()
 
   /**
    * Swap the {@link Filesystem} the generator writes through, returning `this` for chaining. The

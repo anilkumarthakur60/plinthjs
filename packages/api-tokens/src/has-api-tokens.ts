@@ -35,11 +35,11 @@ export interface HasApiTokensCreateOptions {
 /** The owner-bound token API returned by {@link hasApiTokens}. */
 export interface HasApiTokens {
   /** Issue a token for the bound owner, persisting it and returning the one-time plaintext. */
-  createToken(options: HasApiTokensCreateOptions, seams?: CreateTokenSeams): NewAccessToken
+  createToken(options: HasApiTokensCreateOptions, seams?: CreateTokenSeams): Promise<NewAccessToken>
   /** Every stored token belonging to the bound owner. */
-  tokens(): PersonalAccessToken[]
+  tokens(): Promise<PersonalAccessToken[]>
   /** Whether any of the owner's tokens grants `ability` (wildcard `'*'` counts). */
-  tokenCan(ability: string): boolean
+  tokenCan(ability: string): Promise<boolean>
 }
 
 /** Whether `token` belongs to `owner` (matching id and, when set, morph type). */
@@ -55,7 +55,10 @@ function ownedBy(token: PersonalAccessToken, owner: Tokenable): boolean {
  */
 export function hasApiTokens(store: TokenStore, owner: Tokenable): HasApiTokens {
   return {
-    createToken(options: HasApiTokensCreateOptions, seams?: CreateTokenSeams): NewAccessToken {
+    async createToken(
+      options: HasApiTokensCreateOptions,
+      seams?: CreateTokenSeams,
+    ): Promise<NewAccessToken> {
       const base = {
         name: options.name,
         tokenableId: owner.id,
@@ -65,17 +68,17 @@ export function hasApiTokens(store: TokenStore, owner: Tokenable): HasApiTokens 
       if (owner.type !== undefined) base.tokenableType = owner.type
       return createToken(store, base, seams)
     },
-    tokens(): PersonalAccessToken[] {
-      return store.all().filter((token) => ownedBy(token, owner))
+    async tokens(): Promise<PersonalAccessToken[]> {
+      const all = await store.all()
+      return all.filter((token) => ownedBy(token, owner))
     },
-    tokenCan(ability: string): boolean {
-      return store
-        .all()
-        .some(
-          (token) =>
-            ownedBy(token, owner) &&
-            (token.abilities.includes(WILDCARD_ABILITY) || token.abilities.includes(ability)),
-        )
+    async tokenCan(ability: string): Promise<boolean> {
+      const all = await store.all()
+      return all.some(
+        (token) =>
+          ownedBy(token, owner) &&
+          (token.abilities.includes(WILDCARD_ABILITY) || token.abilities.includes(ability)),
+      )
     },
   }
 }

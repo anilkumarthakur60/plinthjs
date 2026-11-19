@@ -50,11 +50,10 @@ The ORM reads and writes through `@plinthjs/database`. Bind the connection once 
 
 ```ts
 import { Schema, sqliteConnection } from '@plinthjs/database'
-import { ConnectionDataSource, Model } from '@plinthjs/orm'
+import { Model } from '@plinthjs/orm'
 
 const db = sqliteConnection({ filename: 'app.db' })
-Model.connection = db // Model.where(...), create(), save()
-Model.dataSource = new ConnectionDataSource(db) // Model.query().with(...), load()
+Model.connection = db // Model.where(...), create(), save(), query().with(...), load()
 
 await new Schema(db).create('users', (t) => {
   t.increments('id')

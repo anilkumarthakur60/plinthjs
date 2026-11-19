@@ -113,7 +113,7 @@ result.output() // => 'piped in'
 
 ### Other spawn options
 
-`options()` is available on a configured process (not as a factory shortcut). It passes any extra `child_process.spawn` options straight through, for example to set the user or to change how the shell is chosen.
+`Process.options(...)` (like `Process.forever()` and `Process.idleTimeout(seconds)`) starts a configured process, and the same methods exist on a `PendingProcess`. It passes any extra `child_process.spawn` options straight through, for example to set the user or to change how the shell is chosen.
 
 ```ts
 await Process.command('echo $BASH_VERSION').options({ shell: '/bin/bash' }).run()

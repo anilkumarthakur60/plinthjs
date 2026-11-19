@@ -152,7 +152,7 @@ const mail = new Mailable()
 mail.render().html
 // => '<h2>Weekly report</h2>\n<p>You have <strong>3</strong> new <code>tasks</code>.</p>\n<ul>...'
 mail.render().text
-// => 'Weekly report\n\nYou have 3 new tasks.\n\n- one\n\n- two'
+// => 'Weekly report\n\nYou have 3 new tasks.\n\n- one\n- two'
 ```
 
 You can also call `renderMarkdown(lines)` directly. It returns `{ html, text }` without creating a mailable.
@@ -202,7 +202,7 @@ transport.last()?.headers // => { 'X-To': 'real@customer.com' }
 
 ## Mail events
 
-Pass an `events` object (anything with a `dispatch(event)` method) in the mailer options. It receives a `MessageSending` event just before the transport is called, with the final `message`, and a `MessageSent` event afterwards, with the `sent` receipt.
+Pass an `events` object (anything with a `dispatch(event)` method) in the mailer options. It receives a `MessageSending` event just before the transport is called, with the final `message`, and a `MessageSent` event afterwards, with the `sent` receipt. A [Dispatcher](/digging-deeper/events) can be passed directly (`events: dispatcher`), then `dispatcher.listen(MessageSent, ...)`.
 
 ```ts
 import { MessageSending, MessageSent } from '@plinthjs/mail'
@@ -277,7 +277,18 @@ manager.extend('backup', () => new Mailer(new ArrayTransport()))
 manager.mailer('missing') // throws: Mailer [missing] is not defined.
 ```
 
-The `queue` and `events` options are passed to the built-in `array` and `log` mailers. Mailers you supply through `mailers` or `extend` are built by your own factory, so pass those options to their constructors yourself.
+The `queue` and `events` options are passed to the built-in `array` and `log` mailers, and `logSink` sets where the `log` mailer writes (`console.log` by default).
+
+The built-in mailers create their transports for you, and the manager keeps them readable. `manager.sent(name?)` returns the messages the `array` mailer has sent, and `manager.transport(name?)` returns the `ArrayTransport` or `LogTransport` behind a built-in mailer (`undefined` for a mailer you registered yourself, since you own its transport).
+
+````ts
+const manager = new MailManager()
+await manager.mailer().send(new Welcome('Ada'))
+
+manager.sent().length // => 1
+manager.sent()[0]?.subject // => 'Welcome, Ada'
+manager.transport('array') // the ArrayTransport
+``` Mailers you supply through `mailers` or `extend` are built by your own factory, so pass those options to their constructors yourself.
 
 ::: tip
 A generated app has `config/mail.ts` with a `default` mailer, a `mailers` map (`smtp`, `log`, `array`) and a `from` address. Those are configuration values for your application; the manager above takes its mailers as code, and `smtp` needs a transport you provide.
@@ -296,7 +307,7 @@ await new Mailer(transport).send(new Mailable().to('a@a.com').subject('Hi').text
 transport.sent.length // => 1
 transport.last()?.subject // => 'Hi'
 transport.flush()
-```
+````
 
 Message ids look like `array-1`. Pass `{ sequence: () => number }` to control the counter.
 
@@ -386,6 +397,4 @@ mailer.assertNothingQueued() // throws: 1 mailable(s) were: [OrderShipped]
 
 The full set is `assertSent`, `assertNotSent`, `assertNothingSent`, `assertSentCount`, `assertQueued`, `assertNotQueued` and `assertNothingQueued`. Class arguments are optional, and a predicate receives the mailable instance. The recorded mailables are also available as `mailer.sent` and `mailer.queued`.
 
-::: warning
-`FakeMailer` records the mailable without preparing it, so for a mailable that uses `envelope()`, `content()` or `build()`, call `render()` or an assertion helper such as `assertHasSubject` on the recorded instance before reading its message fields.
-:::
+The fake prepares each mailable before recording it, exactly as the real mailer does (`build()`, then `envelope()`, `content()` and `attachments()`). The recorded instance therefore already has its subject, recipients and bodies, and `mail.toMessage()` or `mail.render()` returns them without any extra step.

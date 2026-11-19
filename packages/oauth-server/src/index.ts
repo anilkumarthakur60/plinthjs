@@ -17,7 +17,8 @@
  * dependency-free. Client secrets are stored and verified the same way.
  *
  * Errors are OAuth-shaped: every failure throws an {@link OAuthError} carrying `{ error,
- * error_description }`.
+ * error_description }` and an HTTP `status`. Store methods may be sync or async ({@link MaybePromise}),
+ * so every server operation returns a promise.
  */
 
 /** The Plinth version this build of `oauth-server` ships with. */
@@ -31,6 +32,7 @@ export {
   findClient,
   hashClientSecret,
   hashesMatch,
+  type MaybePromise,
 } from './client'
 export {
   AuthorizationCodeGrant,
@@ -54,6 +56,7 @@ export {
   type RefreshTokenParams,
 } from './grants'
 export {
+  OAUTH_ERROR_STATUS,
   OAuthError,
   type OAuthErrorBody,
   type OAuthErrorCode,
@@ -66,8 +69,12 @@ export {
   AuthorizationServer,
   type AuthorizationServerConfig,
   type CompleteAuthorizationParams,
+  handleTokenRequest,
+  oauthErrorResponse,
   ResourceServer,
   type ResourceServerConfig,
+  type TokenEndpointRequest,
+  type TokenEndpointResponse,
   type ValidatedAuthorizationRequest,
 } from './server'
 export {

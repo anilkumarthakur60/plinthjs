@@ -111,23 +111,49 @@ export function dataSet(
   val: unknown,
   overwrite = true,
 ): Record<string, unknown> {
-  const parts = segments(path)
-  let current: Record<string, unknown> = target
-
-  for (let i = 0; i < parts.length - 1; i++) {
-    const key = parts[i]!
-    const existing = current[key]
-    if (!isPlainObject(existing)) {
-      current[key] = {}
-    }
-    current = current[key] as Record<string, unknown>
-  }
-
-  const last = parts.at(-1)!
-  if (overwrite || !(last in current)) {
-    current[last] = val
-  }
+  setAt(target, segments(path), val, overwrite)
   return target
+}
+
+/**
+ * Recursive worker for {@link dataSet}. A `*` segment fans out over every element of an array (or
+ * every value of an object) at that level instead of creating a literal `*` key; with nothing to
+ * fan over, it is a no-op.
+ */
+function setAt(
+  current: Record<string, unknown> | unknown[],
+  parts: readonly string[],
+  val: unknown,
+  overwrite: boolean,
+): void {
+  const [key, ...rest] = parts as [string, ...string[]]
+  const holder = current as Record<string, unknown>
+
+  if (key === '*') {
+    const keys = Array.isArray(current) ? current.map((_, i) => String(i)) : Object.keys(current)
+    for (const k of keys) {
+      if (rest.length === 0) {
+        if (overwrite || holder[k] === undefined) holder[k] = val
+      } else {
+        const child = holder[k]
+        if (child !== null && typeof child === 'object') {
+          setAt(child as Record<string, unknown>, rest, val, overwrite)
+        }
+      }
+    }
+    return
+  }
+
+  if (rest.length === 0) {
+    if (overwrite || !(key in holder)) holder[key] = val
+    return
+  }
+
+  const existing = holder[key]
+  if (!isPlainObject(existing) && !Array.isArray(existing)) {
+    holder[key] = {}
+  }
+  setAt(holder[key] as Record<string, unknown>, rest, val, overwrite)
 }
 
 let idCounter = 0

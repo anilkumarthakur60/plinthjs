@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
-import { Http } from './client'
+import { Http, TooManyRedirects } from './client'
 import { FakeHttp } from './fake'
 import { HttpRequestError, HttpResponse } from './response'
 
@@ -111,13 +111,13 @@ const never: typeof fetch = (_input, init) =>
 
 describe('HttpClient.connectTimeout', () => {
   it('aborts when no response arrives within the connect window', async () => {
-    const client = Http({ fetch: never }).connectTimeout(0.02)
+    const client = Http({ fetch: never }).connectTimeout(20)
     await expect(client.get('https://api.test/slow')).rejects.toThrow(/connect timeout/)
   })
 
   it('does not interfere with a fast response', async () => {
     const fake = new FakeHttp().respond({ status: 200, body: 'ok' })
-    const res = await Http({ fetch: fake.fetch }).connectTimeout(5).get('https://api.test/fast')
+    const res = await Http({ fetch: fake.fetch }).connectTimeout(5000).get('https://api.test/fast')
     expect(res.text()).toBe('ok')
   })
 })
@@ -155,7 +155,8 @@ describe('HttpClient header/cookie/redirect options', () => {
     await Http({ fetch: recording }).withoutRedirecting().get('https://api.test/r')
     await Http({ fetch: recording }).maxRedirects(0).get('https://api.test/r')
     await Http({ fetch: recording }).maxRedirects(5).get('https://api.test/r')
-    expect(seen).toEqual(['manual', 'manual', 'follow'])
+    // maxRedirects(n) follows hops itself, so fetch is always asked for manual redirects.
+    expect(seen).toEqual(['manual', 'manual', 'manual'])
   })
 })
 
@@ -255,5 +256,100 @@ describe('FakeHttp assertions', () => {
     expect(() => {
       fake.assertNothingSent()
     }).toThrow(/1 were recorded/)
+  })
+})
+
+const ok = (): Response => new Response('{}', { status: 200 })
+
+describe('immutability, redirects and connect timeout', () => {
+  it('derived clients do not leak settings into the base client', async () => {
+    const seen: Record<string, string>[] = []
+    const fetcher = ((_u: string, init?: RequestInit) => {
+      seen.push({ ...(init?.headers as Record<string, string>) })
+      return Promise.resolve(ok())
+    }) as unknown as typeof fetch
+    const base = Http({ fetch: fetcher, baseUrl: 'https://a.test' })
+    const authed = base.withToken('secret').withHeaders({ 'X-A': '1' }).withQuery({ q: '1' })
+    expect(authed).not.toBe(base)
+    await authed.get('/x')
+    await base.get('/y')
+    expect(seen[0]?.['Authorization']).toBe('Bearer secret')
+    expect(seen[1]?.['Authorization']).toBeUndefined()
+    expect(seen[1]?.['X-A']).toBeUndefined()
+  })
+
+  it('maxRedirects(n) follows up to n hops and returns the final response', async () => {
+    const urls: string[] = []
+    const fetcher = ((u: string) => {
+      urls.push(u)
+      if (urls.length < 3) {
+        return Promise.resolve(
+          new Response(null, { status: 302, headers: { location: `/h${String(urls.length)}` } }),
+        )
+      }
+      return Promise.resolve(ok())
+    }) as unknown as typeof fetch
+    const res = await Http({ fetch: fetcher }).maxRedirects(2).get('https://a.test/start')
+    expect(res.status()).toBe(200)
+    expect(urls).toEqual(['https://a.test/start', 'https://a.test/h1', 'https://a.test/h2'])
+  })
+
+  it('maxRedirects(n) throws TooManyRedirects when the chain is longer', async () => {
+    const fetcher = (() =>
+      Promise.resolve(
+        new Response(null, { status: 301, headers: { location: '/loop' } }),
+      )) as unknown as typeof fetch
+    await expect(
+      Http({ fetch: fetcher }).maxRedirects(3).get('https://a.test/loop'),
+    ).rejects.toBeInstanceOf(TooManyRedirects)
+  })
+
+  it('drops Authorization on a cross-origin hop', async () => {
+    const seen: Record<string, string>[] = []
+    let n = 0
+    const fetcher = ((_u: string, init?: RequestInit) => {
+      seen.push({ ...(init?.headers as Record<string, string>) })
+      n++
+      return Promise.resolve(
+        n === 1
+          ? new Response(null, { status: 302, headers: { location: 'https://b.test/' } })
+          : ok(),
+      )
+    }) as unknown as typeof fetch
+    await Http({ fetch: fetcher }).withToken('t').maxRedirects(2).get('https://a.test/')
+    expect(seen[0]?.['Authorization']).toBe('Bearer t')
+    expect(seen[1]?.['Authorization']).toBeUndefined()
+  })
+
+  it('connectTimeout (ms) stops applying once headers arrive; a slow body is not aborted by it', async () => {
+    vi.useFakeTimers()
+    try {
+      let signal: AbortSignal | undefined
+      const fetcher = ((_u: string, init?: RequestInit) => {
+        signal = init?.signal ?? undefined
+        return Promise.resolve(ok())
+      }) as unknown as typeof fetch
+      const res = await Http({ fetch: fetcher }).connectTimeout(50).get('https://a.test/')
+      vi.advanceTimersByTime(1000)
+      expect(res.status()).toBe(200)
+      expect(signal?.aborted).toBe(false)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('connectTimeout aborts when no headers arrive in time', async () => {
+    vi.useFakeTimers()
+    try {
+      const fetcher = ((_u: string, init?: RequestInit) =>
+        new Promise((_res, rej) => {
+          init?.signal?.addEventListener('abort', () => rej(init.signal?.reason as Error))
+        })) as unknown as typeof fetch
+      const pending = Http({ fetch: fetcher }).connectTimeout(50).get('https://a.test/')
+      vi.advanceTimersByTime(60)
+      await expect(pending).rejects.toThrow(/connect timeout/)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

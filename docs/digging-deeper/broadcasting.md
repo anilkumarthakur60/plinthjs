@@ -54,14 +54,26 @@ An event without `broadcastAs` is announced under its class name, so a class `Pl
 
 ### Broadcasting immediately
 
-`broadcastNow(event)` marks an event as one that should skip any queueing your application puts in front of broadcasting, and `isShouldBroadcastNow(event)` detects the mark. It is only a marker: `broadcast()` itself always sends straight to the broadcaster, so the mark matters to the code that decides whether to queue.
+When you give broadcasting a queue, plain events are queued and events marked with `broadcastNow(event)` skip it. Without a queue everything is sent inline. A queue is any object with `push(job)`, where the job has the wire `event` name and a `handle()` that publishes. Pass it as the third argument of `broadcast()`, or as the `queue` option of the `BroadcastManager` and call `manager.broadcast(event, driverName?)`.
 
 ```ts
-import { broadcastNow, isShouldBroadcastNow } from '@plinthjs/broadcasting'
+import { BroadcastManager, broadcastNow, isShouldBroadcastNow } from '@plinthjs/broadcasting'
+import type { BroadcastJob } from '@plinthjs/broadcasting'
 
-const event = broadcastNow(new OrderShipped({ id: 7, userId: 1 }))
-isShouldBroadcastNow(event) // => true
+const jobs: BroadcastJob[] = []
+const manager = new BroadcastManager({
+  default: 'array',
+  queue: { push: (job) => void jobs.push(job) },
+})
+
+await manager.broadcast(new OrderShipped({ id: 7, userId: 1 })) // queued: jobs.length => 1, nothing sent yet
+await jobs[0].handle() // the worker sends it
+
+await manager.broadcast(broadcastNow(new OrderShipped({ id: 8, userId: 1 }))) // sent immediately, bypasses the queue
+isShouldBroadcastNow(broadcastNow(new OrderShipped({ id: 9, userId: 1 }))) // => true
 ```
+
+In a real application `push` wraps the job in a [queue](/digging-deeper/queues) `Job` whose `handle()` calls `job.handle()`.
 
 `isShouldBroadcast(value)` reports whether any value has a `broadcastOn` method.
 
@@ -168,26 +180,18 @@ new BroadcastManager().driver('log') // throws: Broadcast driver [log] requires 
 Add your own driver with the `drivers` option or `extend`. A factory returns a broadcaster.
 
 ```ts
-manager.extend('ws', () => new WebSocketBroadcaster(server))
+manager.extend('ws', () => new WebSocketBroadcaster(server)) // see below
 ```
 
 ### Delivering through the WebSocket server
 
-The package does not ship a driver that talks to the WebSocket server, but the server's `broadcast(channelName, event, data)` method is all you need. A custom driver is a few lines:
+`WebSocketBroadcaster` is the driver that bridges broadcasting to the [WebSocket server](/digging-deeper/websockets). It publishes each channel under its wire name with the server's `broadcast(channelName, event, data)`. It only needs that one method, so this package does not depend on the websockets package.
 
 ```ts
-import type { Broadcaster, Channel } from '@plinthjs/broadcasting'
-import type { WebSocketServer } from '@plinthjs/websockets'
+import { broadcast, BroadcastManager, WebSocketBroadcaster } from '@plinthjs/broadcasting'
+import { WebSocketServer } from '@plinthjs/websockets'
 
-class WebSocketBroadcaster implements Broadcaster {
-  constructor(private readonly server: WebSocketServer) {}
-
-  broadcast(channels: Channel[], event: string, payload: Record<string, unknown>) {
-    for (const channel of channels) {
-      this.server.broadcast(channel.name(), event, payload)
-    }
-  }
-}
+const server = new WebSocketServer()
 
 const manager = new BroadcastManager({
   default: 'ws',

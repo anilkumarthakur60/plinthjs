@@ -285,7 +285,7 @@ collect([{ b: 1, a: 2 }])
   .all() // => [{ a: 2, b: 1 }]
 ```
 
-`shuffle()` returns the items in random order and `random()` returns one random item. Both take an optional random-number function for tests.
+`shuffle()` returns the items in random order and `random()` returns one random item. Both take an optional random-number function (returning a number from 0 up to 1) for tests; `random(() => 0)` returns the first item.
 
 ## Merging, combining and splitting
 
@@ -331,11 +331,12 @@ collect([1, 2, 3, 4, 5]).sliding(3, 2).all() // windows of 3 every 2 items: [1, 
 
 ### Replacing and uniting by position
 
-`replace()`, `union()`, `mergeRecursive()` and `replaceRecursive()` work by index. `replace([9])` overwrites the item at index 0, and `union()` adds only the items whose indexes are not already present.
+A collection is a list, so `replace()`, `union()`, `mergeRecursive()` and `replaceRecursive()` work by index (list semantics), not by key or value. `replace([9])` overwrites the item at index 0 and never grows the list, and `union()` is not a set union: it adds only the items of the other list at indexes beyond this collection's length. For value de-duplication, use `merge()` followed by `unique()`.
 
 ```ts
 collect([1, 2, 3]).replace([9]).all() // => [9, 2, 3]
 collect([1, 2]).union([2, 3]).all() // => [1, 2]
+collect([1, 2]).merge([2, 3]).unique().all() // => [1, 2, 3]
 ```
 
 ## Joining into strings

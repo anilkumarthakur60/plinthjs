@@ -50,13 +50,13 @@ req.fullUrlIs('*/api/*')
 ```ts
 req.host() // => 'acme.test' (no port)
 req.httpHost() // => 'acme.test:8080' (as sent)
-req.isSecure() // => true when X-Forwarded-Proto is https
+req.isSecure() // => true over TLS (or a trusted X-Forwarded-Proto: https)
 req.schemeAndHttpHost() // => 'https://acme.test:8080'
 req.fullUrl() // => 'https://acme.test:8080/api/posts?sort=desc'
-req.ip() // client IP
+req.ip() // the client IP
 ```
 
-Plinth runs on plain `node:http`, so the scheme comes from the first hop of `X-Forwarded-Proto` (default `http`) and the IP from the first hop of `X-Forwarded-For`, then `X-Real-IP`. Only put the application behind a proxy you trust to set those headers.
+`req.ip()` is the socket's remote address, which a client cannot forge. Plinth runs on plain `node:http`, so behind a TLS-terminating proxy it only believes `X-Forwarded-For` / `X-Real-IP` (client address), `X-Forwarded-Proto` (scheme, used by `isSecure()` and `fullUrl()`) and `X-Forwarded-Host` when the direct peer is a trusted proxy. Declare your proxies with the `trustedProxies` server option (`true`, a list of proxy IP addresses, or a predicate); see [Running behind a proxy](/getting-started/deployment#running-behind-a-proxy). With no trusted proxies the headers are ignored. `req.ip()` is `undefined` only for a synthetic request built without a `remoteAddress`.
 
 To build variations of the current URL:
 
@@ -88,9 +88,9 @@ req.except(['published']) // everything else
 req.keys() // => ['sort', 'title', 'published']
 ```
 
-::: info
-Keys are looked up literally. `req.input('user.name')` does not reach into a nested object; read `req.input<{ name: string }>('user')?.name` instead.
-:::
+`input()` (and `has()`, `filled()`, `boolean()`, `integer()` and the other typed readers) accept dot notation to reach into nested JSON or query data: `req.input('user.address.city')`, `req.input('items.0.name')`. A key that exists literally, dots included, always wins over the path reading.
+
+URL-encoded bodies and query strings understand bracket syntax: `a[b]=1` becomes `{ a: { b: '1' } }` and `c[]=3&c[]=4` becomes `{ c: ['3', '4'] }`. `req.query()` and `req.query('key')` still return the raw flat pairs.
 
 ### Checking presence
 

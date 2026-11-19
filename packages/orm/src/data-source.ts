@@ -11,6 +11,8 @@ export type Operator = '=' | '!=' | '<' | '<=' | '>' | '>='
 export type Constraint =
   | { kind: 'where'; column: string; op: Operator; value: unknown }
   | { kind: 'whereIn'; column: string; values: unknown[] }
+  /** `column is null` (or `is not null` when `not`); the soft-delete filter uses it. */
+  | { kind: 'whereNull'; column: string; not?: boolean }
 
 export interface SelectQuery {
   table: string
@@ -23,12 +25,18 @@ export interface DataSource {
   insert(table: string, rows: Row[]): Promise<void>
   /** Delete rows matching `query`; returns how many were removed (pivot detach/sync). */
   delete(query: SelectQuery): Promise<number>
+  /**
+   * Update rows matching `query` with `values`; returns how many changed. Optional: a source
+   * without it makes `sync()` replace a changed pivot row (delete then insert) instead.
+   */
+  update?(query: SelectQuery, values: Row): Promise<number>
 }
 
 /** A recorded write, so tests can assert that `attach`/`sync` batch their pivot mutations. */
 export type Write =
   | { kind: 'insert'; table: string; rows: Row[] }
   | { kind: 'delete'; query: SelectQuery }
+  | { kind: 'update'; query: SelectQuery; values: Row }
 
 /**
  * In-memory data source backed by plain arrays. Records every `select` in {@link queries} so
@@ -67,6 +75,21 @@ export class ArrayDataSource implements DataSource {
     return removed
   }
 
+  async update(query: SelectQuery, values: Row): Promise<number> {
+    this.writes.push({
+      kind: 'update',
+      query: { table: query.table, constraints: query.constraints.map((c) => ({ ...c })) },
+      values: { ...values },
+    })
+    let changed = 0
+    for (const row of this.tables[query.table] ?? []) {
+      if (!query.constraints.every((c) => matches(row, c))) continue
+      Object.assign(row, values)
+      changed += 1
+    }
+    return changed
+  }
+
   /** Number of queries issued so far - handy for N+1 assertions in tests. */
   get queryCount(): number {
     return this.queries.length
@@ -81,6 +104,10 @@ export class ArrayDataSource implements DataSource {
 function matches(row: Row, constraint: Constraint): boolean {
   if (constraint.kind === 'whereIn') {
     return constraint.values.includes(row[constraint.column])
+  }
+  if (constraint.kind === 'whereNull') {
+    const isNull = row[constraint.column] === null || row[constraint.column] === undefined
+    return constraint.not === true ? !isNull : isNull
   }
   const left = row[constraint.column]
   const right = constraint.value

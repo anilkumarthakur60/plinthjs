@@ -15,7 +15,14 @@
 /** The Plinth version this build of `notifications` ships with. */
 export const VERSION = '0.1.0'
 
-export { type Broadcaster, BroadcastChannel, BroadcastMessage } from './broadcast'
+export {
+  type Broadcaster,
+  BroadcastChannel,
+  type BroadcastChannelOptions,
+  BroadcastMessage,
+  type ChannelObjectBroadcaster,
+  type NamedChannel,
+} from './broadcast'
 export {
   ArrayChannel,
   DatabaseChannel,

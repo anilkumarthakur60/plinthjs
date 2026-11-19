@@ -28,7 +28,7 @@ limiter.remaining('login|127.0.0.1', 5) // => 3
 limiter.availableIn('login|127.0.0.1') // => 60 (seconds until the counter resets)
 ```
 
-`hit(key, decaySeconds)` records one attempt and returns the new count. The second argument is the window length in seconds and defaults to `60`. The window starts at the first hit; later hits increase the count but do not extend the window, and they do not change its length (the `decaySeconds` of the first hit wins).
+`hit(key, decaySeconds)` records one attempt and returns the new count. The second argument is the window length in seconds and defaults to `60`. The window starts at the first hit; later hits increase the count but do not extend the window. A window keeps the length it was opened with: hitting a key that has a live window with a different `decaySeconds` throws a `RangeError` rather than silently using the first value. Call `resetAttempts(key)` first to switch windows on purpose.
 
 ```ts
 limiter.hit('export', 3600) // a one-hour window
@@ -126,9 +126,23 @@ The resolver receives the payload you pass when looking it up. Pass it to `limit
 limiter.limiter('api', { id: 7, vip: false }) // => Limit { maxAttempts: 60, ..., key: 'user:7' }
 ```
 
-::: info
-A named limiter is a description of a limit. The limiter does not enforce it on its own: you read the `Limit` and use its `maxAttempts`, `decaySeconds` and `key` with `hit`, `tooManyAttempts` and `attempt`, as shown below. Likewise `response()` only stores the callback for you to call.
-:::
+`limiter.consume(name, payload)` enforces a named limiter for you. It resolves the limits for the payload, checks all of them, records a hit on each only when none is exhausted, and returns `{ allowed, retryAfter, maxAttempts, remaining, response? }`, where `response` is what the blocking limit's `response()` callback returned. `limiter.resolve(name, payload)` returns the limits with their counter keys if you want to drive them yourself. `throttleUsing(limiter, name)` binds a name to a plain `(payload) => outcome` function that an HTTP middleware can call with the request.
+
+```ts
+import { throttleUsing } from '@plinthjs/rate-limiter'
+
+limiter.for('api', (req?: { ip: string }) => Limit.perMinute(60).by(req?.ip ?? 'anon'))
+const check = throttleUsing(limiter, 'api')
+
+const outcome = check(request)
+if (!outcome.allowed) {
+  // respond 429 with Retry-After: outcome.retryAfter, or outcome.response when set
+}
+```
+
+The `throttle` middleware in `@plinthjs/http` still takes `max` and `decaySeconds` directly; use `check` above inside your own middleware to enforce a named limiter.
+
+You can also read the `Limit` and apply it by hand:
 
 ```ts
 const limit = limiter.limiter('uploads')

@@ -49,3 +49,41 @@ describe('components (@component / @slot)', () => {
     expect(() => render('@component("x")a@endcomponent')).toThrow(/requires a ViewEngine/)
   })
 })
+
+describe('component props and attributes', () => {
+  it('declared props stay out of the attributes bag', () => {
+    const views = new ViewEngine()
+    views
+      .register('btn', '<button{{ attributes }}>{{ label }}</button>')
+      .props('btn', ['label'])
+      .register('p', '@component("btn", { label: "Save", id: "x" })@endcomponent')
+    expect(views.render('p')).toBe('<button id="x">Save</button>')
+  })
+
+  it('without a declaration every prop is in the bag', () => {
+    const views = new ViewEngine()
+    views
+      .register('btn', '<button{{ attributes }}>{{ label }}</button>')
+      .register('p', '@component("btn", { label: "Save" })@endcomponent')
+    expect(views.render('p')).toBe('<button label="Save">Save</button>')
+  })
+})
+
+describe('template helpers and syntax errors', () => {
+  it('can call a shared __ translation helper', () => {
+    const views = new ViewEngine()
+    views.share({ __: (key: string) => `t:${key}`, trans: (key: string) => `x:${key}` })
+    views.register('t', '{{ __("hi") }} {{ trans("yo") }}')
+    expect(views.render('t')).toBe('t:hi x:yo')
+  })
+
+  it('names an unclosed directive with its line, and hints at a typo', () => {
+    const views = new ViewEngine()
+    expect(() => views.register('a', 'x\n@foreach(items as i)\n{{ i }}\n@endforech')).toThrow(
+      /Unclosed @foreach directive started on line 2.*@endforech/,
+    )
+    expect(() => views.register('b', '@if(a)\nx')).toThrow(
+      /Unclosed @if directive started on line 1/,
+    )
+  })
+})

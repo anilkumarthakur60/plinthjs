@@ -7,6 +7,8 @@
  */
 import { randomBytes } from 'node:crypto'
 
+import { extensionForMime } from './mime'
+
 import type { PutableFile, UploadedFileLike } from './contract'
 
 /** Narrow a {@link PutableFile} to the structural uploaded-file shape. */
@@ -50,7 +52,12 @@ export function storedFileName(file: PutableFile): string {
     const hashed = file.hashName?.()
     if (hashed !== undefined) return hashed
     const original = file.getClientOriginalName?.()
-    const extension = original === undefined ? '' : extensionOf(original)
+    let extension = original === undefined ? '' : extensionOf(original)
+    if (extension === '') {
+      // No usable filename: fall back to the MIME type so the stored name keeps a useful extension.
+      const mime = file.getMimeType?.() ?? file.getClientMimeType?.()
+      extension = mime === undefined ? '' : (extensionForMime(mime) ?? '')
+    }
     if (extension !== '') return `${randomName()}.${extension}`
   }
   return randomName()

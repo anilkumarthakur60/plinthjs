@@ -101,3 +101,28 @@ describe('createFilesystemManager', () => {
     expect(manager.getDefaultName()).toBe('local')
   })
 })
+
+describe('naming and upload extensions', () => {
+  it('url() errors name the disk', async () => {
+    const { FilesystemManager } = await import('./manager')
+    const { MemoryDisk } = await import('./disk')
+    const manager = new FilesystemManager({ disks: { local: new MemoryDisk() } })
+    expect(() => manager.disk('local').url('a.txt')).toThrow('Disk [local] has no `urlBase`')
+  })
+
+  it('putFile without a name keeps the extension from the mime type when there is no filename', async () => {
+    const { MemoryDisk } = await import('./disk')
+    const disk = new MemoryDisk()
+    const stored = await disk.putFile('up', {
+      getMimeType: () => 'image/png',
+      buffer: () => Buffer.from('x'),
+    })
+    expect(stored).toMatch(/^up\/[0-9a-f]{40}\.png$/)
+    const named = await disk.putFile('up', {
+      getClientOriginalName: () => 'Photo.JPG',
+      getMimeType: () => 'image/png',
+      buffer: () => Buffer.from('x'),
+    })
+    expect(named).toMatch(/\.jpg$/)
+  })
+})

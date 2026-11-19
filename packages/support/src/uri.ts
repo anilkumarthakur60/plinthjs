@@ -96,13 +96,14 @@ function parseQueryString(query: string): Record<string, string | string[]> {
     const key = decodeComponent(rawKey)
     const val = decodeComponent(rawValue)
 
-    if (key.endsWith('[]')) {
-      const name = key.slice(0, -2)
-      const existing = out[name]
-      if (Array.isArray(existing)) existing.push(val)
-      else out[name] = [val]
+    // A repeated key (`a=1&a=2`) or `a[]` form accumulates into an array; a single plain key stays a string.
+    const name = key.endsWith('[]') ? key.slice(0, -2) : key
+    const existing = Object.hasOwn(out, name) ? out[name] : undefined
+    if (Array.isArray(existing)) existing.push(val)
+    else if (existing === undefined) {
+      out[name] = key.endsWith('[]') ? [val] : val
     } else {
-      out[key] = val
+      out[name] = [existing, val]
     }
   }
 

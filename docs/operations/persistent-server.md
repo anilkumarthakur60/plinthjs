@@ -39,7 +39,7 @@ const server = new ClusterServer(worker)
 await server.start({ port: 8000, host: '0.0.0.0' })
 ```
 
-`start` boots the worker before it opens the socket, so the first request is already served warm, and then starts the worker's tick timers. It resolves with the listening `node:http` `Server`. Options are `port` (default `8000`; `0` picks a free port), `host`, and `workers` (see [Cluster mode](#cluster-mode)).
+`start` boots the worker before it opens the socket, so the first request is already served warm, and then starts the worker's tick timers. It resolves with the listening `node:http` `Server` (in cluster mode, the primary resolves with a server-shaped handle whose `close()` stops re-forking and terminates the children). Options are `port` (default `8000`; `0` picks a free port), `host`, `workers`, `ticks`, `restart` and `onFatal` (see [Cluster mode](#cluster-mode)).
 
 To shut down, call `stop()`. It closes the listening socket, stops the ticks, calls the application's terminating callbacks and runs your terminate hooks. It is safe to call even if the server never started.
 
@@ -163,7 +163,7 @@ One Node process uses one CPU core. To use more, ask for several workers:
 await server.start({ port: 8000, workers: 4 })
 ```
 
-With `workers` greater than 1, the primary process forks that many child processes with `node:cluster` and resolves with `undefined`. Each child runs the same entry script, boots its own warm application and serves on the shared port. If a child exits, the primary forks a replacement so the pool stays full.
+With `workers` greater than 1, the primary process forks that many child processes with `node:cluster`. Each child runs the same entry script, boots its own warm application and serves on the shared port. If a child exits, the primary forks a replacement after an exponential backoff (500 ms, doubling up to 30 s). A circuit breaker stops this when children keep dying: after more than 5 restarts within 60 s the primary logs a `ClusterCrashLoopError`, shuts the pool down and sets a non-zero exit code. Tune it with `restart: { baseDelayMs, maxDelayMs, maxRestarts, windowMs }` and receive the error with `onFatal`.
 
 Because every child executes your entry file, use the `factory` form so that the application is built inside each child rather than in the primary:
 
@@ -178,14 +178,14 @@ const worker = new ClusterWorker({
 
 const server = new ClusterServer(worker)
 await server.start({ port: 8000, workers: 4 })
-// In the primary, start() resolves undefined and nothing else needs to run.
+// In every role start() resolves with a server-shaped handle: pass it to gracefulShutdown(handle, ...).
 ```
 
 A few consequences to plan for:
 
 - Each child is a separate process with its own memory. Singletons, in-memory caches (`ArrayStore`), rate-limiter counters and recorder buffers are **not** shared between children. Use a shared store such as [Redis](/digging-deeper/redis) for anything that must be consistent across processes, as described in [Cache](/digging-deeper/cache) and [Rate Limiting](/digging-deeper/rate-limiting).
-- Tick hooks run in every child, so a periodic task you register runs once per child.
-- A child that crashes during boot is re-forked immediately, which can loop quickly. Make sure the application boots cleanly before turning on `workers`.
+- Tick hooks run in every child by default, so a periodic task you register runs once per child. Set `ticks: 'first-worker'` to run them in exactly one child (a replacement takes over if it dies), or `ticks: 'primary'` to run them in the primary's own warm worker, which serves nothing.
+- A child that crashes during boot is re-forked with backoff and, if it keeps failing, the circuit breaker stops the pool. Make sure the application boots cleanly before turning on `workers`.
 - Under a test runner (`VITEST`, `JEST_WORKER_ID` or `NODE_ENV=test` set) the server never forks and always runs a single in-process worker.
 
 ## What to avoid in a long-lived process

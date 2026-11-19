@@ -11,7 +11,7 @@
  * never touches the clock - given the same input it produces the same draft, so it is trivially
  * testable. Several builders take a **threshold** and return `undefined` for measurements below it
  *: only the *interesting* slow
- * outliers are worth recording. To record, hand a draft to {@link Monitor.ingest}.
+ * outliers are worth recording. To record, hand a draft to {@link Monitor.ingestDraft} (`Monitor.ingest()` takes no arguments; it only flushes the buffer).
  *
  * Wiring these to live events - subscribing to the query/request/exception signals and calling the
  * recorder - is the host application's job; this package only supplies the builders.

@@ -6,7 +6,8 @@
  * every builder returns a new {@link Factory}, so a base factory can be reused freely.
  *
  * Unlike the reference framework, no Faker is bundled (Plinth stays dependency-free) - the definition supplies values,
- * receiving the zero-based `index` so sequences and unique fields are easy to derive. Plug in any
+ * receiving a zero-based `index` that keeps counting across calls (see {@link Factory.resetSequence}),
+ * so unique fields are easy to derive. Plug in any
  * data generator you like inside the definition.
  *
  * **Array contract.** Unlike the reference framework (where `make()` returns a single model when `count` is unset and
@@ -79,6 +80,13 @@ interface FactoryConfig<M extends Model> {
   readonly afterCreatingHooks: readonly FactoryHook<M>[]
   readonly hasRelations: readonly HasRelation[]
   readonly forRelation: ForRelation | undefined
+  /** The index counter every factory derived from one `defineFactory()` call shares. */
+  readonly sequenceCounter: SequenceCounter
+}
+
+/** A mutable, shared "next index" cell: the one deliberately mutable piece of an immutable factory. */
+interface SequenceCounter {
+  next: number
 }
 
 /** The empty starting config a freshly defined factory carries. */
@@ -90,6 +98,7 @@ function emptyConfig<M extends Model>(): FactoryConfig<M> {
     afterCreatingHooks: [],
     hasRelations: [],
     forRelation: undefined,
+    sequenceCounter: { next: 0 },
   }
 }
 
@@ -100,6 +109,7 @@ export class Factory<M extends Model> {
   private readonly afterCreatingHooks: readonly FactoryHook<M>[]
   private readonly hasRelations: readonly HasRelation[]
   private readonly forRelation: ForRelation | undefined
+  private readonly sequenceCounter: SequenceCounter
 
   constructor(
     private readonly model: ModelStatic<M>,
@@ -112,6 +122,7 @@ export class Factory<M extends Model> {
     this.afterCreatingHooks = config.afterCreatingHooks
     this.hasRelations = config.hasRelations
     this.forRelation = config.forRelation
+    this.sequenceCounter = config.sequenceCounter
   }
 
   /** Build a sibling factory carrying the same model/definition, with the given config overrides. */
@@ -123,7 +134,27 @@ export class Factory<M extends Model> {
       afterCreatingHooks: overrides.afterCreatingHooks ?? this.afterCreatingHooks,
       hasRelations: overrides.hasRelations ?? this.hasRelations,
       forRelation: overrides.forRelation ?? this.forRelation,
+      sequenceCounter: this.sequenceCounter,
     })
+  }
+
+  /**
+   * Restart the index at 0. The index handed to the definition continues across calls (two
+   * `createOne()` calls build item 0 and item 1, so a definition that derives a unique value from
+   * it never collides); call this between tests, or pass an explicit `index` to `makeOne`/
+   * `createOne`/`rawOne` for a one-off. The counter is shared by every factory derived from the
+   * same `defineFactory()` call.
+   */
+  resetSequence(): this {
+    this.sequenceCounter.next = 0
+    return this
+  }
+
+  /** Take the next `n` indexes from the shared counter. */
+  private takeIndexes(n: number): number[] {
+    const start = this.sequenceCounter.next
+    this.sequenceCounter.next += n
+    return Array.from({ length: n }, (_unused, offset) => start + offset)
   }
 
   /** Set how many models the array builders ({@link make}/{@link create}/{@link raw}) produce. */
@@ -182,8 +213,15 @@ export class Factory<M extends Model> {
     return this.clone({ hasRelations: [...this.hasRelations, { factory, relation }] })
   }
 
-  /** The raw attributes for a single model at `index`. */
-  rawOne(overrides: Row = {}, index = 0): Row {
+  /**
+   * The raw attributes for a single model. Without an explicit `index` the next value of the
+   * factory's running sequence is used (see {@link resetSequence}).
+   */
+  rawOne(overrides: Row = {}, index?: number): Row {
+    return this.rawAt(overrides, index ?? this.takeIndexes(1)[0]!)
+  }
+
+  private rawAt(overrides: Row, index: number): Row {
     let attributes = this.definition(index)
     for (const transform of this.states) {
       attributes = { ...attributes, ...transform(attributes, index) }
@@ -193,29 +231,42 @@ export class Factory<M extends Model> {
 
   /** The raw attributes for {@link count} models. */
   raw(overrides: Row = {}): Row[] {
-    return Array.from({ length: this.amount }, (_unused, index) => this.rawOne(overrides, index))
+    return this.takeIndexes(this.amount).map((index) => this.rawAt(overrides, index))
   }
 
   /** Instantiate and fill a model from the resolved attributes, without running any hooks. */
   private instantiate(overrides: Row, index: number): M {
     const model = new this.model()
-    model.forceFill(this.rawOne(overrides, index))
+    model.forceFill(this.rawAt(overrides, index))
     return model
   }
 
   /**
-   * Build a single unsaved model. Synchronous; {@link afterMaking} hooks
-   * fire here but a promise one returns is not awaited (use {@link create} for awaited hooks).
+   * Build a single unsaved model. Synchronous, so {@link afterMaking} hooks fire here but a promise
+   * one returns is NOT awaited (a rejection would be unhandled): keep hooks that run through
+   * `make()` synchronous, or use {@link create}/{@link createOne}, which await every hook in order.
+   * Without an explicit `index` the factory's running sequence supplies it (see {@link resetSequence}).
    */
-  makeOne(overrides: Row = {}, index = 0): M {
-    const model = this.instantiate(overrides, index)
+  makeOne(overrides: Row = {}, index?: number): M {
+    const model = this.instantiate(overrides, index ?? this.takeIndexes(1)[0]!)
     for (const hook of this.afterMakingHooks) void hook(model)
     return model
   }
 
   /** Build {@link count} unsaved models. Always returns an array. */
   make(overrides: Row = {}): M[] {
-    return Array.from({ length: this.amount }, (_unused, index) => this.makeOne(overrides, index))
+    return this.takeIndexes(this.amount).map((index) => this.makeOne(overrides, index))
+  }
+
+  /** Like {@link make}, but awaits every {@link afterMaking} hook (what the `create` paths use). */
+  private async makeAwaited(): Promise<M[]> {
+    const models: M[] = []
+    for (const index of this.takeIndexes(this.amount)) {
+      const model = this.instantiate({}, index)
+      await this.runHooks(this.afterMakingHooks, model)
+      models.push(model)
+    }
+    return models
   }
 
   /** Build `n` unsaved models; convenience for `count(n).make()`. */
@@ -224,9 +275,9 @@ export class Factory<M extends Model> {
   }
 
   /** Build and persist a single model. Runs after-making then -creating hooks. */
-  async createOne(overrides: Row = {}, index = 0): Promise<M> {
+  async createOne(overrides: Row = {}, index?: number): Promise<M> {
     const parent = await this.resolveForParent()
-    return this.persistOne(parent, overrides, index)
+    return this.persistOne(parent, overrides, index ?? this.takeIndexes(1)[0]!)
   }
 
   /** Build and persist {@link count} models, in order. Always returns an array. */
@@ -234,7 +285,7 @@ export class Factory<M extends Model> {
     // Resolve a `for` parent factory once so the whole batch shares one parent.
     const parent = await this.resolveForParent()
     const models: M[] = []
-    for (let index = 0; index < this.amount; index += 1) {
+    for (const index of this.takeIndexes(this.amount)) {
       models.push(await this.persistOne(parent, overrides, index))
     }
     return models
@@ -280,8 +331,9 @@ export class Factory<M extends Model> {
       const name = has.relation ?? inferHasOneOrMany(model, has.factory.model)
       const relation = model.relation(name)
       const hasOneOrMany = asHasOneOrMany(relation, name, model)
-      const children = has.factory.make()
-      for (const child of children) await hasOneOrMany.save(child)
+      // Build the children with awaited afterMaking hooks: `make()` would not wait for an async
+      // hook, and the child would be saved before the hook finished changing it.
+      for (const child of await has.factory.makeAwaited()) await hasOneOrMany.save(child)
     }
   }
 }

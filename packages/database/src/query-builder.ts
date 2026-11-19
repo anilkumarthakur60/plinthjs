@@ -60,6 +60,8 @@ export class MultipleRecordsFoundError extends Error {
 
 export class QueryBuilder {
   private readonly spec: QuerySpec
+  /** Set on builders handed to subquery callbacks, where terminal aggregates make no sense. */
+  private insideSubQuery = false
 
   constructor(
     private readonly executor: QueryExecutor,
@@ -70,8 +72,12 @@ export class QueryBuilder {
 
   // --- Columns / from --------------------------------------------------------
 
+  /**
+   * Choose the selected columns. Calls accumulate (like {@link selectSub}), so a column added by an
+   * earlier `selectSub()` survives; call `select()` with no arguments to clear the list.
+   */
   select(...columns: Column[]): this {
-    this.spec.columns = columns.length > 0 ? columns : []
+    this.spec.columns = columns.length > 0 ? [...this.spec.columns, ...columns] : []
     return this
   }
 
@@ -730,7 +736,9 @@ export class QueryBuilder {
     cursor?: Cursor | string | null,
   ): Promise<CursorPaginator<Row>> {
     const orders = this.cursorOrders()
-    const active = typeof cursor === 'string' ? Cursor.fromEncoded(cursor) : (cursor ?? null)
+    // `null`/`undefined` mean "first page"; a malformed string throws instead of silently restarting.
+    const active =
+      typeof cursor === 'string' ? (cursor === '' ? null : Cursor.decode(cursor)) : (cursor ?? null)
 
     const query = this.clone()
     // Paging backward reverses the ordering so we can fetch the rows *before* the cursor, then the
@@ -782,6 +790,22 @@ export class QueryBuilder {
   count(column: Column = '*'): Promise<number> {
     return this.aggregate('count', column)
   }
+
+  /**
+   * The row total a paginator reports. A grouped query returns one row per group, so its total is
+   * the number of groups (counted through a wrapping subquery), not the first group's count.
+   */
+  async countForPagination(): Promise<number> {
+    if (this.spec.groups.length === 0) return this.count()
+    const inner = this.clone()
+    inner.spec.columns = [...this.spec.groups]
+    inner.spec.orders = []
+    inner.spec.limit = null
+    inner.spec.offset = null
+    const wrapper = new QueryBuilder(this.executor, this.spec.table)
+    wrapper.spec.fromSub = { spec: inner.spec, as: 'pagination_groups' }
+    return wrapper.count()
+  }
   sum(column: Column): Promise<number> {
     return this.aggregate('sum', column)
   }
@@ -795,7 +819,19 @@ export class QueryBuilder {
     return this.aggregate('max', column)
   }
 
-  private async aggregate(
+  private aggregate(fn: 'count' | 'sum' | 'avg' | 'min' | 'max', column: Column): Promise<number> {
+    // Throw synchronously: a subquery callback does not await, so a rejection would go unhandled.
+    if (this.insideSubQuery) {
+      throw new Error(
+        `${fn}() runs a query immediately, so it cannot be used inside a subquery callback. ` +
+          `Use select(raw('${fn}(...) as alias')) to select an aggregate, ` +
+          'or whereExists() to test for rows.',
+      )
+    }
+    return this.runAggregate(fn, column)
+  }
+
+  private async runAggregate(
     fn: 'count' | 'sum' | 'avg' | 'min' | 'max',
     column: Column,
   ): Promise<number> {
@@ -951,6 +987,7 @@ export class QueryBuilder {
   private subQuerySpec(query: SubQuery): QuerySpec {
     if (typeof query === 'function') {
       const sub = new QueryBuilder(this.executor, this.spec.table)
+      sub.insideSubQuery = true
       query(sub)
       return sub.spec
     }

@@ -134,30 +134,23 @@ Generate a new seeder with `make:seeder`, which writes a class stub to `src/data
 npx plinth make:seeder UserSeeder
 ```
 
-### Writing your own command
+### With the packaged commands
 
-`@plinthjs/database` provides the runner but not a `db:seed` command, since where your seeders live is up to the application. A command only has to resolve the connection and call `runSeeder()`:
+`@plinthjs/database` ships `db:seed` and `make:seeder` next to the migrate commands. Register them with the `seedCommands()` factory, which returns command classes with the connection already bound (the kernel builds commands with a bare constructor, so a command cannot receive it any other way):
 
 ```ts
-import { Command } from '@plinthjs/console'
-import { runSeeder } from '@plinthjs/database'
+import { createKernel } from '@plinthjs/console'
+import { seedCommands, sqliteConnection } from '@plinthjs/database'
 
-import { db } from '../Support/container.js'
-import { DatabaseSeeder } from '../../database/seeders/DatabaseSeeder.js'
-
-export class DbSeedCommand extends Command {
-  static override signature = 'db:seed'
-  static override description = 'Seed the database with records'
-
-  override async handle(): Promise<number> {
-    await runSeeder(db(), DatabaseSeeder)
-    this.info('Database seeding completed successfully.')
-    return 0
-  }
-}
+const db = sqliteConnection()
+const kernel = createKernel(seedCommands(db, { seedersPath: 'src/database/seeders' }))
 ```
 
-See [Console](/digging-deeper/console) for writing and registering commands.
+`connection` may also be a function, `() => app.make(DB)`, which is called when the command runs. `databaseCommands(connection, options)` registers these two together with every migrate command and `make:migration`.
+
+`db:seed` takes `--class=Name` (default `DatabaseSeeder`), `--path=` for the seeders directory (default `database/seeders`, or the `seedersPath` option) and `--force`. It loads `<path>/<Name>.ts` (or `.js`), runs the exported class of that name or its default export, and in production it refuses to run without `--force`. `make:seeder Name` writes a `Seeder` stub into the same directory.
+
+A scaffolded app registers its own equivalent commands, which load from `src/database/seeders` and resolve the connection from the container, so it keeps working without any of this.
 
 ## Generating data
 

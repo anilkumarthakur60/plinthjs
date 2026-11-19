@@ -18,4 +18,7 @@ export {
   type LimitsResolver,
   RateLimiter,
   type RateLimiterOptions,
+  type ResolvedLimit,
+  type ThrottleOutcome,
 } from './rate-limiter'
+export { throttleUsing } from './throttle'

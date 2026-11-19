@@ -172,9 +172,7 @@ getPluralIndex('en', 0) // => 1
 getPluralIndex('ar', 11) // => 4
 ```
 
-::: warning
-Do not mix range prefixes with position-based forms in a language with more than two forms. A range segment still occupies a position when the plural rule picks by index, so the later forms shift. Use either ranges alone or the plain forms alone.
-:::
+Range and `{n}` segments never consume a position. In `'{0} none|one|few|many'` the plain forms are numbered from zero among themselves, so Russian 1, 3 and 5 pick `one`, `few` and `many` while 0 picks the explicit `{0}` form. This works for any language, including Arabic's six forms.
 
 ## Loading Messages From Files
 
@@ -283,16 +281,16 @@ Share the helpers with your templates to translate inside a [view](/basics/views
 ```ts
 import { ViewEngine } from '@plinthjs/view'
 
-const { trans, trans_choice } = createTranslationHelpers(translator)
+const helpers = createTranslationHelpers(translator)
 
 const views = new ViewEngine()
-views.share({ trans, trans_choice })
-views.register('greeting', '<h1>{{ trans("welcome", { name: user.name }) }}</h1>')
+views.share(helpers)
+views.register('greeting', '<h1>{{ __("welcome", { name: user.name }) }}</h1>')
 
 views.render('greeting', { user: { name: 'ada' } }) // => '<h1>Welcome, Ada!</h1>'
 ```
 
-Share `trans` rather than `__`: the template engine reserves identifiers that begin with two underscores, so `__` is not reachable from a template.
+`__`, `trans` and `trans_choice` are all callable from a template once shared. (Other identifiers that begin with two underscores stay reserved for the engine's own runtime.)
 
 If the locale changes per request, share a function created for that request, or call `setLocale` before rendering.
 
@@ -308,6 +306,8 @@ const messages = {
 
 Validator.make(data, rules, messages)
 ```
+
+The validator's `attributes` map (the fourth argument to `Validator.make`, or `setAttributeNames()`) translates field names shown as `:attribute`: `{ email: translator.get('fields.email') }`.
 
 ## Testing
 

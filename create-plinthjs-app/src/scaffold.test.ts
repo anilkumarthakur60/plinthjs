@@ -162,6 +162,20 @@ describe('scaffold', () => {
     expect(bootstrap).toContain('mailConfig')
   })
 
+  it('generated migrate:rollback defaults to the last batch and make:migration --table alters', () => {
+    const fs = new MemoryFs()
+    scaffold({ name: 'mig-cmds', stack: 'web', targetDir: '/mc', fs })
+
+    const rollback = fs.files.get('/mc/src/app/Console/Commands/MigrateRollbackCommand.ts') ?? ''
+    expect(rollback).toContain("'migrate:rollback {--step=}'")
+    expect(rollback).not.toContain('--step=1')
+    expect(rollback).toContain('step > 0 ? { step } : {}')
+
+    const make = fs.files.get('/mc/src/app/Console/Commands/MakeMigrationCommand.ts') ?? ''
+    expect(make).toContain("schema.table('{{ table }}'")
+    expect(make).toContain('this.isCreate() ? CREATE_STUB : UPDATE_STUB')
+  })
+
   it('ships the three default migrations (users, cache, jobs)', () => {
     const fs = new MemoryFs()
     const written = scaffold({ name: 'migrated', stack: 'web', targetDir: '/m', fs })
@@ -464,16 +478,39 @@ describe('the plinth command', () => {
 
       const pkg = JSON.parse(fs.files.get('/cli/package.json') ?? '{}') as {
         scripts?: Record<string, string>
+        dependencies?: Record<string, string>
         devDependencies?: Record<string, string>
         engines?: Record<string, string>
       }
       expect(pkg.scripts?.['plinth']).toBe('plinth')
       expect(pkg.devDependencies?.['@plinthjs/cli']).toBeDefined()
-      expect(pkg.devDependencies?.['tsx']).toBeDefined()
+      // `start` and the console run the TypeScript sources through tsx, so a production-only
+      // install (npm ci --omit=dev) must still have it.
+      expect(pkg.scripts?.['start']).toContain('tsx')
+      expect(pkg.dependencies?.['tsx']).toBeDefined()
+      expect(pkg.devDependencies?.['tsx']).toBeUndefined()
       expect(pkg.engines?.['node']).toBe('>=22')
       expect(written).not.toContain('plinth')
       expect(written).toContain('src/console.ts')
       expect(allContents(fs)).not.toContain('tsx plinth')
+    })
+  }
+})
+
+describe('generated app wiring', () => {
+  for (const stack of ['web', 'api'] as const) {
+    it(`${stack}: console reads the terminal, logger honours LOG_CHANNEL, bad drivers throw`, () => {
+      const fs = new MemoryFs()
+      scaffold({ name: 'wired', stack, targetDir: '/w', fs })
+      const get = (p: string): string => fs.files.get(`/w/${p}`) ?? ''
+      expect(get('src/console.ts')).toContain('new StdinInput()')
+      expect(get('src/console.ts')).toContain('runningInConsole: true')
+      expect(get('src/bootstrap/app.ts')).toContain("srcPath: 'src'")
+      const provider = get('src/app/Providers/AppServiceProvider.ts')
+      expect(provider).toContain('handlersFromConfig')
+      expect(provider).toContain('Unsupported database driver')
+      expect(get('.env.example')).toContain('FILE PATH for sqlite')
+      expect(get('src/bootstrap/env.ts')).toContain('loadDotenv')
     })
   }
 })

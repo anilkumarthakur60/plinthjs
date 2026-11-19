@@ -8,7 +8,7 @@ When other applications need to call your API on behalf of your users, or when y
 pnpm add @plinthjs/oauth-server
 ```
 
-The package contains the protocol logic and no routes. An `AuthorizationServer` exposes plain methods that take the request parameters and return results or throw `OAuthError`; you call them from your own routes, as shown below. All persistence goes through store interfaces, with in-memory implementations included. Time and id generation can be replaced, so everything is testable.
+The package contains the protocol logic and no routes. An `AuthorizationServer` exposes async methods that take the request parameters and return a promise of the result or reject with `OAuthError`; you call them from your own routes, as shown below. All persistence goes through store interfaces that may be synchronous or asynchronous, with in-memory implementations included. Time and id generation can be replaced, so everything is testable.
 
 ::: info
 Tokens and authorization codes are opaque strings, not JWTs. Each looks like `id.secret`, shown to the client once, with only a SHA-256 hash of the secret stored. This avoids a signing dependency, but it also means only this server can validate a token: resource servers must call back into the same stores. Client secrets are stored hashed the same way.
@@ -50,7 +50,7 @@ const server = new AuthorizationServer({
 const resource = new ResourceServer({ tokens })
 ```
 
-The optional `ttl` sets the lifetimes: access tokens default to one hour, refresh tokens to 30 days, and authorization codes to 10 minutes (`accessTokenTtlSeconds`, `refreshTokenTtlSeconds`, `authCodeTtlSeconds`). The optional `seams` option replaces `now`, `generateId`, and `generateSecret` for deterministic tests. The array stores keep everything in memory; in production, implement `ClientStore`, `TokenStore`, `RefreshTokenStore`, and `AuthCodeStore` against your database (see the end of this page).
+The optional `ttl` sets the lifetimes: access tokens default to one hour, refresh tokens to 30 days, and authorization codes to 10 minutes (`accessTokenTtlSeconds`, `refreshTokenTtlSeconds`, `authCodeTtlSeconds`). The optional `seams` option replaces `now`, `generateId`, and `generateSecret` for deterministic tests. The array stores keep everything in memory; in production, implement `ClientStore`, `TokenStore`, `RefreshTokenStore`, and `AuthCodeStore` against your database (see the end of this page); they may return promises.
 
 ## Scopes
 
@@ -74,7 +74,7 @@ import { Client, hashClientSecret } from '@plinthjs/oauth-server'
 
 const secret = randomBytes(24).toString('hex') // show this to the developer once
 
-clients.save(
+await clients.save(
   Client.from({
     id: 'billing-service',
     name: 'Billing service',
@@ -103,10 +103,10 @@ Confidential clients must present their secret on every token request. Public cl
 
 ## Issuing tokens
 
-`server.issueToken(grantType, params)` handles every token request. It takes the `grant_type` and the request parameters (client id, secret, code, and so on) as a string map, and returns the issued tokens or throws an `OAuthError`:
+`server.issueToken(grantType, params)` handles every token request. It takes the `grant_type` and the request parameters (client id, secret, code, and so on) as a string map, and resolves to the issued tokens or rejects with an `OAuthError`:
 
 ```ts
-const issued = server.issueToken('client_credentials', {
+const issued = await server.issueToken('client_credentials', {
   client_id: 'billing-service',
   client_secret: secret,
   scope: 'users:read',
@@ -135,19 +135,19 @@ This is the grant for web, single-page, and mobile apps that act for a signed-in
 import { Response } from '@plinthjs/http'
 import { OAuthError } from '@plinthjs/oauth-server'
 
-router.get('/oauth/authorize', (request) => {
+router.get('/oauth/authorize', async (request) => {
   const params = request.queryAll()
-  const authRequest = server.validateAuthorizationRequest(params)
+  const authRequest = await server.validateAuthorizationRequest(params)
 
   // Show a consent screen listing authRequest.client.name and authRequest.scopes.
   // Keep authRequest on the server side (for example in the session) until the user answers.
   return Response.json({ client: authRequest.client.name, scopes: authRequest.scopes })
 })
 
-router.post('/oauth/authorize', (request) => {
+router.post('/oauth/authorize', async (request) => {
   const authRequest = pendingRequestFromSession(request)
 
-  const { redirectTo } = server.completeAuthorizationRequest({
+  const { redirectTo } = await server.completeAuthorizationRequest({
     request: authRequest,
     userId: String(currentUserId(request)),
     approved: request.boolean('approve'),
@@ -163,7 +163,7 @@ The authorize endpoint also requires the user to be signed in. Put your authenti
 **Step 2: the token endpoint.** The client posts the code with its PKCE verifier. A public client generates a random `verifier` and sends its SHA-256 `code_challenge` with the authorize request; `deriveCodeChallenge()` computes the same value on the server side for comparison:
 
 ```ts
-const issued = server.issueToken('authorization_code', {
+const issued = await server.issueToken('authorization_code', {
   code,
   client_id: 'spa',
   redirect_uri: 'https://spa.test/callback',
@@ -182,12 +182,12 @@ The code is single use and is consumed before tokens are issued, so replaying it
 When an access token expires, the client trades its refresh token for a new pair. Refresh tokens are **rotated**: the presented refresh token and its access token are revoked, and a new pair is issued, so a refresh token works once.
 
 ```ts
-const refreshed = server.issueToken('refresh_token', {
+const refreshed = await server.issueToken('refresh_token', {
   refresh_token: issued.refreshToken!,
   client_id: 'spa',
 })
 
-resource.validate(issued.accessToken) // => null (the old access token is revoked)
+await resource.validate(issued.accessToken) // => null (the old access token is revoked)
 ```
 
 A scope parameter may narrow the original scopes but never widen them. A refresh token that is expired, revoked, already used, or issued to another client fails with `invalid_grant`.
@@ -207,7 +207,7 @@ const server = new AuthorizationServer({
     username === 'ada@example.com' && checkPassword(password) ? '1' : null,
 })
 
-const issued = server.issueToken('password', {
+const issued = await server.issueToken('password', {
   client_id: 'mobile',
   client_secret: 'mobile-secret',
   username: 'ada@example.com',
@@ -216,65 +216,54 @@ const issued = server.issueToken('password', {
 })
 ```
 
-Without `verifyCredentials`, a `password` request fails with `unsupported_grant_type`. The password grant gives the client the user's raw password, so only enable it for first-party applications you control. The verifier callback is synchronous; compute any hash check in-process.
+Without `verifyCredentials`, a `password` request fails with `unsupported_grant_type`. The password grant gives the client the user's raw password, so only enable it for first-party applications you control. The verifier may be synchronous or return a promise, so it can query your user store directly.
 
 ## Exposing the token endpoint
 
-Wrap `issueToken()` in a route and translate errors. An `OAuthError` carries an OAuth error `code`, a `description`, and `toResponseBody()`, which returns the standard `{ error, error_description }` shape. It is not an HTTP exception, so map it to a status yourself: `invalid_client` is conventionally a 401 and the others a 400.
+`handleTokenRequest(server, { headers, body })` runs a whole token request: it reads `grant_type`, applies client authentication, issues the tokens, and returns a plain `{ status, headers, body }` with the RFC 6749 JSON. Errors become the standard `{ error, error_description }` body with the right status, and every response carries `Cache-Control: no-store`. Wire it into a route:
 
 ```ts
-function oauthError(error: unknown): Response {
-  if (error instanceof OAuthError) {
-    const status = error.code === 'invalid_client' ? 401 : 400
-    return Response.json(error.toResponseBody(), status).withHeaders({
-      'Cache-Control': 'no-store',
-    })
-  }
-  throw error
-}
+import { handleTokenRequest } from '@plinthjs/oauth-server'
 
-router.post('/oauth/token', (request) => {
-  try {
-    const params = request.all() as Record<string, string>
-    const issued = server.issueToken(String(params['grant_type']), params)
-
-    return Response.json({
-      token_type: issued.tokenType,
-      access_token: issued.accessToken,
-      expires_in: issued.expiresIn,
-      scope: issued.scope,
-      ...(issued.refreshToken === undefined ? {} : { refresh_token: issued.refreshToken }),
-    })
-  } catch (error) {
-    return oauthError(error)
-  }
+router.post('/oauth/token', async (request) => {
+  const result = await handleTokenRequest(server, {
+    headers: { authorization: request.header('Authorization') ?? undefined },
+    body: request.all() as Record<string, string>,
+  })
+  return Response.json(result.body, result.status).withHeaders(result.headers)
 })
 ```
 
-The codes you may see are `invalid_request`, `invalid_client`, `invalid_grant`, `unauthorized_client`, `unsupported_grant_type`, `unsupported_response_type`, `invalid_scope`, and `access_denied`. A failed client login, for example:
+An `OAuthError` is HTTP-aware: it has a `status` (400 for `invalid_request`, `invalid_grant`, `invalid_scope`, `unauthorized_client`, `unsupported_grant_type`, and `unsupported_response_type`; 401 for `invalid_client`; 403 for `access_denied`; 500 for `server_error`), a `code`, a `description`, and `toResponseBody()`. When you call the server directly instead of through the helper, `oauthErrorResponse(error)` produces the same response for a caught `OAuthError`. A failed client login, for example:
 
 ```ts
 try {
-  server.issueToken('client_credentials', { client_id: 'billing-service', client_secret: 'wrong' })
+  await server.issueToken('client_credentials', {
+    client_id: 'billing-service',
+    client_secret: 'wrong',
+  })
 } catch (error) {
   const body = (error as OAuthError).toResponseBody()
   // body => { error: 'invalid_client', error_description: 'Client authentication failed.' }
+  // (error as OAuthError).status => 401
 }
 ```
 
-The server reads the client id and secret from the parameters you pass. It does not parse the HTTP Basic `Authorization` header, so if you want to support that form, decode it in the route and pass the values in.
+### Client authentication
+
+Clients may authenticate with HTTP Basic (`Authorization: Basic base64(client_id:client_secret)`, RFC 6749 section 2.3.1) or with `client_id` and `client_secret` body parameters. Both go through the same validation. The Basic credentials are form-decoded before use. If a request carries both, the values must agree; a header that names one client and a body that names another is rejected with `invalid_request`, and a malformed Basic header with `invalid_client` (a 401 that includes a `WWW-Authenticate: Basic` challenge). When calling `server.issueToken(grantType, params, authorization)` yourself, pass the raw header value as the third argument.
 
 ## Protecting your API
 
-A `ResourceServer` validates bearer tokens against the same token store. `validate()` returns the active access token or `null`; `validateForScope()` also checks a scope:
+A `ResourceServer` validates bearer tokens against the same token store. `validate()` resolves to the active access token or `null`; `validateForScope()` also checks a scope:
 
 ```ts
-const token = resource.validate(issued.accessToken)
+const token = await resource.validate(issued.accessToken)
 token?.scopes // => ['users:read']
 token?.userId // => '1' for user-bound tokens, undefined for client_credentials
 
-resource.validateForScope(issued.accessToken, 'users:read') // => true
-resource.validateForScope(issued.accessToken, 'users:write') // => false
+await resource.validateForScope(issued.accessToken, 'users:read') // => true
+await resource.validateForScope(issued.accessToken, 'users:write') // => false
 ```
 
 A token that is expired, revoked, unknown, or malformed gives `null`. Connect it to your routes with a middleware:
@@ -286,7 +275,7 @@ const requireScope =
   (scope: string): Middleware =>
   async (request, next) => {
     const bearer = request.bearerToken()
-    const token = bearer === undefined ? null : resource.validate(bearer)
+    const token = bearer === undefined ? null : await resource.validate(bearer)
 
     if (token === null) return Response.json({ message: 'Unauthenticated.' }, 401)
     if (token.cant(scope)) return Response.json({ message: 'Insufficient scope.' }, 403)
@@ -301,21 +290,42 @@ router.get('/api/users', listUsers).middleware(requireScope('users:read'))
 
 ## Revoking tokens
 
-`revokeToken(token, hint?)` revokes an access token or a refresh token, together with its counterpart. It returns `true` when something was revoked and `false` for unknown or malformed values, which is what the standard revocation endpoint should report without leaking details. The optional `hint` (`'access_token'` or `'refresh_token'`) only chooses which kind to try first:
+`revokeToken(token, hint?)` revokes an access token or a refresh token, together with its counterpart. It resolves to `true` when something was revoked and `false` for unknown or malformed values, which is what the standard revocation endpoint should report without leaking details. The optional `hint` (`'access_token'` or `'refresh_token'`) only chooses which kind to try first:
 
 ```ts
-server.revokeToken(issued.accessToken) // => true
-resource.validate(issued.accessToken) // => null
-server.revokeToken('junk') // => false
+await server.revokeToken(issued.accessToken) // => true
+await resource.validate(issued.accessToken) // => null
+await server.revokeToken('junk') // => false
 ```
 
 ## Storing data in your database
 
-The in-memory stores implement four small interfaces, all synchronous and keyed by id: `ClientStore`, `TokenStore`, `RefreshTokenStore`, and `AuthCodeStore`. Each has `find`, `save`, `delete`, and `all`. Records (`Client`, `AccessToken`, `RefreshToken`, `AuthCode`) expose `toAttributes()`, and the constructors rebuild them from stored rows. Implement the interfaces over your database, keeping the same semantics, and pass them to the server in place of the array stores.
+The in-memory stores implement four small interfaces keyed by id: `ClientStore`, `TokenStore`, `RefreshTokenStore`, and `AuthCodeStore`. Each has `find`, `save`, `delete`, and `all`, and every method may return the value directly or a promise of it (`MaybePromise<T>`). The server awaits every store call, so a database driver works as is. Records (`Client`, `AccessToken`, `RefreshToken`, `AuthCode`) expose `toAttributes()`, and the constructors rebuild them from stored rows:
 
-::: warning
-Because the store methods are synchronous, a database-backed implementation needs a synchronous driver or an in-process cache kept in step with the database. Design for this before committing to a storage layer.
-:::
+```ts
+import { AccessToken } from '@plinthjs/oauth-server'
+import type { TokenStore } from '@plinthjs/oauth-server'
+
+class DatabaseTokenStore implements TokenStore {
+  async find(id: string): Promise<AccessToken | undefined> {
+    const row = await db.table('oauth_access_tokens').where('id', id).first()
+    return row === undefined ? undefined : new AccessToken(rowToAttributes(row))
+  }
+  async save(token: AccessToken): Promise<void> {
+    await db.table('oauth_access_tokens').upsert(token.toAttributes())
+  }
+  async delete(id: string): Promise<void> {
+    await db.table('oauth_access_tokens').where('id', id).delete()
+  }
+  async all(): Promise<AccessToken[]> {
+    return (await db.table('oauth_access_tokens').get()).map(
+      (row) => new AccessToken(rowToAttributes(row)),
+    )
+  }
+}
+```
+
+Keep the same semantics as the array stores (insert or replace on `save`, no error when deleting a missing id).
 
 ## Testing
 

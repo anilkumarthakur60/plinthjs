@@ -62,8 +62,14 @@ export class GenericUser implements Authenticatable, Rememberable, PasswordUpdat
 
 /** An in-memory {@link UserProvider} over a fixed list of users - ideal for tests and small apps. */
 export class ArrayUserProvider implements UserProvider {
+  /**
+   * @param users  Any {@link Authenticatable}s. Credential matching reads `getAttribute(key)` when the
+   *               user has it (as {@link GenericUser} does); remember tokens and password re-hashing
+   *               need {@link Rememberable} / {@link PasswordUpdatable} and are skipped without them.
+   * @param hasher Verifies passwords.
+   */
   constructor(
-    private readonly users: GenericUser[],
+    private readonly users: Authenticatable[],
     private readonly hasher: Hasher,
   ) {}
 
@@ -77,8 +83,8 @@ export class ArrayUserProvider implements UserProvider {
     const user = this.users.find(
       (candidate) => String(candidate.getAuthIdentifier()) === String(identifier),
     )
-    const stored = user?.getRememberToken()
-    if (user === undefined || stored === null || stored === undefined || stored.length === 0) {
+    const stored = user !== undefined && isRememberable(user) ? user.getRememberToken() : null
+    if (user === undefined || stored === null || stored.length === 0) {
       return Promise.resolve(null)
     }
     return Promise.resolve(safeEqual(stored, token) ? user : null)
@@ -93,7 +99,7 @@ export class ArrayUserProvider implements UserProvider {
     const keys = Object.keys(credentials).filter((key) => !key.includes('password'))
     if (keys.length === 0) return Promise.resolve(null)
     const user = this.users.find((candidate) =>
-      keys.every((key) => candidate.getAttribute(key) === credentials[key]),
+      keys.every((key) => attributeOf(candidate, key) === credentials[key]),
     )
     return Promise.resolve(user ?? null)
   }
@@ -122,9 +128,22 @@ export class ArrayUserProvider implements UserProvider {
   }
 }
 
+/** Read an attribute from a user exposing `getAttribute`; anything else has no matchable attributes. */
+function attributeOf(user: Authenticatable, key: string): unknown {
+  if ('getAttribute' in user && typeof user.getAttribute === 'function') {
+    return (user.getAttribute as (name: string) => unknown)(key)
+  }
+  return undefined
+}
+
 /** Whether `user` supports remember-me persistence. */
 function isRememberable(user: Authenticatable): user is Authenticatable & Rememberable {
-  return 'setRememberToken' in user && typeof user.setRememberToken === 'function'
+  return (
+    'setRememberToken' in user &&
+    typeof user.setRememberToken === 'function' &&
+    'getRememberToken' in user &&
+    typeof user.getRememberToken === 'function'
+  )
 }
 
 /** Whether `user` supports password-hash persistence. */

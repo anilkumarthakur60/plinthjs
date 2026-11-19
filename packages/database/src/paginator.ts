@@ -22,6 +22,11 @@ export interface LengthAwarePaginatorJson<T> {
   last_page: number
   from: number | null
   to: number | null
+  path: string | null
+  first_page_url: string | null
+  last_page_url: string | null
+  next_page_url: string | null
+  prev_page_url: string | null
 }
 
 /**
@@ -32,6 +37,43 @@ export interface PaginatorJson<T> {
   data: T[]
   per_page: number
   current_page: number
+  path: string | null
+  first_page_url: string | null
+  next_page_url: string | null
+  prev_page_url: string | null
+}
+
+/** Values allowed in a paginator's extra query string. */
+export type PaginatorQuery = Readonly<Record<string, string | number | boolean | null | undefined>>
+
+/** URL-building options shared by {@link LengthAwarePaginator} and {@link Paginator}. */
+export interface PaginatorOptions {
+  /** The base path (or absolute URL) page links are built on. Without it every URL helper returns `null`. */
+  path?: string
+  /** The query parameter that carries the page number. Defaults to `page`. */
+  pageName?: string
+  /** Extra query parameters kept on every page link (for example the active filters). */
+  query?: PaginatorQuery
+}
+
+/** One entry of {@link LengthAwarePaginator.links}: a page link, a gap, or the previous/next arrows. */
+export interface PaginatorLink {
+  url: string | null
+  label: string
+  page: number | null
+  active: boolean
+}
+
+/** Build `path?query&page=n`, appending to an existing query string when the path has one. */
+function buildPageUrl(options: PaginatorOptions, page: number): string | null {
+  if (options.path === undefined) return null
+  const params = new URLSearchParams()
+  const pageName = options.pageName ?? 'page'
+  for (const [key, value] of Object.entries(options.query ?? {})) {
+    if (value !== null && value !== undefined && key !== pageName) params.set(key, String(value))
+  }
+  params.set(pageName, String(page))
+  return `${options.path}${options.path.includes('?') ? '&' : '?'}${params.toString()}`
 }
 
 /**
@@ -51,6 +93,7 @@ export class LengthAwarePaginator<T> {
     private readonly totalCount: number,
     private readonly perPageCount: number,
     private readonly page: number,
+    private readonly options: PaginatorOptions = {},
   ) {}
 
   /** The records on the current page (the `items()` accessor). */
@@ -101,6 +144,55 @@ export class LengthAwarePaginator<T> {
     return this.page <= 1
   }
 
+  /** The base path the page URLs are built on, or `null` when none was given. */
+  path(): string | null {
+    return this.options.path ?? null
+  }
+
+  /** The URL of a page, or `null` when the paginator has no `path`. */
+  url(page: number): string | null {
+    return buildPageUrl(this.options, Math.max(1, page))
+  }
+
+  /** The URL of the next page, or `null` on the last page or without a `path`. */
+  nextPageUrl(): string | null {
+    return this.hasMorePages() ? this.url(this.page + 1) : null
+  }
+
+  /** The URL of the previous page, or `null` on the first page or without a `path`. */
+  previousPageUrl(): string | null {
+    return this.page > 1 ? this.url(this.page - 1) : null
+  }
+
+  /**
+   * Pagination links for rendering a pager: a "previous" arrow, the pages (a window around the
+   * current page, with `...` gaps, always including the first and last page), and a "next" arrow.
+   */
+  links(): PaginatorLink[] {
+    const last = this.lastPage()
+    const link = (label: string, page: number | null, active = false): PaginatorLink => ({
+      url: page === null ? null : this.url(page),
+      label,
+      page,
+      active,
+    })
+    const out: PaginatorLink[] = [link('Previous', this.page > 1 ? this.page - 1 : null)]
+    // Built in ascending order (first, window, last) so no sort is needed.
+    const shown: number[] = [1]
+    for (let p = Math.max(2, this.page - 2); p <= Math.min(last - 1, this.page + 2); p++) {
+      shown.push(p)
+    }
+    if (last > 1) shown.push(last)
+    let previous = 0
+    for (const p of shown) {
+      if (p - previous > 1) out.push(link('...', null))
+      out.push(link(String(p), p, p === this.page))
+      previous = p
+    }
+    out.push(link('Next', this.hasMorePages() ? this.page + 1 : null))
+    return out
+  }
+
   /** Serialize to the conventional snake_case paginator shape. */
   toJSON(): LengthAwarePaginatorJson<T> {
     return {
@@ -111,6 +203,11 @@ export class LengthAwarePaginator<T> {
       last_page: this.lastPage(),
       from: this.firstItem(),
       to: this.lastItem(),
+      path: this.path(),
+      first_page_url: this.url(1),
+      last_page_url: this.url(this.lastPage()),
+      next_page_url: this.nextPageUrl(),
+      prev_page_url: this.previousPageUrl(),
     }
   }
 }
@@ -132,6 +229,7 @@ export class Paginator<T> {
     private readonly perPageCount: number,
     private readonly page: number,
     private readonly more: boolean,
+    private readonly options: PaginatorOptions = {},
   ) {}
 
   /** The records on the current page (the `items()` accessor). */
@@ -159,13 +257,66 @@ export class Paginator<T> {
     return this.page <= 1
   }
 
+  /** The base path the page URLs are built on, or `null` when none was given. */
+  path(): string | null {
+    return this.options.path ?? null
+  }
+
+  /** The URL of a page, or `null` when the paginator has no `path`. */
+  url(page: number): string | null {
+    return buildPageUrl(this.options, Math.max(1, page))
+  }
+
+  /** The URL of the next page, or `null` when no page follows or there is no `path`. */
+  nextPageUrl(): string | null {
+    return this.more ? this.url(this.page + 1) : null
+  }
+
+  /** The URL of the previous page, or `null` on the first page or without a `path`. */
+  previousPageUrl(): string | null {
+    return this.page > 1 ? this.url(this.page - 1) : null
+  }
+
+  /** Previous and next links (a simple paginator knows no page count to list). */
+  links(): PaginatorLink[] {
+    return [
+      {
+        url: this.previousPageUrl(),
+        label: 'Previous',
+        page: this.page > 1 ? this.page - 1 : null,
+        active: false,
+      },
+      {
+        url: this.nextPageUrl(),
+        label: 'Next',
+        page: this.more ? this.page + 1 : null,
+        active: false,
+      },
+    ]
+  }
+
   /** Serialize to the conventional simple-paginator shape (no `total`/`last_page`). */
   toJSON(): PaginatorJson<T> {
     return {
       data: this.itemsForPage,
       per_page: this.perPageCount,
       current_page: this.page,
+      path: this.path(),
+      first_page_url: this.url(1),
+      next_page_url: this.nextPageUrl(),
+      prev_page_url: this.previousPageUrl(),
     }
+  }
+}
+
+/** Thrown when a cursor string from a request cannot be decoded (tampered or truncated). */
+export class InvalidCursorError extends Error {
+  constructor(readonly cursor: string) {
+    super(
+      `The pagination cursor "${cursor.length > 40 ? `${cursor.slice(0, 40)}...` : cursor}" is malformed. ` +
+        'Pass a cursor string returned by a previous page, or omit it to get the first page.',
+    )
+    this.name = 'InvalidCursorError'
   }
 }
 
@@ -205,6 +356,17 @@ export class Cursor {
       .replaceAll('+', '-')
       .replaceAll('/', '_')
       .replace(/=+$/, '')
+  }
+
+  /**
+   * Decode a cursor produced by {@link Cursor.encode}.
+   *
+   * @throws InvalidCursorError when the string is not a cursor this class produced.
+   */
+  static decode(encoded: string): Cursor {
+    const cursor = Cursor.fromEncoded(encoded)
+    if (cursor === null) throw new InvalidCursorError(encoded)
+    return cursor
   }
 
   /** Decode a cursor produced by {@link Cursor.encode}, or `null` when the string is invalid. */
@@ -298,15 +460,17 @@ export class CursorPaginator<T> {
  * Paginate a {@link QueryBuilder} into a {@link LengthAwarePaginator} - the conventional `paginate()`
  * helper. Runs a `count()` for the grand total and a windowed `forPage().get()` for the page's
  * rows, each against an independent {@link QueryBuilder.clone} so the source query is untouched.
+ * A grouped query is counted by group. Pass `path`/`pageName`/`query` to get page URLs.
  */
 export async function paginate(
   query: QueryBuilder,
   page = 1,
   perPage = 15,
+  options: PaginatorOptions = {},
 ): Promise<LengthAwarePaginator<Row>> {
-  const total = await query.clone().count()
+  const total = await query.clone().countForPagination()
   const items = await query.clone().forPage(page, perPage).get()
-  return new LengthAwarePaginator(items, total, perPage, page)
+  return new LengthAwarePaginator(items, total, perPage, page, options)
 }
 
 /**
@@ -318,6 +482,7 @@ export async function simplePaginate(
   query: QueryBuilder,
   page = 1,
   perPage = 15,
+  options: PaginatorOptions = {},
 ): Promise<Paginator<Row>> {
   const rows = await query
     .clone()
@@ -326,5 +491,5 @@ export async function simplePaginate(
     .get()
   const hasMore = rows.length > perPage
   const items = hasMore ? rows.slice(0, perPage) : rows
-  return new Paginator(items, perPage, page, hasMore)
+  return new Paginator(items, perPage, page, hasMore, options)
 }

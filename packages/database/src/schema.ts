@@ -629,8 +629,8 @@ export class IndexBuilder {
 export type SchemaCommand =
   | { type: 'dropColumn'; columns: string[] }
   | { type: 'renameColumn'; from: string; to: string }
-  | { type: 'dropIndex'; name: string }
-  | { type: 'dropUnique'; name: string }
+  | { type: 'dropIndex'; name: string; columns?: string[] }
+  | { type: 'dropUnique'; name: string; columns?: string[] }
   | { type: 'dropPrimary'; name: string | null }
   | { type: 'dropForeign'; name: string }
   | { type: 'renameIndex'; from: string; to: string }
@@ -660,7 +660,7 @@ function compileCreateStatements(
       : grammar.compileCreate(table, blueprint),
     ...grammar.compileIndexes(table, blueprint),
   ]
-  if (blueprint.commentText !== undefined) {
+  if (blueprint.commentText !== undefined && grammar.supportsTableComments()) {
     statements.push(grammar.compileTableComment(table, blueprint.commentText))
   }
   // Seeds any `->startingValue()`/`->from()` column's next auto-increment/identity value - a
@@ -1435,14 +1435,26 @@ export class Blueprint {
     this.commands.push({ type: 'renameColumn', from, to })
   }
 
-  /** Drop an index by name, or by columns using the default naming. */
+  /**
+   * Drop an index by name, or by columns. When given columns, {@link Schema.table} looks up the
+   * index that really covers them, so it still works after a `renameColumn()` left the index under
+   * its old generated name (a dry-run `toSql()` can only show the default name).
+   */
   dropIndex(index: string | string[]): void {
-    this.commands.push({ type: 'dropIndex', name: this.resolveIndexName(index, 'index') })
+    this.commands.push({
+      type: 'dropIndex',
+      name: this.resolveIndexName(index, 'index'),
+      ...(typeof index === 'string' ? {} : { columns: index }),
+    })
   }
 
   /** Drop a unique index by name or columns. */
   dropUnique(index: string | string[]): void {
-    this.commands.push({ type: 'dropUnique', name: this.resolveIndexName(index, 'unique') })
+    this.commands.push({
+      type: 'dropUnique',
+      name: this.resolveIndexName(index, 'unique'),
+      ...(typeof index === 'string' ? {} : { columns: index }),
+    })
   }
 
   /** Drop the primary key (MySQL; SQLite throws at compile time) -. */
@@ -1564,8 +1576,8 @@ export class Blueprint {
   /**
    * Set the table's comment - compiled as its own statement, run
    * right after CREATE (see {@link compileCreateStatements}), on MySQL/Postgres only; every other
-   * dialect has no table-comment DDL and throws a clear error at compile time instead of silently
-   * doing nothing (see {@link SchemaGrammar.compileTableComment}).
+   * dialect except SQLite has no table-comment DDL and throws a clear error at compile time. SQLite
+   * ignores the comment silently (see {@link SchemaGrammar.supportsTableComments}).
    */
   comment(text: string): void {
     this.commentText = text
@@ -1779,6 +1791,14 @@ export class SchemaGrammar {
    */
   compileAddPrimaryKey(table: string, index: IndexDefinition): string {
     return `ALTER TABLE ${this.wrap(table)} ADD ${this.compilePrimaryKeyClause(index)}`
+  }
+
+  /**
+   * Whether `Blueprint.comment()` is honoured. SQLite has no comment DDL at all, so it ignores the
+   * comment silently (like `after()`) so one migration runs on every driver.
+   */
+  supportsTableComments(): boolean {
+    return true
   }
 
   /**
@@ -2807,6 +2827,11 @@ export class PostgresSchemaGrammar extends SchemaGrammar {
  * columns, or one that introspected them - calls {@link compileRebuild} directly.
  */
 export class SqliteSchemaGrammar extends SchemaGrammar {
+  /** SQLite has no table or column comments; `comment()` is a no-op here. */
+  override supportsTableComments(): boolean {
+    return false
+  }
+
   /**
    * Map a logical {@link ColumnType} to the concrete SQLite type keyword the reference framework emits for it.
    * SQLite only *cares* about the five affinities {@link typeAffinity} already computes (INTEGER,
@@ -3699,8 +3724,48 @@ export class Schema {
   async table(table: string, callback: (blueprint: Blueprint) => void): Promise<void> {
     const blueprint = new Blueprint(table)
     callback(blueprint)
+    await this.resolveDroppedIndexNames(table, blueprint)
     for (const sql of compileTableStatements(table, blueprint, this.grammar)) {
       await this.connection.statement(sql)
+    }
+  }
+
+  /**
+   * Point column-based `dropIndex`/`dropUnique` commands at the index that actually covers those
+   * columns. A column rename keeps an index's old generated name, so the name derived from the
+   * new column names would not exist.
+   */
+  private async resolveDroppedIndexNames(table: string, blueprint: Blueprint): Promise<void> {
+    if (
+      !blueprint.commands.some(
+        (c) => (c.type === 'dropIndex' || c.type === 'dropUnique') && c.columns !== undefined,
+      )
+    ) {
+      return
+    }
+    const existing = await this.getIndexes(table)
+    // Renames queued earlier in this same blueprint have not run yet, so the database still
+    // reports the old column names: map the requested names back through them.
+    const renames: [string, string][] = []
+    for (const command of blueprint.commands) {
+      if (command.type === 'renameColumn') renames.push([command.from, command.to])
+      if (command.type !== 'dropIndex' && command.type !== 'dropUnique') continue
+      if (!command.columns) continue
+      if (existing.some((i) => i.name === command.name)) continue
+      const wanted = command.columns.map((column) => {
+        for (let i = renames.length - 1; i >= 0; i--) {
+          if (renames[i]![1] === column) column = renames[i]![0]
+        }
+        return column
+      })
+      const match = existing.find(
+        (i) =>
+          !i.primary &&
+          i.unique === (command.type === 'dropUnique') &&
+          i.columns.length === wanted.length &&
+          i.columns.every((column, position) => column === wanted[position]),
+      )
+      if (match) command.name = match.name
     }
   }
 

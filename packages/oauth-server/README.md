@@ -52,7 +52,7 @@ const server = new AuthorizationServer({
 })
 
 // Machine-to-machine: no user, no refresh token.
-const issued = server.issueToken('client_credentials', {
+const issued = await server.issueToken('client_credentials', {
   client_id: 'client-1',
   client_secret: 'client-secret',
   scope: 'users:read',
@@ -62,26 +62,26 @@ issued.expiresIn // 3600
 
 // Protect an API.
 const resource = new ResourceServer({ tokens })
-resource.validate(issued.accessToken) // AccessToken | null
-resource.validateForScope(issued.accessToken, 'users:read') // true
+await resource.validate(issued.accessToken) // AccessToken | null
+await resource.validateForScope(issued.accessToken, 'users:read') // true
 ```
 
 ## Authorization code flow
 
 ```ts
 // GET /oauth/authorize: validate, then show the consent screen.
-const request = server.validateAuthorizationRequest(query) // client_id, redirect_uri, scope, state, code_challenge...
+const request = await server.validateAuthorizationRequest(query) // client_id, redirect_uri, scope, state, code_challenge...
 
 // After the user decides:
-const { redirectTo } = server.completeAuthorizationRequest({
+const { redirectTo } = await server.completeAuthorizationRequest({
   request,
   userId: '42',
   approved: true,
 })
 
 // POST /oauth/token: exchange the code (code_verifier required when a PKCE challenge was sent).
-const pair = server.issueToken('authorization_code', body)
-const rotated = server.issueToken('refresh_token', {
+const pair = await server.issueToken('authorization_code', body)
+const rotated = await server.issueToken('refresh_token', {
   refresh_token: pair.refreshToken!,
   client_id: 'client-1',
   client_secret: 'client-secret',
@@ -95,9 +95,9 @@ grant is enabled only when `verifyCredentials: (username, password) => userId | 
 ## Revocation
 
 ```ts
-server.revokeToken(issued.accessToken) // true
-server.revokeToken(pair.accessToken) // also revokes its paired refresh token
-server.revokeToken(rotated.refreshToken!, 'refresh_token') // optional token_type_hint
+await server.revokeToken(issued.accessToken) // true
+await server.revokeToken(pair.accessToken) // also revokes its paired refresh token
+await server.revokeToken(rotated.refreshToken!, 'refresh_token') // optional token_type_hint
 ```
 
 Unknown tokens return `false` rather than throwing (RFC 7009).
@@ -108,19 +108,20 @@ Tokens and codes are opaque, not JWTs: the plaintext `id.secret` is returned onc
 `sha256(secret)` is stored, verified in constant time. Tokens are therefore only verifiable by this
 server. A resolved `AccessToken` exposes `clientId`, `userId`, `scopes`, `can(scope)` and `cant(scope)`.
 
-Every failure throws an `OAuthError` with an RFC 6749 `code`:
+Every failure throws an `OAuthError` with an RFC 6749 `code` and an HTTP `status` (400 by default,
+401 for `invalid_client`, 403 for `access_denied`). `handleTokenRequest(server, { headers, body })`
+runs the whole token endpoint, including HTTP Basic client authentication, and returns
+`{ status, headers, body }` with the RFC 6749 JSON and `Cache-Control: no-store`:
 
 ```ts
-import { OAuthError } from '@plinthjs/oauth-server'
+import { handleTokenRequest } from '@plinthjs/oauth-server'
 
-function tokenEndpoint(grantType: string, params: Record<string, string>) {
-  try {
-    return { status: 200, body: server.issueToken(grantType, params) }
-  } catch (error) {
-    if (error instanceof OAuthError) {
-      return { status: 400, body: error.toResponseBody() } // { error, error_description }
-    }
-    throw error
-  }
-}
+const { status, headers, body } = await handleTokenRequest(server, {
+  headers: { authorization: request.header('authorization') },
+  body: formFields,
+})
 ```
+
+All store interfaces (`ClientStore`, `TokenStore`, `RefreshTokenStore`, `AuthCodeStore`) may return a
+value or a promise (`MaybePromise<T>`), so a database-backed store works directly; the server awaits
+every call.

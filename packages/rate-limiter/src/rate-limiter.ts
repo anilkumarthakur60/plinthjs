@@ -43,6 +43,29 @@ interface Bucket {
   attempts: number
   /** Absolute epoch-ms instant the window resets at; reads/hits past it start a fresh window. */
   expiresAt: number
+  /** The window length the bucket was opened with, so a conflicting later `hit` is detectable. */
+  decaySeconds: number
+}
+
+/** A {@link Limit} paired with the store key it is counted under, from {@link RateLimiter.resolve}. */
+export interface ResolvedLimit {
+  limit: Limit
+  /** The counter key: `name`, the limit's position, and its {@link Limit.key}. */
+  key: string
+}
+
+/** The result of {@link RateLimiter.consume}: whether the request may proceed and why not. */
+export interface ThrottleOutcome {
+  /** `true` when every limit had room and a hit was recorded against each. */
+  allowed: boolean
+  /** Seconds until the blocking window resets (`0` when allowed). */
+  retryAfter: number
+  /** The ceiling of the blocking limit, or of the tightest limit when allowed. */
+  maxAttempts: number
+  /** Attempts left under the tightest limit after this request (`0` when blocked). */
+  remaining: number
+  /** The blocking limit's {@link Limit.response} result, when it set one and the request was blocked. */
+  response?: unknown
 }
 
 /**
@@ -70,6 +93,10 @@ export class RateLimiter {
    *
    * @param key          The throttle key (e.g. `login|127.0.0.1`).
    * @param decaySeconds How long the window lasts when (re)opened. Defaults to 60.
+   * @throws {RangeError} when the key already has a live window opened with a different
+   *         `decaySeconds`. A window keeps the length it was opened with, so silently ignoring the
+   *         new value would hide a misconfiguration; call {@link RateLimiter.resetAttempts} first to
+   *         deliberately switch windows.
    */
   hit(key: string, decaySeconds = 60): number {
     const live = this.liveBucket(key)
@@ -77,9 +104,15 @@ export class RateLimiter {
       const bucket: Bucket = {
         attempts: 1,
         expiresAt: this.now() + decaySeconds * MILLISECONDS_PER_SECOND,
+        decaySeconds,
       }
       this.buckets.set(key, bucket)
       return bucket.attempts
+    }
+    if (live.decaySeconds !== decaySeconds) {
+      throw new RangeError(
+        `Rate limit key "${key}" already has a ${String(live.decaySeconds)}s window; refusing to hit it with decaySeconds=${String(decaySeconds)}. Reset the key first to change the window.`,
+      )
     }
     live.attempts += 1
     return live.attempts
@@ -242,6 +275,53 @@ export class RateLimiter {
     const resolved = this.registeredLimiters.get(name)?.(payload)
     if (resolved === undefined) return []
     return Array.isArray(resolved) ? resolved : [resolved]
+  }
+
+  /**
+   * Resolve a named limiter (see {@link RateLimiter.for}) for a request `payload` into its limits
+   * paired with their counter keys. An unregistered name yields an empty array. The key combines
+   * the name, the limit's position (so layered limits count separately) and {@link Limit.key}.
+   */
+  resolve(name: string, payload?: unknown): ResolvedLimit[] {
+    return this.limiters(name, payload).map((limit, index) => ({
+      limit,
+      key: `${name}:${String(index)}:${limit.key}`,
+    }))
+  }
+
+  /**
+   * Enforce a named limiter for one request: when any resolved limit is exhausted nothing is
+   * recorded and the outcome is blocked (with that limit's {@link Limit.response} result, if any);
+   * otherwise one hit is recorded against every limit. An unregistered name allows the request.
+   */
+  consume(name: string, payload?: unknown): ThrottleOutcome {
+    const resolved = this.resolve(name, payload)
+    for (const { limit, key } of resolved) {
+      if (this.tooManyAttempts(key, limit.maxAttempts)) {
+        const retryAfter = this.availableIn(key)
+        const outcome: ThrottleOutcome = {
+          allowed: false,
+          retryAfter,
+          maxAttempts: limit.maxAttempts,
+          remaining: 0,
+        }
+        if (limit.responseCallback !== undefined) {
+          outcome.response = limit.responseCallback(payload, retryAfter)
+        }
+        return outcome
+      }
+    }
+    let maxAttempts = Number.POSITIVE_INFINITY
+    let remaining = Number.POSITIVE_INFINITY
+    for (const { limit, key } of resolved) {
+      this.hit(key, limit.decaySeconds)
+      const left = this.remaining(key, limit.maxAttempts)
+      if (left < remaining) {
+        remaining = left
+        maxAttempts = limit.maxAttempts
+      }
+    }
+    return { allowed: true, retryAfter: 0, maxAttempts, remaining }
   }
 
   /**

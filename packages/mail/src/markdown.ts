@@ -6,7 +6,7 @@
  *
  * The supported grammar is deliberately small:
  *
- * - `# heading` … `###### heading` - ATX headings, levels 1–6 (`<h1>`…`<h6>`).
+ * - `# heading` … `###### heading` - ATX headings, levels 1 to 6 (`<h1>`…`<h6>`).
  * - `> quote` - a block quote (`<blockquote>`).
  * - `- item` or `* item` - consecutive lines fold into a single `<ul>` of `<li>`s.
  * - blank line - separates paragraphs.
@@ -86,7 +86,7 @@ function stripInline(value: string): string {
   )
 }
 
-/** Count the leading `#` run on a heading line (1–6), or `0` when the line is not a heading. */
+/** Count the leading `#` run on a heading line (1 to 6), or `0` when the line is not a heading. */
 function headingLevel(line: string): number {
   const match = /^(#{1,6})\s+/.exec(line)
   return match ? match[1]!.length : 0
@@ -115,7 +115,7 @@ export function renderMarkdown(lines: readonly string[]): RenderedMarkdown {
     if (listItems.length === 0) return
     const items = listItems.map((item) => `<li>${renderInline(escapeHtml(item))}</li>`).join('')
     html.push(`<ul>${items}</ul>`)
-    for (const item of listItems) text.push(`- ${stripInline(item)}`)
+    text.push(listItems.map((item) => `- ${stripInline(item)}`).join('\n'))
     listItems = []
   }
 

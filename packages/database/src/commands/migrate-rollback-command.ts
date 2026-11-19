@@ -12,7 +12,7 @@ export class MigrateRollbackCommand extends MigrationCommand {
   static override description = 'Rollback the last database migration'
 
   override async handle(): Promise<number> {
-    const migrator = this.newMigrator()
+    const migrator = await this.newMigrator()
     if (!migrator) return 1
 
     const migrations = await this.resolveMigrations()

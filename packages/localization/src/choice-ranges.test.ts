@@ -77,3 +77,34 @@ describe('choice - explicit ranges', () => {
     })
   })
 })
+
+describe('range segments do not consume positional slots', () => {
+  const ru = '{0} нет яблок|:count яблоко|:count яблока|:count яблок'
+  const make = (locale: string): Translator => {
+    const t = new Translator({ locale, fallback: 'en' })
+    t.addLines(locale, { apples: ru, items: '{0} z' })
+    return t
+  }
+
+  it('Russian forms with a leading {0} range', () => {
+    const t = make('ru')
+    expect(t.choice('apples', 0)).toBe('нет яблок')
+    expect(t.choice('apples', 1)).toBe('1 яблоко')
+    expect(t.choice('apples', 3)).toBe('3 яблока')
+    expect(t.choice('apples', 5)).toBe('5 яблок')
+    expect(t.choice('apples', 21)).toBe('21 яблоко')
+  })
+
+  it('Arabic six forms with ranges mixed in', () => {
+    const t = new Translator({ locale: 'ar', fallback: 'en' })
+    t.addLines('ar', { items: '{7} seven|zero|one|two|few|many|other|[1000,*] lots' })
+    expect(t.choice('items', 7)).toBe('seven')
+    expect(t.choice('items', 0)).toBe('zero')
+    expect(t.choice('items', 1)).toBe('one')
+    expect(t.choice('items', 2)).toBe('two')
+    expect(t.choice('items', 5)).toBe('few')
+    expect(t.choice('items', 50)).toBe('many')
+    expect(t.choice('items', 101)).toBe('other')
+    expect(t.choice('items', 5000)).toBe('lots')
+  })
+})

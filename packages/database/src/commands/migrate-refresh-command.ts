@@ -11,7 +11,7 @@ export class MigrateRefreshCommand extends MigrationCommand {
   override async handle(): Promise<number> {
     if (!this.confirmToProceed('This will roll back and re-run every migration.')) return 1
 
-    const migrator = this.newMigrator()
+    const migrator = await this.newMigrator()
     if (!migrator) return 1
 
     const migrations = await this.resolveMigrations()

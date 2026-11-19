@@ -8,11 +8,19 @@
  * `DataSource` seam): `Model.query()` keeps returning that builder unchanged, and `Model.newQuery()`
  * returns this one.
  */
+import { LengthAwarePaginator, Paginator } from '@plinthjs/database'
+
+import { ModelNotFoundError } from './errors'
 import { eagerLoad } from './query-builder'
 
 import type { Model, ModelStatic } from './model'
 import type { EagerLoadSpec } from './query-builder'
-import type { Binding, QueryBuilder as DbQueryBuilder, Row } from '@plinthjs/database'
+import type {
+  Binding,
+  QueryBuilder as DbQueryBuilder,
+  PaginatorOptions,
+  Row,
+} from '@plinthjs/database'
 
 /** A global scope: mutates every {@link ModelBuilder} for the model. */
 export type GlobalScope = (builder: ModelBuilder<Model>) => void
@@ -182,6 +190,62 @@ export class ModelBuilder<M extends Model> {
     return models[0] ?? null
   }
 
+  /** The first hydrated model, or throws {@link ModelNotFoundError}. */
+  async firstOrFail(): Promise<M> {
+    const model = await this.first()
+    if (model === null) throw new ModelNotFoundError(this.model.name)
+    return model
+  }
+
+  // --- Pagination ----------------------------------------------------------
+
+  /**
+   * One page of hydrated models plus the grand total, as a `LengthAwarePaginator<M>`. Scopes (soft
+   * deletes included) apply to both the count and the page; eager `with()` loads apply to the page.
+   * Pass `path`/`pageName`/`query` to get page URLs.
+   */
+  async paginate(
+    page = 1,
+    perPage = 15,
+    options: PaginatorOptions = {},
+  ): Promise<LengthAwarePaginator<M>> {
+    this.applyScopes()
+    const total = await this.query.countForPagination()
+    const models = await this.hydratePage(this.query.clone().forPage(page, perPage))
+    return new LengthAwarePaginator(models, total, perPage, page, options)
+  }
+
+  /** One page of hydrated models without a total, as a `Paginator<M>` (fetches one extra row). */
+  async simplePaginate(
+    page = 1,
+    perPage = 15,
+    options: PaginatorOptions = {},
+  ): Promise<Paginator<M>> {
+    this.applyScopes()
+    const models = await this.hydratePage(
+      this.query
+        .clone()
+        .forPage(page, perPage)
+        .limit(perPage + 1),
+    )
+    const hasMore = models.length > perPage
+    return new Paginator(
+      hasMore ? models.slice(0, perPage) : models,
+      perPage,
+      page,
+      hasMore,
+      options,
+    )
+  }
+
+  /** Run an already-scoped query and hydrate its rows, with eager loads. */
+  private async hydratePage(query: DbQueryBuilder): Promise<M[]> {
+    const rows = await query.get()
+    const models = rows.map((row) => this.model.hydrate(row))
+    if (this.eager.length > 0) await eagerLoad(models, this.eager)
+    return models
+  }
+
   // --- firstOrNew / firstOrCreate / updateOrCreate -------------------------
 
   /**
@@ -312,8 +376,22 @@ export class ModelBuilder<M extends Model> {
     return this.query.update(values)
   }
 
-  /** Delete the matching rows in bulk, returning the affected-row count. */
+  /**
+   * Delete the matching rows in bulk, returning the affected-row count. On a `softDeletes` model
+   * this sets `deleted_at` (and `updated_at` when timestamps are on) instead of removing the rows;
+   * use {@link forceDelete} for the real DELETE. Bulk deletes fire no model events.
+   */
   async delete(): Promise<number> {
+    this.applyScopes()
+    if (!this.model.softDeletes) return this.query.delete()
+    const now = this.model.now().toISOString()
+    const values: Row = { [this.model.deletedAtColumn]: now }
+    if (this.model.timestamps) values[this.model.updatedAtColumn] = now
+    return this.query.update(values)
+  }
+
+  /** Really delete the matching rows in bulk, even on a `softDeletes` model. */
+  async forceDelete(): Promise<number> {
     this.applyScopes()
     return this.query.delete()
   }

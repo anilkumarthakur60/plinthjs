@@ -16,7 +16,7 @@ With pnpm you can leave out `npx`: `pnpm plinth migrate`. The generated `package
 
 ## Installing it
 
-The scaffold adds `@plinthjs/cli` and `tsx` to `devDependencies`. To add it to an existing project:
+The scaffold adds `@plinthjs/cli` to `devDependencies` and `tsx` to `dependencies`. To add it to an existing project:
 
 ```bash
 pnpm add -D @plinthjs/cli tsx

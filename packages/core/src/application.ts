@@ -5,7 +5,7 @@
 import path from 'node:path'
 
 import { Config, env } from './config'
-import { Container } from './container'
+import { Container, identifierName } from './container'
 
 import type { Identifier } from './container'
 import type { PublishableEntry, ServiceProvider, ServiceProviderClass } from './provider'
@@ -29,7 +29,16 @@ export interface ApplicationOptions {
   config?: Record<string, unknown>
   /** Absolute path to the application root, if known. */
   basePath?: string
-  /** Force the {@link Application.runningInConsole} seam on or off (default: auto-detected). */
+  /**
+   * Directory under `basePath` that holds the application's source tree (`config/`, `database/`,
+   * `bootstrap/`), for layouts that keep sources in `src/`. Default: none (they sit in `basePath`).
+   * `storage/`, `public/` and `resources/` always resolve from `basePath`.
+   */
+  srcPath?: string
+  /**
+   * Whether the app is running from the command line. Default `false`: the console entry sets it
+   * explicitly, because `process.argv` is never empty and cannot tell the two apart.
+   */
   runningInConsole?: boolean
 }
 
@@ -50,10 +59,12 @@ export const CONFIG: symbol = Symbol('plinth.config')
 export class Application extends Container {
   readonly config: Config
   readonly basePath: string | undefined
+  /** The source directory under {@link basePath} (e.g. `src`), or `undefined` for a flat layout. */
+  readonly srcPath: string | undefined
 
   private readonly providers: ServiceProvider[] = []
   private readonly registeredProviders = new Set<ServiceProvider>()
-  private readonly deferredServices = new Map<string | symbol, ServiceProvider>()
+  private readonly deferredServices = new Map<Identifier, ServiceProvider>()
   private readonly bootingCallbacks: BootCallback[] = []
   private readonly bootedCallbacks: BootCallback[] = []
   private readonly terminatingCallbacks: TerminatingCallback[] = []
@@ -72,6 +83,7 @@ export class Application extends Container {
     super()
     this.config = new Config(options.config ?? {})
     this.basePath = options.basePath
+    this.srcPath = options.srcPath
     this.consoleFlag = options.runningInConsole
     // Make the app and config resolvable from within the container.
     this.instance(APP, this)
@@ -184,42 +196,48 @@ export class Application extends Container {
 
   /**
    * Resolve an identifier, registering any {@link ServiceProvider.isDeferred deferred} provider
-   * that provides it first. Overrides {@link Container.make} additively: an abstract that is not
-   * yet bound but is provided by a known deferred provider triggers that provider's lazy
+   * that provides it first (string, symbol and class tokens are all supported). An abstract that is
+   * not yet bound but is provided by a known deferred provider triggers that provider's lazy
    * registration before resolution proceeds exactly as before.
    *
-   * Deviation: the container's `make` is synchronous, so a deferred provider's
-   * `register()` (and its `boot()`, when the app has already booted) is invoked synchronously here
-   * - any promise it returns is not awaited on this path. Deferred providers resolved lazily via
-   * `make` must therefore establish their bindings synchronously (the common case). Use
-   * {@link registerDeferredProvider} directly when async registration must be awaited.
+   * `make` is synchronous, so a deferred provider resolved through it must register (and boot, when
+   * the app has already booted) synchronously. If its `register()` or `boot()` returns a promise
+   * this throws a clear error instead of silently leaving a half-built service; use
+   * {@link makeAsync} for providers with async lifecycle methods.
    */
   override make<T>(abstract: Identifier<T>, params: Record<string, unknown> = {}): T {
-    if (
-      (typeof abstract === 'string' || typeof abstract === 'symbol') &&
-      this.deferredServices.has(abstract) &&
-      !this.bound(abstract)
-    ) {
-      this.loadDeferredProviderSync(this.deferredServices.get(abstract)!)
+    if (this.deferredServices.has(abstract) && !this.bound(abstract)) {
+      this.loadDeferredProviderSync(this.deferredServices.get(abstract)!, abstract)
+    }
+    return super.make<T>(abstract, params)
+  }
+
+  /**
+   * Like {@link make}, but awaits an async deferred provider's `register()`/`boot()` first. Use it
+   * for any deferred service whose provider has an async lifecycle.
+   */
+  async makeAsync<T>(abstract: Identifier<T>, params: Record<string, unknown> = {}): Promise<T> {
+    if (this.deferredServices.has(abstract) && !this.bound(abstract)) {
+      await this.registerDeferredProvider(this.deferredServices.get(abstract)!)
     }
     return super.make<T>(abstract, params)
   }
 
   /** Is `abstract` provided by a registered-but-deferred provider that has not yet loaded? */
-  isDeferredService(abstract: string | symbol): boolean {
+  isDeferredService(abstract: Identifier): boolean {
     return this.deferredServices.has(abstract)
   }
 
   /** Synchronous deferred registration used by the {@link make} resolve hook. */
-  private loadDeferredProviderSync(provider: ServiceProvider): void {
+  private loadDeferredProviderSync(provider: ServiceProvider, requested: Identifier): void {
     for (const abstract of provider.provides()) {
       this.deferredServices.delete(abstract)
     }
     if (this.registeredProviders.has(provider)) return
     this.providers.push(provider)
     this.registeredProviders.add(provider)
-    settle(provider.register())
-    if (this.hasBooted) settle(provider.boot())
+    assertSync(provider.register(), provider, 'register', requested)
+    if (this.hasBooted) assertSync(provider.boot(), provider, 'boot', requested)
   }
 
   // --- Asset publishing ----------------------------------------------------
@@ -316,17 +334,15 @@ export class Application extends Container {
   // --- Console -------------------------------------------------------------
 
   /**
-   * Whether the application is running from the command line. A settable seam: defaults to the
-   * `runningInConsole` option if provided, else auto-detects via `process.argv`. Override it for
-   * tests with {@link setRunningInConsole}.
+   * Whether the application is running from the command line. An explicit flag: `false` unless
+   * the `runningInConsole` option or {@link setRunningInConsole} (called by the console entry)
+   * says otherwise.
    */
   runningInConsole(): boolean {
-    if (this.consoleFlag !== undefined) return this.consoleFlag
-    const argv: string[] | undefined = typeof process === 'undefined' ? undefined : process.argv
-    return argv !== undefined && argv.length > 0
+    return this.consoleFlag ?? false
   }
 
-  /** Force {@link runningInConsole} on or off; pass `undefined` to restore auto-detection. */
+  /** Set {@link runningInConsole}; pass `undefined` to reset it to the default (`false`). */
   setRunningInConsole(value: boolean | undefined): this {
     this.consoleFlag = value
     return this
@@ -368,9 +384,9 @@ export class Application extends Container {
     return path.join(this.resolveBasePath(), ...segments)
   }
 
-  /** The `config/` directory (optionally joined with further segments). */
+  /** The `config/` directory, under {@link srcPath} when set (optionally joined with further segments). */
   configPath(...segments: string[]): string {
-    return path.join(this.resolveBasePath(), 'config', ...segments)
+    return path.join(this.resolveSourceRoot(), 'config', ...segments)
   }
 
   /** The `storage/` directory (optionally joined with further segments). */
@@ -378,9 +394,9 @@ export class Application extends Container {
     return path.join(this.resolveBasePath(), 'storage', ...segments)
   }
 
-  /** The `database/` directory (optionally joined with further segments). */
+  /** The `database/` directory, under {@link srcPath} when set (optionally joined with further segments). */
   databasePath(...segments: string[]): string {
-    return path.join(this.resolveBasePath(), 'database', ...segments)
+    return path.join(this.resolveSourceRoot(), 'database', ...segments)
   }
 
   /** The `public/` directory (optionally joined with further segments). */
@@ -388,14 +404,19 @@ export class Application extends Container {
     return path.join(this.resolveBasePath(), 'public', ...segments)
   }
 
-  /** The `bootstrap/` directory (optionally joined with further segments). */
+  /** The `bootstrap/` directory, under {@link srcPath} when set (optionally joined with further segments). */
   bootstrapPath(...segments: string[]): string {
-    return path.join(this.resolveBasePath(), 'bootstrap', ...segments)
+    return path.join(this.resolveSourceRoot(), 'bootstrap', ...segments)
   }
 
   /** The `resources/` directory (optionally joined with further segments). */
   resourcePath(...segments: string[]): string {
     return path.join(this.resolveBasePath(), 'resources', ...segments)
+  }
+
+  private resolveSourceRoot(): string {
+    const base = this.resolveBasePath()
+    return this.srcPath === undefined ? base : path.join(base, this.srcPath)
   }
 
   private resolveBasePath(): string {
@@ -445,15 +466,22 @@ export class Application extends Container {
 }
 
 /**
- * Discard a provider lifecycle result on the synchronous deferred-resolution path: a `void` return
- * is a no-op, while a stray promise gets a no-op rejection handler so it never surfaces as an
- * unhandled rejection (it is intentionally not awaited - `make` is synchronous). Passing the value
- * to this function also satisfies the no-floating-promises rule.
+ * Guard the synchronous deferred-resolution path: a `void` return is fine, a promise means the
+ * provider needs {@link Application.makeAsync}. The stray promise gets a no-op rejection handler so
+ * it cannot surface as an unhandled rejection on top of the thrown error.
  */
-function settle(result: void | Promise<void>): void {
+function assertSync(
+  result: void | Promise<void>,
+  provider: ServiceProvider,
+  phase: 'register' | 'boot',
+  requested: Identifier,
+): void {
   if (result instanceof Promise) {
     result.catch(() => {
-      /* swallow: the sync resolve path cannot propagate this; callers must register synchronously */
+      /* the thrown error below already reports the misuse */
     })
+    throw new Error(
+      `Deferred provider ${provider.constructor.name} has an async ${phase}() but [${identifierName(requested)}] was resolved with the synchronous make(). Use "await app.makeAsync(...)" or register the provider eagerly.`,
+    )
   }
 }

@@ -80,8 +80,15 @@ describe('Request host/scheme accessors', () => {
     const proxied = new Request({
       url: '/x',
       headers: { host: 'acme.test', 'x-forwarded-proto': 'https' },
+      trustedProxies: true,
     })
     expect(proxied.schemeAndHttpHost()).toBe('https://acme.test')
+    const forged = new Request({
+      url: '/x',
+      headers: { host: 'acme.test', 'x-forwarded-proto': 'https' },
+    })
+    expect(forged.schemeAndHttpHost()).toBe('http://acme.test')
+    expect(forged.isSecure()).toBe(false)
   })
 
   it('host accessors are undefined without a Host header', () => {

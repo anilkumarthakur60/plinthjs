@@ -7,13 +7,17 @@
  *
  * {@link CollectionEngine} keeps everything in memory (a `Map<index, Map<key, document>>`), matching
  * the way the conventional `CollectionEngine` filters an in-memory collection rather than calling out to a
- * search service. Matching is token-based: a document matches when the concatenation of its field
- * values contains every token of the query (an empty query matches all), then `where`/`whereIn`
- * equality constraints filter, results are ranked by how many query tokens hit (relevance), and ties
- * break by key for a deterministic, stable order.
+ * search service. Matching is token-based: by default a document matches when it contains every
+ * token of the query (an empty query matches all; `match: 'any'` relaxes this to at least one), then
+ * `where`/`whereIn` equality constraints filter. Results are ranked by a weighted relevance score
+ * (exact word 3, word prefix 2, substring 1 per token) and ties break by key for a deterministic,
+ * stable order.
  */
 
 import type { SearchKey, SearchableDocument } from './searchable'
+
+/** A value or a promise of it: the return type of every {@link Engine} method. */
+export type MaybePromise<T> = T | Promise<T>
 
 /** A `where(field, value)` equality constraint, the engine-level shape a {@link Builder} emits. */
 export interface WhereConstraint {
@@ -63,14 +67,14 @@ export interface SearchQuery {
 
 /**
  * A single hit returned by {@link Engine.search}: the matched document, its key, and its relevance
- * score (token-match count). Higher `score` ranks first.
+ * score (see {@link CollectionEngine}). Higher `score` ranks first.
  */
 export interface EngineHit {
   /** The matched document's key. */
   key: SearchKey
   /** The matched document. */
   document: SearchableDocument
-  /** Relevance - the number of query tokens that matched (0 for an empty/match-all query). */
+  /** Relevance: weighted token matches (0 for an empty/match-all query). */
   score: number
 }
 
@@ -83,24 +87,30 @@ export interface EngineResults {
 }
 
 /**
- * The `Engine` contract - the document store + matcher a {@link Builder} runs against. Methods are
- * synchronous here (the in-memory engine needs no IO) but return concrete values a remote engine
- * could just as well produce.
+ * The `Engine` contract - the document store + matcher a {@link Builder} runs against. Every method
+ * may return its value directly (the in-memory engine) or a promise (a remote engine); the builder
+ * and manager offer `*Async` terminals that await either, and sync terminals that throw a clear
+ * error if an engine hands back a promise.
  */
 export interface Engine {
   /** Upsert `documents` into `index`, keyed by each document's search key. The `update` of Search. */
-  update: (index: string, documents: readonly IndexedDocument[]) => void
+  update: (index: string, documents: readonly IndexedDocument[]) => MaybePromise<void>
   /** Remove the documents with `keys` from `index`. The `delete` of Search. */
-  delete: (index: string, keys: readonly SearchKey[]) => void
+  delete: (index: string, keys: readonly SearchKey[]) => MaybePromise<void>
   /** Match `query` against `index` and return ranked, ordered, limited {@link EngineResults}. */
-  search: (index: string, query: SearchQuery) => EngineResults
+  search: (index: string, query: SearchQuery) => MaybePromise<EngineResults>
   /**
    * Match `query` against `index` and return just the `perPage` slice for `page` (1-based) plus the
    * grand total - the engine half of {@link Builder.paginate}.
    */
-  paginate: (index: string, query: SearchQuery, perPage: number, page: number) => EngineResults
+  paginate: (
+    index: string,
+    query: SearchQuery,
+    perPage: number,
+    page: number,
+  ) => MaybePromise<EngineResults>
   /** Drop every document in `index`. The `flush` of Search. */
-  flush: (index: string) => void
+  flush: (index: string) => MaybePromise<void>
 }
 
 /** A document paired with its key, the unit {@link Engine.update} stores. */
@@ -154,20 +164,41 @@ function matchesConstraints(document: SearchableDocument, query: SearchQuery): b
   return true
 }
 
+/** Weight of a query token that equals a whole word of the document. */
+const EXACT_WEIGHT = 3
+/** Weight of a query token that is a prefix of a word (search-as-you-type). */
+const PREFIX_WEIGHT = 2
+/** Weight of a query token found only inside a word. */
+const SUBSTRING_WEIGHT = 1
+
+/** How query tokens must match: every one (`'all'`, the default) or at least one (`'any'`). */
+export type MatchMode = 'all' | 'any'
+
 /**
- * Score `document` against the query tokens: 0 when the query is empty (match-all), otherwise the
- * number of tokens found in the haystack - but `-1` (a sentinel "no match") if any token is missing,
- * since a document must contain *all* tokens to match at all.
+ * Score `document` against the query tokens. Each token earns its best weight (exact word 3, word
+ * prefix 2, substring 1, none 0) and the score is the sum, so documents matching more tokens, or
+ * matching them more exactly, rank higher. Returns `-1` ("no match") when `mode` is `'all'` and any
+ * token has weight 0, or when `mode` is `'any'` and every token does. An empty query scores 0.
  */
-function score(document: SearchableDocument, tokens: readonly string[]): number {
+function score(document: SearchableDocument, tokens: readonly string[], mode: MatchMode): number {
   if (tokens.length === 0) return 0
   const hay = haystack(document)
-  let hits = 0
+  const words = tokenize(hay)
+  let total = 0
+  let matched = 0
   for (const token of tokens) {
-    if (!hay.includes(token)) return -1
-    hits += 1
+    let weight = 0
+    if (words.includes(token)) weight = EXACT_WEIGHT
+    else if (words.some((word) => word.startsWith(token))) weight = PREFIX_WEIGHT
+    else if (hay.includes(token)) weight = SUBSTRING_WEIGHT
+    if (weight === 0) {
+      if (mode === 'all') return -1
+    } else {
+      matched += 1
+      total += weight
+    }
   }
-  return hits
+  return matched === 0 ? -1 : total
 }
 
 /** Compare two field values for `orderBy`: numbers numerically, everything else by stringified form. */
@@ -197,6 +228,19 @@ function compareHits(a: EngineHit, b: EngineHit, orders: readonly OrderClause[])
  */
 export class CollectionEngine implements Engine {
   private readonly indexes = new Map<string, Map<SearchKey, SearchableDocument>>()
+  private readonly mode: MatchMode
+  private readonly keyField: string
+
+  /**
+   * @param options `match`: `'all'` (default) requires every query token, `'any'` returns documents
+   *                matching at least one, ranked by relevance. `keyField`: the document field that
+   *                holds the search key (default `'id'`), used to re-pair documents returned by a
+   *                `query(callback)` that built new objects.
+   */
+  constructor(options: { match?: MatchMode; keyField?: string } = {}) {
+    this.mode = options.match ?? 'all'
+    this.keyField = options.keyField ?? 'id'
+  }
 
   /** The index's document map, created empty on first access. */
   private indexFor(index: string): Map<SearchKey, SearchableDocument> {
@@ -253,12 +297,12 @@ export class CollectionEngine implements Engine {
     const matched: EngineHit[] = []
     for (const [key, document] of store) {
       if (!matchesConstraints(document, query)) continue
-      const relevance = score(document, tokens)
+      const relevance = score(document, tokens, this.mode)
       if (relevance < 0) continue
       matched.push({ key, document, score: relevance })
     }
 
-    const refined = applyCallbacks(matched, query.callbacks)
+    const refined = applyCallbacks(matched, query.callbacks, this.keyField)
     refined.sort((a, b) => compareHits(a, b, query.orders))
     return refined
   }
@@ -266,17 +310,21 @@ export class CollectionEngine implements Engine {
 
 /**
  * Apply the raw `query(cb)` refinements. Each callback rewrites the matched *documents*; the result is
- * re-paired with the original hits by reference so keys and scores survive the round-trip, and any
- * document a callback drops is filtered out.
+ * re-paired with the original hits so keys and scores survive. A returned document is matched by
+ * reference first, then by its `keyField` value, then by deep equality, so a callback may return
+ * fresh objects (`map(d => ({ ...d }))`) without losing results. Documents that match no hit are dropped.
  */
 function applyCallbacks(
   hits: readonly EngineHit[],
   callbacks: readonly ((documents: SearchableDocument[]) => SearchableDocument[])[],
+  keyField: string,
 ): EngineHit[] {
   if (callbacks.length === 0) return [...hits]
   const byDocument = new Map<SearchableDocument, EngineHit>()
+  const byKey = new Map<string, EngineHit>()
   for (const hit of hits) {
     byDocument.set(hit.document, hit)
+    byKey.set(String(hit.key), hit)
   }
   let documents = hits.map((hit) => hit.document)
   for (const callback of callbacks) {
@@ -284,7 +332,15 @@ function applyCallbacks(
   }
   const refined: EngineHit[] = []
   for (const document of documents) {
-    const hit = byDocument.get(document)
+    let hit = byDocument.get(document)
+    if (hit === undefined) {
+      const key = document[keyField]
+      if (typeof key === 'string' || typeof key === 'number') hit = byKey.get(String(key))
+    }
+    if (hit === undefined) {
+      const json = JSON.stringify(document)
+      hit = hits.find((candidate) => JSON.stringify(candidate.document) === json)
+    }
     if (hit !== undefined) refined.push(hit)
   }
   return refined

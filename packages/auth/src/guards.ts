@@ -65,6 +65,13 @@ export interface SessionGuardOptions {
   request?: Request
   /** Optional event dispatcher; when unset no events are dispatched. */
   events?: AuthEvents
+  /**
+   * Rotates the session id on login, the defence against session fixation. Defaults to calling
+   * `session.regenerate()` with a fresh random id (which also destroys the old store entry when the
+   * session is saved by the `SessionManager`). Pass `false` to opt out (not recommended) or a
+   * function to rotate in your own way.
+   */
+  regenerateSession?: false | (() => void)
 }
 
 /** Session-backed, stateful guard. */
@@ -77,6 +84,8 @@ export class SessionGuard implements StatefulGuard {
   private request: Request | undefined
   private readonly name: string
   private readonly events: AuthEvents | undefined
+  private readonly regenerateSession: false | (() => void)
+  private pendingRecaller: string | null = null
 
   constructor(
     private readonly provider: UserProvider,
@@ -87,6 +96,11 @@ export class SessionGuard implements StatefulGuard {
     this.name = options.name ?? 'web'
     this.request = options.request
     this.events = options.events
+    this.regenerateSession =
+      options.regenerateSession ??
+      ((): void => {
+        this.session.regenerate(randomBytes(20).toString('hex'))
+      })
   }
 
   async user(): Promise<Authenticatable | null> {
@@ -117,8 +131,24 @@ export class SessionGuard implements StatefulGuard {
     return this.hasValidCredentials(user, credentials)
   }
 
-  async attempt(credentials: Credentials): Promise<boolean> {
-    return this.attemptWhen(credentials)
+  /**
+   * Validate credentials and log the user in. With `remember` set, a remember-me token is issued
+   * through the provider (as {@link SessionGuard.remember} does) and the recaller cookie value is
+   * held for {@link SessionGuard.pullRecaller}; the `Login` event carries `remember: true`.
+   */
+  async attempt(credentials: Credentials, remember = false): Promise<boolean> {
+    return this.attemptWhen(credentials, [], remember)
+  }
+
+  /**
+   * The recaller cookie value (`id|token`) issued by the last remembered {@link SessionGuard.attempt},
+   * returned once and then cleared. Write it to a long-lived cookie (see
+   * {@link SessionGuard.getRememberDuration}); `null` when no remember-me login just happened.
+   */
+  pullRecaller(): string | null {
+    const value = this.pendingRecaller
+    this.pendingRecaller = null
+    return value
   }
 
   /**
@@ -129,6 +159,7 @@ export class SessionGuard implements StatefulGuard {
   async attemptWhen(
     credentials: Credentials,
     callbacks: AttemptCallback | readonly AttemptCallback[] = [],
+    remember = false,
   ): Promise<boolean> {
     this.events?.dispatch(new Attempting(this.name, credentials))
     const user = await this.provider.retrieveByCredentials(credentials)
@@ -139,7 +170,8 @@ export class SessionGuard implements StatefulGuard {
       (await this.shouldLogin(callbacks, user))
     ) {
       await this.provider.rehashPasswordIfRequired?.(user, credentials)
-      this.login(user)
+      if (remember) this.pendingRecaller = await this.remember(user)
+      this.login(user, remember)
       return true
     }
     this.events?.dispatch(new Failed(this.name, user, credentials))
@@ -157,9 +189,9 @@ export class SessionGuard implements StatefulGuard {
     return false
   }
 
-  login(user: Authenticatable): void {
+  login(user: Authenticatable, remember = false): void {
     this.updateSession(user)
-    this.events?.dispatch(new Login(this.name, user, false))
+    this.events?.dispatch(new Login(this.name, user, remember))
     this.setUser(user)
   }
 
@@ -299,8 +331,10 @@ export class SessionGuard implements StatefulGuard {
     return user
   }
 
-  /** Persist the user's id and current password hash into the session. */
+  /** Rotate the session id, then persist the user's id and current password hash into the session. */
   private updateSession(user: Authenticatable): void {
+    // Rotate first so nothing a pre-login id holder knows about survives into the logged-in session.
+    if (this.regenerateSession !== false) this.regenerateSession()
     this.session.put(this.key, user.getAuthIdentifier())
     this.session.put(PASSWORD_HASH_SESSION_KEY, user.getAuthPassword())
   }

@@ -4,11 +4,13 @@
  */
 
 import { Command } from './command'
+import { GeneratorCommand } from './generator-command'
 import { Input } from './input'
 import { Output } from './output'
 import { parseInput, parseSignature } from './signature'
 
 import type { CommandClass } from './command'
+import type { Filesystem } from './filesystem'
 import type { ParsedSignature } from './signature'
 
 /** A registered command: its class plus the once-parsed signature, cached for fast dispatch. */
@@ -20,10 +22,17 @@ interface Registration {
 /**
  * `Kernel` - registers and dispatches console commands. Output is injectable per call so the kernel never touches `process` on its own.
  */
+export interface KernelOptions {
+  /** Filesystem handed to every {@link GeneratorCommand} the kernel runs (default: each uses its own). */
+  files?: Filesystem
+}
+
 export class Kernel {
   private readonly registry = new Map<string, Registration>()
+  private readonly files: Filesystem | undefined
 
-  constructor() {
+  constructor(options: KernelOptions = {}) {
+    this.files = options.files
     // The framework ships a `list` command that introspects the kernel - registered eagerly so it
     // is always available, following the usual default `list` command.
     this.register(makeListCommand(this))
@@ -69,6 +78,9 @@ export class Kernel {
 
     const bound = parseInput(argv, registration.parsed)
     const command = new registration.commandClass()
+    if (this.files !== undefined && command instanceof GeneratorCommand) {
+      command.usingFilesystem(this.files)
+    }
     command.bind(bound, output, input)
     // Let the command re-enter the kernel via this.call()/callSilently() - the runner mirrors
     // Attach the console application to the dispatched command.
@@ -142,8 +154,8 @@ function makeListCommand(kernel: Kernel): CommandClass {
  * Convenience factory for a fresh {@link Kernel}, optionally pre-registering a batch of command
  * classes.
  */
-export function createKernel(commands: CommandClass[] = []): Kernel {
-  const kernel = new Kernel()
+export function createKernel(commands: CommandClass[] = [], options: KernelOptions = {}): Kernel {
+  const kernel = new Kernel(options)
   for (const commandClass of commands) {
     kernel.register(commandClass)
   }

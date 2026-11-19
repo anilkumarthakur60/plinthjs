@@ -135,29 +135,31 @@ export class Client implements ClientAttributes {
   }
 }
 
+/** A value or a promise of it: store methods may be synchronous or asynchronous. */
+export type MaybePromise<T> = T | Promise<T>
+
 /**
  * The persistence seam for clients - a repository of clients. Lookups are by
  * `client_id`. {@link ArrayClientStore} ships an in-memory implementation.
  */
 export interface ClientStore {
   /** Find a client by id, or `undefined` if none is stored. */
-  find(id: string): Client | undefined
+  find(id: string): MaybePromise<Client | undefined>
   /** Persist (insert or replace) a client, keyed by its id. */
-  save(client: Client): void
+  save(client: Client): MaybePromise<void>
   /** Delete the client with the given id, if present. */
-  delete(id: string): void
+  delete(id: string): MaybePromise<void>
   /** Every stored client. */
-  all(): Client[]
+  all(): MaybePromise<Client[]>
 }
 
 /**
- * Free-function form of {@link ClientStore.find}: look a client up by id, or `undefined`. Exists so
+ * Free-function form of {@link ClientStore.find}: look a client up by id, or `undefined` (always a promise). Exists so
  * callers can read a store without tripping `unicorn/no-array-callback-reference`, which cannot tell
  * a repository's `.find(id)` apart from `Array.prototype.find` (the collision is resolved here once).
  */
-export function findClient(store: ClientStore, id: string): Client | undefined {
-  // eslint-disable-next-line unicorn/no-array-callback-reference -- repository lookup, not Array#find
-  return store.find(id)
+export async function findClient(store: ClientStore, id: string): Promise<Client | undefined> {
+  return await store.find(id)
 }
 
 /**

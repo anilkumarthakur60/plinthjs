@@ -10,7 +10,7 @@ export class MigrateCommand extends MigrationCommand {
   static override description = 'Run the database migrations'
 
   override async handle(): Promise<number> {
-    const migrator = this.newMigrator()
+    const migrator = await this.newMigrator()
     if (!migrator) return 1
 
     const migrations = await this.resolveMigrations()

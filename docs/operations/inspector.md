@@ -37,7 +37,7 @@ const inspector = new Inspector({
 })
 ```
 
-By default entry ids are `entry-1`, `entry-2` and so on, from a counter that lives in that one process. If you run several processes (see [Persistent Server](/operations/persistent-server)) or persist entries somewhere shared, supply your own `ids` generator so ids stay unique.
+By default entry ids and batch ids are random UUIDs, so they stay unique across processes (see [Persistent Server](/operations/persistent-server)) and a shared store. Inject `ids` and `batchIds` (for example a counter) when a test needs predictable ids. `slowQueryMs` sets the default threshold for tagging queries `slow` (100 ms).
 
 ## Recording entries
 
@@ -93,7 +93,7 @@ const draft = requestEntry({ method: 'POST', uri: '/orders' })
 inspector.record(draft.type, draft.content, draft.tags)
 ```
 
-`queryEntry(sql, bindings, timeMs, slowMs = 100)` is the only builder with a tunable threshold. `recordQuery` always uses the default of 100 ms.
+`queryEntry(sql, bindings, timeMs, slowMs = 100)` takes the threshold directly. `inspector.recordQuery(sql, bindings, timeMs, tags?, slowMs?)` takes it as its last argument and otherwise uses the `slowQueryMs` constructor option (default 100).
 
 The full set of builders is `requestEntry`, `queryEntry`, `exceptionEntry`, `eventEntry`, `jobEntry`, `cacheEntry`, `mailEntry` and `logEntry`.
 
@@ -113,10 +113,10 @@ inspector.entries({ batchId: 'req-1' }) // => the two entries above, newest firs
 inspector.currentBatch() // => 'default' again
 ```
 
-`newBatch()` generates an id, makes it the current batch and returns it. Unlike `withBatch` it never switches back, so use it only when something else manages the scope.
+`newBatch()` generates an id, makes it the current batch for the current async context and returns it. It stays current until `endBatch()` (or the next `newBatch()`), so use it only when something else manages the scope; prefer `withBatch` when the scope has a clear end.
 
-::: warning
-The current batch is a single value on the recorder, not tied to an async context. `withBatch` restores the previous batch as soon as the callback returns, so with an async callback only the code that runs before the first `await` is recorded under your batch id. Later entries land in whatever batch is active then. If concurrent requests must be grouped, set the batch id yourself on each entry with a tagger, or record from a place that runs synchronously.
+::: info
+The batch id is held in `AsyncLocalStorage`, so it follows async work: with an async callback, entries recorded after an `await` still land in your batch, and concurrent `withBatch` calls never see each other's id.
 :::
 
 ## Taggers and filters
@@ -258,6 +258,6 @@ it('records slow queries', () => {
 })
 ```
 
-Note that when you pass `ids` without `batchIds`, batch ids come from the same generator. See [Testing](/testing/overview) for more.
+When you pass `ids` without `batchIds`, batch ids still come from their own random generator, never from the entry id sequence. See [Testing](/testing/overview) for more.
 
 For aggregated numbers (slowest routes, p95 durations) rather than individual entries, see [Monitor](/operations/monitor).

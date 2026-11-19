@@ -10,9 +10,10 @@
  * `skipIfBatchCancelled` middleware) can consult `job.batch()`.
  */
 
-import { runThroughMiddleware } from './job'
+import { SyncQueue } from './queue'
 
 import type { Job } from './job'
+import type { Queue } from './queue'
 
 /** A callback invoked with the finished {@link Batch} once all jobs complete successfully. */
 export type BatchThenCallback = (batch: Batch) => void | Promise<void>
@@ -101,12 +102,16 @@ export class Batch {
   private finishedFlag = false
   private cancelledFlag = false
   private allowsFailuresFlag = false
+  private queue: Queue | undefined
+  private readonly inflight: Promise<void>[] = []
 
   /**
-   * @param jobs The jobs to group; each is linked back to this batch via {@link Job.withBatch}.
-   * @param id   Optional explicit id; a deterministic `batch-N` id is generated when omitted.
+   * @param jobs  The jobs to group; each is linked back to this batch via {@link Job.withBatch}.
+   * @param id    Optional explicit id; a deterministic `batch-N` id is generated when omitted.
+   * @param queue Optional queue {@link Batch.dispatch} pushes the jobs onto.
    */
-  constructor(jobs: readonly Job[], id?: string) {
+  constructor(jobs: readonly Job[], id?: string, queue?: Queue) {
+    this.queue = queue
     this.jobs = [...jobs]
     this.pendingJobs = this.jobs.length
     if (id === undefined) {
@@ -152,7 +157,7 @@ export class Batch {
   }
 
   /**
-   * Percentage of jobs that have finished (success or failure), `0`–`100` - the `progress()`
+   * Percentage of jobs that have finished (success or failure), `0` to `100` - the `progress()`
    * equivalent. An empty batch reports `0`, matching the usual guard against dividing by zero.
    */
   progress(): number {
@@ -160,7 +165,7 @@ export class Batch {
     return Math.round(((this.totalJobs - this.pendingJobs) / this.totalJobs) * 100)
   }
 
-  /** Whether {@link Batch.dispatch} has run every job to completion - the `finished()` equivalent. */
+  /** Whether every job has finished (success or failure) and the callbacks have fired - the `finished()` equivalent. */
   finished(): boolean {
     return this.finishedFlag
   }
@@ -187,6 +192,7 @@ export class Batch {
       this.jobs.push(job)
       this.pendingJobs += 1
       job.withBatch(this)
+      if (this.dispatched) this.enqueue(job)
     }
     return this
   }
@@ -219,41 +225,70 @@ export class Batch {
   }
 
   /**
-   * Run every job in the batch, updating the counters and firing the registered callbacks - the
-   * `PendingBatch::dispatch()` equivalent. Resolves with this {@link Batch} so callers can read the
-   * final counters. Jobs run in order, each through its own {@link Job.middleware} pipeline; a
-   * failure does not stop later jobs, matching the usual behaviour. Pair jobs with `skipIfBatchCancelled` to
-   * skip the remainder of a cancelled batch. Jobs {@link Batch.add}ed mid-dispatch are picked up by
-   * the same drain. A middleware `release()` cannot defer inside an inline batch and counts the job
-   * as completed, like the sync driver.
+   * Push every job onto the queue - the `PendingBatch::dispatch()` equivalent. The jobs run through
+   * the driver's normal worker path (queue, retries, backoff, middleware, `failed()` hook, failed-job
+   * store); the worker counts each one as it finishes and fires `onSuccess`/`onFailure`/`onFinally`
+   * when the last job is done. With the default {@link SyncQueue} everything has finished by the
+   * time this resolves; with an asynchronous driver such as {@link ArrayQueue} it resolves once the
+   * jobs are queued and the callbacks fire from the worker. A failure does not stop later jobs
+   * (pair jobs with `skipIfBatchCancelled` to skip the rest of a cancelled batch). Jobs
+   * {@link Batch.add}ed after dispatch are pushed to the same queue straight away. `release()`
+   * inside a batch job re-queues it without counting it, so the batch finishes only when the job
+   * eventually completes or fails.
+   *
+   * @param queue The queue to use; defaults to the one given to the constructor, else a fresh
+   *              {@link SyncQueue}.
    */
-  async dispatch(): Promise<this> {
+  async dispatch(queue?: Queue): Promise<this> {
+    this.queue = queue ?? this.queue ?? new SyncQueue()
     this.dispatched = true
-    // A live for-of: the array iterator re-checks length each step, so jobs add()ed mid-dispatch
-    // are visited by this same drain.
-    for (const job of this.jobs) {
-      try {
-        await runThroughMiddleware(job, job.middleware(), async () => {
-          await job.handle()
-        })
-        job.pullReleaseDelay() // an inline batch cannot defer; a requested release is discarded
-        this.processedJobs += 1
-      } catch (error) {
-        job.pullReleaseDelay()
-        this.failedJobs += 1
-        if (this.failedJobs === 1) this.firstError = error
-      } finally {
-        this.pendingJobs -= 1
-      }
+    if (this.jobs.length === 0) {
+      await this.finish()
+      return this
     }
-    this.finishedFlag = true
+    // Snapshot: a running job may add() to this batch, which enqueues itself.
+    const initial = [...this.jobs]
+    for (const job of initial) this.enqueue(job)
+    while (this.inflight.length > 0) await this.inflight.shift()
+    return this
+  }
 
+  /** {@inheritDoc JobBatch.recordSuccess} */
+  async recordSuccess(_job: Job): Promise<void> {
+    this.processedJobs += 1
+    this.pendingJobs -= 1
+    await this.settleIfDone()
+  }
+
+  /** {@inheritDoc JobBatch.recordFailure} */
+  async recordFailure(_job: Job, error: unknown): Promise<void> {
+    this.failedJobs += 1
+    if (this.failedJobs === 1) this.firstError = error
+    this.pendingJobs -= 1
+    await this.settleIfDone()
+  }
+
+  /** Push one job to the queue, remembering the promise so `dispatch` can await inline runs. */
+  private enqueue(job: Job): void {
+    const queue = this.queue
+    if (queue === undefined) return
+    const pushed = queue.push(job)
+    this.inflight.push(pushed)
+  }
+
+  private async settleIfDone(): Promise<void> {
+    if (this.pendingJobs <= 0 && this.dispatched) await this.finish()
+  }
+
+  /** Mark the batch finished and fire its callbacks, once. */
+  private async finish(): Promise<void> {
+    if (this.finishedFlag) return
+    this.finishedFlag = true
     if (this.failedJobs === 0) {
       if (this.thenCallback) await this.thenCallback(this)
     } else if (this.catchCallback) {
       await this.catchCallback(this, this.firstError)
     }
     if (this.finallyCallback) await this.finallyCallback(this)
-    return this
   }
 }

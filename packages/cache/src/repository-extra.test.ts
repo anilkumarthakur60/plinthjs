@@ -412,3 +412,21 @@ describe('Repository events', () => {
     await repo.flush()
   })
 })
+
+describe('cached null values', () => {
+  it('remember with a null callback runs once and has() is true', async () => {
+    const { Repository } = await import('./repository')
+    const { ArrayStore } = await import('./store')
+    const repo = new Repository(new ArrayStore())
+    let calls = 0
+    const callback = (): null => {
+      calls++
+      return null
+    }
+    expect(await repo.remember('k', 60, callback)).toBeNull()
+    expect(await repo.remember('k', 60, callback)).toBeNull()
+    expect(calls).toBe(1)
+    expect(await repo.has('k')).toBe(true)
+    expect(await repo.get('k')).toBeNull()
+  })
+})

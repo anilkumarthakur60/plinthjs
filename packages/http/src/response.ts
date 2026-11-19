@@ -13,6 +13,7 @@ import { once } from 'node:events'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 
+import type { Request } from './request'
 import type { ServerResponse } from 'node:http'
 
 /** A registered response macro: an arbitrary builder invoked through {@link Response.callMacro}. */
@@ -170,6 +171,28 @@ function serializeCookie(name: string, value: string, options: CookieOptions = {
   return parts.join('; ')
 }
 
+/**
+ * The path-and-query of the request's `Referer`, only when it points at the same host as the
+ * request itself. A foreign or malformed referer yields `undefined`, so `back()` can never be
+ * turned into an open redirect by a forged header.
+ */
+function refererTarget(request: Request): string | undefined {
+  const referer = request.header('referer')
+  if (referer === undefined) return undefined
+  // A local path is same-origin by construction (but `//host` and `/\host` are not local).
+  if (/^\/(?![/\\])/.test(referer)) return referer
+  const origin = request.schemeAndHttpHost()
+  if (origin === undefined) return undefined
+  try {
+    const host = new URL(origin).host
+    const url = new URL(referer)
+    if (url.host.toLowerCase() !== host.toLowerCase()) return undefined
+    return `${url.pathname}${url.search}`
+  } catch {
+    return undefined
+  }
+}
+
 export class Response {
   /** The HTTP status code. */
   status: number
@@ -203,9 +226,28 @@ export class Response {
     this.body = body
   }
 
-  /** Begin building a response with an optional body and status. The `response()` helper equivalent. */
-  static make(body: string | null = null, status = 200): Response {
-    return new Response(body, status)
+  /**
+   * Begin building a response with an optional body, status and headers. A string body defaults to
+   * `Content-Type: text/html; charset=utf-8` (the same as a string returned from a handler) and an
+   * object body is serialized as JSON with `application/json; charset=utf-8`. A `Content-Type`
+   * passed in `headers` (any casing) wins, and a `null` body sets none.
+   */
+  static make(
+    body: string | object | null = null,
+    status = 200,
+    headers: Record<string, string> = {},
+  ): Response {
+    const response = new Response(null, status)
+    if (typeof body === 'string') {
+      response.body = body
+      response.headers['Content-Type'] = 'text/html; charset=utf-8'
+    } else if (body !== null) {
+      response.json(body, status)
+    }
+    const explicit = Object.keys(headers).some((name) => name.toLowerCase() === 'content-type')
+    if (explicit) delete response.headers['Content-Type']
+    Object.assign(response.headers, headers)
+    return response
   }
 
   /** Build a JSON response, serializing `data` and setting `Content-Type`. The `response()->json()` equivalent. */
@@ -242,11 +284,18 @@ export class Response {
    * Build a redirect back to the previous URL, falling back to `fallback` (default `/`) when no
    * referer is known. The `back()` / `redirect()->back()` equivalent.
    *
-   * As a static this has no request in scope, so it relies on `fallback`; middleware that knows the
-   * incoming `Referer` should pass it explicitly.
+   * Without a request in scope this can only use `fallback`. Pass the request
+   * (`Response.back(request, fallback)`) to follow its `Referer` header when that is same-host.
    */
-  static back(fallback = '/', status = 302): Response {
-    return new Response(null, status).redirect(fallback, status)
+  static back(fallback?: string, status?: number): Response
+  static back(request: Request, fallback?: string, status?: number): Response
+  static back(first: Request | string = '/', second: string | number = '/', third = 302): Response {
+    if (typeof first === 'string') {
+      const status = typeof second === 'number' ? second : 302
+      return new Response(null, status).redirect(first, status)
+    }
+    const fallback = typeof second === 'string' ? second : '/'
+    return new Response(null, third).redirect(refererTarget(first) ?? fallback, third)
   }
 
   // --- File responses ------------------------------------------------------

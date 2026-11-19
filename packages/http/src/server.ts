@@ -8,6 +8,7 @@ import { createServer as createNodeServer } from 'node:http'
 import { PayloadTooLargeHttpException, Request } from './request'
 
 import type { HttpKernel } from './kernel'
+import type { TrustedProxies } from './request'
 import type { IncomingMessage, Server, ServerResponse } from 'node:http'
 
 /** Options for {@link createServer}/{@link serve}. */
@@ -18,6 +19,13 @@ export interface ServerOptions {
    * that legitimately accept big uploads.
    */
   maxBodyBytes?: number
+  /**
+   * Which peers may set `X-Forwarded-For` / `X-Real-IP` / `X-Forwarded-Proto` /
+   * `X-Forwarded-Host`: `true` (every peer), a list of exact socket addresses, or a predicate.
+   * Defaults to nobody, so {@link Request.ip} is the socket address and `isSecure()` is false until
+   * you declare the proxy in front of the app.
+   */
+  trustedProxies?: TrustedProxies | undefined
 }
 
 /** Translate one Node request through the kernel and flush the response. */

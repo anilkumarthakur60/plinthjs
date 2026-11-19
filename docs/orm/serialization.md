@@ -58,7 +58,7 @@ class User extends Model {
 
 ## Serializing Models
 
-`toJSON()` returns a plain object. `toObject()` is an alias, and there is no separate `toArray()`.
+`toJSON()` returns a plain object. `toObject()` and `toArray()` are aliases.
 
 ```ts
 const user = await User.create({
@@ -129,7 +129,12 @@ JSON.stringify(found)
 // (the post's internal_note is hidden by Post)
 ```
 
-Loaded relations are always included. `hidden` and `visible` filter columns and appended attributes, not relation names, so a relation you do not want exposed should not be loaded before you serialize.
+A loaded relation is left out when its name is in the parent's `hidden` list or hidden on the instance with `makeHidden()`. A `visible` allow-list lists columns, so it does not remove relations.
+
+```ts
+found.makeHidden('posts')
+JSON.stringify(found) // no "posts" key
+```
 
 ::: tip
 Serialization never triggers a query. The explicit loading model (see [Relationships](/orm/relationships)) guarantees that `toJSON()` only emits data you already fetched.
@@ -139,7 +144,20 @@ Serialization never triggers a query. The explicit loading model (see [Relations
 
 Models do not convert timestamp columns on their own. `created_at` and `updated_at` are stored as ISO 8601 strings, so they appear in that format. Add a `date` or `datetime` cast to your own date columns (for example `verified_at`): they are read as `Date` objects and serialize back to ISO strings. A model with no casts passes stored values through untouched.
 
+## Changing Visibility Per Instance
+
+`makeHidden()` and `makeVisible()` change what one model instance serializes, without touching the class. Both accept names or arrays of names, apply to columns, appended attributes and relation names, and return the model:
+
+```ts
+const user = (await User.find(1))!
+
+user.makeHidden('email').toJSON() // no email
+user.makeVisible('password').toJSON() // password included, although the class hides it
+```
+
+`makeVisible()` also shows a column that a `visible` allow-list omits. The overrides live on the instance only; other instances and the class are unchanged.
+
 ## Gotchas
 
-- Accessors are applied to stored columns during serialization only when the model declares at least one cast. A model with no casts writes the raw column values. Give computed values their own names and use `appends`.
-- There is no per-call override for `hidden` or `visible`. To serialize a model differently in one place, build the shape explicitly with an [API resource](/orm/resources), or define a subclass with different settings as `PublicUser` does above.
+- Accessors are applied to every stored column during serialization, with or without casts. A column with no accessor and no cast is written raw.
+- For a response shape you design separately from the table, build it explicitly with an [API resource](/orm/resources), or define a subclass with different settings as `PublicUser` does above.

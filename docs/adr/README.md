@@ -16,7 +16,7 @@ deleted.
 | [0007](0007-relationship-api-shape.md)            | Relationship API shape (`static relations` registry + reserved loaded-data property) | Accepted               |
 | [0008](0008-eslint-prettier-strict-typescript.md) | ESLint + Prettier with maximal-strict TypeScript                                     | Accepted               |
 
-ADRs 0001–0005 capture the five foundational bets from Part I of the master roadmap. 0006
+ADRs 0001-0005 capture the five foundational bets from Part I of the master roadmap. 0006
 records the codename. 0007 records the relationship-API decision validated by the `@plinthjs/orm`
 prototype (per ADR-0003). 0008 records the move from Biome to ESLint + Prettier and the
 maximal-strict TypeScript configuration.

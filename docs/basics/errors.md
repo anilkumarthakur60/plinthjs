@@ -29,19 +29,18 @@ router.get('/teapot', () => {
 
 `HttpException(status, message?, headers?)` is the general form. The subclasses `NotFoundHttpException` (`404`, default message `Not Found`) and `MethodNotAllowedHttpException` (`405`, takes the list of allowed verbs and sets `Allow`) are what the kernel itself throws for unmatched routes.
 
-There are no separate `abort()` functions. Throwing is the way to stop a request from anywhere, and it keeps the code honest about control flow. If you like short helpers, define them in your application:
+Three helpers throw an `HttpException` for you, from anywhere in a request:
 
 ```ts
-import { HttpException } from '@plinthjs/http'
+import { abort, abortIf, abortUnless } from '@plinthjs/http'
 
-export function abort(status: number, message = ''): never {
-  throw new HttpException(status, message)
-}
-
-export function abortIf(condition: boolean, status: number, message = ''): void {
-  if (condition) abort(status, message)
-}
+abort(404) // message defaults to the reason phrase: 'Not Found'
+abort(403, 'Not your post')
+abortIf(post.archived, 410, 'This post is gone')
+abortUnless(user.isAdmin, 403)
 ```
+
+`abort(status, message?, headers?)` never returns. `abortIf` and `abortUnless` take the condition first and the same remaining arguments. Plain `throw new HttpException(...)` works the same way.
 
 Not found and method not allowed errors are produced automatically:
 
@@ -134,7 +133,7 @@ handler.reportable((error) => {
 
 ### Exceptions that are not reported
 
-`HttpException` and all its subclasses (404, 405, ...) are not reported by default, since they are ordinary outcomes. Add your own with `dontReport()` (alias `ignore()`). Matching uses `instanceof`, so a base class also covers its subclasses. Use `stopIgnoring()` to start reporting a class again.
+`HttpException` and all its subclasses (404, 405, ...) are not reported by default, since they are ordinary outcomes. Validation failures are ignored too (see below). Add your own with `dontReport()` (alias `ignore()`). Matching uses `instanceof`, so a base class also covers its subclasses. Use `stopIgnoring()` to start reporting a class again.
 
 ```ts
 handler.dontReport(PaymentDeclinedError)
@@ -143,7 +142,7 @@ handler.shouldReport(new PaymentDeclinedError()) // => false
 ```
 
 ::: tip
-Validation errors are not in the default ignore list, so a failed validation is reported like any other error. If that is noise for you, add the validation error class to `dontReport()`.
+Validation failures are in the default ignore list, so a failed validation is not reported at error level. They are matched structurally (a `ValidationError` name, or status `422` carrying an `errors` bag), so the http package needs no validation dependency. To report them anyway, call `handler.stopIgnoring(ValidationError)`.
 :::
 
 ### Log levels

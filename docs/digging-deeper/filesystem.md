@@ -90,7 +90,7 @@ await memory.putFile('avatars', 'text', 'a.txt') // => 'avatars/a.txt'
 await memory.putFileAs('avatars', 'text', 'b.txt') // => 'avatars/b.txt' (name is required)
 ```
 
-The `file` can be a string, a `Buffer`, or an uploaded-file object. If the object has a `hashName()` method its result is used as the file name; otherwise the name is random, keeping the extension of `getClientOriginalName()` when it has one. The object supplies its bytes through `buffer()` or `get()`.
+The `file` can be a string, a `Buffer`, or an uploaded-file object. If the object has a `hashName()` method its result is used as the file name; otherwise the name is random, keeping the extension of `getClientOriginalName()` when it has one, or else the extension for the object's `getMimeType()` / `getClientMimeType()` (for example `image/png` gives `.png`). The object supplies its bytes through `buffer()` or `get()`.
 
 ```ts
 await memory.putFile('uploads', {
@@ -176,7 +176,7 @@ The MIME type is inferred from the file extension.
 
 ## Generating URLs
 
-`url()` builds the public URL for a path from the disk's `urlBase`. It throws if the disk has no `urlBase`, so configure one on any disk you plan to link to.
+`url()` builds the public URL for a path from the disk's `urlBase`. It throws an error naming the disk (`Disk [public] has no urlBase configured`) if the disk has no `urlBase`, so configure one on any disk you plan to link to. A disk registered with the manager is named after its key.
 
 ```ts
 const memory = new MemoryDisk({ urlBase: '/storage' })

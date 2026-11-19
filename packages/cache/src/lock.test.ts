@@ -64,7 +64,7 @@ describe('ArrayLock', () => {
 
     it('release is safe to call when not held (no throw)', async () => {
       const lock = new ArrayLock(new ArrayStore(), 'l')
-      await expect(lock.release()).resolves.toBeUndefined()
+      await expect(lock.release()).resolves.toBe(false)
     })
   })
 
@@ -186,5 +186,38 @@ describe('ArrayLock', () => {
       ).rejects.toThrow('boom')
       expect(await new ArrayLock(store, 'l').acquire()).toBe(true)
     })
+  })
+})
+
+describe('ArrayLock owner tokens', () => {
+  it('an expired holder cannot release the lock a new holder took', async () => {
+    let t = 0
+    const store = new ArrayStore({ now: () => t })
+    const a = new ArrayLock(store, 'job', 10)
+    const b = new ArrayLock(store, 'job', 10)
+    expect(await a.acquire()).toBe(true)
+    t = 11_000
+    expect(await b.acquire()).toBe(true)
+    expect(await a.release()).toBe(false)
+    expect(await store.has('job')).toBe(true)
+    expect(await b.release()).toBe(true)
+    expect(await store.has('job')).toBe(false)
+  })
+
+  it('forceRelease frees the lock whoever holds it', async () => {
+    const store = new ArrayStore()
+    const a = new ArrayLock(store, 'job')
+    const b = new ArrayLock(store, 'job')
+    await a.acquire()
+    await b.forceRelease()
+    expect(await store.has('job')).toBe(false)
+  })
+
+  it('a restored owner token can release', async () => {
+    const store = new ArrayStore()
+    const a = new ArrayLock(store, 'job')
+    await a.acquire()
+    const restored = new ArrayLock(store, 'job', undefined, { owner: a.owner() })
+    expect(await restored.release()).toBe(true)
   })
 })

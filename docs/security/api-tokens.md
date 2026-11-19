@@ -29,7 +29,7 @@ import { ArrayTokenStore, createToken } from '@plinthjs/api-tokens'
 
 const store = new ArrayTokenStore()
 
-const { plainTextToken, accessToken } = createToken(store, {
+const { plainTextToken, accessToken } = await createToken(store, {
   name: 'Deploy script',
   abilities: ['deployments:create'],
   tokenableId: 1,
@@ -41,7 +41,7 @@ accessToken.name // => 'Deploy script'
 accessToken.abilities // => ['deployments:create']
 ```
 
-`createToken()` returns two things. `plainTextToken` is the only copy of the usable token. `accessToken` is the stored record, which holds the hash but never the plaintext.
+`createToken()` is async and resolves to two things. `plainTextToken` is the only copy of the usable token. `accessToken` is the stored record, which holds the hash but never the plaintext.
 
 | Option          | Meaning                                                           |
 | --------------- | ----------------------------------------------------------------- |
@@ -60,14 +60,12 @@ import { hasApiTokens } from '@plinthjs/api-tokens'
 
 const user = hasApiTokens(store, { id: 1, type: 'user' })
 
-const { plainTextToken } = user.createToken({
+const { plainTextToken } = await user.createToken({
   name: 'CLI',
   abilities: ['posts:read', 'posts:write'],
-})
-
-user.tokens().length // => 1
-user.tokenCan('posts:read') // => true
-user.tokenCan('admin') // => false
+})(await user.tokens()).length // => 1
+await user.tokenCan('posts:read') // => true
+await user.tokenCan('admin') // => false
 ```
 
 `tokens()` lists only this owner's tokens, which is what you want for a "manage your tokens" page. `tokenCan()` reports whether any of the owner's tokens grants an ability.
@@ -85,7 +83,7 @@ accessToken.can('deployments:create') // => true
 accessToken.can('deployments:delete') // => false
 accessToken.cant('deployments:delete') // => true
 
-const all = user.createToken({ name: 'Full access' }) // abilities default to ['*']
+const all = await user.createToken({ name: 'Full access' }) // abilities default to ['*']
 all.accessToken.can('anything') // => true
 ```
 
@@ -100,12 +98,12 @@ import { TokenGuard } from '@plinthjs/api-tokens'
 
 const guard = new TokenGuard(store)
 
-const token = guard.authenticate(plainTextToken)
+const token = await guard.authenticate(plainTextToken)
 token?.name // => 'CLI'
 token?.can('posts:read') // => true
 
-guard.check('bad|token') // => false
-guard.authenticateToken(plainTextToken) // => 1 (the owner's id, or null)
+await guard.check('bad|token') // => false
+await guard.authenticateToken(plainTextToken) // => 1 (the owner's id, or null)
 ```
 
 `authenticateToken()` returns only the owner's id, which is convenient when your handler just needs to load the user. `check()` is a boolean shortcut.
@@ -122,7 +120,7 @@ import type { PersonalAccessToken } from '@plinthjs/api-tokens'
 function tokenAuth(ability?: string): Middleware {
   return async (request, next) => {
     const bearer = request.bearerToken()
-    const token = bearer === undefined ? null : guard.authenticate(bearer)
+    const token = bearer === undefined ? null : await guard.authenticate(bearer)
 
     if (token === null) return Response.json({ message: 'Unauthenticated.' }, 401)
     if (ability !== undefined && token.cant(ability)) {
@@ -152,40 +150,44 @@ A token whose `expiresAt` is reached or passed stops authenticating. The guard t
 let now = 1000
 const guard = new TokenGuard(store, () => now)
 
-const { plainTextToken } = createToken(store, { name: 'temp', expiresAt: 2000 }, { now: () => now })
+const { plainTextToken } = await createToken(
+  store,
+  { name: 'temp', expiresAt: 2000 },
+  { now: () => now },
+)
 
-guard.check(plainTextToken) // => true
+await guard.check(plainTextToken) // => true
 now = 2000
-guard.check(plainTextToken) // => false (expiry is inclusive)
+await guard.check(plainTextToken) // => false (expiry is inclusive)
 ```
 
 `accessToken.isExpired(now)` performs the same check on a record. To revoke a token, delete it from the store; it stops working immediately:
 
 ```ts
-store.delete(accessToken.id)
-guard.check(plainTextToken) // => false
+await store.delete(accessToken.id)
+await guard.check(plainTextToken) // => false
 ```
 
-For a "revoke all my tokens" button, delete each of `user.tokens()` by id.
+For a "revoke all my tokens" button, delete each of `await user.tokens()` by id.
 
 ## Writing a store
 
-`ArrayTokenStore` does not survive a restart, so for production implement `TokenStore` against your database. The contract is four synchronous methods keyed by token id:
+`ArrayTokenStore` does not survive a restart, so for production implement `TokenStore` against your database. The contract is four methods keyed by token id. Each may return its result directly or a promise (`MaybePromise<T>`), so a database client's async calls fit without any caching layer:
 
 ```ts
 import type { PersonalAccessToken, TokenStore } from '@plinthjs/api-tokens'
 
 class DatabaseTokenStore implements TokenStore {
-  find(id: string): PersonalAccessToken | undefined {
+  async find(id: string): Promise<PersonalAccessToken | undefined> {
     /* look up the row, then PersonalAccessToken.from(row) */
   }
-  save(token: PersonalAccessToken): void {
+  async save(token: PersonalAccessToken): Promise<void> {
     /* upsert token.toAttributes() */
   }
-  delete(id: string): void {
+  async delete(id: string): Promise<void> {
     /* remove the row */
   }
-  all(): PersonalAccessToken[] {
+  async all(): Promise<PersonalAccessToken[]> {
     /* every stored token */
   }
 }
@@ -193,16 +195,14 @@ class DatabaseTokenStore implements TokenStore {
 
 `PersonalAccessToken.from(attributes)` rebuilds a record from a row and `token.toAttributes()` gives you a plain object to save. The attributes are `id`, `name`, `tokenHash`, `abilities`, `createdAt`, and the optional `tokenableId`, `tokenableType`, `lastUsedAt`, and `expiresAt`.
 
-::: warning
-The store methods are synchronous because the guard and the issuing functions call them directly. A store backed by an asynchronous database client needs a small in-process cache that you keep in step with the database. Keep this in mind before committing to a design.
-:::
+The guard, `createToken()` and `hasApiTokens()` await every store call, which is why they all return promises. `ArrayTokenStore` stays synchronous.
 
 ## Testing
 
 Pass seams to make issuing deterministic. `createToken()` accepts a third argument with `now`, `generateId`, and `generateSecret`:
 
 ```ts
-const { plainTextToken } = createToken(
+const { plainTextToken } = await createToken(
   store,
   { name: 'test' },
   { now: () => 1000, generateId: () => 'token-1', generateSecret: () => 'secret' },

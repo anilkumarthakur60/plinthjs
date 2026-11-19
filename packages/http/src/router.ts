@@ -318,6 +318,25 @@ function middlewareName(entry: MiddlewareReference): string {
   return entry.constructor.name
 }
 
+/**
+ * The name recorded for a middleware in a route cache. Anonymous middleware (an inline arrow, an
+ * anonymous class, a plain object) has no stable name to rehydrate from, so caching fails loudly
+ * rather than silently dropping it and leaving the cached route unprotected.
+ */
+function cacheableMiddlewareName(entry: MiddlewareReference, route: Route): string {
+  const name = middlewareName(entry)
+  if (name === '' || name === 'Object') {
+    const named = route.getName()
+    const label = named === undefined ? route.path : `${route.path} (${named})`
+    throw new Error(
+      `Unable to prepare route [${label}] for caching: it uses anonymous middleware. ` +
+        'Register the middleware under an alias (router.aliasMiddleware) and reference it by ' +
+        'name, or use a named function or class.',
+    )
+  }
+  return name
+}
+
 /** Type guard: is a route handler a `[Controller, method]` controller action (not a closure)? */
 function isControllerAction(handler: RouteHandler): handler is ControllerAction {
   return Array.isArray(handler) && handler.length === 2 && typeof handler[1] === 'string'
@@ -599,8 +618,8 @@ export interface ResourceOptions {
    */
   parameters?: string | Record<string, string>
   /**
-   * Scope nested-resource child URIs to only the trailing parameter (and prefix it with the resource
-   * name) for `show`/`edit`/`update`/`destroy`.
+   * For a dot-nested resource (`team.members`), drop the parent prefix from the member routes
+   * (`show`/`edit`/`update`/`destroy` become `/members/{member}`, named `members.show`).
    */
   shallow?: boolean
 }
@@ -699,7 +718,7 @@ export class ResourceRegistration {
     return this
   }
 
-  /** Mark this resource's member routes as shallow (trailing-param-only URIs). Chains. */
+  /** Mark this resource's member routes as shallow (no parent prefix). Chains. */
   shallow(value?: boolean): this {
     this.isShallow = value ?? true
     return this
@@ -715,12 +734,27 @@ export class ResourceRegistration {
     })
   }
 
-  /** The resolved URI parameter name for this resource (override → string map → singular of name). */
+  /** The dot-separated segments of the resource name (`team.members` is `['team', 'members']`). */
+  private nameSegments(): string[] {
+    return this.resourceName.split('.').filter((segment) => segment.length > 0)
+  }
+
+  /** The URI parameter name for the parent resource `segment` of a nested resource. */
+  private parentParameter(segment: string): string {
+    return this.parameterMap[segment] ?? Str.singular(segment)
+  }
+
+  /**
+   * The resolved URI parameter name for this resource's own member (override, then string map by
+   * full or leaf name, then singular of the leaf name).
+   */
   private resolvedParameter(): string {
-    const mapped = this.parameterMap[this.resourceName]
+    const segments = this.nameSegments()
+    const leaf = segments.at(-1) ?? this.resourceName
+    const mapped = this.parameterMap[this.resourceName] ?? this.parameterMap[leaf]
     if (mapped !== undefined) return mapped
     if (this.parameterName !== undefined) return this.parameterName
-    return Str.singular(this.resourceName)
+    return Str.singular(leaf)
   }
 
   /** Build (once) and register every selected route, returning them. Idempotent. */
@@ -744,9 +778,20 @@ export class ResourceRegistration {
    * captured group prefix/middleware/domain (so a resource declared inside a group is grouped).
    */
   private buildRoute(spec: ResourceMethodSpec, param: string): Route {
+    const names = this.nameSegments()
+    const leaf = names.at(-1) ?? this.resourceName
+    // Shallow member routes drop the parent prefix (`/members/{member}`) and are named by the
+    // leaf resource alone (`members.show`); collection routes keep the full nesting.
     const shallowMember = this.isShallow && spec.member
-    const base = shallowMember ? Str.singular(this.resourceName) : this.resourceName
-    const segments: string[] = [base]
+    const segments: string[] = []
+    if (shallowMember) {
+      segments.push(leaf)
+    } else {
+      for (const [index, name] of names.entries()) {
+        segments.push(name)
+        if (index < names.length - 1) segments.push(`{${this.parentParameter(name)}}`)
+      }
+    }
     if (spec.member) segments.push(`{${param}}`)
     if (spec.suffix !== undefined) segments.push(spec.suffix)
     const fullPath = normalizePath(`${this.context.prefix}/${segments.join('/')}`)
@@ -758,7 +803,10 @@ export class ResourceRegistration {
       this.context.domain,
     )
     if (Object.keys(this.context.where).length > 0) route.where(this.context.where)
-    route.name(this.nameOverrides[spec.method] ?? `${this.resourceName}.${spec.method}`)
+    route.name(
+      this.nameOverrides[spec.method] ??
+        `${shallowMember ? leaf : this.resourceName}.${spec.method}`,
+    )
     return route
   }
 }
@@ -1274,7 +1322,7 @@ export class Router {
         path: route.path,
         name: route.getName(),
         domain: route.getDomain(),
-        middleware: route.getMiddleware().map((entry) => middlewareName(entry)),
+        middleware: route.getMiddleware().map((entry) => cacheableMiddlewareName(entry, route)),
         action: [controller.name, method],
       })
     }

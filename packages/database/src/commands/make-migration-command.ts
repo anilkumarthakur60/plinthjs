@@ -94,6 +94,14 @@ export class MakeMigrationCommand extends GeneratorCommand {
   /** Injectable clock - {@link Migrator}'s tests pin this instead of racing the real one. */
   private clock: () => Date = () => new Date()
 
+  private defaultPath: string | undefined
+
+  /** Set the migrations directory used when `--path` is not given. */
+  usingPath(directory: string): this {
+    this.defaultPath = directory
+    return this
+  }
+
   /** Swap the clock the generated filename's timestamp is read from, for deterministic tests. */
   usingClock(clock: () => Date): this {
     this.clock = clock
@@ -146,7 +154,9 @@ export class MakeMigrationCommand extends GeneratorCommand {
 
   private migrationsDirectory(): string {
     const custom = this.option('path')
-    return typeof custom === 'string' && custom !== '' ? custom : 'database/migrations'
+    return typeof custom === 'string' && custom !== ''
+      ? custom
+      : (this.defaultPath ?? 'database/migrations')
   }
 
   private datePrefix(): string {

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { fake, FakeMailer } from './fake'
 import { Mailable } from './mailable'
+import { Content, Envelope } from './mailables'
 
 class OrderShipped extends Mailable {
   constructor(public readonly orderId: number) {
@@ -278,5 +279,35 @@ describe('fake()', () => {
 
   it('returns a fresh instance each call', () => {
     expect(fake()).not.toBe(fake())
+  })
+})
+
+describe('FakeMailer prepares mailables before recording', () => {
+  class Declarative extends Mailable {
+    override envelope(): Envelope {
+      return new Envelope({ to: 'taylor@example.com', subject: 'Declared' })
+    }
+    override content(): Content {
+      return new Content({ text: 'Body' })
+    }
+  }
+
+  it('populates the message for envelope()/content() mailables without render()', async () => {
+    const mailer = new FakeMailer()
+    const receipt = await mailer.send(new Declarative())
+
+    const message = mailer.sent[0]!.toMessage()
+    expect(message.subject).toBe('Declared')
+    expect(message.to).toEqual([{ email: 'taylor@example.com' }])
+    expect(message.text).toBe('Body')
+    expect(receipt.message.subject).toBe('Declared')
+  })
+
+  it('populates the message for build() mailables, sent or queued', async () => {
+    const mailer = new FakeMailer()
+    await mailer.send(new OrderShipped(5))
+    await mailer.queue(new OrderShipped(6))
+    expect(mailer.sent[0]!.toMessage().subject).toBe('Order #5 shipped')
+    expect(mailer.queued[0]!.toMessage().subject).toBe('Order #6 shipped')
   })
 })

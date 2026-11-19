@@ -204,7 +204,7 @@ const FOR_HUMANS_UNITS: readonly string[] = [
   'quadrillion',
 ]
 
-/** 0–19 spelled out (English). */
+/** 0-19 spelled out (English). */
 const SPELL_ONES: readonly string[] = [
   'zero',
   'one',

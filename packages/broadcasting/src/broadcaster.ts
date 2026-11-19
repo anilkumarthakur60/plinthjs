@@ -108,6 +108,40 @@ export interface Broadcaster {
   ): void | Promise<void>
 }
 
+/**
+ * The slice of `@plinthjs/websockets`' `WebSocketServer` the {@link WebSocketBroadcaster} needs.
+ * Declared structurally so this package stays free of a dependency on the websocket server; the real
+ * server (and any test double) satisfies it.
+ */
+export interface WebSocketPublisher {
+  /** Deliver `event` with `data` to every subscriber of `channel`; returns how many received it. */
+  broadcast(channel: string, event: string, data?: unknown): number
+}
+
+/**
+ * `WebSocketBroadcaster` - the driver that bridges broadcasting to a WebSocket server. Each
+ * {@link Channel} is published under its wire name (`private-`/`presence-` prefixes included), so a
+ * client subscribed to that name receives `{ event, channel, data }`.
+ *
+ * @example
+ * ```ts
+ * const server = new WebSocketServer()
+ * const manager = new BroadcastManager({
+ *   default: 'ws',
+ *   drivers: { ws: () => new WebSocketBroadcaster(server) },
+ * })
+ * ```
+ */
+export class WebSocketBroadcaster implements Broadcaster {
+  /** @param server The WebSocket server (or anything with its `broadcast(channel, event, data)`). */
+  constructor(private readonly server: WebSocketPublisher) {}
+
+  /** Publish to each channel's wire name through the server. */
+  broadcast(channels: Channel[], event: string, payload: Record<string, unknown>): void {
+    for (const channel of channels) this.server.broadcast(channel.name(), event, payload)
+  }
+}
+
 /** One broadcast captured by a {@link BroadcastFake} - the channels, event name, and payload. */
 export interface RecordedBroadcast {
   /** The wire names of the channels the event went out on. */

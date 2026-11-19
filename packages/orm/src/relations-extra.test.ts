@@ -93,9 +93,11 @@ describe('belongsToMany', () => {
     expect(roles.map((role) => role.getAttribute('name'))).toEqual(['admin', 'editor'])
   })
 
-  it('related() is unsupported over the no-join seam', async () => {
+  it('related() runs the pivot lookup lazily and accepts further constraints', async () => {
     const user = await User.query().first()
-    expect(() => user!.related('roles')).toThrow(/belongsToMany/)
+    const roles = await user!.related('roles').where('name', 'editor').get()
+    expect(roles.map((role) => role.getAttribute('name'))).toEqual(['editor'])
+    expect(await user!.related('roles').get()).toHaveLength(2)
   })
 })
 

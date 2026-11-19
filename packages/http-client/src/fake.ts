@@ -72,7 +72,7 @@ async function record(input: FetchInput, init?: RequestInit): Promise<RecordedRe
   } else if (init?.body instanceof Uint8Array) {
     // Byte bodies (e.g. multipart) decode latin1 so every byte round-trips into the recorded
     // string - boundary/shape assertions can parse it without corruption. Decoded by hand:
-    // TextDecoder('latin1') is actually windows-1252 per the WHATWG spec and corrupts 0x80–0x9F.
+    // TextDecoder('latin1') is actually windows-1252 per the WHATWG spec and corrupts 0x80-0x9F.
     let decoded = ''
     for (const byte of init.body) decoded += String.fromCodePoint(byte)
     body = decoded

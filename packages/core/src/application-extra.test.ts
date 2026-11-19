@@ -39,15 +39,18 @@ describe('Application.runningInConsole()', () => {
     expect(new Application({ runningInConsole: false }).runningInConsole()).toBe(false)
   })
 
-  it('is settable and restorable to auto-detection', () => {
+  it('defaults to false (process.argv cannot tell console from web)', () => {
+    expect(new Application().runningInConsole()).toBe(false)
+  })
+
+  it('is settable and resettable to the default', () => {
     const app = new Application()
     app.setRunningInConsole(false)
     expect(app.runningInConsole()).toBe(false)
     app.setRunningInConsole(true)
     expect(app.runningInConsole()).toBe(true)
     app.setRunningInConsole(undefined)
-    // Under vitest, process.argv is populated, so auto-detection reports true.
-    expect(app.runningInConsole()).toBe(true)
+    expect(app.runningInConsole()).toBe(false)
   })
 })
 
@@ -99,5 +102,17 @@ describe('Application path helpers', () => {
   it('preserves the existing readonly basePath property', () => {
     expect(new Application({ basePath: base }).basePath).toBe(base)
     expect(new Application().basePath).toBeUndefined()
+  })
+})
+
+describe('Application srcPath', () => {
+  it('resolves config, database and bootstrap under srcPath but storage/public/resources under base', () => {
+    const app = new Application({ basePath: '/app', srcPath: 'src' })
+    expect(app.configPath('app.ts')).toBe(path.join('/app', 'src', 'config', 'app.ts'))
+    expect(app.databasePath()).toBe(path.join('/app', 'src', 'database'))
+    expect(app.bootstrapPath()).toBe(path.join('/app', 'src', 'bootstrap'))
+    expect(app.storagePath()).toBe(path.join('/app', 'storage'))
+    expect(app.publicPath()).toBe(path.join('/app', 'public'))
+    expect(app.resourcePath()).toBe(path.join('/app', 'resources'))
   })
 })

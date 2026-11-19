@@ -101,6 +101,9 @@ importers:
       mysql2:
         specifier: ^3.11.0
         version: 3.24.6(@types/node@22.19.19)
+      tsx:
+        specifier: ^4.19.2
+        version: 4.22.4
     devDependencies:
       '@plinthjs/cli':
         specifier: workspace:*
@@ -111,9 +114,6 @@ importers:
       tsup:
         specifier: ^8.3.5
         version: 8.5.1(postcss@8.5.32)(tsx@4.22.4)(typescript@5.9.3)(yaml@2.9.1)
-      tsx:
-        specifier: ^4.19.2
-        version: 4.22.4
       typescript:
         specifier: ^5.7.2
         version: 5.9.3
@@ -162,6 +162,9 @@ importers:
       mysql2:
         specifier: ^3.11.0
         version: 3.24.6(@types/node@22.19.19)
+      tsx:
+        specifier: ^4.19.2
+        version: 4.22.4
     devDependencies:
       '@plinthjs/cli':
         specifier: workspace:*
@@ -172,9 +175,6 @@ importers:
       tsup:
         specifier: ^8.3.5
         version: 8.5.1(postcss@8.5.32)(tsx@4.22.4)(typescript@5.9.3)(yaml@2.9.1)
-      tsx:
-        specifier: ^4.19.2
-        version: 4.22.4
       typescript:
         specifier: ^5.7.2
         version: 5.9.3
@@ -305,6 +305,9 @@ importers:
         specifier: workspace:^
         version: link:../support
     devDependencies:
+      '@plinthjs/websockets':
+        specifier: workspace:^
+        version: link:../websockets
       tsup:
         specifier: ^8.3.5
         version: 8.5.1(postcss@8.5.32)(tsx@4.22.4)(typescript@5.9.3)(yaml@2.9.1)
@@ -340,6 +343,9 @@ importers:
         specifier: workspace:^
         version: link:../support
     devDependencies:
+      '@plinthjs/events':
+        specifier: workspace:^
+        version: link:../events
       '@types/node':
         specifier: ^22.10.0
         version: 22.19.19
@@ -601,6 +607,9 @@ importers:
         specifier: workspace:^
         version: link:../support
     devDependencies:
+      '@plinthjs/events':
+        specifier: workspace:^
+        version: link:../events
       '@types/node':
         specifier: ^22.10.0
         version: 22.19.19
@@ -620,6 +629,9 @@ importers:
         specifier: workspace:^
         version: link:../support
     devDependencies:
+      '@plinthjs/events':
+        specifier: workspace:^
+        version: link:../events
       '@types/node':
         specifier: ^22.10.0
         version: 22.19.19
@@ -651,6 +663,9 @@ importers:
 
   packages/notifications:
     devDependencies:
+      '@plinthjs/broadcasting':
+        specifier: workspace:^
+        version: link:../broadcasting
       '@types/node':
         specifier: ^22.10.0
         version: 22.19.19
@@ -736,6 +751,9 @@ importers:
         specifier: workspace:^
         version: link:../support
     devDependencies:
+      '@plinthjs/events':
+        specifier: workspace:^
+        version: link:../events
       tsup:
         specifier: ^8.3.5
         version: 8.5.1(postcss@8.5.32)(tsx@4.22.4)(typescript@5.9.3)(yaml@2.9.1)

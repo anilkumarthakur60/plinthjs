@@ -23,14 +23,23 @@ export class ConnectionDataSource implements DataSource {
     return await this.constrain(query).delete()
   }
 
+  async update(query: SelectQuery, values: Row): Promise<number> {
+    return await this.constrain(query).update(values)
+  }
+
   /** Apply a {@link SelectQuery}'s constraints to a fresh builder for `query.table`. */
   private constrain(query: SelectQuery): ReturnType<Connection['table']> {
     let builder = this.connection.table(query.table)
     for (const constraint of query.constraints) {
-      builder =
-        constraint.kind === 'where'
-          ? builder.where(constraint.column, constraint.op, constraint.value as Binding)
-          : builder.whereIn(constraint.column, constraint.values as Binding[])
+      if (constraint.kind === 'where') {
+        builder = builder.where(constraint.column, constraint.op, constraint.value as Binding)
+      } else if (constraint.kind === 'whereIn') {
+        builder = builder.whereIn(constraint.column, constraint.values as Binding[])
+      } else if (constraint.not === true) {
+        builder = builder.whereNotNull(constraint.column)
+      } else {
+        builder = builder.whereNull(constraint.column)
+      }
     }
     return builder
   }

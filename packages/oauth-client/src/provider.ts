@@ -12,7 +12,7 @@
  * preset the endpoints and override {@link AbstractProvider.mapUserToObject} for their profile shape.
  */
 
-import { createHash, randomBytes } from 'node:crypto'
+import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
 
 import { HttpClient } from '@plinthjs/http-client'
 
@@ -68,6 +68,37 @@ export interface PkcePair {
   challenge: string
 }
 
+/** What {@link AbstractProvider.redirect} returns: the URL plus the per-flow secrets to persist. */
+export interface AuthorizationRequest {
+  /** The authorize URL to send the user to. */
+  url: string
+  /** The anti-forgery `state` in the URL; absent in stateless mode. Store it, pass it back as `expectedState`. */
+  state?: string
+  /** The PKCE `code_verifier`; absent unless PKCE is enabled. Store it, pass it back as `codeVerifier`. */
+  codeVerifier?: string
+}
+
+/** What the callback hands to {@link AbstractProvider.user}. */
+export interface CallbackInput {
+  /** The authorization `code` from the callback query. */
+  code: string
+  /** The `state` returned on the callback query. */
+  state?: string
+  /** The `state` your app stored at redirect time. Required unless the provider is stateless. */
+  expectedState?: string
+  /** The PKCE verifier stored at redirect time. Required when PKCE is enabled. */
+  codeVerifier?: string
+}
+
+/** Thrown when the callback `state` is missing or does not match the one stored at redirect time. */
+export class InvalidStateError extends Error {
+  override readonly name: string = 'InvalidStateError'
+
+  constructor(message = 'Invalid OAuth state.') {
+    super(message)
+  }
+}
+
 /** Number of random bytes behind the `state` token (hex-encoded → 40 chars). */
 const STATE_BYTES = 20
 
@@ -96,10 +127,6 @@ export class AbstractProvider {
   protected isStateless = false
   /** Whether PKCE is enabled. */
   protected usesPkce = false
-  /** The `state` generated for the in-flight authorize URL, exposed via `getState()`. */
-  protected lastState?: string
-  /** The PKCE pair generated for the in-flight authorize URL. */
-  protected lastPkce?: PkcePair
 
   /**
    * Build a provider from `config`. The {@link HttpClient} is taken from `config.http` when supplied
@@ -155,33 +182,16 @@ export class AbstractProvider {
     return this
   }
 
-  /**
-   * The anti-forgery `state` generated for the most recent {@link AbstractProvider.redirect}, or
-   * `undefined` in stateless mode / before `redirect()` is called. The usual session `state` value -
-   * the caller persists it and compares it against the `state` returned to the callback.
-   */
-  getState(): string | undefined {
-    return this.lastState
-  }
-
-  /**
-   * The PKCE pair generated for the most recent {@link AbstractProvider.redirect}, or `undefined` when
-   * PKCE is disabled / before `redirect()` is called. The caller persists `verifier` to pass to
-   * {@link AbstractProvider.user}.
-   */
-  getPkce(): PkcePair | undefined {
-    return this.lastPkce
-  }
-
   // --- Step 1: redirect ----------------------------------------------------
 
   /**
-   * Build the provider's authorize URL - the `Provider::redirect()` target. Generates (and
-   * stores) a fresh `state` unless {@link AbstractProvider.stateless}, adds a PKCE challenge when
-   * enabled, and appends `response_type=code`, the client id, redirect URI, space-joined scopes, and
-   * any {@link AbstractProvider.with} parameters.
+   * Build the provider's authorize URL and return it with the per-flow secrets. Generates a fresh
+   * `state` unless {@link AbstractProvider.stateless}, adds a PKCE challenge when enabled, and appends
+   * `response_type=code`, the client id, redirect URI, scopes, and any {@link AbstractProvider.with}
+   * parameters. Nothing about the flow is kept on this instance: persist `state` and `codeVerifier`
+   * (for example in the session) and hand them back to {@link AbstractProvider.user} on the callback.
    */
-  redirect(): string {
+  redirect(): AuthorizationRequest {
     const url = new URL(this.config.authUrl)
     const params = url.searchParams
     params.set('client_id', this.config.clientId)
@@ -189,15 +199,17 @@ export class AbstractProvider {
     params.set('scope', this.formatScopes())
     params.set('response_type', 'code')
 
+    const request: AuthorizationRequest = { url: '' }
+
     if (!this.isStateless) {
       const state = this.generateState()
-      this.lastState = state
+      request.state = state
       params.set('state', state)
     }
 
     if (this.usesPkce) {
       const pkce = this.generatePkce()
-      this.lastPkce = pkce
+      request.codeVerifier = pkce.verifier
       params.set('code_challenge', pkce.challenge)
       params.set('code_challenge_method', 'S256')
     }
@@ -206,20 +218,26 @@ export class AbstractProvider {
       params.set(key, value)
     }
 
-    return url.toString()
+    request.url = url.toString()
+    return request
   }
 
   // --- Step 2: exchange code → user ----------------------------------------
 
   /**
-   * Complete the flow - the `Provider::user()`. POSTs the authorization `code` to the token
-   * endpoint (form-encoded with `Accept: application/json` by default), then fetches and maps the
-   * profile. The optional `state` is the value returned to the callback; it is forwarded to
-   * {@link AbstractProvider.validateState} (a no-op seam by default - the caller owns the comparison).
+   * Complete the flow. Verifies the callback `state` against `expectedState` (throwing
+   * {@link InvalidStateError} on a mismatch or when either is missing) unless the provider is
+   * stateless, POSTs the authorization `code` to the token endpoint (with the PKCE `codeVerifier`
+   * when enabled), then fetches and maps the profile. A bare `code` string is accepted only by
+   * stateless providers without PKCE.
    */
-  async user(code: string, state?: string): Promise<OAuthUser> {
-    this.validateState(state)
-    const token = await this.getAccessToken(code)
+  async user(input: CallbackInput | string): Promise<OAuthUser> {
+    const callback: CallbackInput = typeof input === 'string' ? { code: input } : input
+    this.validateState(callback.state, callback.expectedState)
+    if (this.usesPkce && callback.codeVerifier === undefined) {
+      throw new Error('OAuth PKCE is enabled: pass the stored codeVerifier to user().')
+    }
+    const token = await this.getAccessToken(callback.code, callback.codeVerifier)
     return this.userFromTokenResponse(token)
   }
 
@@ -232,11 +250,11 @@ export class AbstractProvider {
 
   /**
    * Exchange an authorization `code` for a {@link TokenResponse} at the token endpoint. Sends the conventional
-   * `authorization_code` grant body (plus the PKCE `code_verifier` when enabled), as form data with
+   * `authorization_code` grant body (plus the PKCE `codeVerifier` when given), as form data with
    * `Accept: application/json` by default, and decodes the JSON response.
    */
-  async getAccessToken(code: string): Promise<TokenResponse> {
-    const fields = this.tokenFields(code)
+  async getAccessToken(code: string, codeVerifier?: string): Promise<TokenResponse> {
+    const fields = this.tokenFields(code, codeVerifier)
     const request = this.http.acceptJson()
     const response = await (this.tokenRequestFormat === 'form'
       ? request.asForm().post(this.config.tokenUrl, fields)
@@ -287,7 +305,7 @@ export class AbstractProvider {
   }
 
   /** Build the token-exchange request body (the `authorization_code` grant + PKCE verifier). */
-  protected tokenFields(code: string): Record<string, string> {
+  protected tokenFields(code: string, codeVerifier?: string): Record<string, string> {
     const fields: Record<string, string> = {
       grant_type: 'authorization_code',
       client_id: this.config.clientId,
@@ -295,9 +313,7 @@ export class AbstractProvider {
       code,
       redirect_uri: this.config.redirectUrl,
     }
-    if (this.usesPkce && this.lastPkce !== undefined) {
-      fields['code_verifier'] = this.lastPkce.verifier
-    }
+    if (codeVerifier !== undefined) fields['code_verifier'] = codeVerifier
     return fields
   }
 
@@ -326,11 +342,17 @@ export class AbstractProvider {
   }
 
   /**
-   * Validate the `state` returned to the callback. A seam (no-op by default) - applications that keep
-   * `state` in the session override this to compare it. Stateless mode skips it entirely.
+   * Compare the callback `state` with the one stored at redirect time (constant time). Stateless
+   * providers skip the check; otherwise a missing or different value throws {@link InvalidStateError}.
    */
-  protected validateState(_state?: string): void {
-    // Intentionally empty: the caller owns persisting and comparing `state`. Overridable.
+  protected validateState(state: string | undefined, expected: string | undefined): void {
+    if (this.isStateless) return
+    if (state === undefined || expected === undefined || state === '' || expected === '') {
+      throw new InvalidStateError('Missing OAuth state.')
+    }
+    const a = Buffer.from(state)
+    const b = Buffer.from(expected)
+    if (a.length !== b.length || !timingSafeEqual(a, b)) throw new InvalidStateError()
   }
 
   /** Join the requested scopes with the configured separator for the authorize URL. */

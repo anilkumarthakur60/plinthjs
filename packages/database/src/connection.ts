@@ -33,6 +33,8 @@ export interface QueryExecutedEvent {
   bindings: readonly Binding[]
   /** Wall-clock duration of the driver call, in milliseconds. `0` for pretended queries. */
   durationMs: number
+  /** `true` when the query was recorded by {@link Connection.pretend} and never reached the driver. */
+  pretended?: boolean
 }
 
 /** A query captured by {@link Connection.pretend} instead of being executed. */
@@ -223,11 +225,18 @@ export class Connection implements QueryExecutor, TransactionsAware {
 
   private recordPretended(sql: string, bindings: readonly Binding[]): void {
     this.pretendedQueries?.push({ sql, bindings: [...bindings] })
-    this.notifyListeners(sql, bindings, 0)
+    this.notifyListeners(sql, bindings, 0, true)
   }
 
-  private notifyListeners(sql: string, bindings: readonly Binding[], durationMs: number): void {
-    for (const listener of this.queryListeners) listener({ sql, bindings, durationMs })
+  private notifyListeners(
+    sql: string,
+    bindings: readonly Binding[],
+    durationMs: number,
+    pretended = false,
+  ): void {
+    for (const listener of this.queryListeners) {
+      listener(pretended ? { sql, bindings, durationMs, pretended } : { sql, bindings, durationMs })
+    }
   }
 
   // --- Read/write routing --------------------------------------------------

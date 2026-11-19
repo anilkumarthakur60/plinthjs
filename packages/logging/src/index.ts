@@ -61,6 +61,12 @@ export function consoleLogger(
   return new Logger(channel, [new ConsoleHandler('debug', handlerOptions)], loggerOptions)
 }
 
+export {
+  type FromConfigOptions,
+  handlersFromConfig,
+  loggerFromConfig,
+  type LoggingConfig,
+} from './config'
 export { Context, type DehydratedContext } from './context'
 export { MessageLogged, type MessageLoggedDispatcher } from './events'
 export {

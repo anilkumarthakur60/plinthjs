@@ -282,3 +282,14 @@ describe('Process.concurrently', () => {
     expect(results.successful()).toBe(true)
   })
 })
+
+describe('Process factory shortcuts', () => {
+  it('forever, idleTimeout and options start a configured PendingProcess', () => {
+    const forever = Process.forever().timeout(5).forever().command(['x']).resolve()
+    expect(forever.timeoutMs).toBeUndefined()
+    expect(Process.idleTimeout(2).command(['x']).resolve().idleTimeoutMs).toBe(2000)
+    const withOptions = Process.options({ detached: true }).command(['x']).resolve()
+    expect(withOptions.extraOptions.detached).toBe(true)
+    expect(Process.forever()).toBeInstanceOf(PendingProcess)
+  })
+})

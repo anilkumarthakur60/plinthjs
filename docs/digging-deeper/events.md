@@ -48,6 +48,36 @@ events.listen(['user.created', 'user.updated'], (user) => {
 
 Listeners for one event run in the order you registered them. Dispatching an event nobody listens to is fine: it resolves to an empty array.
 
+### Event classes
+
+You can also dispatch an event object, an instance of a class, as the only argument. The class name is the event name and the instance is the payload. `listen`, `once`, `forget` and `hasListeners` accept the class itself in place of a string, so you never type the name by hand.
+
+```ts
+class OrderShipped {
+  constructor(readonly id: number) {}
+}
+
+events.listen(OrderShipped, (event) => {
+  console.log('shipped', (event as OrderShipped).id)
+})
+
+await events.dispatch(new OrderShipped(7)) // listeners registered for OrderShipped, 'OrderShipped' or a matching wildcard
+await events.dispatch('OrderShipped', { id: 8 }) // string dispatch is unchanged and reaches the same listeners
+```
+
+Wildcard listeners such as `Order*` receive `(eventName, payload)` as usual, so for a class event the payload is the instance. `until` accepts an event object too.
+
+Because of this, a `Dispatcher` can be passed straight to anything that takes a `{ dispatch(event: object) }` seam: the cache, auth guards, the logger, the mailer, queue drivers and the notification sender. Listen for the event classes those packages export (`CacheHit`, `Login`, `MessageLogged`, `MessageSent`, `JobFailed`, `NotificationSent`, and so on). Those seams call `dispatch` and ignore the returned promise, so keep listeners from throwing, or handle errors inside them.
+
+```ts
+import { CacheHit, CacheManager } from '@plinthjs/cache'
+
+const events = new Dispatcher()
+events.listen(CacheHit, (event) => console.log('hit', (event as CacheHit).key))
+
+const caches = new CacheManager({ events })
+```
+
 ## Wildcard listeners
 
 A `*` anywhere in a name turns it into a pattern. A star matches any run of characters, including dots.

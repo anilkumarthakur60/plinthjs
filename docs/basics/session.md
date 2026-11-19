@@ -272,9 +272,7 @@ s.invalidate() // wipe all data and give a new id, used at logout
 
 Both mint ids through the manager, so they need no arguments. The middleware writes the cookie with the new id on the way out.
 
-::: warning
-A session id supplied by the browser that the store does not know is adopted as is. Always call `regenerate()` when a user logs in so a pre-planted id cannot become an authenticated one.
-:::
+`SessionManager.start(id)` only keeps an id that the store knows. A browser-supplied id the store has never seen is ignored and a fresh id is minted, so an attacker cannot plant a session id of their own choosing. `regenerate()` and `invalidate()` also remove the previous id's entry from the store when the manager saves the session, so the old id stops working at once. The `SessionGuard` from `@plinthjs/auth` rotates the id on every successful login for you, see [Authentication](/security/authentication#attempting-a-login).
 
 ## The previous URL
 

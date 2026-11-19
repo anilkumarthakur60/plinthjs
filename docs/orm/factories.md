@@ -113,9 +113,18 @@ userFactory.rawOne({ status: 'raw' })
 userFactory.count(2).raw() // an array of two attribute objects
 ```
 
-::: warning
-The index starts at zero for every call. Two separate `createOne()` calls both build `User 1`, so a unique column such as `email` collides. Create several models in one call (`count(2).create()`) when the definition derives unique values from the index, or generate unique values yourself.
-:::
+### The index keeps counting
+
+The index handed to the definition is a running counter per factory: it continues across calls, so two separate `createOne()` calls build `User 1` and `User 2` and a unique column such as `email` never collides. `make()`, `create()`, `raw()` and their one-model forms all draw from it, and every factory derived from the same `defineFactory()` call (through `count()`, `state()` and so on) shares it.
+
+```ts
+const first = await userFactory.createOne() // name: 'User 1'
+const second = await userFactory.createOne() // name: 'User 2'
+
+userFactory.resetSequence() // the next model is 'User 1' again
+```
+
+Call `resetSequence()` between tests that assert on generated values. To build one model at a fixed index without moving the counter, pass the index explicitly: `userFactory.makeOne({}, 40)`. The outputs shown elsewhere on this page assume a fresh sequence.
 
 ## Factory States
 
@@ -177,7 +186,7 @@ const withWelcomePost = userFactory.afterCreating(async (user) => {
 await withWelcomePost.createOne()
 ```
 
-`afterMaking()` also runs for `make()`, but `make()` is synchronous, so a promise returned there is not awaited. Keep `afterMaking()` callbacks synchronous.
+`afterMaking()` also runs for `make()` and `makeOne()`, but those are synchronous, so a promise returned there is not awaited (and a rejection would be unhandled). Keep `afterMaking()` callbacks that you want to run through `make()` synchronous, or use `create()`, which awaits them. Children built by `has()` are also made on the awaited path, so an async `afterMaking()` on a child factory finishes before the child is saved.
 
 ## Factory Relationships
 

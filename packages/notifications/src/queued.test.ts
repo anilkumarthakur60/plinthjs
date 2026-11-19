@@ -72,9 +72,9 @@ describe('queued notifications', () => {
     const queue = new RecordingQueue()
     const sender = new NotificationSender({ array: new ArrayChannel() }, queue)
 
-    await sender.send(new User(1), queueable(new Ping(), 5000))
+    await sender.send(new User(1), queueable(new Ping(), 5))
 
-    expect(queue.jobs[0]!.delay).toBe(5000)
+    expect(queue.jobs[0]!.delay).toBe(5)
   })
 
   it('uses an undefined delay when none was requested', async () => {

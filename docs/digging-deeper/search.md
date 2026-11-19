@@ -131,7 +131,9 @@ search(engine, 'posts', 'plinth routing').keys() // => [2]  (all tokens required
 
 Non-string field values are stringified before matching (numbers, booleans and dates are converted, arrays are joined, objects are serialised as JSON). Fields that are `null` or `undefined` contribute nothing.
 
-Each hit carries a `score`: the number of query tokens matched, which is `0` for an empty phrase. Since a document must contain every token to match at all, all hits for one phrase have the same score, so relevance does not meaningfully reorder results in this engine. Without an explicit `orderBy`, ties are broken by key, which keeps the order stable and predictable.
+Each hit carries a `score`, `0` for an empty phrase. Every query token earns its best weight in the document: 3 for a whole word, 2 for a word that starts with it, 1 for a match inside a word. The score is the sum, so documents that match more tokens, or match them more exactly, rank first. Without an explicit `orderBy`, ties are broken by key, which keeps the order stable and predictable.
+
+By default every token must match. `new CollectionEngine({ match: 'any' })` returns documents that match at least one token, ranked by score.
 
 ## Filtering
 
@@ -152,7 +154,7 @@ search(engine, 'posts')
   .keys() // => [1, 2]
 ```
 
-The callback must return the same document objects it was given (filtering or reordering them is fine). Returning new objects drops them from the results, because hits are matched back by reference.
+The callback may filter, reorder or even return new objects. Returned documents are matched back to hits by reference first, then by the document's key field (`id` by default; set `new CollectionEngine({ keyField: 'uuid' })` to change it), then by deep equality. A document that matches no hit is dropped.
 
 ## Ordering and limiting
 
@@ -218,7 +220,7 @@ An engine is any object implementing the `Engine` interface. Five methods are al
 | `paginate(index, query, perPage, page)` | Return one page of hits plus the grand total   |
 | `flush(index)`                          | Drop every document in an index                |
 
-The `SearchQuery` you receive is the builder's state: `query` (the raw phrase), `wheres`, `whereIns`, `orders`, `limit` and `callbacks`. A remote engine would translate these into calls to its service. The interface is synchronous, so an engine that talks to a network has to keep its own cache or be wrapped by application code that awaits the remote call before handing results back.
+The `SearchQuery` you receive is the builder's state: `query` (the raw phrase), `wheres`, `whereIns`, `orders`, `limit` and `callbacks`. A remote engine would translate these into calls to its service. Every method may return its value or a promise (`MaybePromise`), so a remote engine can simply be `async`. The builder has async terminals (`rawAsync()`, `keysAsync()`, `getAsync()`, `paginateAsync()`) and the manager has `importAsync()` and `flushAsync()`; use those with an async engine. The synchronous terminals keep working with synchronous engines such as the collection engine, and throw a clear error if an engine hands back a promise.
 
 The simplest useful engine delegates to a `CollectionEngine`, which is a convenient way to add logging or metrics:
 

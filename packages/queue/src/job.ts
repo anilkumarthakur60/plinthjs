@@ -48,10 +48,42 @@ export interface JobBatch {
   cancel(): void
   /** Whether the batch has been cancelled - the `Batch::cancelled()` equivalent. */
   cancelled(): boolean
-  /** Percentage of jobs that have finished, `0`–`100` - the `Batch::progress()` equivalent. */
+  /** Percentage of jobs that have finished, `0` to `100` - the `Batch::progress()` equivalent. */
   progress(): number
   /** Append more jobs to the batch - the `Batch::add()` equivalent. */
   add(jobs: Job | readonly Job[]): unknown
+  /**
+   * Driver seam: a queue driver calls this once the job finished successfully, so the batch can
+   * count it and fire its callbacks when the last job is done. Optional so structural batches
+   * written by hand keep compiling.
+   */
+  recordSuccess?(job: Job): Promise<void>
+  /** Driver seam: called once the job exhausted its attempts (after its `failed()` hook). */
+  recordFailure?(job: Job, error: unknown): Promise<void>
+}
+
+/**
+ * Live progress of a chain started with `Dispatcher.dispatchChain`. The object is shared by every
+ * job in the chain and updated by the queue worker as each job finishes, so with an asynchronous
+ * driver it keeps changing after `dispatchChain` has returned.
+ */
+export interface ChainResult {
+  /** Whether every job in the chain completed successfully. */
+  completed: boolean
+  /** Number of jobs that ran successfully so far. */
+  ran: number
+  /** The error that stopped the chain, or `undefined` while it is running or when it completed. */
+  error?: unknown
+  /** Called once with the failing job's final error when the chain stops. */
+  onFailure?: (error: unknown) => void | Promise<void>
+}
+
+/** The remainder of a chain carried on a job's envelope. */
+export interface ChainLink {
+  /** The jobs still to run after this one, in order. */
+  rest: readonly Job[]
+  /** The progress object shared by the whole chain. */
+  state: ChainResult
 }
 
 /**
@@ -185,6 +217,25 @@ export abstract class Job {
     const delay = this.releaseDelaySeconds
     this.releaseDelaySeconds = undefined
     return delay
+  }
+
+  /** The remaining chain carried with this job, set by `Dispatcher.dispatchChain`. */
+  private chainLink: ChainLink | undefined
+
+  /**
+   * Carry the rest of a chain with this job: when a driver finishes it successfully it pushes the
+   * next job onto the same queue, and when it fails for good the chain stops. A driver seam.
+   */
+  withChain(link: ChainLink): this {
+    this.chainLink = link
+    return this
+  }
+
+  /** Take (and clear) the chain carried with this job. A driver seam. */
+  pullChain(): ChainLink | undefined {
+    const link = this.chainLink
+    this.chainLink = undefined
+    return link
   }
 
   /**

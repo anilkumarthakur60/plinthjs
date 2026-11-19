@@ -6,6 +6,7 @@
 import { isPlainObject } from '@plinthjs/support'
 
 import type { Application } from './application'
+import type { Identifier } from './container'
 
 /**
  * A single source → destination path mapping recorded by {@link ServiceProvider.publishes}.
@@ -44,7 +45,7 @@ export abstract class ServiceProvider {
    * consulted when the provider {@link isDeferred deferred}; resolving any of these via the
    * container triggers the provider's lazy registration. Defaults to none.
    */
-  provides(): (string | symbol)[] {
+  provides(): Identifier[] {
     return []
   }
 

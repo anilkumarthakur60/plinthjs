@@ -47,13 +47,15 @@ export class SessionManager {
 
   /**
    * Begin a session - the `StartSession::handle` equivalent. With an `id`, the bag is loaded from
-   * the store (falling back to empty when the id is unknown); without one, a fresh id and empty bag
-   * are minted. Either way the session's flash data is aged once so prior-request flashes are
+   * the store; when the id is unknown to the store (or absent) a fresh id and empty bag are minted,
+   * so a browser can never choose its own session id. Either way the session's flash data is aged once so prior-request flashes are
    * promoted to "old" (visible this request) and stale ones are swept away.
    */
   async start(id?: string): Promise<Session> {
-    const sessionId = id ?? this.generateId()
     const data = id === undefined ? null : await this.store.read(id)
+    // An id the store has never seen is attacker-suppliable (session fixation), so never adopt it:
+    // only ids the store knows keep their identity; everything else gets a fresh server-minted id.
+    const sessionId = id !== undefined && data !== null ? id : this.generateId()
     const session = new Session(sessionId, data ?? {})
     // Teach the session to mint its own ids so app code can call regenerate()/invalidate() bare.
     session.useIdGenerator(() => this.generateId())
@@ -66,6 +68,10 @@ export class SessionManager {
    * is the only writer, so flash bookkeeping and the CSRF token ride along in the bag automatically.
    */
   async save(session: Session): Promise<void> {
+    // Drop entries left behind by regenerate()/invalidate() so the old id stops resolving.
+    for (const retired of session.takeRetiredIds()) {
+      if (retired !== session.getId()) await this.store.destroy(retired)
+    }
     await this.store.write(session.getId(), session.all())
   }
 

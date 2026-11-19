@@ -12,7 +12,9 @@ export const VERSION = '0.1.0'
 
 export {
   Dispatcher,
+  type EventClass,
   type EventListener,
+  type EventName,
   type Listener,
   type QueuedEventListener,
   type QueuedListenerJob,

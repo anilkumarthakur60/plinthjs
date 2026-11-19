@@ -15,6 +15,7 @@ import {
   eventChannels,
   eventName,
   eventPayload,
+  isShouldBroadcastNow,
   LogBroadcaster,
   NullBroadcaster,
 } from './broadcaster'
@@ -141,6 +142,31 @@ export interface BroadcastManagerOptions {
   logSink?: BroadcastSink
   /** Named driver factories registered up front, alongside the built-in `log`/`null`/`array`. */
   drivers?: Record<string, BroadcasterFactory>
+  /**
+   * Where {@link BroadcastManager.broadcast} hands events that are not marked with `broadcastNow`.
+   * Omit it to broadcast everything inline.
+   */
+  queue?: BroadcastQueue
+}
+
+/**
+ * A unit of deferred broadcasting handed to a {@link BroadcastQueue}. Calling `handle()` performs the
+ * broadcast.
+ */
+export interface BroadcastJob {
+  /** The wire event name, for inspection by the queue. */
+  readonly event: string
+  /** Publish the event through the broadcaster it was queued for. */
+  handle(): Promise<void>
+}
+
+/**
+ * The queue seam events are pushed onto instead of being broadcast inline - one method, so a real
+ * queue driver (wrap `handle()` in a job), an in-memory array or a test spy all satisfy it.
+ */
+export interface BroadcastQueue {
+  /** Accept a job for later execution. */
+  push(job: BroadcastJob): void | Promise<void>
 }
 
 /**
@@ -154,6 +180,7 @@ export class BroadcastManager {
   private readonly defaultDriver: string
   private readonly factories = new Map<string, BroadcasterFactory>()
   private readonly resolved = new Map<string, Broadcaster>()
+  private readonly queue: BroadcastQueue | undefined
 
   /**
    * @param options Injects the default driver name (`'null'` when omitted), the `log` driver's sink,
@@ -161,6 +188,7 @@ export class BroadcastManager {
    */
   constructor(options: BroadcastManagerOptions = {}) {
     this.defaultDriver = options.default ?? 'null'
+    this.queue = options.queue
     this.factories.set('null', () => new NullBroadcaster())
     this.factories.set('array', () => new BroadcastFake())
     this.factories.set('log', () => new LogBroadcaster(logSink(options)))
@@ -204,6 +232,15 @@ export class BroadcastManager {
     return broadcaster
   }
 
+  /**
+   * Broadcast `event` through a driver (default driver when omitted). With a configured
+   * {@link BroadcastManagerOptions.queue} an event is pushed onto it unless it was marked with
+   * `broadcastNow`, which always publishes inline. Without a queue everything is inline.
+   */
+  broadcast(event: ShouldBroadcast, driverName?: string): Promise<void> {
+    return broadcast(event, this.driver(driverName), this.queue)
+  }
+
   /** Alias of {@link BroadcastManager.driver} - the `Broadcast::connection` equivalent. */
   connection(name?: string): Broadcaster {
     return this.driver(name)
@@ -222,10 +259,24 @@ function logSink(options: BroadcastManagerOptions): BroadcastSink {
  * Broadcast `event` through `broadcaster` - the orchestration mirroring how the usual `BroadcastEvent`
  * job publishes a `ShouldBroadcast`. Resolves the event's channels ({@link ShouldBroadcast.broadcastOn}),
  * wire name ({@link eventName}), and payload ({@link eventPayload}), then hands them to the
- * broadcaster's `broadcast`. Resolves once the broadcaster has published (awaiting an async driver).
- * The `broadcaster` defaults to a discarding {@link NullBroadcaster} when omitted.
+ * broadcaster's `broadcast`. The `broadcaster` defaults to a discarding {@link NullBroadcaster}.
+ *
+ * When a `queue` is given, a plain event is pushed onto it as a {@link BroadcastJob} (the broadcast
+ * happens when the job runs) while an event marked with `broadcastNow` bypasses the queue and is
+ * published before this resolves. Without a queue everything is published inline.
  */
-export async function broadcast(event: ShouldBroadcast, broadcaster?: Broadcaster): Promise<void> {
+export async function broadcast(
+  event: ShouldBroadcast,
+  broadcaster?: Broadcaster,
+  queue?: BroadcastQueue,
+): Promise<void> {
   const driver = broadcaster ?? new NullBroadcaster()
-  await driver.broadcast(eventChannels(event), eventName(event), eventPayload(event))
+  const publish = async (): Promise<void> => {
+    await driver.broadcast(eventChannels(event), eventName(event), eventPayload(event))
+  }
+  if (queue !== undefined && !isShouldBroadcastNow(event)) {
+    await queue.push({ event: eventName(event), handle: publish })
+    return
+  }
+  await publish()
 }

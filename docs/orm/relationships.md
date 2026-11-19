@@ -15,7 +15,7 @@ Model.connection = db
 Model.dataSource = new ConnectionDataSource(db)
 ```
 
-Relationships read through `Model.dataSource`, so it must be set (see [Connecting a Model to a Database](/orm/getting-started#connecting-a-model-to-a-database)).
+Relationships read through `Model.dataSource`. When you only set `Model.connection`, a `ConnectionDataSource` over it is used automatically, so the line above is optional (see [Connecting a Model to a Database](/orm/getting-started#connecting-a-model-to-a-database)).
 
 ## How Relationships Work
 
@@ -263,14 +263,18 @@ const images = await Image.query().with('imageable').get()
 images[0]!.getRelation('imageable') // => a Post or a User model
 ```
 
-To store a morph row, set both columns. The relation objects for `morphOne` and `morphMany` do not have `create()` helpers:
+To store a morph row, use the relation object. `morphOne` and `morphMany` have `create()`, `createMany()`, `save()` and `saveMany()`, which set the id column and the type column (from `morphClass()`) for you:
 
 ```ts
 const post = (await Post.find(1))!
-await new Image({ url: 'cover.png' })
-  .forceFill({ imageable_id: post.getKey(), imageable_type: post.morphClass() })
-  .save()
+const images = post.relation('images') as MorphMany
+
+await images.create({ url: 'cover.png' })
+await images.createMany([{ url: 'a.png' }, { url: 'b.png' }])
+await images.save(new Image({ url: 'c.png' }))
 ```
+
+Import `MorphMany` and `MorphOne` from `@plinthjs/orm`. `Model.relation(name)` returns the relation instance.
 
 To change the stored type string, override `morphClass()` on the model.
 
@@ -319,7 +323,7 @@ const users = await User.query().with('posts', 'profile').get()
 const ann = await User.where('name', 'Ann').with('posts').first()
 ```
 
-`Model.query()` is the relationship builder: it supports `where`, `whereIn`, `with`, the aggregate methods below, `get()` and `first()`. `Model.where()` is the active-record builder with the full fluent surface (ordering, limits, scopes, soft deletes). Both load relations with the same batched algorithm.
+`Model.query()` is the relationship builder: it supports `where`, `whereIn`, `whereNull`, `whereNotNull`, `with`, the aggregate methods below, `withTrashed()`, `onlyTrashed()`, `get()`, `first()` and `firstOrFail()`. It hides soft deleted rows unless you ask for them. `Model.where()` is the active-record builder with the full fluent surface (ordering, limits, scopes, soft deletes). Both load relations with the same batched algorithm.
 
 ### Nested relationships
 
@@ -376,7 +380,7 @@ const one = await user.related('posts').where('published', true).first()
 await user.related('posts').with('comments').get() // eager load on the relation query
 ```
 
-`related()` builds on the relationship query builder, so it supports `where`, `whereIn`, `with` and the aggregates, but not ordering or limits. For a many to many or a through relation `related()` throws, because those need two queries; use `with()`, `load()`, or the relation's `getResults()` instead.
+`related()` builds on the relationship query builder, so it supports `where`, `whereIn`, `with` and the aggregates, but not ordering or limits. It works for every relation type, including many to many, polymorphic many to many and through relations: those look up the pivot (or intermediate) rows first, when the query runs, and then constrain the related table to the ids found, so `user.related('roles').where('name', 'admin').get()` costs two queries.
 
 To get the relation object itself (to insert or attach), use `relation(name)`. It is covered below. Asking for an undefined name throws `Relation [nope] is not defined on [User].`
 
@@ -476,14 +480,18 @@ await roles.detach(2) // => 1
 await roles.detach() // all roles for this user
 ```
 
-`sync()` makes the pivot match exactly the ids you give it, and tells you what changed. Pass `false` as the second argument to attach without detaching the others. To set pivot columns per id, pass a `Map` from id to pivot row:
+`sync()` makes the pivot match exactly the ids you give it, and tells you what changed. Pass `false` as the second argument to attach without detaching the others. To set pivot columns per id, pass a `Map` from id to pivot row. Rows that are already attached get their pivot columns updated when the values differ, and their ids are reported in `updated`:
 
 ```ts
 const result = await roles.sync([1, 2])
 result // => { attached: [2], detached: [], updated: [] }
 
 await roles.sync(new Map([[3, { granted_by: 'ann' }]]), false)
+await roles.sync(new Map([[3, { granted_by: 'bob' }]]), false)
+// => { attached: [], detached: [], updated: [3] }
 ```
+
+A data source without an `update()` method (a custom one) replaces the changed pivot row instead.
 
 `toggle()` attaches the ids that are missing and detaches the ones that are present:
 
@@ -493,15 +501,11 @@ await roles.toggle([2, 3]) // => { attached: [3], detached: [2] }
 
 All of these work on morph many to many relations as well, scoped to the morph type.
 
-::: warning
-`sync()` only inserts pivot rows for ids that are not attached yet. It does not update pivot columns of rows that already exist, and `updated` is always empty.
-:::
-
 Pivot columns are not merged into the related models when you load the relation. To read them, query the pivot table with the database builder, for example `db.table('role_user').where('user_id', 1).get()`.
 
 ## Testing
 
-Because relationships read through `Model.dataSource`, tests can use `sqliteConnection()` with a `ConnectionDataSource` as on this page, or swap in the in-memory `ArrayDataSource` for fast tests that need no schema:
+Because relationships read through `Model.dataSource` (derived from `Model.connection` unless you set it), tests can use `sqliteConnection()` as on this page, or swap in the in-memory `ArrayDataSource` for fast tests that need no schema:
 
 ```ts
 import { ArrayDataSource } from '@plinthjs/orm'

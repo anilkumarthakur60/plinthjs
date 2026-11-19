@@ -297,7 +297,10 @@ export class Collection<T> implements Iterable<T> {
 
   random(rng?: () => number): T | undefined {
     if (this.items.length === 0) return undefined
-    return Arr.shuffle(this.items, rng)[0]
+    const draw = rng ?? Math.random
+    // Clamp so an rng that returns exactly 1 cannot index past the end.
+    const index = Math.min(this.items.length - 1, Math.floor(draw() * this.items.length))
+    return this.items[index]
   }
 
   shuffle(rng?: () => number): Collection<T> {
@@ -687,7 +690,11 @@ export class Collection<T> implements Iterable<T> {
     return new Collection([...this.items, ...items])
   }
 
-  /** Recursively merge object items by index. */
+  /**
+   * Recursively merge object items **by index** (list semantics): item `i` here is merged with item
+   * `i` of `items`; extra items from either side are kept. The collection holds a list, not keyed
+   * data, so there is no key-based variant.
+   */
   mergeRecursive(items: Iterable<T>): Collection<unknown> {
     const other = [...items]
     const length = Math.max(this.items.length, other.length)
@@ -700,7 +707,10 @@ export class Collection<T> implements Iterable<T> {
     return new Collection(out)
   }
 
-  /** Replace items at the given integer index keys with new values. */
+  /**
+   * Replace items **by index** (list semantics): position `i` is overwritten by `items[i]` when it
+   * exists; the length never grows. `collect([1, 2, 3]).replace([9])` is `[9, 2, 3]`.
+   */
   replace(items: Iterable<T>): Collection<T> {
     const replacements = [...items]
     return new Collection(
@@ -708,7 +718,10 @@ export class Collection<T> implements Iterable<T> {
     )
   }
 
-  /** Recursively replace object items by index. */
+  /**
+   * Recursively replace object items **by index** (list semantics), like {@link Collection.replace}
+   * but merging nested objects instead of overwriting them.
+   */
   replaceRecursive(items: Iterable<T>): Collection<unknown> {
     const other = [...items]
     return new Collection(
@@ -716,7 +729,12 @@ export class Collection<T> implements Iterable<T> {
     )
   }
 
-  /** Items from this collection plus any from `items` at indices beyond its length. */
+  /**
+   * List-based union: this collection's items, plus the items of `items` at indices **beyond this
+   * collection's length**. It is not a set union, so `collect([1, 2]).union([2, 3])` is `[1, 2]` (the
+   * `3` sits at index 1, which already exists). For value de-duplication use
+   * `collect([1, 2]).merge([2, 3]).unique()`.
+   */
   union(items: Iterable<T>): Collection<T> {
     const other = [...items]
     return new Collection([...this.items, ...other.slice(this.items.length)])

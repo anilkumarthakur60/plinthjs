@@ -28,11 +28,15 @@ import type { Route, RouteHandler, RouteHandlerClosure, RouteResult, Router } fr
 import type { Container, Newable } from '@plinthjs/core'
 
 /**
- * Heuristic: is `fn` a class constructor (an invokable single-action controller) rather than a plain
- * closure? ES classes stringify starting with `class`; arrow/regular functions never do. Used to
- * tell `router.get(path, Controller)` (→ `__invoke`) apart from a closure handler.
+ * Is `fn` a class constructor (an invokable single-action controller) rather than a plain closure?
+ * The primary signal is structural: a class exposing `prototype.__invoke` (own or inherited).
+ * Arrow functions and methods have no prototype at all, and plain functions have no `__invoke`.
+ * A class without `__invoke` is still recognised by its `class` source prefix so the kernel can
+ * report the missing action clearly instead of calling the constructor without `new`.
  */
 function isClassConstructor(fn: RouteHandlerClosure | Newable): fn is Newable {
+  const proto = (fn as { prototype?: { __invoke?: unknown } }).prototype
+  if (typeof proto?.__invoke === 'function') return true
   return Function.prototype.toString.call(fn).startsWith('class')
 }
 
@@ -135,16 +139,17 @@ export class HttpKernel {
         if (matched.type === 'method-not-allowed') {
           throw new MethodNotAllowedHttpException(matched.allowed)
         }
-        // Resolve + compose the route's middleware before touching the request, so an unknown
-        // alias/group name still fails ahead of model binding (the pre-cache ordering).
+        // Resolve + compose the route's middleware first, so an unknown alias/group name fails
+        // before anything else runs.
         const entry = this.routePipeline(matched.route)
         routeTerminables = entry.terminables
         let prepared = outerReq.withParams(matched.params)
         // Attach the matched route's name so handlers/middleware can use `req.routeIs(...)`.
         const routeName = matched.route.getName()
         if (routeName !== undefined) prepared = prepared.withRouteName(routeName)
-        const bound = await this.bindModels(prepared, matched.params)
-        return await entry.pipeline(bound)
+        // Model bindings resolve inside the pipeline, after the route's middleware, so a
+        // middleware that rejects (auth, throttle) stops the request before any lookup runs.
+        return await entry.pipeline(prepared)
       } catch (error) {
         return this.reportThenRender(outerReq, error)
       }
@@ -187,7 +192,9 @@ export class HttpKernel {
     const built: RoutePipeline = {
       source,
       terminables: entries.filter((entry) => isTerminable(entry)),
-      pipeline: composeMiddleware(entries, (request) => this.runAction(route, request)),
+      pipeline: composeMiddleware(entries, async (request) =>
+        this.runAction(route, await this.bindModels(request, request.params())),
+      ),
     }
     if (!source.some((reference) => typeof reference === 'string')) {
       this.pipelines.set(route, built)

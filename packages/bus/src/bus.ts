@@ -18,7 +18,7 @@ import { Batch } from '@plinthjs/queue'
 
 import { PendingChain } from './chain'
 
-import type { Job as QueueableJob } from '@plinthjs/queue'
+import type { Job as QueueableJob, Queue } from '@plinthjs/queue'
 
 /**
  * A command class - anything `new`-able. The class object is the key handlers are registered under,
@@ -217,10 +217,11 @@ export class Bus {
    * callbacks); this method only delegates so the two packages share one implementation. The jobs
    * must therefore be `@plinthjs/queue` {@link QueueableJob | Job}s - plain bus commands are not
    * batchable, mirroring how the reference framework batches require queueable jobs. Configure the returned batch
-   * fluently, then run it with `batch.dispatch()`.
+   * fluently, then run it with `batch.dispatch()`. Pass `queue` to run the jobs on a specific
+   * driver (otherwise `batch.dispatch(queue)` or an inline sync queue is used).
    */
-  batch(jobs: readonly QueueableJob[]): Batch {
-    return new Batch(jobs)
+  batch(jobs: readonly QueueableJob[], queue?: Queue): Batch {
+    return new Batch(jobs, undefined, queue)
   }
 
   /** The middleware to wrap `command` with: the bus-wide pipes followed by the command's own. */

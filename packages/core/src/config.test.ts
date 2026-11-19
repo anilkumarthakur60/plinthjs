@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { Config, env, parseDotenv } from './config'
+import { Config, env, loadDotenv, parseDotenv } from './config'
 
 describe('Config', () => {
   it('reads, writes, and checks dot-paths', () => {
@@ -227,5 +227,32 @@ describe('Config typed getters', () => {
         'Configuration value for key [app] must be an array, object given.',
       )
     })
+  })
+})
+
+describe('env coercion rules', () => {
+  it('keeps integers with leading zeros as strings but coerces plain numbers', () => {
+    const source = { ZIP: '007', ZERO: '0', DEC: '0.5', NEG: '-12' }
+    expect(env('ZIP', undefined, source)).toBe('007')
+    expect(env('ZERO', undefined, source)).toBe(0)
+    expect(env('DEC', undefined, source)).toBe(0.5)
+    expect(env('NEG', undefined, source)).toBe(-12)
+  })
+
+  it('never coerces values loaded from quoted .env entries', () => {
+    const target: Record<string, string | undefined> = {}
+    const prev = process.env['PLINTH_Q_PORT']
+    process.env['PLINTH_Q_PORT'] = undefined
+    delete process.env['PLINTH_Q_PORT']
+    delete process.env['PLINTH_Q_FLAG']
+    loadDotenv('PLINTH_Q_PORT="8080"\nPLINTH_Q_FLAG=\'true\'\nPLINTH_Q_PLAIN=9')
+    expect(env('PLINTH_Q_PORT')).toBe('8080')
+    expect(env('PLINTH_Q_FLAG')).toBe('true')
+    expect(env('PLINTH_Q_PLAIN')).toBe(9)
+    expect(loadDotenv('A=1', target)).toEqual(['A'])
+    delete process.env['PLINTH_Q_PORT']
+    delete process.env['PLINTH_Q_FLAG']
+    delete process.env['PLINTH_Q_PLAIN']
+    if (prev !== undefined) process.env['PLINTH_Q_PORT'] = prev
   })
 })

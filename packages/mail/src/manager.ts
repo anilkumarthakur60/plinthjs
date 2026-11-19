@@ -14,7 +14,9 @@ import { Mailer } from './mailer'
 import { ArrayTransport, LogTransport } from './transport'
 
 import type { MailEventDispatcher } from './events'
+import type { EmailMessage } from './mailable'
 import type { MailerOptions, MailQueueSeam } from './mailer'
+import type { LogSink, Transport } from './transport'
 
 /** Builds a {@link Mailer} for a named mailer on demand. */
 export type MailerFactory = () => Mailer
@@ -29,6 +31,8 @@ export interface MailManagerOptions {
   queue?: MailQueueSeam
   /** The event dispatcher forwarded to the built-in drivers' mailers. */
   events?: MailEventDispatcher
+  /** Where the built-in `log` mailer writes formatted messages. Defaults to `console.log`. */
+  logSink?: LogSink
 }
 
 /**
@@ -40,6 +44,8 @@ export class MailManager {
   private readonly defaultMailer: string
   private readonly factories = new Map<string, MailerFactory>()
   private readonly resolved = new Map<string, Mailer>()
+  /** Transports the built-in `array`/`log` mailers were built with, kept readable by name. */
+  private readonly builtinTransports = new Map<string, Transport>()
 
   /**
    * @param options Injects the default mailer name (`'array'` when omitted), extra mailer
@@ -51,8 +57,16 @@ export class MailManager {
       ...(options.queue === undefined ? {} : { queue: options.queue }),
       ...(options.events === undefined ? {} : { events: options.events }),
     }
-    this.factories.set('array', () => new Mailer(new ArrayTransport(), mailerOptions))
-    this.factories.set('log', () => new Mailer(new LogTransport(), mailerOptions))
+    this.factories.set('array', () => {
+      const transport = new ArrayTransport()
+      this.builtinTransports.set('array', transport)
+      return new Mailer(transport, mailerOptions)
+    })
+    this.factories.set('log', () => {
+      const transport = new LogTransport(options.logSink)
+      this.builtinTransports.set('log', transport)
+      return new Mailer(transport, mailerOptions)
+    })
     for (const [name, factory] of Object.entries(options.mailers ?? {})) {
       this.factories.set(name, factory)
     }
@@ -90,6 +104,27 @@ export class MailManager {
     const mailer = factory()
     this.resolved.set(resolvedName, mailer)
     return mailer
+  }
+
+  /**
+   * The transport behind a built-in mailer (`array` or `log`), or `undefined` for a mailer you
+   * registered yourself (you own its transport). Resolves the mailer first so the transport exists.
+   * For `array` this is an {@link ArrayTransport}, whose `sent` list holds every message.
+   */
+  transport(name?: string): Transport | undefined {
+    const resolvedName = name ?? this.defaultMailer
+    this.mailer(resolvedName)
+    return this.builtinTransports.get(resolvedName)
+  }
+
+  /**
+   * The messages the built-in `array` mailer (or another mailer name backed by an
+   * {@link ArrayTransport}) has sent, in send order. Empty when the mailer does not keep messages
+   * (`log`, or a custom mailer).
+   */
+  sent(name?: string): EmailMessage[] {
+    const transport = this.transport(name)
+    return transport instanceof ArrayTransport ? transport.sent : []
   }
 
   /** Alias of {@link MailManager.mailer} - the `Mail::driver` equivalent. */

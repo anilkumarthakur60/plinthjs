@@ -41,6 +41,14 @@ export class Input {
   readLine(): string | undefined {
     return this.source()
   }
+
+  /**
+   * Read a value that should not be shown while typed. The base implementation reads a normal line;
+   * terminal-backed inputs override it to disable echo.
+   */
+  readSecret(): string | undefined {
+    return this.readLine()
+  }
 }
 
 /**

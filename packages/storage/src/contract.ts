@@ -43,6 +43,10 @@ export interface UploadedFileLike {
   hashName?(): string
   /** The client-supplied original filename - `$file->getClientOriginalName()`. */
   getClientOriginalName?(): string
+  /** The MIME type of the upload (client-declared or sniffed); used to pick an extension when there is no filename. */
+  getMimeType?(): string
+  /** The client-declared MIME type, `$file->getClientMimeType()`. */
+  getClientMimeType?(): string
   /** The raw uploaded bytes. */
   buffer?(): Buffer
   /** The raw uploaded bytes - `$file->get()`. */

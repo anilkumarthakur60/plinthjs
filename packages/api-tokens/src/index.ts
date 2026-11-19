@@ -31,5 +31,5 @@ export {
   type HasApiTokensCreateOptions,
   type Tokenable,
 } from './has-api-tokens'
-export { ArrayTokenStore, findToken, type TokenStore } from './store'
+export { ArrayTokenStore, findToken, type MaybePromise, type TokenStore } from './store'
 export { PersonalAccessToken, type PersonalAccessTokenAttributes, WILDCARD_ABILITY } from './token'

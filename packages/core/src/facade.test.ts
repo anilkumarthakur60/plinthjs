@@ -51,3 +51,32 @@ describe('facades', () => {
     expect(Cache.get('anything')).toBe('faked')
   })
 })
+
+describe('Facade.restore', () => {
+  it('restores the original service after a swap, and restoreAll unwinds in order', async () => {
+    const { Container } = await import('./container')
+    const { Facade } = await import('./facade')
+    const c = new Container()
+    c.singleton('svc', () => ({ name: 'real' }))
+    Facade.setContainer(c)
+    const first = Facade.swapWithToken('svc', { name: 'fake1' })
+    Facade.swapWithToken('svc', { name: 'fake2' })
+    expect(c.make<{ name: string }>('svc').name).toBe('fake2')
+    expect(first.token).toBeTypeOf('symbol')
+    Facade.restoreAll()
+    expect(c.make<{ name: string }>('svc').name).toBe('real')
+    Facade.clearContainer()
+  })
+
+  it('unbinds a token that did not exist before the swap', async () => {
+    const { Container } = await import('./container')
+    const { Facade } = await import('./facade')
+    const c = new Container()
+    Facade.setContainer(c)
+    const { token } = Facade.swapWithToken('fresh', { a: 1 })
+    expect(c.bound('fresh')).toBe(true)
+    Facade.restore(token)
+    expect(c.bound('fresh')).toBe(false)
+    Facade.clearContainer()
+  })
+})

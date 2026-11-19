@@ -102,7 +102,19 @@ calls // => ['anything']
 
 The fake only needs the methods your test exercises. Cast it to the service's type, as above, or write a small class that implements the interface.
 
-`swap` replaces the binding permanently. It does not restore the original for you, so a test should save the real service first and put it back afterwards. A reliable pattern is to give each test its own application, so there is nothing to undo:
+`swap` replaces the binding until you undo it. `Facade.swapWithToken(token, fake)` returns `{ fake, token }`, and `Facade.restore(token)` puts the original service back (or unbinds the token if there was none); `Facade.restoreAll()` undoes every outstanding swap, most recent first. A reliable test pattern:
+
+```ts
+let swapped: SwapToken
+beforeEach(() => {
+  swapped = Facade.swapWithToken('cache', fakeCache).token
+})
+afterEach(() => {
+  Facade.restore(swapped) // or Facade.restoreAll()
+})
+```
+
+Or give each test its own application, so there is nothing to undo:
 
 ```ts
 import { Application, Facade } from '@plinthjs/core'
@@ -129,7 +141,7 @@ it('can be faked', async () => {
 })
 ```
 
-If you share one application across tests instead, restore the original with `Facade.swap('cache', original)` after the test. `Facade.clearContainer()` detaches the facades from any container, after which they throw the "facade root has not been set" error again; call it after each test so a leaked container cannot affect the next one.
+If you share one application across tests instead, restore the originals with `Facade.restoreAll()` after each test. `Facade.clearContainer()` detaches the facades from any container, after which they throw the "facade root has not been set" error again; call it after each test so a leaked container cannot affect the next one.
 
 See [Testing](/testing/overview) for more on structuring tests.
 

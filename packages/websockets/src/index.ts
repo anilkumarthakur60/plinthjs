@@ -31,6 +31,7 @@ export { Connection, generateSocketId, type SocketLike } from './connection'
 export {
   ChannelManager,
   type ClientMessage,
+  type PresenceMember,
   WebSocketServer,
   type WebSocketServerOptions,
   type SubscriptionDecision,

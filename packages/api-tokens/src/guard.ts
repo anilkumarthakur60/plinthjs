@@ -48,12 +48,12 @@ export class TokenGuard {
    * secret does not match (constant-time), or it has expired. On success the record's `lastUsedAt`
    * is set to the current clock time and persisted.
    */
-  authenticate(bearer: string): PersonalAccessToken | null {
+  async authenticate(bearer: string): Promise<PersonalAccessToken | null> {
     const parts = parseToken(bearer)
     if (parts === null) return null
     const { id, secret } = parts
 
-    const token = findToken(this.store, id)
+    const token = await findToken(this.store, id)
     if (token === undefined) return null
 
     if (!hashesMatch(hashSecret(secret), token.tokenHash)) return null
@@ -62,7 +62,7 @@ export class TokenGuard {
     if (token.isExpired(now)) return null
 
     token.lastUsedAt = now
-    this.store.save(token)
+    await this.store.save(token)
     return token
   }
 
@@ -71,14 +71,14 @@ export class TokenGuard {
    * is invalid or carries no owner. Convenience over {@link authenticate} for guards that only need
    * the user id.
    */
-  authenticateToken(bearer: string): string | number | null {
-    const token = this.authenticate(bearer)
+  async authenticateToken(bearer: string): Promise<string | number | null> {
+    const token = await this.authenticate(bearer)
     if (token === null) return null
     return token.tokenableId ?? null
   }
 
   /** Whether `bearer` resolves to a valid, unexpired token. */
-  check(bearer: string): boolean {
-    return this.authenticate(bearer) !== null
+  async check(bearer: string): Promise<boolean> {
+    return (await this.authenticate(bearer)) !== null
   }
 }

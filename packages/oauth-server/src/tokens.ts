@@ -15,6 +15,8 @@
  */
 import { createHash, randomBytes } from 'node:crypto'
 
+import type { MaybePromise } from './client'
+
 /** The separator between the id and the secret in a plaintext token value. */
 export const TOKEN_SEPARATOR = '.'
 
@@ -334,58 +336,64 @@ export class AuthCode implements AuthCodeAttributes {
 /** The persistence seam for access tokens. */
 export interface TokenStore {
   /** Find an access token by id, or `undefined`. */
-  find(id: string): AccessToken | undefined
+  find(id: string): MaybePromise<AccessToken | undefined>
   /** Persist (insert or replace) an access token. */
-  save(token: AccessToken): void
+  save(token: AccessToken): MaybePromise<void>
   /** Delete the access token with the given id, if present. */
-  delete(id: string): void
+  delete(id: string): MaybePromise<void>
   /** Every stored access token. */
-  all(): AccessToken[]
+  all(): MaybePromise<AccessToken[]>
 }
 
 /** The persistence seam for refresh tokens. */
 export interface RefreshTokenStore {
   /** Find a refresh token by id, or `undefined`. */
-  find(id: string): RefreshToken | undefined
+  find(id: string): MaybePromise<RefreshToken | undefined>
   /** Persist (insert or replace) a refresh token. */
-  save(token: RefreshToken): void
+  save(token: RefreshToken): MaybePromise<void>
   /** Delete the refresh token with the given id, if present. */
-  delete(id: string): void
+  delete(id: string): MaybePromise<void>
   /** Every stored refresh token. */
-  all(): RefreshToken[]
+  all(): MaybePromise<RefreshToken[]>
 }
 
 /** The persistence seam for authorization codes. */
 export interface AuthCodeStore {
   /** Find an auth code by id, or `undefined`. */
-  find(id: string): AuthCode | undefined
+  find(id: string): MaybePromise<AuthCode | undefined>
   /** Persist (insert or replace) an auth code. */
-  save(code: AuthCode): void
+  save(code: AuthCode): MaybePromise<void>
   /** Delete the auth code with the given id, if present. */
-  delete(id: string): void
+  delete(id: string): MaybePromise<void>
   /** Every stored auth code. */
-  all(): AuthCode[]
+  all(): MaybePromise<AuthCode[]>
 }
 
 /**
  * Free-function form of {@link TokenStore.find}. Exists so callers can read a store without tripping
  * `unicorn/no-array-callback-reference` (a repository `.find(id)` is not `Array#find`).
  */
-export function findAccessToken(store: TokenStore, id: string): AccessToken | undefined {
-  // eslint-disable-next-line unicorn/no-array-callback-reference -- repository lookup, not Array#find
-  return store.find(id)
+export async function findAccessToken(
+  store: TokenStore,
+  id: string,
+): Promise<AccessToken | undefined> {
+  return await store.find(id)
 }
 
 /** Free-function form of {@link RefreshTokenStore.find}; see {@link findAccessToken}. */
-export function findRefreshToken(store: RefreshTokenStore, id: string): RefreshToken | undefined {
-  // eslint-disable-next-line unicorn/no-array-callback-reference -- repository lookup, not Array#find
-  return store.find(id)
+export async function findRefreshToken(
+  store: RefreshTokenStore,
+  id: string,
+): Promise<RefreshToken | undefined> {
+  return await store.find(id)
 }
 
 /** Free-function form of {@link AuthCodeStore.find}; see {@link findAccessToken}. */
-export function findAuthCode(store: AuthCodeStore, id: string): AuthCode | undefined {
-  // eslint-disable-next-line unicorn/no-array-callback-reference -- repository lookup, not Array#find
-  return store.find(id)
+export async function findAuthCode(
+  store: AuthCodeStore,
+  id: string,
+): Promise<AuthCode | undefined> {
+  return await store.find(id)
 }
 
 /** An in-memory {@link TokenStore} backed by a `Map`. For tests, fixtures, and short-lived use. */

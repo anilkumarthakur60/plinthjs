@@ -17,6 +17,9 @@ export const VERSION = '0.1.0'
 
 export { Controller } from './controller'
 export {
+  abort,
+  abortIf,
+  abortUnless,
   EXCEPTION_HANDLER,
   ExceptionHandler,
   HttpException,
@@ -38,7 +41,7 @@ export type {
 } from './middleware'
 export type { MultipartField, MultipartFilePart, MultipartParseResult } from './multipart'
 export { PayloadTooLargeHttpException, Request } from './request'
-export type { FromNodeOptions, JsonValue, RequestInit } from './request'
+export type { FromNodeOptions, JsonValue, RequestInit, TrustedProxies } from './request'
 export { UploadedFile } from './uploaded-file'
 export type { UploadedFileInit } from './uploaded-file'
 export { Response } from './response'

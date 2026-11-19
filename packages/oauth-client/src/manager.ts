@@ -3,7 +3,7 @@
  * `OAuthClient` facade) equivalent. It resolves named drivers to {@link AbstractProvider} instances:
  * the built-ins `github`/`google` (their concrete subclasses) and a generic `oauth2` driver (a bare
  * {@link AbstractProvider} configured entirely from config). Applications register extra drivers with
- * {@link OAuthClient.extend}. Drivers are built from a per-name config map and cached after first use.
+ * {@link OAuthClient.extend}. Drivers are built from a per-name config map.
  */
 
 import { AbstractProvider } from './provider'
@@ -58,15 +58,14 @@ function asProviderConfig(name: string, config: DriverConfig | undefined): Provi
 }
 
 /**
- * `OAuthClient` - resolves and caches OAuth providers by driver name, the `OAuthClientManager`
- * equivalent. Application code calls {@link OAuthClient.driver}; the manager builds the provider from the
- * registered factory and its config entry once, then reuses it.
+ * `OAuthClient` - resolves OAuth providers by driver name, the `OAuthClientManager`
+ * equivalent. Application code calls {@link OAuthClient.driver}; the manager builds a fresh provider from the
+ * registered factory and its config entry each time.
  */
 export class OAuthClient {
   private readonly driverConfig: Record<string, DriverConfig>
   private readonly http?: HttpClient
   private readonly factories = new Map<string, DriverFactory>()
-  private readonly resolved = new Map<string, AbstractProvider>()
 
   /**
    * @param options Per-driver config entries and an optional shared {@link HttpClient} injected into
@@ -91,30 +90,24 @@ export class OAuthClient {
 
   /**
    * Register (or replace) a driver factory under `name` - the `OAuthClient::extend($name, fn)`
-   * equivalent. Drops any cached provider for that name so the next resolution rebuilds it. Chainable.
+   * equivalent. Chainable.
    */
   extend(name: string, factory: DriverFactory): this {
     this.factories.set(name, factory)
-    this.resolved.delete(name)
     return this
   }
 
   /**
-   * Resolve the OAuth provider for driver `name`, building it from the registered factory and config
-   * entry on first use and caching it. Throws when
-   * no factory is registered for the name.
+   * Build a fresh provider for driver `name` from the registered factory and config entry. A new
+   * instance every call, so `scopes()`, `with()`, `stateless()` and `enablePkce()` never leak
+   * between concurrent requests. Throws when no factory is registered for the name.
    */
   driver(name: string): AbstractProvider {
-    const cached = this.resolved.get(name)
-    if (cached !== undefined) return cached
-
     const factory = this.factories.get(name)
     if (factory === undefined) {
       throw new Error(`OAuthClient driver [${name}] is not supported.`)
     }
-    const provider = factory(this.driverConfig[name], this.http)
-    this.resolved.set(name, provider)
-    return provider
+    return factory(this.driverConfig[name], this.http)
   }
 
   /** Whether a driver factory is registered under `name`. */

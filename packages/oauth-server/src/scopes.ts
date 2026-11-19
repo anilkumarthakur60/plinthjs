@@ -30,6 +30,22 @@ export type OAuthErrorCode =
   | 'access_denied'
   | 'server_error'
 
+/**
+ * The HTTP status each error code maps to (RFC 6749 section 5.2 for the token endpoint):
+ * `invalid_client` is 401, `access_denied` is 403, `server_error` is 500, the rest are 400.
+ */
+export const OAUTH_ERROR_STATUS: Readonly<Record<OAuthErrorCode, number>> = {
+  invalid_request: 400,
+  invalid_client: 401,
+  invalid_grant: 400,
+  unauthorized_client: 400,
+  unsupported_grant_type: 400,
+  unsupported_response_type: 400,
+  invalid_scope: 400,
+  access_denied: 403,
+  server_error: 500,
+}
+
 /** The serialised shape of an {@link OAuthError} - the RFC 6749 §5.2 error response body. */
 export interface OAuthErrorBody {
   /** The machine-readable error code. */
@@ -46,6 +62,8 @@ export interface OAuthErrorBody {
 export class OAuthError extends Error {
   /** The RFC 6749 `error` code. */
   readonly code: OAuthErrorCode
+  /** The HTTP status to answer with (see {@link OAUTH_ERROR_STATUS}). */
+  readonly status: number
 
   /**
    * @param code The RFC 6749 error code.
@@ -55,6 +73,7 @@ export class OAuthError extends Error {
     super(description)
     this.name = 'OAuthError'
     this.code = code
+    this.status = OAUTH_ERROR_STATUS[code]
   }
 
   /** The `error_description` field - an alias of {@link Error.message} for symmetry with the body. */

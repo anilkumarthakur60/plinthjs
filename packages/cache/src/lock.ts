@@ -7,6 +7,8 @@
  * deterministic.
  */
 
+import { randomUUID } from 'node:crypto'
+
 import type { Clock, Store } from './store'
 
 /**
@@ -26,8 +28,16 @@ export class LockTimeoutError extends Error {
 export interface Lock {
   /** Attempt to acquire the lock once; resolves `true` only if this caller won it. */
   acquire(): Promise<boolean>
-  /** Release the lock so another caller may acquire it. */
-  release(): Promise<void>
+  /**
+   * Release the lock, but only while this instance still owns it: if the lock expired and another
+   * holder took it, this is a no-op so it never frees someone else's lock. Resolves `true` when the
+   * lock was released.
+   */
+  release(): Promise<boolean>
+  /** Release the lock regardless of who holds it (use for stuck locks, e.g. from an admin command). */
+  forceRelease(): Promise<void>
+  /** The opaque token identifying this holder; another instance can pass it as `owner` to release. */
+  owner(): string
   /**
    * Acquire, run `callback` (when given), then release in a `finally` - the `Lock::get` equivalent.
    * Returns the callback's result when acquired, the bare `true` when acquired without a callback,
@@ -51,10 +61,9 @@ export interface ArrayLockOptions {
   retryAfterMs?: number
   /** Async sleep used between retries; injected so tests advance a fake clock instead of waiting. */
   sleep?: (ms: number) => Promise<void>
+  /** Owner token for this lock instance. Defaults to a random UUID. */
+  owner?: string
 }
-
-/** The sentinel value stored under a held lock's key. The owner token is stored alongside it. */
-const HELD = 1
 
 /**
  * `ArrayLock` - the lock over an array/store backend. Acquisition writes the
@@ -65,6 +74,7 @@ export class ArrayLock implements Lock {
   private readonly now: Clock
   private readonly retryAfterMs: number
   private readonly sleep: (ms: number) => Promise<void>
+  private readonly ownerToken: string
 
   /**
    * @param store   The backing store the lock key lives in.
@@ -82,15 +92,30 @@ export class ArrayLock implements Lock {
     this.now = options.now ?? Date.now
     this.retryAfterMs = options.retryAfterMs ?? 250
     this.sleep = options.sleep ?? defaultSleep
+    this.ownerToken = options.owner ?? randomUUID()
+  }
+
+  /** {@inheritDoc Lock.owner} */
+  owner(): string {
+    return this.ownerToken
   }
 
   /** {@inheritDoc Lock.acquire} */
   async acquire(): Promise<boolean> {
-    return this.store.add(this.name, HELD, this.seconds)
+    return this.store.add(this.name, this.ownerToken, this.seconds)
   }
 
   /** {@inheritDoc Lock.release} */
-  async release(): Promise<void> {
+  async release(): Promise<boolean> {
+    // Check-then-delete is not atomic across processes on a shared store; it narrows the window
+    // (an expired holder can no longer free a lock that someone else already re-acquired).
+    if ((await this.store.get<string>(this.name)) !== this.ownerToken) return false
+    await this.store.forget(this.name)
+    return true
+  }
+
+  /** {@inheritDoc Lock.forceRelease} */
+  async forceRelease(): Promise<void> {
     await this.store.forget(this.name)
   }
 

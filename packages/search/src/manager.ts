@@ -9,6 +9,7 @@
  * {@link SearchManager.flush} (empty an index).
  */
 
+import { settled } from './builder'
 import { CollectionEngine } from './engine'
 
 import type { Engine, IndexedDocument } from './engine'
@@ -84,26 +85,46 @@ export class SearchManager {
    * Import `records` into their index on the engine `name` - the `search:import` / `make:searchable`
    * flow. Each {@link Searchable} reports its own `searchableAs()` index and `getSearchKey()`, so a
    * single call can span multiple indexes; documents are grouped by index and upserted per index.
-   * Returns `this`.
+   * Returns `this`. Throws for an asynchronous engine; use {@link SearchManager.importAsync}.
    */
   import(name: string | undefined, records: readonly Searchable[]): this {
     const engine = this.engine(name)
-    const grouped = new Map<string, IndexedDocument[]>()
-    for (const record of records) {
-      const index = record.searchableAs()
-      const bucket = grouped.get(index) ?? []
-      bucket.push({ key: record.getSearchKey(), document: record.toSearchableArray() })
-      grouped.set(index, bucket)
+    for (const [index, documents] of groupByIndex(records)) {
+      settled(engine.update(index, documents))
     }
-    for (const [index, documents] of grouped) {
-      engine.update(index, documents)
+    return this
+  }
+
+  /** Async form of {@link SearchManager.import}; awaits sync and remote engines alike. */
+  async importAsync(name: string | undefined, records: readonly Searchable[]): Promise<this> {
+    const engine = this.engine(name)
+    for (const [index, documents] of groupByIndex(records)) {
+      await engine.update(index, documents)
     }
     return this
   }
 
   /** Empty `index` on the engine `name` - the `search:flush` equivalent. Returns `this`. */
   flush(name: string | undefined, index: string): this {
-    this.engine(name).flush(index)
+    settled(this.engine(name).flush(index))
     return this
   }
+
+  /** Async form of {@link SearchManager.flush}. */
+  async flushAsync(name: string | undefined, index: string): Promise<this> {
+    await this.engine(name).flush(index)
+    return this
+  }
+}
+
+/** Group records by their index, preserving order, as engine-ready documents. */
+function groupByIndex(records: readonly Searchable[]): Map<string, IndexedDocument[]> {
+  const grouped = new Map<string, IndexedDocument[]>()
+  for (const record of records) {
+    const index = record.searchableAs()
+    const bucket = grouped.get(index) ?? []
+    bucket.push({ key: record.getSearchKey(), document: record.toSearchableArray() })
+    grouped.set(index, bucket)
+  }
+  return grouped
 }

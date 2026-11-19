@@ -22,6 +22,8 @@ export {
   type EventHook,
   type EventPing,
   type OutputSink,
+  resetSchedulingWarnings,
+  setSchedulingWarningHandler,
   Weekday,
 } from './event'
 export { InMemoryLockStore, type LockStore } from './lock'

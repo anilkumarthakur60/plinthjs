@@ -11,7 +11,7 @@ pnpm add @plinthjs/websockets
 ```
 
 ::: info
-The server implements the core of the protocol: connecting, subscribing, unsubscribing, ping and pong, and client events between members of a channel. It does not verify private channel signatures on its own (you supply that check, see [Authenticating private and presence channels](#authenticating-private-and-presence-channels)) and it does not track presence membership. Its behaviour was verified in-process against fake sockets, not against a browser client.
+The server implements the core of the protocol: connecting, subscribing, unsubscribing, ping and pong, and client events between members of a channel. It does not verify private channel signatures on its own (you supply that check, see [Authenticating private and presence channels](#authenticating-private-and-presence-channels)) and its presence support is the member list and join/leave events described below. Its behaviour was verified in-process against fake sockets, not against a browser client.
 :::
 
 ## Running the server
@@ -68,7 +68,7 @@ Events you send from the server with `broadcast(channel, event, data)` arrive as
 
 ## Authenticating private and presence channels
 
-By default every subscription is accepted. To gate channels, pass `authorizeSubscription` when you create the server. It runs on every `pusher:subscribe` and receives the connection, the channel name and the `auth` string the client sent. Return `false` and the client receives a `pusher:error` event with code `4009` and the subscription is refused.
+By default every subscription is accepted. To gate channels, pass `authorizeSubscription` when you create the server. It runs on every `pusher:subscribe` and receives the connection, the channel name and the `auth` string the client sent. It may be synchronous or `async` (look the user up, check a database), and a rejected promise counts as a refusal. Return `false` and the client receives a `pusher:error` event with code `4009` and the subscription is refused.
 
 The client obtains its `auth` string from your application's authorization route, which signs `socketId:channelName` with your app secret (see [The authorization route](/digging-deeper/broadcasting#the-authorization-route)). The server recomputes the signature and compares:
 
@@ -99,11 +99,31 @@ const websockets = new WebSocketServer({
 })
 ```
 
-The hook is synchronous. It does not receive the signed-in user, which is why the signature does the work: only your HTTP application, having authorized the user, can produce a valid one.
+The hook does not receive the signed-in user, which is why the signature does the work: only your HTTP application, having authorized the user, can produce a valid one.
 
-::: warning
-The hook sees only the channel and `auth` string. Presence channels sign a longer string that includes the member data, and the server does not send member lists or member added and removed events. Treat presence support as a seam you build on, not a complete feature.
-:::
+### Presence channels
+
+A channel whose name starts with `presence-` tracks its members. Who a member is comes from, in order: an object returned by `authorizeSubscription` (`{ user_id, user_info }`, the safe choice because your server decides), the `channel_data` the client sent with its subscribe (`{ user_id, user_info }` as JSON, as Pusher clients do), or the connection's socket id when neither is present. Prefer returning the member from the hook; client-supplied `channel_data` is only as trustworthy as your signature check, which for presence channels in the Pusher scheme also signs the channel data.
+
+```ts
+const websockets = new WebSocketServer({
+  async authorizeSubscription(connection, channel, auth) {
+    if (!channel.startsWith('presence-')) return true
+    const user = await userForSignature(connection.id, channel, auth)
+    return user === undefined ? false : { user_id: user.id, user_info: { name: user.name } }
+  },
+})
+```
+
+When a client joins a presence channel:
+
+- Its `pusher_internal:subscription_succeeded` data carries the current members: `{ "presence": { "count", "ids", "hash" }, "members": [{ "user_id", "user_info" }] }`. The `presence` object is the shape Pusher clients read, `members` is the same list as an array. Non-presence channels still receive `{}`.
+- Every other member receives `pusher_internal:member_added` with `{ "user_id", "user_info" }` as `data`.
+- When a member unsubscribes or disconnects, the remaining members receive `pusher_internal:member_removed` with `{ "user_id" }`.
+
+A user with several connections (two tabs) is one member: `member_added` fires for the first connection and `member_removed` after the last one leaves. `websockets.members(channel)` returns the current members from the server side.
+
+Messages sent in several WebSocket frames (a text or binary frame followed by continuation frames) are reassembled before they are parsed, and control frames such as pings may arrive between the fragments.
 
 ## Connections and channels
 

@@ -91,23 +91,80 @@ export interface SupervisorOptions {
   balanceCooldownMs?: number
   /** Returns the current time in epoch milliseconds - drives the balance cooldown. Defaults to `Date.now`. */
   now?: Clock
+  /**
+   * Milliseconds {@link Supervisor.run} sleeps after a tick that found no work, so an empty queue is
+   * polled instead of spun on. Defaults to `1000`. Use `0` to poll back to back.
+   */
+  idleSleepMs?: number
+  /** The sleep used for the idle wait. Defaults to a `setTimeout` promise; tests inject a fake. */
+  sleep?: (ms: number) => Promise<void>
+  /**
+   * Stop {@link Supervisor.run} once this many jobs (processed plus failed) have been worked - the
+   * `--max-jobs` worker option. Checked after each tick, so a tick may overshoot it.
+   */
+  maxJobs?: number
+  /**
+   * Stop {@link Supervisor.run} once it has been running this many seconds (measured with the
+   * injected {@link SupervisorOptions.now} clock) - the `--max-time` worker option. Checked after
+   * each tick and each idle sleep.
+   */
+  maxTimeSeconds?: number
+}
+
+/** A resolver mapping a configured queue name to the workable queue behind it. */
+export type WorkableQueueResolver = (name: string) => WorkableQueue | undefined
+
+/**
+ * Wrap real `@plinthjs/queue` drivers as a {@link WorkLoop} - the default worker loop. Each call drains
+ * one queue once via {@link WorkableQueue.work}; the supervisor handles concurrency and cadence.
+ *
+ * - A single driver: every configured queue name is served by that driver (a driver is one queue, so
+ *   the name carries no meaning).
+ * - A record or a resolver function: the supervisor's queue name picks the driver, so each name
+ *   configured in {@link SupervisorOptions.queues} drains its own queue. An unknown name throws.
+ *
+ * Which queue gets worked and how often is the supervisor's decision, not this function's: each
+ * {@link Supervisor.tick} visits the configured queues in their listed (priority) order and gives
+ * each as many concurrent drains as its slot allocation says (see {@link SupervisorOptions.balance}).
+ */
+export function workLoopFor(
+  queue: WorkableQueue | Readonly<Record<string, WorkableQueue>> | WorkableQueueResolver,
+): WorkLoop {
+  if (typeof queue === 'function') {
+    return (name: string): Promise<WorkSummary> => resolveQueue(name, queue(name)).work()
+  }
+  if ('work' in queue && typeof queue.work === 'function') {
+    const single = queue as WorkableQueue
+    return (_name: string): Promise<WorkSummary> => single.work()
+  }
+  const byName = queue as Readonly<Record<string, WorkableQueue>>
+  return (name: string): Promise<WorkSummary> => resolveQueue(name, byName[name]).work()
+}
+
+/** Return the resolved queue or throw a clear error for an unconfigured name. */
+function resolveQueue(name: string, queue: WorkableQueue | undefined): WorkableQueue {
+  if (queue === undefined) throw new Error(`No queue is configured for [${name}].`)
+  return queue
+}
+
+/** Default idle wait: a real timer. Injected away in tests. */
+function timerSleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms))
 }
 
 /**
- * Wrap a real `@plinthjs/queue` driver as a {@link WorkLoop} - the default worker loop. Each call drains
- * the queue once via {@link WorkableQueue.work}; the supervisor handles concurrency and cadence. The
- * queue name is accepted for signature parity (one driver already targets a single connection).
+ * Wrap real `@plinthjs/queue` {@link Queue}s as a {@link PendingSize} probe - the default load probe.
+ * Reads {@link Queue.size} so the auto-balancer can weight allocation by real pending depth. Pass a
+ * single queue (every name reads it) or a record of queues keyed by the supervisor's queue names; a
+ * name with no queue reports `0`.
  */
-export function workLoopFor(queue: WorkableQueue): WorkLoop {
-  return (_name: string): Promise<WorkSummary> => queue.work()
-}
-
-/**
- * Wrap a real `@plinthjs/queue` {@link Queue} as a {@link PendingSize} probe - the default load probe.
- * Reads {@link Queue.size} so the auto-balancer can weight allocation by real pending depth.
- */
-export function pendingSizeFor(queue: Queue): PendingSize {
-  return (_name: string): number => queue.size()
+export function pendingSizeFor(queue: Queue | Readonly<Record<string, Queue>>): PendingSize {
+  if ('size' in queue && typeof queue.size === 'function') {
+    const single = queue as Queue
+    return (_name: string): number => single.size()
+  }
+  const byName = queue as Readonly<Record<string, Queue>>
+  return (name: string): number => byName[name]?.size() ?? 0
 }
 
 /** A {@link WorkSummary} with both counters zeroed - returned for idle/paused slots. */
@@ -148,6 +205,10 @@ export class Supervisor {
   private readonly maxShift: number
   private readonly cooldownMs: number
   private readonly now: Clock
+  private readonly idleSleepMs: number
+  private readonly sleep: (ms: number) => Promise<void>
+  private readonly maxJobs: number | undefined
+  private readonly maxTimeMs: number | undefined
 
   /** Current per-queue slot allocation, keyed by queue name - the live {@link Supervisor.processes}. */
   private readonly allocation = new Map<string, number>()
@@ -181,6 +242,11 @@ export class Supervisor {
     this.maxShift = Math.max(options.balanceMaxShift ?? 1, 1)
     this.cooldownMs = Math.max(options.balanceCooldownMs ?? 0, 0)
     this.now = options.now ?? Date.now
+    this.idleSleepMs = Math.max(options.idleSleepMs ?? 1000, 0)
+    this.sleep = options.sleep ?? timerSleep
+    this.maxJobs = options.maxJobs
+    this.maxTimeMs =
+      options.maxTimeSeconds === undefined ? undefined : options.maxTimeSeconds * 1000
     this.totalProcesses = this.max
     this.seedAllocation()
   }
@@ -305,17 +371,30 @@ export class Supervisor {
    * Tick repeatedly until the supervisor leaves the `'running'` state - a convenience driver for the
    * `queue:work` loop. Folds every tick's {@link WorkSummary} into a running total. The supervisor must
    * already be {@link Supervisor.start | started}; if it is not running this returns immediately with a
-   * zeroed summary. A `shouldContinue` predicate (checked after each tick) lets tests bound the loop;
-   * when omitted the loop relies on {@link Supervisor.pause}/{@link Supervisor.terminate} from elsewhere
-   * (e.g. a concurrent task) to stop.
+   * zeroed summary.
+   *
+   * A tick that worked nothing is followed by an idle sleep of {@link SupervisorOptions.idleSleepMs}
+   * so an empty queue is polled rather than spun on. The loop ends when the supervisor is paused or
+   * terminated, when {@link SupervisorOptions.maxJobs} jobs have been worked, when
+   * {@link SupervisorOptions.maxTimeSeconds} has elapsed, or when the optional `shouldContinue`
+   * predicate (checked after each tick) returns `false`.
    */
   async run(shouldContinue?: () => boolean): Promise<WorkSummary> {
     const totals = emptySummary()
+    const startedAt = this.now()
+    const timedOut = (): boolean =>
+      this.maxTimeMs !== undefined && this.now() - startedAt >= this.maxTimeMs
     while (this.phase === 'running') {
       const summary = await this.tick()
       totals.processed += summary.processed
       totals.failed += summary.failed
       if (shouldContinue !== undefined && !shouldContinue()) break
+      if (this.maxJobs !== undefined && totals.processed + totals.failed >= this.maxJobs) break
+      if (timedOut()) break
+      if (summary.processed + summary.failed === 0 && this.idleSleepMs > 0) {
+        await this.sleep(this.idleSleepMs)
+        if (timedOut()) break
+      }
     }
     return totals
   }

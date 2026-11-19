@@ -51,6 +51,8 @@ export interface LocalDiskOptions {
   root: string
   /** Base URL {@link LocalDisk.url} joins paths under (e.g. `/storage`). Unset disables `url()`. */
   urlBase?: string
+  /** The disk's name, used in error messages. {@link FilesystemManager} fills it in when omitted. */
+  name?: string
 }
 
 /**
@@ -61,10 +63,13 @@ export class LocalDisk implements Disk {
   private readonly root: string
   /** Base URL for {@link LocalDisk.url}, or `undefined` when URL generation is unconfigured. */
   private readonly urlBase: string | undefined
+  /** The disk's name for error messages; set by the constructor option or the manager. */
+  name: string | undefined
 
   constructor(options: LocalDiskOptions) {
     this.root = nodePath.resolve(options.root)
     this.urlBase = options.urlBase
+    this.name = options.name
   }
 
   /** Resolve+guard a relative path to an absolute path confined under the root. */
@@ -184,7 +189,7 @@ export class LocalDisk implements Disk {
   url(path: string): string {
     if (this.urlBase === undefined) {
       throw new Error(
-        'This disk has no `urlBase` configured; pass one (e.g. "/storage") to generate URLs.',
+        `Disk ${this.name === undefined ? '' : `[${this.name}] `}has no \`urlBase\` configured; pass one (e.g. "/storage") to generate URLs.`,
       )
     }
     const key = normalizeKey(path)

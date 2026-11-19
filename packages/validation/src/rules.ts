@@ -833,8 +833,8 @@ export const defaultMessages: Record<string, string> = {
   prohibits: 'The :attribute field prohibits :other from being present.',
   filled: 'The :attribute field must have a value.',
   required_array_keys: 'The :attribute field must contain entries for: :values.',
-  required_if: 'The :attribute field is required.',
-  required_unless: 'The :attribute field is required.',
+  required_if: 'The :attribute field is required when :other is :value.',
+  required_unless: 'The :attribute field is required unless :other is in :values.',
   required_if_accepted: 'The :attribute field is required when :other is accepted.',
   required_if_declined: 'The :attribute field is required when :other is declined.',
   required_with: 'The :attribute field is required when :values is present.',
@@ -910,6 +910,11 @@ const placeholderOverrides: Record<string, (params: string[]) => Record<string, 
     ':values': params.slice(1).join(', '),
   }),
   prohibits: (params) => ({ ':other': params.join(', ') }),
+  required_if: otherAndValue,
+  required_unless: (params) => ({
+    ':other': params[0] ?? '',
+    ':values': params.slice(1).join(', '),
+  }),
   decimal: (params) => ({ ':decimal': params.join('-') }),
   date_format: (params) => ({ ':format': params.join(', ') }),
 }
@@ -923,16 +928,18 @@ function otherAndValue(params: string[]): Record<string, string> {
  * Interpolate a message template against a field name and the rule's params. Supports the common
  * placeholders the conventional exposes (`:attribute`, `:other`, `:min`, `:max`, `:value`, `:values`,
  * `:date`, `:digits`, `:decimal`, `:size`, `:format`), with per-rule overrides for the
- * `*_if`/`*_unless` families when `ruleName` is given.
+ * `*_if`/`*_unless` families when `ruleName` is given. `attributes` maps field names to display
+ * names used for `:attribute` (and `:other`).
  */
 export function formatMessage(
   template: string,
   field: string,
   params: string[],
   ruleName?: string,
+  attributes: Record<string, string> = {},
 ): string {
   const replacements: Record<string, string> = {
-    ':attribute': field,
+    ':attribute': attributes[field] ?? field,
     ':values': params.join(', '),
     ':value': params[0] ?? '',
     ':decimal': params.join('-'),
@@ -946,6 +953,10 @@ export function formatMessage(
   }
   const override = ruleName === undefined ? undefined : placeholderOverrides[ruleName]
   if (override) Object.assign(replacements, override(params))
+  // A custom display name also applies to the other field a rule refers to.
+  const other = replacements[':other']
+  if (other !== undefined && attributes[other] !== undefined)
+    replacements[':other'] = attributes[other]
 
   let message = template
   for (const placeholder of PLACEHOLDER_ORDER) {

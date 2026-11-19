@@ -20,7 +20,10 @@ export {
   type ConfigOptions,
   type EnvSource,
   env,
+  loadDotenv,
   parseDotenv,
+  parseDotenvDetailed,
+  type ParsedDotenv,
 } from './config'
 export {
   type BeforeResolvingCallback,
@@ -41,5 +44,5 @@ export {
   type ResolvingCallback,
 } from './container'
 export { Context } from './context'
-export { createFacade, Facade } from './facade'
+export { createFacade, Facade, type SwapToken } from './facade'
 export { type PublishableEntry, ServiceProvider, type ServiceProviderClass } from './provider'

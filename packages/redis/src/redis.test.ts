@@ -366,9 +366,20 @@ describe('RedisConnection lifecycle', () => {
     await expect(pending).rejects.toThrow('Connection closed.')
   })
 
-  it('rejects commands issued before connect', async () => {
-    const { connection } = makeConnection()
-    await expect(connection.command('PING')).rejects.toThrow('Connection is not open')
+  it('connects lazily on the first command, without an explicit connect()', async () => {
+    const { connection, socket } = makeConnection()
+    const reply = connection.command('PING')
+    await Promise.resolve()
+    await Promise.resolve()
+    socket.reply('+PONG\r\n')
+    await expect(reply).resolves.toBe('PONG')
+  })
+
+  it('sends the command once the lazy connect has completed', async () => {
+    const { connection, socket } = makeConnection()
+    void connection.command('PING')
+    await flush()
+    expect(socket.writes.join('')).toContain('PING')
   })
 })
 

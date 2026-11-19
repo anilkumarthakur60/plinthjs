@@ -54,6 +54,17 @@ export interface RepositoryOptions {
 }
 
 /**
+ * Stored in place of a `null` value so a cached `null` is a hit rather than a miss (the stores
+ * themselves use `null` to mean "absent"). Callers never see it: reads decode it back to `null`.
+ */
+const NULL_SENTINEL = '__plinth_cache_null__'
+
+function encodeNull<T>(value: T): T | string {
+  if (value === null) return NULL_SENTINEL
+  return value
+}
+
+/**
  * `Repository`. Wraps a {@link Store} with the
  * cache facade's full surface, including the `remember` family that computes-and-caches on a miss.
  */
@@ -82,17 +93,27 @@ export class Repository {
     this.storeName = options.storeName
   }
 
-  /** Fetch a value by key, or `null` when missing/expired. The `Cache::get` equivalent. */
+  /**
+   * Fetch a value by key, or `null` when missing/expired. The `Cache::get` equivalent. A stored
+   * `null` also reads back as `null`; use {@link Repository.has} to tell the two apart.
+   */
   async get<T = unknown>(key: string): Promise<T | null> {
-    const value = await this.store.get<T>(key)
+    const found = await this.lookup<T>(key)
+    return found.value
+  }
+
+  /** Read a key and report whether it was a hit, so a stored `null` is distinguishable from a miss. */
+  // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters -- T types the decoded value at the call site
+  protected async lookup<T>(key: string): Promise<{ hit: boolean; value: T | null }> {
+    const raw = await this.store.get<T>(key)
+    const hit = raw !== null
+    const value = (raw as unknown) === NULL_SENTINEL ? null : raw
     if (this.events !== undefined) {
       this.events.dispatch(
-        value === null
-          ? new CacheMissed(this.storeName, key)
-          : new CacheHit(this.storeName, key, value),
+        hit ? new CacheHit(this.storeName, key, value) : new CacheMissed(this.storeName, key),
       )
     }
-    return value
+    return { hit, value }
   }
 
   /**
@@ -115,7 +136,7 @@ export class Repository {
   /** Store a value for `ttlSeconds` (or forever when omitted). The `Cache::put` equivalent. */
   // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters -- T constrains value at the call site; removing it loses type-safe writes
   async put<T>(key: string, value: T, ttlSeconds?: number): Promise<boolean> {
-    const written = await this.store.put(key, value, ttlSeconds)
+    const written = await this.store.put(key, encodeNull(value), ttlSeconds)
     this.dispatchWrite(written, key, value, ttlSeconds)
     return written
   }
@@ -135,7 +156,7 @@ export class Repository {
   /** Store only if absent, returning whether it was written. The `Cache::add` equivalent. */
   // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters -- T constrains value at the call site; removing it loses type-safe writes
   async add<T>(key: string, value: T, ttlSeconds?: number): Promise<boolean> {
-    const written = await this.store.add(key, value, ttlSeconds)
+    const written = await this.store.add(key, encodeNull(value), ttlSeconds)
     // the reference framework only announces `add` when it actually wrote; a declined add is silent, not a failure.
     if (written && this.events !== undefined) {
       this.events.dispatch(new KeyWritten(this.storeName, key, value, ttlSeconds))
@@ -146,7 +167,7 @@ export class Repository {
   /** Store a value that never expires. The `Cache::forever` equivalent. */
   // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters -- T constrains value at the call site; removing it loses type-safe writes
   async forever<T>(key: string, value: T): Promise<boolean> {
-    const written = await this.store.forever(key, value)
+    const written = await this.store.forever(key, encodeNull(value))
     this.dispatchWrite(written, key, value)
     return written
   }
@@ -195,8 +216,8 @@ export class Repository {
    * recomputes only after the entry expires.
    */
   async remember<T>(key: string, ttlSeconds: number, callback: () => T | Promise<T>): Promise<T> {
-    const cached = await this.get<T>(key)
-    if (cached !== null) return cached
+    const cached = await this.lookup<T>(key)
+    if (cached.hit) return cached.value as T
     const fresh = await callback()
     await this.put(key, fresh, ttlSeconds)
     return fresh
@@ -207,8 +228,8 @@ export class Repository {
    * `Cache::rememberForever` equivalent.
    */
   async rememberForever<T>(key: string, callback: () => T | Promise<T>): Promise<T> {
-    const cached = await this.get<T>(key)
-    if (cached !== null) return cached
+    const cached = await this.lookup<T>(key)
+    if (cached.hit) return cached.value as T
     const fresh = await callback()
     await this.forever(key, fresh)
     return fresh
@@ -247,18 +268,18 @@ export class Repository {
   ): Promise<T> {
     const [fresh, stale] = ttl
     const createdKey = `plinth:cache:flexible:created:${key}`
-    const value = await this.get<T>(key)
+    const { hit, value } = await this.lookup<T>(key)
     const created = await this.get<number>(createdKey)
 
     // Missing value or metadata: this is a plain miss - compute synchronously and stamp created-at.
-    if (value === null || created === null) {
+    if (!hit || created === null) {
       const computed = await callback()
       await this.putMany({ [key]: computed, [createdKey]: this.now() }, stale)
       return computed
     }
 
     // Still fresh: serve it untouched.
-    if (created + fresh * 1000 > this.now()) return value
+    if (created + fresh * 1000 > this.now()) return value as T
 
     // Stale but alive: serve immediately and refresh in the background. The lock makes one stale
     // reader the refresher; the created-at recheck inside drops refreshes another caller beat us to.
@@ -274,7 +295,7 @@ export class Repository {
       // and the next stale read will simply attempt the refresh again.
     })
 
-    return value
+    return value as T
   }
 
   /**

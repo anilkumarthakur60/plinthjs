@@ -87,8 +87,11 @@ export interface Guard {
 
 /** A guard that can also log users in and out across requests. */
 export interface StatefulGuard extends Guard {
-  /** Validate credentials and, on success, log the user in. */
-  attempt(credentials: Credentials): Promise<boolean>
+  /**
+   * Validate credentials and, on success, log the user in (rotating the session id). With
+   * `remember`, a remember-me token is also issued; read the cookie value from the guard.
+   */
+  attempt(credentials: Credentials, remember?: boolean): Promise<boolean>
   /** Validate credentials and set the user for this request only (no persistence). */
   once(credentials: Credentials): Promise<boolean>
   /** Log a user in (persist their id). */

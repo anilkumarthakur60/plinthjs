@@ -48,23 +48,22 @@ in the Tier-2 build.
 
 ## Connecting to a database
 
-The ORM reads and writes through `@plinthjs/database`. Bind it once at startup. Model methods
-use two entry points, so set both:
+The ORM reads and writes through `@plinthjs/database`. Bind a connection once at startup:
 
 ```ts
 import { sqliteConnection } from '@plinthjs/database'
-import { ConnectionDataSource, Model } from '@plinthjs/orm'
+import { Model } from '@plinthjs/orm'
 
 const db = sqliteConnection({ filename: 'app.db' })
 
-Model.connection = db // Model.where(...), create(), save(), delete()
-Model.dataSource = new ConnectionDataSource(db) // Model.query().with(...), load(), related()
+Model.connection = db // Model.where(...), create(), save(), delete(), query(), with(), load(), related()
 ```
 
-Without `Model.dataSource`, `User.query().with('posts').get()` fails with
-"Cannot read properties of undefined (reading 'select')". The ORM has no dependency on Plinth's
-HTTP layer or container, so it works unchanged inside other frameworks (for example as a NestJS
-provider).
+Relationships read through `Model.dataSource`; when you do not set it, a `ConnectionDataSource`
+over `Model.connection` is used. Set it only to override that (for example the in-memory
+`ArrayDataSource` in tests). With neither set, `User.query()` throws an error naming `Model.connection`
+and `Model.dataSource`. The ORM has no dependency on Plinth's HTTP layer or container, so it works
+unchanged inside other frameworks (for example as a NestJS provider).
 
 ## What the prototype proves
 

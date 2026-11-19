@@ -123,7 +123,8 @@ export class NotificationSender {
    *
    * @param notifiables A single recipient or an array of them.
    * @param notification The notification to deliver.
-   * @throws If `via()` names a channel absent from the registry passed to the constructor.
+   * @throws If `via()` names a channel absent from the registry passed to the constructor; a
+   *   {@link NotificationFailed} event is dispatched for it first.
    */
   async sendNow(
     notifiables: Notifiable | readonly Notifiable[],
@@ -132,7 +133,17 @@ export class NotificationSender {
     for (const notifiable of recipientsOf(notifiables)) {
       for (const channelName of notification.via(notifiable)) {
         if (!notification.shouldSend(notifiable, channelName)) continue
-        const channel = this.channelFor(channelName)
+        let channel: NotificationChannel
+        try {
+          channel = this.channelFor(channelName)
+        } catch (error) {
+          // An unregistered channel is a delivery failure like any other: observers hear about it
+          // through NotificationFailed, then the error propagates (the remaining channels are not tried).
+          this.events?.dispatch(
+            new NotificationFailed(notifiable, notification, channelName, error),
+          )
+          throw error
+        }
         this.events?.dispatch(new NotificationSending(notifiable, notification, channelName))
         try {
           await channel.send(notifiable, notification)

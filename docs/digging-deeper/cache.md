@@ -25,7 +25,7 @@ await cache.has('answer') // => true
 await cache.missing('answer') // => false
 ```
 
-Every method is asynchronous, because a store may talk to a disk or a network. `get` resolves to `null` when the key is missing or expired. Because `null` means "not there", you cannot distinguish a cached `null` from a miss.
+Every method is asynchronous, because a store may talk to a disk or a network. `get` resolves to `null` when the key is missing or expired. A `null` you stored also reads back as `null`, but `has(key)` is `true` for it, so use `has` to tell a stored `null` from a miss.
 
 TTLs (time to live) are always expressed in **seconds**. If you omit the TTL on `put`, the value is stored without an expiry.
 
@@ -89,7 +89,7 @@ const config = await cache.rememberForever('config', async () => loadConfig())
 ```
 
 ::: info
-Because `null` counts as a miss, a callback that returns `null` is run again on every call. Return a sentinel value (such as `false` or an empty object) if you need to cache "no result".
+A callback that returns `null` is cached like any other value: the next call is a hit and the callback does not run again. (Internally the repository stores a sentinel in place of `null`; reads decode it back.)
 :::
 
 ### Stale-while-revalidate with flexible
@@ -216,7 +216,7 @@ if (await lock.acquire()) {
 By default `block` polls every 250 milliseconds. Pass `retryAfterMs` to `arrayCache()` (or to a `Repository`) to change that.
 
 ::: warning
-`release()` deletes the lock key whoever holds it. If a lock expires while your callback is still running, another process may take it, and your release then frees theirs. Choose a lock lifetime longer than the work.
+Each lock instance has an owner token (`lock.owner()`). `release()` only releases while this instance still owns the lock and resolves `true` when it did; if the lock expired and another holder took it, `release()` does nothing, so you never free someone else's lock. `forceRelease()` deletes the key regardless of owner (for a stuck lock). To release from another process, create the lock with `{ owner: token }`. The owner check and the delete are two steps, so on a shared store it narrows the race rather than eliminating it; still choose a lock lifetime longer than the work.
 :::
 
 ## Choosing a store
@@ -296,7 +296,7 @@ The factory is called lazily, the first time the store is requested. Calling `ex
 
 ## Cache events
 
-Pass an `events` object with a `dispatch(event)` method to the manager (or to a `Repository`) and it will announce what the cache does. The cache passes a single event object, so a small adapter is enough to forward cache events to the rest of your application (for example to a [Dispatcher](/digging-deeper/events) under a name of your choosing).
+Pass an `events` object with a `dispatch(event)` method to the manager (or to a `Repository`) and it will announce what the cache does. The cache passes a single event object, so a [Dispatcher](/digging-deeper/events) can be passed directly: `new CacheManager({ events: dispatcher })`, then `dispatcher.listen(CacheHit, ...)`.
 
 | Event            | When it fires                                         |
 | ---------------- | ----------------------------------------------------- |

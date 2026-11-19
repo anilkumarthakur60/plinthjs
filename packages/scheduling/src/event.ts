@@ -6,7 +6,7 @@
  */
 
 import { CronExpression } from './cron'
-import { InMemoryLockStore } from './lock'
+import { DefaultLockStore } from './lock'
 
 import type { LockStore } from './lock'
 
@@ -76,6 +76,58 @@ function parseTime(time: string): { hour: number; minute: number } {
   return { hour, minute }
 }
 
+const zoneFormatters = new Map<string, Intl.DateTimeFormat>()
+
+/** A cached `Intl.DateTimeFormat` for an IANA zone; throws a RangeError for an unknown name. */
+function zoneFormatter(timeZone: string): Intl.DateTimeFormat {
+  let formatter = zoneFormatters.get(timeZone)
+  if (formatter === undefined) {
+    formatter = new Intl.DateTimeFormat('en-US', {
+      timeZone,
+      hourCycle: 'h23',
+      year: 'numeric',
+      month: 'numeric',
+      day: 'numeric',
+      hour: 'numeric',
+      minute: 'numeric',
+    })
+    zoneFormatters.set(timeZone, formatter)
+  }
+  return formatter
+}
+
+/**
+ * The wall-clock time in `timeZone` re-expressed as a `Date` whose UTC fields hold that wall time,
+ * so the UTC-based cron and window helpers can be reused unchanged. `undefined` means UTC.
+ */
+function wallClock(instant: Date, timeZone: string | undefined): Date {
+  if (timeZone === undefined || timeZone === 'UTC') {
+    return instant
+  }
+  const parts: Record<string, number> = {}
+  for (const part of zoneFormatter(timeZone).formatToParts(instant)) {
+    if (part.type !== 'literal') {
+      parts[part.type] = Number(part.value)
+    }
+  }
+  return new Date(
+    Date.UTC(parts['year']!, parts['month']! - 1, parts['day'], parts['hour'], parts['minute']),
+  )
+}
+
+/** The inverse of {@link wallClock}: the instant at which `timeZone` shows the given wall time. */
+function instantFromWallClock(wall: Date, timeZone: string | undefined): Date {
+  if (timeZone === undefined || timeZone === 'UTC') {
+    return wall
+  }
+  let guess = wall.getTime()
+  // Two passes settle the offset across a DST boundary.
+  for (let i = 0; i < 2; i++) {
+    guess = wall.getTime() - (wallClock(new Date(guess), timeZone).getTime() - guess)
+  }
+  return new Date(guess)
+}
+
 /** Minutes since UTC midnight for `date` - the comparable unit behind the time-of-day windows. */
 function minutesOfDay(date: Date): number {
   return date.getUTCHours() * 60 + date.getUTCMinutes()
@@ -84,6 +136,32 @@ function minutesOfDay(date: Date): number {
 /** Zero-pad a small non-negative integer to two digits, for the one-server lock's minute stamp. */
 function pad2(value: number): string {
   return value.toString().padStart(2, '0')
+}
+
+let warnedDefaultStore = false
+let warningHandler: ((message: string) => void) | undefined
+
+/** Override how the one-time default-lock-store warning is reported (default: `process.emitWarning`). */
+export function setSchedulingWarningHandler(
+  handler: ((message: string) => void) | undefined,
+): void {
+  warningHandler = handler
+}
+
+/** Re-arm the one-time warning (for tests). */
+export function resetSchedulingWarnings(): void {
+  warnedDefaultStore = false
+}
+
+function warnDefaultLockStore(feature: string): void {
+  if (warnedDefaultStore) return
+  warnedDefaultStore = true
+  const message = `Schedule ${feature} is using the default in-memory lock store, which only coordinates within this process. Pass a shared LockStore (for example one backed by Redis or your cache) to new Schedule(store) so it works across processes and servers.`
+  if (warningHandler === undefined) {
+    process.emitWarning(message, 'PlinthSchedulingWarning')
+  } else {
+    warningHandler(message)
+  }
 }
 
 /** Whether `date` falls on the final calendar day of its (UTC) month, e.g. the 30th in June. */
@@ -145,6 +223,12 @@ export class Event {
   /** The current environment name, consulted by the {@link Event.environments} gate. */
   private currentEnvironment: string | null = null
 
+  /** IANA zone the cadence and wall-clock gates are evaluated in; `undefined` means UTC. */
+  private zone: string | undefined
+
+  /** True when no lock store was injected, i.e. overlap/one-server locks are per-process only. */
+  private readonly defaultLockStore: boolean
+
   /** The clock supplying "now" for the wall-clock gates ({@link Event.between} / unlessBetween). */
   private clock: Clock = () => new Date()
 
@@ -185,8 +269,9 @@ export class Event {
   constructor(
     public readonly callback: EventCallback,
     expression = '* * * * *',
-    private readonly lockStore: LockStore = new InMemoryLockStore(),
+    private readonly lockStore: LockStore = new DefaultLockStore(),
   ) {
+    this.defaultLockStore = lockStore instanceof DefaultLockStore
     this.cronExpression = new CronExpression(expression)
     this.description = null
   }
@@ -194,6 +279,29 @@ export class Event {
   /** The current cron expression string driving this event. */
   get expression(): string {
     return this.cronExpression.expression
+  }
+
+  /**
+   * Evaluate this event's cadence and its {@link Event.between}, {@link Event.unlessBetween} and
+   * {@link Event.lastDayOfMonth} gates in an IANA time zone (e.g. `'America/New_York'`) instead of
+   * UTC, so `dailyAt('09:00')` means 09:00 there, daylight saving included. The default is UTC.
+   *
+   * @throws {RangeError} for an unknown zone name.
+   */
+  timezone(timeZone: string): this {
+    zoneFormatter(timeZone)
+    this.zone = timeZone
+    return this
+  }
+
+  /** The configured IANA zone, or `'UTC'` when none was set. */
+  getTimezone(): string {
+    return this.zone ?? 'UTC'
+  }
+
+  /** The event clock's current wall time in the configured zone (UTC fields hold the local time). */
+  private wallNow(): Date {
+    return wallClock(this.clock(), this.zone)
   }
 
   /** Attach a human-readable name/description, returning `this`. The `->name()`/`->description()`. */
@@ -312,7 +420,7 @@ export class Event {
   lastDayOfMonth(time = '0:00'): this {
     const { hour, minute } = parseTime(time)
     this.cron(`${minute} ${hour} 28-31 * *`)
-    return this.when(() => isLastDayOfMonth(this.clock()))
+    return this.when(() => isLastDayOfMonth(this.wallNow()))
   }
 
   /** Run once a quarter, at midnight on the 1st of Jan/Apr/Jul/Oct (`0 0 1 1,4,7,10 *`). */
@@ -383,6 +491,7 @@ export class Event {
    * it forever. The `->withoutOverlapping()`.
    */
   withoutOverlapping(expiresMinutes?: number): this {
+    this.warnIfDefaultStore('withoutOverlapping()')
     this.preventOverlapping = true
     if (expiresMinutes !== undefined) {
       if (!Number.isFinite(expiresMinutes) || expiresMinutes <= 0) {
@@ -400,8 +509,16 @@ export class Event {
    * `->onOneServer()` equivalent.
    */
   onOneServer(): this {
+    this.warnIfDefaultStore('onOneServer()')
     this.runOnOneServer = true
     return this
+  }
+
+  /** One-time warning that the default in-memory store cannot coordinate across processes. */
+  private warnIfDefaultStore(feature: string): void {
+    if (this.defaultLockStore) {
+      warnDefaultLockStore(feature)
+    }
   }
 
   /** Flag the event to run detached/in the background; read the flag via {@link Event.runsInBackground}. */
@@ -470,7 +587,7 @@ export class Event {
   between(start: string, end: string): this {
     const startMinutes = timeToMinutes(start)
     const endMinutes = timeToMinutes(end)
-    return this.when(() => inTimeWindow(minutesOfDay(this.clock()), startMinutes, endMinutes))
+    return this.when(() => inTimeWindow(minutesOfDay(this.wallNow()), startMinutes, endMinutes))
   }
 
   /**
@@ -482,7 +599,7 @@ export class Event {
   unlessBetween(start: string, end: string): this {
     const startMinutes = timeToMinutes(start)
     const endMinutes = timeToMinutes(end)
-    return this.skip(() => inTimeWindow(minutesOfDay(this.clock()), startMinutes, endMinutes))
+    return this.skip(() => inTimeWindow(minutesOfDay(this.wallNow()), startMinutes, endMinutes))
   }
 
   /** Set the current environment name, consulted by the {@link Event.environments} gate. Returns `this`. */
@@ -619,16 +736,36 @@ export class Event {
 
   /** Whether this event is due to run at `now`. Delegates to the underlying {@link CronExpression}. */
   isDue(now: Date): boolean {
-    return this.cronExpression.isDue(now)
+    return this.cronExpression.isDue(wallClock(now, this.zone))
   }
 
   /** The next {@link Date} at or after `from` this event will run. */
   nextRunDate(from: Date): Date {
-    return this.cronExpression.nextRunDate(from)
+    if (this.zone === undefined) {
+      return this.cronExpression.nextRunDate(from)
+    }
+    const next = this.cronExpression.nextRunDate(wallClock(from, this.zone))
+    return instantFromWallClock(next, this.zone)
   }
 
   /**
-   * Execute the event's callback with its full lifecycle:
+   * The condition-aware entry point: run only when the event is {@link Event.isDue due} at `now`
+   * and its {@link Event.when} / {@link Event.skip} / {@link Event.between} / {@link Event.environments}
+   * gates pass. This is what a scheduler tick should call. Resolves `{ ran: false }` when skipped
+   * (including by a lock) and `{ ran: true, result }` otherwise; errors propagate as in {@link Event.run}.
+   */
+  async runIfDue(now: Date): Promise<{ ran: boolean; result?: unknown }> {
+    if (!this.isDue(now) || !(await this.filtersPass())) {
+      return { ran: false }
+    }
+    const result = await this.run(now)
+    return { ran: true, result }
+  }
+
+  /**
+   * Execute the event's callback with its full lifecycle. **Unconditional:** it ignores the cron
+   * expression and every run-time gate; use {@link Event.runIfDue} for the due-and-conditions path.
+   * The steps are:
    *
    * 1. Acquire the {@link Event.onOneServer} lock (skipping, returning `undefined`, if another runner
    *    already holds this due window) and then the {@link Event.withoutOverlapping} lock (skipping if
@@ -642,9 +779,7 @@ export class Event {
    *    lock, in `finally`.
    *
    * Returns the callback's result. Run-time gates ({@link Event.when} / {@link Event.skip}, and the
-   * {@link Event.between} / {@link Event.environments} gates built on them) are *not* checked here -
-   * callers gate with {@link Event.filtersPass}, mirroring the usual scheduler. The `Event::run()` /
-   * `CallbackEvent::run()` equivalent.
+   * {@link Event.between} / {@link Event.environments} gates built on them) are *not* checked here.
    *
    * @param now The reference instant for the {@link Event.onOneServer} lock window. Defaults to the
    *            event's {@link Clock}, so the existing zero-argument `run()` call site keeps working.

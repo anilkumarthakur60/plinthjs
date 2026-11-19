@@ -13,6 +13,8 @@ export type {
   EngineHit,
   EngineResults,
   IndexedDocument,
+  MatchMode,
+  MaybePromise,
   OrderClause,
   OrderDirection,
   SearchQuery,

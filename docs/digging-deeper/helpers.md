@@ -41,7 +41,7 @@ dataSet(target, 'a.b', 2, false) // do not overwrite
 target // => { a: { b: 1 } }
 ```
 
-`dataSet()` does not understand `*` segments. A `*` is treated as a literal key.
+A `*` segment fans out: `dataSet(data, 'users.*.active', true)` sets `active` on every item of `users` (items that are not objects are skipped, and with `overwrite = false` existing values are kept). With nothing to fan over it does nothing; it never creates a literal `*` key.
 
 ### value, tap and uniqueId
 
@@ -152,7 +152,7 @@ Str.slug('A B', '_') // => 'a_b'
 
 ### Pluralizing
 
-`plural()` and `singular()` use simple English rules. They handle regular endings such as `category` to `categories`, but not irregular words, so `Str.plural('child')` gives `'childs'`. Check the words you depend on.
+`plural()` and `singular()` use simple English rules plus a table of irregular and uncountable words. They handle regular endings such as `category` to `categories`; the table covers child/children, person/people, man/men, woman/women, tooth/teeth, foot/feet, mouse/mice, goose/geese and ox/oxen (compounds such as `grandchild` follow), and leaves sheep, fish, series, species, news, data, equipment, information, rice and money unchanged. It is not a full inflector, so check other irregular words you depend on.
 
 ```ts
 Str.plural('category') // => 'categories'
@@ -467,7 +467,7 @@ uri.query().integer('page') // => 2
 uri.query().has('tag') // => true
 ```
 
-The query accessor offers `all()`, `get()`, `has()`, `missing()`, `integer()` and `boolean()`.
+The query accessor offers `all()`, `get()`, `has()`, `missing()`, `integer()` and `boolean()`. A key that repeats (`a=1&a=2`) or uses the `a[]` form comes back as an array in `all()` and `get()`; a key that appears once stays a string.
 
 Build new URLs by changing parts:
 
@@ -591,12 +591,12 @@ To make draws deterministic in tests, force them:
 
 ```ts
 Chance.alwaysWin(() => {
-  // every draw in here wins; normal randomness is restored afterwards
+  // every draw in here wins; the previous setting is restored afterwards, even if this throws
 })
 
 Chance.alwaysLose() // without a callback, stays forced until you reset it
 Chance.fix([true, false]) // the next draws win, then lose
-Chance.determineResultsNormally() // back to real randomness
+Chance.reset() // back to real randomness (same as determineResultsNormally())
 ```
 
 ## Mixins

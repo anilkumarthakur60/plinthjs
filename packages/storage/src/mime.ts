@@ -65,6 +65,15 @@ const MIME_TYPES: Record<string, string> = {
   otf: 'font/otf',
 }
 
+/** The conventional extension (no dot) for a MIME type, or `undefined` when it is not in the table. */
+export function extensionForMime(mime: string): string | undefined {
+  const base = mime.split(';')[0]!.trim().toLowerCase()
+  for (const [extension, type] of Object.entries(MIME_TYPES)) {
+    if (type === base) return extension
+  }
+  return undefined
+}
+
 /**
  * Look up the MIME type for `path` from its extension, or `undefined` when unknown. Pure string
  * inspection - the file need not exist.

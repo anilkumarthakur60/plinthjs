@@ -110,9 +110,10 @@ export class TaggedCache extends Repository {
     return this.tagSet
   }
 
-  /** {@inheritDoc Repository.get} */
-  override async get<T = unknown>(key: string): Promise<T | null> {
-    return super.get<T>(await this.taggedItemKey(key))
+  /** Reads (including `remember` and `get`) are namespaced through the tag set. */
+  // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters -- must match the base signature
+  protected override async lookup<T>(key: string): Promise<{ hit: boolean; value: T | null }> {
+    return super.lookup<T>(await this.taggedItemKey(key))
   }
 
   /** {@inheritDoc Repository.put} */

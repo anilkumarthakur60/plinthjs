@@ -81,7 +81,7 @@ await schema.hasColumns('posts', ['title', 'body']) // => true
 
 ### Table options
 
-A few options apply to the whole table. `engine()`, `charset()` and `collation()` matter on MySQL and MariaDB and are ignored elsewhere. `comment()` writes a table comment on engines that support one and throws on SQLite, which has no table-comment DDL.
+A few options apply to the whole table. `engine()`, `charset()` and `collation()` matter on MySQL and MariaDB and are ignored elsewhere. `comment()` writes a table comment on MySQL, MariaDB and Postgres. SQLite has no comment DDL, so it ignores the comment silently, the same way it ignores `after()`; SQL Server has none either and throws.
 
 ```ts
 await schema.create('logs', (table) => {
@@ -199,7 +199,7 @@ await schema.create('profiles', (table) => {
 | `change()`                             | modify an existing column instead of adding one                   |
 
 ::: info
-Modifiers that an engine has no equivalent for are accepted by the builder but have no effect on that engine. For example `after()` is ignored on SQLite.
+Modifiers that an engine has no equivalent for are accepted by the builder but have no effect on that engine. For example `after()` and column and table `comment()` are ignored on SQLite.
 :::
 
 ## Indexes
@@ -357,7 +357,7 @@ await schema.table('users', (table) => {
 ```
 
 ::: tip
-When you pass columns, the index name is rebuilt from the table and column names. If you renamed a column after creating its index, the index still has its old name, so drop it by that name.
+When you pass columns, `Schema.table()` looks up the index that covers those columns, so it still works after a `renameColumn()` left the index under its old generated name. A dry-run `blueprint.toSql()` cannot look anything up and shows the name derived from the columns.
 :::
 
 ### Dropping tables
@@ -489,7 +489,7 @@ await migrator.fresh(migrations) // drop everything, then run
 
 ### Pretend mode
 
-Pass `pretend: true` to any of these methods to capture the SQL instead of executing it. Nothing is changed, and the ledger is not touched. The methods return the names of the migrations that would have run. To see the SQL itself, listen on the connection first.
+Pass `pretend: true` to any of these methods to capture the SQL instead of executing it. Nothing is changed, and the ledger is not touched or written to (the dry run contains the migration's own statements, not the ledger's bookkeeping). The methods return the names of the migrations that would have run. To see the SQL itself, listen on the connection first; events for pretended statements carry `pretended: true`.
 
 ```ts
 const statements: string[] = []
@@ -497,7 +497,7 @@ db.listen(({ sql }) => statements.push(sql))
 
 const names = await migrator.run(migrations, { pretend: true })
 // names => the migrations that would run
-// statements => 'begin', 'CREATE TABLE "users" (...)', 'insert into "migrations" ...', 'commit', ...
+// statements => 'begin', 'CREATE TABLE "users" (...)', 'commit' (plus the real ledger reads that ran first)
 ```
 
 `pretend` is accepted by `run`, `rollback`, `reset`, `refresh` and `fresh`.
@@ -508,40 +508,21 @@ A pretended `fresh()` shows the real table drops, but because nothing is actuall
 
 ## The migrate commands
 
-`@plinthjs/database` ships console commands for all of the above. Each is a `@plinthjs/console` command class, so you register it on a `Kernel`. The `migrate:*` commands need a connection, and the kernel creates commands with a bare constructor, so bind the connection in a small subclass:
+`@plinthjs/database` ships console commands for all of the above. Each is a `@plinthjs/console` command class. The `migrate:*` commands need a connection, and the kernel creates commands with a bare constructor, so use the `migrateCommands()` factory: it returns command classes that already have the connection bound, and you register them as they are.
 
 ```ts
-import { Kernel } from '@plinthjs/console'
-import {
-  MakeMigrationCommand,
-  MigrateCommand,
-  MigrateRollbackCommand,
-  sqliteConnection,
-} from '@plinthjs/database'
+import { createKernel } from '@plinthjs/console'
+import { migrateCommands, sqliteConnection } from '@plinthjs/database'
 
 const db = sqliteConnection()
 
-class BoundMigrateCommand extends MigrateCommand {
-  constructor() {
-    super()
-    this.usingConnection(db)
-  }
-}
-
-class BoundRollbackCommand extends MigrateRollbackCommand {
-  constructor() {
-    super()
-    this.usingConnection(db)
-  }
-}
-
-const kernel = new Kernel()
-kernel.register(BoundMigrateCommand) // the signature is inherited: `migrate`
-kernel.register(BoundRollbackCommand)
-kernel.register(MakeMigrationCommand) // only writes files, no connection needed
+// migrate, migrate:rollback, migrate:reset, migrate:refresh, migrate:fresh, migrate:status, make:migration
+const kernel = createKernel(migrateCommands(db, { migrationsPath: 'src/database/migrations' }))
 ```
 
-The same pattern works for `MigrateStatusCommand`, `MigrateResetCommand`, `MigrateRefreshCommand` and `MigrateFreshCommand`.
+`connection` can also be a function that returns the connection (or a promise of it), which is called the first time a command needs it, so the database is only opened when a command runs: `migrateCommands(() => app.make(DB))`. `databaseCommands(connection, options)` adds `db:seed` and `make:seeder` (see [Seeding](/database/seeding#with-the-packaged-commands)). Without a bound connection a command exits with an error that names these factories.
+
+You can still bind one class by hand: `new MigrateCommand().usingConnection(db)`, or `.usingPath(directory)` for the default directory.
 
 | Command            | Options                                             | What it does                                  |
 | ------------------ | --------------------------------------------------- | --------------------------------------------- |
@@ -576,19 +557,19 @@ See [Console](/digging-deeper/console) for the kernel and how commands are built
 
 ### In a generated application
 
-A scaffolded app does not use the classes above. It ships its own commands in `src/app/Console/Commands`, registered in `src/routes/console.ts`, which resolve the connection from the container and load migrations from `src/database/migrations`. Run them through the console entry at the project root:
+A scaffolded app does not register the packaged classes. It ships its own commands in `src/app/Console/Commands`, registered in `src/routes/console.ts`, which resolve the connection from the container and load migrations from `src/database/migrations`. Run them through the console entry at the project root:
 
 ```bash
 npx plinth migrate
 npx plinth migrate:status
-npx plinth migrate:rollback          # undoes one migration
+npx plinth migrate:rollback          # undoes the whole last batch
 npx plinth migrate:rollback --step=3 # undoes the last three migrations
 npx plinth migrate:refresh           # roll everything back, then migrate again
 npx plinth migrate:refresh --seed    # ...and then run the database seeder
 npx plinth make:migration create_posts_table --create=posts
 ```
 
-Note that in the generated app `migrate:rollback` takes a number of migrations (`--step`, default `1`), whereas `Migrator.rollback()` and the packaged command default to the whole last batch. The generated app has no `migrate:reset` or `migrate:fresh` command; add the packaged ones, or call `Migrator.reset()` and `Migrator.fresh()` from your own command.
+The generated `migrate:rollback` behaves like the packaged command and `Migrator.rollback()`: with no option it undoes the whole last batch, and `--step=N` undoes the last N migrations. `make:migration create_posts_table --create=posts` writes the create stub, and `make:migration add_slug_to_posts_table --table=posts` (without `--create`) writes the alter stub. The generated app has no `migrate:reset` or `migrate:fresh` command; add the packaged ones, or call `Migrator.reset()` and `Migrator.fresh()` from your own command.
 
 ## Testing migrations
 

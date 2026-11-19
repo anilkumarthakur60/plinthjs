@@ -80,3 +80,33 @@ describe('MailManager', () => {
     expect(queued).toEqual([mailable])
   })
 })
+
+describe('MailManager built-in transports', () => {
+  it('exposes the messages sent through the array mailer', async () => {
+    const manager = new MailManager()
+    await manager
+      .mailer()
+      .send(new Mailable().from('a@x.com').to('b@x.com').subject('Hi').text('t'))
+
+    expect(manager.sent()).toHaveLength(1)
+    expect(manager.sent('array')[0]?.subject).toBe('Hi')
+    expect(manager.transport()).toBeInstanceOf(ArrayTransport)
+  })
+
+  it('exposes the log transport and forwards messages to the configured sink', async () => {
+    const lines: string[] = []
+    const manager = new MailManager({ logSink: (line) => lines.push(line) })
+    await manager.mailer('log').send(new Mailable().to('b@x.com').subject('Logged').text('t'))
+
+    expect(manager.transport('log')).toBeInstanceOf(LogTransport)
+    expect(lines[0]).toContain('Subject: Logged')
+    expect(manager.sent('log')).toEqual([])
+  })
+
+  it('returns no transport for a custom mailer', () => {
+    const manager = new MailManager({
+      mailers: { custom: () => new Mailer(new ArrayTransport()) },
+    })
+    expect(manager.transport('custom')).toBeUndefined()
+  })
+})

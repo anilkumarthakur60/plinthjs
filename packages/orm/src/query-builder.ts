@@ -6,6 +6,7 @@
  * This prototype talks to a {@link DataSource}; the Tier-2 flagship replaces the body with the
  * TypeORM-backed builder while keeping this surface.
  */
+import { ModelNotFoundError } from './errors'
 import { resolveRelation } from './resolve-relation'
 
 import type { Constraint, DataSource, Operator } from './data-source'
@@ -32,6 +33,10 @@ export class QueryBuilder<M extends Model> {
   private readonly constraints: Constraint[] = []
   private readonly eager: EagerLoadSpec[] = []
   private readonly aggregates: AggregateSpec[] = []
+  /** Constraints computed at execution time (a pivot or intermediate lookup), see {@link whereResolved}. */
+  private readonly resolvers: (() => Promise<Constraint>)[] = []
+  /** Soft-delete scoping: `default` excludes trashed rows, `with` includes them, `only` restricts. */
+  private trashMode: 'default' | 'with' | 'only' = 'default'
 
   constructor(
     private readonly model: ModelStatic<M>,
@@ -53,6 +58,54 @@ export class QueryBuilder<M extends Model> {
   whereIn(column: string, values: unknown[]): this {
     this.constraints.push({ kind: 'whereIn', column, values })
     return this
+  }
+
+  /** `column is null`. */
+  whereNull(column: string): this {
+    this.constraints.push({ kind: 'whereNull', column })
+    return this
+  }
+
+  /** `column is not null`. */
+  whereNotNull(column: string): this {
+    this.constraints.push({ kind: 'whereNull', column, not: true })
+    return this
+  }
+
+  /**
+   * Add a constraint that is computed when the query runs, so a relation that needs a lookup first
+   * (the pivot rows of a many-to-many, the intermediate rows of a has-many-through) can still hand
+   * out a builder synchronously.
+   */
+  whereResolved(resolver: () => Promise<Constraint>): this {
+    this.resolvers.push(resolver)
+    return this
+  }
+
+  /** Include soft-deleted rows (only matters for a model with `softDeletes`). */
+  withTrashed(): this {
+    this.trashMode = 'with'
+    return this
+  }
+
+  /** Restrict the results to soft-deleted rows (only matters for a model with `softDeletes`). */
+  onlyTrashed(): this {
+    this.trashMode = 'only'
+    return this
+  }
+
+  /** The constraints to run: the explicit ones, the resolved ones, and the soft-delete filter. */
+  private async effectiveConstraints(): Promise<Constraint[]> {
+    const all = [...this.constraints]
+    for (const resolve of this.resolvers) all.push(await resolve())
+    if (this.model.softDeletes && this.trashMode !== 'with') {
+      all.push({
+        kind: 'whereNull',
+        column: this.model.deletedAtColumn,
+        not: this.trashMode === 'only',
+      })
+    }
+    return all
   }
 
   /**
@@ -113,7 +166,7 @@ export class QueryBuilder<M extends Model> {
   async get(): Promise<M[]> {
     const rows = await this.dataSource.select({
       table: this.model.table,
-      constraints: this.constraints,
+      constraints: await this.effectiveConstraints(),
     })
     // Hydrate (raw, exists=true) rather than mass-assign: rows from the DB bypass `fillable`.
     const models = rows.map((row) => this.model.hydrate(row))
@@ -126,12 +179,19 @@ export class QueryBuilder<M extends Model> {
   async first(): Promise<M | null> {
     const rows = await this.dataSource.select({
       table: this.model.table,
-      constraints: this.constraints,
+      constraints: await this.effectiveConstraints(),
     })
     if (rows.length === 0) return null
     const model = this.model.hydrate(rows[0]!)
     if (this.eager.length > 0) await eagerLoad([model], this.eager)
     if (this.aggregates.length > 0) await this.loadAggregates([model])
+    return model
+  }
+
+  /** The first matching model, or throws {@link ModelNotFoundError}. */
+  async firstOrFail(): Promise<M> {
+    const model = await this.first()
+    if (model === null) throw new ModelNotFoundError(this.model.name)
     return model
   }
 

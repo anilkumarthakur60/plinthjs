@@ -202,7 +202,7 @@ Cells must be strings, so convert numbers first. The generated `route:list` comm
 
 ### Progress bars
 
-`createProgressBar(total)` returns a bar you drive yourself. Each call to `start()`, `advance()`, `setProgress()` or `finish()` writes one line.
+`createProgressBar(total)` returns a bar you drive yourself. Each call to `start()`, `advance()`, `setProgress()` or `finish()` writes one line, or, when the output is an interactive terminal (`Output.forStdout()` on a TTY), redraws a single line in place and ends it on `finish()`. `spin()` and `spinWith()` behave the same way.
 
 ```ts
 const bar = this.createProgressBar(4)
@@ -226,8 +226,8 @@ There are two families of input helpers. The methods on `Command` (`ask`, `secre
 
 Both families print the question and read one line at a time from an `Input`. The input is the third argument to `kernel.run()` and `kernel.call()`.
 
-::: warning
-The default `Input` has no source, so it never has an answer. Every prompt falls back to its default value. The generated app's `src/console.ts` does not pass an input, so prompts in that project return their defaults until you give the kernel one. See [Supplying input](#supplying-input).
+::: info
+A bare `new Input()` has no source, so every prompt falls back to its default value. The generated app's `src/console.ts` passes a `StdinInput`, which reads answers from the terminal; when stdin is not a TTY (CI, pipes) it never reads and every prompt uses its default. See [Supplying input](#supplying-input).
 :::
 
 ### Question helpers on the command
@@ -240,7 +240,7 @@ const color = this.choice('Pick one', ['red', 'blue'], 'red') // answer by name 
 const city = this.anticipate('City?', ['Paris', 'Rome'], 'Paris') // prints suggestions
 ```
 
-`secret()` does not hide what the user types. It only reads the line.
+`secret()` reads through `Input.readSecret()`. With a `StdinInput` on a TTY the typed characters are not echoed; with scripted inputs it reads a plain line.
 
 ### Prompt functions
 
@@ -345,24 +345,15 @@ await kernel.run(['onboard'], output, input)
 input.remaining() // => 0 once every answer was used
 ```
 
-For a real terminal, pass an `Input` with a source that reads a line from standard input synchronously.
+For a real terminal, pass a `StdinInput`. It reads lines from standard input synchronously, hides typed characters for `secret()` on a TTY, and when stdin is not a TTY it reports end of input so every prompt uses its default (pass `readPiped: true` to read piped answers instead).
 
 ```ts
-import { readSync } from 'node:fs'
-import { Input } from '@plinthjs/console'
+import { Output, StdinInput } from '@plinthjs/console'
 
-function stdinLine(): string | undefined {
-  const bytes: number[] = []
-  const buffer = Buffer.alloc(1)
-  while (readSync(0, buffer, 0, 1, null) === 1) {
-    if (buffer[0] === 10) break
-    bytes.push(buffer[0]!)
-  }
-  return Buffer.from(bytes).toString('utf8')
-}
-
-process.exitCode = await kernel.run(process.argv.slice(2), output, new Input({ source: stdinLine }))
+process.exitCode = await kernel.run(process.argv.slice(2), Output.forStdout(), new StdinInput())
 ```
+
+`StdinInput` takes `isTTY`, `read`, `setRawMode` and `write` options, so a test can drive it with a fake stream.
 
 ## Calling other commands
 
@@ -442,18 +433,14 @@ import { InMemoryFilesystem } from '@plinthjs/console'
 
 const files = new InMemoryFilesystem()
 
-class TestMakeJobCommand extends MakeJobCommand {
-  protected override files = files
-}
-
-const kernel = createKernel([TestMakeJobCommand])
+const kernel = createKernel([MakeJobCommand], { files })
 await kernel.call('make:job', ['send_mail'], new BufferedOutput())
 
 files.get('src/jobs/SendMail.ts') // => 'export class SendMailJob {...'
 files.paths() // => ['src/jobs/SendMail.ts']
 ```
 
-If you construct the command yourself instead, `usingFilesystem(files)` swaps the filesystem.
+The kernel hands its `files` option to every generator it runs, so no subclass is needed. To set a default for all generators, assign `GeneratorCommand.defaultFilesystem`. If you construct a command yourself, `usingFilesystem(files)` swaps the filesystem.
 
 The package also ships `MakeClassCommand` (`make:class {name} {--force}`), which writes an empty class to `src/<Name>.ts`. It is a working example of a generator you can read and copy.
 

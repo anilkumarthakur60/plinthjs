@@ -83,18 +83,93 @@ export class MethodNotAllowedHttpException extends HttpException {
   }
 }
 
+/** Reason phrases for every status in common use (RFC 9110 and the widespread extensions). */
+const REASON_PHRASES: Readonly<Record<number, string>> = {
+  400: 'Bad Request',
+  401: 'Unauthorized',
+  402: 'Payment Required',
+  403: 'Forbidden',
+  404: 'Not Found',
+  405: 'Method Not Allowed',
+  406: 'Not Acceptable',
+  407: 'Proxy Authentication Required',
+  408: 'Request Timeout',
+  409: 'Conflict',
+  410: 'Gone',
+  411: 'Length Required',
+  412: 'Precondition Failed',
+  413: 'Payload Too Large',
+  414: 'URI Too Long',
+  415: 'Unsupported Media Type',
+  416: 'Range Not Satisfiable',
+  417: 'Expectation Failed',
+  418: "I'm a teapot",
+  419: 'Page Expired',
+  421: 'Misdirected Request',
+  422: 'Unprocessable Entity',
+  423: 'Locked',
+  424: 'Failed Dependency',
+  425: 'Too Early',
+  426: 'Upgrade Required',
+  428: 'Precondition Required',
+  429: 'Too Many Requests',
+  431: 'Request Header Fields Too Large',
+  451: 'Unavailable For Legal Reasons',
+  500: 'Internal Server Error',
+  501: 'Not Implemented',
+  502: 'Bad Gateway',
+  503: 'Service Unavailable',
+  504: 'Gateway Timeout',
+  505: 'HTTP Version Not Supported',
+  506: 'Variant Also Negotiates',
+  507: 'Insufficient Storage',
+  508: 'Loop Detected',
+  510: 'Not Extended',
+  511: 'Network Authentication Required',
+}
+
 /** The standard reason phrase for a status code, used as a default message. */
 function reasonPhrase(status: number): string {
-  const phrases: Record<number, string> = {
-    400: 'Bad Request',
-    401: 'Unauthorized',
-    403: 'Forbidden',
-    404: 'Not Found',
-    405: 'Method Not Allowed',
-    422: 'Unprocessable Entity',
-    500: 'Internal Server Error',
-  }
-  return phrases[status] ?? 'Error'
+  return REASON_PHRASES[status] ?? 'Error'
+}
+
+/**
+ * Throw an {@link HttpException} with `status` (and an optional `message`, defaulting to the
+ * status's reason phrase). Never returns.
+ */
+export function abort(status: number, message?: string, headers?: Record<string, string>): never {
+  throw new HttpException(status, message ?? reasonPhrase(status), headers)
+}
+
+/** {@link abort} when `condition` is truthy. */
+export function abortIf(
+  condition: unknown,
+  status: number,
+  message?: string,
+  headers?: Record<string, string>,
+): void {
+  if (condition) abort(status, message, headers)
+}
+
+/** {@link abort} unless `condition` is truthy. */
+export function abortUnless(
+  condition: unknown,
+  status: number,
+  message?: string,
+  headers?: Record<string, string>,
+): void {
+  if (!condition) abort(status, message, headers)
+}
+
+/**
+ * Whether `error` is a validation failure, matched structurally (a `ValidationError` name, or a
+ * 422 status carrying an `errors` bag) so `@plinthjs/http` needs no dependency on the validation
+ * package. Validation failures are expected client errors, not something to report.
+ */
+function isValidationFailure(error: unknown): boolean {
+  if (typeof error !== 'object' || error === null) return false
+  if ((error as { name?: unknown }).name === 'ValidationError') return true
+  return carriedStatus(error) === 422 && carriedErrors(error) !== undefined
 }
 
 /**
@@ -116,6 +191,9 @@ export class ExceptionHandler {
    * {@link ExceptionHandler.stopIgnoring}.
    */
   private readonly ignored: Newable[] = [HttpException]
+
+  /** Whether validation failures (matched structurally) are skipped by default; see {@link stopIgnoring}. */
+  private ignoreValidation = true
 
   /** The terminal report sink; a no-op by default. Replace via {@link ExceptionHandler.reportUsing}. */
   private reportSink: ReportSink = () => {
@@ -240,6 +318,8 @@ export class ExceptionHandler {
   /** Remove error constructors from the don't-report list. */
   stopIgnoring(...classes: Newable[]): this {
     const drop = new Set<Newable>(classes)
+    // Re-enable reporting of validation failures by naming the validation error class.
+    if (classes.some((ctor) => ctor.name === 'ValidationError')) this.ignoreValidation = false
     for (let i = this.ignored.length - 1; i >= 0; i--) {
       if (drop.has(this.ignored[i]!)) this.ignored.splice(i, 1)
     }
@@ -248,6 +328,7 @@ export class ExceptionHandler {
 
   /** Whether `error` should be reported: `false` when it (or a superclass) is in the ignore list. */
   shouldReport(error: unknown): boolean {
+    if (this.ignoreValidation && isValidationFailure(error)) return false
     for (const ctor of this.ignored) {
       if (error instanceof ctor) return false
     }
@@ -329,8 +410,7 @@ export class ExceptionHandler {
     // input flashed, so `validate(req, rules)`
     // needs no try/catch in controllers. The session middleware drains the flash intent.
     if (errors !== undefined) {
-      const back = req.header('referer') ?? '/'
-      return Response.redirectTo(back).withErrors(errors).withInput(req.except(this.dontFlashKeys))
+      return Response.back(req, '/').withErrors(errors).withInput(req.except(this.dontFlashKeys))
     }
 
     const html =

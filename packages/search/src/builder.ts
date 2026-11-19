@@ -100,8 +100,16 @@ export class Builder {
     }
   }
 
-  /** The raw {@link EngineResults} (hits with keys/scores + grand total) - the `raw()` of Search. */
+  /**
+   * The raw {@link EngineResults} (hits with keys/scores + grand total) - the `raw()` of Search.
+   * Sync fast path: throws if the engine is asynchronous; use {@link Builder.rawAsync} then.
+   */
   raw(): EngineResults {
+    return settled(this.engine.search(this.index, this.toSearchQuery()))
+  }
+
+  /** Like {@link Builder.raw} but awaits the engine, so it works with sync and remote engines. */
+  async rawAsync(): Promise<EngineResults> {
     return this.engine.search(this.index, this.toSearchQuery())
   }
 
@@ -110,25 +118,66 @@ export class Builder {
     return this.raw().hits.map((hit) => hit.key)
   }
 
+  /** Async form of {@link Builder.keys}. */
+  async keysAsync(): Promise<SearchKey[]> {
+    const results = await this.rawAsync()
+    return results.hits.map((hit) => hit.key)
+  }
+
   /** The matched documents, in result order - the `get()` of Search. */
   get(): SearchableDocument[] {
     return this.raw().hits.map((hit) => hit.document)
   }
 
+  /** Async form of {@link Builder.get}. */
+  async getAsync(): Promise<SearchableDocument[]> {
+    const results = await this.rawAsync()
+    return results.hits.map((hit) => hit.document)
+  }
+
   /**
    * Run the search and return the `perPage` page (1-based `page`, default `1`) plus length-aware meta
-   * - the `paginate()` of Search.
+   * - the `paginate()` of Search. Throws for an asynchronous engine; use {@link Builder.paginateAsync}.
    */
   paginate(perPage: number, page?: number): SearchPaginatedResults {
-    const results = this.engine.paginate(this.index, this.toSearchQuery(), perPage, page ?? 1)
+    return this.toPage(
+      settled(this.engine.paginate(this.index, this.toSearchQuery(), perPage, page ?? 1)),
+      perPage,
+      page ?? 1,
+    )
+  }
+
+  /** Async form of {@link Builder.paginate}. */
+  async paginateAsync(perPage: number, page?: number): Promise<SearchPaginatedResults> {
+    const results = await this.engine.paginate(this.index, this.toSearchQuery(), perPage, page ?? 1)
+    return this.toPage(results, perPage, page ?? 1)
+  }
+
+  private toPage(results: EngineResults, perPage: number, page: number): SearchPaginatedResults {
     return {
       data: results.hits.map((hit) => hit.document),
       total: results.total,
       perPage,
-      currentPage: page ?? 1,
+      currentPage: page,
       lastPage: Math.max(1, Math.ceil(results.total / perPage)),
     }
   }
+}
+
+/** Swallow the rejection of a promise we are about to abandon, so it is not reported as unhandled. */
+function ignore(): void {
+  // intentionally empty
+}
+
+/** Unwrap an engine result on the sync path, failing clearly when the engine is asynchronous. */
+export function settled<T>(value: T | Promise<T>): T {
+  if (value instanceof Promise) {
+    value.catch(ignore)
+    throw new Error(
+      'This search engine is asynchronous. Use rawAsync(), getAsync(), keysAsync() or paginateAsync() instead of the synchronous terminals.',
+    )
+  }
+  return value
 }
 
 /**

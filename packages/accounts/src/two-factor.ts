@@ -14,7 +14,9 @@
  */
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
 
-import type { AccountUser, Hasher, UserRepository } from './repository'
+import { AccountUser as AccountUserClass } from './repository'
+
+import type { AccountUser, Hasher, TwoFactorState, UserRepository } from './repository'
 
 /** RFC 4648 base32 alphabet (no padding emitted for secrets). */
 const BASE32_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'
@@ -263,8 +265,7 @@ export class TwoFactorManager {
    */
   async enable(user: AccountUser): Promise<string> {
     const secret = this.provider.generateSecretKey()
-    user.twoFactor = { secret, recoveryCodes: null, confirmedAt: null }
-    await this.repository.update(user.getAuthIdentifier(), {})
+    await this.persist(user, { secret, recoveryCodes: null, confirmedAt: null })
     return secret
   }
 
@@ -278,12 +279,11 @@ export class TwoFactorManager {
     if (state?.secret == null || !this.provider.verify(state.secret, code)) return null
 
     const plain = generateRecoveryCodes({ count: this.recoveryCodeCount })
-    user.twoFactor = {
+    await this.persist(user, {
       secret: state.secret,
       recoveryCodes: plain.map((recovery) => this.hasher.make(recovery)),
       confirmedAt: this.now(),
-    }
-    await this.repository.update(user.getAuthIdentifier(), {})
+    })
     return { user, recoveryCodes: plain }
   }
 
@@ -307,8 +307,16 @@ export class TwoFactorManager {
 
   /** Disable two-factor for `user`, clearing the secret and recovery codes. */
   async disable(user: AccountUser): Promise<void> {
-    user.twoFactor = { secret: null, recoveryCodes: null, confirmedAt: null }
-    await this.repository.update(user.getAuthIdentifier(), {})
+    await this.persist(user, { secret: null, recoveryCodes: null, confirmedAt: null })
+  }
+
+  /** Set the in-memory state and write the same values through the repository. */
+  private async persist(user: AccountUser, state: TwoFactorState): Promise<void> {
+    user.twoFactor = state
+    await this.repository.update(
+      user.getAuthIdentifier(),
+      AccountUserClass.twoFactorAttributes(state),
+    )
   }
 
   /** Find a matching hashed recovery code; if found, replace it with a fresh one and persist. */
@@ -322,9 +330,11 @@ export class TwoFactorManager {
     const fresh = generateRecoveryCodes({ count: 1 })[0]!
     const state = user.twoFactor
     if (state !== undefined) {
-      state.recoveryCodes = replaceRecoveryCode(hashes, match, this.hasher.make(fresh))
+      await this.persist(user, {
+        ...state,
+        recoveryCodes: replaceRecoveryCode(hashes, match, this.hasher.make(fresh)),
+      })
     }
-    await this.repository.update(user.getAuthIdentifier(), {})
     return true
   }
 }

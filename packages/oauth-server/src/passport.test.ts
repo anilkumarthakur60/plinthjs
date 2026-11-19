@@ -190,12 +190,12 @@ describe('ScopeRegistry & resolveScopes', () => {
 describe('authorization_code grant with PKCE (S256)', () => {
   const verifier = 'a-long-cryptographically-random-code-verifier-string-1234567890'
 
-  it('completes a full round-trip: validate → approve → exchange with the correct verifier', () => {
+  it('completes a full round-trip: validate → approve → exchange with the correct verifier', async () => {
     const client = publicClient()
     const srv = server(client)
     const challenge = deriveCodeChallenge(verifier)
 
-    const validated = srv.validateAuthorizationRequest({
+    const validated = await srv.validateAuthorizationRequest({
       response_type: 'code',
       client_id: client.id,
       redirect_uri: 'https://spa.test/callback',
@@ -207,7 +207,7 @@ describe('authorization_code grant with PKCE (S256)', () => {
     expect(validated.client.id).toBe(client.id)
     expect(validated.scopes).toEqual(['users:read'])
 
-    const { redirectTo } = srv.completeAuthorizationRequest({
+    const { redirectTo } = await srv.completeAuthorizationRequest({
       request: validated,
       userId: 'user-42',
       approved: true,
@@ -217,7 +217,7 @@ describe('authorization_code grant with PKCE (S256)', () => {
     const code = url.searchParams.get('code')
     expect(code).not.toBe(null)
 
-    const tokens = srv.issueToken('authorization_code', {
+    const tokens = await srv.issueToken('authorization_code', {
       code: code!,
       client_id: client.id,
       redirect_uri: 'https://spa.test/callback',
@@ -230,11 +230,11 @@ describe('authorization_code grant with PKCE (S256)', () => {
     expect(tokens.accessTokenRecord.userId).toBe('user-42')
   })
 
-  it('rejects exchange with the WRONG verifier (invalid_grant) and leaves the code usable', () => {
+  it('rejects exchange with the WRONG verifier (invalid_grant) and leaves the code usable', async () => {
     const client = publicClient()
     const srv = server(client)
     const challenge = deriveCodeChallenge(verifier)
-    const validated = srv.validateAuthorizationRequest({
+    const validated = await srv.validateAuthorizationRequest({
       response_type: 'code',
       client_id: client.id,
       redirect_uri: 'https://spa.test/callback',
@@ -242,22 +242,24 @@ describe('authorization_code grant with PKCE (S256)', () => {
       code_challenge: challenge,
       code_challenge_method: 'S256',
     })
-    const code = new URL(
-      srv.completeAuthorizationRequest({ request: validated, userId: 'u', approved: true })
-        .redirectTo,
-    ).searchParams.get('code')!
+    const doneCode = await srv.completeAuthorizationRequest({
+      request: validated,
+      userId: 'u',
+      approved: true,
+    })
+    const code = new URL(doneCode.redirectTo).searchParams.get('code')!
 
-    expect(() =>
+    await expect(
       srv.issueToken('authorization_code', {
         code,
         client_id: client.id,
         redirect_uri: 'https://spa.test/callback',
         code_verifier: 'totally-wrong-verifier',
       }),
-    ).toThrowError(OAuthError)
+    ).rejects.toThrowError(OAuthError)
 
     // The failed (wrong-verifier) attempt must NOT have consumed the code.
-    const tokens = srv.issueToken('authorization_code', {
+    const tokens = await srv.issueToken('authorization_code', {
       code,
       client_id: client.id,
       redirect_uri: 'https://spa.test/callback',
@@ -266,11 +268,11 @@ describe('authorization_code grant with PKCE (S256)', () => {
     expect(tokens.accessToken.length).toBeGreaterThan(0)
   })
 
-  it('an authorization code is single-use', () => {
+  it('an authorization code is single-use', async () => {
     const client = publicClient()
     const srv = server(client)
     const challenge = deriveCodeChallenge(verifier)
-    const validated = srv.validateAuthorizationRequest({
+    const validated = await srv.validateAuthorizationRequest({
       response_type: 'code',
       client_id: client.id,
       redirect_uri: 'https://spa.test/callback',
@@ -278,12 +280,14 @@ describe('authorization_code grant with PKCE (S256)', () => {
       code_challenge: challenge,
       code_challenge_method: 'S256',
     })
-    const code = new URL(
-      srv.completeAuthorizationRequest({ request: validated, userId: 'u', approved: true })
-        .redirectTo,
-    ).searchParams.get('code')!
+    const doneCode = await srv.completeAuthorizationRequest({
+      request: validated,
+      userId: 'u',
+      approved: true,
+    })
+    const code = new URL(doneCode.redirectTo).searchParams.get('code')!
 
-    const ok = srv.issueToken('authorization_code', {
+    const ok = await srv.issueToken('authorization_code', {
       code,
       client_id: client.id,
       redirect_uri: 'https://spa.test/callback',
@@ -292,20 +296,20 @@ describe('authorization_code grant with PKCE (S256)', () => {
     expect(ok.accessToken.length).toBeGreaterThan(0)
 
     // Second use of the same code fails.
-    expect(() =>
+    await expect(
       srv.issueToken('authorization_code', {
         code,
         client_id: client.id,
         redirect_uri: 'https://spa.test/callback',
         code_verifier: verifier,
       }),
-    ).toThrowError(OAuthError)
+    ).rejects.toThrowError(OAuthError)
   })
 
-  it('denial redirects with error=access_denied and echoes state, issuing no code', () => {
+  it('denial redirects with error=access_denied and echoes state, issuing no code', async () => {
     const client = publicClient()
     const srv = server(client)
-    const validated = srv.validateAuthorizationRequest({
+    const validated = await srv.validateAuthorizationRequest({
       response_type: 'code',
       client_id: client.id,
       redirect_uri: 'https://spa.test/callback',
@@ -314,29 +318,31 @@ describe('authorization_code grant with PKCE (S256)', () => {
       code_challenge: deriveCodeChallenge(verifier),
       code_challenge_method: 'S256',
     })
-    const url = new URL(
-      srv.completeAuthorizationRequest({ request: validated, userId: 'u', approved: false })
-        .redirectTo,
-    )
+    const doneUrl = await srv.completeAuthorizationRequest({
+      request: validated,
+      userId: 'u',
+      approved: false,
+    })
+    const url = new URL(doneUrl.redirectTo)
     expect(url.searchParams.get('error')).toBe('access_denied')
     expect(url.searchParams.get('state')).toBe('keep-me')
     expect(url.searchParams.get('code')).toBe(null)
   })
 
-  it('requires PKCE for public clients and only supports S256', () => {
+  it('requires PKCE for public clients and only supports S256', async () => {
     const client = publicClient()
     const srv = server(client)
     // Missing code_challenge for a public client → invalid_request.
-    expect(() =>
+    await expect(
       srv.validateAuthorizationRequest({
         response_type: 'code',
         client_id: client.id,
         redirect_uri: 'https://spa.test/callback',
         scope: 'users:read',
       }),
-    ).toThrowError(OAuthError)
+    ).rejects.toThrowError(OAuthError)
     // Unsupported challenge method → invalid_request.
-    expect(() =>
+    await expect(
       srv.validateAuthorizationRequest({
         response_type: 'code',
         client_id: client.id,
@@ -345,14 +351,14 @@ describe('authorization_code grant with PKCE (S256)', () => {
         code_challenge: 'x',
         code_challenge_method: 'plain',
       }),
-    ).toThrowError(OAuthError)
+    ).rejects.toThrowError(OAuthError)
   })
 
-  it('rejects a redirect URI not registered for the client (invalid_request)', () => {
+  it('rejects a redirect URI not registered for the client (invalid_request)', async () => {
     const client = publicClient()
     const srv = server(client)
     try {
-      srv.validateAuthorizationRequest({
+      await srv.validateAuthorizationRequest({
         response_type: 'code',
         client_id: client.id,
         redirect_uri: 'https://evil.test/callback',
@@ -371,10 +377,10 @@ describe('authorization_code grant with PKCE (S256)', () => {
 // ── Client credentials grant ──────────────────────────────────────────────────
 
 describe('client_credentials grant', () => {
-  it('issues a user-less access token with NO refresh token', () => {
+  it('issues a user-less access token with NO refresh token', async () => {
     const client = confidentialClient()
     const srv = server(client)
-    const tokens = srv.issueToken('client_credentials', {
+    const tokens = await srv.issueToken('client_credentials', {
       client_id: client.id,
       client_secret: 'client-secret',
       scope: 'users:read',
@@ -385,12 +391,12 @@ describe('client_credentials grant', () => {
     expect(tokens.scope).toBe('users:read')
   })
 
-  it('rejects a bad client secret (invalid_client)', () => {
+  it('rejects a bad client secret (invalid_client)', async () => {
     const client = confidentialClient()
     const d = deps({ clients: new ArrayClientStore([client]) })
     const grant = new ClientCredentialsGrant(d)
     try {
-      grant.issue({ clientId: client.id, clientSecret: 'wrong' })
+      await grant.issue({ clientId: client.id, clientSecret: 'wrong' })
       expect.unreachable('should have thrown')
     } catch (error) {
       expect(error).toBeInstanceOf(OAuthError)
@@ -398,7 +404,7 @@ describe('client_credentials grant', () => {
     }
   })
 
-  it('rejects a grant the client is not permitted (unauthorized_client)', () => {
+  it('rejects a grant the client is not permitted (unauthorized_client)', async () => {
     const limited = Client.from({
       id: 'c2',
       name: 'Limited',
@@ -410,7 +416,7 @@ describe('client_credentials grant', () => {
     })
     const grant = new ClientCredentialsGrant(deps({ clients: new ArrayClientStore([limited]) }))
     try {
-      grant.issue({ clientId: 'c2', clientSecret: 's' })
+      await grant.issue({ clientId: 'c2', clientSecret: 's' })
       expect.unreachable('should have thrown')
     } catch (error) {
       expect((error as OAuthError).code).toBe('unauthorized_client')
@@ -421,13 +427,13 @@ describe('client_credentials grant', () => {
 // ── Refresh token grant ───────────────────────────────────────────────────────
 
 describe('refresh_token grant - rotation', () => {
-  it('rotates: old access + refresh are revoked and a new pair is issued', () => {
+  it('rotates: old access + refresh are revoked and a new pair is issued', async () => {
     const client = confidentialClient()
     const tokenStore = new ArrayTokenStore()
     const refreshStore = new ArrayRefreshTokenStore()
     const srv = server(client, { tokens: tokenStore, refreshTokens: refreshStore })
 
-    const first = srv.issueToken('password', {
+    const first = await srv.issueToken('password', {
       client_id: client.id,
       client_secret: 'client-secret',
       username: 'jane',
@@ -437,7 +443,7 @@ describe('refresh_token grant - rotation', () => {
     expect(first.refreshToken).toBeDefined()
     const firstAccessId = first.accessTokenRecord.id
 
-    const rotated = srv.issueToken('refresh_token', {
+    const rotated = await srv.issueToken('refresh_token', {
       client_id: client.id,
       client_secret: 'client-secret',
       refresh_token: first.refreshToken!,
@@ -448,45 +454,45 @@ describe('refresh_token grant - rotation', () => {
     expect(rotated.refreshToken).not.toBe(first.refreshToken)
 
     // The OLD access token is now revoked.
-    const oldAccess = findAccessToken(tokenStore, firstAccessId)
+    const oldAccess = await findAccessToken(tokenStore, firstAccessId)
     expect(oldAccess?.revoked).toBe(true)
 
     // The old refresh token can no longer be used.
-    expect(() =>
+    await expect(
       srv.issueToken('refresh_token', {
         client_id: client.id,
         client_secret: 'client-secret',
         refresh_token: first.refreshToken!,
       }),
-    ).toThrowError(OAuthError)
+    ).rejects.toThrowError(OAuthError)
 
     // The carried-over user id survives rotation.
     expect(rotated.accessTokenRecord.userId).toBe('user-jane')
   })
 
-  it('rejects a malformed / unknown refresh token (invalid_grant)', () => {
+  it('rejects a malformed / unknown refresh token (invalid_grant)', async () => {
     const client = confidentialClient()
     const grant = new RefreshTokenGrant(deps({ clients: new ArrayClientStore([client]) }))
-    expect(() =>
+    await expect(
       grant.issue({ clientId: client.id, clientSecret: 'client-secret', refreshToken: 'garbage' }),
-    ).toThrowError(OAuthError)
-    expect(() =>
+    ).rejects.toThrowError(OAuthError)
+    await expect(
       grant.issue({
         clientId: client.id,
         clientSecret: 'client-secret',
         refreshToken: 'unknown.secret',
       }),
-    ).toThrowError(OAuthError)
+    ).rejects.toThrowError(OAuthError)
   })
 })
 
 // ── Password grant ────────────────────────────────────────────────────────────
 
 describe('password grant via the credential seam', () => {
-  it('issues tokens when the credential seam approves', () => {
+  it('issues tokens when the credential seam approves', async () => {
     const client = confidentialClient()
     const srv = server(client)
-    const tokens = srv.issueToken('password', {
+    const tokens = await srv.issueToken('password', {
       client_id: client.id,
       client_secret: 'client-secret',
       username: 'jane',
@@ -499,14 +505,14 @@ describe('password grant via the credential seam', () => {
     expect(tokens.scope).toBe('users:read users:write')
   })
 
-  it('rejects bad user credentials (invalid_grant) via the seam returning null', () => {
+  it('rejects bad user credentials (invalid_grant) via the seam returning null', async () => {
     const client = confidentialClient()
     const grant = new PasswordGrant(
       deps({ clients: new ArrayClientStore([client]) }),
       (_username, password) => (password === 'correct' ? 'user-1' : null),
     )
     try {
-      grant.issue({
+      await grant.issue({
         clientId: client.id,
         clientSecret: 'client-secret',
         username: 'jane',
@@ -519,7 +525,7 @@ describe('password grant via the credential seam', () => {
     }
   })
 
-  it('is disabled when no credential verifier is configured (unsupported_grant_type)', () => {
+  it('is disabled when no credential verifier is configured (unsupported_grant_type)', async () => {
     const client = confidentialClient()
     // server() does not set verifyCredentials.
     const srv = new AuthorizationServer({
@@ -530,7 +536,7 @@ describe('password grant via the credential seam', () => {
       scopes: registry(),
     })
     try {
-      srv.issueToken('password', {
+      await srv.issueToken('password', {
         client_id: client.id,
         client_secret: 'client-secret',
         username: 'jane',
@@ -546,29 +552,29 @@ describe('password grant via the credential seam', () => {
 // ── Resource server ───────────────────────────────────────────────────────────
 
 describe('ResourceServer.validate', () => {
-  it('accepts a live bearer and exposes its scopes via can()', () => {
+  it('accepts a live bearer and exposes its scopes via can()', async () => {
     const client = confidentialClient()
     const tokenStore = new ArrayTokenStore()
     const srv = server(client, { tokens: tokenStore })
-    const tokens = srv.issueToken('client_credentials', {
+    const tokens = await srv.issueToken('client_credentials', {
       client_id: client.id,
       client_secret: 'client-secret',
       scope: 'users:read',
     })
 
     const resource = new ResourceServer({ tokens: tokenStore, now: fixedClock(1_000_000) })
-    const validated = resource.validate(tokens.accessToken)
+    const validated = await resource.validate(tokens.accessToken)
     expect(validated).not.toBe(null)
     expect(validated?.can('users:read')).toBe(true)
     expect(validated?.can('users:write')).toBe(false)
-    expect(resource.validateForScope(tokens.accessToken, 'users:read')).toBe(true)
+    expect(await resource.validateForScope(tokens.accessToken, 'users:read')).toBe(true)
   })
 
-  it('rejects an unknown, malformed, or tampered bearer', () => {
+  it('rejects an unknown, malformed, or tampered bearer', async () => {
     const tokenStore = new ArrayTokenStore()
     const resource = new ResourceServer({ tokens: tokenStore, now: fixedClock(0) })
-    expect(resource.validate('garbage')).toBe(null)
-    expect(resource.validate('unknown.secret')).toBe(null)
+    expect(await resource.validate('garbage')).toBe(null)
+    expect(await resource.validate('unknown.secret')).toBe(null)
 
     // Seed a real token, then present its id with a wrong secret.
     const access = AccessToken.from({
@@ -580,11 +586,11 @@ describe('ResourceServer.validate', () => {
       createdAt: 0,
     })
     tokenStore.save(access)
-    expect(resource.validate('tok-1.right')).not.toBe(null)
-    expect(resource.validate('tok-1.WRONG')).toBe(null)
+    expect(await resource.validate('tok-1.right')).not.toBe(null)
+    expect(await resource.validate('tok-1.WRONG')).toBe(null)
   })
 
-  it('rejects an expired token', () => {
+  it('rejects an expired token', async () => {
     const tokenStore = new ArrayTokenStore()
     const access = AccessToken.from({
       id: 'tok-1',
@@ -597,14 +603,14 @@ describe('ResourceServer.validate', () => {
     tokenStore.save(access)
 
     expect(
-      new ResourceServer({ tokens: tokenStore, now: fixedClock(499) }).validate('tok-1.s'),
+      await new ResourceServer({ tokens: tokenStore, now: fixedClock(499) }).validate('tok-1.s'),
     ).not.toBe(null)
     expect(
-      new ResourceServer({ tokens: tokenStore, now: fixedClock(500) }).validate('tok-1.s'),
+      await new ResourceServer({ tokens: tokenStore, now: fixedClock(500) }).validate('tok-1.s'),
     ).toBe(null)
   })
 
-  it('rejects a revoked token', () => {
+  it('rejects a revoked token', async () => {
     const tokenStore = new ArrayTokenStore()
     const access = AccessToken.from({
       id: 'tok-1',
@@ -617,19 +623,19 @@ describe('ResourceServer.validate', () => {
     })
     tokenStore.save(access)
     const resource = new ResourceServer({ tokens: tokenStore, now: fixedClock(0) })
-    expect(resource.validate('tok-1.s')).toBe(null)
+    expect(await resource.validate('tok-1.s')).toBe(null)
   })
 })
 
 // ── Revocation ────────────────────────────────────────────────────────────────
 
 describe('AuthorizationServer.revokeToken', () => {
-  it('revokes an access token (and its paired refresh) by plaintext value', () => {
+  it('revokes an access token (and its paired refresh) by plaintext value', async () => {
     const client = confidentialClient()
     const tokenStore = new ArrayTokenStore()
     const refreshStore = new ArrayRefreshTokenStore()
     const srv = server(client, { tokens: tokenStore, refreshTokens: refreshStore })
-    const tokens = srv.issueToken('password', {
+    const tokens = await srv.issueToken('password', {
       client_id: client.id,
       client_secret: 'client-secret',
       username: 'jane',
@@ -638,26 +644,26 @@ describe('AuthorizationServer.revokeToken', () => {
     })
 
     const resource = new ResourceServer({ tokens: tokenStore, now: fixedClock(1_000_000) })
-    expect(resource.validate(tokens.accessToken)).not.toBe(null)
+    expect(await resource.validate(tokens.accessToken)).not.toBe(null)
 
-    expect(srv.revokeToken(tokens.accessToken)).toBe(true)
-    expect(resource.validate(tokens.accessToken)).toBe(null)
+    expect(await srv.revokeToken(tokens.accessToken)).toBe(true)
+    expect(await resource.validate(tokens.accessToken)).toBe(null)
 
     // The paired refresh token is revoked too, so it cannot be used.
-    expect(() =>
+    await expect(
       srv.issueToken('refresh_token', {
         client_id: client.id,
         client_secret: 'client-secret',
         refresh_token: tokens.refreshToken!,
       }),
-    ).toThrowError(OAuthError)
+    ).rejects.toThrowError(OAuthError)
   })
 
-  it('returns false for an unknown token rather than throwing (RFC 7009)', () => {
+  it('returns false for an unknown token rather than throwing (RFC 7009)', async () => {
     const client = confidentialClient()
     const srv = server(client)
-    expect(srv.revokeToken('garbage')).toBe(false)
-    expect(srv.revokeToken('unknown.secret')).toBe(false)
+    expect(await srv.revokeToken('garbage')).toBe(false)
+    expect(await srv.revokeToken('unknown.secret')).toBe(false)
   })
 })
 
@@ -675,11 +681,11 @@ describe('OAuthError shape on bad requests', () => {
     })
   })
 
-  it('an unsupported grant type throws unsupported_grant_type', () => {
+  it('an unsupported grant type throws unsupported_grant_type', async () => {
     const client = confidentialClient()
     const srv = server(client)
     try {
-      srv.issueToken('telepathy', { client_id: client.id })
+      await srv.issueToken('telepathy', { client_id: client.id })
       expect.unreachable('should have thrown')
     } catch (error) {
       expect(error).toBeInstanceOf(OAuthError)
@@ -688,12 +694,12 @@ describe('OAuthError shape on bad requests', () => {
     }
   })
 
-  it('a missing required token parameter throws invalid_request', () => {
+  it('a missing required token parameter throws invalid_request', async () => {
     const client = confidentialClient()
     const srv = server(client)
     // client_credentials with no client_id.
     try {
-      srv.issueToken('client_credentials', {})
+      await srv.issueToken('client_credentials', {})
       expect.unreachable('should have thrown')
     } catch (error) {
       expect((error as OAuthError).code).toBe('invalid_request')
@@ -704,11 +710,11 @@ describe('OAuthError shape on bad requests', () => {
 // ── Opaque token scheme ───────────────────────────────────────────────────────
 
 describe('opaque token scheme', () => {
-  it('stores only the hash; the plaintext secret is unrecoverable from the record', () => {
+  it('stores only the hash; the plaintext secret is unrecoverable from the record', async () => {
     const client = confidentialClient()
     const tokenStore = new ArrayTokenStore()
     const srv = server(client, { tokens: tokenStore })
-    const tokens = srv.issueToken('client_credentials', {
+    const tokens = await srv.issueToken('client_credentials', {
       client_id: client.id,
       client_secret: 'client-secret',
     })
@@ -718,8 +724,7 @@ describe('opaque token scheme', () => {
     expect(tokens.accessTokenRecord.secretHash).toBe(hashTokenSecret(parts!.secret))
     expect(tokens.accessTokenRecord.secretHash).not.toContain(parts!.secret)
     // The stored record matches what the store holds.
-    expect(findAccessToken(tokenStore, parts!.id)?.secretHash).toBe(
-      tokens.accessTokenRecord.secretHash,
-    )
+    const stored = await findAccessToken(tokenStore, parts!.id)
+    expect(stored?.secretHash).toBe(tokens.accessTokenRecord.secretHash)
   })
 })

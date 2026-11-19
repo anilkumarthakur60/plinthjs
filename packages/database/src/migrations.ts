@@ -143,7 +143,8 @@ export class Migrator {
       for (const { name, migration } of pending) {
         await this.connection.transaction(async (tx) => {
           await migration.up(new Schema(tx))
-          await tx.table('migrations').insert({ name, batch })
+          // A dry run shows the migration's own SQL, not the ledger's bookkeeping.
+          if (!options.pretend) await tx.table('migrations').insert({ name, batch })
         })
         ran.push(name)
       }
@@ -196,7 +197,7 @@ export class Migrator {
    */
   async rollback(
     migrations: MigrationEntry[],
-    stepsOrOptions: number | RollbackOptions = 1,
+    stepsOrOptions: number | RollbackOptions = {},
   ): Promise<string[]> {
     const options: RollbackOptions =
       typeof stepsOrOptions === 'number' ? { step: stepsOrOptions } : stepsOrOptions
@@ -214,7 +215,7 @@ export class Migrator {
         if (!migration) continue
         await this.connection.transaction(async (tx) => {
           await migration.down(new Schema(tx))
-          await tx.table('migrations').where('name', name).delete()
+          if (!options.pretend) await tx.table('migrations').where('name', name).delete()
         })
         rolledBack.push(name)
       }
@@ -246,7 +247,7 @@ export class Migrator {
         if (!migration) continue
         await this.connection.transaction(async (tx) => {
           await migration.down(new Schema(tx))
-          await tx.table('migrations').where('name', name).delete()
+          if (!options.pretend) await tx.table('migrations').where('name', name).delete()
         })
         rolledBack.push(name)
       }

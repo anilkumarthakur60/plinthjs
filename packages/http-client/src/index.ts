@@ -23,6 +23,7 @@ export {
   type RequestBody,
   type RequestMiddleware,
   type SendOptions,
+  TooManyRedirects,
 } from './client'
 export {
   type FakeHandler,

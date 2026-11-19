@@ -67,7 +67,7 @@ router.get('/dashboard', ShowDashboard)
 router.get('/dashboard/{user}', [ShowDashboard]) // same thing
 ```
 
-The kernel tells a class from a closure by checking whether the function is a `class` declaration, so pass classes declared with the `class` keyword.
+The kernel tells a class from a closure by checking for an `__invoke` method on the class prototype (inherited methods count), so a controller that extends a base class works. Arrow functions and plain functions are always closures.
 
 ## Resource controllers
 

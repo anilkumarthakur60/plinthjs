@@ -35,12 +35,7 @@ export {
   type BatchRepository,
   type BatchThenCallback,
 } from './batch'
-export {
-  type ChainResult,
-  Dispatcher,
-  type DispatcherOptions,
-  type TransactionsAware,
-} from './dispatcher'
+export { Dispatcher, type DispatcherOptions, type TransactionsAware } from './dispatcher'
 export {
   type EventsDispatcher,
   JobFailed,
@@ -51,6 +46,8 @@ export {
 } from './events'
 export {
   type FailedJobStore,
+  type ChainLink,
+  type ChainResult,
   Job,
   type JobBatch,
   type JobMiddleware,

@@ -33,6 +33,8 @@ export {
   Supervisor,
   type SupervisorOptions,
   type SupervisorState,
+  type WorkableQueue,
+  type WorkableQueueResolver,
   type WorkLoop,
   workLoopFor,
 } from './supervisor'

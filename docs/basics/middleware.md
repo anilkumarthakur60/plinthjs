@@ -172,7 +172,7 @@ securityHeaders({
 securityHeaders({ hsts: { maxAge: 63_072_000 } }) // custom max-age in seconds
 ```
 
-HSTS is gated on `req.isSecure()`, which reads `X-Forwarded-Proto`, so it works behind a TLS-terminating proxy and stays off for plain local HTTP.
+HSTS is gated on `req.isSecure()`, which follows `X-Forwarded-Proto` when the direct peer is a [trusted proxy](/getting-started/deployment#running-behind-a-proxy), so it works behind a TLS-terminating proxy and stays off for plain local HTTP.
 
 ### CORS
 

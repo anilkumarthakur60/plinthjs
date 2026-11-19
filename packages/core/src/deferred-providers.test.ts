@@ -180,3 +180,49 @@ describe('deferred providers', () => {
     expect(app.make<{ ready: boolean }>('async-svc').ready).toBe(true)
   })
 })
+
+describe('deferred providers: class tokens and async register', () => {
+  class Mailer {
+    sent = 0
+  }
+
+  it('lazy-registers a provider that provides a class token', async () => {
+    class MailProvider extends ServiceProvider {
+      protected override deferred = true
+      override provides(): (typeof Mailer)[] {
+        return [Mailer]
+      }
+      override register(): void {
+        this.app.singleton(Mailer, () => new Mailer())
+      }
+    }
+    const app = new Application()
+    await app.bootstrapWith([MailProvider])
+    expect(app.isDeferredService(Mailer)).toBe(true)
+    expect(app.make(Mailer)).toBeInstanceOf(Mailer)
+    expect(app.isDeferredService(Mailer)).toBe(false)
+  })
+
+  class AsyncProvider extends ServiceProvider {
+    protected override deferred = true
+    override provides(): string[] {
+      return ['async-svc']
+    }
+    override async register(): Promise<void> {
+      await Promise.resolve()
+      this.app.singleton('async-svc', () => ({ ok: true }))
+    }
+  }
+
+  it('throws a clear error when make() meets an async register()', async () => {
+    const app = new Application()
+    await app.bootstrapWith([AsyncProvider])
+    expect(() => app.make('async-svc')).toThrow(/async register\(\).*makeAsync/)
+  })
+
+  it('makeAsync awaits an async deferred provider', async () => {
+    const app = new Application()
+    await app.bootstrapWith([AsyncProvider])
+    await expect(app.makeAsync<{ ok: boolean }>('async-svc')).resolves.toEqual({ ok: true })
+  })
+})

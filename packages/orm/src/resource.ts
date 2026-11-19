@@ -167,8 +167,11 @@ function splitPaginatorMeta(json: AnyPaginatorJson<unknown>): {
 } {
   const links: Record<string, unknown> = {}
   const meta: Record<string, unknown> = {}
+  // Without a `path` the paginator cannot build URLs, so its (null) URL keys and `path` are noise.
+  const hasPath = 'path' in json && typeof json.path === 'string'
   for (const [key, value] of Object.entries(json) as [string, unknown][]) {
     if (key === 'data') continue
+    if (!hasPath && (key === 'path' || (LINK_KEYS.has(key) && value === null))) continue
     if (LINK_KEYS.has(key)) {
       links[key] = value
     } else {

@@ -16,7 +16,13 @@
 /** The Plinth version this build of `cluster` ships with. */
 export const VERSION = '0.1.0'
 
-export { ClusterServer, type ClusterServeOptions } from './server'
+export {
+  ClusterCrashLoopError,
+  ClusterServer,
+  type ClusterServeOptions,
+  type RestartPolicy,
+  RestartGuard,
+} from './server'
 export {
   type BootHook,
   type ClusterContext,

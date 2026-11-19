@@ -10,6 +10,7 @@ import { PendingProcess, ProcessPool, ProcessPoolResults } from './process'
 
 import type { FakeProcessResult, FakeStubs, ProcessFake } from './fake'
 import type { InvokedProcess, OutputHandler, ProcessCommand, ProcessResult } from './process'
+import type { SpawnOptions } from 'node:child_process'
 
 /** A {@link Process.pool} callback - receives the {@link ProcessPool} builder to add processes to. */
 export type PoolCallback = (pool: ProcessPool) => void
@@ -27,6 +28,12 @@ export const Process: {
   env(vars: Record<string, string>): PendingProcess
   /** Start a {@link PendingProcess} with the timeout (seconds) set - the `Process::timeout()`. */
   timeout(seconds: number): PendingProcess
+  /** Start a {@link PendingProcess} with no timeout at all - the `Process::forever()`. */
+  forever(): PendingProcess
+  /** Start a {@link PendingProcess} that fails after `seconds` without output - the `Process::idleTimeout()`. */
+  idleTimeout(seconds: number): PendingProcess
+  /** Start a {@link PendingProcess} with extra `node:child_process` spawn options - the `Process::options()`. */
+  options(extra: SpawnOptions): PendingProcess
   /** Start a {@link PendingProcess} with stdin set - the `Process::input()`. */
   input(stdin: string): PendingProcess
   /** Start a {@link PendingProcess} with live output suppressed - the `Process::quietly()`. */
@@ -61,6 +68,15 @@ export const Process: {
   },
   timeout(seconds: number): PendingProcess {
     return new PendingProcess().timeout(seconds)
+  },
+  forever(): PendingProcess {
+    return new PendingProcess().forever()
+  },
+  idleTimeout(seconds: number): PendingProcess {
+    return new PendingProcess().idleTimeout(seconds)
+  },
+  options(extra: SpawnOptions): PendingProcess {
+    return new PendingProcess().options(extra)
   },
   input(stdin: string): PendingProcess {
     return new PendingProcess().input(stdin)

@@ -40,6 +40,8 @@ export { FileNotFoundError, normalizeKey, normalizeSegments, PathTraversalError 
 export interface MemoryDiskOptions {
   /** Base URL {@link MemoryDisk.url} joins paths under (e.g. `/storage`). Unset disables `url()`. */
   urlBase?: string
+  /** The disk's name, used in error messages. {@link FilesystemManager} fills it in when omitted. */
+  name?: string
 }
 
 /**
@@ -59,9 +61,12 @@ export class MemoryDisk implements Disk {
   private readonly visibilityMap = new Map<string, Visibility>()
   /** Base URL for {@link MemoryDisk.url}, or `undefined` when URL generation is unconfigured. */
   private readonly urlBase: string | undefined
+  /** The disk's name for error messages; set by the constructor option or the manager. */
+  name: string | undefined
 
   constructor(options: MemoryDiskOptions = {}) {
     this.urlBase = options.urlBase
+    this.name = options.name
   }
 
   /** Resolve+guard a path to its normalized key, throwing on traversal. */
@@ -172,7 +177,7 @@ export class MemoryDisk implements Disk {
   url(path: string): string {
     if (this.urlBase === undefined) {
       throw new Error(
-        'This disk has no `urlBase` configured; pass one (e.g. "/storage") to generate URLs.',
+        `Disk ${this.name === undefined ? '' : `[${this.name}] `}has no \`urlBase\` configured; pass one (e.g. "/storage") to generate URLs.`,
       )
     }
     const key = this.key(path)

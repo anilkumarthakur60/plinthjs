@@ -82,9 +82,9 @@ See [Testing](/testing/overview) for more on this approach.
 1. **Global middleware**, in the order you listed them, wrapping everything below.
 2. **Route matching.** The router matches the method, path, and host. No match is a `404`, a path that exists for other methods is a `405` with an `Allow` header.
 3. **Route middleware** is resolved from the matched route and its group. Names such as `'auth'` are looked up in the middleware aliases and groups registered on the router.
-4. **Route-model binding.** If you registered a binding for a parameter with `router.bind`, it resolves the model now. A binding that returns `null` or `undefined` is a `404`.
-5. **Route middleware runs**, then the handler.
-6. **The handler's result becomes a response.**
+4. **Route middleware runs.**
+5. **Route-model binding.** Just before the handler, any binding you registered with `router.bind` resolves the model. A binding that returns `null` or `undefined` is a `404`.
+6. **The handler runs and its result becomes a response.**
 7. **Terminable middleware** runs after the response exists.
 
 ### Global and route middleware
@@ -131,8 +131,8 @@ trace
 
 Global middleware sees every request, including ones that matched no route, so a session or timing middleware can always do its work. Route middleware only runs for the routes it is attached to. The [Middleware](/basics/middleware) page covers writing, aliasing, and grouping it.
 
-::: warning
-Route-model binding happens before route middleware runs. A request that your `auth` middleware would reject still resolves its bound models first. If a binding does a database lookup, an unauthenticated visitor can learn whether a record exists (a `404` instead of a `401`). Keep binding resolvers free of side effects, and be aware of the order when you rely on authentication to protect a lookup.
+::: info
+Route-model binding happens after route middleware runs, so a request that your `auth` middleware rejects never reaches a binding lookup and cannot learn whether a record exists. A middleware that needs the bound model itself should look it up on its own.
 :::
 
 ### Handlers and controllers
@@ -292,5 +292,5 @@ Mapping is applied first, so renderables, `ignore`, and levels all see the mappe
 - One kernel runs the whole pipeline, and it needs no socket, so it is easy to test.
 - Global middleware wraps everything, including 404s and errors. Route middleware wraps a single route.
 - Controllers are resolved through the container on every request.
-- Route-model binding runs before route middleware.
+- Route-model binding runs after route middleware, just before the handler.
 - Errors are rendered inside the pipeline, so middleware always gets a response back.

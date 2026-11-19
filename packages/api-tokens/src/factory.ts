@@ -98,11 +98,11 @@ export interface NewAccessToken {
  * Issue a new personal access token, persist its record (hash only) to `store`, and return the
  * record together with the one-time plaintext.
  */
-export function createToken(
+export async function createToken(
   store: TokenStore,
   options: CreateTokenOptions,
   seams?: CreateTokenSeams,
-): NewAccessToken {
+): Promise<NewAccessToken> {
   const now = (seams?.now ?? Date.now)()
   const id = (seams?.generateId ?? uuid)()
   const secret = (seams?.generateSecret ?? generateSecret)()
@@ -120,7 +120,7 @@ export function createToken(
   if (options.expiresAt !== undefined) attributes.expiresAt = options.expiresAt
 
   const accessToken = new PersonalAccessToken(attributes)
-  store.save(accessToken)
+  await store.save(accessToken)
 
   return { accessToken, plainTextToken: `${id}${TOKEN_SEPARATOR}${secret}` }
 }
@@ -130,4 +130,4 @@ export const issueToken: (
   store: TokenStore,
   options: CreateTokenOptions,
   seams?: CreateTokenSeams,
-) => NewAccessToken = createToken
+) => Promise<NewAccessToken> = createToken

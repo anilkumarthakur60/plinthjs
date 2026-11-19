@@ -1,8 +1,10 @@
+import { createHash } from 'node:crypto'
+
 import { FakeHttp, HttpClient } from '@plinthjs/http-client'
 import { describe, expect, it } from 'vitest'
 
 import { OAuthClient } from './manager'
-import { AbstractProvider } from './provider'
+import { AbstractProvider, InvalidStateError } from './provider'
 import { GithubProvider, GoogleProvider } from './providers'
 import { OAuthUser } from './user'
 
@@ -54,7 +56,7 @@ describe('AbstractProvider.redirect', () => {
     const { http } = fakeClient()
     const provider = new AbstractProvider(genericConfig(http))
 
-    const url = new URL(provider.redirect())
+    const url = new URL(provider.redirect().url)
     const params = url.searchParams
 
     expect(url.origin + url.pathname).toBe('https://provider.test/oauth/authorize')
@@ -69,33 +71,32 @@ describe('AbstractProvider.redirect', () => {
     const { http } = fakeClient()
     const provider = new AbstractProvider(genericConfig(http))
 
-    const raw = provider.redirect()
+    const raw = provider.redirect().url
 
     expect(raw).toContain('redirect_uri=https%3A%2F%2Fapp.test%2Fcallback')
     expect(raw).toContain('scope=read+write')
   })
 
-  it('exposes the generated state via getState() and matches the URL', () => {
+  it('returns the generated state and it matches the URL', () => {
     const { http } = fakeClient()
     const provider = new AbstractProvider(genericConfig(http))
 
-    const url = new URL(provider.redirect())
-    const state = provider.getState()
+    const request = provider.redirect()
 
-    expect(state).toBeTruthy()
-    expect(url.searchParams.get('state')).toBe(state)
+    expect(request.state).toBeTruthy()
+    expect(new URL(request.url).searchParams.get('state')).toBe(request.state)
   })
 
-  it('omits state (and getState is undefined) when stateless()', () => {
+  it('omits state (and the returned state is undefined) when stateless()', () => {
     const { http } = fakeClient()
     const provider = new AbstractProvider(genericConfig(http))
 
     const chained = provider.stateless()
-    const url = new URL(provider.redirect())
+    const request = provider.redirect()
 
     expect(chained).toBe(provider)
-    expect(url.searchParams.has('state')).toBe(false)
-    expect(provider.getState()).toBeUndefined()
+    expect(new URL(request.url).searchParams.has('state')).toBe(false)
+    expect(request.state).toBeUndefined()
   })
 
   it('merges with() parameters into the authorize URL', () => {
@@ -103,7 +104,7 @@ describe('AbstractProvider.redirect', () => {
     const provider = new AbstractProvider(genericConfig(http))
 
     const chained = provider.with({ prompt: 'consent', access_type: 'offline' })
-    const params = new URL(provider.redirect()).searchParams
+    const params = new URL(provider.redirect().url).searchParams
 
     expect(chained).toBe(provider)
     expect(params.get('prompt')).toBe('consent')
@@ -115,12 +116,16 @@ describe('AbstractProvider.redirect', () => {
     const provider = new AbstractProvider(genericConfig(http))
 
     provider.enablePkce()
-    const params = new URL(provider.redirect()).searchParams
-    const pkce = provider.getPkce()
+    const request = provider.redirect()
+    const params = new URL(request.url).searchParams
 
     expect(params.get('code_challenge_method')).toBe('S256')
-    expect(params.get('code_challenge')).toBe(pkce?.challenge)
-    expect(pkce?.verifier).toBeTruthy()
+    expect(request.codeVerifier).toBeTruthy()
+    expect(params.get('code_challenge')).toBe(
+      createHash('sha256')
+        .update(request.codeVerifier ?? '')
+        .digest('base64url'),
+    )
   })
 })
 
@@ -130,7 +135,7 @@ describe('AbstractProvider.scopes / setScopes', () => {
     const provider = new AbstractProvider(genericConfig(http))
 
     const chained = provider.scopes('read', 'extra')
-    const params = new URL(provider.redirect()).searchParams
+    const params = new URL(provider.redirect().url).searchParams
 
     expect(chained).toBe(provider)
     expect(provider.getScopes()).toEqual(['read', 'write', 'extra'])
@@ -142,7 +147,7 @@ describe('AbstractProvider.scopes / setScopes', () => {
     const provider = new AbstractProvider(genericConfig(http))
 
     provider.setScopes(['only'])
-    const params = new URL(provider.redirect()).searchParams
+    const params = new URL(provider.redirect().url).searchParams
 
     expect(provider.getScopes()).toEqual(['only'])
     expect(params.get('scope')).toBe('only')
@@ -155,7 +160,7 @@ describe('AbstractProvider.user', () => {
     stubOAuth(fake)
     const provider = new AbstractProvider(genericConfig(http))
 
-    await provider.user('auth-code')
+    await provider.user({ code: 'auth-code', state: 's', expectedState: 's' })
 
     expect(fake.count()).toBe(2)
     const [tokenReq, userReq] = fake.requests
@@ -170,7 +175,7 @@ describe('AbstractProvider.user', () => {
     stubOAuth(fake)
     const provider = new AbstractProvider(genericConfig(http))
 
-    await provider.user('auth-code')
+    await provider.user({ code: 'auth-code', state: 's', expectedState: 's' })
 
     const tokenReq = fake.requests[0]
     const body = new URLSearchParams(tokenReq?.body ?? '')
@@ -187,7 +192,7 @@ describe('AbstractProvider.user', () => {
     stubOAuth(fake)
     const provider = new AbstractProvider(genericConfig(http))
 
-    await provider.user('auth-code')
+    await provider.user({ code: 'auth-code', state: 's', expectedState: 's' })
 
     const userReq = fake.requests[1]
     expect(userReq?.headers['authorization']).toBe('Bearer access-tok')
@@ -199,7 +204,7 @@ describe('AbstractProvider.user', () => {
     stubOAuth(fake)
     const provider = new AbstractProvider(genericConfig(http))
 
-    const user = await provider.user('auth-code')
+    const user = await provider.user({ code: 'auth-code', state: 's', expectedState: 's' })
 
     expect(user).toBeInstanceOf(OAuthUser)
     expect(user.id).toBe('42')
@@ -217,13 +222,113 @@ describe('AbstractProvider.user', () => {
     const provider = new AbstractProvider(genericConfig(http))
 
     provider.enablePkce()
-    provider.redirect()
-    await provider.user('auth-code')
-    const verifier = provider.getPkce()?.verifier
+    const { codeVerifier: verifier } = provider.redirect()
+    await provider.user({
+      code: 'auth-code',
+      state: 's',
+      expectedState: 's',
+      ...(verifier === undefined ? {} : { codeVerifier: verifier }),
+    })
 
     const body = new URLSearchParams(fake.requests[0]?.body ?? '')
     expect(verifier).toBeTruthy()
     expect(body.get('code_verifier')).toBe(verifier)
+  })
+})
+
+describe('state validation', () => {
+  it('throws InvalidStateError on a mismatch and makes no HTTP call', async () => {
+    const { http, fake } = fakeClient()
+    stubOAuth(fake)
+    const provider = new AbstractProvider(genericConfig(http))
+
+    await expect(
+      provider.user({ code: 'c', state: 'forged', expectedState: 'real' }),
+    ).rejects.toBeInstanceOf(InvalidStateError)
+    expect(fake.count()).toBe(0)
+  })
+
+  it('throws InvalidStateError when the state or expected state is missing', async () => {
+    const { http } = fakeClient()
+    const provider = new AbstractProvider(genericConfig(http))
+
+    await expect(provider.user({ code: 'c', expectedState: 'real' })).rejects.toBeInstanceOf(
+      InvalidStateError,
+    )
+    await expect(provider.user({ code: 'c', state: 'x' })).rejects.toBeInstanceOf(InvalidStateError)
+    await expect(provider.user('c')).rejects.toBeInstanceOf(InvalidStateError)
+  })
+
+  it('accepts a matching state', async () => {
+    const { http, fake } = fakeClient()
+    stubOAuth(fake)
+    const provider = new AbstractProvider(genericConfig(http))
+    const { state } = provider.redirect()
+
+    const user = await provider.user({ code: 'c', state: state ?? '', expectedState: state ?? '' })
+
+    expect(user.id).toBe('42')
+  })
+
+  it('skips the check for stateless providers, including the bare code form', async () => {
+    const { http, fake } = fakeClient()
+    stubOAuth(fake)
+    stubOAuth(fake)
+    const provider = new AbstractProvider(genericConfig(http)).stateless()
+
+    await expect(provider.user({ code: 'c' })).resolves.toBeInstanceOf(OAuthUser)
+    await expect(provider.user('c')).resolves.toBeInstanceOf(OAuthUser)
+  })
+})
+
+describe('per-flow isolation', () => {
+  it('keeps interleaved flows on one manager independent', () => {
+    const { http } = fakeClient()
+    const manager = new OAuthClient({ http, config: { oauth2: genericConfig(http) } })
+
+    const a = manager.driver('oauth2').scopes('extra').with({ prompt: 'consent' }).enablePkce()
+    const b = manager.driver('oauth2')
+    const reqA = a.redirect()
+    const reqB = b.redirect()
+
+    const paramsB = new URL(reqB.url).searchParams
+    expect(paramsB.get('scope')).toBe('read write')
+    expect(paramsB.has('prompt')).toBe(false)
+    expect(paramsB.has('code_challenge')).toBe(false)
+    expect(reqB.codeVerifier).toBeUndefined()
+    expect(new URL(reqA.url).searchParams.get('scope')).toBe('read write extra')
+    expect(reqA.state).not.toBe(reqB.state)
+    expect(manager.driver('oauth2').getScopes()).toEqual(['read', 'write'])
+  })
+
+  it('completes a PKCE round trip across two provider instances', async () => {
+    const { http, fake } = fakeClient()
+    stubOAuth(fake)
+    const manager = new OAuthClient({ http, config: { oauth2: genericConfig(http) } })
+
+    const start = manager.driver('oauth2').enablePkce().redirect()
+    const stored = JSON.stringify(start)
+    const saved = JSON.parse(stored) as { state: string; codeVerifier: string }
+
+    const user = await manager.driver('oauth2').enablePkce().user({
+      code: 'c',
+      state: saved.state,
+      expectedState: saved.state,
+      codeVerifier: saved.codeVerifier,
+    })
+
+    const body = new URLSearchParams(fake.requests[0]?.body ?? '')
+    expect(body.get('code_verifier')).toBe(start.codeVerifier)
+    expect(user.id).toBe('42')
+  })
+
+  it('refuses to exchange the code without the verifier when PKCE is enabled', async () => {
+    const { http } = fakeClient()
+    const provider = new AbstractProvider(genericConfig(http)).enablePkce()
+
+    await expect(provider.user({ code: 'c', state: 's', expectedState: 's' })).rejects.toThrow(
+      /codeVerifier/,
+    )
   })
 })
 
@@ -281,7 +386,7 @@ describe('GithubProvider preset', () => {
       http,
     })
 
-    const url = new URL(provider.redirect())
+    const url = new URL(provider.redirect().url)
     expect(url.origin + url.pathname).toBe('https://github.com/login/oauth/authorize')
     expect(url.searchParams.get('scope')).toBe('user:email')
     expect(provider.getScopes()).toEqual(['user:email'])
@@ -301,7 +406,7 @@ describe('GithubProvider preset', () => {
       http,
     })
 
-    const user = await provider.user('code')
+    const user = await provider.user({ code: 'code', state: 's', expectedState: 's' })
 
     expect(fake.requests[0]?.url).toBe('https://github.com/login/oauth/access_token')
     expect(fake.requests[1]?.url).toBe('https://api.github.com/user')
@@ -322,7 +427,7 @@ describe('GoogleProvider preset', () => {
       http,
     })
 
-    const url = new URL(provider.redirect())
+    const url = new URL(provider.redirect().url)
     expect(url.origin + url.pathname).toBe('https://accounts.google.com/o/oauth2/v2/auth')
     expect(url.searchParams.get('scope')).toBe('openid profile email')
     expect(provider.getScopes()).toEqual(['openid', 'profile', 'email'])
@@ -349,7 +454,7 @@ describe('GoogleProvider preset', () => {
       http,
     })
 
-    const user = await provider.user('code')
+    const user = await provider.user({ code: 'code', state: 's', expectedState: 's' })
 
     expect(fake.requests[0]?.url).toBe('https://oauth2.googleapis.com/token')
     expect(fake.requests[1]?.url).toBe('https://www.googleapis.com/oauth2/v3/userinfo')
@@ -376,7 +481,7 @@ describe('OAuthClient manager', () => {
     const provider = manager.driver('github')
 
     expect(provider).toBeInstanceOf(GithubProvider)
-    expect(new URL(provider.redirect()).origin).toBe('https://github.com')
+    expect(new URL(provider.redirect().url).origin).toBe('https://github.com')
   })
 
   it('resolves the google driver to a GoogleProvider', () => {
@@ -395,7 +500,7 @@ describe('OAuthClient manager', () => {
     const provider = manager.driver('google')
 
     expect(provider).toBeInstanceOf(GoogleProvider)
-    expect(new URL(provider.redirect()).origin).toBe('https://accounts.google.com')
+    expect(new URL(provider.redirect().url).origin).toBe('https://accounts.google.com')
   })
 
   it('resolves the generic oauth2 driver from a full provider config', () => {
@@ -408,10 +513,10 @@ describe('OAuthClient manager', () => {
     const provider = manager.driver('oauth2')
 
     expect(provider).toBeInstanceOf(AbstractProvider)
-    expect(new URL(provider.redirect()).origin).toBe('https://provider.test')
+    expect(new URL(provider.redirect().url).origin).toBe('https://provider.test')
   })
 
-  it('caches the resolved provider (same instance on repeated driver() calls)', () => {
+  it('returns a fresh provider on every driver() call', () => {
     const { http } = fakeClient()
     const manager = new OAuthClient({
       http,
@@ -421,7 +526,7 @@ describe('OAuthClient manager', () => {
     const first = manager.driver('github')
     const second = manager.driver('github')
 
-    expect(first).toBe(second)
+    expect(first).not.toBe(second)
   })
 
   it('throws on an unknown driver', () => {

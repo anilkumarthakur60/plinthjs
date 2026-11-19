@@ -164,9 +164,9 @@ export class AuthorizationServer {
    * @param params The authorize query parameters (`client_id`, `redirect_uri`, `response_type`,
    *   `scope`, `state`, `code_challenge`, `code_challenge_method`).
    */
-  validateAuthorizationRequest(
+  async validateAuthorizationRequest(
     params: Readonly<Record<string, string>>,
-  ): ValidatedAuthorizationRequest {
+  ): Promise<ValidatedAuthorizationRequest> {
     const responseType = readParam(params, 'response_type')
     if (responseType !== 'code') {
       throw OAuthError.unsupportedResponseType('Only the "code" response type is supported.')
@@ -176,7 +176,7 @@ export class AuthorizationServer {
     if (clientId === undefined) {
       throw OAuthError.invalidRequest('The "client_id" parameter is required.')
     }
-    const client = findClient(this.clients, clientId)
+    const client = await findClient(this.clients, clientId)
     if (client === undefined || client.revoked) {
       throw OAuthError.invalidClient('Unknown client.')
     }
@@ -209,7 +209,9 @@ export class AuthorizationServer {
    * code and returns the redirect URL with `code` (and `state` if present). On denial, returns the
    * redirect URL with `error=access_denied` (and `state`).
    */
-  completeAuthorizationRequest(params: CompleteAuthorizationParams): { redirectTo: string } {
+  async completeAuthorizationRequest(
+    params: CompleteAuthorizationParams,
+  ): Promise<{ redirectTo: string }> {
     const { request } = params
     if (!params.approved) {
       return {
@@ -221,7 +223,7 @@ export class AuthorizationServer {
       }
     }
 
-    const issued = this.authorizationCodeGrant.issueAuthCode({
+    const issued = await this.authorizationCodeGrant.issueAuthCode({
       clientId: request.client.id,
       redirectUri: request.redirectUri,
       userId: params.userId,
@@ -244,8 +246,16 @@ export class AuthorizationServer {
    *
    * @param grantType One of `authorization_code`, `client_credentials`, `refresh_token`, `password`.
    * @param params The token request parameters for that grant.
+   * @param authorization The raw `Authorization` header, when present. A `Basic` header carries the
+   *   client credentials (RFC 6749 section 2.3.1); it may be combined with body parameters only when
+   *   both name the same client.
    */
-  issueToken(grantType: string, params: Readonly<Record<string, string>>): IssuedTokens {
+  async issueToken(
+    grantType: string,
+    bodyParams: Readonly<Record<string, string>>,
+    authorization?: string,
+  ): Promise<IssuedTokens> {
+    const params = applyBasicAuth(bodyParams, authorization)
     switch (grantType) {
       case GRANT_AUTHORIZATION_CODE: {
         const args: ExchangeAuthCodeParams = {
@@ -257,7 +267,7 @@ export class AuthorizationServer {
         if (clientSecret !== undefined) args.clientSecret = clientSecret
         const codeVerifier = readParam(params, 'code_verifier')
         if (codeVerifier !== undefined) args.codeVerifier = codeVerifier
-        return this.authorizationCodeGrant.exchangeAuthCode(args)
+        return await this.authorizationCodeGrant.exchangeAuthCode(args)
       }
       case GRANT_CLIENT_CREDENTIALS: {
         const args: ClientCredentialsParams = { clientId: requireParam(params, 'client_id') }
@@ -265,7 +275,7 @@ export class AuthorizationServer {
         if (clientSecret !== undefined) args.clientSecret = clientSecret
         const scope = readParam(params, 'scope')
         if (scope !== undefined) args.scope = scope
-        return this.clientCredentialsGrant.issue(args)
+        return await this.clientCredentialsGrant.issue(args)
       }
       case GRANT_REFRESH_TOKEN: {
         const args: RefreshTokenParams = {
@@ -276,7 +286,7 @@ export class AuthorizationServer {
         if (clientSecret !== undefined) args.clientSecret = clientSecret
         const scope = readParam(params, 'scope')
         if (scope !== undefined) args.scope = scope
-        return this.refreshTokenGrant.issue(args)
+        return await this.refreshTokenGrant.issue(args)
       }
       case GRANT_PASSWORD: {
         if (this.passwordGrant === undefined) {
@@ -291,7 +301,7 @@ export class AuthorizationServer {
         if (clientSecret !== undefined) args.clientSecret = clientSecret
         const scope = readParam(params, 'scope')
         if (scope !== undefined) args.scope = scope
-        return this.passwordGrant.issue(args)
+        return await this.passwordGrant.issue(args)
       }
       default: {
         throw OAuthError.unsupportedGrantType(`The "${grantType}" grant type is not supported.`)
@@ -308,46 +318,46 @@ export class AuthorizationServer {
    * @param token The plaintext access- or refresh-token value.
    * @param hint Optional `token_type_hint` (`access_token` | `refresh_token`) to check first.
    */
-  revokeToken(token: string, hint?: 'access_token' | 'refresh_token'): boolean {
+  async revokeToken(token: string, hint?: 'access_token' | 'refresh_token'): Promise<boolean> {
     const parsed = parseTokenValue(token)
     if (parsed === null) return false
 
-    const tryAccess = (): boolean => this.revokeAccessToken(parsed.id, parsed.secret)
-    const tryRefresh = (): boolean => this.revokeRefreshToken(parsed.id, parsed.secret)
+    const tryAccess = (): Promise<boolean> => this.revokeAccessToken(parsed.id, parsed.secret)
+    const tryRefresh = (): Promise<boolean> => this.revokeRefreshToken(parsed.id, parsed.secret)
 
-    if (hint === 'refresh_token') return tryRefresh() || tryAccess()
-    return tryAccess() || tryRefresh()
+    if (hint === 'refresh_token') return (await tryRefresh()) || (await tryAccess())
+    return (await tryAccess()) || (await tryRefresh())
   }
 
   /** Revoke an access token (and any refresh tokens paired with it) given its id + secret. */
-  private revokeAccessToken(id: string, secret: string): boolean {
-    const access = findAccessToken(this.tokens, id)
+  private async revokeAccessToken(id: string, secret: string): Promise<boolean> {
+    const access = await findAccessToken(this.tokens, id)
     if (access === undefined || !constantTimeEquals(hashTokenSecret(secret), access.secretHash)) {
       return false
     }
     access.revoked = true
-    this.tokens.save(access)
-    for (const refresh of this.refreshTokens.all()) {
+    await this.tokens.save(access)
+    for (const refresh of await this.refreshTokens.all()) {
       if (refresh.accessTokenId === access.id && !refresh.revoked) {
         refresh.revoked = true
-        this.refreshTokens.save(refresh)
+        await this.refreshTokens.save(refresh)
       }
     }
     return true
   }
 
   /** Revoke a refresh token (and its paired access token) given its id + secret. */
-  private revokeRefreshToken(id: string, secret: string): boolean {
-    const refresh = findRefreshToken(this.refreshTokens, id)
+  private async revokeRefreshToken(id: string, secret: string): Promise<boolean> {
+    const refresh = await findRefreshToken(this.refreshTokens, id)
     if (refresh === undefined || !constantTimeEquals(hashTokenSecret(secret), refresh.secretHash)) {
       return false
     }
     refresh.revoked = true
-    this.refreshTokens.save(refresh)
-    const access = findAccessToken(this.tokens, refresh.accessTokenId)
+    await this.refreshTokens.save(refresh)
+    const access = await findAccessToken(this.tokens, refresh.accessTokenId)
     if (access !== undefined && !access.revoked) {
       access.revoked = true
-      this.tokens.save(access)
+      await this.tokens.save(access)
     }
     return true
   }
@@ -372,6 +382,133 @@ export class AuthorizationServer {
     if (method !== undefined && method !== 'S256') {
       throw OAuthError.invalidRequest('Only the "S256" code_challenge_method is supported.')
     }
+  }
+}
+
+/** The transport-agnostic request the token endpoint helper consumes. */
+export interface TokenEndpointRequest {
+  /** Request headers; names are matched case-insensitively. */
+  headers?: Readonly<Record<string, string | undefined>>
+  /** The parsed form body (`application/x-www-form-urlencoded` fields). */
+  body: Readonly<Record<string, string>>
+}
+
+/** The transport-agnostic response the token endpoint helper produces. */
+export interface TokenEndpointResponse {
+  /** The HTTP status. */
+  status: number
+  /** Headers to send, always including `Cache-Control: no-store` (RFC 6749 section 5.1). */
+  headers: Record<string, string>
+  /** The JSON body: a token response, or the RFC 6749 section 5.2 error body. */
+  body: Record<string, unknown>
+}
+
+/** Read a header value case-insensitively. */
+function readHeader(
+  headers: Readonly<Record<string, string | undefined>> | undefined,
+  name: string,
+): string | undefined {
+  if (headers === undefined) return undefined
+  for (const [key, value] of Object.entries(headers)) {
+    if (key.toLowerCase() === name) return value
+  }
+  return undefined
+}
+
+/** Decode an `application/x-www-form-urlencoded` component (RFC 6749 section 2.3.1). */
+function formDecode(value: string): string {
+  try {
+    return decodeURIComponent(value.replaceAll('+', ' '))
+  } catch {
+    throw OAuthError.invalidClient('Malformed Basic credentials.')
+  }
+}
+
+/**
+ * Merge HTTP Basic client credentials into the body parameters. Without an `Authorization: Basic`
+ * header the body is returned as is. With one, `client_id`/`client_secret` come from the header;
+ * body values for the same fields are allowed only when identical, otherwise the request is
+ * `invalid_request` (a client must use one authentication method). A malformed header is
+ * `invalid_client`.
+ */
+function applyBasicAuth(
+  body: Readonly<Record<string, string>>,
+  authorization: string | undefined,
+): Readonly<Record<string, string>> {
+  if (authorization === undefined) return body
+  const match = /^basic\s+(\S+)$/i.exec(authorization.trim())
+  if (match === null) return body
+
+  const decoded = Buffer.from(match[1] ?? '', 'base64').toString('utf8')
+  const separator = decoded.indexOf(':')
+  if (separator === -1) throw OAuthError.invalidClient('Malformed Basic credentials.')
+  const id = formDecode(decoded.slice(0, separator))
+  const secret = formDecode(decoded.slice(separator + 1))
+  if (id.length === 0) throw OAuthError.invalidClient('Malformed Basic credentials.')
+
+  const bodyId = body['client_id']
+  const bodySecret = body['client_secret']
+  if (
+    (bodyId !== undefined && bodyId !== id) ||
+    (bodySecret !== undefined && bodySecret !== secret)
+  ) {
+    throw OAuthError.invalidRequest(
+      'Client credentials were sent in both the Authorization header and the body, and they differ.',
+    )
+  }
+  return { ...body, client_id: id, client_secret: secret }
+}
+
+/** Serialise an {@link OAuthError} to the RFC 6749 section 5.2 response (status, no-store, JSON body). */
+export function oauthErrorResponse(
+  error: OAuthError,
+  headers?: Readonly<Record<string, string | undefined>>,
+): TokenEndpointResponse {
+  const response: TokenEndpointResponse = {
+    status: error.status,
+    headers: { 'Cache-Control': 'no-store', Pragma: 'no-cache' },
+    body: { ...error.toResponseBody() },
+  }
+  if (error.status === 401 && /^basic\s/i.test(readHeader(headers, 'authorization') ?? '')) {
+    response.headers['WWW-Authenticate'] = 'Basic realm="oauth"'
+  }
+  return response
+}
+
+/**
+ * Handle one token-endpoint request end to end: read `grant_type`, apply Basic client authentication,
+ * issue tokens, and return the RFC 6749 JSON response. Any {@link OAuthError} becomes its error
+ * response (with the right status and `Cache-Control: no-store`); other errors propagate. Wire it
+ * into any transport by passing the headers and the parsed form body, and sending the result back.
+ */
+export async function handleTokenRequest(
+  server: AuthorizationServer,
+  request: TokenEndpointRequest,
+): Promise<TokenEndpointResponse> {
+  try {
+    const grantType = request.body['grant_type']
+    if (grantType === undefined) {
+      throw OAuthError.invalidRequest('The "grant_type" parameter is required.')
+    }
+    const issued = await server.issueToken(
+      grantType,
+      request.body,
+      readHeader(request.headers, 'authorization'),
+    )
+    return {
+      status: 200,
+      headers: { 'Cache-Control': 'no-store', Pragma: 'no-cache' },
+      body: {
+        token_type: issued.tokenType,
+        access_token: issued.accessToken,
+        expires_in: issued.expiresIn,
+        scope: issued.scope,
+        ...(issued.refreshToken === undefined ? {} : { refresh_token: issued.refreshToken }),
+      },
+    }
+  } catch (error) {
+    if (error instanceof OAuthError) return oauthErrorResponse(error, request.headers)
+    throw error
   }
 }
 
@@ -421,11 +558,11 @@ export class ResourceServer {
    *
    * @param bearer The plaintext `id.secret` access-token value (without the `Bearer ` prefix).
    */
-  validate(bearer: string): AccessToken | null {
+  async validate(bearer: string): Promise<AccessToken | null> {
     const parsed = parseTokenValue(bearer)
     if (parsed === null) return null
 
-    const token = findAccessToken(this.tokens, parsed.id)
+    const token = await findAccessToken(this.tokens, parsed.id)
     if (token === undefined) return null
     if (!constantTimeEquals(hashTokenSecret(parsed.secret), token.secretHash)) return null
     if (!token.isActive(this.now())) return null
@@ -433,8 +570,8 @@ export class ResourceServer {
   }
 
   /** Whether `bearer` resolves to a live token that is granted `scope`. */
-  validateForScope(bearer: string, scope: string): boolean {
-    const token = this.validate(bearer)
+  async validateForScope(bearer: string, scope: string): Promise<boolean> {
+    const token = await this.validate(bearer)
     return token?.can(scope) ?? false
   }
 }

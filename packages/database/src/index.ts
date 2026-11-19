@@ -18,8 +18,16 @@ export function sqliteConnection(options: SqliteDriverOptions = {}): Connection 
 }
 
 export {
+  type ConnectionSource,
+  DatabaseCommand,
+  databaseCommands,
+  type DatabaseCommandsOptions,
+  DbSeedCommand,
   guessTable,
   MakeMigrationCommand,
+  MakeSeederCommand,
+  migrateCommands,
+  seedCommands,
   MigrateCommand,
   MigrateFreshCommand,
   MigrateRefreshCommand,
@@ -72,10 +80,14 @@ export {
   Cursor,
   CursorPaginator,
   type CursorPaginatorJson,
+  InvalidCursorError,
   LengthAwarePaginator,
   type LengthAwarePaginatorJson,
   Paginator,
   type PaginatorJson,
+  type PaginatorLink,
+  type PaginatorOptions,
+  type PaginatorQuery,
   paginate,
   simplePaginate,
 } from './paginator'

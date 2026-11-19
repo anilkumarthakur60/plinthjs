@@ -5,8 +5,9 @@
  * Substitute a {@link FakeMailer} (via {@link fake}) for a real {@link Mailer} in tests: `send` and
  * the fluent `to(...).send(...)` record the mailable on {@link FakeMailer.sent}, while `queue`/
  * `later` (and `to(...).queue(...)`) record it on {@link FakeMailer.queued} - nothing reaches a
- * transport. Recorded mailables are kept untouched (no `build()` is run), mirroring how
- * `@plinthjs/bus` and `@plinthjs/events` fakes record the dispatched object. Make expectations with the
+ * transport. Mailables are prepared (`build()`, `envelope()`, `content()`, `attachments()`)
+ * before they are recorded, exactly as the real mailer does, so their message fields are populated.
+ * Make expectations with the
  * `assert*` methods, filtering by a {@link Mailable} subclass and/or a predicate.
  */
 
@@ -47,6 +48,9 @@ export class FakeMailer {
    * transport runs; the receipt's `message` is a snapshot of the mailable's current state.
    */
   async send(mailable: Mailable): Promise<SentMessage> {
+    // Prepare exactly as the real Mailer does, so build()/envelope()/content() are reflected in
+    // the recorded message instead of leaving it empty until render() is called.
+    mailable.prepareForDelivery()
     this.sent.push(mailable)
     this.seq += 1
     return { id: `fake-${String(this.seq)}`, message: mailable.toMessage() }
@@ -54,11 +58,13 @@ export class FakeMailer {
 
   /** Record `mailable` as queued and resolve - the faked `Mailer::queue()`. */
   async queue(mailable: Mailable): Promise<void> {
+    mailable.prepareForDelivery()
     this.queued.push(mailable)
   }
 
   /** Record `mailable` as queued and resolve - the faked `Mailer::later()`. The delay is ignored. */
   async later(_delaySeconds: number, mailable: Mailable): Promise<void> {
+    mailable.prepareForDelivery()
     this.queued.push(mailable)
   }
 

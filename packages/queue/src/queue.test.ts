@@ -588,3 +588,38 @@ describe('job middleware', () => {
     expect(log).toEqual(['mw', 'handle:x'])
   })
 })
+
+describe('ArrayQueue - jobs pushed while a drain runs', () => {
+  it('works a new zero-delay job in the same drain even when the clock moves on', async () => {
+    const log: string[] = []
+    let now = 0
+    const queue = new ArrayQueue({ now: () => (now += 5) })
+    class Enqueuer extends Job {
+      override async handle(): Promise<void> {
+        log.push('parent')
+        await queue.push(new TrackingJob(log, 'child'))
+      }
+    }
+    await queue.push(new Enqueuer())
+    const summary = await queue.work()
+    expect(log).toEqual(['parent', 'child'])
+    expect(summary.processed).toBe(2)
+    expect(queue.size()).toBe(0)
+  })
+
+  it('still leaves a delayed job pushed mid-drain for a later drain', async () => {
+    const log: string[] = []
+    let now = 0
+    const queue = new ArrayQueue({ now: () => (now += 5) })
+    class Enqueuer extends Job {
+      override async handle(): Promise<void> {
+        log.push('parent')
+        await queue.later(60, new TrackingJob(log, 'later'))
+      }
+    }
+    await queue.push(new Enqueuer())
+    await queue.work()
+    expect(log).toEqual(['parent'])
+    expect(queue.size()).toBe(1)
+  })
+})

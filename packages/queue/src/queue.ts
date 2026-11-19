@@ -389,6 +389,8 @@ export class ArrayQueue implements Queue {
   readonly failer: FailedJobStore
 
   private readonly jobs: QueuedJob[] = []
+  /** The instant the drain in progress started, or `undefined` when none is running. */
+  private drainStartedAt: number | undefined
   private readonly rethrow: boolean
   private readonly now: Clock
   private readonly events: EventsDispatcher | undefined
@@ -441,22 +443,30 @@ export class ArrayQueue implements Queue {
    * attempts fire {@link Job.failed} and are recorded into {@link ArrayQueue.failed} and the
    * {@link FailedJobStore} (or rethrow when constructed with `{ rethrow: true }`). A job with a
    * positive {@link Job.backoff} that fails but has attempts left is re-queued (not failed) and worked
-   * again once its backoff elapses. Due-ness is measured against the instant the drain *started*:
-   * jobs added or zero-delay-released mid-drain are worked in the same drain only while the clock
-   * still reads that instant (always, under a frozen test clock), so a job that re-releases itself
-   * forever - say an overlap lock held by another worker - cannot spin the drain indefinitely.
+   * again once its backoff elapses. Due-ness is measured against the instant the drain *started*.
+   * A new job pushed with no delay while the drain runs (a chained job, a batch member) counts as
+   * due at that instant, so it is worked in the same drain on any clock. A job that is released or
+   * backed off is only worked again once the clock has reached its new `availableAt`, so a job that
+   * re-releases itself forever - say an overlap lock held by another worker - cannot spin the
+   * drain indefinitely.
    */
   async work(): Promise<WorkSummary> {
     let processed = 0
     let failed = 0
     const startedAt = this.now()
-    let next = this.popDue(startedAt)
-    while (next !== undefined) {
-      const outcome = await this.runQueued(next)
-      if (outcome === 'processed') processed += 1
-      else if (outcome === 'failed') failed += 1
-      // 'retry' re-queued the job (already back on `this.jobs`); it counts as neither here.
-      next = this.popDue(startedAt)
+    const outerDrainStartedAt = this.drainStartedAt
+    this.drainStartedAt = startedAt
+    try {
+      let next = this.popDue(startedAt)
+      while (next !== undefined) {
+        const outcome = await this.runQueued(next)
+        if (outcome === 'processed') processed += 1
+        else if (outcome === 'failed') failed += 1
+        // 'retry' re-queued the job (already back on `this.jobs`); it counts as neither here.
+        next = this.popDue(startedAt)
+      }
+    } finally {
+      this.drainStartedAt = outerDrainStartedAt
     }
     return { processed, failed }
   }
@@ -546,13 +556,20 @@ export class ArrayQueue implements Queue {
         job.uniqueFor === undefined ? Number.POSITIVE_INFINITY : this.now() + job.uniqueFor * 1000,
       )
     }
-    this.store(job, delaySeconds, attempts)
+    this.store(job, delaySeconds, attempts, true)
     this.events?.dispatch(new JobQueued(job, delaySeconds))
   }
 
   /** Push an envelope onto the queue without any uniqueness check (used for fresh + re-queued jobs). */
-  private store(job: Job, delaySeconds: number, attempts: number): void {
-    this.jobs.push({ job, delaySeconds, availableAt: this.now() + delaySeconds * 1000, attempts })
+  private store(job: Job, delaySeconds: number, attempts: number, fresh = false): void {
+    let availableAt = this.now() + delaySeconds * 1000
+    // A brand-new job with no delay that is pushed while a drain is running (a chained job, a batch
+    // member) is due in that same drain, whatever the clock reads by now. Releases and backoff
+    // re-queues keep the drain-start rule, so a job that re-releases itself forever cannot spin.
+    if (fresh && delaySeconds === 0 && this.drainStartedAt !== undefined) {
+      availableAt = Math.min(availableAt, this.drainStartedAt)
+    }
+    this.jobs.push({ job, delaySeconds, availableAt, attempts })
   }
 
   /** Whether a {@link Job.uniqueId} lock is currently held (purging it lazily once its window passes). */

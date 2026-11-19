@@ -214,7 +214,7 @@ describe('ArrayQueue', () => {
     const log: string[] = []
     // A fixed clock: due-ness is measured at the instant the drain started, so a job pushed a
     // millisecond later on the real clock would not be due (and the test would be flaky).
-    const queue = new ArrayQueue({ now: () => 1_000 })
+    const queue = new ArrayQueue({ now: () => 1000 })
     class Enqueuer extends Job {
       override async handle(): Promise<void> {
         log.push('enqueuer')

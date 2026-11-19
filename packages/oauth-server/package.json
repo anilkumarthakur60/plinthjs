@@ -8,13 +8,13 @@
     "typescript",
     "oauth-server"
   ],
-  "homepage": "https://github.com/anilkumarthakur60/js-framework/tree/main/packages/oauth-server#readme",
+  "homepage": "https://github.com/anilkumarthakur60/plinthjs/tree/main/packages/oauth-server#readme",
   "bugs": {
-    "url": "https://github.com/anilkumarthakur60/js-framework/issues"
+    "url": "https://github.com/anilkumarthakur60/plinthjs/issues"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/anilkumarthakur60/js-framework.git",
+    "url": "git+https://github.com/anilkumarthakur60/plinthjs.git",
     "directory": "packages/oauth-server"
   },
   "license": "MIT",

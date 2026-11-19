@@ -71,21 +71,21 @@ typecheck CI step is still recommended so template/API drift cannot ship again (
 
 ### [CRITICAL] Request 'scope' is container-global, not async-context-scoped: scoped() bindings leak across concurrent requests in a long-lived Node process
 
-- **Where:** `/Users/anilkumarthakur/Documents/js-framework/packages/cluster/src/worker.ts:202-204`
+- **Where:** `packages/cluster/src/worker.ts:202-204`
 - **Problem:** a request-per-process runtime gets per-request isolation for free because the process dies per request; Node does not, and Plinth keys 'scope' to the shared container instead of the async execution context. (1) In the default scaffolded server (public/index.ts -> serve(kernel)), forgetScopedInstances is never called, so the documented per-request `scoped()` API silently behaves as a process-wide `singleton()` - a scoped 'current user'/'request context' service is shared across all users' requests. (2) Even under Octane, node:http interleaves concurrent requests on one Application: two in-flight requests share the same scoped instance, and request A's finally-flush drops cached scoped instances out from under still-running request B, which then lazily rebuilds a fresh instance mid-request (torn state). Both modes can cross-contaminate per-user state - corruption, potentially a security issue.
 - **Fix:** Make scope async-context-based, the Node idiom (Adonis/Nest request scope): back scoped instance storage with AsyncLocalStorage (core already ships Context over ALS in context.ts) - Container.make stores/reads scoped instances from an ALS store, and HttpKernel.handle (and queue job execution) opens a fresh store per request via storage.run(). Remove the global flush-after-response model, or at minimum document loudly that scoped() is unsafe under the default server and only valid with serialized request handling.
 - **Verifier:** Confirmed on every cited point, plus empirically reproduced.
 
 ### [HIGH] No graceful shutdown: SIGTERM kills in-flight requests, and Application.terminate()/terminating() callbacks never run in the default HTTP or console lifecycle
 
-- **Where:** `/Users/anilkumarthakur/Documents/js-framework/packages/http/src/server.ts:46-55`
+- **Where:** `packages/http/src/server.ts:46-55`
 - **Problem:** Every production Node deployment (Docker/k8s/PaaS) sends SIGTERM on deploy; with no handler the process dies immediately, dropping in-flight requests and never draining DB pools, queue workers, or log buffers. Separately, the terminating() lifecycle hook the framework exposes (application.ts:303-316) is dead code in a scaffolded app: providers can register terminating callbacks that will never fire under the default server or the plinth console (the console entry uses an ad-hoc closeDatabase() instead, templates.ts:1638,1659). Fastify (onClose/close), Nest (enableShutdownHooks), and Adonis (shutdown hooks) all treat this as core lifecycle.
 - **Fix:** Define Node semantics for terminate (process shutdown, not per-request) and wire it: have serve()/the scaffolded entry register process.once('SIGTERM'|'SIGINT') handlers that stop accepting (server.close()), call server.closeIdleConnections() and force-close stragglers after a deadline (server.closeAllConnections()), then await app.terminate() before exiting. Expose this as a first-class `app.shutdown()`/`serve(..., { gracefulTimeout })` API so providers' terminating() callbacks (DB pool close, queue drain, log flush) actually run.
 - **Verifier:** Confirmed on every point.
 
 ### [HIGH] env() coerces any numeric-looking string to Number, silently corrupting secrets - a deviation from conventional env semantics
 
-- **Where:** `/Users/anilkumarthakur/Documents/js-framework/packages/core/src/config.ts:284-286`
+- **Where:** `packages/core/src/config.ts:284-286`
 - **Problem:** A numeric-looking secret is mangled before any code sees it: DB_PASSWORD=0123 becomes the number 123 (leading zeros dropped - String() round-trip in AppServiceProvider yields "123", silent auth failure); any token longer than ~15 digits loses precision through float64 Number; MAIL_PASSWORD, API keys, and OTP-like values are all at risk. The failure mode is a confusing downstream credential error with no hint that env parsing rewrote the value.
 - **Fix:** Drop the implicit numeric coercion from env() to match convention (booleans/null/empty only; quoting preserved). Where numbers are wanted, coerce at the consumption site (config already has typed accessors; or add env.number(key, def)). If backward compatibility matters, only coerce when the value round-trips exactly: `String(Number(raw)) === raw`.
 - **Verifier:** Fully verified, and slightly understated.
@@ -119,28 +119,28 @@ typecheck CI step is still recommended so template/API drift cannot ship again (
 
 ### [HIGH] Whole request body is buffered into memory with no size limit (DoS / OOM)
 
-- **Where:** `/Users/anilkumarthakur/Documents/js-framework/packages/http/src/request.ts:149-162`
+- **Where:** `packages/http/src/request.ts:149-162`
 - **Problem:** Every inbound request is fully drained into memory before the kernel runs. There is no max-body-size check, no Content-Length pre-check, and no 413 path (grep for 413/PayloadTooLarge/content-length limit across packages and templates finds none). A single client POSTing (or slow-loris streaming) a multi-GB body - or many concurrent large bodies - exhausts heap and crashes the process. Fastify/Nest/Express-body-parser all default to a ~1-100MB cap precisely for this. Also, the body is decoded to a utf8 string AND kept as a Buffer, doubling peak memory for large uploads.
 - **Fix:** Enforce a configurable byte limit while draining: track a running total in the for-await loop and abort with a 413 PayloadTooLarge once exceeded (and reject early when Content-Length already exceeds the cap). Expose the limit via HttpKernelOptions/serve(). Avoid eagerly producing both a utf8 string and a Buffer for large/binary bodies.
 - **Verifier:** Confirmed.
 
 ### [HIGH] Malformed Cookie value crashes the request with a 500 (every cookie-reading request is exposed)
 
-- **Where:** `/Users/anilkumarthakur/Documents/js-framework/packages/http/src/request.ts:634-647`
+- **Where:** `packages/http/src/request.ts:634-647`
 - **Problem:** cookies() calls decodeURIComponent() with no try/catch. A client sending `Cookie: a=%zz` (any invalid percent-escape) makes decodeURIComponent throw URIError, which propagates out of the handler/middleware and is rendered as a 500. Verified live against the built server: `GET /cookie` with `Cookie: a=%zz` returns `HTTP/1.1 500 Internal Server Error`. Because session/auth middleware read cookies on essentially every request, any unauthenticated client can force a 500 on protected routes by sending one malformed cookie - a trivial, reliable DoS and a misclassified error (should never be a 5xx).
 - **Fix:** Decode each cookie value in a try/catch and fall back to the raw value on failure (this is what most cookie parsers do). Apply the same guard anywhere request-supplied percent-encoding is decoded.
 - **Verifier:** CONFIRMED.
 
 ### [HIGH] req.ip() is unusable for direct connections and spoofable behind a proxy (no socket plumbing, no trust-proxy)
 
-- **Where:** `/Users/anilkumarthakur/Documents/js-framework/packages/http/src/request.ts:649-657`
+- **Where:** `packages/http/src/request.ts:649-657`
 - **Problem:** Request.fromNode never plumbs the connection's socket.remoteAddress, so ip() relies entirely on client-supplied X-Forwarded-For / X-Real-IP headers. Consequence (a): for a directly-connected client (no proxy) ip() returns undefined - there is no real peer address available at all. Consequence (b): when a proxy is present there is no trust-proxy / trusted-hop configuration, so any client can spoof their IP by simply sending an X-Forwarded-For header. The rate-limiter's own documented usage is `Limit::perMinute(5)->by($request->ip())` (packages/rate-limiter/src/limit.ts:112), so throttling-by-IP is either a no-op (undefined key) or attacker-bypassable. The same unconditional XFF trust applies to scheme()/secure() (request.ts:267-275), making HTTPS detection and any 'secure cookie' decision spoofable too.
 - **Fix:** Plumb socket.remoteAddress through fromNode as the base ip, and add a trustProxy/trustedProxies option (off, or a CIDR/list) that gates whether X-Forwarded-For/-Proto/-Host are honored and how many right-most hops are trusted - the model Fastify/Express/Adonis use. Default to NOT trusting forwarded headers.
 - **Verifier:** CONFIRMED on every substantive point.
 
 ### [HIGH] Streaming responses leak (and hang) when the client disconnects mid-stream
 
-- **Where:** `/Users/anilkumarthakur/Documents/js-framework/packages/http/src/response.ts:538-550`
+- **Where:** `packages/http/src/response.ts:538-550`
 - **Problem:** writeStreamTo never observes client disconnect. When the peer goes away mid-stream, res.write() stops draining and the loop blocks forever on `once(res, 'drain')` (drain never fires on a dead socket), so the async generator is suspended indefinitely and never returns its finally block. Verified live with an infinite SSE generator: after the client socket was destroyed, the generator stayed alive/stuck instead of stopping. For SSE and long-lived streams this leaks the generator, the 'drain' listener, the Request closure, and - critically - any underlying resource the generator owns (DB cursor, file handle). Over time this is an unbounded resource leak. The streaming tests only use a FakeRes whose write() always returns true (streaming.test.ts:28-31), so neither backpressure-on-abort nor disconnect is exercised.
 - **Fix:** Race the write/drain against an aborted signal: listen for res/req 'close' (or use res.closed / req.aborted) and break the loop, then call iterator.return?.() so the generator's finally runs and resources are released. once(res,'drain') should also be raced with a 'close' so it cannot hang.
 - **Verifier:** Verified, including a live repro.
@@ -172,49 +172,49 @@ typecheck CI step is still recommended so template/API drift cannot ship again (
 
 ### [CRITICAL] Unhandled exceptions in a generated app vanish without a trace - no error logging anywhere by default
 
-- **Where:** `/Users/anilkumarthakur/Documents/js-framework/packages/http/src/exceptions.ts:120`
+- **Where:** `packages/http/src/exceptions.ts:120`
 - **Problem:** Every uncaught controller/middleware error in a scaffolded app is rendered as a generic 500 and reported to a no-op sink. Nothing is written to stdout, stderr, or storage/logs - in dev or prod. An operator of a real app has literally zero error telemetry: a crashing endpoint produces no console line, no log file, no stack, ever. The framework even ships @plinthjs/logging with a file handler, but it is not a dependency of any generated stack and is never wired. This fails the baseline of every Node framework (Fastify/Nest/Adonis all log errors by default).
 - **Fix:** In the generated public/index.ts (and src/console.ts), wire the handler at boot: `kernel.getExceptionHandler().reportUsing((error, ctx) => logger.error(error, ctx))`, backed by @plinthjs/logging's consoleLogger in dev and the file/daily channel from config/logging.ts in prod (add @plinthjs/logging to the generated package.json). At minimum, the framework default sink should be `console.error` - silent-by-default is never acceptable for a server.
 - **Verifier:** Confirmed in full, including by runtime repro.
 
 ### [HIGH] APP_DEBUG and config('app.debug') are dead - no debug error page in development
 
-- **Where:** `/Users/anilkumarthakur/Documents/js-framework/create-plinth-app/src/templates.ts:2643`
+- **Where:** `create-plinth-app/src/templates.ts:2643`
 - **Problem:** The .env.example prominently ships APP_DEBUG=true and config/app.ts maps it (templates.ts:79, 314), but no code path ever consumes it. A developer's first runtime error renders the bare `<h1>500 Internal Server Error</h1>` page (exceptions.ts:329-331) with no message, no stack - combined with the no-op report sink, the only debugging tool is console.log. A dev error page (Ignition page in dev, generic in prod) is the single most-touched DX surface of the framework.
 - **Fix:** In public/index.ts construct the handler from config: `new ExceptionHandler(app.config.get('app.debug', false))` and pass it via `exceptionHandler:`. Better: have the framework provide a dev error page (stack frames, request summary - Youch-style, buildable dependency-free) when debug is true.
 - **Verifier:** CONFIRMED by full code-path trace plus a live repro.
 
 ### [HIGH] No graceful shutdown anywhere: SIGTERM/SIGINT never handled, server never closed, pools never drained
 
-- **Where:** `/Users/anilkumarthakur/Documents/js-framework/packages/http/src/server.ts:46`
+- **Where:** `packages/http/src/server.ts:46`
 - **Problem:** In any real deployment (Docker, k8s, systemd, PaaS) SIGTERM is the deploy signal. A scaffolded Plinth app dies via Node's default handler: in-flight requests are severed mid-response, keep-alive sockets are dropped, the session save in the middleware `finally` may never run, and the MySQL pool is never `end()`ed on the HTTP path (closeDatabase() is only called from the console entry). Every rolling deploy produces user-facing 502s/ECONNRESET. Fastify/Nest/Adonis all ship close hooks; this is table stakes for a production Node framework.
 - **Fix:** Generated entry should do: `const server = await serve(kernel, port); for (const sig of ['SIGTERM','SIGINT']) process.once(sig, () => { server.close(() => { void closeDatabase().finally(() => process.exit(0)) }); setTimeout(() => process.exit(1), 10_000).unref() })`. Ideally @plinthjs/http exposes this as `serve(kernel, port, { gracefulShutdown: true })` plus Application lifecycle hooks (app.terminating()).
 - **Verifier:** Confirmed.
 
 ### [HIGH] No production run or migrate path: `start` and `plinth` require tsx (a devDependency); the tsup `build` output is never used by anything
 
-- **Where:** `/Users/anilkumarthakur/Documents/js-framework/create-plinth-app/src/templates.ts:3016`
+- **Where:** `create-plinth-app/src/templates.ts:3016`
 - **Problem:** A standard production deploy (`npm ci --omit=dev && npm start`) fails: tsx is absent. The `build` script's dist/index.js is referenced by no script and no README section, so it is decorative. Worse, even if you run the bundle with `node dist/index.js`, migrations are impossible in production: plinth and loadMigrations() both depend on tsx transpiling `.ts` sources that tsup did not bundle. There is no documented or working answer to 'how do I run this app and its migrations on a server' - the very first question of any real deployment. The reference skeleton has no such gap (PHP needs no build), so this is precisely where the port needed Node-specific design.
 - **Fix:** Either commit to the tsx runtime (move tsx to dependencies, document `NODE_ENV=production tsx public/index.ts` + `tsx plinth migrate`, drop tsup) or commit to a build (add `start:prod`: `node dist/index.js`, build plinth/console + migrations as additional tsup entries with a static migration manifest instead of readdirSync of .ts). Today the scaffold half-does both and neither works.
 - **Verifier:** Confirmed in full; refutation attempts failed.
 
 ### [HIGH] Session files are created on every request (including health checks) and never garbage-collected - unbounded disk growth
 
-- **Where:** `/Users/anilkumarthakur/Documents/js-framework/packages/session/src/middleware.ts:66`
+- **Where:** `packages/session/src/middleware.ts:66`
 - **Problem:** Every cookie-less hit - every crawler, every uptime probe, every curl - writes a new file into storage/framework/sessions that nothing ever deletes. A k8s liveness probe on /up at 10s intervals alone creates ~8,600 files/day; a public site creates orders of magnitude more. The disk (or inode table) eventually fills and takes the app down. The reference framework handles exactly this with lottery-based GC in StartSession; Plinth ported the store's gc() but not the trigger.
 - **Fix:** Port the lottery: startSession should accept `{ lottery: [2, 100], lifetime }` and call `store.gc(lifetime)` probabilistically after save (fire-and-forget with .catch). Also exempt /up from the session middleware in the generated app, and only Set-Cookie/persist when the session was actually started or mutated.
 - **Verifier:** Fully verified, no refutation found.
 
 ### [HIGH] Most of the generated config tree is decorative: session, hashing, logging, cache, queue, mail, filesystems config files are never read
 
-- **Where:** `/Users/anilkumarthakur/Documents/js-framework/create-plinth-app/src/templates.ts:2131`
+- **Where:** `create-plinth-app/src/templates.ts:2131`
 - **Problem:** Eleven config files and ~25 .env knobs are merged into Application config but bound to nothing. The security-relevant one is SESSION_SECURE_COOKIE: an operator deploying behind HTTPS sets it to true and the session cookie still ships without `Secure` because startSession's default `secure: false` (packages/session/src/middleware.ts:52) is never overridden. Session lifetime is likewise fixed at the middleware's 7200s default regardless of SESSION_LIFETIME=120. This is the ported-config trap: the config tree looks load-bearing but is scenery, which is worse than absent config because it silently lies.
 - **Fix:** Wire what ships: AuthServiceProvider should read config('session._') and config('hashing._') when constructing the store/manager/hasher, and the entry should pass `startSession(manager, { cookie, lifetime: minutes*60, secure, sameSite })` from config. Delete (or comment-as-future) the config files for subsystems the scaffold doesn't install - config/cache.ts, queue.ts, mail.ts, filesystems.ts, logging.ts - until each has a real consumer.
 - **Verifier:** CONFIRMED on every cited point; could not refute.
 
 ### [HIGH] Request bodies are buffered in full with no size limit - single-request memory exhaustion
 
-- **Where:** `/Users/anilkumarthakur/Documents/js-framework/packages/http/src/request.ts:149`
+- **Where:** `packages/http/src/request.ts:149`
 - **Problem:** Every scaffolded app accepts unauthenticated POSTs of arbitrary size on /login, /register, /api/greet, etc.; a client streaming a few GB OOM-kills the process. Express defaults body-parser to 100kb, Fastify to 1MiB; a production framework must cap this at the edge. The generated app has no way to defend itself short of fronting a proxy.
 - **Fix:** Enforce a default limit in Request.fromNode (e.g. 1MiB, configurable via HttpKernel/serve options and surfaced in the generated config tree), rejecting oversize bodies with 413 before buffering, and check Content-Length up front.
 - **Verifier:** Confirmed end to end.
@@ -247,42 +247,42 @@ typecheck CI step is still recommended so template/API drift cannot ship again (
 
 ### [CRITICAL] No real queue:work daemon; the only loop (Supervisor.run) busy-spins on microtasks and starves the event loop at 100% CPU
 
-- **Where:** `/Users/anilkumarthakur/Documents/js-framework/packages/queue-supervisor/src/supervisor.ts:312`
+- **Where:** `packages/queue-supervisor/src/supervisor.ts:312`
 - **Problem:** There is no long-lived worker anywhere - ArrayQueue.work() is a one-shot drain, and the only continuous driver, Supervisor.run(), has no sleep/poll interval. On an empty queue every await resolves as a microtask, so the loop never yields to the macrotask queue: timers, I/O, and even signal-handler JS callbacks are starved while a core is pegged at 100%. The process effectively hangs. The reference Worker::daemon() sleeps (--sleep=3) when no job is available and re-polls; nothing equivalent exists. There are also no --max-jobs / --max-time / memory-limit recycling knobs (grep maxJobs/maxTime/memory across packages/queue and packages/queue-supervisor: zero hits), so a worker can never self-recycle for a process manager to restart.
 - **Fix:** Build a real worker loop: `await setTimeout(pollMs)` from node:timers/promises whenever a tick processes zero jobs; add maxJobs/maxTimeSeconds options and an RSS check (process.memoryUsage().rss) that exits cleanly with a distinct code so pm2/systemd/k8s restart the process - the reference framework's stopIfNecessary() translated to Node.
 - **Verifier:** Claim fully verified, every sub-claim reproduced from source.
 
 ### [CRITICAL] Queue is in-memory only: no durable driver exists, the Queue contract structurally precludes one, and all queued jobs are lost on process exit
 
-- **Where:** `/Users/anilkumarthakur/Documents/js-framework/packages/queue/src/queue.ts:36`
+- **Where:** `packages/queue/src/queue.ts:36`
 - **Problem:** A production queue must survive deploys and crashes. Here every queued job lives only in the worker process's heap: a restart (which finding 1 makes mandatory) silently destroys pending work. There is no job payload serialization (class name + args) at all, which is the prerequisite for any durable backend, and the sync pop()/size() signatures make a Redis or database driver impossible without breaking the contract. The scaffolded app makes this worse: config/queue.ts advertises `database: { driver: 'database', table: 'jobs', retryAfter: 90 }` (create-plinth-app/src/templates.ts:533-539) and ships a jobs/failed_jobs migration (templates.ts:875-886), but setting QUEUE_CONNECTION=database can only ever throw `Queue connection [database] is not defined.` (manager.ts:95) - the driver does not exist anywhere in the repo.
 - **Fix:** Make the Queue contract async (pop(): Promise<QueuedJob | undefined>, size(): Promise<number>), add a job registry + JSON payload serialization, and implement the database driver against the already-scaffolded jobs table. Until then, remove the phantom `database` connection from the scaffold.
 - **Verifier:** Every element verified against source.
 
 ### [HIGH] No SIGTERM/SIGINT handling or graceful drain in any long-running surface - workers, octane, scheduler all die mid-flight
 
-- **Where:** `/Users/anilkumarthakur/Documents/js-framework/packages/cluster/src/server.ts:146`
+- **Where:** `packages/cluster/src/server.ts:146`
 - **Problem:** Under pm2/systemd/k8s, shutdown is a SIGTERM followed by SIGKILL after a grace period. Node's default SIGTERM behavior terminates the process immediately: in-flight HTTP responses are cut, a job in the middle of handle() is killed without firing failed()/JobFailed, and Application.terminate()/worker terminate hooks never run. The reference Worker traps SIGTERM and finishes the current job ($shouldQuit); Octane drains workers. Additionally, even when stop() is called manually, `server.close()` without `closeIdleConnections()` waits forever on keep-alive sockets (Node ≥18.2 provides it), so a clean drain can stall past the kill deadline.
 - **Fix:** Add a shutdown coordinator: process.once('SIGTERM'|'SIGINT') → stop accepting (server.close() + server.closeIdleConnections()), let the in-flight job/request finish, run terminate hooks, exit 0 - with a hard deadline (e.g. 30s) that force-exits non-zero. Expose the same hook for the worker loop ('finish current job, then stop').
 - **Verifier:** CONFIRMED.
 
 ### [HIGH] No job timeout enforcement; one hung job permanently wedges every worker slot because Supervisor.tick awaits Promise.all of all slots
 
-- **Where:** `/Users/anilkumarthakur/Documents/js-framework/packages/queue-supervisor/src/supervisor.ts:300`
+- **Where:** `packages/queue-supervisor/src/supervisor.ts:300`
 - **Problem:** The reference Worker enforces $timeout per job (pcntl_alarm kills the child and records the job as failed). Plinth has nothing: a handle() that never resolves (stuck await on a dead socket - routine in Node) blocks ArrayQueue.work() forever, and because Supervisor.tick() folds every slot through one Promise.all, a single hung job halts processing on ALL queues the supervisor watches, silently and permanently. Scheduled events have the same gap - Event.run awaits the callback with no deadline.
 - **Fix:** Add Job.timeout (seconds), enforced Node-idiomatically: pass an AbortSignal into handle(signal) and race it with timers/promises setTimeout; on expiry count a failed attempt (failOnTimeout semantics), fire JobFailed/release, and recycle the worker if the underlying promise can't be cancelled. Same deadline option for scheduled events.
 - **Verifier:** CONFIRMED, including empirically.
 
 ### [HIGH] Scheduler has no driver: no schedule:run command, no minute loop, no cron integration anywhere - runDueEvents is a function nobody calls
 
-- **Where:** `/Users/anilkumarthakur/Documents/js-framework/packages/scheduling/src/schedule.ts:145`
+- **Where:** `packages/scheduling/src/schedule.ts:145`
 - **Problem:** The reference framework ships ScheduleRunCommand (invoked by one crontab line) plus schedule:work for development. Plinth ships only the registry and the due-matching math: there is no command, no loop, no crontab story, and the scaffolded app never imports @plinthjs/scheduling at all (grep '@plinthjs/scheduling' in templates.ts: zero hits). Worse, isDue is minute-granular (cron.ts:149-163), so any hand-rolled loop that isn't aligned to minute boundaries will silently skip minutes or run an event twice - exactly the subtle drift logic a framework must own.
 - **Fix:** Ship a `schedule:run` console command (single tick for `* * * * *` crontab use) and a `schedule:work` daemon that sleeps to the next minute boundary (timers/promises setTimeout to :00, dedupe the last-run minute to guard against drift), and register both in the scaffold's routes/console.ts.
 - **Verifier:** Confirmed on every point.
 
 ### [HIGH] withoutOverlapping/onOneServer are single-process only, and the synchronous LockStore contract makes a cross-process (Redis/cache) mutex impossible to plug in
 
-- **Where:** `/Users/anilkumarthakur/Documents/js-framework/packages/scheduling/src/lock.ts:26`
+- **Where:** `packages/scheduling/src/lock.ts:26`
 - **Problem:** The doc tells users to 'inject a cross-process store (Redis, a cache store …)' (schedule.ts:33-35), but no async I/O can satisfy a synchronous acquire() in Node - there is no sync Redis/DB call. So on any multi-server (or even multi-process pm2) deployment, onOneServer() and withoutOverlapping() silently provide zero protection: the same task runs concurrently on every box, which is precisely the data-corruption scenario these guards exist to prevent. The contract is un-implementable as documented.
 - **Fix:** Make LockStore.acquire/release async (Event.run already awaits everything around it) and ship an adapter over @plinthjs/cache's Lock (which already has atomic add + owner tokens), so onOneServer actually works across processes.
 - **Verifier:** Verified.
@@ -314,21 +314,21 @@ typecheck CI step is still recommended so template/API drift cannot ship again (
 
 ### [CRITICAL] Nothing is published: `npm create plinth-app` 404s and generated apps pin unpublishable `@plinthjs/*@^0.1.0`
 
-- **Where:** `/Users/anilkumarthakur/Documents/js-framework/create-plinth-app/src/templates.ts:37`
+- **Where:** `create-plinth-app/src/templates.ts:37`
 - **Problem:** The product's headline flow (README.md:28, `npm create plinth-app blog`) does not work for anyone outside this monorepo: the scaffolder itself isn't on npm, and even if it were, the app it generates depends on 10+ `@plinthjs/*@^0.1.0` packages that don't exist on the registry, so the post-scaffold `npm install` fails (the CLI's catch then tells the user to run the same failing install themselves, index.ts:486). The `--link` escape hatch emits `workspace:*` ranges that only resolve inside this pnpm workspace. The npm `@plinth` scope ownership is explicitly unverified, so even the package names are provisional.
 - **Fix:** Settle the scope (claim `@plinth` or rename), run the existing changesets pipeline to publish all packages + create-plinth-app, add a CI release workflow, and have create-plinth-app derive the dep range from its own package.json version at build time (e.g. tsup `define`) instead of a hardcoded '^0.1.0' that will drift. Until then, the README should not advertise `npm create plinth-app` as a working command.
 - **Verifier:** All cited evidence verified live: templates.ts:37 has PLINTH_DEP_RANGE = '^0.1.0'; index.ts:14-15 admits the packages must be published; fresh `npm view` checks (2026-06-11) confirm E404 for create-plinth-app, @plinthjs/core, @plinthjs/support, @plinthjs/http, and a registry scope search (scope:plinth) returns .
 
 ### [HIGH] No `engines` declaration anywhere while node:sqlite hard-requires Node >=22.13, and @plinthjs/database crashes at import time on older Node
 
-- **Where:** `/Users/anilkumarthakur/Documents/js-framework/packages/database/src/sqlite-driver.ts:16-19`
+- **Where:** `packages/database/src/sqlite-driver.ts:16-19`
 - **Problem:** `node:sqlite` exists only from Node 22.5 (flagged) and is unflagged from 22.13/23.4. Because the require happens at module evaluation, merely `import`-ing @plinthjs/database - which every scaffolded stack does, including apps configured for MySQL - crashes on Node 20 with Node's raw `No such built-in module: node:sqlite` and on 22.5–22.12 demands `--experimental-sqlite`. No package, the scaffolder, or the generated app declares `engines`, so npm/pnpm give no warning at install; the root monorepo even advertises `>=20`, which its own code cannot satisfy. A first-time user on Node 20/22 LTS gets a cryptic builtin-module error as their first Plinth experience.
 - **Fix:** Declare `"engines": { "node": ">=22.13" }` (or >=23) in every published package, create-plinth-app, and the generated app templates; fix the root engines field. Move the `node:sqlite` require into the SqliteDriver constructor (lazy) and wrap it to throw a friendly 'SQLite needs Node >= 22.13 - you are on vX; upgrade Node or set DB_CONNECTION=mysql' error. Optionally add a one-line `process.versions.node` preflight to create-plinth-app so the scaffold itself warns early.
 - **Verifier:** Verified line-by-line.
 
 ### [HIGH] Generated app has no production run path: `start` requires tsx from devDependencies; the `build` output is orphaned
 
-- **Where:** `/Users/anilkumarthakur/Documents/js-framework/create-plinth-app/src/templates.ts:3016-3018`
+- **Where:** `create-plinth-app/src/templates.ts:3016-3018`
 - **Problem:** A standard Node production deploy (`npm ci --omit=dev && npm start`) fails: tsx is pruned with devDependencies, so `start` (and `plinth`, needed for `migrate` on deploy) dies with command-not-found. The `build` script exists but nothing ever runs its output, it emits no sourcemaps (so production stack traces would point at bundled lines anyway), and it doesn't build the console entry - meaning the only way to run a Plinth app in production today is to ship the full dev toolchain and transpile on every boot. Fastify/Adonis/Nest starters all ship a working build→node dist path.
 - **Fix:** Make `start` run the compiled output with mapped stack traces - `"start": "node --enable-source-maps dist/index.js"` - add `--sourcemap` to the build, build the plinth/console entry too (or document `npm run plinth` as dev-only and provide a compiled `dist/console.js`), and keep `dev` on tsx. If transpile-on-boot is the intended interim story, move tsx to dependencies and say so in the README.
 - **Verifier:** Verified in full.
@@ -360,35 +360,35 @@ typecheck CI step is still recommended so template/API drift cannot ship again (
 
 ### [CRITICAL] MySQL transactions are silently broken: no connection pinning - begin/commit run on arbitrary pooled connections
 
-- **Where:** `/Users/anilkumarthakur/Documents/js-framework/create-plinth-app/src/templates.ts:649-652`
+- **Where:** `create-plinth-app/src/templates.ts:649-652`
 - **Problem:** mysql2's pool.query() acquires a connection, runs one statement, and releases it. So Connection.beginTransaction() sends 'begin' on pooled connection A (which is returned to the pool with an open transaction, poisoning it for later requests), the transaction body's queries run on whatever connection is free (autocommitted, outside any transaction), and 'commit'/'rollback' land on yet another connection as no-ops. In a quiet process the pool's LIFO reuse makes it work by accident in dev, then silently breaks under production concurrency: rollBack() undoes nothing, partial writes are committed, and Migrator.run()'s per-migration transactions (packages/database/src/migrations.ts:76) are fictional on MySQL from day one. This is the exact transaction-pinning failure the Driver seam design ignores.
 - **Fix:** Extend the Driver contract with a transaction-scoped handle (e.g. begin(): Promise<TransactionHandle> or acquire()/release()), implemented in MySqlDriver via pool.getConnection() with connection.beginTransaction()/commit()/rollback() and release in finally - the Knex/AdonisJS Lucid/TypeORM queryRunner pattern. Connection must route every statement to the pinned handle while transactionLevel > 0, and the tx object passed to transaction() callbacks must be bound to that handle.
 - **Verifier:** VERIFIED REAL.
 
 ### [CRITICAL] One process-wide Connection shared by all concurrent requests: interleaved transactions corrupt each other via savepoints
 
-- **Where:** `/Users/anilkumarthakur/Documents/js-framework/packages/database/src/connection.ts:118`
+- **Where:** `packages/database/src/connection.ts:118`
 - **Problem:** The one-connection-per-request assumption was ported into a long-lived concurrent Node process. When request A awaits inside db.transaction() and request B calls db.transaction(), B's begin becomes 'savepoint trans2' inside A's transaction; A's commit then emits 'release savepoint trans2' - A believes its data is durable but nothing committed; B's commit later commits both requests' work (or B's rollback discards A's writes queued after the savepoint). Any third request's plain queries also silently execute inside A's open transaction. transaction(tx => ...) passes `this` as tx (connection.ts:406-411), so even the dedicated API provides zero isolation. The ORM has no transaction API at all (grep 'transaction' in packages/orm/src: no non-test hits), so models always ride this shared state. This silently corrupts data under any concurrent load - the single most production-disqualifying issue in the framework.
 - **Fix:** Make transactions own a dedicated driver handle and a fresh Connection-like tx object (per finding 1), and use node:async_hooks AsyncLocalStorage to route implicit queries (ORM statics, container-resolved DB) to the ambient transaction - the established pattern in AdonisJS Lucid, MikroORM (RequestContext), and Fastify ecosystems. At minimum, document loudly that the singleton Connection's transaction API is not concurrency-safe.
 - **Verifier:** Confirmed by source inspection and a runtime repro executed against the built @plinthjs/database package.
 
 ### [HIGH] Migrator wraps every migration in a transaction unconditionally - MySQL's implicit-commit DDL leaves failed deploys wedged
 
-- **Where:** `/Users/anilkumarthakur/Documents/js-framework/packages/database/src/migrations.ts:76-79`
+- **Where:** `packages/database/src/migrations.ts:76-79`
 - **Problem:** MySQL DDL performs an implicit commit, so the 'transaction' around a multi-table migration (e.g. the scaffolded create-users migration creating users + password_reset_tokens + sessions, templates.ts:807-832) is fictional: each schema.create() commits everything so far. If the third create fails, the first two tables persist while the migrations row was never inserted - re-running `plinth migrate` then fails with 'table already exists' and the deploy is wedged until someone hand-edits the database. The rollback emitted on failure rolls back nothing. (On the pooled MySQL driver this is further compounded by finding 1.)
 - **Fix:** Only wrap migrations in a transaction when the dialect supports transactional DDL (sqlite, pgsql) - branch on connection.dialect or add supportsSchemaTransactions() to the grammar - and support a per-migration withinTransaction opt-out.
 - **Verifier:** Every citation verifies.
 
 ### [HIGH] Session GC never runs anywhere, and the default file store never checks expiry on read - sessions are immortal and disk grows unboundedly
 
-- **Where:** `/Users/anilkumarthakur/Documents/js-framework/packages/session/src/store.ts:137-154`
+- **Where:** `packages/session/src/store.ts:137-154`
 - **Problem:** The reference session middleware runs gc via the [2,100] lottery, and its FileSessionHandler::read() rejects files older than the lifetime. Plinth has neither for its default driver: server-side, a file session (and ArraySessionStore session) remains valid forever - a stolen or replayed plinth_session cookie works indefinitely regardless of the 7200s cookie Max-Age - and storage/framework/sessions accumulates one file per visitor forever. DatabaseSessionStore does check last_activity on read (database-store.ts:105), but its gc() is also never scheduled, so the sessions table grows without bound too.
 - **Fix:** Enforce lifetime in FileSessionStore.read()/ArraySessionStore.read() (compare touchedAt to a configured lifetimeSeconds, like DatabaseSessionStore), and trigger gc from the startSession middleware via a configurable lottery or a setInterval-based sweeper with .unref() - both are Node-idiomatic and dependency-free.
 - **Verifier:** Verified in full.
 
 ### [HIGH] No graceful shutdown in the HTTP entry: no SIGTERM/SIGINT handling, server never closed, database never closed, app.terminate() never called
 
-- **Where:** `/Users/anilkumarthakur/Documents/js-framework/create-plinth-app/src/templates.ts:2648-2650`
+- **Where:** `create-plinth-app/src/templates.ts:2648-2650`
 - **Problem:** Under Kubernetes, PM2, systemd, or Heroku, deploys send SIGTERM; with no handler Node hard-exits: in-flight requests are cut mid-response, session saves in startSession's finally are abandoned, mysql2 pool sockets die mid-query, and the SQLite handle is never closed. Every production Node framework (Fastify close hooks, Nest enableShutdownHooks, Adonis shutdown lifecycle) treats this as table stakes; the framework even has the terminate() mechanism - it is simply unwired.
 - **Fix:** In the scaffolded entry (or a serve() option), register process.once('SIGTERM'/'SIGINT') handlers that stop accepting connections (server.close + closeIdleConnections, with a deadline calling closeAllConnections), then await app.terminate() and closeDatabase(), then exit. Wire DB closing through app.terminating() instead of a module-level mutable in the provider.
 - **Verifier:** Claim confirmed on every point.
@@ -422,21 +422,21 @@ typecheck CI step is still recommended so template/API drift cannot ship again (
 
 ### [HIGH] Login flow has zero brute-force protection - no rate limiting anywhere in the HTTP layer
 
-- **Where:** `/Users/anilkumarthakur/Documents/js-framework/create-plinth-app/src/templates.ts:2596`
+- **Where:** `create-plinth-app/src/templates.ts:2596`
 - **Problem:** The reference starter kit's login calls ensureIsNotRateLimited() (5 attempts/min by email+IP). Plinth's auth starter lets an attacker make unlimited password guesses against a known/seeded account. Combined with scrypt-only credential checks for existing users (the hash runs only when the email exists, so response timing also leaks user existence), this is an out-of-the-box credential-stuffing and user-enumeration surface on the one endpoint that matters most.
 - **Fix:** Ship an HTTP throttle middleware in @plinthjs/http built on @plinthjs/rate-limiter (key by ip+route, return 429 with Retry-After), and apply it to the login/register POST routes in the starter (e.g. `throttle({ max: 5, decay: 60 })`). Mirror the conventional lockout + 'Too many attempts' message.
 - **Verifier:** Verified, all sub-claims accurate.
 
 ### [HIGH] Request body is buffered into memory with no size limit (memory-exhaustion DoS)
 
-- **Where:** `/Users/anilkumarthakur/Documents/js-framework/packages/http/src/request.ts:150`
+- **Where:** `packages/http/src/request.ts:150`
 - **Problem:** node:http imposes no body-size limit, so a single large or slow POST (or many concurrent ones) buffers unbounded into RAM and can OOM the process. Fastify defaults bodyLimit to 1 MB and Express/body-parser to 100 KB precisely for this. A production Plinth app has no defense - this is a trivial unauthenticated DoS, and it sits in front of CSRF/auth so even login is exposed.
 - **Fix:** Enforce a configurable max body size in fromNode: reject with 413 once accumulated bytes exceed the limit (default ~1 MB, raise per-route for uploads), and honor an oversize Content-Length early. Expose it via config (e.g. `http.maxBodySize`).
 - **Verifier:** VERIFIED REAL.
 
 ### [HIGH] Session cookie is never marked Secure behind TLS, and the entire config/session block is dead config
 
-- **Where:** `/Users/anilkumarthakur/Documents/js-framework/packages/session/src/middleware.ts:52`
+- **Where:** `packages/session/src/middleware.ts:52`
 - **Problem:** A production Plinth app runs over HTTPS behind a TLS-terminating proxy (the README/serve uses plain node:http). The session cookie goes out without the Secure attribute, so any accidental http:// hit leaks the session id over plaintext - and there is no HSTS to prevent the downgrade (see security-headers finding). Worse, the developer's config/session.ts knobs (SESSION_SECURE_COOKIE, SESSION_LIFETIME=120, SESSION_DOMAIN) silently do nothing because startSession is wired with no options; the only way to set Secure is editing public/index.ts source.
 - **Fix:** Pass the session config into startSession in the generated public/index.ts (read app config), and add a trust-proxy option so Secure is set when X-Forwarded-Proto=https. Default SESSION_SECURE_COOKIE handling to true in production (APP_ENV=production).
 - **Verifier:** Confirmed on all points.

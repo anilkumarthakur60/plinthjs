@@ -8,13 +8,13 @@
     "typescript",
     "concurrency"
   ],
-  "homepage": "https://github.com/anilkumarthakur60/js-framework/tree/main/packages/concurrency#readme",
+  "homepage": "https://github.com/anilkumarthakur60/plinthjs/tree/main/packages/concurrency#readme",
   "bugs": {
-    "url": "https://github.com/anilkumarthakur60/js-framework/issues"
+    "url": "https://github.com/anilkumarthakur60/plinthjs/issues"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/anilkumarthakur60/js-framework.git",
+    "url": "git+https://github.com/anilkumarthakur60/plinthjs.git",
     "directory": "packages/concurrency"
   },
   "license": "MIT",

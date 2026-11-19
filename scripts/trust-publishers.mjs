@@ -15,7 +15,7 @@ const argument = (flag, fallback) => {
   const index = process.argv.indexOf(flag)
   return index === -1 ? fallback : process.argv[index + 1]
 }
-const repo = argument('--repo', 'anilkumarthakur60/js-framework')
+const repo = argument('--repo', 'anilkumarthakur60/plinthjs')
 const file = argument('--file', 'release.yml')
 
 const listed = JSON.parse(

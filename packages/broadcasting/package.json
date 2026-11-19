@@ -8,13 +8,13 @@
     "typescript",
     "broadcasting"
   ],
-  "homepage": "https://github.com/anilkumarthakur60/js-framework/tree/main/packages/broadcasting#readme",
+  "homepage": "https://github.com/anilkumarthakur60/plinthjs/tree/main/packages/broadcasting#readme",
   "bugs": {
-    "url": "https://github.com/anilkumarthakur60/js-framework/issues"
+    "url": "https://github.com/anilkumarthakur60/plinthjs/issues"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/anilkumarthakur60/js-framework.git",
+    "url": "git+https://github.com/anilkumarthakur60/plinthjs.git",
     "directory": "packages/broadcasting"
   },
   "license": "MIT",

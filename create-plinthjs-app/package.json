@@ -10,13 +10,13 @@
     "create",
     "plinthjs"
   ],
-  "homepage": "https://github.com/anilkumarthakur60/js-framework/tree/main/create-plinthjs-app#readme",
+  "homepage": "https://github.com/anilkumarthakur60/plinthjs/tree/main/create-plinthjs-app#readme",
   "bugs": {
-    "url": "https://github.com/anilkumarthakur60/js-framework/issues"
+    "url": "https://github.com/anilkumarthakur60/plinthjs/issues"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/anilkumarthakur60/js-framework.git",
+    "url": "git+https://github.com/anilkumarthakur60/plinthjs.git",
     "directory": "create-plinthjs-app"
   },
   "license": "MIT",

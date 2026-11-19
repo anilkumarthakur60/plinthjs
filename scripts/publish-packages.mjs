@@ -16,7 +16,8 @@
  *   node scripts/publish-packages.mjs --dry-run  only list what would be published
  *
  * Env:
- *   PUBLISH_DELAY_MS   pause between publishes (default 5000)
+ *   PUBLISH_DELAY_MS   pause after publishing a package that other pending packages depend on,
+ *                      so the registry can serve it before its dependents are published (default 3000)
  *   PUBLISH_RETRIES    attempts per package on E429 (default 5)
  */
 import { execFileSync, spawnSync } from 'node:child_process'
@@ -26,7 +27,7 @@ import { setTimeout as sleep } from 'node:timers/promises'
 
 const REGISTRY = 'https://registry.npmjs.org'
 const dryRun = process.argv.includes('--dry-run')
-const delayMs = Number(process.env.PUBLISH_DELAY_MS ?? 5000)
+const delayMs = Number(process.env.PUBLISH_DELAY_MS ?? 3000)
 const retries = Number(process.env.PUBLISH_RETRIES ?? 5)
 
 /** Public workspace packages, with their in-workspace dependencies. */
@@ -114,6 +115,9 @@ async function main() {
   if (dryRun) return
 
   const failed = new Set()
+  // Only a package that another pending package depends on needs the registry to settle after it
+  // is published; leaf packages can go straight to the next publish.
+  const needed = new Set(pending.flatMap((pkg) => pkg.deps))
   for (const pkg of pending) {
     const blockedBy = pkg.deps.filter((dep) => failed.has(dep))
     if (blockedBy.length > 0) {
@@ -146,7 +150,7 @@ async function main() {
 
     if (published) tag(pkg)
     else failed.add(pkg.name)
-    await sleep(delayMs)
+    if (needed.has(pkg.name)) await sleep(delayMs)
   }
 
   if (failed.size > 0) {

@@ -13,8 +13,10 @@ Every public package (`@plinthjs/*` and `create-plinthjs-app`) is published by t
 2. Commit and push to `main` (or merge a PR).
 3. The workflow opens a **"chore(release): version packages"** PR that bumps the versions and
    writes the changelogs.
-4. Merge that PR. The workflow builds, checks, tests, and publishes every package version
+4. Merge that PR. The workflow builds and publishes every package version
    that is not on npm yet, one at a time, then tags and creates GitHub releases.
+
+Typecheck, lint, format and tests run in the separate CI workflow (`.github/workflows/ci.yml`) on every pull request and push, in parallel with the release.
 
 Re-running the workflow is always safe: versions already on npm are skipped.
 

@@ -1,6 +1,6 @@
 {
   "name": "@plinthjs/vite",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Plinth Vite integration: manifest reader, asset URLs, and @vite-equivalent tag generation with dev-server HMR.",
   "keywords": [
     "plinth",

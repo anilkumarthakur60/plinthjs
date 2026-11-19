@@ -1,6 +1,6 @@
 {
   "name": "@plinthjs/http-client",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "Plinth HTTP client over global fetch with retries and a fake.",
   "keywords": [
     "plinth",

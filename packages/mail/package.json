@@ -1,6 +1,6 @@
 {
   "name": "@plinthjs/mail",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "description": "Plinth mailer: mailables, transports, array/log transport for tests.",
   "keywords": [
     "plinth",

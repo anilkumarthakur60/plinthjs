@@ -1,0 +1,61 @@
+name: Docs
+
+# Builds the documentation (the manual plus the generated API reference) and publishes it to
+# GitHub Pages at https://<owner>.github.io/<repo>/. It runs on every push to main that can change
+# the docs, and can be started by hand. Pull requests are built by the "Docs build" job in CI.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'docs/**'
+      - 'packages/**'
+      - 'create-plinthjs-app/**'
+      - 'typedoc.json'
+      - 'package.json'
+      - '.github/workflows/docs.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# One deployment at a time; let a running one finish rather than cancelling it halfway.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build the site
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # The "last updated" dates on each page come from git history.
+          fetch-depth: 0
+
+      - uses: ./.github/actions/setup
+
+      # A project site is served from /<repo>/, so every link and asset needs that prefix.
+      - run: pnpm docs:build
+        env:
+          DOCS_BASE: /${{ github.event.repository.name }}/
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: docs/.vitepress/dist
+
+  deploy:
+    name: Deploy to GitHub Pages
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

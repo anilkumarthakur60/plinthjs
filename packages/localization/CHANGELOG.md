@@ -1,5 +1,11 @@
 # @plinthjs/localization
 
+## 0.1.8
+
+### Patch Changes
+
+- @plinthjs/support@0.1.8
+
 ## 0.1.7
 
 ### Patch Changes

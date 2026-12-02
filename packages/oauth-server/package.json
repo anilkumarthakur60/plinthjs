@@ -1,6 +1,6 @@
 {
   "name": "@plinthjs/oauth-server",
-  "version": "0.1.7",
+  "version": "0.1.8",
   "description": "Plinth OAuth2 server.",
   "keywords": [
     "plinth",

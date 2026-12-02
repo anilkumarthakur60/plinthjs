@@ -1,6 +1,6 @@
 {
   "name": "@plinthjs/view",
-  "version": "0.1.6",
+  "version": "0.1.7",
   "description": "Plinth view layer: a template compiler and engine.",
   "keywords": [
     "plinth",

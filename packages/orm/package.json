@@ -1,6 +1,6 @@
 {
   "name": "@plinthjs/orm",
-  "version": "0.1.6",
+  "version": "0.1.7",
   "description": "Plinth ORM: active-record models with an async relationship layer (ADR-0003) running over @plinthjs/database.",
   "keywords": [
     "plinth",

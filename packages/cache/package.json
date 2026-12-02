@@ -1,6 +1,6 @@
 {
   "name": "@plinthjs/cache",
-  "version": "0.1.6",
+  "version": "0.1.7",
   "description": "Plinth cache: store contract, in-memory store, atomic locks, remember.",
   "keywords": [
     "plinth",

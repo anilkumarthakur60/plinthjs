@@ -1,6 +1,6 @@
 {
   "name": "@plinthjs/process",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "description": "Plinth OS process runner.",
   "keywords": [
     "plinth",

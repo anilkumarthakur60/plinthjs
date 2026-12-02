@@ -1,6 +1,6 @@
 {
   "name": "@plinthjs/bus",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "description": "Plinth command bus: dispatch to handlers through a middleware pipeline.",
   "keywords": [
     "plinth",

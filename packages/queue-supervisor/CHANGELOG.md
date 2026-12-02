@@ -1,5 +1,12 @@
 # @plinthjs/queue-supervisor
 
+## 0.1.5
+
+### Patch Changes
+
+- @plinthjs/queue@0.1.5
+- @plinthjs/support@0.1.5
+
 ## 0.1.4
 
 ### Patch Changes

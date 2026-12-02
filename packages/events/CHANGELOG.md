@@ -1,5 +1,11 @@
 # @plinthjs/events
 
+## 0.1.6
+
+### Patch Changes
+
+- @plinthjs/support@0.1.6
+
 ## 0.1.5
 
 ### Patch Changes

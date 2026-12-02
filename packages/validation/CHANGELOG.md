@@ -1,5 +1,12 @@
 # @plinthjs/validation
 
+## 0.1.6
+
+### Patch Changes
+
+- @plinthjs/http@0.1.6
+- @plinthjs/support@0.1.6
+
 ## 0.1.5
 
 ### Patch Changes

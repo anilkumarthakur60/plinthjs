@@ -1,6 +1,6 @@
 {
   "name": "@plinthjs/notifications",
-  "version": "0.1.5",
+  "version": "0.1.6",
   "description": "Plinth notifications: a multi-channel notification system.",
   "keywords": [
     "plinth",

@@ -73,7 +73,7 @@ Dispatching an unknown name throws an error that includes the registered command
 
 ### Commands in the generated app
 
-A project created with `create-plinthjs-app` has the wiring already. `src/routes/console.ts` exports `registerConsole(kernel)`, which registers every command class in `src/app/Console/Commands/`. `src/console.ts` boots the application, builds the kernel, calls `registerConsole()` and runs `process.argv`. To add a command of your own, create the class in `src/app/Console/Commands/` and add one `.register(...)` line to `src/routes/console.ts`.
+A project created with `create-plinthjs-app` has the wiring already. `src/routes/console.ts` exports `registerConsole(kernel)`, which registers every command class in `src/commands/`. `src/console.ts` boots the application, builds the kernel, calls `registerConsole()` and runs `process.argv`. To add a command of your own, create the class in `src/commands/` and add one `.register(...)` line to `src/routes/console.ts`.
 
 Run a command by passing its name to the console entry:
 
@@ -446,7 +446,7 @@ The package also ships `MakeClassCommand` (`make:class {name} {--force}`), which
 
 ## The commands in a generated app
 
-The scaffolder registers these commands for you. Each one is a plain command class in `src/app/Console/Commands/`, so you can read and change them.
+The scaffolder registers these commands for you. Each one is a plain command class in `src/commands/`, so you can read and change them.
 
 | Command                                                  | What it does                                                   |
 | -------------------------------------------------------- | -------------------------------------------------------------- |
@@ -459,11 +459,13 @@ The scaffolder registers these commands for you. Each one is a plain command cla
 | `key:generate`                                           | Writes a new random `APP_KEY` into `.env`                      |
 | `route:list`                                             | Prints the registered routes as a table                        |
 | `inspire`                                                | Prints a quote; the smallest possible command example          |
-| `make:controller {name} {--resource} {--force}`          | Creates `src/app/Http/Controllers/<Name>.ts`                   |
-| `make:model {name} {--force}`                            | Creates `src/app/Models/<Name>.ts`                             |
+| `make:controller {name} {--resource} {--force}`          | Creates `src/controllers/<name>.ts`                            |
+| `make:model {name} {--force}`                            | Creates `src/models/<name>.ts`                                 |
 | `make:migration {name} {--create=} {--table=} {--force}` | Creates a timestamped file in `src/database/migrations/`       |
-| `make:seeder {name} {--force}`                           | Creates `src/database/seeders/<Name>.ts`                       |
-| `make:middleware {name} {--force}`                       | Creates `src/app/Http/Middleware/<Name>.ts`                    |
+| `make:seeder {name} {--force}`                           | Creates `src/database/seeders/<name>.ts`                       |
+| `make:middleware {name} {--force}`                       | Creates `src/middleware/<name>.ts`                             |
+
+The file name is the kebab-case of the name you pass, and the class keeps its name: `make:controller PostController` creates `src/controllers/post-controller.ts` containing `PostController`.
 
 For example:
 

@@ -4,7 +4,7 @@
 
 Closures are fine for small routes, but as an application grows you will want to group related handling logic into classes. A controller is a plain class whose methods receive the `Request` and return a result. The router resolves the class through the container for each request, so a controller can have its own dependencies.
 
-In a scaffolded application controllers live in `src/app/Http/Controllers/`, and the generated `make:controller` command creates them (add the resource flag to get all seven resource methods).
+In a scaffolded application controllers live in `src/controllers/`, and the generated `make:controller` command creates them (add the resource flag to get all seven resource methods).
 
 ## Writing controllers
 
@@ -39,7 +39,7 @@ A method may be async. It returns the same kinds of values as a closure: a `Resp
 
 ### The application base controller
 
-The scaffolder generates `src/app/Http/Controllers/Controller.ts`, an abstract class that extends the framework's `Controller`. Your controllers extend that one, so you can add shared helpers in a single place:
+The scaffolder generates `src/controllers/controller.ts`, an abstract class that extends the framework's `Controller`. Your controllers extend that one, so you can add shared helpers in a single place:
 
 ```ts
 import { Controller as PlinthController } from '@plinthjs/http'

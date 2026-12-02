@@ -557,7 +557,7 @@ See [Console](/digging-deeper/console) for the kernel and how commands are built
 
 ### In a generated application
 
-A scaffolded app does not register the packaged classes. It ships its own commands in `src/app/Console/Commands`, registered in `src/routes/console.ts`, which resolve the connection from the container and load migrations from `src/database/migrations`. Run them through the console entry at the project root:
+A scaffolded app does not register the packaged classes. It ships its own commands in `src/commands`, registered in `src/routes/console.ts`, which resolve the connection from the container and load migrations from `src/database/migrations`. Run them through the console entry at the project root:
 
 ```bash
 npx plinth migrate

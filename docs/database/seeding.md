@@ -113,14 +113,14 @@ The default is `once: false`: every call runs.
 
 ### In a generated application
 
-A scaffolded app includes a root seeder, `src/database/seeders/DatabaseSeeder.ts`, and a `db:seed` command. The seeder creates a demo account (`test@example.com` with the password `password`) and is written to be safe to run repeatedly. Run it with the console entry at the project root:
+A scaffolded app includes a root seeder, `src/database/seeders/database-seeder.ts`, and a `db:seed` command. The seeder creates a demo account (`test@example.com` with the password `password`) and is written to be safe to run repeatedly. Run it with the console entry at the project root:
 
 ```bash
 npx plinth db:seed
 npx plinth db:seed --class=UserSeeder
 ```
 
-Without `--class` it runs `DatabaseSeeder`. With `--class=Name` it loads `src/database/seeders/Name.ts` and runs the exported class of that name (or its default export). The command prints a confirmation once the seeder finishes.
+Without `--class` it runs `DatabaseSeeder`. With `--class=Name` it loads `src/database/seeders/<name in kebab-case>.ts` (for `--class=UserSeeder`, the file `user-seeder.ts`) and runs the exported class of that name (or its default export). The command prints a confirmation once the seeder finishes.
 
 To seed straight after rebuilding the schema, add `--seed` to the refresh command:
 
@@ -154,7 +154,7 @@ A scaffolded app registers its own equivalent commands, which load from `src/dat
 
 ## Generating data
 
-Seeders are plain code, so build records however you like: loops, helper functions, or a factory. The generated app includes a small helper, `makeUser()` in `src/database/factories/UserFactory.ts`, that produces a row with sequential values and lets you override any field:
+Seeders are plain code, so build records however you like: loops, helper functions, or a factory. The generated app includes a small helper, `makeUser()` in `src/database/factories/user-factory.ts`, that produces a row with sequential values and lets you override any field:
 
 ```ts
 import { makeUser } from '../factories/UserFactory.js'

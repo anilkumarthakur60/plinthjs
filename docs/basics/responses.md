@@ -98,7 +98,7 @@ router.post('/posts', (req) => Response.back(req, '/posts'))
 
 The older `Response.back(fallback)` form still works but has no request to consult, so it always redirects to the fallback.
 
-The scaffolded application's `src/app/Support/http.ts` wraps that as a `back(request)` helper, and the `redirect(url)` helper there is a thin wrapper over `Response.redirectTo`.
+The scaffolded application's `src/support/http.ts` wraps that as a `back(request)` helper, and the `redirect(url)` helper there is a thin wrapper over `Response.redirectTo`.
 
 ### Flashing data and errors
 

@@ -3,13 +3,15 @@
  * files shipped alongside `dist/`). Each stack maps to an ordered list of `{ path, contents }` files
  * whose `contents` carry `{{name}}` / `{{plinthVersion}}` placeholders that {@link scaffold} replaces.
  *
- * The generated tree keeps all code under `src/` (the TypeScript compilation root): `app/Http/Controllers`,
- * `app/Models`, `app/Providers`, `bootstrap/`, `config/`, `database/{migrations,seeders,factories}`,
+ * The generated tree keeps all code under `src/` (the TypeScript compilation root), in lowercase,
+ * kebab-case folders and files: `controllers/`, `middleware/`, `providers/`, `models/`, `commands/`,
+ * `support/`, `auth/`, `bootstrap/`, `config/`, `database/{migrations,seeders,factories}`,
  * `resources/` (views and frontend sources), `routes/`, the HTTP entry `server.ts` and the console entry
  * `console.ts`. Static files (`public/`), runtime data (`storage/`) and `tests/` stay at the project root.
  * It targets the real public APIs of `@plinthjs/core`, `@plinthjs/http`, `@plinthjs/console`,
  * `@plinthjs/database`, `@plinthjs/view`, `@plinthjs/vite`, and `@plinthjs/validation`, so a freshly
- * scaffolded app boots, migrates, and runs `plinth`. */
+ * scaffolded app boots, migrates, and runs `plinth`.
+ */
 
 /** A single file to write during scaffolding: a project-relative `path` and its `contents`. */
 export interface TemplateFile {
@@ -316,7 +318,7 @@ const bootstrapProviders = `/**
  * The application's service providers. Add your providers
  * here; createApplication() registers (then boots) them in order.
  */
-import { AppServiceProvider } from '../app/Providers/AppServiceProvider.js'
+import { AppServiceProvider } from '../providers/app-service-provider.js'
 
 import type { ServiceProviderClass } from '@plinthjs/core'
 
@@ -328,8 +330,8 @@ const bootstrapProvidersPlinth = `/**
  * here; createApplication() registers (then boots) them in order. The AuthServiceProvider binds the
  * password hasher, session manager, and database-backed user provider that power authentication.
  */
-import { AppServiceProvider } from '../app/Providers/AppServiceProvider.js'
-import { AuthServiceProvider } from '../app/Providers/AuthServiceProvider.js'
+import { AppServiceProvider } from '../providers/app-service-provider.js'
+import { AuthServiceProvider } from '../providers/auth-service-provider.js'
 
 import type { ServiceProviderClass } from '@plinthjs/core'
 
@@ -367,7 +369,7 @@ const configDatabase = `/**
  * The default connection is SQLite via Node's built-in node:sqlite (zero native dependencies), so a
  * freshly scaffolded app runs with no setup. A full MySQL/MariaDB connection is configured and ready:
  * set DB_CONNECTION=mysql in your .env and the app's mysql2-backed driver
- * (src/app/Database/MySqlDriver.ts) takes over - migrations and queries use the MySQL SQL grammar.
+ * (src/database/mysql-driver.ts) takes over - migrations and queries use the MySQL SQL grammar.
  */
 import { env } from '@plinthjs/core'
 
@@ -625,7 +627,7 @@ export default {
 }
 `
 
-// ── src/app/Database (MySQL driver - used when DB_CONNECTION=mysql) ──────────────
+// ── src/database (MySQL driver - used when DB_CONNECTION=mysql) ──────────────
 
 const mysqlDriver = `/**
  * A MySQL/MariaDB {@link Driver} for @plinthjs/database, backed by the \`mysql2\` client. The framework
@@ -712,7 +714,7 @@ function formatDateTime(date: Date): string {
 }
 `
 
-// ── src/app (shared: base controller, model, provider) ──────────────────────────
+// ── src (shared: base controller, model, provider) ──────────────────────────
 
 const baseController = `/**
  * The base controller all application controllers extend Extend it to share behaviour across your controllers.
@@ -761,7 +763,7 @@ import { handlersFromConfig, Logger } from '@plinthjs/logging'
 import { mkdirSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 
-import { MySqlDriver } from '../Database/MySqlDriver.js'
+import { MySqlDriver } from '../database/mysql-driver.js'
 
 /** The container token the database {@link Connection} is bound under. */
 export const DB = Symbol.for('app.db')
@@ -1005,7 +1007,7 @@ const databaseSeeder = `/**
  */
 import { Seeder } from '@plinthjs/database'
 
-import { makeUser } from '../factories/UserFactory.js'
+import { makeUser } from '../factories/user-factory.js'
 
 import type { Connection } from '@plinthjs/database'
 
@@ -1115,9 +1117,9 @@ export async function loadMigrations(): Promise<MigrationEntry[]> {
 const migrateCommand = `import { Command } from '@plinthjs/console'
 import { Migrator } from '@plinthjs/database'
 
-import { DB } from '../../Providers/AppServiceProvider.js'
-import { app } from '../../Support/container.js'
-import { loadMigrations } from '../migrations.js'
+import { DB } from '../providers/app-service-provider.js'
+import { app } from '../support/container.js'
+import { loadMigrations } from './migrations.js'
 
 import type { Connection } from '@plinthjs/database'
 
@@ -1142,9 +1144,9 @@ export class MigrateCommand extends Command {
 const migrateRollbackCommand = `import { Command } from '@plinthjs/console'
 import { Migrator } from '@plinthjs/database'
 
-import { DB } from '../../Providers/AppServiceProvider.js'
-import { app } from '../../Support/container.js'
-import { loadMigrations } from '../migrations.js'
+import { DB } from '../providers/app-service-provider.js'
+import { app } from '../support/container.js'
+import { loadMigrations } from './migrations.js'
 
 import type { Connection } from '@plinthjs/database'
 
@@ -1172,9 +1174,9 @@ export class MigrateRollbackCommand extends Command {
 const migrateStatusCommand = `import { Command } from '@plinthjs/console'
 import { Migrator } from '@plinthjs/database'
 
-import { DB } from '../../Providers/AppServiceProvider.js'
-import { app } from '../../Support/container.js'
-import { loadMigrations } from '../migrations.js'
+import { DB } from '../providers/app-service-provider.js'
+import { app } from '../support/container.js'
+import { loadMigrations } from './migrations.js'
 
 import type { Connection } from '@plinthjs/database'
 
@@ -1203,9 +1205,9 @@ export class MigrateStatusCommand extends Command {
 const migrateRefreshCommand = `import { Command } from '@plinthjs/console'
 import { Migrator } from '@plinthjs/database'
 
-import { DB } from '../../Providers/AppServiceProvider.js'
-import { app } from '../../Support/container.js'
-import { loadMigrations } from '../migrations.js'
+import { DB } from '../providers/app-service-provider.js'
+import { app } from '../support/container.js'
+import { loadMigrations } from './migrations.js'
 
 import type { Connection } from '@plinthjs/database'
 
@@ -1235,13 +1237,14 @@ export class MigrateRefreshCommand extends Command {
 
 const dbSeedCommand = `import { Command } from '@plinthjs/console'
 import { runSeeder } from '@plinthjs/database'
+import { Str } from '@plinthjs/support'
 
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
-import { DB } from '../../Providers/AppServiceProvider.js'
-import { app } from '../../Support/container.js'
-import { DatabaseSeeder } from '../../../database/seeders/DatabaseSeeder.js'
+import { DB } from '../providers/app-service-provider.js'
+import { app } from '../support/container.js'
+import { DatabaseSeeder } from '../database/seeders/database-seeder.js'
 
 import type { Connection, Seeder } from '@plinthjs/database'
 
@@ -1258,12 +1261,12 @@ export class DbSeedCommand extends Command {
     return 0
   }
 
-  /** Resolve the seeder to run: the named --class (from src/database/seeders) or DatabaseSeeder. */
+  /** Resolve the seeder to run: the named --class (a file in src/database/seeders named after the class in kebab-case) or DatabaseSeeder. */
   private async resolveSeeder(): Promise<Seeder> {
     const name = this.option('class')
     if (typeof name !== 'string' || name === '') return new DatabaseSeeder()
 
-    const file = join(process.cwd(), 'src', 'database', 'seeders', name + '.ts')
+    const file = join(process.cwd(), 'src', 'database', 'seeders', Str.kebab(name) + '.ts')
     const loaded = (await import(pathToFileURL(file).href)) as Record<string, new () => Seeder>
     const SeederClass = loaded[name] ?? loaded['default']
     if (SeederClass === undefined) {
@@ -1308,7 +1311,7 @@ export class KeyGenerateCommand extends Command {
 
 const routeListCommand = `import { Command } from '@plinthjs/console'
 
-import { buildRouter } from '../../../bootstrap/router.js'
+import { buildRouter } from '../bootstrap/router.js'
 
 import type { RouteHandler } from '@plinthjs/http'
 
@@ -1368,7 +1371,7 @@ import { Str } from '@plinthjs/support'
 
 const STUB = \`import { Response } from '@plinthjs/http'
 
-import { Controller } from './Controller.js'
+import { Controller } from './controller.js'
 
 import type { Request } from '@plinthjs/http'
 
@@ -1381,7 +1384,7 @@ export class {{ class }} extends Controller {
 
 const RESOURCE_STUB = \`import { Response } from '@plinthjs/http'
 
-import { Controller } from './Controller.js'
+import { Controller } from './controller.js'
 
 import type { Request } from '@plinthjs/http'
 
@@ -1418,7 +1421,7 @@ export class MakeControllerCommand extends GeneratorCommand {
   }
 
   protected override getPath(name: string): string {
-    return 'src/app/Http/Controllers/' + Str.studly(name) + '.ts'
+    return 'src/controllers/' + Str.kebab(name) + '.ts'
   }
 
   protected override replacements(name: string): Record<string, string> {
@@ -1462,7 +1465,7 @@ export class MakeModelCommand extends GeneratorCommand {
   }
 
   protected override getPath(name: string): string {
-    return 'src/app/Models/' + Str.studly(name) + '.ts'
+    return 'src/models/' + Str.kebab(name) + '.ts'
   }
 
   protected override replacements(name: string): Record<string, string> {
@@ -1617,7 +1620,7 @@ export class MakeSeederCommand extends GeneratorCommand {
   }
 
   protected override getPath(name: string): string {
-    return 'src/database/seeders/' + Str.studly(name) + '.ts'
+    return 'src/database/seeders/' + Str.kebab(name) + '.ts'
   }
 
   protected override replacements(name: string): Record<string, string> {
@@ -1656,7 +1659,7 @@ export class MakeMiddlewareCommand extends GeneratorCommand {
   }
 
   protected override getPath(name: string): string {
-    return 'src/app/Http/Middleware/' + Str.studly(name) + '.ts'
+    return 'src/middleware/' + Str.kebab(name) + '.ts'
   }
 
   protected override replacements(name: string): Record<string, string> {
@@ -1674,19 +1677,19 @@ const routesConsole = `/**
  * application's console commands on the kernel. Database-aware commands resolve services through the
  * \`app()\` helper, which the console entry binds before dispatch.
  */
-import { DbSeedCommand } from '../app/Console/Commands/DbSeedCommand.js'
-import { InspireCommand } from '../app/Console/Commands/InspireCommand.js'
-import { KeyGenerateCommand } from '../app/Console/Commands/KeyGenerateCommand.js'
-import { MakeControllerCommand } from '../app/Console/Commands/MakeControllerCommand.js'
-import { MakeMiddlewareCommand } from '../app/Console/Commands/MakeMiddlewareCommand.js'
-import { MakeMigrationCommand } from '../app/Console/Commands/MakeMigrationCommand.js'
-import { MakeModelCommand } from '../app/Console/Commands/MakeModelCommand.js'
-import { MakeSeederCommand } from '../app/Console/Commands/MakeSeederCommand.js'
-import { MigrateCommand } from '../app/Console/Commands/MigrateCommand.js'
-import { MigrateRefreshCommand } from '../app/Console/Commands/MigrateRefreshCommand.js'
-import { MigrateRollbackCommand } from '../app/Console/Commands/MigrateRollbackCommand.js'
-import { MigrateStatusCommand } from '../app/Console/Commands/MigrateStatusCommand.js'
-import { RouteListCommand } from '../app/Console/Commands/RouteListCommand.js'
+import { DbSeedCommand } from '../commands/db-seed-command.js'
+import { InspireCommand } from '../commands/inspire-command.js'
+import { KeyGenerateCommand } from '../commands/key-generate-command.js'
+import { MakeControllerCommand } from '../commands/make-controller-command.js'
+import { MakeMiddlewareCommand } from '../commands/make-middleware-command.js'
+import { MakeMigrationCommand } from '../commands/make-migration-command.js'
+import { MakeModelCommand } from '../commands/make-model-command.js'
+import { MakeSeederCommand } from '../commands/make-seeder-command.js'
+import { MigrateCommand } from '../commands/migrate-command.js'
+import { MigrateRefreshCommand } from '../commands/migrate-refresh-command.js'
+import { MigrateRollbackCommand } from '../commands/migrate-rollback-command.js'
+import { MigrateStatusCommand } from '../commands/migrate-status-command.js'
+import { RouteListCommand } from '../commands/route-list-command.js'
 
 import type { Kernel } from '@plinthjs/console'
 
@@ -1715,8 +1718,8 @@ const consoleEntry = `/**
  */
 import { createKernel, Output, StdinInput } from '@plinthjs/console'
 
-import { closeDatabase } from './app/Providers/AppServiceProvider.js'
-import { setApplication } from './app/Support/container.js'
+import { closeDatabase } from './providers/app-service-provider.js'
+import { setApplication } from './support/container.js'
 import { createApplication } from './bootstrap/app.js'
 import { registerConsole } from './routes/console.js'
 
@@ -1755,7 +1758,7 @@ describe('application', () => {
 
 const unitTest = `import { describe, expect, it } from 'vitest'
 
-import { makeUser } from '../../src/database/factories/UserFactory.js'
+import { makeUser } from '../../src/database/factories/user-factory.js'
 
 describe('UserFactory', () => {
   it('builds a user with the expected fields', () => {
@@ -1776,8 +1779,8 @@ import { env } from '@plinthjs/core'
 import { gracefulShutdown, HttpKernel, Router, securityHeaders, serve } from '@plinthjs/http'
 
 import { createApplication, ensureAppKey } from './bootstrap/app.js'
-import { closeDatabase } from './app/Providers/AppServiceProvider.js'
-import { setApplication } from './app/Support/container.js'
+import { closeDatabase } from './providers/app-service-provider.js'
+import { setApplication } from './support/container.js'
 import { registerWebRoutes } from './routes/web.js'
 
 async function bootstrap(): Promise<void> {
@@ -1816,9 +1819,9 @@ import { env } from '@plinthjs/core'
 import { cors, gracefulShutdown, HttpKernel, Router, serve } from '@plinthjs/http'
 
 import { createApplication, ensureAppKey } from './bootstrap/app.js'
-import { closeDatabase } from './app/Providers/AppServiceProvider.js'
-import { setApplication } from './app/Support/container.js'
-import { forceJson } from './app/Support/http.js'
+import { closeDatabase } from './providers/app-service-provider.js'
+import { setApplication } from './support/container.js'
+import { forceJson } from './support/http.js'
 import { registerApiRoutes } from './routes/api.js'
 
 async function bootstrap(): Promise<void> {
@@ -1862,13 +1865,13 @@ const routesWebPlinth = `/**
  */
 import { Response } from '@plinthjs/http'
 
-import { AuthenticatedSessionController } from '../app/Http/Controllers/Auth/AuthenticatedSessionController.js'
-import { RegisteredUserController } from '../app/Http/Controllers/Auth/RegisteredUserController.js'
-import { DashboardController } from '../app/Http/Controllers/DashboardController.js'
-import { HomeController } from '../app/Http/Controllers/HomeController.js'
-import { authenticate } from '../app/Http/Middleware/Authenticate.js'
-import { guest } from '../app/Http/Middleware/RedirectIfAuthenticated.js'
-import { throttleAuth } from '../app/Support/http.js'
+import { AuthenticatedSessionController } from '../controllers/auth/authenticated-session-controller.js'
+import { RegisteredUserController } from '../controllers/auth/registered-user-controller.js'
+import { DashboardController } from '../controllers/dashboard-controller.js'
+import { HomeController } from '../controllers/home-controller.js'
+import { authenticate } from '../middleware/authenticate.js'
+import { guest } from '../middleware/redirect-if-authenticated.js'
+import { throttleAuth } from '../support/http.js'
 
 import type { Router } from '@plinthjs/http'
 
@@ -1901,8 +1904,8 @@ const homeControllerPlinth = `/**
  * src/resources/views/welcome.plinth template (which extends layouts/app) through the shared view helper,
  * so the navigation reflects whether the visitor is signed in.
  */
-import { Controller } from './Controller.js'
-import { view } from '../../Support/view.js'
+import { Controller } from './controller.js'
+import { view } from '../support/view.js'
 
 import type { Request, Response } from '@plinthjs/http'
 
@@ -2220,8 +2223,8 @@ import { DatabaseSessionStore, FileSessionStore, SessionManager } from '@plinthj
 
 import { resolve } from 'node:path'
 
-import { DatabaseUserProvider } from '../Auth/DatabaseUserProvider.js'
-import { DB } from './AppServiceProvider.js'
+import { DatabaseUserProvider } from '../auth/database-user-provider.js'
+import { DB } from './app-service-provider.js'
 
 import type { Connection } from '@plinthjs/database'
 import type { SessionStore } from '@plinthjs/session'
@@ -2334,7 +2337,7 @@ const supportAuth = `/**
 import { SessionGuard } from '@plinthjs/auth'
 import { session } from '@plinthjs/session'
 
-import { USER_PROVIDER } from '../Providers/AuthServiceProvider.js'
+import { USER_PROVIDER } from '../providers/auth-service-provider.js'
 import { app } from './container.js'
 
 import type { UserProvider } from '@plinthjs/auth'
@@ -2368,7 +2371,7 @@ const supportContainer = `/**
  * A tiny application accessor. The HTTP entry point sets the
  * booted application once; controllers and other request-time code resolve services from it.
  */
-import { DB } from '../Providers/AppServiceProvider.js'
+import { DB } from '../providers/app-service-provider.js'
 
 import type { Application } from '@plinthjs/core'
 import type { Connection } from '@plinthjs/database'
@@ -2535,7 +2538,7 @@ const middlewareAuthenticate = `/**
  */
 import { Response } from '@plinthjs/http'
 
-import { currentUser } from '../../Support/auth.js'
+import { currentUser } from '../support/auth.js'
 
 import type { Middleware } from '@plinthjs/http'
 
@@ -2554,7 +2557,7 @@ const middlewareGuest = `/**
  */
 import { Response } from '@plinthjs/http'
 
-import { currentUser } from '../../Support/auth.js'
+import { currentUser } from '../support/auth.js'
 
 import type { Middleware } from '@plinthjs/http'
 
@@ -2574,10 +2577,10 @@ const middlewareShareCurrentUser = `/**
  */
 import { getSession } from '@plinthjs/session'
 
-import { DB } from '../../Providers/AppServiceProvider.js'
-import { AUTH_USER } from '../../Support/auth.js'
+import { DB } from '../providers/app-service-provider.js'
+import { AUTH_USER } from '../support/auth.js'
 
-import type { AuthUser } from '../../Support/auth.js'
+import type { AuthUser } from '../support/auth.js'
 import type { Application } from '@plinthjs/core'
 import type { Connection } from '@plinthjs/database'
 import type { Middleware } from '@plinthjs/http'
@@ -2610,8 +2613,8 @@ const dashboardController = `/**
  * The dashboard - the protected landing area after sign-in. Guarded by the \`authenticate\` middleware,
  * so \`currentUser()\` is always present here.
  */
-import { Controller } from './Controller.js'
-import { view } from '../../Support/view.js'
+import { Controller } from './controller.js'
+import { view } from '../support/view.js'
 
 import type { Request, Response } from '@plinthjs/http'
 
@@ -2630,12 +2633,12 @@ const registeredUserController = `/**
 import { session } from '@plinthjs/session'
 import { validate } from '@plinthjs/validation'
 
-import { Controller } from '../Controller.js'
-import { HASHER } from '../../../Providers/AuthServiceProvider.js'
-import { auth } from '../../../Support/auth.js'
-import { app, db } from '../../../Support/container.js'
-import { redirect } from '../../../Support/http.js'
-import { view } from '../../../Support/view.js'
+import { Controller } from '../controller.js'
+import { HASHER } from '../../providers/auth-service-provider.js'
+import { auth } from '../../support/auth.js'
+import { app, db } from '../../support/container.js'
+import { redirect } from '../../support/http.js'
+import { view } from '../../support/view.js'
 
 import type { Hasher } from '@plinthjs/encryption'
 import type { Request, Response } from '@plinthjs/http'
@@ -2694,11 +2697,11 @@ const authenticatedSessionController = `/**
 import { session } from '@plinthjs/session'
 import { validate } from '@plinthjs/validation'
 
-import { Controller } from '../Controller.js'
-import { DEMO_EMAIL, DEMO_PASSWORD } from '../../../../database/seeders/DatabaseSeeder.js'
-import { auth } from '../../../Support/auth.js'
-import { redirect } from '../../../Support/http.js'
-import { view } from '../../../Support/view.js'
+import { Controller } from '../controller.js'
+import { DEMO_EMAIL, DEMO_PASSWORD } from '../../database/seeders/database-seeder.js'
+import { auth } from '../../support/auth.js'
+import { redirect } from '../../support/http.js'
+import { view } from '../../support/view.js'
 
 import type { Request, Response } from '@plinthjs/http'
 
@@ -2742,10 +2745,10 @@ import { gracefulShutdown, HttpKernel, Router, securityHeaders, serve } from '@p
 import { startSession, verifyCsrfToken } from '@plinthjs/session'
 
 import { createApplication, ensureAppKey } from './bootstrap/app.js'
-import { shareCurrentUser } from './app/Http/Middleware/ShareCurrentUser.js'
-import { closeDatabase } from './app/Providers/AppServiceProvider.js'
-import { SESSION_MANAGER } from './app/Providers/AuthServiceProvider.js'
-import { setApplication } from './app/Support/container.js'
+import { shareCurrentUser } from './middleware/share-current-user.js'
+import { closeDatabase } from './providers/app-service-provider.js'
+import { SESSION_MANAGER } from './providers/auth-service-provider.js'
+import { setApplication } from './support/container.js'
 import { registerWebRoutes } from './routes/web.js'
 
 import type { SessionManager } from '@plinthjs/session'
@@ -2808,7 +2811,7 @@ import { NotFoundHttpException, Response } from '@plinthjs/http'
 import { existsSync, statSync } from 'node:fs'
 import { join, normalize, sep } from 'node:path'
 
-import { HomeController } from '../app/Http/Controllers/HomeController.js'
+import { HomeController } from '../controllers/home-controller.js'
 
 import type { Request, Router } from '@plinthjs/http'
 
@@ -2852,7 +2855,7 @@ import { Vite } from '@plinthjs/vite'
 
 import { join } from 'node:path'
 
-import { Controller } from './Controller.js'
+import { Controller } from './controller.js'
 
 import type { Request } from '@plinthjs/http'
 
@@ -2907,7 +2910,7 @@ import { Vite } from '@plinthjs/vite'
 
 import { join } from 'node:path'
 
-import { Controller } from './Controller.js'
+import { Controller } from './controller.js'
 
 import type { Request } from '@plinthjs/http'
 
@@ -3101,7 +3104,7 @@ const routesApi = `/**
  */
 import { Response } from '@plinthjs/http'
 
-import { HealthController } from '../app/Http/Controllers/HealthController.js'
+import { HealthController } from '../controllers/health-controller.js'
 
 import type { Router } from '@plinthjs/http'
 
@@ -3123,7 +3126,7 @@ const healthController = `/**
 import { Response } from '@plinthjs/http'
 import { validate } from '@plinthjs/validation'
 
-import { Controller } from './Controller.js'
+import { Controller } from './controller.js'
 
 import type { Request } from '@plinthjs/http'
 
@@ -3323,10 +3326,12 @@ const structureBlurb = `## Structure
 {{name}}/
 ├── public/                      # static files served as is (built frontend assets land here)
 ├── src/
-│   ├── app/
-│   │   ├── Http/Controllers/    # base Controller + your controllers
-│   │   ├── Models/User.ts       # typed query-builder helper
-│   │   └── Providers/AppServiceProvider.ts
+│   ├── controllers/             # base controller + your controllers
+│   ├── middleware/              # HTTP middleware
+│   ├── providers/               # service providers
+│   ├── models/user.ts           # typed query-builder helper
+│   ├── commands/                # console commands (migrate, db:seed, make:*, ...)
+│   ├── support/                 # small helpers (container, http, view, auth)
 │   ├── bootstrap/{app.ts, providers.ts}
 │   ├── config/{app.ts, database.ts}
 │   ├── database/{migrations, seeders, factories}/
@@ -3335,7 +3340,7 @@ const structureBlurb = `## Structure
 │   ├── console.ts               # console entry (run it with the plinth command)
 │   └── server.ts                # HTTP entry
 ├── storage/{app, framework, logs}/
-├── tests/{Feature, Unit}/
+├── tests/{feature, unit}/
 \`\`\`
 `
 
@@ -3505,10 +3510,10 @@ const sharedCore: readonly TemplateFile[] = [
   { path: 'src/config/queue.ts', contents: configQueue },
   { path: 'src/config/services.ts', contents: configServices },
   { path: 'src/config/session.ts', contents: configSession },
-  { path: 'src/app/Http/Controllers/Controller.ts', contents: baseController },
-  { path: 'src/app/Models/User.ts', contents: userModel },
-  { path: 'src/app/Database/MySqlDriver.ts', contents: mysqlDriver },
-  { path: 'src/app/Providers/AppServiceProvider.ts', contents: appServiceProvider },
+  { path: 'src/controllers/controller.ts', contents: baseController },
+  { path: 'src/models/user.ts', contents: userModel },
+  { path: 'src/database/mysql-driver.ts', contents: mysqlDriver },
+  { path: 'src/providers/app-service-provider.ts', contents: appServiceProvider },
   {
     path: 'src/database/migrations/0001_01_01_000000_create_users_table.ts',
     contents: migrationCreateUsers,
@@ -3521,28 +3526,28 @@ const sharedCore: readonly TemplateFile[] = [
     path: 'src/database/migrations/0001_01_01_000002_create_jobs_table.ts',
     contents: migrationCreateJobs,
   },
-  { path: 'src/database/factories/UserFactory.ts', contents: userFactory },
+  { path: 'src/database/factories/user-factory.ts', contents: userFactory },
   { path: 'src/routes/console.ts', contents: routesConsole },
   // The app() accessor + the plinth console commands, shared by every stack.
-  { path: 'src/app/Support/container.ts', contents: supportContainer },
-  { path: 'src/app/Support/http.ts', contents: supportHttp },
-  { path: 'src/app/Console/migrations.ts', contents: consoleMigrationsHelper },
-  { path: 'src/app/Console/Commands/MigrateCommand.ts', contents: migrateCommand },
+  { path: 'src/support/container.ts', contents: supportContainer },
+  { path: 'src/support/http.ts', contents: supportHttp },
+  { path: 'src/commands/migrations.ts', contents: consoleMigrationsHelper },
+  { path: 'src/commands/migrate-command.ts', contents: migrateCommand },
   {
-    path: 'src/app/Console/Commands/MigrateRollbackCommand.ts',
+    path: 'src/commands/migrate-rollback-command.ts',
     contents: migrateRollbackCommand,
   },
-  { path: 'src/app/Console/Commands/MigrateStatusCommand.ts', contents: migrateStatusCommand },
-  { path: 'src/app/Console/Commands/MigrateRefreshCommand.ts', contents: migrateRefreshCommand },
-  { path: 'src/app/Console/Commands/DbSeedCommand.ts', contents: dbSeedCommand },
-  { path: 'src/app/Console/Commands/RouteListCommand.ts', contents: routeListCommand },
-  { path: 'src/app/Console/Commands/KeyGenerateCommand.ts', contents: keyGenerateCommand },
-  { path: 'src/app/Console/Commands/InspireCommand.ts', contents: inspireCommand },
-  { path: 'src/app/Console/Commands/MakeControllerCommand.ts', contents: makeControllerCommand },
-  { path: 'src/app/Console/Commands/MakeModelCommand.ts', contents: makeModelCommand },
-  { path: 'src/app/Console/Commands/MakeMigrationCommand.ts', contents: makeMigrationCommand },
-  { path: 'src/app/Console/Commands/MakeSeederCommand.ts', contents: makeSeederCommand },
-  { path: 'src/app/Console/Commands/MakeMiddlewareCommand.ts', contents: makeMiddlewareCommand },
+  { path: 'src/commands/migrate-status-command.ts', contents: migrateStatusCommand },
+  { path: 'src/commands/migrate-refresh-command.ts', contents: migrateRefreshCommand },
+  { path: 'src/commands/db-seed-command.ts', contents: dbSeedCommand },
+  { path: 'src/commands/route-list-command.ts', contents: routeListCommand },
+  { path: 'src/commands/key-generate-command.ts', contents: keyGenerateCommand },
+  { path: 'src/commands/inspire-command.ts', contents: inspireCommand },
+  { path: 'src/commands/make-controller-command.ts', contents: makeControllerCommand },
+  { path: 'src/commands/make-model-command.ts', contents: makeModelCommand },
+  { path: 'src/commands/make-migration-command.ts', contents: makeMigrationCommand },
+  { path: 'src/commands/make-seeder-command.ts', contents: makeSeederCommand },
+  { path: 'src/commands/make-middleware-command.ts', contents: makeMiddlewareCommand },
   { path: 'public/robots.txt', contents: robotsTxt },
   // Keep the storage tree in git but ignore its runtime contents.
   { path: 'storage/app/.gitignore', contents: storageGitignore },
@@ -3550,8 +3555,8 @@ const sharedCore: readonly TemplateFile[] = [
   { path: 'storage/framework/sessions/.gitignore', contents: storageGitignore },
   { path: 'storage/framework/views/.gitignore', contents: storageGitignore },
   { path: 'storage/logs/.gitignore', contents: storageGitignore },
-  { path: 'tests/Feature/Example.test.ts', contents: featureTest },
-  { path: 'tests/Unit/Example.test.ts', contents: unitTest },
+  { path: 'tests/feature/example.test.ts', contents: featureTest },
+  { path: 'tests/unit/example.test.ts', contents: unitTest },
 ]
 
 /**
@@ -3565,29 +3570,29 @@ const plinthFiles: readonly TemplateFile[] = [
   { path: '.gitignore', contents: gitignoreServer },
   { path: 'README.md', contents: plinthReadme },
   { path: 'src/bootstrap/providers.ts', contents: bootstrapProvidersPlinth },
-  { path: 'src/database/seeders/DatabaseSeeder.ts', contents: databaseSeederPlinth },
+  { path: 'src/database/seeders/database-seeder.ts', contents: databaseSeederPlinth },
   { path: 'src/server.ts', contents: publicIndexPlinth },
   { path: 'src/routes/web.ts', contents: routesWebPlinth },
   // Providers + auth wiring.
-  { path: 'src/app/Providers/AuthServiceProvider.ts', contents: authServiceProvider },
-  { path: 'src/app/Auth/DatabaseUserProvider.ts', contents: databaseUserProvider },
+  { path: 'src/providers/auth-service-provider.ts', contents: authServiceProvider },
+  { path: 'src/auth/database-user-provider.ts', contents: databaseUserProvider },
   // Support helpers (view(), forms, current user). The app() accessor is in the shared core.
-  { path: 'src/app/Support/auth.ts', contents: supportAuth },
-  { path: 'src/app/Support/view.ts', contents: supportView },
+  { path: 'src/support/auth.ts', contents: supportAuth },
+  { path: 'src/support/view.ts', contents: supportView },
   { path: 'src/bootstrap/router.ts', contents: bootstrapRouterWeb },
   // Middleware.
-  { path: 'src/app/Http/Middleware/Authenticate.ts', contents: middlewareAuthenticate },
-  { path: 'src/app/Http/Middleware/RedirectIfAuthenticated.ts', contents: middlewareGuest },
-  { path: 'src/app/Http/Middleware/ShareCurrentUser.ts', contents: middlewareShareCurrentUser },
+  { path: 'src/middleware/authenticate.ts', contents: middlewareAuthenticate },
+  { path: 'src/middleware/redirect-if-authenticated.ts', contents: middlewareGuest },
+  { path: 'src/middleware/share-current-user.ts', contents: middlewareShareCurrentUser },
   // Controllers.
-  { path: 'src/app/Http/Controllers/HomeController.ts', contents: homeControllerPlinth },
-  { path: 'src/app/Http/Controllers/DashboardController.ts', contents: dashboardController },
+  { path: 'src/controllers/home-controller.ts', contents: homeControllerPlinth },
+  { path: 'src/controllers/dashboard-controller.ts', contents: dashboardController },
   {
-    path: 'src/app/Http/Controllers/Auth/RegisteredUserController.ts',
+    path: 'src/controllers/auth/registered-user-controller.ts',
     contents: registeredUserController,
   },
   {
-    path: 'src/app/Http/Controllers/Auth/AuthenticatedSessionController.ts',
+    path: 'src/controllers/auth/authenticated-session-controller.ts',
     contents: authenticatedSessionController,
   },
   // Views (layout + landing + auth + dashboard).
@@ -3606,10 +3611,10 @@ const reactFiles: readonly TemplateFile[] = [
   { path: 'README.md', contents: reactReadme },
   { path: 'src/bootstrap/providers.ts', contents: bootstrapProviders },
   { path: 'src/bootstrap/router.ts', contents: bootstrapRouterWeb },
-  { path: 'src/database/seeders/DatabaseSeeder.ts', contents: databaseSeeder },
+  { path: 'src/database/seeders/database-seeder.ts', contents: databaseSeeder },
   { path: 'src/server.ts', contents: publicIndexWeb },
   { path: 'src/routes/web.ts', contents: routesWebSpa },
-  { path: 'src/app/Http/Controllers/HomeController.ts', contents: homeControllerReact },
+  { path: 'src/controllers/home-controller.ts', contents: homeControllerReact },
   { path: 'vite.config.ts', contents: reactViteConfig },
   { path: 'src/resources/js/app.tsx', contents: reactEntry },
   { path: 'src/resources/css/app.css', contents: appCss },
@@ -3624,10 +3629,10 @@ const vueFiles: readonly TemplateFile[] = [
   { path: 'README.md', contents: vueReadme },
   { path: 'src/bootstrap/providers.ts', contents: bootstrapProviders },
   { path: 'src/bootstrap/router.ts', contents: bootstrapRouterWeb },
-  { path: 'src/database/seeders/DatabaseSeeder.ts', contents: databaseSeeder },
+  { path: 'src/database/seeders/database-seeder.ts', contents: databaseSeeder },
   { path: 'src/server.ts', contents: publicIndexWeb },
   { path: 'src/routes/web.ts', contents: routesWebSpa },
-  { path: 'src/app/Http/Controllers/HomeController.ts', contents: homeControllerVue },
+  { path: 'src/controllers/home-controller.ts', contents: homeControllerVue },
   { path: 'vite.config.ts', contents: vueViteConfig },
   { path: 'src/resources/js/app.ts', contents: vueEntry },
   { path: 'src/resources/js/App.vue', contents: vueApp },
@@ -3644,10 +3649,10 @@ const apiFiles: readonly TemplateFile[] = [
   { path: 'README.md', contents: apiReadme },
   { path: 'src/bootstrap/providers.ts', contents: bootstrapProviders },
   { path: 'src/bootstrap/router.ts', contents: bootstrapRouterApi },
-  { path: 'src/database/seeders/DatabaseSeeder.ts', contents: databaseSeeder },
+  { path: 'src/database/seeders/database-seeder.ts', contents: databaseSeeder },
   { path: 'src/server.ts', contents: publicIndexApi },
   { path: 'src/routes/api.ts', contents: routesApi },
-  { path: 'src/app/Http/Controllers/HealthController.ts', contents: healthController },
+  { path: 'src/controllers/health-controller.ts', contents: healthController },
 ]
 
 /**

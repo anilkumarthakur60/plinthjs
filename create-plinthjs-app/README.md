@@ -99,11 +99,13 @@ Every app keeps all of its code under `src/`, with static files, runtime data an
 ```
 blog/
 ├── src/
-│   ├── app/
-│   │   ├── Http/Controllers/        # base Controller + HomeController / HealthController
-│   │   ├── Models/User.ts           # typed query-builder helper
-│   │   ├── Database/MySqlDriver.ts   # mysql2-backed driver (used when DB_CONNECTION=mysql)
-│   │   └── Providers/AppServiceProvider.ts
+│   ├── controllers/             # base controller + home / health controllers
+│   ├── middleware/              # web stack: authenticate, redirect-if-authenticated, share-current-user
+│   ├── providers/               # app and auth service providers
+│   ├── auth/                    # web stack: the database user provider
+│   ├── models/user.ts           # typed query-builder helper
+│   ├── commands/                # migrate, db:seed, route:list, make:*, ... (one file each)
+│   ├── support/                 # container, http, view, auth helpers
 │   ├── bootstrap/{env.ts, app.ts, providers.ts}   # loads .env, then boots the app
 │   ├── config/                      # app, auth, cache, database, filesystems, hashing,
 │   │                                # logging, mail, queue, services, session
@@ -112,12 +114,13 @@ blog/
 │   ├── resources/                   # views (plinth) or js + css (vue/react)
 │   ├── database/
 │   │   ├── migrations/              # the default trio (see below)
-│   │   ├── seeders/DatabaseSeeder.ts
-│   │   └── factories/UserFactory.ts
+│   │   ├── seeders/database-seeder.ts
+│   │   ├── factories/user-factory.ts
+│   │   └── mysql-driver.ts          # mysql2-backed driver (used when DB_CONNECTION=mysql)
 │   └── routes/                      # web.ts | api.ts + console.ts (each wires GET /up)
 ├── public/robots.txt                # static files only
 ├── storage/{app, framework, logs}/  # each runtime dir carries a framework-style .gitignore
-├── tests/{Feature, Unit}/
+├── tests/{feature, unit}/
 └── package.json  tsconfig.json  .editorconfig  .env.example  .gitattributes  .gitignore
 ```
 
@@ -164,7 +167,7 @@ npx plinth migrate     # builds the schema with MySQL's SQL grammar
 ```
 
 `AppServiceProvider` reads `config/database.ts` and builds the connection for the selected driver:
-SQLite uses the built-in driver, while MySQL/MariaDB uses the app's `src/app/Database/MySqlDriver.ts`
+SQLite uses the built-in driver, while MySQL/MariaDB uses the app's `src/database/mysql-driver.ts`
 (backed by `mysql2`). The MySQL SQL dialect - backtick quoting, `AUTO_INCREMENT`, real column types,
 `ON DUPLICATE KEY UPDATE` - is supplied by `@plinthjs/database`, so migrations and queries Just Work on
 either engine.
@@ -197,9 +200,9 @@ npx plinth migrate
 npx plinth route:list
 ```
 
-The commands live in `src/app/Console/Commands/` and are registered in `src/routes/console.ts` - add
+The commands live in `src/commands/` and are registered in `src/routes/console.ts` - add
 your own command classes there. Database-aware commands resolve services through the `app()` helper
-(`src/app/Support/container.ts`).
+(`src/support/container.ts`).
 
 ## Requirements
 

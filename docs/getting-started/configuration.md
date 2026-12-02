@@ -130,7 +130,7 @@ The config files describe settings for the packages your app uses. A file such a
 
 ### Reading config in your code
 
-Inside the generated app, the `app()` helper in `src/app/Support/container.ts` returns the booted application, so any code that runs after boot can read settings:
+Inside the generated app, the `app()` helper in `src/support/container.ts` returns the booted application, so any code that runs after boot can read settings:
 
 ```ts
 import { app } from '../Support/container.js'

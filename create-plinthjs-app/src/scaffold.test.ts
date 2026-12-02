@@ -38,15 +38,15 @@ describe('scaffold', () => {
     expect(written).toContain('src/console.ts')
     expect(written).not.toContain('plinth')
     expect(written).toContain('src/bootstrap/app.ts')
-    expect(written).toContain('src/app/Http/Controllers/Controller.ts')
-    expect(written).toContain('src/app/Http/Controllers/HomeController.ts')
-    expect(written).toContain('src/app/Providers/AppServiceProvider.ts')
+    expect(written).toContain('src/controllers/controller.ts')
+    expect(written).toContain('src/controllers/home-controller.ts')
+    expect(written).toContain('src/providers/app-service-provider.ts')
     expect(written).toContain('src/database/migrations/0001_01_01_000000_create_users_table.ts')
     expect(written).toContain('src/resources/views/welcome.plinth')
     expect(written).toContain('storage/logs/.gitignore')
     expect(written).toContain('public/robots.txt')
-    expect(written).toContain('tests/Feature/Example.test.ts')
-    expect(written).toContain('tests/Unit/Example.test.ts')
+    expect(written).toContain('tests/feature/example.test.ts')
+    expect(written).toContain('tests/unit/example.test.ts')
 
     // A ready-to-run .env is generated with a fresh base64 APP_KEY (no manual key:generate).
     expect(written).toContain('.env')
@@ -79,16 +79,16 @@ describe('scaffold', () => {
     })
 
     // Auth wiring: provider, database user provider, middleware, and the auth controllers.
-    expect(written).toContain('src/app/Providers/AuthServiceProvider.ts')
-    expect(written).toContain('src/app/Auth/DatabaseUserProvider.ts')
-    expect(written).toContain('src/app/Http/Middleware/Authenticate.ts')
-    expect(written).toContain('src/app/Http/Middleware/RedirectIfAuthenticated.ts')
-    expect(written).toContain('src/app/Http/Middleware/ShareCurrentUser.ts')
-    expect(written).toContain('src/app/Http/Controllers/Auth/RegisteredUserController.ts')
-    expect(written).toContain('src/app/Http/Controllers/Auth/AuthenticatedSessionController.ts')
-    expect(written).toContain('src/app/Http/Controllers/DashboardController.ts')
-    expect(written).toContain('src/app/Support/view.ts')
-    expect(written).toContain('src/app/Support/container.ts')
+    expect(written).toContain('src/providers/auth-service-provider.ts')
+    expect(written).toContain('src/auth/database-user-provider.ts')
+    expect(written).toContain('src/middleware/authenticate.ts')
+    expect(written).toContain('src/middleware/redirect-if-authenticated.ts')
+    expect(written).toContain('src/middleware/share-current-user.ts')
+    expect(written).toContain('src/controllers/auth/registered-user-controller.ts')
+    expect(written).toContain('src/controllers/auth/authenticated-session-controller.ts')
+    expect(written).toContain('src/controllers/dashboard-controller.ts')
+    expect(written).toContain('src/support/view.ts')
+    expect(written).toContain('src/support/container.ts')
 
     // Views: a shared layout, the landing page, the auth forms, and the dashboard.
     expect(written).toContain('src/resources/views/layouts/app.plinth')
@@ -138,8 +138,8 @@ describe('scaffold', () => {
     }
 
     // A working mysql2-backed driver ships in the app; the framework stays dependency-free.
-    expect(written).toContain('src/app/Database/MySqlDriver.ts')
-    const driver = fs.files.get('/c/src/app/Database/MySqlDriver.ts') ?? ''
+    expect(written).toContain('src/database/mysql-driver.ts')
+    const driver = fs.files.get('/c/src/database/mysql-driver.ts') ?? ''
     expect(driver).toContain("requireModule('mysql2/promise')")
     expect(driver).toContain("readonly dialect = 'mysql'")
 
@@ -166,12 +166,12 @@ describe('scaffold', () => {
     const fs = new MemoryFs()
     scaffold({ name: 'mig-cmds', stack: 'web', targetDir: '/mc', fs })
 
-    const rollback = fs.files.get('/mc/src/app/Console/Commands/MigrateRollbackCommand.ts') ?? ''
+    const rollback = fs.files.get('/mc/src/commands/migrate-rollback-command.ts') ?? ''
     expect(rollback).toContain("'migrate:rollback {--step=}'")
     expect(rollback).not.toContain('--step=1')
     expect(rollback).toContain('step > 0 ? { step } : {}')
 
-    const make = fs.files.get('/mc/src/app/Console/Commands/MakeMigrationCommand.ts') ?? ''
+    const make = fs.files.get('/mc/src/commands/make-migration-command.ts') ?? ''
     expect(make).toContain("schema.table('{{ table }}'")
     expect(make).toContain('this.isCreate() ? CREATE_STUB : UPDATE_STUB')
   })
@@ -293,7 +293,7 @@ describe('scaffold', () => {
   it('configures MySQL for the api stack too (shared core)', () => {
     const fs = new MemoryFs()
     const written = scaffold({ name: 'shop-api', stack: 'api', targetDir: '/ca', fs })
-    expect(written).toContain('src/app/Database/MySqlDriver.ts')
+    expect(written).toContain('src/database/mysql-driver.ts')
     expect(written).toContain('src/config/session.ts')
     const pkg = JSON.parse(fs.files.get('/ca/package.json') ?? '{}') as {
       dependencies: Record<string, string>
@@ -306,8 +306,8 @@ describe('scaffold', () => {
     const written = scaffold({ name: 'cli', stack: 'web', targetDir: '/cli', fs })
 
     // The app() accessor + migrations loader + per-stack router builder.
-    expect(written).toContain('src/app/Support/container.ts')
-    expect(written).toContain('src/app/Console/migrations.ts')
+    expect(written).toContain('src/support/container.ts')
+    expect(written).toContain('src/commands/migrations.ts')
     expect(written).toContain('src/bootstrap/router.ts')
 
     //
@@ -326,7 +326,9 @@ describe('scaffold', () => {
       'MakeSeederCommand',
       'MakeMiddlewareCommand',
     ]) {
-      expect(written).toContain(`src/app/Console/Commands/${command}.ts`)
+      expect(written).toContain(
+        `src/commands/${command.replaceAll(/(?<!^)(?=[A-Z])/g, '-').toLowerCase()}.ts`,
+      )
     }
 
     // routes/console.ts registers them, and @plinthjs/support is a declared dependency (Str helpers).
@@ -348,12 +350,12 @@ describe('scaffold', () => {
     const fs = new MemoryFs()
     const written = scaffold({ name: 'my-api', stack: 'api', targetDir: '/api', fs })
 
-    expect(written).toContain('src/app/Http/Controllers/HealthController.ts')
+    expect(written).toContain('src/controllers/health-controller.ts')
     expect(written).toContain('src/routes/api.ts')
     // API stack has no views and no view dependency.
     expect(written).not.toContain('src/resources/views/welcome.plinth')
 
-    const controller = fs.files.get('/api/src/app/Http/Controllers/HealthController.ts') ?? ''
+    const controller = fs.files.get('/api/src/controllers/health-controller.ts') ?? ''
     expect(controller).toContain('Response.json')
 
     const pkg = JSON.parse(fs.files.get('/api/package.json') ?? '{}') as {
@@ -395,7 +397,7 @@ describe('scaffold', () => {
     expect(viteConfig).not.toContain('example-vite-plugin')
 
     // The React controller emits the Fast Refresh preamble; the Vue one does not.
-    const controller = fs.files.get('/r/src/app/Http/Controllers/HomeController.ts') ?? ''
+    const controller = fs.files.get('/r/src/controllers/home-controller.ts') ?? ''
     expect(controller).toContain('reactRefresh')
     expect(allContents(fs)).not.toContain('{{name}}')
   })
@@ -428,7 +430,7 @@ describe('scaffold', () => {
       targetDir: '/a2',
       fs,
     })
-    expect(written).toContain('src/app/Http/Controllers/HealthController.ts')
+    expect(written).toContain('src/controllers/health-controller.ts')
     expect(written).not.toContain('vite.config.ts')
   })
 
@@ -506,7 +508,7 @@ describe('generated app wiring', () => {
       expect(get('src/console.ts')).toContain('new StdinInput()')
       expect(get('src/console.ts')).toContain('runningInConsole: true')
       expect(get('src/bootstrap/app.ts')).toContain("srcPath: 'src'")
-      const provider = get('src/app/Providers/AppServiceProvider.ts')
+      const provider = get('src/providers/app-service-provider.ts')
       expect(provider).toContain('handlersFromConfig')
       expect(provider).toContain('Unsupported database driver')
       expect(get('.env.example')).toContain('FILE PATH for sqlite')
@@ -569,6 +571,20 @@ describe('the project layout', () => {
       expect(pkg.scripts?.['dev']).toBe('tsx watch src/server.ts')
       expect(pkg.scripts?.['start']).toBe('tsx src/server.ts')
       expect(pkg.scripts?.['build']).toContain('src/server.ts')
+    })
+  }
+
+  for (const { label, options } of layouts) {
+    it(`${label}: every generated folder and file name is lowercase and kebab-case`, () => {
+      const fs = new MemoryFs()
+      const written = scaffold({ name: 'layout-app', targetDir: '/layout', fs, ...options })
+      const allowed = new Set(['README.md', 'App.vue'])
+      const offenders = written.filter((file) =>
+        file.split('/').some((segment) => !allowed.has(segment) && !/^[a-z0-9._-]+$/.test(segment)),
+      )
+      expect(offenders).toEqual([])
+      // The old nested application folder is gone.
+      expect(written.some((file) => file.startsWith('src/app/'))).toBe(false)
     })
   }
 

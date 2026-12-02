@@ -85,7 +85,12 @@ matching file is added or changed. The default patterns are:
 src/resources/views/**
 src/resources/**/*.plinth
 src/routes/**
-src/app/**/*.ts
+src/controllers/**
+src/middleware/**
+src/models/**
+src/providers/**
+src/support/**
+src/auth/**
 resources/views/**
 resources/**/*.plinth
 routes/**

@@ -34,7 +34,7 @@ import type { Repository } from '@plinthjs/cache'
 export const Cache = createFacade<Repository>('cache')
 ```
 
-Put each facade in its own module (for example `src/app/Facades/Cache.ts`) and import it where you need it. The token can be a string, a symbol, or a class, exactly as with `container.make`:
+Put each facade in its own module (for example `src/facades/cache.ts`) and import it where you need it. The token can be a string, a symbol, or a class, exactly as with `container.make`:
 
 ```ts
 export const Clock = createFacade<ClockService>(ClockService)

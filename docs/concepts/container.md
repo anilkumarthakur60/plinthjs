@@ -24,7 +24,7 @@ container.bind(Symbol.for('app.db'), () => ({ connected: true })) // a symbol to
 container.bind(Mailer, () => new Mailer()) // a class used as a token
 ```
 
-Symbols avoid collisions between packages. The generated app uses them for its own bindings, for example `export const DB = Symbol.for('app.db')` in `src/app/Providers/AppServiceProvider.ts`, and resolves them with `app.make<Connection>(DB)`.
+Symbols avoid collisions between packages. The generated app uses them for its own bindings, for example `export const DB = Symbol.for('app.db')` in `src/providers/app-service-provider.ts`, and resolves them with `app.make<Connection>(DB)`.
 
 ::: info
 JavaScript has no way to read constructor parameter types at runtime, so the container does not autowire dependencies. You write the wiring yourself in a factory function, which keeps it explicit and type-checked.

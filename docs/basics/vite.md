@@ -75,7 +75,12 @@ With `refresh: true`, a second plugin named `plinth:refresh` is added for the de
 src/resources/views/**
 src/resources/**/*.plinth
 src/routes/**
-src/app/**/*.ts
+src/controllers/**
+src/middleware/**
+src/models/**
+src/providers/**
+src/support/**
+src/auth/**
 resources/views/**
 resources/**/*.plinth
 routes/**

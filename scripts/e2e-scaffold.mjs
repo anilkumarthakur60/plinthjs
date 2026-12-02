@@ -91,8 +91,31 @@ for (const name of names) {
   if (!existsSync(`apps/${app}`)) continue
   const cwd = `apps/${app}`
   run(`${app}: typecheck`, 'pnpm', ['exec', 'tsc', '--noEmit'], { cwd })
+  // The generators write into the new folders and import from their neighbours: compile the result.
+  const generate = (args) =>
+    run(`${app}: plinth ${args.join(' ')}`, 'pnpm', ['exec', 'plinth', ...args], { cwd })
+  generate(['make:controller', 'PostController', '--resource'])
+  generate(['make:middleware', 'EnsureAdmin'])
+  generate(['make:model', 'Post'])
+  generate(['make:seeder', 'PostSeeder'])
+  for (const file of [
+    'src/controllers/post-controller.ts',
+    'src/middleware/ensure-admin.ts',
+    'src/models/post.ts',
+    'src/database/seeders/post-seeder.ts',
+  ]) {
+    step(`${app}: generated ${file}`)
+    if (!existsSync(`${cwd}/${file}`)) failures.push(`${app}: ${file} was not generated`)
+  }
+  run(`${app}: typecheck the generated code`, 'pnpm', ['exec', 'tsc', '--noEmit'], { cwd })
   run(`${app}: plinth migrate`, 'pnpm', ['exec', 'plinth', 'migrate'], { cwd })
   run(`${app}: plinth db:seed`, 'pnpm', ['exec', 'plinth', 'db:seed'], { cwd })
+  run(
+    `${app}: plinth db:seed --class=PostSeeder`,
+    'pnpm',
+    ['exec', 'plinth', 'db:seed', '--class=PostSeeder'],
+    { cwd },
+  )
   run(`${app}: plinth route:list`, 'pnpm', ['exec', 'plinth', 'route:list'], { cwd })
   run(`${app}: test`, 'pnpm', ['test'], { cwd })
   run(`${app}: build`, 'pnpm', ['run', 'build'], { cwd })

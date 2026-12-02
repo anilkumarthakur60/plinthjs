@@ -2,7 +2,7 @@
 
 ## Introduction
 
-A generated Plinth application has a conventional layout, so you always know where a thing lives. All code lives under `src/`: the application, the HTTP entry `server.ts`, the console entry `console.ts`, and the views and frontend sources in `src/resources/`. Static files sit in `public/`, runtime files in `storage/`, and tests in `tests/`.
+A generated Plinth application has a conventional layout, so you always know where a thing lives. All code lives under `src/`, in lowercase, kebab-case folders: the application, the HTTP entry `server.ts`, the console entry `console.ts`, and the views and frontend sources in `src/resources/`. Static files sit in `public/`, runtime files in `storage/`, and tests in `tests/`.
 
 This page walks through the tree of the default web stack (server-rendered `.plinth` views with the authentication starter) folder by folder, and notes where the API, Vue, and React stacks differ. It describes what `create-plinthjs-app` actually generates; see [Installation](/getting-started/installation) for how to create one.
 
@@ -11,13 +11,19 @@ blog/
 ├── public/
 │   └── robots.txt
 ├── src/
-│   ├── app/
+│   ├── auth/
 │   ├── bootstrap/
+│   ├── commands/
 │   ├── config/
+│   ├── controllers/
 │   ├── database/
+│   ├── middleware/
+│   ├── models/
+│   ├── providers/
 │   ├── resources/
 │   │   └── views/
 │   ├── routes/
+│   ├── support/
 │   ├── console.ts
 │   └── server.ts
 ├── storage/
@@ -25,8 +31,8 @@ blog/
 │   ├── framework/
 │   └── logs/
 ├── tests/
-│   ├── Feature/
-│   └── Unit/
+│   ├── feature/
+│   └── unit/
 ├── .env
 ├── .env.example
 ├── .gitignore
@@ -73,18 +79,35 @@ The `plinth` command comes from the `@plinthjs/cli` package in `devDependencies`
 
 Everything that is application code lives in `src/`.
 
-### src/app
+Folder and file names are lowercase and kebab-case, and each folder has one job:
 
-The `app` directory holds the classes that make up your application.
+### src/controllers
 
-- `Http/Controllers` contains a base `Controller` that all your controllers extend, plus the controllers for each stack: `HomeController` and `DashboardController` in the web stack, `Auth/AuthenticatedSessionController` and `Auth/RegisteredUserController` for login and registration, and `HealthController` in the API stack. See [Controllers](/basics/controllers).
-- `Http/Middleware` contains the web stack's middleware: `Authenticate` (redirects guests to `/login`), `RedirectIfAuthenticated` (keeps signed-in users away from the login and register pages), and `ShareCurrentUser` (looks up the signed-in user once per request). See [Middleware](/basics/middleware).
-- `Providers` contains the service providers. `AppServiceProvider` binds the database connection, the logger, and the exception handler. The web stack adds `AuthServiceProvider`, which binds the password hasher, the session manager, and the user provider. See [Service Providers](/concepts/providers).
-- `Auth` (web stack) holds `DatabaseUserProvider`, which looks users up in the `users` table for the authentication guards. See [Authentication](/security/authentication).
-- `Models` holds `User.ts`, a typed helper over the query builder for the `users` table.
-- `Database` holds `MySqlDriver.ts`, the `mysql2`-backed driver used when `DB_CONNECTION` is `mysql` or `mariadb`.
-- `Console/Commands` holds the console commands: the migration and seed commands, `route:list`, `key:generate`, the `make:*` generators, and `inspire`. `Console/migrations.ts` discovers the migration files.
-- `Support` holds small helpers: `container.ts` (the `app()` and `db()` accessors), `http.ts` (`redirect`, `back`, a login throttle, and `forceJson`, which the API stack uses to make every error render as JSON), and in the web stack `view.ts` (the view renderer) and `auth.ts` (the session guard and `currentUser`).
+A base `controller.ts` that all your controllers extend, plus the controllers for each stack: `home-controller.ts` and `dashboard-controller.ts` in the web stack, `auth/authenticated-session-controller.ts` and `auth/registered-user-controller.ts` for login and registration, and `health-controller.ts` in the API stack. See [Controllers](/basics/controllers).
+
+### src/middleware
+
+The web stack's middleware: `authenticate.ts` (redirects guests to `/login`), `redirect-if-authenticated.ts` (keeps signed-in users away from the login and register pages), and `share-current-user.ts` (looks up the signed-in user once per request). See [Middleware](/basics/middleware).
+
+### src/providers
+
+The service providers. `app-service-provider.ts` binds the database connection, the logger, and the exception handler. The web stack adds `auth-service-provider.ts`, which binds the password hasher, the session manager, and the user provider. See [Service Providers](/concepts/providers).
+
+### src/auth
+
+Web stack only. `database-user-provider.ts` looks users up in the `users` table for the authentication guards. See [Authentication](/security/authentication).
+
+### src/models
+
+`user.ts`, a typed helper over the query builder for the `users` table.
+
+### src/commands
+
+The console commands: the migration and seed commands, `route:list`, `key:generate`, the `make:*` generators, and `inspire`, one file per command (for example `migrate-command.ts`). `migrations.ts` discovers the migration files.
+
+### src/support
+
+Small helpers: `container.ts` (the `app()` and `db()` accessors), `http.ts` (`redirect`, `back`, a login throttle, and `forceJson`, which the API stack uses to make every error render as JSON), and in the web stack `view.ts` (the view renderer) and `auth.ts` (the session guard and `currentUser`).
 
 ### src/bootstrap
 
@@ -115,9 +138,10 @@ See [Views](/basics/views). The Vue and React stacks have no `.plinth` views. Th
 
 ### src/database
 
+- `mysql-driver.ts` is the `mysql2`-backed driver used when `DB_CONNECTION` is `mysql` or `mariadb`.
 - `migrations` contains the default migrations: `create_users_table` (which also creates `password_reset_tokens` and `sessions`), `create_cache_table` (`cache` and `cache_locks`), and `create_jobs_table` (`jobs`, `job_batches`, and `failed_jobs`). File names start with a timestamp and run in order. See [Migrations](/database/migrations).
-- `seeders` contains `DatabaseSeeder.ts`. In the web stack it creates the demo account `test@example.com`. See [Seeding](/database/seeding).
-- `factories` contains `UserFactory.ts`, a small function that builds user rows for tests and seeders.
+- `seeders` contains `database-seeder.ts`. In the web stack it creates the demo account `test@example.com`. See [Seeding](/database/seeding).
+- `factories` contains `user-factory.ts`, a small function that builds user rows for tests and seeders.
 
 ### src/server.ts
 
@@ -140,7 +164,7 @@ The directory must be writable by the user that runs the application.
 
 ## tests
 
-`tests/Feature` and `tests/Unit` contain an example test each, run with Vitest. The feature example boots the application through `createApplication()` and checks the config; the unit example tests the user factory. See [Testing](/testing/overview).
+`tests/feature` and `tests/unit` contain an example test each, run with Vitest. The feature example boots the application through `createApplication()` and checks the config; the unit example tests the user factory. See [Testing](/testing/overview).
 
 ## Where to go next
 

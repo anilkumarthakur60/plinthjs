@@ -176,7 +176,7 @@ describe('refresh: true (the default watched paths)', () => {
         '/app/src/resources/views/welcome.plinth',
         '/app/src/resources/views/auth/login.plinth',
         '/app/src/routes/web.ts',
-        '/app/src/app/Http/Controllers/HomeController.ts',
+        '/app/src/controllers/home-controller.ts',
       ]),
     ).toEqual([true, true, true, true])
   })

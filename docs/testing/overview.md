@@ -14,7 +14,7 @@ A generated application already has Vitest installed and a `test` script that ru
 pnpm test
 ```
 
-It also contains a `tests/Feature` directory for tests that boot the application and a `tests/Unit` directory for tests of isolated classes. The generated feature test boots the real application and checks its configuration:
+It also contains a `tests/feature` directory for tests that boot the application and a `tests/unit` directory for tests of isolated classes. The generated feature test boots the real application and checks its configuration:
 
 ```ts
 import { describe, expect, it } from 'vitest'

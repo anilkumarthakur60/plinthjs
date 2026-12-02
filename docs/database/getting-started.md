@@ -35,14 +35,14 @@ An in-memory connection is the easiest way to experiment and to write tests: eve
 
 ### In a generated application
 
-A scaffolded app binds one `Connection` as a container singleton under the `DB` token (see `src/app/Providers/AppServiceProvider.ts`). It reads the default connection from `src/config/database.ts`, which is driven by environment variables:
+A scaffolded app binds one `Connection` as a container singleton under the `DB` token (see `src/providers/app-service-provider.ts`). It reads the default connection from `src/config/database.ts`, which is driven by environment variables:
 
 ```bash
 DB_CONNECTION=sqlite
 DB_DATABASE=storage/database.sqlite
 ```
 
-Anywhere in your code you can get the connection with the `db()` helper from `src/app/Support/container.ts`:
+Anywhere in your code you can get the connection with the `db()` helper from `src/support/container.ts`:
 
 ```ts
 import { db } from '../Support/container.js'
@@ -50,7 +50,7 @@ import { db } from '../Support/container.js'
 const users = await db().table('users').get()
 ```
 
-The generated config also describes `mysql`, `mariadb` and `pgsql` connections. The app ships a `mysql2`-backed driver in `src/app/Database/MySqlDriver.ts`, used when `DB_CONNECTION=mysql` (or `mariadb`). For Postgres you write the driver yourself, as described below.
+The generated config also describes `mysql`, `mariadb` and `pgsql` connections. The app ships a `mysql2`-backed driver in `src/database/mysql-driver.ts`, used when `DB_CONNECTION=mysql` (or `mariadb`). For Postgres you write the driver yourself, as described below.
 
 ## Supported databases and drivers
 

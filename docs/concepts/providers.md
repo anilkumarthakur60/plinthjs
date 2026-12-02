@@ -87,8 +87,8 @@ An application keeps its provider list in one file. In the generated app it is `
 ```ts
 import type { ServiceProviderClass } from '@plinthjs/core'
 
-import { AppServiceProvider } from '../app/Providers/AppServiceProvider.js'
-import { AuthServiceProvider } from '../app/Providers/AuthServiceProvider.js'
+import { AppServiceProvider } from '../providers/app-service-provider.js'
+import { AuthServiceProvider } from '../providers/auth-service-provider.js'
 
 export const providers: ServiceProviderClass[] = [AppServiceProvider, AuthServiceProvider]
 ```

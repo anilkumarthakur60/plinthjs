@@ -46,7 +46,7 @@ user?.getAuthIdentifier() // => 1
 
 ### Writing a database provider
 
-For a real application you implement `UserProvider` against your own storage. The generated application does exactly this with the query builder (`src/app/Auth/DatabaseUserProvider.ts`). The contract has five required methods:
+For a real application you implement `UserProvider` against your own storage. The generated application does exactly this with the query builder (`src/auth/database-user-provider.ts`). The contract has five required methods:
 
 ```ts
 import { GenericUser } from '@plinthjs/auth'

@@ -42,7 +42,7 @@ export const tagRequest: Middleware = (req, next) =>
   next(req.withAttribute('startedAt', Date.now())) // read later with req.attribute('startedAt')
 ```
 
-A scaffolded application keeps its middleware in `src/app/Http/Middleware/`, and the generated `make:middleware` command creates a file there that exports a factory returning a `Middleware`:
+A scaffolded application keeps its middleware in `src/middleware/`, and the generated `make:middleware` command creates a file there that exports a factory returning a `Middleware`:
 
 ```ts
 export function authenticate(): Middleware {

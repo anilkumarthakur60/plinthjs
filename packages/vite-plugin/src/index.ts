@@ -47,15 +47,20 @@ interface ResolvedOptions {
 }
 
 /**
- * Default paths watched for a full reload when `refresh: true`: views, routes and application code
- * under `src/` (the generated layout), plus the same folders at the project root for projects that
- * keep them there.
+ * Default paths watched for a full reload when `refresh: true`: views, routes and server code under
+ * `src/` (the generated layout, where `src/resources/js` is left to Vite's own hot reload), plus the
+ * same folders at the project root for projects that keep them there.
  */
 const DEFAULT_REFRESH_PATHS = [
   'src/resources/views/**',
   'src/resources/**/*.plinth',
   'src/routes/**',
-  'src/app/**/*.ts',
+  'src/controllers/**',
+  'src/middleware/**',
+  'src/models/**',
+  'src/providers/**',
+  'src/support/**',
+  'src/auth/**',
   'resources/views/**',
   'resources/**/*.plinth',
   'routes/**',

@@ -76,6 +76,14 @@ async function isPublished({ name, version }) {
   throw new Error(`Could not reach the registry to check ${name}@${version}`)
 }
 
+/**
+ * npm answers 409 when this exact version is already published or staged, which happens when an
+ * earlier run (or a re-run right after a release) publishes it while the registry's own lookup is
+ * still catching up. That is "already done", not a failure.
+ */
+const ALREADY_PUBLISHED =
+  /E409|Cannot publish over (?:the )?previously (?:published|staged) version/i
+
 function publishOnce(pkg) {
   const result = spawnSync('pnpm', ['publish', '--no-git-checks', '--access', 'public'], {
     cwd: pkg.path,
@@ -88,7 +96,7 @@ function publishOnce(pkg) {
       .filter((line) => !line.startsWith('npm warn'))
       .join('\n'),
   )
-  return { ok: result.status === 0, output }
+  return { ok: result.status === 0, output, alreadyThere: ALREADY_PUBLISHED.test(output) }
 }
 
 function tag(pkg) {
@@ -128,8 +136,16 @@ async function main() {
 
     console.log(`publish  ${pkg.name}@${pkg.version}`)
     let published = false
+    let alreadyThere = false
     for (let attempt = 1; attempt <= retries && !published; attempt++) {
-      const { ok, output } = publishOnce(pkg)
+      const result = publishOnce(pkg)
+      const { ok, output } = result
+      if (result.alreadyThere) {
+        alreadyThere = true
+        published = true
+        console.log(`skip     ${pkg.name}@${pkg.version} (npm already has this version)`)
+        break
+      }
       // The registry can lag a moment behind a successful PUT, so trust either signal.
       published = ok || (await isPublished(pkg))
       if (published) break
@@ -148,8 +164,9 @@ async function main() {
       break
     }
 
-    if (published) tag(pkg)
-    else failed.add(pkg.name)
+    // An already-published version was tagged by the run that published it.
+    if (published && !alreadyThere) tag(pkg)
+    else if (!published) failed.add(pkg.name)
     if (needed.has(pkg.name)) await sleep(delayMs)
   }
 

@@ -1,6 +1,6 @@
 {
   "name": "@plinthjs/support",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "description": "Plinth foundation: collections, fluent string/array/number helpers, pipeline, and shared utilities.",
   "keywords": [
     "plinth",

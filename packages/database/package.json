@@ -1,6 +1,6 @@
 {
   "name": "@plinthjs/database",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "description": "Plinth database layer: connections, a fluent query builder, SQL grammar, and a driver seam (node:sqlite first).",
   "keywords": [
     "plinth",

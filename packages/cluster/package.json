@@ -1,6 +1,6 @@
 {
   "name": "@plinthjs/cluster",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "description": "Plinth persistent high-throughput app server.",
   "keywords": [
     "plinth",

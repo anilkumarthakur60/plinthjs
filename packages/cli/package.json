@@ -1,6 +1,6 @@
 {
   "name": "@plinthjs/cli",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "description": "The plinth command line tool: run an application console from any folder, scaffold new apps, and inspect the project.",
   "keywords": [
     "plinth",

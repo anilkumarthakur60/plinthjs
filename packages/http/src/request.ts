@@ -16,12 +16,7 @@ import type { IncomingMessage } from 'node:http'
 
 /** A JSON-ish value the body parser may produce. */
 export type JsonValue =
-  | string
-  | number
-  | boolean
-  | null
-  | JsonValue[]
-  | { [key: string]: JsonValue }
+  string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue }
 
 /**
  * Which peers are trusted to set forwarding headers (`X-Forwarded-For`, `X-Real-IP`,
@@ -31,9 +26,7 @@ export type JsonValue =
  * headers are ignored and {@link Request.ip} is the socket address.
  */
 export type TrustedProxies =
-  | boolean
-  | readonly string[]
-  | ((address: string | undefined) => boolean)
+  boolean | readonly string[] | ((address: string | undefined) => boolean)
 
 /** The shape used to construct a {@link Request} synthetically (tests build these directly). */
 export interface RequestInit {

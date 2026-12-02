@@ -541,7 +541,9 @@ describe('Dispatcher - queued listeners', () => {
     let called = 0
     events.listen(
       'e',
-      queued(() => void called++),
+      queued(() => {
+        called++
+      }),
     )
 
     await events.dispatch('e')
@@ -555,7 +557,9 @@ describe('Dispatcher - queued listeners', () => {
     let called = 0
     events.listen(
       'user.created',
-      queued(() => void called++),
+      queued(() => {
+        called++
+      }),
     )
 
     const results = await events.dispatch('user.created', { id: 7 })
@@ -647,7 +651,9 @@ describe('Dispatcher - queued listeners', () => {
     let inline = 0
     events.listen(
       'e',
-      queued(() => void inline++),
+      queued(() => {
+        inline++
+      }),
     )
 
     // Default seam runs inline.

@@ -77,7 +77,7 @@ describe('Context - stacks, when, flush', () => {
 
   it('push throws when the key holds a non-array value', () => {
     const ctx = new Context().add('scalar', 1)
-    expect(() => ctx.push('scalar', 'x')).toThrowError(
+    expect(() => ctx.push('scalar', 'x')).toThrow(
       'Unable to push value onto context stack for key [scalar].',
     )
   })
@@ -87,7 +87,7 @@ describe('Context - stacks, when, flush', () => {
     ctx.pushHidden('trace', 'a').pushHidden('trace', 'b')
     expect(ctx.getHidden('trace')).toEqual(['a', 'b'])
     ctx.addHidden('scalar', true)
-    expect(() => ctx.pushHidden('scalar', 'x')).toThrowError(
+    expect(() => ctx.pushHidden('scalar', 'x')).toThrow(
       'Unable to push value onto hidden context stack for key [scalar].',
     )
   })

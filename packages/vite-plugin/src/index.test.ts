@@ -76,6 +76,7 @@ describe('config hook', () => {
     expect(config.build?.outDir).toBe('public/build')
     expect(config.build?.manifest).toBe(true)
     expect(config.build?.emptyOutDir).toBe(true)
+    // eslint-disable-next-line @typescript-eslint/no-deprecated
     expect(config.build?.rollupOptions?.input).toEqual(['resources/js/app.tsx'])
   })
 

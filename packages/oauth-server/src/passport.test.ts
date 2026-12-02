@@ -174,7 +174,7 @@ describe('ScopeRegistry & resolveScopes', () => {
   it('rejects an over-broad scope the client is not allowed (invalid_scope)', () => {
     // Scope is defined in the registry, but the client is not permitted it.
     expect(() => resolveScopes(['users:write'], ['users:read'], registry())).toThrow(OAuthError)
-    expect(() => resolveScopes(['users:write'], ['users:read'], registry())).toThrowError(
+    expect(() => resolveScopes(['users:write'], ['users:read'], registry())).toThrow(
       /not permitted/,
     )
   })
@@ -256,7 +256,7 @@ describe('authorization_code grant with PKCE (S256)', () => {
         redirect_uri: 'https://spa.test/callback',
         code_verifier: 'totally-wrong-verifier',
       }),
-    ).rejects.toThrowError(OAuthError)
+    ).rejects.toThrow(OAuthError)
 
     // The failed (wrong-verifier) attempt must NOT have consumed the code.
     const tokens = await srv.issueToken('authorization_code', {
@@ -303,7 +303,7 @@ describe('authorization_code grant with PKCE (S256)', () => {
         redirect_uri: 'https://spa.test/callback',
         code_verifier: verifier,
       }),
-    ).rejects.toThrowError(OAuthError)
+    ).rejects.toThrow(OAuthError)
   })
 
   it('denial redirects with error=access_denied and echoes state, issuing no code', async () => {
@@ -340,7 +340,7 @@ describe('authorization_code grant with PKCE (S256)', () => {
         redirect_uri: 'https://spa.test/callback',
         scope: 'users:read',
       }),
-    ).rejects.toThrowError(OAuthError)
+    ).rejects.toThrow(OAuthError)
     // Unsupported challenge method → invalid_request.
     await expect(
       srv.validateAuthorizationRequest({
@@ -351,7 +351,7 @@ describe('authorization_code grant with PKCE (S256)', () => {
         code_challenge: 'x',
         code_challenge_method: 'plain',
       }),
-    ).rejects.toThrowError(OAuthError)
+    ).rejects.toThrow(OAuthError)
   })
 
   it('rejects a redirect URI not registered for the client (invalid_request)', async () => {
@@ -464,7 +464,7 @@ describe('refresh_token grant - rotation', () => {
         client_secret: 'client-secret',
         refresh_token: first.refreshToken!,
       }),
-    ).rejects.toThrowError(OAuthError)
+    ).rejects.toThrow(OAuthError)
 
     // The carried-over user id survives rotation.
     expect(rotated.accessTokenRecord.userId).toBe('user-jane')
@@ -475,14 +475,14 @@ describe('refresh_token grant - rotation', () => {
     const grant = new RefreshTokenGrant(deps({ clients: new ArrayClientStore([client]) }))
     await expect(
       grant.issue({ clientId: client.id, clientSecret: 'client-secret', refreshToken: 'garbage' }),
-    ).rejects.toThrowError(OAuthError)
+    ).rejects.toThrow(OAuthError)
     await expect(
       grant.issue({
         clientId: client.id,
         clientSecret: 'client-secret',
         refreshToken: 'unknown.secret',
       }),
-    ).rejects.toThrowError(OAuthError)
+    ).rejects.toThrow(OAuthError)
   })
 })
 
@@ -656,7 +656,7 @@ describe('AuthorizationServer.revokeToken', () => {
         client_secret: 'client-secret',
         refresh_token: tokens.refreshToken!,
       }),
-    ).rejects.toThrowError(OAuthError)
+    ).rejects.toThrow(OAuthError)
   })
 
   it('returns false for an unknown token rather than throwing (RFC 7009)', async () => {

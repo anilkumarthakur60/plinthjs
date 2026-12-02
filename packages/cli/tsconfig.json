@@ -1,5 +1,5 @@
 {
   "extends": "../../tsconfig.base.json",
-  "compilerOptions": { "outDir": "dist", "noEmit": true, "types": ["vitest/globals"] },
+  "compilerOptions": { "outDir": "dist", "noEmit": true, "types": ["vitest/globals", "node"] },
   "include": ["src"]
 }

@@ -127,6 +127,8 @@ function plinthPlugin(options: ResolvedOptions): Plugin {
           manifest: true,
           outDir,
           emptyOutDir: true,
+          // Vite 5 to 7 read `rollupOptions`; Vite 8 still honours it as a deprecated alias.
+          // eslint-disable-next-line @typescript-eslint/no-deprecated
           rollupOptions: { input: options.input },
         },
         server: { cors: true },

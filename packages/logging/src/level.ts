@@ -13,14 +13,7 @@
  * {@link LOG_LEVELS}.
  */
 export type LogLevel =
-  | 'debug'
-  | 'info'
-  | 'notice'
-  | 'warning'
-  | 'error'
-  | 'critical'
-  | 'alert'
-  | 'emergency'
+  'debug' | 'info' | 'notice' | 'warning' | 'error' | 'critical' | 'alert' | 'emergency'
 
 /** Every {@link LogLevel} in ascending-severity order - handy for iteration and validation. */
 export const LOG_LEVELS: readonly LogLevel[] = [

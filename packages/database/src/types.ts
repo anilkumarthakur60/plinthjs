@@ -82,8 +82,7 @@ export type JoinClause =
     }
 
 export type OrderClause =
-  | { type: 'basic'; column: Column; direction: Direction }
-  | { type: 'raw'; sql: string }
+  { type: 'basic'; column: Column; direction: Direction } | { type: 'raw'; sql: string }
 
 export interface Aggregate {
   fn: 'count' | 'sum' | 'avg' | 'min' | 'max'

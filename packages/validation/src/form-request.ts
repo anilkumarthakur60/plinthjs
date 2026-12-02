@@ -73,8 +73,8 @@ export abstract class FormRequest {
   }
 
   /** Hook to customise the validator (inject seams, add `sometimes()`/`after()` hooks, …). */
-  protected withValidator(validator: Validator): void {
-    void validator
+  protected withValidator(_validator: Validator): void {
+    // Intentionally empty: subclasses override this hook.
   }
 
   /** The data to validate - the merged request input by default. */

@@ -251,9 +251,7 @@ Str.of('  Hello World  ').trim().slug().append('-x').prepend('p-').upper().value
 
 Str.of('abcdefghij').limit(5).toString() // => 'abcde...'
 Str.of('abc').contains('b') // => true
-Str.of(
-  '',
-).isEmpty() // => true
+Str.of('').isEmpty() // => true
 `${Str.of('x')}` // => 'x'
 ```
 

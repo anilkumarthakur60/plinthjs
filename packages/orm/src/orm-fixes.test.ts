@@ -511,4 +511,5 @@ describe('item 14: model pagination and resource links', () => {
   })
 })
 
+// eslint-disable-next-line @typescript-eslint/no-meaningless-void-operator
 void ConnectionDataSource

@@ -254,8 +254,7 @@ interface Pending {
 
 /** A subscription registration, a discriminated union so the right handler signature is invoked. */
 type Subscription =
-  | { pattern: false; handler: MessageHandler }
-  | { pattern: true; handler: PMessageHandler }
+  { pattern: false; handler: MessageHandler } | { pattern: true; handler: PMessageHandler }
 
 /** Reply frames Redis pushes in subscriber mode that this connection routes rather than resolves. */
 const PUSH_KINDS = new Set([

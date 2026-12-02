@@ -10,12 +10,7 @@ import { Collection } from './collection'
 
 /** A value accepted by {@link Uri.withQuery}: scalars stringify, arrays become `key[]` lists. */
 export type UriQueryValue =
-  | string
-  | number
-  | boolean
-  | null
-  | undefined
-  | readonly (string | number | boolean)[]
+  string | number | boolean | null | undefined | readonly (string | number | boolean)[]
 
 /** The parsed components of a URI reference. */
 interface UriParts {

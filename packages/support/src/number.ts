@@ -159,10 +159,9 @@ export const Num = {
    * Best-effort parse of an integer from a string: strips grouping separators, currency
    * symbols, spaces, and any other non `[0-9+-]` characters, then {@link Number.parseInt}.
    * Returns `NaN` when unparseable. English-only best effort - there is no `Intl` reverse
-   * parser, so `locale` is accepted but unused.
+   * parser, so `_locale` is accepted but unused.
    */
-  parseInt(value: string, locale?: string): number {
-    void locale
+  parseInt(value: string, _locale?: string): number {
     const cleaned = value.replaceAll(/[^\d+-]/g, '')
     return Number.parseInt(cleaned, 10)
   },
@@ -170,10 +169,9 @@ export const Num = {
   /**
    * Best-effort parse of a float from a string: like {@link Num.parseInt} but keeps a
    * single decimal point. Returns `NaN` when unparseable. English-only best effort, so
-   * `locale` is accepted but unused.
+   * `_locale` is accepted but unused.
    */
-  parseFloat(value: string, locale?: string): number {
-    void locale
+  parseFloat(value: string, _locale?: string): number {
     const cleaned = value.replaceAll(/[^\d+.-]/g, '')
     const firstDot = cleaned.indexOf('.')
     const normalized =

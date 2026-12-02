@@ -209,7 +209,7 @@ describe('DatabaseSessionStore', () => {
 
   it('rejects a table name that is not a bare identifier', () => {
     const { database } = fakeDatabase()
-    expect(() => new DatabaseSessionStore(database, { table: 'sessions; drop' })).toThrowError(
+    expect(() => new DatabaseSessionStore(database, { table: 'sessions; drop' })).toThrow(
       /Invalid session table name/,
     )
   })

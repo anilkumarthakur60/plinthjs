@@ -41,14 +41,7 @@ export type ReportSink = (error: unknown, context: Record<string, unknown>) => v
 
 /** The log severities an exception may be reported at - the PSR-3 / `level()` levels. */
 export type LogLevel =
-  | 'debug'
-  | 'info'
-  | 'notice'
-  | 'warning'
-  | 'error'
-  | 'critical'
-  | 'alert'
-  | 'emergency'
+  'debug' | 'info' | 'notice' | 'warning' | 'error' | 'critical' | 'alert' | 'emergency'
 
 /** A base HTTP error carrying a status code. The `HttpException` equivalent. */
 export class HttpException extends Error {

@@ -74,29 +74,77 @@ export interface MigrationStatusEntry {
   ran: boolean
 }
 
+/** Options for {@link Migrator}. */
+export interface MigratorOptions {
+  /**
+   * The table that records which migrations ran. Defaults to `migrations`. Set it to share a
+   * database with another tool that already owns a `migrations` table.
+   */
+  table?: string
+}
+
+/**
+ * Thrown when the migrations table already exists but is not one this migrator created: another
+ * application or tool that shares the database owns a table of the same name with a different
+ * shape. Nothing has been changed when this is thrown.
+ */
+export class MigrationsTableError extends Error {
+  constructor(
+    readonly table: string,
+    readonly missing: readonly string[],
+  ) {
+    super(
+      `The "${table}" table already exists in this database but has no ${missing
+        .map((column) => `"${column}"`)
+        .join(' or ')} column, so it was not created by Plinth. ` +
+        'It most likely belongs to another application that shares this database. ' +
+        'Use a database of its own for this app (DB_DATABASE), or record Plinth migrations in a ' +
+        'different table (DB_MIGRATIONS_TABLE, or the `table` option of Migrator). ' +
+        'No data has been changed.',
+    )
+    this.name = 'MigrationsTableError'
+  }
+}
+
 /**
  * `Migrator` - runs and rolls back {@link Migration}s, tracking applied migrations in a
- * `migrations` table.
+ * ledger table (`migrations` unless {@link MigratorOptions.table} says otherwise).
  */
 export class Migrator {
-  constructor(private readonly connection: Connection) {}
+  private readonly table: string
 
-  /** Create the `migrations` bookkeeping table if it does not yet exist. */
+  constructor(
+    private readonly connection: Connection,
+    options: MigratorOptions = {},
+  ) {
+    this.table = options.table ?? 'migrations'
+  }
+
+  /**
+   * Create the ledger table if it does not yet exist; if it does, check that it is ours, so a
+   * `migrations` table left by another tool fails with an explanation instead of a SQL error.
+   */
   private async ensureMigrationsTable(): Promise<void> {
     const schema = new Schema(this.connection)
-    if (!(await schema.hasTable('migrations'))) {
-      await schema.create('migrations', (table) => {
-        table.increments('id')
-        table.string('name').unique()
-        table.integer('batch')
-      })
+    if (await schema.hasTable(this.table)) {
+      const missing: string[] = []
+      for (const column of ['name', 'batch']) {
+        if (!(await schema.hasColumn(this.table, column))) missing.push(column)
+      }
+      if (missing.length > 0) throw new MigrationsTableError(this.table, missing)
+      return
     }
+    await schema.create(this.table, (table) => {
+      table.increments('id')
+      table.string('name').unique()
+      table.integer('batch')
+    })
   }
 
   /** The names of every migration already applied, in application order. */
   async ran(): Promise<string[]> {
     await this.ensureMigrationsTable()
-    return this.connection.table('migrations').orderBy('batch').orderBy('id').pluck<string>('name')
+    return this.connection.table(this.table).orderBy('batch').orderBy('id').pluck<string>('name')
   }
 
   /** The subset of `migrations` that have not yet been applied. */
@@ -112,7 +160,7 @@ export class Migrator {
    */
   async status(migrations: MigrationEntry[]): Promise<MigrationStatusEntry[]> {
     await this.ensureMigrationsTable()
-    const rows = await this.connection.table('migrations').select('name', 'batch').get()
+    const rows = await this.connection.table(this.table).select('name', 'batch').get()
     const batches = new Map(rows.map((row) => [String(row['name']), Number(row['batch'])]))
     return migrations.map(({ name }) => ({
       name,
@@ -123,7 +171,7 @@ export class Migrator {
 
   /** The next batch number - one greater than the highest recorded batch (1 when empty). */
   private async nextBatchNumber(): Promise<number> {
-    const max = await this.connection.table('migrations').max('batch')
+    const max = await this.connection.table(this.table).max('batch')
     return max + 1
   }
 
@@ -144,7 +192,7 @@ export class Migrator {
         await this.connection.transaction(async (tx) => {
           await migration.up(new Schema(tx))
           // A dry run shows the migration's own SQL, not the ledger's bookkeeping.
-          if (!options.pretend) await tx.table('migrations').insert({ name, batch })
+          if (!options.pretend) await tx.table(this.table).insert({ name, batch })
         })
         ran.push(name)
       }
@@ -163,7 +211,7 @@ export class Migrator {
   private async migrationsForRollback(options: RollbackOptions): Promise<string[]> {
     if (options.step !== undefined && options.step > 0) {
       return this.connection
-        .table('migrations')
+        .table(this.table)
         .where('batch', '>=', 1)
         .orderByDesc('batch')
         .orderByDesc('name')
@@ -172,15 +220,15 @@ export class Migrator {
     }
     if (options.batch !== undefined && options.batch > 0) {
       return this.connection
-        .table('migrations')
+        .table(this.table)
         .where('batch', options.batch)
         .orderByDesc('name')
         .pluck<string>('name')
     }
-    const lastBatch = await this.connection.table('migrations').max('batch')
+    const lastBatch = await this.connection.table(this.table).max('batch')
     if (!lastBatch) return []
     return this.connection
-      .table('migrations')
+      .table(this.table)
       .where('batch', lastBatch)
       .orderByDesc('name')
       .pluck<string>('name')
@@ -215,7 +263,7 @@ export class Migrator {
         if (!migration) continue
         await this.connection.transaction(async (tx) => {
           await migration.down(new Schema(tx))
-          if (!options.pretend) await tx.table('migrations').where('name', name).delete()
+          if (!options.pretend) await tx.table(this.table).where('name', name).delete()
         })
         rolledBack.push(name)
       }
@@ -234,7 +282,7 @@ export class Migrator {
     const byName = new Map(migrations.map((entry) => [entry.name, entry.migration]))
 
     const names = await this.connection
-      .table('migrations')
+      .table(this.table)
       .orderByDesc('batch')
       .orderByDesc('id')
       .pluck<string>('name')
@@ -247,7 +295,7 @@ export class Migrator {
         if (!migration) continue
         await this.connection.transaction(async (tx) => {
           await migration.down(new Schema(tx))
-          if (!options.pretend) await tx.table('migrations').where('name', name).delete()
+          if (!options.pretend) await tx.table(this.table).where('name', name).delete()
         })
         rolledBack.push(name)
       }

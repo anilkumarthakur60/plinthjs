@@ -604,3 +604,28 @@ describe('the project layout', () => {
     expect(fs.files.has('/layout/src/resources/tsconfig.json')).toBe(true)
   })
 })
+
+describe('the migrations table setting', () => {
+  it('is read from DB_MIGRATIONS_TABLE once, and every migrate command goes through makeMigrator', () => {
+    const fs = new MemoryFs()
+    scaffold({ name: 'ledger-app', stack: 'web', targetDir: '/ledger', fs })
+    const config = fs.files.get('/ledger/src/config/database.ts') ?? ''
+    expect(config.match(/^\s+migrations:/gm)).toHaveLength(1)
+    expect(config).toContain("migrations: env('DB_MIGRATIONS_TABLE', 'migrations')")
+    expect(fs.files.get('/ledger/.env.example')).toContain('# DB_MIGRATIONS_TABLE=migrations')
+
+    for (const command of [
+      'migrate-command',
+      'migrate-rollback-command',
+      'migrate-status-command',
+      'migrate-refresh-command',
+    ]) {
+      const source = fs.files.get(`/ledger/src/commands/${command}.ts`) ?? ''
+      expect(source).toContain('makeMigrator(db)')
+      expect(source).not.toContain('new Migrator(')
+    }
+    expect(fs.files.get('/ledger/src/commands/migrations.ts')).toContain(
+      "app().config.string('database.migrations', 'migrations')",
+    )
+  })
+})

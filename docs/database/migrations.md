@@ -450,6 +450,27 @@ const entries = [{ name: 'create_users', migration: new CreateUsers() }]
 await migrator.run(entries)
 ```
 
+### Sharing a database with another tool
+
+The ledger table is called `migrations` by default. That is a very common name, and if the database already belongs to another application (a different framework, an older project, a database someone else created), a `migrations` table may already exist with a different shape. Plinth checks the table before using it, and if it has no `name` or `batch` column it stops with a clear message and changes nothing:
+
+```text
+MigrationsTableError: The "migrations" table already exists in this database but has no "name"
+column, so it was not created by Plinth. It most likely belongs to another application that shares
+this database. Use a database of its own for this app (DB_DATABASE), or record Plinth migrations in
+a different table (DB_MIGRATIONS_TABLE, or the `table` option of Migrator). No data has been changed.
+```
+
+You have two ways out. The cleaner one is a database of its own for the app. If you do have to share one, record Plinth's migrations in a table with a different name:
+
+```ts
+const migrator = new Migrator(db, { table: 'plinth_migrations' })
+```
+
+The other tool's `migrations` table is never read or written. In a generated app, set `DB_MIGRATIONS_TABLE=plinth_migrations` in `.env`; the `migrate`, `migrate:rollback`, `migrate:refresh` and `migrate:status` commands all use it. For the packaged commands, pass `migrationsTable` to `migrateCommands(connection, { migrationsTable: 'plinth_migrations' })`.
+
+Be careful with `migrate:fresh` on a shared database: it drops every table in the database, including the other tool's.
+
 ### Reporting status
 
 ```ts

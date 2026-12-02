@@ -72,6 +72,50 @@ async function boot(app, port) {
 
 const scaffolder = fileURLToPath(new URL('../create-plinthjs-app/dist/index.js', import.meta.url))
 mkdirSync('apps', { recursive: true })
+/** Run plinth in `cwd` with extra environment variables; returns the exit code and all output. */
+function plinthQuietly(cwd, args, env = {}) {
+  const result = spawnSync('pnpm', ['exec', 'plinth', ...args], {
+    cwd,
+    encoding: 'utf8',
+    env: { ...process.env, ...env },
+  })
+  return { code: result.status, output: `${result.stdout}${result.stderr}` }
+}
+
+function sharedDatabaseScenario(app, cwd) {
+  step(`${app}: a migrations table made by another tool`)
+  const database = `${cwd}/storage/database.sqlite`
+  rmSync(database, { force: true })
+  const seed = spawnSync(
+    'node',
+    [
+      '-e',
+      `const { DatabaseSync } = require('node:sqlite'); const db = new DatabaseSync(${JSON.stringify(database)}); db.exec('create table migrations (id integer primary key, migration text, batch integer)'); db.exec("insert into migrations (migration, batch) values ('2020_01_01_000000_create_accounts', 1)"); db.close()`,
+    ],
+    { encoding: 'utf8' },
+  )
+  if (seed.status !== 0) {
+    failures.push(`${app}: could not create the foreign migrations table: ${seed.stderr}`)
+    return
+  }
+  const refused = plinthQuietly(cwd, ['migrate'])
+  if (refused.code === 0 || !refused.output.includes('not created by Plinth')) {
+    failures.push(`${app}: migrate should refuse a migrations table it did not create`)
+    console.error(refused.output)
+  } else {
+    console.log('refused with a clear message')
+  }
+  const shared = { DB_MIGRATIONS_TABLE: 'plinth_migrations' }
+  for (const args of [['migrate'], ['migrate:refresh', '--seed'], ['migrate:status']]) {
+    const result = plinthQuietly(cwd, args, shared)
+    if (result.code !== 0) {
+      failures.push(`${app}: plinth ${args.join(' ')} with DB_MIGRATIONS_TABLE failed`)
+      console.error(result.output)
+    }
+  }
+  rmSync(database, { force: true })
+}
+
 for (const name of names) rmSync(`apps/e2e-${name}`, { recursive: true, force: true })
 
 for (const name of names) {
@@ -108,7 +152,16 @@ for (const name of names) {
     if (!existsSync(`${cwd}/${file}`)) failures.push(`${app}: ${file} was not generated`)
   }
   run(`${app}: typecheck the generated code`, 'pnpm', ['exec', 'tsc', '--noEmit'], { cwd })
+  // A database that another tool already uses has its own `migrations` table. Plinth must say so
+  // plainly and change nothing; then DB_MIGRATIONS_TABLE lets the two share the database.
+  if (name === 'web') sharedDatabaseScenario(app, cwd)
   run(`${app}: plinth migrate`, 'pnpm', ['exec', 'plinth', 'migrate'], { cwd })
+  run(
+    `${app}: plinth migrate:refresh --seed`,
+    'pnpm',
+    ['exec', 'plinth', 'migrate:refresh', '--seed'],
+    { cwd },
+  )
   run(`${app}: plinth db:seed`, 'pnpm', ['exec', 'plinth', 'db:seed'], { cwd })
   run(
     `${app}: plinth db:seed --class=PostSeeder`,

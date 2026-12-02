@@ -186,6 +186,7 @@ APP_KEY=base64:...
 DB_CONNECTION=sqlite
 # DB_DATABASE is a file path for sqlite and a database name for mysql/mariadb
 DB_DATABASE=storage/database.sqlite
+# DB_MIGRATIONS_TABLE=migrations   # only if the database is shared with another tool's migrations table
 SESSION_DRIVER=file
 ```
 

@@ -25,10 +25,12 @@ export interface DatabaseCommandsOptions {
   migrationsPath?: string
   /** The seeders directory used when `--path` is not given. Defaults to `database/seeders`. */
   seedersPath?: string
+  /** The table that records which migrations ran. Defaults to `migrations`. */
+  migrationsTable?: string
 }
 
 /** What `configure` may call: every bindable command has a connection and a default directory. */
-type Bindable = Pick<MigrateCommand, 'usingConnection' | 'usingPath'>
+type Bindable = Pick<MigrateCommand, 'usingConnection' | 'usingPath' | 'usingTable'>
 
 /**
  * Subclass `base`, running `configure` on every instance the Kernel builds (statics are inherited).
@@ -66,6 +68,7 @@ export function migrateCommands(
     bound(base, (command) => {
       command.usingConnection(connection)
       if (options.migrationsPath !== undefined) command.usingPath(options.migrationsPath)
+      if (options.migrationsTable !== undefined) command.usingTable(options.migrationsTable)
     }),
   )
   const make = options.migrationsPath

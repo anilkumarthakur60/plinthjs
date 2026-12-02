@@ -126,6 +126,30 @@ describe('migrateCommands / seedCommands - no subclassing needed', () => {
     expect(await new Schema(db).hasTable('widgets')).toBe(false)
   })
 
+  it('records migrations in the table named by migrationsTable', async () => {
+    const migrations = path.join(dir, 'migrations')
+    await mkdir(migrations)
+    await writeFile(
+      path.join(migrations, '2024_01_01_000000_create_widgets.ts'),
+      `import { Migration } from '../../migrations'\nexport default class extends Migration {\n async up(s) { await s.create('widgets', (t) => t.id()) }\n async down(s) { await s.dropIfExists('widgets') }\n}\n`,
+    )
+    // Another tool already owns a `migrations` table in this database.
+    await db.statement(
+      'create table migrations (id integer primary key, migration text, batch integer)',
+    )
+    const commands = migrateCommands(db, {
+      migrationsPath: migrations,
+      migrationsTable: 'plinth_migrations',
+    })
+    const { code } = await run(commands, ['migrate'])
+    expect(code).toBe(0)
+    expect(await new Schema(db).hasTable('widgets')).toBe(true)
+    expect(await db.table('plinth_migrations').pluck('name')).toEqual([
+      '2024_01_01_000000_create_widgets',
+    ])
+    expect(await db.table('migrations').get()).toEqual([])
+  })
+
   it('db:seed runs DatabaseSeeder from the seeders directory and --class picks another', async () => {
     const seeders = path.join(dir, 'seeders')
     await mkdir(seeders)

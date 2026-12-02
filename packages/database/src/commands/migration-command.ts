@@ -15,6 +15,13 @@ const TRANSACTION_CONTROL = /^(?:begin|commit|rollback|savepoint|release)\b/i
 export abstract class MigrationCommand extends DatabaseCommand {
   private migrationEntries: MigrationEntry[] | undefined
   private defaultPath: string | undefined
+  private ledgerTable: string | undefined
+
+  /** Record migrations in this table instead of `migrations` (to share a database with another tool). */
+  usingTable(table: string): this {
+    this.ledgerTable = table
+    return this
+  }
 
   /** Set the migrations directory used when `--path` is not given. */
   usingPath(directory: string): this {
@@ -52,7 +59,9 @@ export abstract class MigrationCommand extends DatabaseCommand {
   /** A {@link Migrator} bound to {@link requireConnection}'s connection, or `undefined` if unset. */
   protected async newMigrator(): Promise<Migrator | undefined> {
     const connection = await this.requireConnection()
-    return connection ? new Migrator(connection) : undefined
+    return connection
+      ? new Migrator(connection, this.ledgerTable === undefined ? {} : { table: this.ledgerTable })
+      : undefined
   }
 
   /**

@@ -109,6 +109,9 @@ DB_CONNECTION=sqlite
 # (storage/database.sqlite) and a DATABASE NAME for mysql/mariadb (e.g. my_app).
 # Supported drivers: sqlite, mysql, mariadb. Any other driver (such as pgsql) throws at boot.
 DB_DATABASE=storage/database.sqlite
+# The table that records which migrations ran. Set this if the database is shared with another
+# application that already has a migrations table.
+# DB_MIGRATIONS_TABLE=migrations
 
 # MySQL / MariaDB (used when DB_CONNECTION=mysql or mariadb).
 DB_HOST=127.0.0.1
@@ -417,7 +420,9 @@ export default {
     },
   },
 
-  migrations: 'migrations',
+  // Change it (DB_MIGRATIONS_TABLE) when this app shares a database with another tool that
+  // already has a \`migrations\` table.
+  migrations: env('DB_MIGRATIONS_TABLE', 'migrations'),
 }
 `
 
@@ -1094,7 +1099,20 @@ import { readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
-import type { Migration, MigrationEntry } from '@plinthjs/database'
+import { Migrator } from '@plinthjs/database'
+
+import { app } from '../support/container.js'
+
+import type { Connection, Migration, MigrationEntry } from '@plinthjs/database'
+
+/**
+ * A {@link Migrator} that records migrations in the table named by \`database.migrations\`
+ * (DB_MIGRATIONS_TABLE, default \`migrations\`). Point it at a table of its own when this
+ * app shares a database with another tool that already owns a \`migrations\` table.
+ */
+export function makeMigrator(db: Connection): Migrator {
+  return new Migrator(db, { table: app().config.string('database.migrations', 'migrations') })
+}
 
 /** Load every migration under src/database/migrations, sorted by file name (timestamp order). */
 export async function loadMigrations(): Promise<MigrationEntry[]> {
@@ -1115,11 +1133,10 @@ export async function loadMigrations(): Promise<MigrationEntry[]> {
 `
 
 const migrateCommand = `import { Command } from '@plinthjs/console'
-import { Migrator } from '@plinthjs/database'
 
 import { DB } from '../providers/app-service-provider.js'
 import { app } from '../support/container.js'
-import { loadMigrations } from './migrations.js'
+import { loadMigrations, makeMigrator } from './migrations.js'
 
 import type { Connection } from '@plinthjs/database'
 
@@ -1130,7 +1147,7 @@ export class MigrateCommand extends Command {
 
   override async handle(): Promise<number> {
     const db = app().make<Connection>(DB)
-    const ran = await new Migrator(db).run(await loadMigrations())
+    const ran = await makeMigrator(db).run(await loadMigrations())
     if (ran.length === 0) {
       this.info('Nothing to migrate.')
     } else {
@@ -1142,11 +1159,10 @@ export class MigrateCommand extends Command {
 `
 
 const migrateRollbackCommand = `import { Command } from '@plinthjs/console'
-import { Migrator } from '@plinthjs/database'
 
 import { DB } from '../providers/app-service-provider.js'
 import { app } from '../support/container.js'
-import { loadMigrations } from './migrations.js'
+import { loadMigrations, makeMigrator } from './migrations.js'
 
 import type { Connection } from '@plinthjs/database'
 
@@ -1160,7 +1176,7 @@ export class MigrateRollbackCommand extends Command {
     const step = Number(this.option('step'))
     // Same contract as the packaged command and Migrator: no --step means the whole last batch.
     const options = Number.isInteger(step) && step > 0 ? { step } : {}
-    const rolledBack = await new Migrator(db).rollback(await loadMigrations(), options)
+    const rolledBack = await makeMigrator(db).rollback(await loadMigrations(), options)
     if (rolledBack.length === 0) {
       this.info('Nothing to rollback.')
     } else {
@@ -1172,11 +1188,10 @@ export class MigrateRollbackCommand extends Command {
 `
 
 const migrateStatusCommand = `import { Command } from '@plinthjs/console'
-import { Migrator } from '@plinthjs/database'
 
 import { DB } from '../providers/app-service-provider.js'
 import { app } from '../support/container.js'
-import { loadMigrations } from './migrations.js'
+import { loadMigrations, makeMigrator } from './migrations.js'
 
 import type { Connection } from '@plinthjs/database'
 
@@ -1187,7 +1202,7 @@ export class MigrateStatusCommand extends Command {
 
   override async handle(): Promise<number> {
     const db = app().make<Connection>(DB)
-    const ran = new Set(await new Migrator(db).ran())
+    const ran = new Set(await makeMigrator(db).ran())
     const rows = (await loadMigrations()).map((entry) => [
       ran.has(entry.name) ? 'Yes' : 'No',
       entry.name,
@@ -1203,11 +1218,10 @@ export class MigrateStatusCommand extends Command {
 `
 
 const migrateRefreshCommand = `import { Command } from '@plinthjs/console'
-import { Migrator } from '@plinthjs/database'
 
 import { DB } from '../providers/app-service-provider.js'
 import { app } from '../support/container.js'
-import { loadMigrations } from './migrations.js'
+import { loadMigrations, makeMigrator } from './migrations.js'
 
 import type { Connection } from '@plinthjs/database'
 
@@ -1218,7 +1232,7 @@ export class MigrateRefreshCommand extends Command {
 
   override async handle(): Promise<number> {
     const db = app().make<Connection>(DB)
-    const migrator = new Migrator(db)
+    const migrator = makeMigrator(db)
     const entries = await loadMigrations()
 
     const rolledBack = await migrator.rollback(entries, Number.MAX_SAFE_INTEGER)

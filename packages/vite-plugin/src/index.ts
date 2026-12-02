@@ -22,7 +22,7 @@ import type { ConfigEnv, Plugin, ResolvedConfig, UserConfig, ViteDevServer } fro
 
 /** Configuration for the Plinth Vite plugin - the conventional first-party Vite plugin options equivalent. */
 export interface PlinthViteOptions {
-  /** The entrypoint(s) Vite bundles, e.g. `'resources/js/app.tsx'` or a list. */
+  /** The entrypoint(s) Vite bundles, e.g. `'src/resources/js/app.tsx'` or a list. */
   input: string | string[]
   /** The web root served by the app. Default `'public'`. */
   publicDirectory?: string
@@ -46,12 +46,19 @@ interface ResolvedOptions {
   refresh: string[]
 }
 
-/** Default paths watched for a full reload when `refresh: true`. */
+/**
+ * Default paths watched for a full reload when `refresh: true`: views, routes and application code
+ * under `src/` (the generated layout), plus the same folders at the project root for projects that
+ * keep them there.
+ */
 const DEFAULT_REFRESH_PATHS = [
+  'src/resources/views/**',
+  'src/resources/**/*.plinth',
+  'src/routes/**',
+  'src/app/**/*.ts',
   'resources/views/**',
   'resources/**/*.plinth',
   'routes/**',
-  'src/app/**/*.ts',
 ]
 
 /** The dev-server URL `@plinthjs/vite` falls back to when the hot file is empty. */
@@ -63,7 +70,7 @@ const DEFAULT_DEV_URL = 'http://localhost:5173'
  *
  * ```ts
  * import plinth from '@plinthjs/vite-plugin'
- * export default defineConfig({ plugins: [plinth({ input: ['resources/js/app.tsx'], refresh: true })] })
+ * export default defineConfig({ plugins: [plinth({ input: ['src/resources/js/app.tsx'], refresh: true })] })
  * ```
  */
 export function plinth(config: string | string[] | PlinthViteOptions): Plugin[] {

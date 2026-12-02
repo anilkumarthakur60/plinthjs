@@ -3,13 +3,13 @@
  * files shipped alongside `dist/`). Each stack maps to an ordered list of `{ path, contents }` files
  * whose `contents` carry `{{name}}` / `{{plinthVersion}}` placeholders that {@link scaffold} replaces.
  *
- * The generated tree mirrors a default application's directory structure - `app/Http/Controllers`,
+ * The generated tree keeps all code under `src/` (the TypeScript compilation root): `app/Http/Controllers`,
  * `app/Models`, `app/Providers`, `bootstrap/`, `config/`, `database/{migrations,seeders,factories}`,
- * `routes/`, plus top-level `public/`, `resources/`, `storage/`, `tests/`, and an `plinth` console -
- * with the source rooted under `src/` (the TypeScript compilation root) the way. It targets the
- * real public APIs of `@plinthjs/core`, `@plinthjs/http`, `@plinthjs/console`, `@plinthjs/database`, `@plinthjs/view`,
- * `@plinthjs/vite`, and `@plinthjs/validation`, so a freshly scaffolded app boots, migrates, and runs `plinth`.
- */
+ * `resources/` (views and frontend sources), `routes/`, the HTTP entry `server.ts` and the console entry
+ * `console.ts`. Static files (`public/`), runtime data (`storage/`) and `tests/` stay at the project root.
+ * It targets the real public APIs of `@plinthjs/core`, `@plinthjs/http`, `@plinthjs/console`,
+ * `@plinthjs/database`, `@plinthjs/view`, `@plinthjs/vite`, and `@plinthjs/validation`, so a freshly
+ * scaffolded app boots, migrates, and runs `plinth`. */
 
 /** A single file to write during scaffolding: a project-relative `path` and its `contents`. */
 export interface TemplateFile {
@@ -159,7 +159,8 @@ const tsconfigJson = `{
     "skipLibCheck": true,
     "outDir": "dist"
   },
-  "include": ["src", "public", "tests"]
+  "include": ["src", "tests"],
+  "exclude": ["src/resources"]
 }
 `
 
@@ -195,7 +196,7 @@ Allow: /
 const bootstrapApp = `/**
  * Create and bootstrap the application. Merges the config tree,
  * constructs the Application (container + config + provider lifecycle), registers and boots the
- * service providers, and returns the ready application. Shared by the HTTP entry (public/index.ts)
+ * service providers, and returns the ready application. Shared by the HTTP entry (src/server.ts)
  * and the console entry (plinth).
  */
 import './env.js'
@@ -1034,7 +1035,7 @@ import { Hasher } from '@plinthjs/encryption'
 
 import type { Connection } from '@plinthjs/database'
 
-/** The seeded demo account, pre-filled on the login form (see resources/views/auth/login.plinth). */
+/** The seeded demo account, pre-filled on the login form (see src/resources/views/auth/login.plinth). */
 export const DEMO_EMAIL = 'test@example.com'
 export const DEMO_PASSWORD = 'password'
 
@@ -1765,7 +1766,7 @@ describe('UserFactory', () => {
 })
 `
 
-// ── HTTP entry (public/index.ts) ────────────────────────────────────────────────
+// ── HTTP entry (src/server.ts) ────────────────────────────────────────────────
 
 const publicIndexWeb = `/**
  * The HTTP entry point. Bootstraps the application, builds the
@@ -1774,10 +1775,10 @@ const publicIndexWeb = `/**
 import { env } from '@plinthjs/core'
 import { gracefulShutdown, HttpKernel, Router, securityHeaders, serve } from '@plinthjs/http'
 
-import { createApplication, ensureAppKey } from '../src/bootstrap/app.js'
-import { closeDatabase } from '../src/app/Providers/AppServiceProvider.js'
-import { setApplication } from '../src/app/Support/container.js'
-import { registerWebRoutes } from '../src/routes/web.js'
+import { createApplication, ensureAppKey } from './bootstrap/app.js'
+import { closeDatabase } from './app/Providers/AppServiceProvider.js'
+import { setApplication } from './app/Support/container.js'
+import { registerWebRoutes } from './routes/web.js'
 
 async function bootstrap(): Promise<void> {
   const app = await createApplication()
@@ -1814,11 +1815,11 @@ const publicIndexApi = `/**
 import { env } from '@plinthjs/core'
 import { cors, gracefulShutdown, HttpKernel, Router, serve } from '@plinthjs/http'
 
-import { createApplication, ensureAppKey } from '../src/bootstrap/app.js'
-import { closeDatabase } from '../src/app/Providers/AppServiceProvider.js'
-import { setApplication } from '../src/app/Support/container.js'
-import { forceJson } from '../src/app/Support/http.js'
-import { registerApiRoutes } from '../src/routes/api.js'
+import { createApplication, ensureAppKey } from './bootstrap/app.js'
+import { closeDatabase } from './app/Providers/AppServiceProvider.js'
+import { setApplication } from './app/Support/container.js'
+import { forceJson } from './app/Support/http.js'
+import { registerApiRoutes } from './routes/api.js'
 
 async function bootstrap(): Promise<void> {
   const app = await createApplication()
@@ -1857,7 +1858,7 @@ bootstrap().catch((error: unknown) => {
 const routesWebPlinth = `/**
  * Web routes. The landing page is public;
  * the dashboard requires authentication; the login/register pages are for guests only. Auth state is
- * shared with every request by the ShareCurrentUser global middleware (see public/index.ts).
+ * shared with every request by the ShareCurrentUser global middleware (see src/server.ts).
  */
 import { Response } from '@plinthjs/http'
 
@@ -1897,7 +1898,7 @@ export function registerWebRoutes(router: Router): void {
 
 const homeControllerPlinth = `/**
  * Serves the welcome page. Renders the
- * resources/views/welcome.plinth template (which extends layouts/app) through the shared view helper,
+ * src/resources/views/welcome.plinth template (which extends layouts/app) through the shared view helper,
  * so the navigation reflects whether the visitor is signed in.
  */
 import { Controller } from './Controller.js'
@@ -2200,7 +2201,7 @@ const dashboardPlinth = `@extends('layouts.app')
     </div>
     <p style="margin-top:2rem;color:var(--muted)">
       This protected page is rendered by <code>DashboardController</code> and guarded by the
-      <code>authenticate</code> middleware. Edit <code>resources/views/dashboard.plinth</code> to build out your app.
+      <code>authenticate</code> middleware. Edit <code>src/resources/views/dashboard.plinth</code> to build out your app.
     </p>
   </div>
 @endsection
@@ -2395,7 +2396,7 @@ export function db(): Connection {
 
 const supportView = `/**
  * The view helper. Builds a {@link ViewEngine} from every
- * \`.plinth\` template under resources/views (dotted view names, e.g. \`auth/login.plinth\` -> \`auth.login\`),
+ * \`.plinth\` template under src/resources/views (dotted view names, e.g. \`auth/login.plinth\` -> \`auth.login\`),
  * shares the app name, and injects the per-request data every page needs: the CSRF token, the signed-in
  * user, the flashed status message, validation errors, and an \`old()\` accessor for form repopulation.
  */
@@ -2415,9 +2416,9 @@ const APP_NAME = '{{name}}'
 
 let engine: ViewEngine | undefined
 
-/** The resources/views directory of the running app. */
+/** The src/resources/views directory of the running app. */
 function viewsRoot(): string {
-  return join(process.cwd(), 'resources', 'views')
+  return join(process.cwd(), 'src', 'resources', 'views')
 }
 
 /** Turn an absolute template path into its dotted view name (\`auth/login.plinth\` -> \`auth.login\`). */
@@ -2740,12 +2741,12 @@ import { env } from '@plinthjs/core'
 import { gracefulShutdown, HttpKernel, Router, securityHeaders, serve } from '@plinthjs/http'
 import { startSession, verifyCsrfToken } from '@plinthjs/session'
 
-import { createApplication, ensureAppKey } from '../src/bootstrap/app.js'
-import { shareCurrentUser } from '../src/app/Http/Middleware/ShareCurrentUser.js'
-import { closeDatabase } from '../src/app/Providers/AppServiceProvider.js'
-import { SESSION_MANAGER } from '../src/app/Providers/AuthServiceProvider.js'
-import { setApplication } from '../src/app/Support/container.js'
-import { registerWebRoutes } from '../src/routes/web.js'
+import { createApplication, ensureAppKey } from './bootstrap/app.js'
+import { shareCurrentUser } from './app/Http/Middleware/ShareCurrentUser.js'
+import { closeDatabase } from './app/Providers/AppServiceProvider.js'
+import { SESSION_MANAGER } from './app/Providers/AuthServiceProvider.js'
+import { setApplication } from './app/Support/container.js'
+import { registerWebRoutes } from './routes/web.js'
 
 import type { SessionManager } from '@plinthjs/session'
 
@@ -2871,7 +2872,7 @@ export class HomeController extends Controller {
   /** GET / - the HTML shell that boots the React app. */
   index(_request: Request): Response {
     const v = assets()
-    const head = \`\${v.reactRefresh()}\${v.tags(['resources/js/app.tsx'])}\`
+    const head = \`\${v.reactRefresh()}\${v.tags(['src/resources/js/app.tsx'])}\`
     return Response.html(shell(head))
   }
 
@@ -2925,7 +2926,7 @@ function assets(): Vite {
 export class HomeController extends Controller {
   /** GET / - the HTML shell that boots the Vue app. */
   index(_request: Request): Response {
-    const head = assets().tags(['resources/js/app.ts'])
+    const head = assets().tags(['src/resources/js/app.ts'])
     return Response.html(shell(head))
   }
 
@@ -2966,7 +2967,7 @@ import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 
 export default defineConfig({
-  plugins: [plinth({ input: ['resources/js/app.tsx'], refresh: true }), react()],
+  plugins: [plinth({ input: ['src/resources/js/app.tsx'], refresh: true }), react()],
 })
 `
 
@@ -2975,7 +2976,7 @@ import vue from '@vitejs/plugin-vue'
 import { defineConfig } from 'vite'
 
 export default defineConfig({
-  plugins: [plinth({ input: ['resources/js/app.ts'], refresh: true }), vue()],
+  plugins: [plinth({ input: ['src/resources/js/app.ts'], refresh: true }), vue()],
 })
 `
 
@@ -3002,7 +3003,7 @@ function App() {
     <main className="card">
       <h1>{{name}}</h1>
       <p>
-        A Plinth + React app. Edit <code>resources/js/app.tsx</code> and save.
+        A Plinth + React app. Edit <code>src/resources/js/app.tsx</code> and save.
       </p>
       <p>{message}</p>
     </main>
@@ -3047,7 +3048,7 @@ onMounted(async () => {
 <template>
   <main class="card">
     <h1>{{name}}</h1>
-    <p>A Plinth + Vue app. Edit <code>resources/js/App.vue</code> and save.</p>
+    <p>A Plinth + Vue app. Edit <code>src/resources/js/App.vue</code> and save.</p>
     <p>{{ message }}</p>
   </main>
 </template>
@@ -3154,9 +3155,9 @@ const plinthPackageJson = `{
     "node": ">=22"
   },
   "scripts": {
-    "dev": "tsx watch public/index.ts",
-    "start": "tsx public/index.ts",
-    "build": "tsup public/index.ts --format esm --target es2022",
+    "dev": "tsx watch src/server.ts",
+    "start": "tsx src/server.ts",
+    "build": "tsup src/server.ts --format esm --target es2022",
     "plinth": "plinth",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"
@@ -3196,9 +3197,9 @@ const apiPackageJson = `{
     "node": ">=22"
   },
   "scripts": {
-    "dev": "tsx watch public/index.ts",
-    "start": "tsx public/index.ts",
-    "build": "tsup public/index.ts --format esm --target es2022",
+    "dev": "tsx watch src/server.ts",
+    "start": "tsx src/server.ts",
+    "build": "tsup src/server.ts --format esm --target es2022",
     "plinth": "plinth",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"
@@ -3234,9 +3235,9 @@ const reactPackageJson = `{
     "node": ">=22"
   },
   "scripts": {
-    "dev": "tsx watch public/index.ts",
-    "start": "tsx public/index.ts",
-    "build": "tsup public/index.ts --format esm --target es2022",
+    "dev": "tsx watch src/server.ts",
+    "start": "tsx src/server.ts",
+    "build": "tsup src/server.ts --format esm --target es2022",
     "plinth": "plinth",
     "frontend:dev": "vite",
     "frontend:build": "vite build",
@@ -3281,9 +3282,9 @@ const vuePackageJson = `{
     "node": ">=22"
   },
   "scripts": {
-    "dev": "tsx watch public/index.ts",
-    "start": "tsx public/index.ts",
-    "build": "tsup public/index.ts --format esm --target es2022",
+    "dev": "tsx watch src/server.ts",
+    "start": "tsx src/server.ts",
+    "build": "tsup src/server.ts --format esm --target es2022",
     "plinth": "plinth",
     "frontend:dev": "vite",
     "frontend:build": "vite build",
@@ -3320,16 +3321,19 @@ const structureBlurb = `## Structure
 
 \`\`\`
 {{name}}/
+├── public/                      # static files served as is (built frontend assets land here)
 ├── src/
 │   ├── app/
 │   │   ├── Http/Controllers/    # base Controller + your controllers
-│   │   ├── Models/User.ts       # typed query-builder helper (a thin query-builder helper)
+│   │   ├── Models/User.ts       # typed query-builder helper
 │   │   └── Providers/AppServiceProvider.ts
 │   ├── bootstrap/{app.ts, providers.ts}
 │   ├── config/{app.ts, database.ts}
 │   ├── database/{migrations, seeders, factories}/
-│   └── routes/                  # web.ts / api.ts + console.ts
-├── public/index.ts              # HTTP entry (public/index.ts)
+│   ├── resources/               # views and frontend sources
+│   ├── routes/                  # web.ts / api.ts + console.ts
+│   ├── console.ts               # console entry (run it with the plinth command)
+│   └── server.ts                # HTTP entry
 ├── storage/{app, framework, logs}/
 ├── tests/{Feature, Unit}/
 \`\`\`
@@ -3338,7 +3342,7 @@ const structureBlurb = `## Structure
 const plinthReadme = `# {{name}}
 
 A [Plinth](https://github.com/) web application (server-rendered \`.plinth\` views), scaffolded with
-\`create-plinthjs-app\`. Its directory layout mirrors a default app, rooted under \`src/\`.
+\`create-plinthjs-app\`. All code lives under \`src/\`; \`public/\`, \`storage/\` and \`tests/\` sit at the root.
 
 ## Getting started
 
@@ -3410,7 +3414,7 @@ use \`workspace:*\` ranges instead.
 const reactReadme = `# {{name}}
 
 A [Plinth](https://github.com/) web app with a **Vite + React** frontend, scaffolded with
-\`create-plinthjs-app\`. Its directory layout mirrors a default app, rooted under \`src/\`.
+\`create-plinthjs-app\`. All code lives under \`src/\`; \`public/\`, \`storage/\` and \`tests/\` sit at the root.
 
 ## Getting started
 
@@ -3420,12 +3424,12 @@ Run the Vite dev server and the Plinth server side by side:
 cp .env.example .env
 npm install
 npx plinth migrate    # create the SQLite schema
-npm run frontend:dev       # Vite - HMR for resources/js/* on :5173
+npm run frontend:dev       # Vite - HMR for src/resources/js/* on :5173
 npm run dev                # Plinth - serves the shell + /api/message on :3000
 \`\`\`
 
 Plinth serves an HTML shell with an empty \`<div id="app">\` plus the \`@plinthjs/vite\` tags; React boots
-client-side from \`resources/js/app.tsx\` and fetches \`GET /api/message\`. Build for production with
+client-side from \`src/resources/js/app.tsx\` and fetches \`GET /api/message\`. Build for production with
 \`npm run frontend:build\`.
 
 ## Plinth
@@ -3446,7 +3450,7 @@ use \`workspace:*\` ranges instead.
 const vueReadme = `# {{name}}
 
 A [Plinth](https://github.com/) web app with a **Vite + Vue** frontend, scaffolded with
-\`create-plinthjs-app\`. Its directory layout mirrors a default app, rooted under \`src/\`.
+\`create-plinthjs-app\`. All code lives under \`src/\`; \`public/\`, \`storage/\` and \`tests/\` sit at the root.
 
 ## Getting started
 
@@ -3456,12 +3460,12 @@ Run the Vite dev server and the Plinth server side by side:
 cp .env.example .env
 npm install
 npx plinth migrate    # create the SQLite schema
-npm run frontend:dev       # Vite - HMR for resources/js/* on :5173
+npm run frontend:dev       # Vite - HMR for src/resources/js/* on :5173
 npm run dev                # Plinth - serves the shell + /api/message on :3000
 \`\`\`
 
 Plinth serves an HTML shell with an empty \`<div id="app">\` plus the \`@plinthjs/vite\` tags; Vue boots
-client-side from \`resources/js/app.ts\` (mounting \`resources/js/App.vue\`) and fetches
+client-side from \`src/resources/js/app.ts\` (mounting \`src/resources/js/App.vue\`) and fetches
 \`GET /api/message\`. Build for production with \`npm run frontend:build\`.
 
 ## Plinth
@@ -3562,7 +3566,7 @@ const plinthFiles: readonly TemplateFile[] = [
   { path: 'README.md', contents: plinthReadme },
   { path: 'src/bootstrap/providers.ts', contents: bootstrapProvidersPlinth },
   { path: 'src/database/seeders/DatabaseSeeder.ts', contents: databaseSeederPlinth },
-  { path: 'public/index.ts', contents: publicIndexPlinth },
+  { path: 'src/server.ts', contents: publicIndexPlinth },
   { path: 'src/routes/web.ts', contents: routesWebPlinth },
   // Providers + auth wiring.
   { path: 'src/app/Providers/AuthServiceProvider.ts', contents: authServiceProvider },
@@ -3587,11 +3591,11 @@ const plinthFiles: readonly TemplateFile[] = [
     contents: authenticatedSessionController,
   },
   // Views (layout + landing + auth + dashboard).
-  { path: 'resources/views/layouts/app.plinth', contents: layoutPlinth },
-  { path: 'resources/views/welcome.plinth', contents: welcomePlinth },
-  { path: 'resources/views/auth/login.plinth', contents: loginPlinth },
-  { path: 'resources/views/auth/register.plinth', contents: registerPlinth },
-  { path: 'resources/views/dashboard.plinth', contents: dashboardPlinth },
+  { path: 'src/resources/views/layouts/app.plinth', contents: layoutPlinth },
+  { path: 'src/resources/views/welcome.plinth', contents: welcomePlinth },
+  { path: 'src/resources/views/auth/login.plinth', contents: loginPlinth },
+  { path: 'src/resources/views/auth/register.plinth', contents: registerPlinth },
+  { path: 'src/resources/views/dashboard.plinth', contents: dashboardPlinth },
 ]
 
 /** The React web stack: a Vite-bundled React SPA served through the `@plinthjs/vite` glue. */
@@ -3603,13 +3607,13 @@ const reactFiles: readonly TemplateFile[] = [
   { path: 'src/bootstrap/providers.ts', contents: bootstrapProviders },
   { path: 'src/bootstrap/router.ts', contents: bootstrapRouterWeb },
   { path: 'src/database/seeders/DatabaseSeeder.ts', contents: databaseSeeder },
-  { path: 'public/index.ts', contents: publicIndexWeb },
+  { path: 'src/server.ts', contents: publicIndexWeb },
   { path: 'src/routes/web.ts', contents: routesWebSpa },
   { path: 'src/app/Http/Controllers/HomeController.ts', contents: homeControllerReact },
   { path: 'vite.config.ts', contents: reactViteConfig },
-  { path: 'resources/js/app.tsx', contents: reactEntry },
-  { path: 'resources/css/app.css', contents: appCss },
-  { path: 'resources/tsconfig.json', contents: reactResourcesTsconfig },
+  { path: 'src/resources/js/app.tsx', contents: reactEntry },
+  { path: 'src/resources/css/app.css', contents: appCss },
+  { path: 'src/resources/tsconfig.json', contents: reactResourcesTsconfig },
 ]
 
 /** The Vue web stack: a Vite-bundled Vue SPA served through the `@plinthjs/vite` glue. */
@@ -3621,15 +3625,15 @@ const vueFiles: readonly TemplateFile[] = [
   { path: 'src/bootstrap/providers.ts', contents: bootstrapProviders },
   { path: 'src/bootstrap/router.ts', contents: bootstrapRouterWeb },
   { path: 'src/database/seeders/DatabaseSeeder.ts', contents: databaseSeeder },
-  { path: 'public/index.ts', contents: publicIndexWeb },
+  { path: 'src/server.ts', contents: publicIndexWeb },
   { path: 'src/routes/web.ts', contents: routesWebSpa },
   { path: 'src/app/Http/Controllers/HomeController.ts', contents: homeControllerVue },
   { path: 'vite.config.ts', contents: vueViteConfig },
-  { path: 'resources/js/app.ts', contents: vueEntry },
-  { path: 'resources/js/App.vue', contents: vueApp },
-  { path: 'resources/js/shims-vue.d.ts', contents: vueShim },
-  { path: 'resources/css/app.css', contents: appCss },
-  { path: 'resources/tsconfig.json', contents: vueResourcesTsconfig },
+  { path: 'src/resources/js/app.ts', contents: vueEntry },
+  { path: 'src/resources/js/App.vue', contents: vueApp },
+  { path: 'src/resources/js/shims-vue.d.ts', contents: vueShim },
+  { path: 'src/resources/css/app.css', contents: appCss },
+  { path: 'src/resources/tsconfig.json', contents: vueResourcesTsconfig },
 ]
 
 /** The API stack: a JSON API with request validation (no frontend). */
@@ -3641,7 +3645,7 @@ const apiFiles: readonly TemplateFile[] = [
   { path: 'src/bootstrap/providers.ts', contents: bootstrapProviders },
   { path: 'src/bootstrap/router.ts', contents: bootstrapRouterApi },
   { path: 'src/database/seeders/DatabaseSeeder.ts', contents: databaseSeeder },
-  { path: 'public/index.ts', contents: publicIndexApi },
+  { path: 'src/server.ts', contents: publicIndexApi },
   { path: 'src/routes/api.ts', contents: routesApi },
   { path: 'src/app/Http/Controllers/HealthController.ts', contents: healthController },
 ]

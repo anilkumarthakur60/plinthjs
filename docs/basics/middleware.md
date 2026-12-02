@@ -70,7 +70,7 @@ const kernel = new HttpKernel(router, {
 })
 ```
 
-The scaffolded web app registers its global stack in `public/index.ts`: security headers, then the session, then CSRF verification, then a middleware that attaches the signed in user.
+The scaffolded web app registers its global stack in `src/server.ts`: security headers, then the session, then CSRF verification, then a middleware that attaches the signed in user.
 
 ## Route middleware
 

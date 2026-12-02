@@ -31,7 +31,7 @@ import { defineConfig } from 'vite'
 export default defineConfig({
   plugins: [
     plinth({
-      input: ['resources/js/app.ts', 'resources/css/app.css'],
+      input: ['src/resources/js/app.ts', 'src/resources/css/app.css'],
       refresh: true,
     }),
   ],
@@ -39,14 +39,14 @@ export default defineConfig({
 ```
 
 The plugin is the package's default export. For a single entrypoint (or a list) with no other
-options, pass it directly: `plinth('resources/js/app.ts')`.
+options, pass it directly: `plinth('src/resources/js/app.ts')`.
 
 Then render the tags at runtime with `@plinthjs/vite`:
 
 ```ts
 import { Vite } from '@plinthjs/vite'
 
-new Vite().tags(['resources/js/app.ts', 'resources/css/app.css'])
+new Vite().tags(['src/resources/js/app.ts', 'src/resources/css/app.css'])
 ```
 
 Run `vite` for development (writes `public/hot`) and `vite build` for production (writes
@@ -60,11 +60,11 @@ Run `vite` for development (writes `public/hot`) and `vite build` for production
 import plinth, { type PlinthViteOptions } from '@plinthjs/vite-plugin'
 
 const options: PlinthViteOptions = {
-  input: 'resources/js/app.tsx', // required: string or string[]
+  input: 'src/resources/js/app.tsx', // required: string or string[]
   publicDirectory: 'public', // the app's web root (default 'public')
   buildDirectory: 'build', // build sub-directory under the web root (default 'build')
   hotFile: 'public/hot', // dev-server hot file (default '<publicDirectory>/hot')
-  refresh: ['resources/views/**', 'routes/**'], // true, a glob, a list of globs, or false
+  refresh: ['src/resources/views/**', 'src/routes/**'], // true, a glob, a list of globs, or false
 }
 
 export default defineConfig({ plugins: [plinth(options)] })
@@ -82,10 +82,13 @@ With `refresh: true` a second plugin (`plinth:refresh`) is added that sends a fu
 matching file is added or changed. The default patterns are:
 
 ```
+src/resources/views/**
+src/resources/**/*.plinth
+src/routes/**
+src/app/**/*.ts
 resources/views/**
 resources/**/*.plinth
 routes/**
-src/app/**/*.ts
 ```
 
 Patterns are simple globs (`*`, `**`, `?`) matched against paths relative to the Vite root. With

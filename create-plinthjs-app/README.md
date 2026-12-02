@@ -57,8 +57,8 @@ packages. A frontend flag implies `--web`, so `create-plinthjs-app blog --react`
 The default **plinth** stack is more than a hello-world - it ships a working app, the way
 a typical starter kit does, but baked in:
 
-- **A beautiful landing page** - a gradient hero + feature cards (`resources/views/welcome.plinth`),
-  with a shared layout (`resources/views/layouts/app.plinth`) whose nav reflects the auth state.
+- **A beautiful landing page** - a gradient hero + feature cards (`src/resources/views/welcome.plinth`),
+  with a shared layout (`src/resources/views/layouts/app.plinth`) whose nav reflects the auth state.
 - **Complete authentication** - register, login, and logout, built on `@plinthjs/auth`'s
   `SessionGuard`, `@plinthjs/session` (file-backed sessions), and scrypt password hashing via
   `@plinthjs/encryption`. Forms are CSRF-protected and validated with `@plinthjs/validation`, with
@@ -94,7 +94,7 @@ script, CI) it never asks: it uses these defaults and does not run the migration
 
 ## What it generates
 
-Every app mirrors a conventional full-stack skeleton, with the source rooted under `src/`:
+Every app keeps all of its code under `src/`, with static files, runtime data and tests at the root:
 
 ```
 blog/
@@ -108,13 +108,14 @@ blog/
 │   ├── config/                      # app, auth, cache, database, filesystems, hashing,
 │   │                                # logging, mail, queue, services, session
 │   ├── console.ts                   # console entry (run by the plinth CLI)
+│   ├── server.ts                    # HTTP entry
+│   ├── resources/                   # views (plinth) or js + css (vue/react)
 │   ├── database/
 │   │   ├── migrations/              # the default trio (see below)
 │   │   ├── seeders/DatabaseSeeder.ts
 │   │   └── factories/UserFactory.ts
 │   └── routes/                      # web.ts | api.ts + console.ts (each wires GET /up)
-├── public/{index.ts, robots.txt}    # HTTP entry (the public/index.php equivalent)
-├── resources/views/welcome.plinth    # (plinth) - or resources/js + css (vue/react)
+├── public/robots.txt                # static files only
 ├── storage/{app, framework, logs}/  # each runtime dir carries a framework-style .gitignore
 ├── tests/{Feature, Unit}/
 └── package.json  tsconfig.json  .editorconfig  .env.example  .gitattributes  .gitignore
@@ -136,10 +137,10 @@ key set (`APP_MAINTENANCE_DRIVER`, `LOG_STACK`, `SESSION_ENCRYPT`/`SESSION_PATH`
 `maintenance.driver` keys.
 
 - **plinth** (default): the auth starter - a landing page, a shared layout, register/login/dashboard
-  views under `resources/views/`, plus the controllers, middleware, and providers that power them.
-- **vue / react**: a Vite SPA (`resources/js`, `vite.config.ts`) served through `@plinthjs/vite` - run
+  views under `src/resources/views/`, plus the controllers, middleware, and providers that power them.
+- **vue / react**: a Vite SPA (`src/resources/js`, `vite.config.ts`) served through `@plinthjs/vite` - run
   `npm run frontend:dev` alongside `npm run dev`, then `npm run frontend:build` for production.
-- **api**: a JSON `HealthController` with `@plinthjs/validation`; no `resources/`.
+- **api**: a JSON `HealthController` with `@plinthjs/validation`; no `src/resources/`.
 
 It also ships the full **default config tree** (`config/app.ts`, `auth`, `cache`, `database`,
 `filesystems`, `hashing`, `logging`, `mail`, `queue`, `services`, `session`), loaded from `.env` via
@@ -217,7 +218,7 @@ The generated `package.json` pins `@plinthjs/*` at `^0.1.0`, so a plain `npm ins
 
 `npm start` runs the TypeScript sources through `tsx`, which the generated app lists under
 `dependencies` (not `devDependencies`) so a production-only install can still start it. `npm run
-build` bundles `public/index.ts` with tsup if you prefer to run the built output with `node`.
+build` bundles `src/server.ts` with tsup if you prefer to run the built output with `node`.
 
 After publishing (`pnpm release`), `npm install && npm run dev` just works, anywhere.
 

@@ -33,10 +33,10 @@ export default {
 }
 ```
 
-The generated `AuthServiceProvider` (`src/app/Providers/AuthServiceProvider.ts`) reads this and binds a `SessionManager` in the container, choosing a `FileSessionStore` or a `DatabaseSessionStore`. The cookie, lifetime, `secure` and domain settings are passed to `startSession()` in `public/index.ts`. The other drivers below are available when you build the manager yourself.
+The generated `AuthServiceProvider` (`src/app/Providers/AuthServiceProvider.ts`) reads this and binds a `SessionManager` in the container, choosing a `FileSessionStore` or a `DatabaseSessionStore`. The cookie, lifetime, `secure` and domain settings are passed to `startSession()` in `src/server.ts`. The other drivers below are available when you build the manager yourself.
 
 ::: info
-The generated provider reads `driver`, `lifetime`, `files` and `table`, and `public/index.ts` reads the cookie options. If you want the cache or encrypted drivers, construct them as shown below and bind that manager in your own provider.
+The generated provider reads `driver`, `lifetime`, `files` and `table`, and `src/server.ts` reads the cookie options. If you want the cache or encrypted drivers, construct them as shown below and bind that manager in your own provider.
 :::
 
 ### Starting the session

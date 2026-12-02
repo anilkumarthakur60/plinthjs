@@ -34,7 +34,7 @@ describe('scaffold', () => {
     const fs = new MemoryFs()
     const written = scaffold({ name: 'my-blog', stack: 'web', targetDir: '/out', fs })
 
-    expect(written).toContain('public/index.ts')
+    expect(written).toContain('src/server.ts')
     expect(written).toContain('src/console.ts')
     expect(written).not.toContain('plinth')
     expect(written).toContain('src/bootstrap/app.ts')
@@ -42,7 +42,7 @@ describe('scaffold', () => {
     expect(written).toContain('src/app/Http/Controllers/HomeController.ts')
     expect(written).toContain('src/app/Providers/AppServiceProvider.ts')
     expect(written).toContain('src/database/migrations/0001_01_01_000000_create_users_table.ts')
-    expect(written).toContain('resources/views/welcome.plinth')
+    expect(written).toContain('src/resources/views/welcome.plinth')
     expect(written).toContain('storage/logs/.gitignore')
     expect(written).toContain('public/robots.txt')
     expect(written).toContain('tests/Feature/Example.test.ts')
@@ -91,11 +91,11 @@ describe('scaffold', () => {
     expect(written).toContain('src/app/Support/container.ts')
 
     // Views: a shared layout, the landing page, the auth forms, and the dashboard.
-    expect(written).toContain('resources/views/layouts/app.plinth')
-    expect(written).toContain('resources/views/welcome.plinth')
-    expect(written).toContain('resources/views/auth/login.plinth')
-    expect(written).toContain('resources/views/auth/register.plinth')
-    expect(written).toContain('resources/views/dashboard.plinth')
+    expect(written).toContain('src/resources/views/layouts/app.plinth')
+    expect(written).toContain('src/resources/views/welcome.plinth')
+    expect(written).toContain('src/resources/views/auth/login.plinth')
+    expect(written).toContain('src/resources/views/auth/register.plinth')
+    expect(written).toContain('src/resources/views/dashboard.plinth')
 
     // The auth provider is registered in bootstrap/providers.ts.
     expect(fs.files.get('/out/src/bootstrap/providers.ts')).toContain('AuthServiceProvider')
@@ -351,7 +351,7 @@ describe('scaffold', () => {
     expect(written).toContain('src/app/Http/Controllers/HealthController.ts')
     expect(written).toContain('src/routes/api.ts')
     // API stack has no views and no view dependency.
-    expect(written).not.toContain('resources/views/welcome.plinth')
+    expect(written).not.toContain('src/resources/views/welcome.plinth')
 
     const controller = fs.files.get('/api/src/app/Http/Controllers/HealthController.ts') ?? ''
     expect(controller).toContain('Response.json')
@@ -367,7 +367,7 @@ describe('scaffold', () => {
   it('defaults the web stack to the plinth frontend (server-rendered views)', () => {
     const fs = new MemoryFs()
     const written = scaffold({ name: 'srv', stack: 'web', targetDir: '/s', fs })
-    expect(written).toContain('resources/views/welcome.plinth')
+    expect(written).toContain('src/resources/views/welcome.plinth')
     expect(written).not.toContain('vite.config.ts')
   })
 
@@ -376,8 +376,8 @@ describe('scaffold', () => {
     const written = scaffold({ name: 'rapp', stack: 'web', frontend: 'react', targetDir: '/r', fs })
 
     expect(written).toContain('vite.config.ts')
-    expect(written).toContain('resources/js/app.tsx')
-    expect(written).not.toContain('resources/views/welcome.plinth')
+    expect(written).toContain('src/resources/js/app.tsx')
+    expect(written).not.toContain('src/resources/views/welcome.plinth')
 
     const pkg = JSON.parse(fs.files.get('/r/package.json') ?? '{}') as {
       dependencies: Record<string, string>
@@ -405,9 +405,9 @@ describe('scaffold', () => {
     const written = scaffold({ name: 'vapp', stack: 'web', frontend: 'vue', targetDir: '/v', fs })
 
     expect(written).toContain('vite.config.ts')
-    expect(written).toContain('resources/js/app.ts')
-    expect(written).toContain('resources/js/App.vue')
-    expect(written).not.toContain('resources/views/welcome.plinth')
+    expect(written).toContain('src/resources/js/app.ts')
+    expect(written).toContain('src/resources/js/App.vue')
+    expect(written).not.toContain('src/resources/views/welcome.plinth')
 
     const pkg = JSON.parse(fs.files.get('/v/package.json') ?? '{}') as {
       dependencies: Record<string, string>
@@ -535,5 +535,56 @@ describe('assertValidName', () => {
     expect(() => {
       assertValidName('.hidden')
     }).toThrow(ScaffoldError)
+  })
+})
+
+describe('the project layout', () => {
+  const layouts = [
+    { label: 'web (plinth views)', options: { stack: 'web', frontend: 'plinth' } },
+    { label: 'web (vue)', options: { stack: 'web', frontend: 'vue' } },
+    { label: 'web (react)', options: { stack: 'web', frontend: 'react' } },
+    { label: 'api', options: { stack: 'api' } },
+  ] as const
+
+  for (const { label, options } of layouts) {
+    it(`${label}: all code is under src/, and public/ holds no code`, () => {
+      const fs = new MemoryFs()
+      const written = scaffold({ name: 'layout-app', targetDir: '/layout', fs, ...options })
+
+      // The HTTP and console entries sit side by side under src/.
+      expect(written).toContain('src/server.ts')
+      expect(written).toContain('src/console.ts')
+      // Nothing is left at the old locations.
+      expect(written).not.toContain('public/index.ts')
+      expect(written.some((file) => file.startsWith('resources/'))).toBe(false)
+      // public/ is static files only.
+      const publicCode = written.filter(
+        (file) => file.startsWith('public/') && /\.(ts|tsx|js|jsx|vue)$/.test(file),
+      )
+      expect(publicCode).toEqual([])
+
+      const pkg = JSON.parse(fs.files.get('/layout/package.json') ?? '{}') as {
+        scripts?: Record<string, string>
+      }
+      expect(pkg.scripts?.['dev']).toBe('tsx watch src/server.ts')
+      expect(pkg.scripts?.['start']).toBe('tsx src/server.ts')
+      expect(pkg.scripts?.['build']).toContain('src/server.ts')
+    })
+  }
+
+  it('the entry imports its siblings relatively and the root tsconfig leaves the frontend to its own', () => {
+    const fs = new MemoryFs()
+    scaffold({ name: 'layout-app', stack: 'web', frontend: 'react', targetDir: '/layout', fs })
+    const entry = fs.files.get('/layout/src/server.ts') ?? ''
+    expect(entry).toContain("from './bootstrap/app.js'")
+    expect(entry).not.toContain("from '../src/")
+    const tsconfig = JSON.parse(fs.files.get('/layout/tsconfig.json') ?? '{}') as {
+      include?: string[]
+      exclude?: string[]
+    }
+    expect(tsconfig.include).toEqual(['src', 'tests'])
+    expect(tsconfig.exclude).toEqual(['src/resources'])
+    // The frontend type-checks with its own DOM-aware config, next to its sources.
+    expect(fs.files.has('/layout/src/resources/tsconfig.json')).toBe(true)
   })
 })

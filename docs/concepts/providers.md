@@ -191,7 +191,7 @@ A package can offer files that you may want to copy into your project, such as a
 class ReportsProvider extends ServiceProvider {
   register(): void {
     this.publishes({ '/pkg/config/reports.ts': 'src/config/reports.ts' }, 'reports-config')
-    this.publishes({ '/pkg/views': 'resources/views/vendor/reports' }, ['views', 'reports'])
+    this.publishes({ '/pkg/views': 'src/resources/views/vendor/reports' }, ['views', 'reports'])
   }
 }
 ```
@@ -202,7 +202,7 @@ Plinth records only the intent. It does not copy any files itself: copying is a 
 app.publishablePaths()
 // => [
 //   { from: '/pkg/config/reports.ts', to: 'src/config/reports.ts' },
-//   { from: '/pkg/views', to: 'resources/views/vendor/reports' },
+//   { from: '/pkg/views', to: 'src/resources/views/vendor/reports' },
 // ]
 
 app.publishableGroups() // => ['reports-config', 'views', 'reports']

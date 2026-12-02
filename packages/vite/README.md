@@ -24,13 +24,13 @@ import { Vite } from '@plinthjs/vite'
 
 const vite = new Vite() // reads public/hot and public/build/manifest.json
 
-vite.tags(['resources/js/app.ts', 'resources/css/app.css'])
+vite.tags(['src/resources/js/app.ts', 'src/resources/css/app.css'])
 // build mode:
 // <link rel="stylesheet" href="/build/assets/app.9b2c.css" />
 // <link rel="modulepreload" href="/build/assets/vendor.1a2b.js" />
 // <script type="module" src="/build/assets/app.4f3a.js"></script>
 
-vite.asset('resources/js/app.ts') // '/build/assets/app.4f3a.js'
+vite.asset('src/resources/js/app.ts') // '/build/assets/app.4f3a.js'
 vite.isRunningHot() // true while `vite` dev is running
 ```
 
@@ -41,7 +41,7 @@ tags raw:
 views.share({ vite })
 views.register(
   'layout',
-  '<head>{!! vite.reactRefresh() !!}{!! vite.tags("resources/js/app.ts") !!}</head>',
+  '<head>{!! vite.reactRefresh() !!}{!! vite.tags("src/resources/js/app.ts") !!}</head>',
 )
 ```
 
@@ -86,7 +86,7 @@ Attribute values render as `name="value"` for strings, a bare `name` for `true`,
 import { parseManifest } from '@plinthjs/vite'
 
 vite.manifest() // the parsed, cached Manifest (throws if the build has not run)
-vite.content('resources/css/app.css') // the built file's raw contents, e.g. for inlining
+vite.content('src/resources/css/app.css') // the built file's raw contents, e.g. for inlining
 parseManifest(json) // parse a manifest.json string into a typed Manifest
 ```
 
@@ -96,9 +96,10 @@ parseManifest(json) // parse a manifest.json string into a typed Manifest
 const vite = new Vite({
   fileSystem: {
     exists: (path) => path === 'public/build/manifest.json',
-    read: () => JSON.stringify({ 'resources/js/app.ts': { file: 'assets/app.js', isEntry: true } }),
+    read: () =>
+      JSON.stringify({ 'src/resources/js/app.ts': { file: 'assets/app.js', isEntry: true } }),
   },
 })
 
-vite.asset('resources/js/app.ts') // '/build/assets/app.js'
+vite.asset('src/resources/js/app.ts') // '/build/assets/app.js'
 ```

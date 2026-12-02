@@ -4,7 +4,7 @@
 
 A route connects an HTTP method and a path to the code that should answer it. Plinth routes are registered on a `Router` from `@plinthjs/http`. The router matches an incoming method, path and host, extracts parameters, and hands the matched route to the `HttpKernel`, which runs middleware and calls your handler.
 
-In an application created by the scaffolder, routes live in `src/routes/web.ts` (and `src/routes/api.ts` for API apps). Each file exports a function that receives the router, and `public/index.ts` builds the router and kernel from them.
+In an application created by the scaffolder, routes live in `src/routes/web.ts` (and `src/routes/api.ts` for API apps). Each file exports a function that receives the router, and `src/server.ts` builds the router and kernel from them.
 
 ```bash
 pnpm add @plinthjs/http

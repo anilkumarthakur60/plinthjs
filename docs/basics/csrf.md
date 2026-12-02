@@ -26,7 +26,7 @@ const kernel = new HttpKernel(router, {
 })
 ```
 
-The scaffolded web application already does this in `public/index.ts`, between the security headers and the middleware that attaches the current user.
+The scaffolded web application already does this in `src/server.ts`, between the security headers and the middleware that attaches the current user.
 
 ## The token
 

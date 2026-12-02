@@ -6,7 +6,7 @@ Knowing what happens between a request arriving and a response leaving makes the
 
 ## Overview
 
-1. `public/index.ts` boots the application: it creates the `Application`, loads configuration, and runs the service providers.
+1. `src/server.ts` boots the application: it creates the `Application`, loads configuration, and runs the service providers.
 2. The entry point builds a `Router` with your routes and an `HttpKernel` with your global middleware.
 3. `serve` starts a `node:http` server. For each incoming request it builds a `Request` and calls `kernel.handle(request)`.
 4. The kernel runs the global middleware, matches a route, runs the route's middleware, calls your handler, and turns the result into a `Response`.
@@ -16,7 +16,7 @@ Errors thrown anywhere in this chain are turned into responses by the exception 
 
 ## The entry point
 
-In the generated web app, `public/index.ts` does the wiring. Trimmed to the essentials:
+In the generated web app, `src/server.ts` does the wiring. Trimmed to the essentials:
 
 ```ts
 import { env } from '@plinthjs/core'

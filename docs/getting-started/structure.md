@@ -2,24 +2,24 @@
 
 ## Introduction
 
-A generated Plinth application has a conventional layout, so you always know where a thing lives. Source code sits under `src/`, the HTTP entry point and static files under `public/`, views and frontend code under `resources/`, and runtime files under `storage/`.
+A generated Plinth application has a conventional layout, so you always know where a thing lives. All code lives under `src/`: the application, the HTTP entry `server.ts`, the console entry `console.ts`, and the views and frontend sources in `src/resources/`. Static files sit in `public/`, runtime files in `storage/`, and tests in `tests/`.
 
 This page walks through the tree of the default web stack (server-rendered `.plinth` views with the authentication starter) folder by folder, and notes where the API, Vue, and React stacks differ. It describes what `create-plinthjs-app` actually generates; see [Installation](/getting-started/installation) for how to create one.
 
 ```
 blog/
 ├── public/
-│   ├── index.ts
 │   └── robots.txt
-├── resources/
-│   └── views/
 ├── src/
 │   ├── app/
 │   ├── bootstrap/
 │   ├── config/
-│   ├── console.ts
 │   ├── database/
-│   └── routes/
+│   ├── resources/
+│   │   └── views/
+│   ├── routes/
+│   ├── console.ts
+│   └── server.ts
 ├── storage/
 │   ├── app/
 │   ├── framework/
@@ -40,14 +40,14 @@ blog/
 
 The scripts are the commands you will run most:
 
-| Script                        | What it runs                                                                     |
-| ----------------------------- | -------------------------------------------------------------------------------- |
-| `npm run dev`                 | `tsx watch public/index.ts`: the server, restarting when source files change     |
-| `npm start`                   | `tsx public/index.ts`: the server once, without watching                         |
-| `npm run build`               | `tsup public/index.ts --format esm --target es2022`: bundles the entry to `dist` |
-| `npm run plinth -- <command>` | The `plinth` command line tool (see below)                                       |
-| `npm test`                    | `vitest run`                                                                     |
-| `npm run typecheck`           | `tsc --noEmit`                                                                   |
+| Script                        | What it runs                                                                   |
+| ----------------------------- | ------------------------------------------------------------------------------ |
+| `npm run dev`                 | `tsx watch src/server.ts`: the server, restarting when source files change     |
+| `npm start`                   | `tsx src/server.ts`: the server once, without watching                         |
+| `npm run build`               | `tsup src/server.ts --format esm --target es2022`: bundles the entry to `dist` |
+| `npm run plinth -- <command>` | The `plinth` command line tool (see below)                                     |
+| `npm test`                    | `vitest run`                                                                   |
+| `npm run typecheck`           | `tsc --noEmit`                                                                 |
 
 The Vue and React stacks add `frontend:dev` (`vite`) and `frontend:build` (`vite build`).
 
@@ -65,24 +65,9 @@ The `plinth` command comes from the `@plinthjs/cli` package in `devDependencies`
 
 ## public
 
-`public/index.ts` is the HTTP entry point: the file you run to serve the app. It boots the application, builds the router, registers the global middleware, creates an `HttpKernel`, and starts listening with `serve`. It also installs graceful shutdown. If you want to add a global middleware, change the port handling, or swap the server, this is the file to edit. [The Request Lifecycle](/concepts/lifecycle) explains what it does.
+`public` holds static files and nothing else, so you can serve or copy the folder as it is.
 
 `robots.txt` is the only static file the scaffold includes. Plinth's kernel routes requests; it does not serve static files by itself. In the Vue and React stacks a fallback route in `src/routes/web.ts` serves built assets from `public/build`, and the `public/build` and `public/hot` paths are ignored by git.
-
-## resources
-
-`resources/views` holds the `.plinth` templates. A template at `resources/views/auth/login.plinth` is rendered with the dotted name `auth.login`. The web stack includes a shared layout and a few pages:
-
-```
-resources/views/
-├── layouts/app.plinth
-├── auth/login.plinth
-├── auth/register.plinth
-├── dashboard.plinth
-└── welcome.plinth
-```
-
-See [Views](/basics/views). The Vue and React stacks have no `.plinth` views. They have `resources/js` (the entry `app.ts` and `App.vue`, or `app.tsx`), `resources/css`, and a `resources/tsconfig.json` for the frontend code; `vite.config.ts` at the project root points the build at the entry file. See [Vite](/basics/vite). The API stack has no `resources` directory.
 
 ## src
 
@@ -103,11 +88,26 @@ The `app` directory holds the classes that make up your application.
 
 ### src/bootstrap
 
-`bootstrap/app.ts` creates the `Application`, merges the config files, and boots the service providers. Both `public/index.ts` and `console.ts` call it, so the web server and the console start from the same place. `bootstrap/env.ts` loads `.env` into the process environment before any config file is read. `bootstrap/providers.ts` is the list of service providers: add yours here. `bootstrap/router.ts` (web stack) builds a router for tools such as `route:list`.
+`bootstrap/app.ts` creates the `Application`, merges the config files, and boots the service providers. Both `src/server.ts` and `console.ts` call it, so the web server and the console start from the same place. `bootstrap/env.ts` loads `.env` into the process environment before any config file is read. `bootstrap/providers.ts` is the list of service providers: add yours here. `bootstrap/router.ts` (web stack) builds a router for tools such as `route:list`.
 
 ### src/config
 
 One file per area of configuration: `app`, `auth`, `cache`, `database`, `filesystems`, `hashing`, `logging`, `mail`, `queue`, `services`, and `session`. See [Configuration](/getting-started/configuration).
+
+### src/resources
+
+`src/resources/views` holds the `.plinth` templates. A template at `src/resources/views/auth/login.plinth` is rendered with the dotted name `auth.login`. The web stack includes a shared layout and a few pages:
+
+```
+src/resources/views/
+├── layouts/app.plinth
+├── auth/login.plinth
+├── auth/register.plinth
+├── dashboard.plinth
+└── welcome.plinth
+```
+
+See [Views](/basics/views). The Vue and React stacks have no `.plinth` views. They have `src/resources/js` (the entry `app.ts` and `App.vue`, or `app.tsx`), `src/resources/css`, and a `src/resources/tsconfig.json` for the frontend code; `vite.config.ts` at the project root points the build at the entry file. See [Vite](/basics/vite). The API stack has no `resources` directory.
 
 ### src/routes
 
@@ -118,6 +118,10 @@ One file per area of configuration: `app`, `auth`, `cache`, `database`, `filesys
 - `migrations` contains the default migrations: `create_users_table` (which also creates `password_reset_tokens` and `sessions`), `create_cache_table` (`cache` and `cache_locks`), and `create_jobs_table` (`jobs`, `job_batches`, and `failed_jobs`). File names start with a timestamp and run in order. See [Migrations](/database/migrations).
 - `seeders` contains `DatabaseSeeder.ts`. In the web stack it creates the demo account `test@example.com`. See [Seeding](/database/seeding).
 - `factories` contains `UserFactory.ts`, a small function that builds user rows for tests and seeders.
+
+### src/server.ts
+
+`src/server.ts` is the HTTP entry point: the file you run to serve the app. It boots the application, builds the router, registers the global middleware, creates an `HttpKernel`, and starts listening with `serve`. It also installs graceful shutdown. If you want to add a global middleware, change the port handling, or swap the server, this is the file to edit. [The Request Lifecycle](/concepts/lifecycle) explains what it does.
 
 ### src/console.ts
 
@@ -140,4 +144,4 @@ The directory must be writable by the user that runs the application.
 
 ## Where to go next
 
-To learn how a request travels through `public/index.ts`, `routes/web.ts` and a controller, read [The Request Lifecycle](/concepts/lifecycle).
+To learn how a request travels through `src/server.ts`, `routes/web.ts` and a controller, read [The Request Lifecycle](/concepts/lifecycle).

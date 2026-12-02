@@ -8,21 +8,28 @@
  * dependencies resolve. Build the packages first (`pnpm build`).
  *
  * Usage:
- *   node scripts/e2e-scaffold.mjs [web] [api]     (default: both)
+ *   node scripts/e2e-scaffold.mjs [web] [api] [react] [vue]     (default: all four)
  *   KEEP=1 node scripts/e2e-scaffold.mjs          keep apps/e2e-* afterwards
  *   SKIP_BOOT=1 node scripts/e2e-scaffold.mjs     skip the step that starts the server
  */
 import { spawn, spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, rmSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { setTimeout as sleep } from 'node:timers/promises'
 
 const STACKS = {
   web: ['--web'],
   api: ['--api'],
+  react: ['--react'],
+  vue: ['--vue'],
 }
+// Single page app starters also build their frontend with Vite.
+const SPA = new Set(['react', 'vue'])
 const selected = process.argv.slice(2).filter((name) => name in STACKS)
 const names = selected.length > 0 ? selected : Object.keys(STACKS)
+
+// The generated apps join the workspace, which rewrites the lockfile; put it back afterwards.
+const lockfile = existsSync('pnpm-lock.yaml') ? readFileSync('pnpm-lock.yaml', 'utf8') : undefined
 
 const failures = []
 const step = (label) => console.log(`\n== ${label}`)
@@ -39,7 +46,7 @@ function run(label, command, args, options = {}) {
 
 async function boot(app, port) {
   step(`${app}: boot and request /up`)
-  const child = spawn('node', ['--import', 'tsx', 'public/index.ts'], {
+  const child = spawn('node', ['--import', 'tsx', 'src/server.ts'], {
     cwd: `apps/${app}`,
     env: { ...process.env, PORT: String(port), NODE_ENV: 'production' },
     stdio: ['ignore', 'inherit', 'inherit'],
@@ -89,13 +96,15 @@ for (const name of names) {
   run(`${app}: plinth route:list`, 'pnpm', ['exec', 'plinth', 'route:list'], { cwd })
   run(`${app}: test`, 'pnpm', ['test'], { cwd })
   run(`${app}: build`, 'pnpm', ['run', 'build'], { cwd })
+  if (SPA.has(name)) run(`${app}: frontend build`, 'pnpm', ['run', 'frontend:build'], { cwd })
   if (process.env.SKIP_BOOT !== '1') await boot(app, (port += 1))
 }
 
 if (process.env.KEEP !== '1') {
   for (const name of names) rmSync(`apps/e2e-${name}`, { recursive: true, force: true })
-  // Drop the removed apps from the workspace and the lockfile again.
-  spawnSync('pnpm', ['install', '--no-frozen-lockfile', '--silent'], { stdio: 'ignore' })
+  // Put the lockfile back and realign node_modules with it.
+  if (lockfile !== undefined) writeFileSync('pnpm-lock.yaml', lockfile)
+  spawnSync('pnpm', ['install', '--frozen-lockfile', '--silent'], { stdio: 'ignore' })
 }
 
 if (failures.length > 0) {

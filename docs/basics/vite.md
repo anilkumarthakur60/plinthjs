@@ -28,14 +28,14 @@ import { defineConfig } from 'vite'
 export default defineConfig({
   plugins: [
     plinth({
-      input: ['resources/js/app.ts', 'resources/css/app.css'],
+      input: ['src/resources/js/app.ts', 'src/resources/css/app.css'],
       refresh: true,
     }),
   ],
 })
 ```
 
-`plinth()` also accepts a single entry or a list of entries with no other options: `plinth('resources/js/app.ts')`.
+`plinth()` also accepts a single entry or a list of entries with no other options: `plinth('src/resources/js/app.ts')`.
 
 Run `vite` while developing and `vite build` for production.
 
@@ -57,11 +57,11 @@ For the dev server, the plugin sets `base` to `/`, enables CORS so pages served 
 import plinth, { type PlinthViteOptions } from '@plinthjs/vite-plugin'
 
 const options: PlinthViteOptions = {
-  input: 'resources/js/app.tsx', // required: a string or a list
+  input: 'src/resources/js/app.tsx', // required: a string or a list
   publicDirectory: 'public', // the web root (default 'public')
   buildDirectory: 'build', // sub-directory of the web root (default 'build')
   hotFile: 'public/hot', // default '<publicDirectory>/hot'
-  refresh: ['resources/views/**', 'routes/**'], // true, a glob, a list of globs, or false
+  refresh: ['src/resources/views/**', 'src/routes/**'], // true, a glob, a list of globs, or false
 }
 ```
 
@@ -72,10 +72,13 @@ If you change `publicDirectory`, `buildDirectory` or `hotFile`, pass the same va
 With `refresh: true`, a second plugin named `plinth:refresh` is added for the dev server. It sends a full page reload to the browser when a matching file is added or changed. Vite already hot-reloads your frontend modules; this covers files Vite does not know about, such as server-rendered templates. The default patterns are:
 
 ```
+src/resources/views/**
+src/resources/**/*.plinth
+src/routes/**
+src/app/**/*.ts
 resources/views/**
 resources/**/*.plinth
 routes/**
-src/app/**/*.ts
 ```
 
 Patterns are simple globs (`*`, `**`, `?`) matched against paths relative to the Vite root. Pass your own glob or list of globs to replace the defaults, or `false` (or omit the option) to turn the reload off.
@@ -89,7 +92,7 @@ import { Vite } from '@plinthjs/vite'
 
 const vite = new Vite() // reads public/hot and public/build/manifest.json
 
-vite.tags(['resources/js/app.ts', 'resources/css/app.css'])
+vite.tags(['src/resources/js/app.ts', 'src/resources/css/app.css'])
 ```
 
 After a production build, the result is a stylesheet tag for the entry's CSS, a `modulepreload` tag for each chunk the entry imports, and the entry script:
@@ -121,7 +124,7 @@ const views = new ViewEngine()
 views.share({ vite })
 views.register(
   'layout',
-  '<head>{!! vite.tags(["resources/js/app.ts"]) !!}</head><body>@yield("content")</body>',
+  '<head>{!! vite.tags(["src/resources/js/app.ts"]) !!}</head><body>@yield("content")</body>',
 )
 ```
 
@@ -144,7 +147,7 @@ const vite = new Vite({
 })
 
 export function index(): Response {
-  const head = `${vite.reactRefresh()}${vite.tags(['resources/js/app.tsx'])}`
+  const head = `${vite.reactRefresh()}${vite.tags(['src/resources/js/app.tsx'])}`
   return Response.html(
     `<!doctype html><html><head>${head}</head><body><div id="app"></div></body></html>`,
   )
@@ -166,14 +169,14 @@ If the dev server crashes without cleaning up, a stale `public/hot` file makes t
 `asset(entry)` resolves one entry to a single URL: the dev server URL in hot mode, the hashed file in build mode. This is useful for something like a `preload` link you write by hand.
 
 ```ts
-vite.asset('resources/js/app.ts') // => '/build/assets/app.4f3a.js'
+vite.asset('src/resources/js/app.ts') // => '/build/assets/app.4f3a.js'
 ```
 
 To host built files on a CDN, set `assetUrl`. It is prepended to built URLs (but not to dev server URLs).
 
 ```ts
 const vite = new Vite({ assetUrl: 'https://cdn.example.com' })
-vite.asset('resources/js/app.ts') // => 'https://cdn.example.com/build/assets/app.4f3a.js'
+vite.asset('src/resources/js/app.ts') // => 'https://cdn.example.com/build/assets/app.4f3a.js'
 ```
 
 ## Reading the Manifest
@@ -182,13 +185,13 @@ vite.asset('resources/js/app.ts') // => 'https://cdn.example.com/build/assets/ap
 
 ```ts
 const manifest = vite.manifest()
-manifest['resources/js/app.ts']?.file // => 'assets/app.4f3a.js'
+manifest['src/resources/js/app.ts']?.file // => 'assets/app.4f3a.js'
 ```
 
 `content(entry)` reads the built file itself, which lets you inline a small stylesheet into the page:
 
 ```ts
-const css = vite.content('resources/css/app.css')
+const css = vite.content('src/resources/css/app.css')
 const html = `<style>${css}</style>`
 ```
 
@@ -266,10 +269,11 @@ The `Vite` class reads files through a `fileSystem` option, so tests do not need
 const vite = new Vite({
   fileSystem: {
     exists: (path) => path === 'public/build/manifest.json',
-    read: () => JSON.stringify({ 'resources/js/app.ts': { file: 'assets/app.js', isEntry: true } }),
+    read: () =>
+      JSON.stringify({ 'src/resources/js/app.ts': { file: 'assets/app.js', isEntry: true } }),
   },
 })
 
-vite.asset('resources/js/app.ts') // => '/build/assets/app.js'
+vite.asset('src/resources/js/app.ts') // => '/build/assets/app.js'
 vite.isRunningHot() // => false
 ```

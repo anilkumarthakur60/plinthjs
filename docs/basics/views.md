@@ -47,7 +47,7 @@ views.render('footer') // => '<footer>Plinth</footer>'
 
 ### Rendering From Controllers
 
-A controller returns a `Response`, so rendering a view means rendering a string and wrapping it in `Response.html()`. The application scaffolded by `create-plinthjs-app` (web stack) does this in a small helper at `src/app/Support/view.ts`. It builds one `ViewEngine`, registers every `.plinth` file under `resources/views` using dotted names (`auth/login.plinth` becomes `auth.login`), and injects the per-request data every page needs: the CSRF token, the signed-in user, flashed errors and an `old()` accessor.
+A controller returns a `Response`, so rendering a view means rendering a string and wrapping it in `Response.html()`. The application scaffolded by `create-plinthjs-app` (web stack) does this in a small helper at `src/app/Support/view.ts`. It builds one `ViewEngine`, registers every `.plinth` file under `src/resources/views` using dotted names (`auth/login.plinth` becomes `auth.login`), and injects the per-request data every page needs: the CSRF token, the signed-in user, flashed errors and an `old()` accessor.
 
 ```ts
 import { Response } from '@plinthjs/http'

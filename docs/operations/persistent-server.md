@@ -15,7 +15,7 @@ The two classes you use are named `ClusterWorker` and `ClusterServer`:
 - `ClusterWorker` wraps an `Application` and an `HttpKernel`, boots them once, runs each request through the kernel, flushes per-request state, and manages lifecycle hooks and periodic ticks. It has no sockets, so you can test it in-process.
 - `ClusterServer` serves a worker over `node:http` and optionally forks several worker processes.
 
-The server created by `serve()` in a generated application's `public/index.ts` also boots the application once and keeps it. The worker adds the guaranteed per-request flush, lifecycle hooks, ticks, and the multi-process mode. Reach for it when you run in production and need those.
+The server created by `serve()` in a generated application's `src/server.ts` also boots the application once and keeps it. The worker adds the guaranteed per-request flush, lifecycle hooks, ticks, and the multi-process mode. Reach for it when you run in production and need those.
 
 ## Serving an application
 

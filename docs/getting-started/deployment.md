@@ -16,7 +16,7 @@ npm run build
 
 This writes a single ES module, `dist/index.js`, targeting ES2022. Your own code (controllers, providers, config) is bundled into that file, while the `@plinthjs` packages and your other dependencies stay external, so `node_modules` must be present where you run it.
 
-The bundle covers only `public/index.ts`. The console (`plinth`), the migrations, and the seeders are not part of it. Those still run through `tsx`.
+The bundle covers only `src/server.ts`. The console (`plinth`), the migrations, and the seeders are not part of it. Those still run through `tsx`.
 
 ## Starting the server
 
@@ -35,10 +35,10 @@ npm start
 ```
 
 ::: warning
-`npm start` runs `tsx public/index.ts`. The generated `package.json` lists `tsx` under `dependencies`, so a production-only install (`npm install --omit=dev`) can still run `npm start`. `node dist/index.js` needs no TypeScript tooling at all.
+`npm start` runs `tsx src/server.ts`. The generated `package.json` lists `tsx` under `dependencies`, so a production-only install (`npm install --omit=dev`) can still run `npm start`. `node dist/index.js` needs no TypeScript tooling at all.
 :::
 
-Start the process from the project root. The entry point reads `.env`, `resources/views`, and `storage/` relative to the current working directory, so a service manager must set that directory.
+Start the process from the project root. The entry point reads `.env`, `src/resources/views`, and `storage/` relative to the current working directory, so a service manager must set that directory.
 
 The server listens on the port in the `PORT` environment variable, or 3000 when it is not set:
 
@@ -206,7 +206,7 @@ By default each process runs the application you booted at startup and handles r
 pnpm add @plinthjs/cluster
 ```
 
-You replace `serve` in `public/index.ts` with an `ClusterWorker` and an `ClusterServer`. The worker takes a factory that returns the booted application and its kernel:
+You replace `serve` in `src/server.ts` with an `ClusterWorker` and an `ClusterServer`. The worker takes a factory that returns the booted application and its kernel:
 
 ```ts
 import { ClusterServer, ClusterWorker } from '@plinthjs/cluster'

@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import defaultExport, { plinth } from '.'
 
@@ -144,5 +144,53 @@ describe('manifest relocation', () => {
 
   it('exports the plugin both by name and as the default export', () => {
     expect(defaultExport).toBe(plinth)
+  })
+})
+
+/** Run the refresh plugin against a fake dev server and report which files trigger a reload. */
+function reloadsFor(files: string[]): boolean[] {
+  const plugin = plinth({ input: 'src/resources/js/app.ts', refresh: true }).find(
+    (candidate) => candidate.name === 'plinth:refresh',
+  )
+  if (plugin === undefined) throw new Error('refresh plugin missing')
+  const handlers = new Map<string, ((file: string) => void)[]>()
+  const watcher = {
+    on(event: string, handler: (file: string) => void): void {
+      handlers.set(event, [...(handlers.get(event) ?? []), handler])
+    },
+  }
+  const send = vi.fn()
+  const server = { config: { root: '/app' }, watcher, ws: { send } } as unknown as ViteDevServer
+  ;(plugin.configureServer as ServerHook)(server)
+  return files.map((file) => {
+    send.mockClear()
+    for (const handler of handlers.get('change') ?? []) handler(file)
+    return send.mock.calls.length > 0
+  })
+}
+
+describe('refresh: true (the default watched paths)', () => {
+  it('reloads for views, routes and application code in the generated src/ layout', () => {
+    expect(
+      reloadsFor([
+        '/app/src/resources/views/welcome.plinth',
+        '/app/src/resources/views/auth/login.plinth',
+        '/app/src/routes/web.ts',
+        '/app/src/app/Http/Controllers/HomeController.ts',
+      ]),
+    ).toEqual([true, true, true, true])
+  })
+
+  it('still reloads for the same folders at the project root', () => {
+    expect(reloadsFor(['/app/resources/views/welcome.plinth', '/app/routes/web.ts'])).toEqual([
+      true,
+      true,
+    ])
+  })
+
+  it('does not reload for unrelated files', () => {
+    expect(
+      reloadsFor(['/app/src/resources/js/app.ts', '/app/storage/logs/app.log', '/app/README.md']),
+    ).toEqual([false, false, false])
   })
 })

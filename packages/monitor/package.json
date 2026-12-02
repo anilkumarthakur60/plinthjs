@@ -1,6 +1,6 @@
 {
   "name": "@plinthjs/monitor",
-  "version": "0.1.5",
+  "version": "0.1.6",
   "description": "Plinth application performance recorder.",
   "keywords": [
     "plinth",

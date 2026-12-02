@@ -1,5 +1,22 @@
 # create-plinthjs-app
 
+## 0.1.6
+
+### Patch Changes
+
+- 2764d2f: Generated apps use lowercase, kebab-case, flatter folders and files under `src/`.
+  - `src/app/Http/Controllers` is now `src/controllers`, `Http/Middleware` is `src/middleware`, `Providers` is `src/providers`, `Models` is `src/models`, `Console/Commands` is `src/commands`, `Support` is `src/support`, `Auth` is `src/auth`, and the MySQL driver is `src/database/mysql-driver.ts`. The `app/` level is gone.
+  - File names are kebab-case (`home-controller.ts`, `app-service-provider.ts`, `migrate-command.ts`, `database-seeder.ts`, `user-factory.ts`); classes keep their names. Tests live in `tests/feature` and `tests/unit` as `example.test.ts`.
+  - The `make:*` generators write to the new folders with kebab-case file names, and `db:seed --class=UserSeeder` finds `user-seeder.ts`.
+  - `@plinthjs/vite-plugin`: the default `refresh: true` paths watch the new server folders instead of `src/app`.
+  - Existing apps keep their layout; only newly scaffolded apps change.
+
+- 4806bb9: Generated apps now keep all their code under `src/`.
+  - `resources/` (views and frontend sources) moved to `src/resources/`, and the HTTP entry moved from `public/index.ts` to `src/server.ts`, next to `src/console.ts`. `public/` now holds static files only.
+  - Scripts are `tsx watch src/server.ts`, `tsx src/server.ts` and `tsup src/server.ts`. The Vite entries are `src/resources/js/app.ts(x)`. The root `tsconfig.json` includes `src` and `tests` and leaves `src/resources` to the frontend's own `tsconfig.json`.
+  - `@plinthjs/vite-plugin`: the default `refresh: true` paths now cover `src/resources/views`, `src/routes` and `src/app` as well as the same folders at the project root.
+  - Existing apps keep their layout; only newly scaffolded apps change.
+
 ## 0.1.5
 
 ### Patch Changes

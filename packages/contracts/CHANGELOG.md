@@ -1,5 +1,9 @@
 # @plinthjs/contracts
 
+## 0.1.8
+
+No changes in this release.
+
 ## 0.1.7
 
 ## 0.1.6

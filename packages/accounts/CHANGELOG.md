@@ -1,5 +1,12 @@
 # @plinthjs/accounts
 
+## 0.1.8
+
+### Patch Changes
+
+- @plinthjs/auth@0.1.8
+  - @plinthjs/support@0.1.8
+
 ## 0.1.7
 
 ### Patch Changes

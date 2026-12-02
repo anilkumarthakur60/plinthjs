@@ -1,5 +1,11 @@
 # @plinthjs/vite-plugin
 
+## 0.1.8
+
+### Patch Changes
+
+- f2c9afa: Declare support for Vite 7 and Vite 8. The `vite` peer range is now `^5 || ^6 || ^7 || ^8`.
+
 ## 0.1.7
 
 ## 0.1.6

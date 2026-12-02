@@ -8,26 +8,60 @@ There are two ways to start with Plinth. The scaffolder, `create-plinthjs-app`, 
 
 Plinth runs on Node.js 22 or newer. Every package declares `node >= 22` in its `engines` field: Node 20 reached end of life in April 2026, and the generated application uses SQLite by default through Node's built-in `node:sqlite` module, which needs Node 22.
 
-You also need a package manager. The scaffolder detects whether it was started by npm, pnpm, or yarn and uses the same one to install dependencies.
+You also need a package manager: npm, pnpm, yarn or bun. The scaffolder detects which one started it and, when you have several installed, asks which to install with.
 
 ## Creating an application
 
-Run the scaffolder with your package manager's `create` command. You do not need to install anything globally:
+The quickest way is the `plinth` command-line tool. Install it once:
 
 ```bash
-npm create plinthjs-app@latest blog
-pnpm create plinthjs-app blog
-yarn create plinthjs-app blog
-npx create-plinthjs-app blog
+npm install -g @plinthjs/cli
+plinth new
 ```
 
-All four are equivalent. The argument is the project name, which is also the directory that gets created. If you leave the name out, the scaffolder asks for it.
+`plinth new` interviews you, scaffolds the project and sets it up. It always fetches the latest scaffolder, so you get current templates without updating anything. You can also run the scaffolder directly, with nothing installed globally:
+
+```bash
+npm create plinthjs-app@latest
+pnpm create plinthjs-app
+yarn create plinthjs-app
+npx create-plinthjs-app
+```
+
+All of these start the same interview. Add a name to skip the first question (`plinth new blog`); the name is also the directory that gets created.
 
 The name must look like an npm package name: lower-case, no more than 214 characters, made of letters, digits, hyphens, dots and underscores, and not starting with a dot or underscore. A name such as `Blog` is rejected with the message `Project name must be lower-case.`. If the target directory already exists and is not empty, the scaffolder stops with an error and writes nothing.
 
+### The interview
+
+In a terminal, the scaffolder asks for whatever you did not pass as a flag, one question at a time:
+
+1. **Project name.** Type it, or press Enter for `my-plinthjs-app`.
+2. **Starter.** A web application (pages, forms, sessions and sign-in) or a JSON API.
+3. **Frontend** (web only). Plinth templates (server-rendered, with authentication pages), Vue or React.
+4. **Database.** SQLite (no setup), MySQL or MariaDB.
+5. **Git.** Whether to initialise a repository.
+6. **Install.** Whether to install dependencies now.
+7. **Package manager.** Asked only when you chose to install and more than one of npm, pnpm, yarn and bun is installed.
+8. **Migrations.** Asked only for SQLite when you chose to install: whether to run the migrations now (and, for the Plinth templates starter, create the demo account).
+
+Choose from a list with the up and down arrow keys and press Enter. Answer yes or no questions with `y` or `n`, or the left and right arrow keys. Press Ctrl+C at any point to cancel; nothing is written until the questions are done.
+
+Each step that follows the questions shows a spinner and a tick:
+
+```text
+✔ Creating blog
+✔ Initialising a git repository
+✔ Installing dependencies with pnpm
+✔ Running the database migrations
+✔ Creating the demo account
+```
+
+Every flag below answers its question ahead of time, so `plinth new blog --react --mysql --no-git` only asks what is left.
+
 ### Choosing a stack
 
-A project is either a web app or a JSON API. Pass a flag to choose, or answer the prompt:
+A project is either a web app or a JSON API. Pass a flag to choose, or answer the question:
 
 | Flag          | Stack                                                      |
 | ------------- | ---------------------------------------------------------- |
@@ -62,16 +96,21 @@ If you pass `--api`, any frontend flag is ignored because the API stack has no f
 
 ### The other options
 
-| Flag              | What it does                                                                          |
-| ----------------- | ------------------------------------------------------------------------------------- |
-| `--no-git`        | Do not initialise a git repository                                                    |
-| `--no-install`    | Do not install dependencies                                                           |
-| `--dry-run`       | Print the files that would be created and write nothing                               |
-| `--link`          | Write `workspace:*` for the `@plinthjs/*` dependencies instead of the published range |
-| `-h`, `--help`    | Show the help text                                                                    |
-| `-v`, `--version` | Show the scaffolder version                                                           |
+| Flag                                | What it does                                                                          |
+| ----------------------------------- | ------------------------------------------------------------------------------------- |
+| `--database=sqlite\|mysql\|mariadb` | Choose the database; also `--sqlite`, `--mysql`, `--mariadb` and `--db=`              |
+| `--pm=npm\|pnpm\|yarn\|bun`         | Choose the package manager to install with; also `--package-manager=`                 |
+| `--git`, `--no-git`                 | Initialise (or skip) a git repository                                                 |
+| `--install`, `--no-install`         | Install (or skip) dependencies                                                        |
+| `--migrate`, `--no-migrate`         | Run (or skip) the migrations and the demo account seeder after installing (SQLite)    |
+| `--dry-run`                         | Print the files that would be created and write nothing                               |
+| `--link`                            | Write `workspace:*` for the `@plinthjs/*` dependencies instead of the published range |
+| `-h`, `--help`                      | Show the help text                                                                    |
+| `-v`, `--version`                   | Show the scaffolder version                                                           |
 
-Unrecognised flags are ignored, and an unrecognised value for `--stack` or `--frontend` is ignored as well, so a typo falls back to the default or to a prompt rather than failing.
+Unrecognised flags are ignored, and an unrecognised value for `--stack`, `--frontend`, `--database` or `--pm` is ignored as well, so a typo falls back to a question or to the default rather than failing.
+
+With MySQL or MariaDB the scaffolder sets `DB_CONNECTION` in `.env` and `.env.example` and names the database after your project (`DB_DATABASE=blog`). You still fill in `DB_HOST`, `DB_USERNAME` and `DB_PASSWORD` and create the database yourself, which is why it does not offer to run the migrations for you.
 
 `--dry-run` is a good way to see what a stack contains before committing to it:
 
@@ -86,31 +125,30 @@ npx create-plinthjs-app blog --vue --dry-run
 
 `--link` is meant for working inside the Plinth monorepo, where the `@plinthjs/*` packages resolve through the workspace. In a normal project you will not use it.
 
-### Prompts and non-interactive use
+### Scripts and CI
 
-When the scaffolder is attached to a terminal it asks for anything you did not pass as a flag: the project name, the stack, the frontend (web only), whether to initialise git, and whether to install dependencies now. Each prompt has a default, so pressing Enter accepts it.
-
-When it is not attached to a terminal (in a script or a CI job) it never prompts. It prints a note and falls back to the defaults: the name `my-plinthjs-app`, the `web` stack, and the `plinth` frontend. Pass the flags you care about to be explicit:
+When the scaffolder is not attached to a terminal (in a script or a CI job) it never asks anything and never waits for input. It prints nothing interactive and falls back to the defaults: the name `my-plinthjs-app`, the web stack, the Plinth templates frontend, SQLite, git and install on, and the package manager that started it. It does not run the migrations unless you pass `--migrate`. Pass the flags you care about to be explicit:
 
 ```bash
-npx create-plinthjs-app shop --api --no-git
+npx create-plinthjs-app shop --api --no-git --no-install
 ```
 
 ## What the scaffolder does
 
-When you confirm, the scaffolder runs these steps in order:
+When the questions are done, it runs these steps in order:
 
 1. It writes every file for the chosen stack into the new directory.
-2. It creates `.env` from `.env.example` and replaces `APP_KEY` with a freshly generated random key, so the app can boot immediately. You do not need a separate key-generation step.
-3. If you did not pass `--no-git` and git is available, it runs `git init` and stages the files. It does not make a commit. If git is not available it prints a note and carries on.
-4. If you did not pass `--no-install`, it runs your package manager's install command. If that fails (for example, because you are offline) it prints the command so you can run it yourself.
-5. It prints the next steps.
+2. It creates `.env` from `.env.example`, sets the database you chose and replaces `APP_KEY` with a freshly generated random key, so the app can boot immediately. You do not need a separate key-generation step.
+3. Unless you chose `--no-git`, and if git is available, it runs `git init` and stages the files. It does not make a commit.
+4. Unless you chose `--no-install`, it runs your package manager's install command.
+5. If you chose to migrate, it runs `plinth migrate` and, for the Plinth templates starter, `plinth db:seed`.
+6. It prints the next steps, leaving out the ones it has already done.
 
-Every step after writing the files is best-effort: a missing git or a failed install is reported as a hint and does not abort the scaffold.
+Every step after writing the files is best-effort: a missing git or a failed install is reported as a hint, with the command to run yourself, and does not abort the scaffold.
 
 ## Running the application
 
-For the default web stack, the next steps are:
+For the default web stack, the scaffolder prints these next steps (it leaves out the ones it already ran, for example when you let it run the migrations):
 
 ```bash
 cd blog
@@ -141,7 +179,7 @@ npm run dev
 
 ### Using MySQL instead of SQLite
 
-The generated app is ready for MySQL or MariaDB. Install the driver in your app, which is the one dependency the framework keeps out of its own packages, and switch the connection in `.env`:
+The generated app is ready for MySQL or MariaDB. Choose MySQL or MariaDB when the scaffolder asks (or pass `--mysql` or `--mariadb`) and it writes the connection settings for you. To switch an existing app, switch the connection in `.env`. The `mysql2` client is already listed in the app's dependencies; if you removed it, install it again:
 
 ```bash
 npm install mysql2
@@ -156,7 +194,7 @@ DB_USERNAME=root
 DB_PASSWORD=secret
 ```
 
-Then run `npx plinth migrate` again. Note that `DB_DATABASE` is the file path for SQLite and the database name for MySQL, so change it when you switch. See [Database](/database/getting-started) for details.
+Then run `npx plinth migrate`. Note that `DB_DATABASE` is the file path for SQLite and the database name for MySQL, so change it when you switch. See [Database](/database/getting-started) for details.
 
 ## Installing packages individually
 

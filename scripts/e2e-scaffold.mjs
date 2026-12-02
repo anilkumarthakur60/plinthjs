@@ -94,6 +94,8 @@ for (const name of names) {
 
 if (process.env.KEEP !== '1') {
   for (const name of names) rmSync(`apps/e2e-${name}`, { recursive: true, force: true })
+  // Drop the removed apps from the workspace and the lockfile again.
+  spawnSync('pnpm', ['install', '--no-frozen-lockfile', '--silent'], { stdio: 'ignore' })
 }
 
 if (failures.length > 0) {

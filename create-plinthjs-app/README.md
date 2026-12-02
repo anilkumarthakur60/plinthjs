@@ -21,7 +21,10 @@ npx plinth migrate               # create the SQLite schema (storage/database.sq
 npm run dev                           # boots an HTTP server on node:http (default :3000)
 ```
 
-Run it without a name to be prompted for everything interactively.
+Run it without a name and it interviews you: the project name, starter, frontend, database, git,
+dependency install, package manager and whether to run the migrations. Use the arrow keys and Enter;
+`y`/`n` for yes or no; Ctrl+C cancels before anything is written. Any flag below answers its question
+ahead of time. With the `plinth` command-line tool the same thing is `plinth new`.
 
 ## Starter stacks
 
@@ -69,19 +72,25 @@ helper - all type-checked, lint-clean, and ready to extend.
 
 ## Options
 
-| Flag                              | Description                                                           |
-| --------------------------------- | --------------------------------------------------------------------- |
-| `<name>`                          | Project directory/name (positional; prompted if omitted)              |
-| `--stack=<web\|api>`              | Choose the starter stack (or use `--web` / `--api`)                   |
-| `--frontend=<plinth\|vue\|react>` | Web frontend (or use `--plinth` / `--vue` / `--react`)                |
-| `--no-git`                        | Skip initialising a git repository                                    |
-| `--no-install`                    | Skip installing dependencies                                          |
-| `--dry-run`                       | Print the files that would be created, without writing anything       |
-| `--link`                          | Use `workspace:*` for `@plinthjs/*` deps (for in-monorepo dogfooding) |
-| `-h`, `--help`                    | Show help                                                             |
-| `-v`, `--version`                 | Show the version                                                      |
+| Flag                                  | Description                                                           |
+| ------------------------------------- | --------------------------------------------------------------------- |
+| `<name>`                              | Project directory/name (positional; prompted if omitted)              |
+| `--stack=<web\|api>`                  | Choose the starter stack (or use `--web` / `--api`)                   |
+| `--frontend=<plinth\|vue\|react>`     | Web frontend (or use `--plinth` / `--vue` / `--react`)                |
+| `--database=<sqlite\|mysql\|mariadb>` | Database (or `--sqlite` / `--mysql` / `--mariadb`)                    |
+| `--pm=<npm\|pnpm\|yarn\|bun>`         | Package manager to install with (default: the one running this)       |
+| `--git`, `--no-git`                   | Initialise (or skip) a git repository                                 |
+| `--install`, `--no-install`           | Install (or skip) dependencies                                        |
+| `--migrate`, `--no-migrate`           | Run (or skip) the migrations and demo account seeder after installing |
+| `--dry-run`                           | Print the files that would be created, without writing anything       |
+| `--link`                              | Use `workspace:*` for `@plinthjs/*` deps (for in-monorepo dogfooding) |
+| `-h`, `--help`                        | Show help                                                             |
+| `-v`, `--version`                     | Show the version                                                      |
 
-The package manager is auto-detected from `npm_config_user_agent` (npm / pnpm / yarn).
+The package manager defaults to the one that started the scaffolder (npm, pnpm, yarn or bun), and
+you are asked to choose when more than one is installed. When it is not attached to a terminal (a
+script, CI) it never asks: it uses these defaults and does not run the migrations unless you pass
+`--migrate`.
 
 ## What it generates
 

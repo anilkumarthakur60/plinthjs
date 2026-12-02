@@ -136,7 +136,7 @@ describe('runCli', () => {
       const { context, out } = makeContext(root)
       expect(await runCli(args, context)).toBe(0)
       expect(out.join('\n')).toContain('Usage:')
-      expect(out.join('\n')).toContain('new <name>')
+      expect(out.join('\n')).toContain('new [name]')
     }
   })
 
@@ -168,7 +168,7 @@ describe('runCli', () => {
     const { context, err, calls } = makeContext(root)
     expect(await runCli(['migrate'], context)).toBe(1)
     expect(err.join('\n')).toContain('no Plinth project found')
-    expect(err.join('\n')).toContain('plinth new <name>')
+    expect(err.join('\n')).toContain('plinth new')
     expect(calls).toEqual([])
   })
 
@@ -186,7 +186,7 @@ describe('runCli', () => {
     expect(calls).toEqual([
       {
         command: 'npm',
-        args: ['exec', '--yes', '--', 'create-plinthjs-app', 'blog', '--api'],
+        args: ['exec', '--yes', '--', 'create-plinthjs-app@latest', 'blog', '--api'],
         cwd: root,
       },
     ])

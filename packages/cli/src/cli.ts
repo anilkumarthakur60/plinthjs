@@ -79,7 +79,7 @@ Usage:
   plinth <command> [arguments] [options]
 
 Built-in commands:
-  new <name> [options]   Create a new application (runs create-plinthjs-app)
+  new [name] [options]   Create a new application; asks what it needs to know
   about                  Show the project, Node and package details
   help                   Show this help
 
@@ -109,7 +109,7 @@ export async function runCli(argv: readonly string[], context: CliContext): Prom
   if (first === 'new') {
     return context.spawner.run(
       'npm',
-      ['exec', '--yes', '--', 'create-plinthjs-app', ...rest],
+      ['exec', '--yes', '--', 'create-plinthjs-app@latest', ...rest],
       context.cwd,
     )
   }
@@ -122,9 +122,7 @@ async function runApplication(args: readonly string[], context: CliContext): Pro
   const project = findProject(context.cwd)
   if (project === null) {
     io.err(`plinth: no Plinth project found from ${context.cwd}.`)
-    io.err(
-      'Run this inside an application (it has src/console.ts), or create one with: plinth new <name>',
-    )
+    io.err('Run this inside an application (it has src/console.ts), or create one with: plinth new')
     return 1
   }
   const runner = chooseRunner(project.root, project.entry, (context.hasTsx ?? hasTsx)(project.root))

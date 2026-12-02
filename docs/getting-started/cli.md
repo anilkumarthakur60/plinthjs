@@ -33,28 +33,32 @@ plinth new blog
 
 - **Node.js 22 or newer.** Application commands start with `node --import tsx`.
 - **The project's dependencies must be installed.** `plinth` itself only finds the project and launches it. The project's own `node_modules`, including `tsx`, are used, not global ones. A freshly cloned project needs `pnpm install` first.
-- **`npm` on your PATH for `plinth new`.** It runs `npm exec create-plinthjs-app`, which also needs network access to the registry. On Windows it starts `npm.cmd` through a shell.
+- **`npm` on your PATH for `plinth new`.** It runs `npm exec create-plinthjs-app@latest`, so it always uses the newest scaffolder, and needs network access to the registry. On Windows it starts `npm.cmd` through a shell.
 
 ## Commands
 
-| Command                  | What it does                                                               |
-| ------------------------ | -------------------------------------------------------------------------- |
-| `plinth new <name>`      | Creates an application. Takes the same flags as `create-plinthjs-app`.     |
-| `plinth about`           | Shows the project, Node version, console entry and `@plinthjs/*` packages. |
-| `plinth help`            | Prints the built-in help. Also `-h` and `--help`.                          |
-| `plinth --version`       | Prints the CLI version. Also `-v`.                                         |
-| `plinth`                 | Inside a project, the same as `plinth list`. Outside one, prints help.     |
-| `plinth <anything else>` | Handed to the application's console. See below.                            |
+| Command                  | What it does                                                                                         |
+| ------------------------ | ---------------------------------------------------------------------------------------------------- |
+| `plinth new [name]`      | Creates an application, asking what it needs to know. Takes the same flags as `create-plinthjs-app`. |
+| `plinth about`           | Shows the project, Node version, console entry and `@plinthjs/*` packages.                           |
+| `plinth help`            | Prints the built-in help. Also `-h` and `--help`.                                                    |
+| `plinth --version`       | Prints the CLI version. Also `-v`.                                                                   |
+| `plinth`                 | Inside a project, the same as `plinth list`. Outside one, prints help.                               |
+| `plinth <anything else>` | Handed to the application's console. See below.                                                      |
 
 ```bash
-plinth new blog --api
+plinth new                      # asks for the name and every choice
+plinth new blog                 # asks the rest
+plinth new blog --react --mysql # asks only what is left
 plinth about
 ```
+
+`plinth new` is interactive in a terminal: it asks for the project name, the starter, the frontend, the database, whether to initialise git and install dependencies, which package manager to use, and whether to run the migrations. See [Installation](/getting-started/installation#the-interview) for each question and the flags that answer them ahead of time.
 
 `plinth about` prints something like this:
 
 ```
-Plinth CLI   0.1.1
+Plinth CLI   0.1.4
 Node         v24.18.0
 Project      blog
 Root         /home/you/blog

@@ -7,8 +7,6 @@ export default defineConfig({
   sourcemap: true,
   clean: true,
   target: 'es2022',
-  // A self-contained CLI: bundle the @plinthjs/* deps so `npx create-plinthjs-app` works
-  // without those packages being published. Node built-ins stay external.
-  noExternal: [/^@plinthjs\//],
+  // A self-contained CLI with no runtime dependencies: Node built-ins only.
   banner: { js: '#!/usr/bin/env node' },
 })

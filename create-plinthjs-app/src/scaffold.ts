@@ -19,7 +19,7 @@ import {
   templatesFor,
 } from './templates.js'
 
-import type { Frontend, Stack } from './templates.js'
+import type { Database, Frontend, Stack } from './templates.js'
 
 /**
  * The filesystem operations {@link scaffold} needs, abstracted so tests can supply an in-memory
@@ -62,6 +62,12 @@ export interface ScaffoldOptions {
    * in-monorepo dogfooding. Defaults to `false` (the published {@link PLINTH_DEP_RANGE}).
    */
   readonly link?: boolean
+  /**
+   * The database the app is configured for: sets `DB_CONNECTION` (and, for MySQL and MariaDB, a
+   * `DB_DATABASE` name derived from the project name) in `.env` and `.env.example`. Defaults to
+   * `'sqlite'`, which needs no setup.
+   */
+  readonly database?: Database
 }
 
 /** The `node:fs`-backed {@link FsSeam} used in production. */
@@ -103,6 +109,15 @@ export function assertValidName(name: string): void {
   }
 }
 
+/** Point a `.env` file's `DB_CONNECTION` (and `DB_DATABASE` name) at the chosen database. */
+function applyDatabase(contents: string, database: Database, name: string): string {
+  if (database === 'sqlite') return contents
+  const databaseName = name.replaceAll(/[^a-z0-9_]/gi, '_')
+  return contents
+    .replace(/^DB_CONNECTION=.*$/m, `DB_CONNECTION=${database}`)
+    .replace(/^DB_DATABASE=.*$/m, `DB_DATABASE=${databaseName}`)
+}
+
 /** Replace every `{{name}}` / `{{plinthVersion}}` placeholder in `contents`. */
 function applyPlaceholders(contents: string, name: string, plinthRange: string): string {
   return contents
@@ -121,6 +136,7 @@ export function scaffold(options: ScaffoldOptions): string[] {
   const { name, stack, targetDir } = options
   const fs = options.fs ?? nodeFsSeam
   const frontend = options.frontend ?? 'plinth'
+  const database = options.database ?? 'sqlite'
   const plinthRange = options.link === true ? 'workspace:*' : PLINTH_DEP_RANGE
 
   assertValidName(name)
@@ -139,19 +155,24 @@ export function scaffold(options: ScaffoldOptions): string[] {
   for (const file of files) {
     const fullPath = path.join(targetDir, file.path)
     fs.mkdir(path.dirname(fullPath))
-    fs.writeFile(fullPath, applyPlaceholders(file.contents, name, plinthRange))
+    const contents = applyPlaceholders(file.contents, name, plinthRange)
+    fs.writeFile(
+      fullPath,
+      file.path === '.env.example' ? applyDatabase(contents, database, name) : contents,
+    )
     written.push(file.path)
   }
 
-  // Generate a ready-to-run .env from .env.example with a fresh APP_KEY - the `the framework new`
-  // behaviour, so the app boots and migrates immediately with no manual key:generate step.
+  // Generate a ready-to-run .env from .env.example with a fresh APP_KEY, so the app boots and
+  // migrates immediately with no manual key:generate step.
   const envExample = files.find((file) => file.path === '.env.example')
   if (envExample !== undefined) {
     const key = `base64:${randomBytes(32).toString('base64')}`
-    const env = applyPlaceholders(envExample.contents, name, plinthRange).replace(
-      /^APP_KEY=.*$/m,
-      `APP_KEY=${key}`,
-    )
+    const env = applyDatabase(
+      applyPlaceholders(envExample.contents, name, plinthRange),
+      database,
+      name,
+    ).replace(/^APP_KEY=.*$/m, `APP_KEY=${key}`)
     fs.writeFile(path.join(targetDir, '.env'), env)
     written.push('.env')
   }

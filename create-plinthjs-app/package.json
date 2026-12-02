@@ -41,10 +41,6 @@
     "typecheck": "tsc --noEmit",
     "clean": "rm -rf dist .turbo *.tsbuildinfo"
   },
-  "dependencies": {
-    "@plinthjs/console": "workspace:^",
-    "@plinthjs/support": "workspace:^"
-  },
   "devDependencies": {
     "tsup": "^8.3.5",
     "typescript": "^5.7.2",

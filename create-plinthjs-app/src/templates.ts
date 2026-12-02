@@ -29,6 +29,9 @@ export type Stack = 'web' | 'api'
  */
 export type Frontend = 'plinth' | 'vue' | 'react'
 
+/** The database the generated app is configured for (its default `DB_CONNECTION`). */
+export type Database = 'sqlite' | 'mysql' | 'mariadb'
+
 /**
  * The default published-range used for the generated app's `@plinthjs/*` dependencies. These packages
  * must be published to the registry for `npm install` to resolve them; for in-monorepo dogfooding the

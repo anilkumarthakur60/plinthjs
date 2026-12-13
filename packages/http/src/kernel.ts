@@ -19,7 +19,13 @@ import {
   MethodNotAllowedHttpException,
   NotFoundHttpException,
 } from './exceptions'
-import { composeMiddleware, isTerminable, runMiddleware, terminateMiddleware } from './middleware'
+import {
+  composeMiddleware,
+  isTerminable,
+  requestForError,
+  runMiddleware,
+  terminateMiddleware,
+} from './middleware'
 import { Response } from './response'
 
 import type { MiddlewareEntry, MiddlewareReference, Next, TerminableMiddleware } from './middleware'
@@ -151,7 +157,9 @@ export class HttpKernel {
         // middleware that rejects (auth, throttle) stops the request before any lookup runs.
         return await entry.pipeline(prepared)
       } catch (error) {
-        return this.reportThenRender(outerReq, error)
+        // Render against the request the route's middleware passed on (a group-level forceJson's
+        // Accept header, for example), not the one the route was matched with.
+        return this.reportThenRender(requestForError(error) ?? outerReq, error)
       }
     }
 
@@ -163,7 +171,7 @@ export class HttpKernel {
           : await runMiddleware(req, this.middleware, dispatch)
     } catch (error) {
       // A global middleware threw before a response was produced.
-      response = this.reportThenRender(req, error)
+      response = this.reportThenRender(requestForError(error) ?? req, error)
     }
 
     if (req.method() === 'HEAD') response.body = null

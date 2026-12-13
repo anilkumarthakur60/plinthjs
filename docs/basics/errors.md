@@ -239,6 +239,8 @@ export function forceJson(): Middleware {
 }
 ```
 
+It works as global middleware or on a route group (`router.group({ prefix: '/api', middleware: [forceJson()] }, ...)`): an error is rendered against the request as the route's middleware passed it on, so the `Accept` header it set decides the format.
+
 ## Errors in middleware and streaming
 
 An error thrown by global middleware is also caught, reported and rendered by the kernel. Terminable middleware run after the response exists, and a failure in one does not stop the rest. A streamed response cannot change its status once streaming has started. See [Responses](/basics/responses#streaming-responses).

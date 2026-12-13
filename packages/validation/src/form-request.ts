@@ -28,7 +28,16 @@ export async function validate(
   rules: RulesMap,
   messages: MessagesMap = {},
 ): Promise<Record<string, unknown>> {
-  return Validator.make(request.all(), rules, messages).validate()
+  return Validator.make(inputWithFiles(request), rules, messages).validate()
+}
+
+/**
+ * The request's input merged with its uploaded files - what file rules (`file`, `image`, `mimes`,
+ * `max` on a file, …) need to see. `request.all()` alone omits uploads, which made those rules pass
+ * silently for a `nullable` file field.
+ */
+export function inputWithFiles(request: Request): Record<string, unknown> {
+  return { ...request.all(), ...request.allFiles() }
 }
 
 /** Thrown when {@link FormRequest.authorize} returns `false` - the authorization 403. */
@@ -77,9 +86,9 @@ export abstract class FormRequest {
     // Intentionally empty: subclasses override this hook.
   }
 
-  /** The data to validate - the merged request input by default. */
+  /** The data to validate - the merged request input and uploaded files by default. */
   protected validationData(): Record<string, unknown> {
-    return this.request.all()
+    return inputWithFiles(this.request)
   }
 
   /** Authorize, then validate, returning the validated fields. Throws on either failure. */

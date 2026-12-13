@@ -2,7 +2,7 @@
  * A single scheduled task - the Plinth equivalent of a conventional task scheduler. An
  * {@link Event} pairs a {@link CronExpression} (its cadence) with a callback to run and a
  * descriptive name. The fluent cadence helpers (`dailyAt`, `weeklyOn`, `everyFiveMinutes`, …) each
- * *replace* the underlying expression, mirroring the usual `$schedule->command(...)->dailyAt(...)`.
+ * *replace* the underlying expression.
  */
 
 import { CronExpression } from './cron'

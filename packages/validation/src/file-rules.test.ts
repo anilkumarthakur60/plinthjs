@@ -25,11 +25,11 @@ function upload(name: string, type: string, content: Buffer | string): FileLike 
   }
 }
 
-const PHP = '<?php system($_GET["c"]); ?>'
+const SCRIPT = '<script>alert(1)</script>'
 
 describe('file rules never trust the client for image claims', () => {
   it('image: a non-image renamed evil.png and declared image/png fails', () => {
-    expect(image(upload('evil.png', 'image/png', PHP), [], {})).toBe(false)
+    expect(image(upload('evil.png', 'image/png', SCRIPT), [], {})).toBe(false)
   })
 
   it('image: a real PNG passes whatever the client says', () => {
@@ -37,8 +37,8 @@ describe('file rules never trust the client for image claims', () => {
   })
 
   it('mimes: a non-image claiming an image extension fails', () => {
-    expect(mimes(upload('evil.png', 'image/png', PHP), ['png'], {})).toBe(false)
-    expect(mimes(upload('evil.jpg', 'image/jpeg', PHP), ['jpg', 'png'], {})).toBe(false)
+    expect(mimes(upload('evil.png', 'image/png', SCRIPT), ['png'], {})).toBe(false)
+    expect(mimes(upload('evil.jpg', 'image/jpeg', SCRIPT), ['jpg', 'png'], {})).toBe(false)
   })
 
   it('mimes: non-image documents still match by extension', () => {
@@ -51,7 +51,7 @@ describe('file rules never trust the client for image claims', () => {
   })
 
   it('mimetypes: a non-image declaring image/png fails; non-image types still use the declared type', () => {
-    expect(mimetypes(upload('evil.png', 'image/png', PHP), ['image/png'], {})).toBe(false)
+    expect(mimetypes(upload('evil.png', 'image/png', SCRIPT), ['image/png'], {})).toBe(false)
     expect(mimetypes(upload('a.pdf', 'application/pdf', '%PDF-1.7'), ['application/pdf'], {})).toBe(
       true,
     )

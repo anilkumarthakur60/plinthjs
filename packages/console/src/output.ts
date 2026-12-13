@@ -91,27 +91,27 @@ export class Output {
     this.liveOpen = false
   }
 
-  /** Write a plain, unstyled line. The `$this->line()` equivalent. */
+  /** Write a plain, unstyled line. */
   line(message = ''): void {
     this.write(message)
   }
 
-  /** Write an informational line. The `$this->info()` equivalent. */
+  /** Write an informational line. */
   info(message: string): void {
     this.write(message)
   }
 
-  /** Write a commented (de-emphasised) line. The `$this->comment()` equivalent. */
+  /** Write a commented (de-emphasised) line. */
   comment(message: string): void {
     this.write(message)
   }
 
-  /** Write a warning line. The `$this->warn()` equivalent. */
+  /** Write a warning line. */
   warn(message: string): void {
     this.write(message)
   }
 
-  /** Write an error line. The `$this->error()` equivalent. */
+  /** Write an error line. */
   error(message: string): void {
     this.write(message)
   }
@@ -124,9 +124,7 @@ export class Output {
   }
 
   /**
-   * Render an ASCII table of `headers` over `rows` and write it line by line. The conventional
-   * `$this->table($headers, $rows)` equivalent (a minimal box-drawing renderer, not Symfony's full
-   * `Table` helper). Each column is padded to the widest cell in that column; ragged rows are padded
+   * Render an ASCII table of `headers` over `rows` and write it line by line. Each column is padded to the widest cell in that column; ragged rows are padded
    * with empty cells and any extra cells are dropped to the header count.
    */
   table(headers: string[], rows: string[][]): void {
@@ -153,8 +151,7 @@ export class Output {
   }
 
   /**
-   * Create a {@link ProgressBar} bound to this output with `total` steps. The conventional
-   * `$this->getOutput()->createProgressBar($total)` equivalent - the caller drives it manually via
+   * Create a {@link ProgressBar} bound to this output with `total` steps. The caller drives it manually via
    * {@link ProgressBar.start}/{@link ProgressBar.advance}/{@link ProgressBar.finish}.
    */
   createProgressBar(total: number): ProgressBar {
@@ -163,8 +160,7 @@ export class Output {
 
   /**
    * Iterate `items`, invoking `callback` for each while rendering a {@link ProgressBar} that advances
-   * one step per item and finishes at the end. The `$this->withProgressBar()` equivalent;
-   * returns the values `callback` produced, in order, mirroring a mapped iteration.
+   * one step per item and finishes at the end. Returns the values `callback` produced, in order, mirroring a mapped iteration.
    */
   withProgressBar<TItem, TResult>(
     items: readonly TItem[],

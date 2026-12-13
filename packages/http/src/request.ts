@@ -483,14 +483,13 @@ export class Request {
 
   // --- Method / URL --------------------------------------------------------
 
-  /** The HTTP verb (upper-case). The `$request->method()` equivalent. */
+  /** The HTTP verb (upper-case). */
   method(): string {
     return this._method
   }
 
   /**
-   * The verb the client actually sent, ignoring a `_method` form override. The
-   * `$request->getRealMethod()` equivalent.
+   * The verb the client actually sent, ignoring a `_method` form override.
    */
   realMethod(): string {
     return this._realMethod ?? this._method
@@ -508,26 +507,26 @@ export class Request {
     return clone
   }
 
-  /** Whether the request uses the given verb (case-insensitive). The `$request->isMethod()` equivalent. */
+  /** Whether the request uses the given verb (case-insensitive). */
   isMethod(method: string): boolean {
     return this._method === method.toUpperCase()
   }
 
-  /** The path with no query string, e.g. `/users`. The `$request->path()` equivalent. */
+  /** The path with no query string, e.g. `/users`. */
   path(): string {
     const pathname = this.pathname()
     if (pathname.length > 1 && pathname.endsWith('/')) return pathname.replace(/\/+$/, '')
     return pathname
   }
 
-  /** The full request target including any query string. The `$request->fullUrl()` equivalent. */
+  /** The full request target including any query string. */
   url(): string {
     return `${this.pathname()}${this.searchString()}`
   }
 
   /**
    * The request host without any port (e.g. `acme.myapp.com`), from the constructor `host` or the
-   * `Host` header, or `undefined` when neither is present. The `$request->host()` equivalent, used
+   * `Host` header, or `undefined` when neither is present. Used
    * by the {@link import('./router').Router}'s subdomain/domain routing.
    */
   host(): string | undefined {
@@ -536,7 +535,7 @@ export class Request {
 
   /**
    * The request host **including** any port (e.g. `acme.myapp.com:8080`), as received from the
-   * constructor `host` or the `Host` header. The `$request->httpHost()` equivalent; `undefined`
+   * constructor `host` or the `Host` header, or `undefined`
    * when no host is known (a synthetic request without a `Host` header).
    */
   httpHost(): string | undefined {
@@ -587,7 +586,6 @@ export class Request {
   /**
    * The full URL including the query string - `scheme://host/path?query` when the host is known,
    * otherwise just `/path?query` (matching {@link Request.url} for host-less synthetic requests).
-   * The `$request->fullUrl()` equivalent.
    */
   fullUrl(): string {
     const base = this.schemeAndHttpHost()
@@ -596,7 +594,7 @@ export class Request {
 
   /**
    * The {@link Request.fullUrl} with `query` merged into the current query string (existing keys
-   * are overridden). The `$request->fullUrlWithQuery()` equivalent.
+   * are overridden).
    */
   fullUrlWithQuery(query: Record<string, string | number>): string {
     const params = new URLSearchParams(this.urlObject().searchParams)
@@ -605,8 +603,7 @@ export class Request {
   }
 
   /**
-   * The {@link Request.fullUrl} with the given query `keys` removed. The
-   * `$request->fullUrlWithoutQuery()` equivalent.
+   * The {@link Request.fullUrl} with the given query `keys` removed.
    */
   fullUrlWithoutQuery(keys: string[]): string {
     const params = new URLSearchParams(this.urlObject().searchParams)
@@ -626,7 +623,7 @@ export class Request {
   /**
    * Whether the request path matches any of the wildcard `patterns` - `*` matches any run of
    * characters. Patterns are matched against the path **without** its leading slash (so
-   * `req.is('admin/*')` matches `/admin/users`), mirroring `$request->is()`.
+   * `req.is('admin/*')` matches `/admin/users`).
    */
   is(...patterns: string[]): boolean {
     const path = this.path().replace(/^\//, '')
@@ -636,8 +633,7 @@ export class Request {
   /**
    * Whether the matched route's name matches any of the wildcard `patterns` (e.g.
    * `req.routeIs('users.*')`). The kernel attaches the name after a successful match via
-   * {@link Request.withRouteName}; `false` for an unnamed or unmatched route. The
-   * `$request->routeIs()` equivalent.
+   * {@link Request.withRouteName}; `false` for an unnamed or unmatched route.
    */
   routeIs(...patterns: string[]): boolean {
     if (this._routeName === undefined) return false
@@ -646,8 +642,7 @@ export class Request {
   }
 
   /**
-   * Whether {@link Request.fullUrl} matches any of the wildcard `patterns`. The
-   * `$request->fullUrlIs()` equivalent.
+   * Whether {@link Request.fullUrl} matches any of the wildcard `patterns`.
    */
   fullUrlIs(...patterns: string[]): boolean {
     const url = this.fullUrl()
@@ -657,8 +652,7 @@ export class Request {
   // --- Query ---------------------------------------------------------------
 
   /**
-   * Read a query parameter, or every parameter when `key` is omitted. The `$request->query()`
-   * equivalent.
+   * Read a query parameter, or every parameter when `key` is omitted.
    */
   query(): Record<string, string>
   query(key: string, def?: string): string | undefined
@@ -669,7 +663,7 @@ export class Request {
     return val ?? def
   }
 
-  /** Every query parameter as a plain object. The `$request->query()` (no-arg) equivalent. */
+  /** Every query parameter as a plain object. */
   queryAll(): Record<string, string> {
     const out: Record<string, string> = {}
     if (this.searchString().length === 0) return out
@@ -679,12 +673,12 @@ export class Request {
 
   // --- Headers -------------------------------------------------------------
 
-  /** Read a single header (case-insensitive), or `def` when absent. The `$request->header()` equivalent. */
+  /** Read a single header (case-insensitive), or `def` when absent. */
   header(name: string, def?: string): string | undefined {
     return this._headers.get(name.toLowerCase()) ?? def
   }
 
-  /** Every header as a plain object (lower-cased names). The `$request->headers->all()` equivalent. */
+  /** Every header as a plain object (lower-cased names). */
   headers(): Record<string, string> {
     return Object.fromEntries(this._headers.entries())
   }
@@ -703,7 +697,7 @@ export class Request {
     return Object.assign(out, this.parsedBody(), this._mergedInput)
   }
 
-  /** Read a merged input value by key, or `def` when absent. The `$request->input()` equivalent. */
+  /** Read a merged input value by key, or `def` when absent. */
   input<T = unknown>(key: string, def?: T): T | undefined {
     const hit = Request.lookup(this.all(), key)
     return hit.found ? (hit.value as T) : def
@@ -726,7 +720,7 @@ export class Request {
     return { found: false, value: undefined }
   }
 
-  /** Only the named keys from the merged input. The `$request->only()` equivalent. */
+  /** Only the named keys from the merged input. */
   only(keys: string[]): Record<string, unknown> {
     const all = this.all()
     const out: Record<string, unknown> = {}
@@ -734,7 +728,7 @@ export class Request {
     return out
   }
 
-  /** Every merged input value except the named keys. The `$request->except()` equivalent. */
+  /** Every merged input value except the named keys. */
   except(keys: string[]): Record<string, unknown> {
     const all = this.all()
     const drop = new Set(keys)
@@ -743,14 +737,14 @@ export class Request {
     return out
   }
 
-  /** Whether the merged input contains the key. The `$request->has()` equivalent. */
+  /** Whether the merged input contains the key. */
   has(key: string): boolean {
     return Request.lookup(this.all(), key).found
   }
 
   // --- Typed input (the `InteractsWithInput` coercion family) ---------------
 
-  /** Every merged-input key. The `$request->keys()` equivalent. */
+  /** Every merged-input key. */
   keys(): string[] {
     return Object.keys(this.all())
   }
@@ -758,7 +752,7 @@ export class Request {
   /**
    * Read an input value coerced to a boolean - `true`/`1`/`'1'`/`'true'`/`'on'`/`'yes'` (strings
    * case-insensitive) are `true`, anything else `false`. When the key is absent, `def` (default
-   * `false`) is returned. The `$request->boolean()` equivalent.
+   * `false`) is returned.
    */
   boolean(key: string, def?: boolean): boolean {
     const hit = Request.lookup(this.all(), key)
@@ -768,8 +762,7 @@ export class Request {
 
   /**
    * Read an input value coerced to an integer (a finite number, truncated toward zero). When the key
-   * is absent or its value has no numeric reading, `def` (default `0`) is returned. The
-   * `$request->integer()` equivalent.
+   * is absent or its value has no numeric reading, `def` (default `0`) is returned.
    */
   integer(key: string, def?: number): number {
     const hit = Request.lookup(this.all(), key)
@@ -780,7 +773,7 @@ export class Request {
 
   /**
    * Read an input value coerced to a floating-point number. When the key is absent or its value has
-   * no numeric reading, `def` (default `0`) is returned. The `$request->float()` equivalent.
+   * no numeric reading, `def` (default `0`) is returned.
    */
   float(key: string, def?: number): number {
     const hit = Request.lookup(this.all(), key)
@@ -791,7 +784,7 @@ export class Request {
 
   /**
    * Read an input value coerced to a primitive string. When the key is absent, `def` (default `''`)
-   * is returned. The `$request->string()` equivalent - note this returns a primitive
+   * is returned. Note this returns a primitive
    * `string` rather than a `Stringable`; wrap it with `@plinthjs/support`'s `Str.of()` for fluent
    * helpers if needed.
    */
@@ -803,8 +796,7 @@ export class Request {
 
   /**
    * Read an input value if (and only if) it is one of `values`, else `undefined`. Generic over the
-   * union of allowed values. The `$request->enum()` equivalent (returning the value, not a
-   * native enum case). Comparison is by strict equality against the supplied members.
+   * union of allowed values. Comparison is by strict equality against the supplied members.
    */
   enum<T>(key: string, values: readonly T[]): T | undefined {
     const value = this.input(key)
@@ -814,7 +806,7 @@ export class Request {
   /**
    * Wrap the input in a `@plinthjs/support` {@link Collection}: the value at `key` when given (an array
    * value is collected as-is; any other single value is wrapped as a one-element collection), or all
-   * input values when omitted. The `$request->collect()` equivalent.
+   * input values when omitted.
    */
   collect(key?: string): Collection<unknown> {
     if (key === undefined) return collect(Object.values(this.all()))
@@ -825,7 +817,6 @@ export class Request {
 
   /**
    * Whether the key is present AND its value is not "blank" (empty string/array/object, or nullish).
-   * The `$request->filled()` equivalent.
    */
   filled(key: string): boolean {
     const hit = Request.lookup(this.all(), key)
@@ -837,18 +828,18 @@ export class Request {
     return !this.filled(key)
   }
 
-  /** Whether the key is absent from the merged input. The `$request->missing()` equivalent. */
+  /** Whether the key is absent from the merged input. */
   missing(key: string): boolean {
     return !this.has(key)
   }
 
-  /** Whether any of the given keys is present in the merged input. The `$request->hasAny()` equivalent. */
+  /** Whether any of the given keys is present in the merged input. */
   hasAny(keys: string[]): boolean {
     return keys.some((key) => this.has(key))
   }
 
   /**
-   * Whether any of the given keys is present AND not blank. The `$request->anyFilled()` equivalent.
+   * Whether any of the given keys is present AND not blank.
    */
   anyFilled(keys: string[]): boolean {
     return keys.some((key) => this.filled(key))
@@ -856,7 +847,7 @@ export class Request {
 
   /**
    * Run `cb` when `key` is **absent** from the merged input, returning its result; otherwise return
-   * `def`. The `$request->whenMissing()` equivalent.
+   * `def`.
    */
   whenMissing<R>(key: string, cb: () => R, def?: R): R | undefined {
     if (this.missing(key)) return cb()
@@ -865,7 +856,7 @@ export class Request {
 
   /**
    * Run `cb` with the input value when `key` is present, returning its result; otherwise return
-   * `def`. The `$request->whenHas()` equivalent.
+   * `def`.
    */
   whenHas<R>(key: string, cb: (value: unknown) => R, def?: R): R | undefined {
     const hit = Request.lookup(this.all(), key)
@@ -875,7 +866,7 @@ export class Request {
 
   /**
    * Run `cb` with the input value when `key` is present AND not blank, returning its result;
-   * otherwise return `def`. The `$request->whenFilled()` equivalent.
+   * otherwise return `def`.
    */
   whenFilled<R>(key: string, cb: (value: unknown) => R, def?: R): R | undefined {
     const hit = Request.lookup(this.all(), key)
@@ -885,7 +876,7 @@ export class Request {
 
   /**
    * Return a copy of this request with `input` merged into its input bag, overriding any existing
-   * keys. Immutable: the original is unchanged. The `$request->merge()` equivalent.
+   * keys. Immutable: the original is unchanged.
    */
   merge(input: Record<string, unknown>): Request {
     const clone = this.cloneRequest()
@@ -895,8 +886,7 @@ export class Request {
 
   /**
    * Return a copy of this request with only the keys of `input` that are not already present in the
-   * merged input added. Immutable: the original is unchanged. The `$request->mergeIfMissing()`
-   * equivalent.
+   * merged input added. Immutable: the original is unchanged.
    */
   mergeIfMissing(input: Record<string, unknown>): Request {
     const all = this.all()
@@ -918,8 +908,7 @@ export class Request {
 
   /**
    * Parse and return the JSON body, or `def` when the body is absent/invalid. Unlike {@link all},
-   * this returns the decoded value verbatim (arrays and scalars included). The `$request->json()`
-   * equivalent.
+   * this returns the decoded value verbatim (arrays and scalars included).
    */
   json<T = JsonValue>(def?: T): T | undefined {
     const raw = this.rawBody()
@@ -931,12 +920,12 @@ export class Request {
     }
   }
 
-  /** Whether the `Content-Type` declares a JSON body. The `$request->isJson()` equivalent. */
+  /** Whether the `Content-Type` declares a JSON body. */
   isJson(): boolean {
     return (this._headers.get('content-type') ?? '').toLowerCase().includes('/json')
   }
 
-  /** Whether the client prefers a JSON response (Accept / XHR). The `$request->wantsJson()` equivalent. */
+  /** Whether the client prefers a JSON response (Accept / XHR). */
   wantsJson(): boolean {
     const accept = (this._headers.get('accept') ?? '').toLowerCase()
     if (accept.includes('/json') || accept.includes('+json')) return true
@@ -945,7 +934,7 @@ export class Request {
 
   // --- Auth / cookies ------------------------------------------------------
 
-  /** The bearer token from `Authorization: Bearer …`, or `undefined`. The `$request->bearerToken()` equivalent. */
+  /** The bearer token from `Authorization: Bearer …`, or `undefined`. */
   bearerToken(): string | undefined {
     const auth = this._headers.get('authorization')
     if (!auth) return undefined
@@ -953,7 +942,7 @@ export class Request {
     return match ? match[1] : undefined
   }
 
-  /** Read a cookie by name from the `Cookie` header, or `undefined`. The `$request->cookie()` equivalent. */
+  /** Read a cookie by name from the `Cookie` header, or `undefined`. */
   cookie(name: string): string | undefined {
     return this.cookies()[name]
   }
@@ -1005,7 +994,7 @@ export class Request {
 
   /**
    * The uploaded file(s) for `key`: a single {@link UploadedFile} when one part used the name, an
-   * array when several did, or `undefined` when none did. The `$request->file('avatar')` equivalent.
+   * array when several did, or `undefined` when none did.
    */
   file(key: string): UploadedFile | UploadedFile[] | undefined {
     const matches = this.files(key)
@@ -1031,14 +1020,14 @@ export class Request {
     return out
   }
 
-  /** Whether a file was uploaded under `key`. The `$request->hasFile('avatar')` equivalent. */
+  /** Whether a file was uploaded under `key`. */
   hasFile(key: string): boolean {
     return this.multipart().files.some((part) => part.name === key)
   }
 
   /**
    * Every uploaded file keyed by its form field name. A field with multiple files yields an array; a
-   * single-file field yields one {@link UploadedFile}. The `$request->allFiles()` equivalent.
+   * single-file field yields one {@link UploadedFile}.
    */
   allFiles(): Record<string, UploadedFile | UploadedFile[]> {
     const grouped = new Map<string, UploadedFile[]>()
@@ -1113,8 +1102,7 @@ export class Request {
   }
 
   /**
-   * Return a copy of this request with an arbitrary attribute attached - the `$request->attributes`
-   * bag equivalent. Middleware use this to hand request-scoped values (the session, the
+   * Return a copy of this request with an arbitrary attribute attached. Middleware use this to hand request-scoped values (the session, the
    * authenticated user, …) to downstream handlers without mutating the original.
    */
   withAttribute(key: string, value: unknown): Request {
@@ -1162,7 +1150,7 @@ export class Request {
     return (key in this._routeParams ? this._routeParams[key] : undefined) as T | undefined
   }
 
-  /** Read a single route parameter, or `def` when absent. The `$request->route('id')` equivalent. */
+  /** Read a single route parameter, or `def` when absent. */
   param(name: string, def?: string): string | undefined {
     return name in this._routeParams ? this._routeParams[name] : def
   }

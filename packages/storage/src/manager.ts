@@ -96,8 +96,7 @@ function nameDisk(name: string, disk: Disk): Disk {
 }
 
 /**
- * Convenience factory for a {@link FilesystemManager}. The conventional service-container binding
- * (`$app->singleton('filesystem', ...)`) equivalent for ad-hoc use.
+ * Convenience factory for a {@link FilesystemManager}. For ad-hoc use without a service container.
  */
 export function createFilesystemManager(config: FilesystemManagerConfig = {}): FilesystemManager {
   return new FilesystemManager(config)

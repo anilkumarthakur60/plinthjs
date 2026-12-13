@@ -130,14 +130,13 @@ export abstract class Job {
   delay?: number
 
   /**
-   * Maximum number of attempts before the job is treated as failed - the `$tries` equivalent.
+   * Maximum number of attempts before the job is treated as failed.
    * Defaults to `1` (a single attempt). A driver retries while attempts are below this value.
    */
   tries = 1
 
   /**
-   * Defer enqueueing until the surrounding database transaction commits - the
-   * `ShouldQueueAfterCommit` / `$afterCommit` equivalent. Honoured by {@link Dispatcher.dispatch}
+   * Defer enqueueing until the surrounding database transaction commits. Honoured by {@link Dispatcher.dispatch}
    * when the dispatcher is constructed with a {@link TransactionsAware} seam: while
    * `inTransaction()` reports `true`, the push is registered via `addAfterCommitCallback` instead of
    * happening immediately. `undefined`/`false` (the default) enqueues right away.
@@ -151,8 +150,7 @@ export abstract class Job {
   private attachedBatch: JobBatch | undefined
 
   /**
-   * Cap on how many distinct exceptions may be thrown before the job is failed early - the
-   * `$maxExceptions` equivalent. When set below {@link Job.tries}, a driver stops retrying (and fails
+   * Cap on how many distinct exceptions may be thrown before the job is failed early. When set below {@link Job.tries}, a driver stops retrying (and fails
    * the job) once this many attempts have thrown, even if attempts remain. `undefined` (the default)
    * lets {@link Job.tries} alone bound retries.
    */

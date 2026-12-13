@@ -89,7 +89,7 @@ export abstract class Command {
 
   /**
    * Run another registered command by `name` with the argv tokens `args`, returning its exit code.
-   * The `$this->call($command, $arguments)` equivalent - the called command shares this
+   * The called command shares this
    * command's output and interactive input, so its lines appear inline.
    *
    * @throws if this command was not dispatched through a {@link Kernel} (no runner attached), or the
@@ -100,8 +100,7 @@ export abstract class Command {
   }
 
   /**
-   * Run another registered command by `name` while discarding its output. The conventional
-   * `$this->callSilently($command, $arguments)` equivalent - the called command writes into a
+   * Run another registered command by `name` while discarding its output. The called command writes into a
    * throwaway {@link BufferedOutput}, so nothing reaches this command's output. Its interactive input
    * is still shared, and its exit code is returned.
    *
@@ -120,14 +119,13 @@ export abstract class Command {
     return this.boundInput.arguments[name]
   }
 
-  /** Get every bound argument keyed by name. The `$this->arguments()` equivalent. */
+  /** Get every bound argument keyed by name. */
   arguments(): Record<string, string | string[]> {
     return this.boundInput.arguments
   }
 
   /**
-   * Whether `name` is present among the bound arguments. The `$this->hasArgument($name)`
-   * equivalent - true for any argument resolved onto the command (including signature defaults),
+   * Whether `name` is present among the bound arguments. True for any argument resolved onto the command (including signature defaults),
    * false for an optional argument that was omitted with no default.
    */
   hasArgument(name: string): boolean {
@@ -142,52 +140,51 @@ export abstract class Command {
     return this.boundInput.options[name]
   }
 
-  /** Get every bound option keyed by name. The `$this->options()` equivalent. */
+  /** Get every bound option keyed by name. */
   options(): Record<string, string | boolean> {
     return this.boundInput.options
   }
 
   /**
-   * Whether `name` is present among the bound options. The `$this->hasOption($name)`
-   * equivalent - true for any option resolved onto the command (including flags defaulted to
+   * Whether `name` is present among the bound options. True for any option resolved onto the command (including flags defaulted to
    * `false`), false for a value option that was omitted with no default.
    */
   hasOption(name: string): boolean {
     return name in this.boundInput.options
   }
 
-  /** Write a plain line. The `$this->line()` equivalent. */
+  /** Write a plain line. */
   line(message = ''): void {
     this.output.line(message)
   }
 
-  /** Write `count` blank lines (default one). The `$this->newLine()` equivalent. */
+  /** Write `count` blank lines (default one). */
   newLine(count = 1): void {
     this.output.newLine(count)
   }
 
-  /** Write an informational line. The `$this->info()` equivalent. */
+  /** Write an informational line. */
   info(message: string): void {
     this.output.info(message)
   }
 
-  /** Write a commented (de-emphasised) line. The `$this->comment()` equivalent. */
+  /** Write a commented (de-emphasised) line. */
   comment(message: string): void {
     this.output.comment(message)
   }
 
-  /** Write a warning line. The `$this->warn()` equivalent. */
+  /** Write a warning line. */
   warn(message: string): void {
     this.output.warn(message)
   }
 
-  /** Write an error line. The `$this->error()` equivalent. */
+  /** Write an error line. */
   error(message: string): void {
     this.output.error(message)
   }
 
   /**
-   * Write a question-styled line. The `$this->question()` equivalent - an emphasised line
+   * Write a question-styled line. An emphasised line
    * alias routed through the output's info channel (Plinth's line-based {@link Output} carries no
    * dedicated question style, just as {@link Command.info} and friends share its plain rendering).
    */
@@ -196,7 +193,7 @@ export abstract class Command {
   }
 
   /**
-   * Write a prominent alert banner. The `$this->alert()` equivalent - reuses the prompt
+   * Write a prominent alert banner. Reuses the prompt
    * suite's `alert()` (`*** message ***` through the warn channel) so both surfaces render alerts
    * identically.
    */
@@ -204,14 +201,13 @@ export abstract class Command {
     promptAlert(message, this.output)
   }
 
-  /** Render an ASCII table of `headers` over `rows`. The `$this->table()` equivalent. */
+  /** Render an ASCII table of `headers` over `rows`. */
   table(headers: string[], rows: string[][]): void {
     this.output.table(headers, rows)
   }
 
   /**
-   * Create a {@link ProgressBar} over the command's output with `total` steps, driven manually. The
-   * `$this->getOutput()->createProgressBar($total)` equivalent.
+   * Create a {@link ProgressBar} over the command's output with `total` steps, driven manually.
    */
   createProgressBar(total: number): ProgressBar {
     return this.output.createProgressBar(total)
@@ -309,8 +305,7 @@ export abstract class Command {
   }
 
   /**
-   * Ask a free-text `question` while offering `choices` as non-binding suggestions. The conventional
-   * `$this->anticipate()` equivalent - unlike {@link choice}, any answer is accepted (the suggestions
+   * Ask a free-text `question` while offering `choices` as non-binding suggestions. Unlike {@link choice}, any answer is accepted (the suggestions
    * are a hint only). The suggestion list is shown after the prompt; a blank or exhausted answer
    * falls back to `defaultAnswer` when given, otherwise `undefined`.
    */

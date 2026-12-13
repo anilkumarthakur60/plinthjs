@@ -10,8 +10,7 @@
  *
  * {@link DatabaseNotificationCollection} is the recipient-scoped query/mutation surface: list
  * latest-first, filter {@link DatabaseNotificationCollection.unread}/`read()`, and
- * `markAsRead()`/`markAsUnread()` one or all - the `$user->notifications`,
- * `$user->unreadNotifications->markAsRead()` flows. Timestamps come from an injected clock
+ * `markAsRead()`/`markAsUnread()` one or all. Timestamps come from an injected clock
  * (`Date.now` by default), so read receipts are deterministic in tests.
  */
 
@@ -129,8 +128,7 @@ export interface DatabaseNotificationCollectionOptions {
 
 /**
  * `DatabaseNotificationCollection` - a recipient-scoped view over a
- * {@link ReadableNotificationStore}, the `$user->notifications` /
- * `DatabaseNotificationCollection::markAsRead()` equivalent. Lists latest-first, filters by read
+ * {@link ReadableNotificationStore}. Lists latest-first, filters by read
  * state, and flips read receipts (stamped with the injected clock) one row or all at a time.
  */
 export class DatabaseNotificationCollection {
@@ -149,7 +147,7 @@ export class DatabaseNotificationCollection {
     this.now = options.now ?? Date.now
   }
 
-  /** The recipient's notifications, latest-first - the `$user->notifications` ordering. */
+  /** The recipient's notifications, latest-first. */
   async all(): Promise<DatabaseNotificationRow[]> {
     const rows = await this.store.forNotifiable(this.notifiableKey)
     // eslint-disable-next-line unicorn/no-array-reverse -- Array#toReversed needs ES2023; the build targets es2022

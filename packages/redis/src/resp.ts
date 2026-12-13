@@ -1,6 +1,5 @@
 /**
- * The RESP (REdis Serialization Protocol) codec - the wire layer beneath {@link RedisConnection},
- * mirroring the framing that PHP clients delegate to phpredis/predis. It is deliberately
+ * The RESP (REdis Serialization Protocol) codec - the wire layer beneath {@link RedisConnection}. It is deliberately
  * socket-free: {@link encodeCommand} turns a command into the bytes Redis expects, and
  * {@link RespParser} reassembles inbound bytes into JavaScript replies. Because neither touches a
  * socket, the entire protocol is unit-testable by feeding {@link Buffer}s directly.

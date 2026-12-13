@@ -50,10 +50,9 @@ export interface SelfHandling {
 }
 
 /**
- * A command that contributes its own middleware - a conventional design /
- * `$command->middleware()` convention. Its pipes run *inside* the bus-wide ones (closest to the
- * handler), matching the conventional `array_merge($this->pipes, $command->middleware)`. A structural
- * check, not a base class.
+ * A command that contributes its own middleware. Its pipes run *inside* the bus-wide ones (closest
+ * to the handler), after the bus-wide pipes in the same pipeline. A structural check, not a base
+ * class.
  */
 export interface HasMiddleware {
   /** Return the command-specific middleware to wrap this command's handling. */

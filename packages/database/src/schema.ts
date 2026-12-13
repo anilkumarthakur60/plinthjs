@@ -771,7 +771,7 @@ export class Blueprint {
 
   /**
    * A big (8-byte) auto-incrementing primary key column - an alias for
-   * {@link bigIncrements}, matching the reference implementation's own `id() { return $this->bigIncrements($column); }`.
+   * {@link bigIncrements}.
    */
   id(name = 'id'): ColumnDefinition {
     return this.bigIncrements(name)
@@ -1318,8 +1318,7 @@ export class Blueprint {
    * Declare a raw-expression index - a
    * functional index (`LOWER(email)`) or anything else a plain column list can't express.
    * `expression` is inlined as-is (raw SQL), the same trust boundary as `virtualAs()`/
-   * `default(raw(...))`. Always a plain (non-unique) index, matching the reference framework's
-   * `$this->index([new Expression($expression)], $name)`.
+   * `default(raw(...))`. Always a plain (non-unique) index.
    */
   rawIndex(expression: string, name: string): void {
     this.indexes.push({ type: 'index', columns: [expression], name, raw: true })
@@ -1483,17 +1482,17 @@ export class Blueprint {
     this.isTemporary = true
   }
 
-  /** Set the storage engine (MySQL only) - the `$table->engine` equivalent. */
+  /** Set the storage engine (MySQL only). */
   engine(name: string): void {
     this.engineName = name
   }
 
-  /** Set the default character set (MySQL only) - the `$table->charset` equivalent. */
+  /** Set the default character set (MySQL only). */
   charset(name: string): void {
     this.charsetName = name
   }
 
-  /** Set the default collation (MySQL only) - the `$table->collation` equivalent. */
+  /** Set the default collation (MySQL only). */
   collation(name: string): void {
     this.collationName = name
   }
@@ -3166,8 +3165,7 @@ export class SqliteSchemaGrammar extends SchemaGrammar {
 }
 
 /**
- * `MariaDbSchemaGrammar` - the small MariaDB divergence from MySQL DDL. The reference framework gates its differences behind a live `$connection->getServerVersion()`
- * check; this grammar is a pure function of a {@link Blueprint} with no connection to probe, so it
+ * `MariaDbSchemaGrammar` - the small MariaDB divergence from MySQL DDL. Some frameworks gate those differences behind a live server-version check; this grammar is a pure function of a {@link Blueprint} with no connection to probe, so it
  * assumes a modern MariaDB (>= 10.7, which added a native `UUID` type) rather than guessing a
  * version. the other difference doesn't survive the port: the pre-10.5.2 `sp_rename`-free
  * `RENAME COLUMN` fallback needs that same version probe (this port always emits the modern form,

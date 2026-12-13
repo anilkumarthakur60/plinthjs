@@ -47,25 +47,25 @@ export class UploadedFile {
     return this.content
   }
 
-  /** The client-supplied original filename. The `$file->getClientOriginalName()` equivalent. */
+  /** The client-supplied original filename. */
   getClientOriginalName(): string {
     return this.clientOriginalName
   }
 
   /**
    * The file extension derived from the client original name (lower-cased, no leading dot), or `''`
-   * when the name has none. The `$file->getClientOriginalExtension()` equivalent.
+   * when the name has none.
    */
   getClientOriginalExtension(): string {
     return path.extname(this.clientOriginalName).slice(1).toLowerCase()
   }
 
-  /** The declared MIME type of the upload. The `$file->getMimeType()` equivalent. */
+  /** The declared MIME type of the upload. */
   getMimeType(): string {
     return this.mimeType
   }
 
-  /** The size of the uploaded content in bytes. The `$file->getSize()` equivalent. */
+  /** The size of the uploaded content in bytes. */
   getSize(): number {
     return this.size
   }
@@ -80,7 +80,7 @@ export class UploadedFile {
 
   /**
    * Write the upload to `directory` under a generated unique name, creating the directory as needed,
-   * and return the full path written. The `$file->store('dir')` equivalent (sans disk abstraction).
+   * and return the full path written.
    */
   store(directory: string): string {
     return this.storeAs(directory, this.hashName())
@@ -88,7 +88,7 @@ export class UploadedFile {
 
   /**
    * Write the upload to `directory` under `name`, creating the directory as needed, and return the
-   * full path written. The `$file->storeAs('dir', 'name')` equivalent.
+   * full path written.
    */
   storeAs(directory: string, name: string): string {
     const destination = path.join(directory, name)
@@ -97,7 +97,7 @@ export class UploadedFile {
 
   /**
    * Write the upload to the exact file path `destination`, creating its parent directory as needed,
-   * and return `destination`. The `$file->move()` equivalent - the documented filesystem seam.
+   * and return `destination`. The documented filesystem seam.
    */
   move(destination: string): string {
     mkdirSync(path.dirname(destination), { recursive: true })

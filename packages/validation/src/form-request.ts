@@ -17,7 +17,7 @@ import type { MessagesMap, RulesMap } from './validator'
 import type { Request } from '@plinthjs/http'
 
 /**
- * Validate a request's input in one call - the inline `$request->validate([...])` equivalent. Builds
+ * Validate a request's input in one call. Builds
  * a {@link Validator} from the merged request input and returns the validated subset, or throws
  * {@link ValidationError} (a structural 422) on failure. `@plinthjs/http`'s exception handler turns that
  * throw into a redirect-back-with-errors for browsers or a 422 JSON body for API clients, so one call
@@ -104,7 +104,7 @@ export abstract class FormRequest {
     return this.validate()
   }
 
-  /** Authorize + validate and wrap the result in a {@link ValidatedInput} (`$request->safe()`). */
+  /** Authorize + validate and wrap the result in a {@link ValidatedInput}. */
   async safe(): Promise<ValidatedInput> {
     if (!this.authorize()) {
       throw new AuthorizationError()

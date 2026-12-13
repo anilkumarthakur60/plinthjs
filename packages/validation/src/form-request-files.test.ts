@@ -26,7 +26,7 @@ function upload(filename: string, contentType: string, content: Buffer): Request
   })
 }
 
-const PHP = Buffer.from('<?php echo 1; ?>')
+const SCRIPT = Buffer.from('<script>alert(1)</script>')
 
 class AvatarRequest extends FormRequest {
   rules(): RulesMap {
@@ -37,13 +37,13 @@ class AvatarRequest extends FormRequest {
 describe('uploaded files are part of the validated data', () => {
   it('FormRequest applies file rules to an uploaded file (it used to see only text fields)', async () => {
     await expect(
-      new AvatarRequest(upload('evil.png', 'image/png', PHP)).validate(),
+      new AvatarRequest(upload('evil.png', 'image/png', SCRIPT)).validate(),
     ).rejects.toBeInstanceOf(ValidationError)
   })
 
   it('validate() applies file rules to an uploaded file', async () => {
     await expect(
-      validate(upload('evil.png', 'image/png', PHP), { avatar: 'required|image' }),
+      validate(upload('evil.png', 'image/png', SCRIPT), { avatar: 'required|image' }),
     ).rejects.toBeInstanceOf(ValidationError)
   })
 

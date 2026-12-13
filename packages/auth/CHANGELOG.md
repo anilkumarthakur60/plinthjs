@@ -1,5 +1,13 @@
 # @plinthjs/auth
 
+## 0.1.9
+
+### Patch Changes
+
+- @plinthjs/encryption@0.1.9
+  - @plinthjs/http@0.1.9
+  - @plinthjs/session@0.1.9
+
 ## 0.1.8
 
 ### Patch Changes

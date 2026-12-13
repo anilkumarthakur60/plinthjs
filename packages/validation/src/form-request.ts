@@ -34,10 +34,26 @@ export async function validate(
 /**
  * The request's input merged with its uploaded files - what file rules (`file`, `image`, `mimes`,
  * `max` on a file, …) need to see. `request.all()` alone omits uploads, which made those rules pass
- * silently for a `nullable` file field.
+ * silently for a `nullable` file field. Empty file inputs (no file chosen) are left out.
  */
 export function inputWithFiles(request: Request): Record<string, unknown> {
-  return { ...request.all(), ...request.allFiles() }
+  const files: Record<string, unknown> = {}
+  for (const [key, value] of Object.entries(request.allFiles())) {
+    // A file input left empty still posts a part with filename="" and no bytes: that is "no upload"
+    // (so `nullable` passes and `required` fails), not a file for the rules to reject.
+    if (Array.isArray(value)) {
+      const chosen = value.filter((file) => isChosen(file))
+      if (chosen.length > 0) files[key] = chosen
+    } else if (isChosen(value)) {
+      files[key] = value
+    }
+  }
+  return { ...request.all(), ...files }
+}
+
+/** Whether an upload part carries a real file (a name or some bytes), not an empty file input. */
+function isChosen(file: { getClientOriginalName(): string; getSize(): number }): boolean {
+  return file.getClientOriginalName() !== '' || file.getSize() > 0
 }
 
 /** Thrown when {@link FormRequest.authorize} returns `false` - the authorization 403. */

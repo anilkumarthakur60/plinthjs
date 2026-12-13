@@ -1,6 +1,6 @@
 {
   "name": "@plinthjs/logging",
-  "version": "0.1.7",
+  "version": "0.1.8",
   "description": "Plinth logging: PSR/Monolog-style levels, handlers, channels, context.",
   "keywords": [
     "plinth",

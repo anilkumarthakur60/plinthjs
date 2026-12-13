@@ -1,5 +1,12 @@
 # @plinthjs/repl
 
+## 0.1.8
+
+### Patch Changes
+
+- @plinthjs/core@0.1.8
+  - @plinthjs/support@0.1.8
+
 ## 0.1.7
 
 ### Patch Changes

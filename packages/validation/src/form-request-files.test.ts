@@ -55,4 +55,15 @@ describe('uploaded files are part of the validated data', () => {
     expect(data['title']).toBe('Hello')
     expect(data['avatar']).toBeDefined()
   })
+
+  it('an empty file input (no file chosen: filename="" and no bytes) counts as no upload', async () => {
+    const empty = upload('', 'application/octet-stream', Buffer.alloc(0))
+    const data = await validate(empty, { title: 'required', avatar: 'nullable|image' })
+    expect(data['title']).toBe('Hello')
+    expect(data['avatar'] ?? null).toBeNull()
+    await expect(new AvatarRequest(empty).validate()).resolves.toMatchObject({ title: 'Hello' })
+    await expect(validate(empty, { avatar: 'required|file' })).rejects.toBeInstanceOf(
+      ValidationError,
+    )
+  })
 })

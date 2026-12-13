@@ -6,6 +6,7 @@
  * persistence helpers ({@link UploadedFile.store} / {@link UploadedFile.storeAs} /
  * {@link UploadedFile.move}) that write the bytes to disk via `node:fs`.
  */
+import { randomBytes } from 'node:crypto'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 
@@ -105,12 +106,43 @@ export class UploadedFile {
   }
 
   /**
-   * A unique storage filename preserving the original extension - a timestamp/random base, the way
-   * the conventional `hashName()` produces a collision-resistant name. Used by {@link UploadedFile.store}.
+   * The extension the stored file should carry: the real image kind when the bytes are a PNG, JPEG,
+   * GIF, WebP or BMP (so an image with an HTML tail uploaded as `x.html` is stored as `.png` and can
+   * never be served as a page), otherwise the client original extension. The `guessExtension()`
+   * equivalent.
+   */
+  guessExtension(): string {
+    return sniffImageExtension(this.content) ?? this.getClientOriginalExtension()
+  }
+
+  /**
+   * A unique, unguessable storage filename (40 random hex characters) with {@link guessExtension}'s
+   * extension - the conventional `hashName()`. Used by {@link UploadedFile.store}.
    */
   hashName(): string {
-    const extension = this.getClientOriginalExtension()
-    const base = `${Date.now().toString(36)}${Math.random().toString(36).slice(2)}`
+    const extension = this.guessExtension()
+    const base = randomBytes(20).toString('hex')
     return extension.length > 0 ? `${base}.${extension}` : base
   }
+}
+
+/** The extension for image bytes recognised by their magic numbers, or `null`. */
+function sniffImageExtension(content: Buffer): string | null {
+  if (content.length >= 8 && content.readUInt32BE(0) === 0x89_50_4e_47) return 'png'
+  if (content.length >= 3 && content[0] === 0xff && content[1] === 0xd8 && content[2] === 0xff) {
+    return 'jpg'
+  }
+  if (content.length >= 6) {
+    const head = content.toString('latin1', 0, 6)
+    if (head === 'GIF87a' || head === 'GIF89a') return 'gif'
+  }
+  if (
+    content.length >= 12 &&
+    content.toString('latin1', 0, 4) === 'RIFF' &&
+    content.toString('latin1', 8, 12) === 'WEBP'
+  ) {
+    return 'webp'
+  }
+  if (content.length >= 2 && content.toString('latin1', 0, 2) === 'BM') return 'bmp'
+  return null
 }

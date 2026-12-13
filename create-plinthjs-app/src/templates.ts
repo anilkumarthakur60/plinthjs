@@ -25,7 +25,7 @@ export interface TemplateFile {
 export type Stack = 'web' | 'api'
 
 /**
- * The web frontend flavour: server-rendered `.plinth` templates (the {@link ViewEngine} path), or a
+ * The web frontend flavour: server-rendered `.html` templates (the {@link ViewEngine} path), or a
  * Vite-bundled Vue / React single-page app served through the `@plinthjs/vite` glue. Ignored for the
  * `api` stack.
  */
@@ -68,7 +68,6 @@ const gitattributes = `* text=auto eol=lf
 *.css diff=css
 *.html diff=html
 *.md diff=markdown
-*.plinth linguist-language=HTML diff=html
 
 package-lock.json -diff
 pnpm-lock.yaml -diff
@@ -1042,7 +1041,7 @@ import { Hasher } from '@plinthjs/encryption'
 
 import type { Connection } from '@plinthjs/database'
 
-/** The seeded demo account, pre-filled on the login form (see src/resources/views/auth/login.plinth). */
+/** The seeded demo account, pre-filled on the login form (see src/resources/views/auth/login.html). */
 export const DEMO_EMAIL = 'test@example.com'
 export const DEMO_PASSWORD = 'password'
 
@@ -1870,7 +1869,7 @@ bootstrap().catch((error: unknown) => {
 })
 `
 
-// ── PLINTH frontend (server-rendered .plinth views) ───────────────────────────────
+// ── PLINTH frontend (server-rendered .html views) ───────────────────────────────
 
 const routesWebPlinth = `/**
  * Web routes. The landing page is public;
@@ -1915,7 +1914,7 @@ export function registerWebRoutes(router: Router): void {
 
 const homeControllerPlinth = `/**
  * Serves the welcome page. Renders the
- * src/resources/views/welcome.plinth template (which extends layouts/app) through the shared view helper,
+ * src/resources/views/welcome.html template (which extends layouts/app) through the shared view helper,
  * so the navigation reflects whether the visitor is signed in.
  */
 import { Controller } from './controller.js'
@@ -2218,7 +2217,7 @@ const dashboardPlinth = `@extends('layouts.app')
     </div>
     <p style="margin-top:2rem;color:var(--muted)">
       This protected page is rendered by <code>DashboardController</code> and guarded by the
-      <code>authenticate</code> middleware. Edit <code>src/resources/views/dashboard.plinth</code> to build out your app.
+      <code>authenticate</code> middleware. Edit <code>src/resources/views/dashboard.html</code> to build out your app.
     </p>
   </div>
 @endsection
@@ -2413,7 +2412,7 @@ export function db(): Connection {
 
 const supportView = `/**
  * The view helper. Builds a {@link ViewEngine} from every
- * \`.plinth\` template under src/resources/views (dotted view names, e.g. \`auth/login.plinth\` -> \`auth.login\`),
+ * \`.html\` template under src/resources/views (dotted view names, e.g. \`auth/login.html\` -> \`auth.login\`),
  * shares the app name, and injects the per-request data every page needs: the CSRF token, the signed-in
  * user, the flashed status message, validation errors, and an \`old()\` accessor for form repopulation.
  */
@@ -2438,28 +2437,28 @@ function viewsRoot(): string {
   return join(process.cwd(), 'src', 'resources', 'views')
 }
 
-/** Turn an absolute template path into its dotted view name (\`auth/login.plinth\` -> \`auth.login\`). */
+/** Turn an absolute template path into its dotted view name (\`auth/login.html\` -> \`auth.login\`). */
 function viewName(file: string, root: string): string {
   return relative(root, file)
-    .replace(/\\.plinth$/, '')
+    .replace(/\\.html$/, '')
     .split(sep)
     .join('.')
 }
 
-/** Every \`.plinth\` file under \`dir\`, recursively. */
-function plinthFilesIn(dir: string): string[] {
+/** Every \`.html\` file under \`dir\`, recursively. */
+function viewFilesIn(dir: string): string[] {
   const found: string[] = []
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     const full = join(dir, entry.name)
-    if (entry.isDirectory()) found.push(...plinthFilesIn(full))
-    else if (entry.name.endsWith('.plinth')) found.push(full)
+    if (entry.isDirectory()) found.push(...viewFilesIn(full))
+    else if (entry.name.endsWith('.html')) found.push(full)
   }
   return found
 }
 
 /**
  * Whether compiled views may be cached for the process lifetime. On in production; off everywhere
- * else so editing a \`.plinth\` file reflects on the next request without restarting the server.
+ * else so editing a \`.html\` file reflects on the next request without restarting the server.
  */
 function cacheViews(): boolean {
   return process.env['APP_ENV'] === 'production'
@@ -2471,7 +2470,7 @@ function viewEngine(): ViewEngine {
   const root = viewsRoot()
   const built = new ViewEngine()
   built.share({ appName: APP_NAME })
-  for (const file of plinthFilesIn(root)) {
+  for (const file of viewFilesIn(root)) {
     built.register(viewName(file, root), readFileSync(file, 'utf8'))
   }
   engine = built
@@ -3360,7 +3359,7 @@ const structureBlurb = `## Structure
 
 const plinthReadme = `# {{name}}
 
-A [Plinth](https://github.com/) web application (server-rendered \`.plinth\` views), scaffolded with
+A [Plinth](https://github.com/) web application (server-rendered \`.html\` views), scaffolded with
 \`create-plinthjs-app\`. All code lives under \`src/\`; \`public/\`, \`storage/\` and \`tests/\` sit at the root.
 
 ## Getting started
@@ -3574,7 +3573,7 @@ const sharedCore: readonly TemplateFile[] = [
 ]
 
 /**
- * The `plinth` web stack: server-rendered `.plinth` templates via the {@link ViewEngine}, plus a
+ * The `plinth` web stack: server-rendered `.html` templates via the {@link ViewEngine}, plus a
  * beautiful landing page, full session authentication (register / login / logout), and a protected
  * dashboard - baked in.
  */
@@ -3610,11 +3609,11 @@ const plinthFiles: readonly TemplateFile[] = [
     contents: authenticatedSessionController,
   },
   // Views (layout + landing + auth + dashboard).
-  { path: 'src/resources/views/layouts/app.plinth', contents: layoutPlinth },
-  { path: 'src/resources/views/welcome.plinth', contents: welcomePlinth },
-  { path: 'src/resources/views/auth/login.plinth', contents: loginPlinth },
-  { path: 'src/resources/views/auth/register.plinth', contents: registerPlinth },
-  { path: 'src/resources/views/dashboard.plinth', contents: dashboardPlinth },
+  { path: 'src/resources/views/layouts/app.html', contents: layoutPlinth },
+  { path: 'src/resources/views/welcome.html', contents: welcomePlinth },
+  { path: 'src/resources/views/auth/login.html', contents: loginPlinth },
+  { path: 'src/resources/views/auth/register.html', contents: registerPlinth },
+  { path: 'src/resources/views/dashboard.html', contents: dashboardPlinth },
 ]
 
 /** The React web stack: a Vite-bundled React SPA served through the `@plinthjs/vite` glue. */

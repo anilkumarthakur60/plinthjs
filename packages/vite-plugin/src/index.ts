@@ -53,6 +53,8 @@ interface ResolvedOptions {
  */
 const DEFAULT_REFRESH_PATHS = [
   'src/resources/views/**',
+  'src/resources/**/*.html',
+  // `.plinth` is the extension apps created before views became `.html` still use.
   'src/resources/**/*.plinth',
   'src/routes/**',
   'src/controllers/**',
@@ -62,6 +64,7 @@ const DEFAULT_REFRESH_PATHS = [
   'src/support/**',
   'src/auth/**',
   'resources/views/**',
+  'resources/**/*.html',
   'resources/**/*.plinth',
   'routes/**',
 ]

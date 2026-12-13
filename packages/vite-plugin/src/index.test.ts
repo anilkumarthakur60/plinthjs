@@ -174,8 +174,8 @@ describe('refresh: true (the default watched paths)', () => {
   it('reloads for views, routes and application code in the generated src/ layout', () => {
     expect(
       reloadsFor([
-        '/app/src/resources/views/welcome.plinth',
-        '/app/src/resources/views/auth/login.plinth',
+        '/app/src/resources/views/welcome.html',
+        '/app/src/resources/views/auth/login.html',
         '/app/src/routes/web.ts',
         '/app/src/controllers/home-controller.ts',
       ]),
@@ -183,7 +183,7 @@ describe('refresh: true (the default watched paths)', () => {
   })
 
   it('still reloads for the same folders at the project root', () => {
-    expect(reloadsFor(['/app/resources/views/welcome.plinth', '/app/routes/web.ts'])).toEqual([
+    expect(reloadsFor(['/app/resources/views/welcome.html', '/app/routes/web.ts'])).toEqual([
       true,
       true,
     ])

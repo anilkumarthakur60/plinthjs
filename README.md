@@ -30,7 +30,7 @@ cd blog && pnpm dev              # boots an HTTP server on node:http
 
 It prompts for a starter **stack** - `web` (routes + controllers + a frontend) or `api` (lean JSON +
 validation) - or pass `--web` / `--api`. The **web** stack then offers a **frontend**: `--plinth`
-(server-rendered `.plinth` views, the default), `--vue`, or `--react` (a Vite-bundled SPA wired
+(server-rendered `.html` views, the default), `--vue`, or `--react` (a Vite-bundled SPA wired
 through `@plinthjs/vite`). A frontend flag implies `--web`, so `create-plinthjs-app blog --react` is
 enough. The default **plinth** stack isn't a hello-world - it's a full starter with a
 beautiful landing page, complete session authentication (register / login / logout, CSRF-protected

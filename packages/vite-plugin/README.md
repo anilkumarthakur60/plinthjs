@@ -83,6 +83,7 @@ matching file is added or changed. The default patterns are:
 
 ```
 src/resources/views/**
+src/resources/**/*.html
 src/resources/**/*.plinth
 src/routes/**
 src/controllers/**
@@ -92,6 +93,7 @@ src/providers/**
 src/support/**
 src/auth/**
 resources/views/**
+resources/**/*.html
 resources/**/*.plinth
 routes/**
 ```

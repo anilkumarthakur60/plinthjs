@@ -79,12 +79,12 @@ npx create-plinthjs-app billing-api --api
 
 For the web stack you also choose a frontend:
 
-| Flag                | Frontend                                                                          |
-| ------------------- | --------------------------------------------------------------------------------- |
-| `--plinth`          | Server-rendered `.plinth` views, with a full authentication starter (the default) |
-| `--vue`             | A Vue single-page app bundled by Vite                                             |
-| `--react`           | A React single-page app bundled by Vite                                           |
-| `--frontend=plinth` | Same as `--plinth`; also accepts `vue` and `react`                                |
+| Flag                | Frontend                                                                        |
+| ------------------- | ------------------------------------------------------------------------------- |
+| `--plinth`          | Server-rendered `.html` views, with a full authentication starter (the default) |
+| `--vue`             | A Vue single-page app bundled by Vite                                           |
+| `--react`           | A React single-page app bundled by Vite                                         |
+| `--frontend=plinth` | Same as `--plinth`; also accepts `vue` and `react`                              |
 
 A frontend flag implies the web stack, so you do not need to add `--web`:
 

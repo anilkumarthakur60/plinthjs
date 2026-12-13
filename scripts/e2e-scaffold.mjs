@@ -44,8 +44,8 @@ function run(label, command, args, options = {}) {
   return true
 }
 
-async function boot(app, port) {
-  step(`${app}: boot and request /up`)
+async function boot(app, port, page) {
+  step(`${app}: boot and request /up${page ? ` and ${page}` : ''}`)
   const child = spawn('node', ['--import', 'tsx', 'src/server.ts'], {
     cwd: `apps/${app}`,
     env: { ...process.env, PORT: String(port), NODE_ENV: 'production' },
@@ -60,9 +60,17 @@ async function boot(app, port) {
       // not listening yet
     }
   }
+  // The web starter renders its welcome page from a view file: prove the loader finds it.
+  let pageOk = true
+  if (page !== undefined && status === 200) {
+    const response = await fetch(`http://127.0.0.1:${port}${page}`)
+    const body = await response.text()
+    pageOk = response.status === 200 && body.toLowerCase().includes('<html')
+    console.log(`GET ${page} -> ${response.status}${pageOk ? '' : ' (not rendered HTML)'}`)
+  }
   child.kill('SIGTERM')
   await new Promise((resolve) => child.once('close', resolve))
-  if (status === 200) {
+  if (status === 200 && pageOk) {
     console.log(`GET /up -> ${status}`)
     return
   }
@@ -173,7 +181,7 @@ for (const name of names) {
   run(`${app}: test`, 'pnpm', ['test'], { cwd })
   run(`${app}: build`, 'pnpm', ['run', 'build'], { cwd })
   if (SPA.has(name)) run(`${app}: frontend build`, 'pnpm', ['run', 'frontend:build'], { cwd })
-  if (process.env.SKIP_BOOT !== '1') await boot(app, (port += 1))
+  if (process.env.SKIP_BOOT !== '1') await boot(app, (port += 1), name === 'web' ? '/' : undefined)
 }
 
 if (process.env.KEEP !== '1') {

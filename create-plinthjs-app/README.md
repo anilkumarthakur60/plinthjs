@@ -32,7 +32,7 @@ You're asked to pick a stack (or pass a flag):
 
 | Stack   | Flag    | Includes                                                                      |
 | ------- | ------- | ----------------------------------------------------------------------------- |
-| **web** | `--web` | Routes + controllers + a frontend (your pick of `.plinth` / Vue / React)      |
+| **web** | `--web` | Routes + controllers + a frontend (your pick of `.html` / Vue / React)        |
 | **api** | `--api` | Lean JSON controllers + request validation (`@plinthjs/validation`), no views |
 
 ### Web frontend
@@ -41,7 +41,7 @@ For the **web** stack you also pick a frontend (or pass a flag):
 
 | Frontend   | Flag       | Includes                                                                              |
 | ---------- | ---------- | ------------------------------------------------------------------------------------- |
-| **plinth** | `--plinth` | Server-rendered `.plinth` views + **a full auth starter** (the default; see below)    |
+| **plinth** | `--plinth` | Server-rendered `.html` views + **a full auth starter** (the default; see below)      |
 | **vue**    | `--vue`    | A Vite-bundled Vue SPA wired through `@plinthjs/vite` (+ a `/api/message` endpoint)   |
 | **react**  | `--react`  | A Vite-bundled React SPA wired through `@plinthjs/vite` (+ a `/api/message` endpoint) |
 
@@ -57,8 +57,8 @@ packages. A frontend flag implies `--web`, so `create-plinthjs-app blog --react`
 The default **plinth** stack is more than a hello-world - it ships a working app, the way
 a typical starter kit does, but baked in:
 
-- **A beautiful landing page** - a gradient hero + feature cards (`src/resources/views/welcome.plinth`),
-  with a shared layout (`src/resources/views/layouts/app.plinth`) whose nav reflects the auth state.
+- **A beautiful landing page** - a gradient hero + feature cards (`src/resources/views/welcome.html`),
+  with a shared layout (`src/resources/views/layouts/app.html`) whose nav reflects the auth state.
 - **Complete authentication** - register, login, and logout, built on `@plinthjs/auth`'s
   `SessionGuard`, `@plinthjs/session` (file-backed sessions), and scrypt password hashing via
   `@plinthjs/encryption`. Forms are CSRF-protected and validated with `@plinthjs/validation`, with

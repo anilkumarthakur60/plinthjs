@@ -325,7 +325,7 @@ export function helpText(): string {
     '  --web               Shorthand for --stack=web',
     '  --api               Shorthand for --stack=api',
     '  --frontend=<plinth|vue|react>  Web frontend (or use --plinth / --vue / --react)',
-    '  --plinth            Web stack with server-rendered .plinth templates (default)',
+    '  --plinth            Web stack with server-rendered .html templates (default)',
     '  --vue               Web stack with a Vite + Vue SPA',
     '  --react             Web stack with a Vite + React SPA',
     '  --database=<sqlite|mysql|mariadb>  Database (or --sqlite / --mysql / --mariadb)',

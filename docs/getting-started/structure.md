@@ -4,7 +4,7 @@
 
 A generated Plinth application has a conventional layout, so you always know where a thing lives. All code lives under `src/`, in lowercase, kebab-case folders: the application, the HTTP entry `server.ts`, the console entry `console.ts`, and the views and frontend sources in `src/resources/`. Static files sit in `public/`, runtime files in `storage/`, and tests in `tests/`.
 
-This page walks through the tree of the default web stack (server-rendered `.plinth` views with the authentication starter) folder by folder, and notes where the API, Vue, and React stacks differ. It describes what `create-plinthjs-app` actually generates; see [Installation](/getting-started/installation) for how to create one.
+This page walks through the tree of the default web stack (server-rendered `.html` views with the authentication starter) folder by folder, and notes where the API, Vue, and React stacks differ. It describes what `create-plinthjs-app` actually generates; see [Installation](/getting-started/installation) for how to create one.
 
 ```
 blog/
@@ -119,18 +119,18 @@ One file per area of configuration: `app`, `auth`, `cache`, `database`, `filesys
 
 ### src/resources
 
-`src/resources/views` holds the `.plinth` templates. A template at `src/resources/views/auth/login.plinth` is rendered with the dotted name `auth.login`. The web stack includes a shared layout and a few pages:
+`src/resources/views` holds the `.html` templates. A template at `src/resources/views/auth/login.html` is rendered with the dotted name `auth.login`. The web stack includes a shared layout and a few pages:
 
 ```
 src/resources/views/
-├── layouts/app.plinth
-├── auth/login.plinth
-├── auth/register.plinth
-├── dashboard.plinth
-└── welcome.plinth
+├── layouts/app.html
+├── auth/login.html
+├── auth/register.html
+├── dashboard.html
+└── welcome.html
 ```
 
-See [Views](/basics/views). The Vue and React stacks have no `.plinth` views. They have `src/resources/js` (the entry `app.ts` and `App.vue`, or `app.tsx`), `src/resources/css`, and a `src/resources/tsconfig.json` for the frontend code; `vite.config.ts` at the project root points the build at the entry file. See [Vite](/basics/vite). The API stack has no `resources` directory.
+See [Views](/basics/views). The Vue and React stacks have no `.html` views. They have `src/resources/js` (the entry `app.ts` and `App.vue`, or `app.tsx`), `src/resources/css`, and a `src/resources/tsconfig.json` for the frontend code; `vite.config.ts` at the project root points the build at the entry file. See [Vite](/basics/vite). The API stack has no `resources` directory.
 
 ### src/routes
 

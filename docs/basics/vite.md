@@ -73,6 +73,7 @@ With `refresh: true`, a second plugin named `plinth:refresh` is added for the de
 
 ```
 src/resources/views/**
+src/resources/**/*.html
 src/resources/**/*.plinth
 src/routes/**
 src/controllers/**
@@ -82,11 +83,12 @@ src/providers/**
 src/support/**
 src/auth/**
 resources/views/**
+resources/**/*.html
 resources/**/*.plinth
 routes/**
 ```
 
-Patterns are simple globs (`*`, `**`, `?`) matched against paths relative to the Vite root. Pass your own glob or list of globs to replace the defaults, or `false` (or omit the option) to turn the reload off.
+The `.plinth` patterns cover apps created before views used the `.html` extension. Patterns are simple globs (`*`, `**`, `?`) matched against paths relative to the Vite root. Pass your own glob or list of globs to replace the defaults, or `false` (or omit the option) to turn the reload off.
 
 ## Rendering Asset Tags
 

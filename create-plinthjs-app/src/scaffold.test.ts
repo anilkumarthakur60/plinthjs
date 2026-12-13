@@ -42,7 +42,7 @@ describe('scaffold', () => {
     expect(written).toContain('src/controllers/home-controller.ts')
     expect(written).toContain('src/providers/app-service-provider.ts')
     expect(written).toContain('src/database/migrations/0001_01_01_000000_create_users_table.ts')
-    expect(written).toContain('src/resources/views/welcome.plinth')
+    expect(written).toContain('src/resources/views/welcome.html')
     expect(written).toContain('storage/logs/.gitignore')
     expect(written).toContain('public/robots.txt')
     expect(written).toContain('tests/feature/example.test.ts')
@@ -91,11 +91,11 @@ describe('scaffold', () => {
     expect(written).toContain('src/support/container.ts')
 
     // Views: a shared layout, the landing page, the auth forms, and the dashboard.
-    expect(written).toContain('src/resources/views/layouts/app.plinth')
-    expect(written).toContain('src/resources/views/welcome.plinth')
-    expect(written).toContain('src/resources/views/auth/login.plinth')
-    expect(written).toContain('src/resources/views/auth/register.plinth')
-    expect(written).toContain('src/resources/views/dashboard.plinth')
+    expect(written).toContain('src/resources/views/layouts/app.html')
+    expect(written).toContain('src/resources/views/welcome.html')
+    expect(written).toContain('src/resources/views/auth/login.html')
+    expect(written).toContain('src/resources/views/auth/register.html')
+    expect(written).toContain('src/resources/views/dashboard.html')
 
     // The auth provider is registered in bootstrap/providers.ts.
     expect(fs.files.get('/out/src/bootstrap/providers.ts')).toContain('AuthServiceProvider')
@@ -272,10 +272,11 @@ describe('scaffold', () => {
       expect(fs.files.get(`/p/${dir}/.gitignore`)).toBe('*\n!.gitignore\n')
     }
 
-    // .gitattributes is enriched (line endings, .plinth as its own language, lockfiles undiffed).
+    // .gitattributes is enriched (line endings, html diffs, lockfiles undiffed).
     const attributes = fs.files.get('/p/.gitattributes') ?? ''
     expect(attributes).toContain('* text=auto eol=lf')
-    expect(attributes).toContain('*.plinth linguist-language=HTML diff=html')
+    expect(attributes).toContain('*.html diff=html')
+    expect(attributes).not.toContain('plinth')
     expect(attributes).toContain('pnpm-lock.yaml -diff')
 
     // The SPA web routes and the api routes expose /up too.
@@ -353,7 +354,7 @@ describe('scaffold', () => {
     expect(written).toContain('src/controllers/health-controller.ts')
     expect(written).toContain('src/routes/api.ts')
     // API stack has no views and no view dependency.
-    expect(written).not.toContain('src/resources/views/welcome.plinth')
+    expect(written).not.toContain('src/resources/views/welcome.html')
 
     const controller = fs.files.get('/api/src/controllers/health-controller.ts') ?? ''
     expect(controller).toContain('Response.json')
@@ -369,7 +370,7 @@ describe('scaffold', () => {
   it('defaults the web stack to the plinth frontend (server-rendered views)', () => {
     const fs = new MemoryFs()
     const written = scaffold({ name: 'srv', stack: 'web', targetDir: '/s', fs })
-    expect(written).toContain('src/resources/views/welcome.plinth')
+    expect(written).toContain('src/resources/views/welcome.html')
     expect(written).not.toContain('vite.config.ts')
   })
 
@@ -379,7 +380,7 @@ describe('scaffold', () => {
 
     expect(written).toContain('vite.config.ts')
     expect(written).toContain('src/resources/js/app.tsx')
-    expect(written).not.toContain('src/resources/views/welcome.plinth')
+    expect(written).not.toContain('src/resources/views/welcome.html')
 
     const pkg = JSON.parse(fs.files.get('/r/package.json') ?? '{}') as {
       dependencies: Record<string, string>
@@ -409,7 +410,7 @@ describe('scaffold', () => {
     expect(written).toContain('vite.config.ts')
     expect(written).toContain('src/resources/js/app.ts')
     expect(written).toContain('src/resources/js/App.vue')
-    expect(written).not.toContain('src/resources/views/welcome.plinth')
+    expect(written).not.toContain('src/resources/views/welcome.html')
 
     const pkg = JSON.parse(fs.files.get('/v/package.json') ?? '{}') as {
       dependencies: Record<string, string>

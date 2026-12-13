@@ -1,6 +1,6 @@
 {
   "name": "@plinthjs/concurrency",
-  "version": "0.1.9",
+  "version": "0.1.10",
   "description": "Plinth concurrency helpers.",
   "keywords": [
     "plinth",

@@ -1,5 +1,16 @@
 # @plinthjs/cluster
 
+## 0.1.10
+
+### Patch Changes
+
+- Updated dependencies [7fcd742]
+- Updated dependencies [8db2f50]
+- Updated dependencies [a3877e5]
+  - @plinthjs/http@0.1.10
+  - @plinthjs/core@0.1.10
+  - @plinthjs/support@0.1.10
+
 ## 0.1.9
 
 ### Patch Changes

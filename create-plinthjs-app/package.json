@@ -1,6 +1,6 @@
 {
   "name": "create-plinthjs-app",
-  "version": "0.1.9",
+  "version": "0.1.10",
   "description": "Scaffold a new Plinth application (an interactive scaffolder).",
   "keywords": [
     "plinth",

@@ -1,5 +1,15 @@
 # @plinthjs/http
 
+## 0.1.10
+
+### Patch Changes
+
+- 7fcd742: Errors are now rendered against the request as route middleware passed it on, so a group-level `forceJson` (setting `Accept: application/json`) makes validation errors, 404s from bindings and other exceptions render as JSON. Before, only a global middleware could do that.
+- 8db2f50: Security: `UploadedFile.hashName()` now takes the extension from the file's bytes when they are an image (new `guessExtension()`), and uses a random 40-hex base instead of `Math.random()`. An image with an HTML tail uploaded as `x.html` used to be stored as `.html` and served as a page.
+- a3877e5: The HTTP kernel now honours an HTML form's `_method` field, as the docs for `@method("PUT")` describe: a `POST` with `_method` of `PUT`, `PATCH` or `DELETE` is dispatched as that verb before middleware runs. New `request.realMethod()` / `request.withMethod()`; opt out with `new HttpKernel(router, { methodOverride: false })`.
+- @plinthjs/core@0.1.10
+  - @plinthjs/support@0.1.10
+
 ## 0.1.9
 
 ### Patch Changes

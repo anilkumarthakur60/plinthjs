@@ -1,5 +1,11 @@
 # @plinthjs/vite
 
+## 0.1.10
+
+### Patch Changes
+
+- 4c44436: `Vite.tags()` in build mode renders a CSS entry (`resources/css/app.css`) as `<link rel="stylesheet">`. It used to emit `<script type="module" src="…/app.css">`, so the styles never applied.
+
 ## 0.1.9
 
 No changes in this release.

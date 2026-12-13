@@ -258,6 +258,8 @@ function coerceNumber(val: unknown): number | undefined {
 
 export class Request {
   private _method: string
+  /** The verb the client actually sent, before any `_method` override. */
+  private _realMethod: string | undefined
   /** The raw request target as received (`/users?page=2`); URL work happens lazily off it. */
   private _target: string
   /** Memoized WHATWG parse of {@link Request._target}; built only when normalization is needed. */
@@ -484,6 +486,26 @@ export class Request {
   /** The HTTP verb (upper-case). The `$request->method()` equivalent. */
   method(): string {
     return this._method
+  }
+
+  /**
+   * The verb the client actually sent, ignoring a `_method` form override. The
+   * `$request->getRealMethod()` equivalent.
+   */
+  realMethod(): string {
+    return this._realMethod ?? this._method
+  }
+
+  /**
+   * A copy of this request answering `method()` with `method` (upper-cased) while
+   * {@link Request.realMethod} keeps the original verb - how the kernel applies an HTML form's
+   * `_method` override.
+   */
+  withMethod(method: string): Request {
+    const clone = this.cloneRequest()
+    clone._realMethod = this.realMethod()
+    clone._method = method.toUpperCase()
+    return clone
   }
 
   /** Whether the request uses the given verb (case-insensitive). The `$request->isMethod()` equivalent. */
@@ -1046,6 +1068,7 @@ export class Request {
   private cloneRequest(): Request {
     const clone = new Request()
     clone._method = this._method
+    clone._realMethod = this._realMethod
     clone._target = this._target
     clone._url = this._url
     clone._pathname = this._pathname

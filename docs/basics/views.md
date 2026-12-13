@@ -350,7 +350,7 @@ render('<input type="checkbox" @checked(remember) @disabled(locked)>', {
 
 ## Forms
 
-`@csrf` prints a hidden `_token` input using the `csrf` view variable, and `@method` prints a hidden `_method` input so an HTML form can submit a `PUT`, `PATCH` or `DELETE`. See [CSRF Protection](/basics/csrf) for how the token is verified.
+`@csrf` prints a hidden `_token` input using the `csrf` view variable, and `@method` prints a hidden `_method` input so an HTML form can submit a `PUT`, `PATCH` or `DELETE`: the HTTP kernel dispatches a `POST` carrying `_method` as that verb (`request.realMethod()` still returns `POST`; pass `methodOverride: false` to `HttpKernel` to turn it off). See [CSRF Protection](/basics/csrf) for how the token is verified.
 
 ```ts
 render('<form method="POST">@csrf @method("PUT")</form>', { csrf: 'abc123' })

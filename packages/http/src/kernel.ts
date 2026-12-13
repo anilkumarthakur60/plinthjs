@@ -76,13 +76,23 @@ export interface HttpKernelOptions {
   container?: Container
   /** Handler that renders thrown errors to responses. Defaults to a fresh {@link ExceptionHandler}. */
   exceptionHandler?: ExceptionHandler
+  /**
+   * Honour an HTML form's `_method` field (`@method("PUT")`): a `POST` carrying `_method` of `PUT`,
+   * `PATCH` or `DELETE` is dispatched as that verb, before any middleware runs (so CSRF still
+   * applies). Defaults to `true`; `request.realMethod()` keeps the original `POST`.
+   */
+  methodOverride?: boolean
 }
+
+/** The verbs a `POST` form may spoof through `_method`. */
+const OVERRIDABLE_METHODS = new Set(['PUT', 'PATCH', 'DELETE'])
 
 export class HttpKernel {
   private readonly router: Router
   private readonly middleware: MiddlewareEntry[]
   private readonly container: Container | undefined
   private readonly exceptionHandler: ExceptionHandler
+  private readonly methodOverride: boolean
   /** Composed per-route pipelines; see {@link HttpKernel.routePipeline} for the reuse rules. */
   private readonly pipelines = new WeakMap<Route, RoutePipeline>()
   /** Resolved route actions (`null` = plain closure). `route.handler` is immutable, so no staleness. */
@@ -93,6 +103,16 @@ export class HttpKernel {
     this.middleware = options.middleware ?? []
     this.container = options.container
     this.exceptionHandler = HttpKernel.resolveHandler(options.exceptionHandler, this.container)
+    this.methodOverride = options.methodOverride ?? true
+  }
+
+  /** Apply the `_method` override to a form `POST` (see {@link HttpKernelOptions.methodOverride}). */
+  private overrideMethod(req: Request): Request {
+    if (!this.methodOverride || req.method() !== 'POST') return req
+    const spoofed = req.input('_method')
+    if (typeof spoofed !== 'string') return req
+    const method = spoofed.toUpperCase()
+    return OVERRIDABLE_METHODS.has(method) ? req.withMethod(method) : req
   }
 
   /**
@@ -133,7 +153,8 @@ export class HttpKernel {
   }
 
   /** Run `req` through the full pipeline and return the resulting {@link Response}. */
-  async handle(req: Request): Promise<Response> {
+  async handle(incoming: Request): Promise<Response> {
+    const req = this.overrideMethod(incoming)
     let routeTerminables: readonly TerminableMiddleware[] = []
 
     // Route matching + dispatch. Any error here is rendered in place so that global middleware

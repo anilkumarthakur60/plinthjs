@@ -39,11 +39,11 @@ You're asked to pick a stack (or pass a flag):
 
 For the **web** stack you also pick a frontend (or pass a flag):
 
-| Frontend   | Flag       | Includes                                                                              |
-| ---------- | ---------- | ------------------------------------------------------------------------------------- |
-| **plinth** | `--plinth` | Server-rendered `.html` views + **a full auth starter** (the default; see below)      |
-| **vue**    | `--vue`    | A Vite-bundled Vue SPA wired through `@plinthjs/vite` (+ a `/api/message` endpoint)   |
-| **react**  | `--react`  | A Vite-bundled React SPA wired through `@plinthjs/vite` (+ a `/api/message` endpoint) |
+| Frontend  | Flag      | Includes                                                                              |
+| --------- | --------- | ------------------------------------------------------------------------------------- |
+| **html**  | `--html`  | Server-rendered `.html` views + **a full auth starter** (the default; see below)      |
+| **vue**   | `--vue`   | A Vite-bundled Vue SPA wired through `@plinthjs/vite` (+ a `/api/message` endpoint)   |
+| **react** | `--react` | A Vite-bundled React SPA wired through `@plinthjs/vite` (+ a `/api/message` endpoint) |
 
 The Vue/React stacks serve an HTML shell carrying the `@plinthjs/vite` tags and an empty `#app`; the
 SPA boots client-side and calls a small JSON route to prove the round-trip. `@plinthjs/vite` switches
@@ -76,7 +76,7 @@ helper - all type-checked, lint-clean, and ready to extend.
 | ------------------------------------- | --------------------------------------------------------------------- |
 | `<name>`                              | Project directory/name (positional; prompted if omitted)              |
 | `--stack=<web\|api>`                  | Choose the starter stack (or use `--web` / `--api`)                   |
-| `--frontend=<plinth\|vue\|react>`     | Web frontend (or use `--plinth` / `--vue` / `--react`)                |
+| `--frontend=<html\|vue\|react>`       | Web frontend (or use `--html` / `--vue` / `--react`)                  |
 | `--database=<sqlite\|mysql\|mariadb>` | Database (or `--sqlite` / `--mysql` / `--mariadb`)                    |
 | `--pm=<npm\|pnpm\|yarn\|bun>`         | Package manager to install with (default: the one running this)       |
 | `--git`, `--no-git`                   | Initialise (or skip) a git repository                                 |

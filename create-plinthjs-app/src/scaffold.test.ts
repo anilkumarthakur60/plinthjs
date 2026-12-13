@@ -73,7 +73,7 @@ describe('scaffold', () => {
     const written = scaffold({
       name: 'my-blog',
       stack: 'web',
-      frontend: 'plinth',
+      frontend: 'html',
       targetDir: '/out',
       fs,
     })
@@ -465,7 +465,7 @@ describe('scaffold', () => {
 
 describe('the plinth command', () => {
   const stacks = [
-    { label: 'web (plinth views)', stack: 'web', frontend: 'plinth' },
+    { label: 'web (html views)', stack: 'web', frontend: 'html' },
     { label: 'web (vue)', stack: 'web', frontend: 'vue' },
     { label: 'web (react)', stack: 'web', frontend: 'react' },
     { label: 'api', stack: 'api', frontend: undefined },
@@ -543,7 +543,7 @@ describe('assertValidName', () => {
 
 describe('the project layout', () => {
   const layouts = [
-    { label: 'web (plinth views)', options: { stack: 'web', frontend: 'plinth' } },
+    { label: 'web (html views)', options: { stack: 'web', frontend: 'html' } },
     { label: 'web (vue)', options: { stack: 'web', frontend: 'vue' } },
     { label: 'web (react)', options: { stack: 'web', frontend: 'react' } },
     { label: 'api', options: { stack: 'api' } },

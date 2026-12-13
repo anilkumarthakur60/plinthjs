@@ -50,7 +50,7 @@ export interface ScaffoldOptions {
   readonly stack: Stack
   /**
    * The web frontend flavour: `plinth` (server-rendered views), or a `vue` / `react` SPA. Ignored for
-   * the `api` stack. Defaults to `'plinth'`.
+   * the `api` stack. Defaults to `'html'`.
    */
   readonly frontend?: Frontend
   /** The directory the project is written into (created if absent; must be empty if it exists). */
@@ -135,7 +135,7 @@ function applyPlaceholders(contents: string, name: string, plinthRange: string):
 export function scaffold(options: ScaffoldOptions): string[] {
   const { name, stack, targetDir } = options
   const fs = options.fs ?? nodeFsSeam
-  const frontend = options.frontend ?? 'plinth'
+  const frontend = options.frontend ?? 'html'
   const database = options.database ?? 'sqlite'
   const plinthRange = options.link === true ? 'workspace:*' : PLINTH_DEP_RANGE
 

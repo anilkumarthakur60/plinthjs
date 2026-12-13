@@ -38,12 +38,12 @@ In a terminal, the scaffolder asks for whatever you did not pass as a flag, one 
 
 1. **Project name.** Type it, or press Enter for `my-plinthjs-app`.
 2. **Starter.** A web application (pages, forms, sessions and sign-in) or a JSON API.
-3. **Frontend** (web only). Plinth templates (server-rendered, with authentication pages), Vue or React.
+3. **Frontend** (web only). HTML templates (server-rendered, with authentication pages), Vue or React.
 4. **Database.** SQLite (no setup), MySQL or MariaDB.
 5. **Git.** Whether to initialise a repository.
 6. **Install.** Whether to install dependencies now.
 7. **Package manager.** Asked only when you chose to install and more than one of npm, pnpm, yarn and bun is installed.
-8. **Migrations.** Asked only for SQLite when you chose to install: whether to run the migrations now (and, for the Plinth templates starter, create the demo account).
+8. **Migrations.** Asked only for SQLite when you chose to install: whether to run the migrations now (and, for the HTML templates starter, create the demo account).
 
 Choose from a list with the up and down arrow keys and press Enter. Answer yes or no questions with `y` or `n`, or the left and right arrow keys. Press Ctrl+C at any point to cancel; nothing is written until the questions are done.
 
@@ -79,12 +79,12 @@ npx create-plinthjs-app billing-api --api
 
 For the web stack you also choose a frontend:
 
-| Flag                | Frontend                                                                        |
-| ------------------- | ------------------------------------------------------------------------------- |
-| `--plinth`          | Server-rendered `.html` views, with a full authentication starter (the default) |
-| `--vue`             | A Vue single-page app bundled by Vite                                           |
-| `--react`           | A React single-page app bundled by Vite                                         |
-| `--frontend=plinth` | Same as `--plinth`; also accepts `vue` and `react`                              |
+| Flag              | Frontend                                                                        |
+| ----------------- | ------------------------------------------------------------------------------- |
+| `--html`          | Server-rendered `.html` views, with a full authentication starter (the default) |
+| `--vue`           | A Vue single-page app bundled by Vite                                           |
+| `--react`         | A React single-page app bundled by Vite                                         |
+| `--frontend=html` | Same as `--html`; also accepts `vue` and `react`                                |
 
 A frontend flag implies the web stack, so you do not need to add `--web`:
 
@@ -127,7 +127,7 @@ npx create-plinthjs-app blog --vue --dry-run
 
 ### Scripts and CI
 
-When the scaffolder is not attached to a terminal (in a script or a CI job) it never asks anything and never waits for input. It prints nothing interactive and falls back to the defaults: the name `my-plinthjs-app`, the web stack, the Plinth templates frontend, SQLite, git and install on, and the package manager that started it. It does not run the migrations unless you pass `--migrate`. Pass the flags you care about to be explicit:
+When the scaffolder is not attached to a terminal (in a script or a CI job) it never asks anything and never waits for input. It prints nothing interactive and falls back to the defaults: the name `my-plinthjs-app`, the web stack, the HTML templates frontend, SQLite, git and install on, and the package manager that started it. It does not run the migrations unless you pass `--migrate`. Pass the flags you care about to be explicit:
 
 ```bash
 npx create-plinthjs-app shop --api --no-git --no-install
@@ -141,7 +141,7 @@ When the questions are done, it runs these steps in order:
 2. It creates `.env` from `.env.example`, sets the database you chose and replaces `APP_KEY` with a freshly generated random key, so the app can boot immediately. You do not need a separate key-generation step.
 3. Unless you chose `--no-git`, and if git is available, it runs `git init` and stages the files. It does not make a commit.
 4. Unless you chose `--no-install`, it runs your package manager's install command.
-5. If you chose to migrate, it runs `plinth migrate` and, for the Plinth templates starter, `plinth db:seed`.
+5. If you chose to migrate, it runs `plinth migrate` and, for the HTML templates starter, `plinth db:seed`.
 6. It prints the next steps, leaving out the ones it has already done.
 
 Every step after writing the files is best-effort: a missing git or a failed install is reported as a hint, with the command to run yourself, and does not abort the scaffold.

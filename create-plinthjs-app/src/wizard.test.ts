@@ -182,8 +182,8 @@ describe('resolveAnswers: the interview', () => {
     expect(answers.packageManager.name).toBe('pnpm')
   })
 
-  it('offers to create the demo account for the Plinth templates starter', async () => {
-    const { prompter, asked } = scripted(['blog', 'web', 'plinth', 'sqlite', true, true, true])
+  it('offers to create the demo account for the HTML templates starter', async () => {
+    const { prompter, asked } = scripted(['blog', 'web', 'html', 'sqlite', true, true, true])
     await resolveAnswers(args(), prompter, environment(['pnpm']))
     expect(asked.at(-1)).toBe('Run the migrations and create the demo account now?')
   })
@@ -193,7 +193,7 @@ describe('resolveAnswers: the interview', () => {
     const answers = await resolveAnswers(args(), prompter, environment())
     expect(asked).not.toContain('Which frontend would you like?')
     expect(answers.stack).toBe('api')
-    expect(answers.frontend).toBe('plinth')
+    expect(answers.frontend).toBe('html')
   })
 
   it('treats a frontend flag as the web starter without asking for the starter', async () => {
@@ -205,7 +205,7 @@ describe('resolveAnswers: the interview', () => {
   })
 
   it('does not ask about migrations or a package manager when dependencies are not installed', async () => {
-    const { prompter, asked } = scripted(['blog', 'web', 'plinth', 'sqlite', true, false])
+    const { prompter, asked } = scripted(['blog', 'web', 'html', 'sqlite', true, false])
     const answers = await resolveAnswers(args(), prompter, environment(['npm', 'pnpm']))
     expect(asked).not.toContain('Which package manager should install them?')
     expect(asked.some((label) => label.includes('migrations'))).toBe(false)
@@ -248,7 +248,7 @@ describe('resolveAnswers: when the terminal is not interactive', () => {
     expect(answers).toMatchObject({
       name: 'my-plinthjs-app',
       stack: 'web',
-      frontend: 'plinth',
+      frontend: 'html',
       database: 'sqlite',
       git: true,
       install: true,
@@ -263,7 +263,7 @@ describe('nextSteps', () => {
   const base: Answers = {
     name: 'blog',
     stack: 'web',
-    frontend: 'plinth',
+    frontend: 'html',
     database: 'sqlite',
     packageManager: packageManagerFor('pnpm'),
     git: true,

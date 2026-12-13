@@ -46,7 +46,9 @@ describe('parseArgs', () => {
   it('parses frontend flags (long + shorthand) and ignores unknown values', () => {
     expect(parseArgs(['app', '--react']).frontend).toBe('react')
     expect(parseArgs(['app', '--vue']).frontend).toBe('vue')
-    expect(parseArgs(['app', '--plinth']).frontend).toBe('plinth')
+    expect(parseArgs(['app', '--html']).frontend).toBe('html')
+    expect(parseArgs(['app', '--plinth']).frontend).toBe('html')
+    expect(parseArgs(['app', '--frontend=plinth']).frontend).toBe('html')
     expect(parseArgs(['app', '--frontend=react']).frontend).toBe('react')
     expect(parseArgs(['app', '--frontend=bogus']).frontend).toBeUndefined()
   })

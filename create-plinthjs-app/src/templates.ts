@@ -29,7 +29,7 @@ export type Stack = 'web' | 'api'
  * Vite-bundled Vue / React single-page app served through the `@plinthjs/vite` glue. Ignored for the
  * `api` stack.
  */
-export type Frontend = 'plinth' | 'vue' | 'react'
+export type Frontend = 'html' | 'vue' | 'react'
 
 /** The database the generated app is configured for (its default `DB_CONNECTION`). */
 export type Database = 'sqlite' | 'mysql' | 'mariadb'

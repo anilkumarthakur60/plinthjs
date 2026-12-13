@@ -116,7 +116,8 @@ function toStack(value: string): Stack | undefined {
 
 /** Coerce a `--frontend=` value to a {@link Frontend}, or `undefined` when unrecognised. */
 function toFrontend(value: string): Frontend | undefined {
-  if (value === 'plinth' || value === 'vue' || value === 'react') return value
+  if (value === 'html' || value === 'plinth') return 'html'
+  if (value === 'vue' || value === 'react') return value
   return undefined
 }
 
@@ -135,7 +136,7 @@ function toPackageManagerName(value: string): PackageManagerName | undefined {
 /**
  * Parse a raw argv tail (everything after `node script.js`) into {@link ParsedArgs}. Recognises the
  * first non-flag token as the project name; `--stack=web|api` (or `--web`/`--api`); the frontend
- * (`--frontend=` or `--plinth`/`--vue`/`--react`); the database (`--database=` or
+ * (`--frontend=` or `--html`/`--vue`/`--react`); the database (`--database=` or
  * `--sqlite`/`--mysql`/`--mariadb`); `--pm=npm|pnpm|yarn|bun`; `--git`/`--no-git`,
  * `--install`/`--no-install` and `--migrate`/`--no-migrate`; `--link`; and `--help`/`-h`,
  * `--version`/`-v`. Unknown flags are ignored so the parser stays forgiving. Pure - no I/O.
@@ -232,8 +233,9 @@ export function parseArgs(argv: readonly string[]): ParsedArgs {
         stack = 'api'
         break
       }
+      case '--html':
       case '--plinth': {
-        frontend = 'plinth'
+        frontend = 'html'
         break
       }
       case '--vue': {
@@ -324,8 +326,8 @@ export function helpText(): string {
     '  --stack=<web|api>   Which starter to generate (or use --web / --api)',
     '  --web               Shorthand for --stack=web',
     '  --api               Shorthand for --stack=api',
-    '  --frontend=<plinth|vue|react>  Web frontend (or use --plinth / --vue / --react)',
-    '  --plinth            Web stack with server-rendered .html templates (default)',
+    '  --frontend=<html|vue|react>  Web frontend (or use --html / --vue / --react)',
+    '  --html              Web stack with server-rendered .html templates (default)',
     '  --vue               Web stack with a Vite + Vue SPA',
     '  --react             Web stack with a Vite + React SPA',
     '  --database=<sqlite|mysql|mariadb>  Database (or --sqlite / --mysql / --mariadb)',
@@ -429,16 +431,16 @@ export async function resolveAnswers(
           label: 'Which frontend would you like?',
           options: [
             {
-              value: 'plinth',
-              label: 'Plinth templates',
+              value: 'html',
+              label: 'HTML templates',
               hint: 'server-rendered, with auth pages',
             },
             { value: 'vue', label: 'Vue', hint: 'Vite single page app' },
             { value: 'react', label: 'React', hint: 'Vite single page app' },
           ],
-          default: 'plinth',
+          default: 'html',
         })))
-      : 'plinth'
+      : 'html'
 
   const database: Database =
     args.database ??
@@ -488,7 +490,7 @@ export async function resolveAnswers(
       args.migrate ??
       (await prompter.confirm({
         label:
-          stack === 'web' && frontend === 'plinth'
+          stack === 'web' && frontend === 'html'
             ? 'Run the migrations and create the demo account now?'
             : 'Run the database migrations now?',
         default: true,
@@ -560,8 +562,8 @@ export function nextSteps(
 ): string[] {
   const pm = answers.packageManager
   const plinth = (command: string): string => `${pm.exec.join(' ')} plinth ${command}`
-  const isPlinth = answers.stack === 'web' && answers.frontend === 'plinth'
-  const isSpa = answers.stack === 'web' && answers.frontend !== 'plinth'
+  const isPlinth = answers.stack === 'web' && answers.frontend === 'html'
+  const isSpa = answers.stack === 'web' && answers.frontend !== 'html'
   const database =
     answers.database === 'sqlite'
       ? []
@@ -712,7 +714,7 @@ export async function run(
       targetDir,
       `Run "${pm.exec.join(' ')} plinth migrate" yourself.`,
     )
-    if (migrated && answers.stack === 'web' && answers.frontend === 'plinth') {
+    if (migrated && answers.stack === 'web' && answers.frontend === 'html') {
       await runStep(
         prompter,
         'Creating the demo account',
@@ -725,7 +727,7 @@ export async function run(
 
   prompter.info('\nNext steps:')
   for (const step of nextSteps(answers, { installed, migrated })) prompter.info(`  ${step}`)
-  if (answers.stack === 'web' && answers.frontend === 'plinth') {
+  if (answers.stack === 'web' && answers.frontend === 'html') {
     prompter.info('\nThen open http://localhost:3000 and sign in with the demo account:')
     prompter.info('  test@example.com / password')
   }

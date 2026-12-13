@@ -11,7 +11,8 @@
  * clock.
  */
 
-import { mkdir, readdir, readFile, unlink, writeFile } from 'node:fs/promises'
+import { randomUUID } from 'node:crypto'
+import { mkdir, readdir, readFile, rename, unlink, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 
 /** Epoch-millisecond clock - the seam Plinth injects everywhere time is observed. */
@@ -157,7 +158,18 @@ export class FileSessionStore implements SessionStore {
   async write(id: string, data: Record<string, unknown>): Promise<void> {
     await this.ensureDirectory()
     const envelope: Entry = { data: { ...data }, touchedAt: this.now() }
-    await writeFile(this.pathFor(id), JSON.stringify(envelope), 'utf8')
+    // Write a sibling temp file and rename it over the session: rename is atomic on one filesystem,
+    // so a concurrent request's read() sees the old or the new bag, never a truncated file (which
+    // it would treat as a missing session, logging the visitor out).
+    const target = this.pathFor(id)
+    const temp = `${target}.${randomUUID()}.tmp`
+    try {
+      await writeFile(temp, JSON.stringify(envelope), 'utf8')
+      await rename(temp, target)
+    } catch (error) {
+      await unlink(temp).catch(ignoreError)
+      throw error
+    }
   }
 
   /** {@inheritDoc SessionStore.destroy} */
@@ -238,4 +250,9 @@ function isEnvelope(value: unknown): value is Entry {
     typeof envelope['data'] === 'object' &&
     envelope['data'] !== null
   )
+}
+
+/** Swallow a best-effort cleanup failure. */
+function ignoreError(): void {
+  // nothing to do
 }

@@ -466,10 +466,21 @@ import { env } from '@plinthjs/core'
 export default {
   default: env('CACHE_STORE', 'file'),
 
+  // Each store is built from its \`driver\`: array, file, null, redis, database, memcached,
+  // dynamodb, mongodb or failover. \`redis\` and \`database\` stores get their connection from the
+  // \`connections\` resolvers you pass to the CacheManager (see the cache docs).
   stores: {
-    array: { driver: 'array', serialize: false },
+    array: { driver: 'array' },
     file: { driver: 'file', path: 'storage/framework/cache/data' },
-    database: { driver: 'database', table: 'cache', connection: null },
+    null: { driver: 'null' },
+    database: { driver: 'database', table: 'cache', connection: env('DB_CACHE_CONNECTION') },
+    redis: { driver: 'redis', connection: env('REDIS_CACHE_CONNECTION', 'default'), prefix: env('CACHE_PREFIX', 'plinth_cache_') },
+    memcached: {
+      driver: 'memcached',
+      prefix: env('CACHE_PREFIX', 'plinth_cache_'),
+      servers: [{ host: env('MEMCACHED_HOST', '127.0.0.1'), port: 11211, weight: 100 }],
+    },
+    failover: { driver: 'failover', stores: ['database', 'array'] },
   },
 
   prefix: env('CACHE_PREFIX', 'plinth_cache_'),
@@ -923,8 +934,8 @@ export default class extends Migration {
 `
 
 const migrationCreateCache = `/**
- * Create the cache and cache_locks tables. Backs the database cache store
- * (config/cache.ts) and its atomic locks.
+ * Create the cache table. Backs the database cache store (config/cache.ts) and, through it, atomic
+ * locks. \`expires_at\` is the expiry in epoch milliseconds, \`null\` for a value that never expires.
  */
 import { Migration } from '@plinthjs/database'
 
@@ -933,20 +944,13 @@ import type { Schema } from '@plinthjs/database'
 export default class extends Migration {
   async up(schema: Schema): Promise<void> {
     await schema.create('cache', (table) => {
-      table.string('key').primary()
-      table.text('value')
-      table.integer('expiration')
-    })
-
-    await schema.create('cache_locks', (table) => {
-      table.string('key').primary()
-      table.string('owner')
-      table.integer('expiration')
+      table.string('cache_key').primary()
+      table.longText('value')
+      table.bigInteger('expires_at').nullable()
     })
   }
 
   async down(schema: Schema): Promise<void> {
-    await schema.dropIfExists('cache_locks')
     await schema.dropIfExists('cache')
   }
 }

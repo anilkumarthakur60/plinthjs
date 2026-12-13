@@ -1,0 +1,8 @@
+---
+'@plinthjs/cache': patch
+'create-plinthjs-app': patch
+---
+
+Cache drivers and Laravel-parity features. New stores: `RedisStore`, `DatabaseStore`, `MemcachedStore`, `DynamoDbStore` (with a SigV4 `DynamoDbHttpClient`), `MongoDbStore`, `NullStore` and `FailoverStore`, none with a client-library dependency. `CacheManager` now builds stores from the `config/cache.ts` `stores` map (`driver: 'redis' | 'database' | 'memcached' | 'dynamodb' | 'mongodb' | 'null' | 'failover' | 'array' | 'file'`) with `connections` resolvers, so `CACHE_STORE=redis` works without provider code, and per-store `events: false`. New repository methods: `get(key, default)` (value or closure), `memo()`, `restoreLock`, `withoutOverlapping`, `funnel(...).run()` (with `LimiterTimeoutError`; `run` rather than `then`, which would make the limiter look like a promise); new events `RetrievingKey`, `RetrievingManyKeys`, `WritingKey`, `WritingManyKeys`, `ForgettingKey`, `KeyForgetFailed`, `CacheFlushing`, `CacheFailedOver`. Stores may implement `releaseLock` for an atomic compare-and-delete, which Redis, database, Memcached, DynamoDB and MongoDB do.
+
+Fixes: `ArrayStore.increment` awaited between its read and write, so concurrent increments lost updates (25 parallel increments could count as 5); `FileStore.add` and `increment` could interleave the same way, letting two concurrent lock acquisitions both win. Both are now atomic within a process. The scaffold's cache migration now creates the single `cache` table the database store uses (`cache_key`, `value`, `expires_at`) instead of `cache` + `cache_locks`, and `config/cache.ts` lists every driver.

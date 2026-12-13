@@ -129,7 +129,7 @@ Like most scaffolders, every app ships the **three default migrations**:
 | Migration                              | Tables                                       |
 | -------------------------------------- | -------------------------------------------- |
 | `0001_01_01_000000_create_users_table` | `users`, `password_reset_tokens`, `sessions` |
-| `0001_01_01_000001_create_cache_table` | `cache`, `cache_locks`                       |
+| `0001_01_01_000001_create_cache_table` | `cache`                                      |
 | `0001_01_01_000002_create_jobs_table`  | `jobs`, `job_batches`, `failed_jobs`         |
 
 …plus a **`GET /up` health route** on every stack - HTML `OK` for

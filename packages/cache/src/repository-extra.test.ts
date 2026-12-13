@@ -6,11 +6,18 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import {
   CacheFlushed,
+  CacheFlushing,
   CacheHit,
   CacheMissed,
+  ForgettingKey,
+  KeyForgetFailed,
   KeyForgotten,
   KeyWriteFailed,
   KeyWritten,
+  RetrievingKey,
+  RetrievingManyKeys,
+  WritingKey,
+  WritingManyKeys,
 } from './events'
 import { CacheManager } from './manager'
 import { Repository } from './repository'
@@ -316,11 +323,29 @@ describe('Repository.touch', () => {
   })
 })
 
+/** The "about to happen" events; these tests follow the outcome events, which `laravel-parity.test.ts` pairs with them. */
+const ANNOUNCEMENTS = [
+  RetrievingKey,
+  RetrievingManyKeys,
+  WritingKey,
+  WritingManyKeys,
+  ForgettingKey,
+  CacheFlushing,
+]
+const isOutcome = (event: object): boolean => !ANNOUNCEMENTS.some((kind) => event instanceof kind)
+
+/** A dispatcher that keeps only the outcome events in `log`. */
+const record =
+  (log: object[]) =>
+  (event: object): void => {
+    if (isOutcome(event)) log.push(event)
+  }
+
 /** A repository over an array store whose dispatched events are captured in `log`. */
 function eventfulRepo(): { repo: Repository; log: object[] } {
   const log: object[] = []
   const repo = new Repository(new ArrayStore(), {
-    events: { dispatch: (event) => log.push(event) },
+    events: { dispatch: record(log) },
     storeName: 'array',
   })
   return { repo, log }
@@ -372,11 +397,11 @@ describe('Repository events', () => {
     expect(log[0]).toMatchObject({ key: 'k', value: 1, seconds: 60 })
   })
 
-  it('forever emits KeyWritten with no seconds; forget of a missing key stays silent', async () => {
+  it('forever emits KeyWritten with no seconds; forget of a missing key emits KeyForgetFailed', async () => {
     const { repo, log } = eventfulRepo()
     await repo.forever('k', 'v')
     await repo.forget('missing')
-    expect(log.map((event) => event.constructor)).toEqual([KeyWritten])
+    expect(log.map((event) => event.constructor)).toEqual([KeyWritten, KeyForgetFailed])
     expect(log[0]).toMatchObject({ key: 'k', value: 'v', seconds: undefined })
   })
 
@@ -388,7 +413,7 @@ describe('Repository events', () => {
       }
     })()
     const repo = new Repository(failing, {
-      events: { dispatch: (event) => log.push(event) },
+      events: { dispatch: record(log) },
       storeName: 'array',
     })
     await repo.put('k', 'v', 60)
@@ -398,7 +423,9 @@ describe('Repository events', () => {
 
   it('a CacheManager stamps each repository with its resolved store name', async () => {
     const log: object[] = []
-    const manager = new CacheManager({ events: { dispatch: (event) => log.push(event) } })
+    const manager = new CacheManager({
+      events: { dispatch: record(log) },
+    })
     await manager.store('array').put('k', 'v', 5)
     expect(log).toHaveLength(1)
     expect(log[0]).toMatchObject({ storeName: 'array', key: 'k', value: 'v', seconds: 5 })

@@ -226,9 +226,15 @@ importers:
         specifier: workspace:^
         version: link:../support
     devDependencies:
+      '@plinthjs/database':
+        specifier: workspace:^
+        version: link:../database
       '@plinthjs/events':
         specifier: workspace:^
         version: link:../events
+      '@plinthjs/redis':
+        specifier: workspace:^
+        version: link:../redis
       '@types/node':
         specifier: ^22.19.19
         version: 22.20.7

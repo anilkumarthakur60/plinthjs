@@ -107,8 +107,11 @@ export class ArrayLock implements Lock {
 
   /** {@inheritDoc Lock.release} */
   async release(): Promise<boolean> {
-    // Check-then-delete is not atomic across processes on a shared store; it narrows the window
-    // (an expired holder can no longer free a lock that someone else already re-acquired).
+    // A store shared between processes releases atomically (compare-and-delete in one step).
+    if (this.store.releaseLock !== undefined)
+      return this.store.releaseLock(this.name, this.ownerToken)
+    // Otherwise check-then-delete, which narrows the window (an expired holder can no longer free a
+    // lock that someone else already re-acquired); it is exact for a single-process store.
     if ((await this.store.get<string>(this.name)) !== this.ownerToken) return false
     await this.store.forget(this.name)
     return true

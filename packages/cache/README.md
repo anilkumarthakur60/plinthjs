@@ -1,7 +1,9 @@
 # @plinthjs/cache
 
 The Plinth cache layer. A swappable store contract, an
-in-memory store, the user-facing repository (with `remember`), and atomic locks.
+in-memory store, the user-facing repository (with `remember`, `memo`, tags), atomic locks, a funnel
+(concurrency limiter), and stores for files, Redis, SQL databases, Memcached, DynamoDB and MongoDB
+with a failover store on top, all dependency-free. See `docs/digging-deeper/cache.md`.
 
 Everything that observes time takes an injected `now` clock (epoch milliseconds), so expiry and
 lock timeouts are deterministic. The default reads the system clock.

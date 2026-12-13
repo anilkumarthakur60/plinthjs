@@ -292,7 +292,10 @@ export class Vite {
 
     for (const entry of entries) {
       const chunk = this.chunkFor(manifest, entry)
-      scripts.push({ url: this.assetPath(chunk.file), src: entry, chunk })
+      const url = this.assetPath(chunk.file)
+      // A CSS entry builds to a .css file: it is a stylesheet, not a module script.
+      if (isStylesheet(chunk.file)) styles.set(url, { url, src: entry, chunk })
+      else scripts.push({ url, src: entry, chunk })
       for (const css of chunk.css ?? []) {
         const cssUrl = this.assetPath(css)
         styles.set(cssUrl, { url: cssUrl, src: entry, chunk })

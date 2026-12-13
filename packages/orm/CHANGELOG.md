@@ -1,5 +1,12 @@
 # @plinthjs/orm
 
+## 0.1.9
+
+### Patch Changes
+
+- @plinthjs/database@0.1.9
+  - @plinthjs/support@0.1.9
+
 ## 0.1.8
 
 ### Patch Changes

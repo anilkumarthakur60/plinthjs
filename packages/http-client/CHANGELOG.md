@@ -1,5 +1,11 @@
 # @plinthjs/http-client
 
+## 0.1.9
+
+### Patch Changes
+
+- @plinthjs/support@0.1.9
+
 ## 0.1.8
 
 ### Patch Changes

@@ -1,6 +1,6 @@
 {
   "name": "@plinthjs/session",
-  "version": "0.1.8",
+  "version": "0.1.9",
   "description": "Plinth session: store, flash, CSRF, cookies.",
   "keywords": [
     "plinth",

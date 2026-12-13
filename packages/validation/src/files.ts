@@ -58,6 +58,11 @@ export const EXTENSIONS_BY_IMAGE_TYPE: Record<ImageType, string[]> = {
   svg: ['svg'],
 }
 
+/** Every extension that claims to be an image (`png`, `jpg`, `jpeg`, `gif`, …). */
+export const IMAGE_EXTENSIONS: ReadonlySet<string> = new Set(
+  Object.values(EXTENSIONS_BY_IMAGE_TYPE).flat(),
+)
+
 /**
  * Sniff the image kind from the leading magic bytes (SVG by content), the dependency-free stand-in
  * for PHP's `finfo`-backed guess the conventional `image` rule uses. Returns `null` when the content is

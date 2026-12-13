@@ -24,6 +24,7 @@ import { parseDate, parseDateFormat } from './dates'
 import {
   detectImageType,
   EXTENSIONS_BY_IMAGE_TYPE,
+  IMAGE_EXTENSIONS,
   imageDimensions,
   isUploadedFile,
   MIME_BY_IMAGE_TYPE,
@@ -644,22 +645,20 @@ export const rules: Record<string, RulePredicate> = {
   file: (value) => isUploadedFile(value),
 
   /**
-   * The `image` rule - content sniffed as JPEG/PNG/GIF/WebP/BMP, falling back to the client-declared MIME type when the content is
-   * inconclusive.
+   * The `image` rule - content sniffed as JPEG/PNG/GIF/WebP/BMP (SVG with `image:allow_svg`). The
+   * client-declared MIME type is never trusted: content that does not sniff as an image fails.
    */
   image: (value, params) => {
     if (!isUploadedFile(value)) return false
-    const allowSvg = params.includes('allow_svg')
     const detected = detectImageType(value.get())
-    if (detected !== null) return detected === 'svg' ? allowSvg : true
-    const mime = value.getMimeType().toLowerCase()
-    if (mime === 'image/svg+xml' || mime === 'image/svg') return allowSvg
-    return mime.startsWith('image/')
+    if (detected === null) return false
+    return detected === 'svg' ? params.includes('allow_svg') : true
   },
 
   /**
    * The `mimes:jpg,png,…` rule - the file's extension list. Sniffed content wins (a JPEG renamed
-   * `.png` fails `mimes:png`); non-image content falls back to the client original extension.
+   * `.png` fails `mimes:png`). Non-image content falls back to the client original extension, unless
+   * that extension claims an image the bytes are not (a script renamed `evil.png` fails).
    */
   mimes: (value, params) => {
     if (!isUploadedFile(value)) return false
@@ -668,16 +667,23 @@ export const rules: Record<string, RulePredicate> = {
     if (detected !== null) {
       return EXTENSIONS_BY_IMAGE_TYPE[detected].some((extension) => allowed.has(extension))
     }
-    return allowed.has(value.getClientOriginalExtension())
+    const extension = value.getClientOriginalExtension()
+    if (IMAGE_EXTENSIONS.has(extension)) return false
+    return allowed.has(extension)
   },
 
-  /** The `mimetypes:image/png,…` rule - sniffed MIME when possible, client MIME otherwise. */
+  /**
+   * The `mimetypes:image/png,…` rule - sniffed MIME when possible, client MIME otherwise (but a
+   * declared `image/*` type the bytes do not back up fails).
+   */
   mimetypes: (value, params) => {
     if (!isUploadedFile(value)) return false
     const allowed = new Set(params.map((mime) => mime.toLowerCase()))
     const detected = detectImageType(value.get())
     if (detected !== null) return allowed.has(MIME_BY_IMAGE_TYPE[detected])
-    return allowed.has(value.getMimeType().toLowerCase())
+    const declared = value.getMimeType().toLowerCase()
+    if (declared.startsWith('image/')) return false
+    return allowed.has(declared)
   },
 
   /** The `extensions:jpg,…` rule - the client original extension must be listed. */

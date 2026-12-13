@@ -1,6 +1,6 @@
 {
   "name": "@plinthjs/scheduling",
-  "version": "0.1.10",
+  "version": "0.1.11",
   "description": "Plinth task scheduler: cron expressions + fluent schedule.",
   "keywords": [
     "plinth",

@@ -1,6 +1,6 @@
 {
   "name": "@plinthjs/encryption",
-  "version": "0.1.10",
+  "version": "0.1.11",
   "description": "Plinth encryption + hashing over node:crypto.",
   "keywords": [
     "plinth",

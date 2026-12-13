@@ -1,5 +1,11 @@
 # create-plinthjs-app
 
+## 0.1.9
+
+### Patch Changes
+
+- 3a6ef44: The web starter's server-rendered frontend is now called `html` to match its `.html` views: the prompt reads "HTML templates", and the flag is `--html` (also `--frontend=html`). `--plinth` and `--frontend=plinth` still work as aliases.
+
 ## 0.1.8
 
 ### Patch Changes

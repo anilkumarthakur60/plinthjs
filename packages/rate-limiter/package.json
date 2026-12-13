@@ -1,6 +1,6 @@
 {
   "name": "@plinthjs/rate-limiter",
-  "version": "0.1.9",
+  "version": "0.1.10",
   "description": "Plinth rate limiter: attempts, decay, lockout.",
   "keywords": [
     "plinth",

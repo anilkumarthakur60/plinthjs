@@ -1,5 +1,17 @@
 # @plinthjs/validation
 
+## 0.1.10
+
+### Patch Changes
+
+- 6dd1f86: Security: `image`, `mimes` and `mimetypes` no longer trust the client. A file whose bytes are not an image now fails `image`, and fails `mimes`/`mimetypes` when it claims an image extension or `image/*` type (a script uploaded as `evil.png` with `Content-Type: image/png` used to pass).
+- 712a3d3: `validate()` and `FormRequest` now validate uploaded files together with the request input (new `inputWithFiles(request)` helper). Before, file rules on an upload field never saw the file, so `nullable|image` passed for any upload.
+- Updated dependencies [7fcd742]
+- Updated dependencies [8db2f50]
+- Updated dependencies [a3877e5]
+  - @plinthjs/http@0.1.10
+  - @plinthjs/support@0.1.10
+
 ## 0.1.9
 
 ### Patch Changes

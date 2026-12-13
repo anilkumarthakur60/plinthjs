@@ -1,5 +1,17 @@
 # @plinthjs/auth
 
+## 0.1.10
+
+### Patch Changes
+
+- Updated dependencies [7fcd742]
+- Updated dependencies [8db2f50]
+- Updated dependencies [a3877e5]
+- Updated dependencies [941e47d]
+  - @plinthjs/http@0.1.10
+  - @plinthjs/session@0.1.10
+  - @plinthjs/encryption@0.1.10
+
 ## 0.1.9
 
 ### Patch Changes

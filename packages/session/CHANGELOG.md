@@ -1,5 +1,16 @@
 # @plinthjs/session
 
+## 0.1.10
+
+### Patch Changes
+
+- 941e47d: `FileSessionStore.write` is now atomic (temp file + rename). Previously a concurrent request could read a half-written session file, treat it as missing and log the visitor out (e.g. holding Cmd+Shift+R).
+- Updated dependencies [7fcd742]
+- Updated dependencies [8db2f50]
+- Updated dependencies [a3877e5]
+  - @plinthjs/http@0.1.10
+  - @plinthjs/support@0.1.10
+
 ## 0.1.9
 
 ### Patch Changes

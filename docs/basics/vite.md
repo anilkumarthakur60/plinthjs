@@ -88,7 +88,7 @@ resources/**/*.plinth
 routes/**
 ```
 
-The `.plinth` patterns cover apps created before views used the `.html` extension. Patterns are simple globs (`*`, `**`, `?`) matched against paths relative to the Vite root. Pass your own glob or list of globs to replace the defaults, or `false` (or omit the option) to turn the reload off.
+Patterns are simple globs (`*`, `**`, `?`) matched against paths relative to the Vite root. Pass your own glob or list of globs to replace the defaults, or `false` (or omit the option) to turn the reload off.
 
 ## Rendering Asset Tags
 

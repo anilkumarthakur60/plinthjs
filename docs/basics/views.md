@@ -49,8 +49,6 @@ views.render('footer') // => '<footer>Plinth</footer>'
 
 A controller returns a `Response`, so rendering a view means rendering a string and wrapping it in `Response.html()`. The application scaffolded by `create-plinthjs-app` (web stack) does this in a small helper at `src/support/view.ts`. It builds one `ViewEngine`, registers every `.html` file under `src/resources/views` using dotted names (`auth/login.html` becomes `auth.login`), and injects the per-request data every page needs: the CSRF token, the signed-in user, flashed errors and an `old()` accessor.
 
-Apps created before views used the `.html` extension kept `.plinth` files. To move one over, rename the files to `.html` and change the two spots in `src/support/view.ts` that look for `.plinth` (the file filter and the dotted-name regex). Because the engine only receives template source by name, nothing else changes.
-
 ```ts
 import { Response } from '@plinthjs/http'
 

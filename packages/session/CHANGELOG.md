@@ -1,5 +1,12 @@
 # @plinthjs/session
 
+## 0.1.11
+
+### Patch Changes
+
+- @plinthjs/http@0.1.11
+  - @plinthjs/support@0.1.11
+
 ## 0.1.10
 
 ### Patch Changes

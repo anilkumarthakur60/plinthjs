@@ -47,7 +47,7 @@ export class PendingChain {
     return this.queueName
   }
 
-  /** The connection set via {@link PendingChain.onConnection}, or `undefined` - `$connection`. */
+  /** The connection set via {@link PendingChain.onConnection}, or `undefined`. */
   get connection(): string | undefined {
     return this.connectionName
   }

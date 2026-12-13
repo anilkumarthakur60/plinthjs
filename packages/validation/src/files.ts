@@ -1,7 +1,7 @@
 /**
- * Dependency-free file inspection for the file rule family - the slice of PHP's `finfo` /
- * `getimagesize()` that the conventional API relies on for
- * `file`/`image`/`mimes`/`mimetypes`/`dimensions`. Image kinds are sniffed from magic bytes and
+ * Dependency-free file inspection for the file rule family - the slice of content sniffing and
+ * image-size reading that the
+ * `file`/`image`/`mimes`/`mimetypes`/`dimensions` rules need. Image kinds are sniffed from magic bytes and
  * dimensions are read with small per-format header readers (PNG, JPEG, GIF, WebP, BMP).
  */
 
@@ -58,9 +58,14 @@ export const EXTENSIONS_BY_IMAGE_TYPE: Record<ImageType, string[]> = {
   svg: ['svg'],
 }
 
+/** Every extension that claims to be an image (`png`, `jpg`, `jpeg`, `gif`, …). */
+export const IMAGE_EXTENSIONS: ReadonlySet<string> = new Set(
+  Object.values(EXTENSIONS_BY_IMAGE_TYPE).flat(),
+)
+
 /**
- * Sniff the image kind from the leading magic bytes (SVG by content), the dependency-free stand-in
- * for PHP's `finfo`-backed guess the conventional `image` rule uses. Returns `null` when the content is
+ * Sniff the image kind from the leading magic bytes (SVG by content), the dependency-free way
+ * the `image` rule checks content. Returns `null` when the content is
  * not a recognisable image.
  */
 export function detectImageType(content: Buffer): ImageType | null {

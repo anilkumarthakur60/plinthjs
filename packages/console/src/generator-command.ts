@@ -84,8 +84,7 @@ export abstract class GeneratorCommand extends Command {
 
   /**
    * A human label for the thing being generated, used in output (e.g. `Class`). Defaults to the
-   * command's constructor name with a trailing `Command` stripped; override for a nicer label. The
-   * `$this->type` property equivalent.
+   * command's constructor name with a trailing `Command` stripped; override for a nicer label.
    */
   protected type(): string {
     return this.constructor.name.replace(/Command$/, '')

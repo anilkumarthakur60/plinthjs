@@ -232,8 +232,7 @@ export class ExceptionHandler {
 
   /**
    * Map one exception type to another: whenever an instance of `from` reaches the handler, it is
-   * first converted via `to` and the *result* is reported and rendered instead. The conventional
-   * `$exceptions->map(From::class, fn ($e) => new To(..., $e))` equivalent. Mappings are checked in
+   * first converted via `to` and the *result* is reported and rendered instead. Mappings are checked in
    * registration order; the first `instanceof` match applies (once - the mapped error is not
    * re-mapped). Chains.
    */
@@ -268,8 +267,7 @@ export class ExceptionHandler {
   }
 
   /**
-   * Replace the list of input keys that must never be flashed back on a validation redirect - the
-   * `$exceptions->dontFlash([...])` equivalent. Defaults to `current_password`, `password`,
+   * Replace the list of input keys that must never be flashed back on a validation redirect. Defaults to `current_password`, `password`,
    * and `password_confirmation`. There is no redirect/flash path inside `@plinthjs/http`, so the list
    * is exposed via {@link ExceptionHandler.getDontFlash} for the session/validation layer that
    * re-flashes old input. Chains.

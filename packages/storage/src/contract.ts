@@ -39,17 +39,17 @@ export interface TemporaryUrlOptions {
  * unique naming; `getClientOriginalName()` contributes the extension for generated names.
  */
 export interface UploadedFileLike {
-  /** A unique storage filename preserving the original extension - `$file->hashName()`. */
+  /** A unique storage filename preserving the original extension. */
   hashName?(): string
-  /** The client-supplied original filename - `$file->getClientOriginalName()`. */
+  /** The client-supplied original filename. */
   getClientOriginalName?(): string
   /** The MIME type of the upload (client-declared or sniffed); used to pick an extension when there is no filename. */
   getMimeType?(): string
-  /** The client-declared MIME type, `$file->getClientMimeType()`. */
+  /** The client-declared MIME type. */
   getClientMimeType?(): string
   /** The raw uploaded bytes. */
   buffer?(): Buffer
-  /** The raw uploaded bytes - `$file->get()`. */
+  /** The raw uploaded bytes. */
   get?(): Buffer
 }
 

@@ -53,15 +53,46 @@ function toHandle(entry: MiddlewareEntry): Middleware {
  * that calls `next` twice, which re-runs the inner chain exactly as an uncached stack would.
  */
 export function composeMiddleware(stack: readonly MiddlewareEntry[], destination: Next): Next {
-  let next = destination
+  let next: Next = withErrorRequest(destination)
   for (let index = stack.length - 1; index >= 0; index -= 1) {
     const entry = stack[index]
     if (entry === undefined) continue
     const handle = toHandle(entry)
     const inner = next
-    next = (request: Request) => handle(request, inner)
+    next = withErrorRequest((request: Request) => handle(request, inner))
   }
   return next
+}
+
+/** The request each thrown error was raised under (the innermost one wins). */
+const errorRequests = new WeakMap<object, Request>()
+
+/**
+ * The request in effect where `error` was thrown inside a composed pipeline - including headers a
+ * route middleware set (e.g. a group-level `forceJson`) - or `undefined` when unknown. The kernel
+ * renders the error against it, so content negotiation sees what the route's middleware saw. Reading
+ * it clears the record.
+ */
+export function requestForError(error: unknown): Request | undefined {
+  if (typeof error !== 'object' || error === null) return undefined
+  const request = errorRequests.get(error)
+  // Forget it once read: an error object reused across requests must not keep the first one.
+  errorRequests.delete(error)
+  return request
+}
+
+/** Wrap `step` so an error escaping it remembers the request it ran with (unless an inner step did). */
+function withErrorRequest(step: Next): Next {
+  return async (request: Request) => {
+    try {
+      return await step(request)
+    } catch (error) {
+      if (typeof error === 'object' && error !== null && !errorRequests.has(error)) {
+        errorRequests.set(error, request)
+      }
+      throw error
+    }
+  }
 }
 
 /**

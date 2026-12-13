@@ -107,9 +107,7 @@ export class Limit {
   }
 
   /**
-   * Set the throttle {@link Limit.key} this limit applies to and return `this` for chaining - the
-   * `Limit::by` equivalent. most frameworks use the key to scope a named limiter per user/IP
-   * (`Limit::perMinute(5)->by($request->ip())`).
+   * Set the throttle {@link Limit.key} this limit applies to and return `this` for chaining. Use the key to scope a named limiter per user or IP.
    *
    * @param key The throttle key (e.g. the request IP or authenticated user id).
    */

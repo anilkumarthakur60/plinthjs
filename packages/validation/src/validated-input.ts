@@ -10,12 +10,12 @@ import { dataGet } from '@plinthjs/support'
 export class ValidatedInput {
   constructor(private readonly data: Record<string, unknown>) {}
 
-  /** Every validated value - `$validated->all()`. */
+  /** Every validated value. */
   all(): Record<string, unknown> {
     return { ...this.data }
   }
 
-  /** Only the given (dot-path) keys - `$validated->only('name', 'profile.age')`. */
+  /** Only the given (dot-path) keys. */
   only(...keys: (string | readonly string[])[]): Record<string, unknown> {
     const out: Record<string, unknown> = {}
     for (const key of keys.flat()) {
@@ -28,7 +28,7 @@ export class ValidatedInput {
     return out
   }
 
-  /** Everything except the given (dot-path) keys - `$validated->except('password')`. */
+  /** Everything except the given (dot-path) keys. */
   except(...keys: (string | readonly string[])[]): Record<string, unknown> {
     const out = structuredClone(this.data)
     for (const key of keys.flat()) {
@@ -37,7 +37,7 @@ export class ValidatedInput {
     return out
   }
 
-  /** The validated data merged with `items` (items win) - `$validated->merge([...])`. */
+  /** The validated data merged with `items` (items win). */
   merge(items: Record<string, unknown>): Record<string, unknown> {
     return { ...this.data, ...items }
   }

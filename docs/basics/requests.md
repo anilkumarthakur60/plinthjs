@@ -215,7 +215,8 @@ file.isValid() // true when the client sent a file name
 file.store('storage/uploads') // writes under a generated unique name, returns the path
 file.storeAs('storage/uploads', 'avatar.png') // returns 'storage/uploads/avatar.png'
 file.move('/srv/exports/avatar.png') // an exact destination path
-file.hashName() // a unique name that keeps the extension
+file.guessExtension() // png/jpg/gif/webp/bmp from the bytes, else the client extension
+file.hashName() // a random 40-hex name with guessExtension()'s extension
 ```
 
 Directories are created as needed. To store through a configured disk instead, read the bytes with `file.get()` and hand them to the [Filesystem](/digging-deeper/filesystem). To validate uploads, see [Validation](/basics/validation).

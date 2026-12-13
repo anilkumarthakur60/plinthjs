@@ -80,8 +80,7 @@ export class Config {
 
   /**
    * Read a value by dot-path, asserting it is a number. JavaScript
-   * has no int/float split, so - deviating from PHP's `is_float` - any finite number passes,
-   * integers included.
+   * has no int/float split, so any finite number passes, integers included.
    *
    * @throws TypeError when the resolved value is not a finite number.
    */

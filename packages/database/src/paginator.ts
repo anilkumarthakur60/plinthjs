@@ -456,6 +456,24 @@ export class CursorPaginator<T> {
   }
 }
 
+/** The highest page number honoured; anything above reads as this page (an empty page in practice). */
+export const MAX_PAGE = 1_000_000
+
+/**
+ * A page number from untrusted input (`?page=`): a positive integer, `1` for anything else (0,
+ * negatives, `NaN`), at most {@link MAX_PAGE}. Keeps `OFFSET` a small non-negative integer.
+ */
+export function normalizePage(page: number): number {
+  if (!Number.isFinite(page) || page < 1) return 1
+  return Math.min(Math.floor(page), MAX_PAGE)
+}
+
+/** A page size from untrusted input: a positive integer, `fallback` for anything else. */
+export function normalizePerPage(perPage: number, fallback = 15): number {
+  if (!Number.isFinite(perPage) || perPage < 1) return fallback
+  return Math.floor(perPage)
+}
+
 /**
  * Paginate a {@link QueryBuilder} into a {@link LengthAwarePaginator} - the conventional `paginate()`
  * helper. Runs a `count()` for the grand total and a windowed `forPage().get()` for the page's
@@ -468,6 +486,8 @@ export async function paginate(
   perPage = 15,
   options: PaginatorOptions = {},
 ): Promise<LengthAwarePaginator<Row>> {
+  page = normalizePage(page)
+  perPage = normalizePerPage(perPage)
   const total = await query.clone().countForPagination()
   const items = await query.clone().forPage(page, perPage).get()
   return new LengthAwarePaginator(items, total, perPage, page, options)
@@ -484,6 +504,8 @@ export async function simplePaginate(
   perPage = 15,
   options: PaginatorOptions = {},
 ): Promise<Paginator<Row>> {
+  page = normalizePage(page)
+  perPage = normalizePerPage(perPage)
   const rows = await query
     .clone()
     .forPage(page, perPage)

@@ -200,8 +200,7 @@ export class DatabaseManager {
 }
 
 /**
- * Convenience factory for a {@link DatabaseManager}. The conventional service-container binding
- * (`$app->singleton('db', ...)`) equivalent for ad-hoc use.
+ * Convenience factory for a {@link DatabaseManager}. For ad-hoc use without a service container.
  */
 export function createDatabaseManager(config: DatabaseManagerConfig = {}): DatabaseManager {
   return new DatabaseManager(config)

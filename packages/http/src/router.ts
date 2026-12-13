@@ -1590,8 +1590,7 @@ export class Router {
   }
 
   /**
-   * Whether `req` carries a valid (and unexpired) signature. The `$request->hasValidSignature()`
-   * equivalent: recomputes the HMAC over the request's path+query (minus `signature`) and compares
+   * Whether `req` carries a valid (and unexpired) signature: it recomputes the HMAC over the request's path+query (minus `signature`) and compares
    * in constant time.
    */
   hasValidSignature(req: Request): boolean {

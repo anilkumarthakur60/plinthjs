@@ -18,7 +18,7 @@ export interface ShouldQueue {}
 export interface QueueJob {
   /** Run the job's work. The `handle()` equivalent - may be sync or async; drivers always await it. */
   handle(): Promise<void> | void
-  /** Maximum number of attempts before the job is treated as failed - the `$tries` equivalent. */
+  /** Maximum number of attempts before the job is treated as failed. */
   tries?: number
   /** Return the middleware pipeline that wraps {@link QueueJob.handle}. The `middleware()` equivalent. */
   middleware?(): JobMiddleware[]

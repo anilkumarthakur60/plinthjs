@@ -194,7 +194,7 @@ await Validator.make({ tags: ['a', 'a'] }, { 'tags.*': 'distinct' }).errors()
 
 ### Files
 
-`file`, `image`, `mimes:jpg,png`, `mimetypes:image/png`, `extensions:jpg,png` and `dimensions` apply to uploaded files. The input only needs to look like a file (an object with `getClientOriginalName`, `getClientOriginalExtension`, `getMimeType`, `getSize` and `get`), which is what the uploaded files in `@plinthjs/http` provide. `image` and `mimes` look at the real bytes (JPEG, PNG, GIF, WebP and BMP are detected), so a renamed file does not pass. SVG is rejected by `image` unless you write `image:allow_svg`.
+`file`, `image`, `mimes:jpg,png`, `mimetypes:image/png`, `extensions:jpg,png` and `dimensions` apply to uploaded files. The input only needs to look like a file (an object with `getClientOriginalName`, `getClientOriginalExtension`, `getMimeType`, `getSize` and `get`), which is what the uploaded files in `@plinthjs/http` provide. `image` and `mimes` look at the real bytes (JPEG, PNG, GIF, WebP and BMP are detected), so a renamed file does not pass: a script uploaded as `evil.png` with `Content-Type: image/png` fails `image`, `mimes:png` and `mimetypes:image/png`. `validate()` and `FormRequest` validate the request input together with its uploaded files. SVG is rejected by `image` unless you write `image:allow_svg`.
 
 `dimensions` takes `min_width`, `max_width`, `min_height`, `max_height`, `width`, `height` and `ratio` as named parameters, for example `dimensions:min_width=100,ratio=3/2`. The fluent builder is usually easier to read, see [Rule Builders](#rule-builders).
 

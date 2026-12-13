@@ -4,7 +4,7 @@
  */
 
 import { raw } from './expression'
-import { Cursor, CursorPaginator } from './paginator'
+import { Cursor, CursorPaginator, normalizePage, normalizePerPage } from './paginator'
 import { emptySpec } from './types'
 
 import type { Binding, Row } from './driver'
@@ -537,8 +537,10 @@ export class QueryBuilder {
     return this.offset(value)
   }
 
+  /** Window to one page; `page`/`perPage` are normalised like {@link normalizePage} (never a negative offset). */
   forPage(page: number, perPage = 15): this {
-    return this.offset((page - 1) * perPage).limit(perPage)
+    const size = normalizePerPage(perPage)
+    return this.offset((normalizePage(page) - 1) * size).limit(size)
   }
 
   // --- Unions --------------------------------------------------------------

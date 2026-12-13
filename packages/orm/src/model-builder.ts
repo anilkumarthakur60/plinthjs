@@ -8,7 +8,12 @@
  * `DataSource` seam): `Model.query()` keeps returning that builder unchanged, and `Model.newQuery()`
  * returns this one.
  */
-import { LengthAwarePaginator, Paginator } from '@plinthjs/database'
+import {
+  LengthAwarePaginator,
+  normalizePage,
+  normalizePerPage,
+  Paginator,
+} from '@plinthjs/database'
 
 import { ModelNotFoundError } from './errors'
 import { eagerLoad } from './query-builder'
@@ -209,6 +214,8 @@ export class ModelBuilder<M extends Model> {
     perPage = 15,
     options: PaginatorOptions = {},
   ): Promise<LengthAwarePaginator<M>> {
+    page = normalizePage(page)
+    perPage = normalizePerPage(perPage)
     this.applyScopes()
     const total = await this.query.countForPagination()
     const models = await this.hydratePage(this.query.clone().forPage(page, perPage))
@@ -221,6 +228,8 @@ export class ModelBuilder<M extends Model> {
     perPage = 15,
     options: PaginatorOptions = {},
   ): Promise<Paginator<M>> {
+    page = normalizePage(page)
+    perPage = normalizePerPage(perPage)
     this.applyScopes()
     const models = await this.hydratePage(
       this.query

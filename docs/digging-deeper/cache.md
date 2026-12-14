@@ -8,7 +8,21 @@ Some work is expensive: a slow query, a call to a remote API, a report that take
 pnpm add @plinthjs/cache
 ```
 
-The package ships two stores: an in-memory store (`ArrayStore`) and a file-backed store (`FileStore`). You can plug in your own store (for example one backed by [Redis](/digging-deeper/redis)) by implementing a small interface.
+The package ships these stores, and you can add your own:
+
+| Driver      | Class            | Good for                                                      |
+| ----------- | ---------------- | ------------------------------------------------------------- |
+| `array`     | `ArrayStore`     | tests, per-process memoisation                                |
+| `file`      | `FileStore`      | one machine, survives restarts                                |
+| `null`      | `NullStore`      | switching caching off                                         |
+| `redis`     | `RedisStore`     | production; shared between servers; atomic counters and locks |
+| `database`  | `DatabaseStore`  | any SQL database you already run; shared between servers      |
+| `memcached` | `MemcachedStore` | a Memcached server or pool                                    |
+| `dynamodb`  | `DynamoDbStore`  | AWS; no `flush`                                               |
+| `mongodb`   | `MongoDbStore`   | a MongoDB collection                                          |
+| `failover`  | `FailoverStore`  | falls through a list of stores when one is down               |
+
+None of them needs a client library: Redis, Memcached and DynamoDB are spoken to directly, and the database and MongoDB stores take any object with the few methods they use (a Plinth database connection, the official `mongodb` driver's collection).
 
 ## Basic usage
 
@@ -27,7 +41,26 @@ await cache.missing('answer') // => false
 
 Every method is asynchronous, because a store may talk to a disk or a network. `get` resolves to `null` when the key is missing or expired. A `null` you stored also reads back as `null`, but `has(key)` is `true` for it, so use `has` to tell a stored `null` from a miss.
 
-TTLs (time to live) are always expressed in **seconds**. If you omit the TTL on `put`, the value is stored without an expiry.
+TTLs (time to live) are always expressed in **seconds**. If you omit the TTL on `put`, the value is stored without an expiry. A zero or negative TTL stores nothing (and removes an existing value).
+
+### A default for a miss
+
+Give `get` a second argument to use when the key is missing: a value, or a function that makes one (it may be async and only runs on a miss).
+
+```ts
+await cache.get('theme', 'light')
+await cache.get('settings', () => loadSettings())
+```
+
+### Remembering reads within a request
+
+`cache.memo()` returns a copy of the cache that keeps what it reads in memory for as long as you hold it. Use one per request or job when the same key is read many times. Writes through it drop the remembered value and go to the real store. It does not see writes made by someone else, so keep it short-lived.
+
+```ts
+const cache = caches.memo('redis')
+await cache.get('user:1') // reads Redis
+await cache.get('user:1') // answered from memory
+```
 
 ### Storing several values
 
@@ -215,9 +248,51 @@ if (await lock.acquire()) {
 
 By default `block` polls every 250 milliseconds. Pass `retryAfterMs` to `arrayCache()` (or to a `Repository`) to change that.
 
-::: warning
-Each lock instance has an owner token (`lock.owner()`). `release()` only releases while this instance still owns the lock and resolves `true` when it did; if the lock expired and another holder took it, `release()` does nothing, so you never free someone else's lock. `forceRelease()` deletes the key regardless of owner (for a stuck lock). To release from another process, create the lock with `{ owner: token }`. The owner check and the delete are two steps, so on a shared store it narrows the race rather than eliminating it; still choose a lock lifetime longer than the work.
-:::
+### Releasing a lock from another process
+
+Each lock has an owner token (`lock.owner()`). `release()` only releases while this instance still owns the lock and resolves `true` when it did; if the lock expired and another holder took it, `release()` does nothing, so you never free someone else's lock. `forceRelease()` deletes the key regardless of owner (for a stuck lock).
+
+To hand a lock to a queued job, pass the token along and rebuild the lock there with `restoreLock`:
+
+```ts
+const lock = cache.lock('processing', 120)
+if (await lock.get()) {
+  await dispatch(new ProcessPodcast(podcast.id, lock.owner()))
+}
+
+// in the job
+await cache.restoreLock('processing', this.owner).release()
+```
+
+The Redis, database, Memcached, DynamoDB and MongoDB stores release with a single atomic compare-and-delete. The in-memory and file stores check then delete, which is exact inside one process.
+
+### Running a section one caller at a time
+
+`withoutOverlapping` takes the lock, waits for it, runs the callback and releases. It waits up to `waitFor` seconds (default 10) and holds the lock for at most `lockFor` seconds (default: until the callback ends).
+
+```ts
+await cache.withoutOverlapping('reports', () => buildReport(), { lockFor: 120, waitFor: 5 })
+```
+
+It throws `LockTimeoutError` when the lock is not free in time.
+
+### Limiting parallelism with funnel
+
+`funnel` lets at most `limit` callers into a section at once. Slots are cache locks, so the limit holds across servers when the store is shared.
+
+```ts
+await cache
+  .funnel('imports')
+  .limit(3)
+  .releaseAfter(60) // a slot frees itself after 60 seconds if its holder dies
+  .block(10) // wait up to 10 seconds for a slot
+  .run(
+    () => runImport(),
+    () => 'too busy', // optional: without it, a timeout throws LimiterTimeoutError
+  )
+```
+
+The method is `run` rather than `then` because an object with a `then` method is mistaken for a promise by `await`.
 
 ## Choosing a store
 
@@ -239,6 +314,87 @@ await cache.get('k') // => { a: 1 }
 ```
 
 Values must be JSON-serialisable.
+
+### The Redis store
+
+`RedisStore` works with a `@plinthjs/redis` connection (or any client with the same commands).
+
+```ts
+import { RedisManager } from '@plinthjs/redis'
+import { CacheManager, RedisStore, Repository } from '@plinthjs/cache'
+
+const cache = new Repository(new RedisStore(redis.connection('cache'), { prefix: 'myapp_cache_' }))
+```
+
+Counters are atomic (`INCRBY`), `add` and locks use `SET NX`, and `flush()` removes only keys under the store's prefix by scanning for them: it never runs `FLUSHDB`, so a shared Redis database is safe. A store with an empty prefix refuses to flush. Values are JSON.
+
+### The database store
+
+`DatabaseStore` uses a table and portable SQL, so it behaves the same on SQLite, MySQL and PostgreSQL. Create the table with a migration (new apps get this one already):
+
+```ts
+await schema.create('cache', (table) => {
+  table.string('cache_key').primary()
+  table.longText('value')
+  table.bigInteger('expires_at').nullable() // epoch milliseconds
+})
+```
+
+```ts
+import { DatabaseStore } from '@plinthjs/cache'
+
+const cache = new Repository(new DatabaseStore(db.connection(), { table: 'cache', prefix: 'app_' }))
+```
+
+The primary key arbitrates `add` and locks, counters use compare-and-set so concurrent increments are not lost, and expired rows are removed when they are read. Run `store.pruneExpired()` from a scheduled task to clear the rest. `flush()` empties the table (or only the rows under the prefix, when you set one), so give the cache its own table.
+
+### The Memcached store
+
+`MemcachedStore` speaks the Memcached text protocol itself. List several servers to spread keys across them (weighted).
+
+```ts
+new MemcachedStore({ servers: [{ host: '10.0.0.5', port: 11211, weight: 100 }], prefix: 'app_' })
+```
+
+Memcached rules apply: `decrement` stops at zero, `flush()` clears the whole server (not just your prefix), and the server may evict entries, including ones stored `forever`, when it runs out of memory.
+
+### The DynamoDB store
+
+Create a table with a string partition key (`key`) and, if you want DynamoDB to delete expired items, turn on TTL for the `expires_at` attribute. Then:
+
+```ts
+import { DynamoDbHttpClient, DynamoDbStore } from '@plinthjs/cache'
+
+const client = new DynamoDbHttpClient({
+  key: process.env.AWS_ACCESS_KEY_ID!,
+  secret: process.env.AWS_SECRET_ACCESS_KEY!,
+  region: 'us-east-1',
+  // endpoint: 'http://localhost:8000', // DynamoDB Local
+})
+const cache = new Repository(new DynamoDbStore(client, { table: 'cache' }))
+```
+
+The client signs requests with AWS Signature V4 using `fetch`. To use the official AWS SDK instead, give `DynamoDbStore` any object with `send(operation, body)` that returns the decoded JSON reply. `flush()` is not supported by this store.
+
+### The MongoDB store
+
+```ts
+import { MongoDbStore } from '@plinthjs/cache'
+
+const collection = client.db('app').collection('cache')
+await collection.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }) // lets MongoDB purge expired documents
+const cache = new Repository(new MongoDbStore(collection))
+```
+
+It works with the official `mongodb` driver, version 6 or later.
+
+### The null store
+
+`NullStore` keeps nothing, so `remember` always runs its callback. Handy for turning caching off while debugging. Locks on it never exclude anyone.
+
+### The failover store
+
+`FailoverStore` tries stores in order and uses the first that does not throw, so a Redis outage degrades to the next store instead of failing requests. Writes land only in the store that answered. Configured through the manager (below) it also announces a `CacheFailedOver` event each time it skips a store.
 
 ### Building a repository yourself
 
@@ -269,11 +425,39 @@ caches.getDefaultStore() // => 'file'
 caches.store('nope') // throws Error: Cache store [nope] is not defined.
 ```
 
-A repository is created once per name and reused, so `caches.store('array')` always returns the same object.
+A repository is created once per name and reused, so `caches.store('array')` always returns the same object. `caches.memo('redis')` is shorthand for `caches.store('redis').memo()`.
+
+### Building stores from config
+
+Give the manager the `stores` map from `config/cache.ts` and it builds each store from its `driver`. `redis`, `database` and `mongodb` stores need a connection, which you supply with resolvers so the cache package never depends on those packages:
+
+```ts
+const caches = new CacheManager({
+  default: env('CACHE_STORE', 'file'),
+  fileDirectory: 'storage/framework/cache/data',
+  events: dispatcher,
+  config: {
+    file: { driver: 'file', path: 'storage/framework/cache/data' },
+    redis: { driver: 'redis', connection: 'cache', prefix: 'app_cache_' },
+    database: { driver: 'database', table: 'cache' },
+    session: { driver: 'memcached', servers: [{ host: '127.0.0.1' }] },
+    safe: { driver: 'failover', stores: ['redis', 'file'] },
+    quiet: { driver: 'array', events: false }, // no cache events for this store
+  },
+  connections: {
+    redis: (name) => redis.connection(name),
+    database: (name) => db.connection(name),
+    // mongodb: (name, collection) => mongo.db().collection(collection),
+    // dynamodb: (config) => myDynamoClient, // otherwise built from key/secret/region/endpoint
+  },
+})
+```
+
+Then `CACHE_STORE=redis` is all it takes to switch the application to Redis. A store configured with `events: false` announces nothing. A factory registered with `extend` or the `stores` option wins over a config entry of the same name.
 
 ## Adding your own store
 
-A store is any object that implements the `Store` interface: `get`, `put`, `add`, `forever`, `forget`, `flush`, `has`, `increment` and `decrement` (all async), and optionally `touch`. Register it by name with `extend`, or pass it up front through the `stores` option.
+A store is any object that implements the `Store` interface: `get`, `put`, `add`, `forever`, `forget`, `flush`, `has`, `increment` and `decrement` (all async), and optionally `touch` and `releaseLock(key, owner)` (an atomic compare-and-delete that makes lock release exact on a shared store). Register it by name with `extend`, or pass it up front through the `stores` option.
 
 ```ts
 import { ArrayStore, CacheManager } from '@plinthjs/cache'
@@ -292,22 +476,30 @@ caches.extend('audited', () => new AuditedStore())
 await caches.store('audited').put('z', 1) // logs "writing z"
 ```
 
-The factory is called lazily, the first time the store is requested. Calling `extend` again with the same name replaces the store and drops any repository already resolved for it.
+The factory is called lazily, the first time the store is requested, and receives the store's config entry when it is used as a `driver` in the `config` map (`config: { mine: { driver: 'audited', region: 'eu' } }`). Calling `extend` again with the same name replaces the store and drops any repository already resolved for it.
 
 ## Cache events
 
 Pass an `events` object with a `dispatch(event)` method to the manager (or to a `Repository`) and it will announce what the cache does. The cache passes a single event object, so a [Dispatcher](/digging-deeper/events) can be passed directly: `new CacheManager({ events: dispatcher })`, then `dispatcher.listen(CacheHit, ...)`.
 
-| Event            | When it fires                                         |
-| ---------------- | ----------------------------------------------------- |
-| `CacheHit`       | `get` found a value (`value` is on the event)         |
-| `CacheMissed`    | `get` found nothing                                   |
-| `KeyWritten`     | a `put`, `forever` or successful `add` wrote a value  |
-| `KeyWriteFailed` | a `put` or `forever` reported that it could not write |
-| `KeyForgotten`   | `forget` removed an existing key                      |
-| `CacheFlushed`   | `flush` cleared the store                             |
+| Event                | When it fires                                               |
+| -------------------- | ----------------------------------------------------------- |
+| `RetrievingKey`      | just before `get` reads a key                               |
+| `RetrievingManyKeys` | just before `many` reads several keys (`keys`)              |
+| `CacheHit`           | a read found a value (`value` is on the event)              |
+| `CacheMissed`        | a read found nothing                                        |
+| `WritingKey`         | just before a `put`, `add` or `forever` writes              |
+| `WritingManyKeys`    | just before `putMany` writes (`keys`, `values`)             |
+| `KeyWritten`         | a `put`, `forever` or successful `add` wrote a value        |
+| `KeyWriteFailed`     | a `put` or `forever` reported that it could not write       |
+| `ForgettingKey`      | just before `forget` removes a key                          |
+| `KeyForgotten`       | `forget` removed an existing key                            |
+| `KeyForgetFailed`    | `forget` found nothing to remove                            |
+| `CacheFlushing`      | just before `flush`                                         |
+| `CacheFlushed`       | `flush` cleared the store                                   |
+| `CacheFailedOver`    | a `failover` store skipped a store that threw (`exception`) |
 
-Each event carries `storeName` and `key` (except `CacheFlushed`, which has only `storeName`). `KeyWritten` and `KeyWriteFailed` also carry the `value` and the `seconds` TTL.
+Each key event carries `storeName` and `key`; the "many" events carry `keys`; the flush and failover events carry only `storeName` (and `exception`). The write events also carry the `value` and the `seconds` TTL. A store configured with `events: false` announces none of them.
 
 ```ts
 import { CacheHit, CacheManager } from '@plinthjs/cache'

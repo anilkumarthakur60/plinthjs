@@ -121,3 +121,133 @@ describe('MailManager from option', () => {
     expect(manager.sent()[0]?.from).toEqual({ email: 'hello@example.test', name: 'Plinth' })
   })
 })
+
+describe('config-driven mailers', () => {
+  const sample = {
+    from: { email: 'a@b.c' },
+    to: [{ email: 'd@e.f' }],
+    cc: [],
+    bcc: [],
+    replyTo: [],
+    subject: 's',
+    text: 't',
+    html: null,
+    attachments: [],
+  }
+
+  it('builds postmark, resend, mailgun and ses mailers from config and sends through them', async () => {
+    const seen: string[] = []
+    const fetch: typeof globalThis.fetch = async (url) => {
+      seen.push(typeof url === 'string' ? url : (url as URL).href)
+      return Response.json(
+        { MessageID: 'x', id: 'x', MessageId: 'x' },
+        {
+          status: 200,
+        },
+      )
+    }
+    const mail = new MailManager({
+      fetch,
+      config: {
+        pm: { transport: 'postmark', token: 't' },
+        rs: { transport: 'resend', key: 'k' },
+        mg: { transport: 'mailgun', domain: 'mg.example.com', secret: 's' },
+        ses: { transport: 'ses', key: 'k', secret: 's', region: 'eu-west-1' },
+      },
+    })
+    for (const name of ['pm', 'rs', 'mg', 'ses']) await mail.transport(name)?.send(sample)
+    expect(seen).toEqual([
+      'https://api.postmarkapp.com/email',
+      'https://api.resend.com/emails',
+      'https://api.mailgun.net/v3/mg.example.com/messages.mime',
+      'https://email.eu-west-1.amazonaws.com/v2/email/outbound-emails',
+    ])
+  })
+
+  it('a failover mailer falls through its list, using the other mailers transports', async () => {
+    const mail = new MailManager({
+      from: { address: 'app@example.com' },
+      fetch: async () => new Response('down', { status: 503 }),
+      config: {
+        broken: { transport: 'postmark', token: 't' },
+        backup: { transport: 'array' },
+        safe: { transport: 'failover', mailers: ['broken', 'backup'], retryAfter: 30 },
+      },
+    })
+    await mail.mailer('safe').raw('hello', (m) => m.to('x@y.z').subject('s'))
+    expect(mail.sent('backup')).toHaveLength(1)
+  })
+
+  it('round robin spreads over the listed mailers', async () => {
+    const mail = new MailManager({
+      from: { address: 'app@example.com' },
+      config: {
+        one: { transport: 'array' },
+        two: { transport: 'array' },
+        spread: { transport: 'roundrobin', mailers: ['one', 'two'] },
+      },
+    })
+    for (let i = 0; i < 4; i += 1)
+      await mail.mailer('spread').raw('hi', (m) => m.to('x@y.z').subject('s'))
+    expect(mail.sent('one')).toHaveLength(2)
+    expect(mail.sent('two')).toHaveLength(2)
+  })
+
+  it('custom transports registered with extendTransport receive their config', async () => {
+    let received: unknown
+    const mail = new MailManager({
+      from: { address: 'app@example.com' },
+      config: { mine: { transport: 'acme', apiKey: 'K' } },
+    })
+    mail.extendTransport('acme', (config) => {
+      received = config
+      return { send: async (message) => ({ id: 'acme-1', message }) }
+    })
+    await mail.mailer('mine').raw('hi', (m) => m.to('x@y.z').subject('s'))
+    expect(received).toMatchObject({ transport: 'acme', apiKey: 'K' })
+  })
+
+  it('explains what is missing or wrong', () => {
+    const mail = new MailManager({
+      config: {
+        a: { transport: 'postmark' },
+        b: { transport: 'ses', key: 'k' },
+        c: { transport: 'smtp' },
+        d: { transport: 'nope' },
+        e: { transport: 'failover' },
+        f: { transport: 'failover', mailers: ['f'] },
+        g: { transport: 'failover', mailers: ['ghost'] },
+      },
+      mailers: { custom: () => new Mailer(new ArrayTransport()) },
+    })
+    expect(() => mail.mailer('a')).toThrow(/token/)
+    expect(() => mail.mailer('b')).toThrow(/secret/)
+    expect(() => mail.mailer('c')).toThrow(/host/)
+    expect(() => mail.mailer('d')).toThrow(/not supported/)
+    expect(() => mail.mailer('e')).toThrow(/mailers/)
+    expect(() => mail.mailer('f')).toThrow(/itself/)
+    expect(() => mail.mailer('g')).toThrow(/not defined/)
+    expect(() =>
+      new MailManager({
+        config: { h: { transport: 'failover', mailers: ['custom'] } },
+        mailers: { custom: () => new Mailer(new ArrayTransport()) },
+      }).mailer('h'),
+    ).toThrow(/factory/)
+  })
+
+  it('treats null and empty config values (an unset env variable) as not given', () => {
+    const mail = new MailManager({
+      config: {
+        a: { transport: 'postmark', token: null as unknown as string, key: '' },
+        b: {
+          transport: 'smtp',
+          host: '127.0.0.1',
+          username: null as unknown as string,
+          password: '',
+        },
+      },
+    })
+    expect(() => mail.mailer('a')).toThrow(/token/)
+    expect(mail.mailer('b')).toBeDefined() // no credentials passed, so no login is attempted
+  })
+})

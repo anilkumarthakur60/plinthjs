@@ -184,11 +184,13 @@ process.env['MAIL_PORT'] = String(port)
 process.env['MAIL_ENCRYPTION'] = 'none'
 process.env['MAIL_FROM_ADDRESS'] = 'sender@example.test'
 process.env['CACHE_STORE'] = 'file'
+process.env['CACHE_PREFIX'] = 'plinth_e2e_' + process.pid + '_'
 
 // The config files read the environment when they load, so import the app only now.
 const { createApplication } = await import('./src/bootstrap/app.js')
 const { CACHE } = await import('./src/providers/cache-service-provider.js')
 const { MAIL } = await import('./src/providers/mail-service-provider.js')
+const { closeDatabase } = await import('./src/providers/app-service-provider.js')
 const app = await createApplication({ runningInConsole: true })
 await app.make<any>(MAIL).mailer().send(new Mailable().to('to@example.test').subject('Wired').text('Hello'))
 const cache = app.make<any>(CACHE).store()
@@ -200,8 +202,21 @@ if (!received.includes('From: ') || !received.includes('sender@example.test')) {
 }
 if (!received.includes('Subject: Wired')) throw new Error('The SMTP server got the wrong message.')
 if (answer !== 42) throw new Error('The cache did not return the stored value.')
+if (process.env['E2E_REDIS'] === '1') {
+  const redis = app.make<any>(CACHE).store('redis')
+  await redis.put('answer', 7, 60)
+  const fromRedis = await redis.get('answer')
+  await redis.forget('answer')
+  if (fromRedis !== 7) throw new Error('The redis cache did not return the stored value.')
+  console.log('redis cache store works')
+}
 console.log('mail and cache are wired to config')
-process.exit(0)
+await closeDatabase()
+// A connection left open would keep the process alive: fail instead of hanging.
+setTimeout(() => {
+  console.error('The process did not exit after closeDatabase().')
+  process.exit(1)
+}, 5000).unref()
 `,
   )
   try {

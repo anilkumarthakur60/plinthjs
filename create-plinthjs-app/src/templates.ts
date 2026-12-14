@@ -216,6 +216,7 @@ import hashingConfig from '../config/hashing.js'
 import loggingConfig from '../config/logging.js'
 import mailConfig from '../config/mail.js'
 import queueConfig from '../config/queue.js'
+import redisConfig from '../config/redis.js'
 import servicesConfig from '../config/services.js'
 import sessionConfig from '../config/session.js'
 import { providers } from './providers.js'
@@ -241,6 +242,7 @@ export async function createApplication(
       logging: loggingConfig,
       mail: mailConfig,
       queue: queueConfig,
+      redis: redisConfig,
       services: servicesConfig,
       session: sessionConfig,
     },
@@ -354,15 +356,18 @@ export class MailServiceProvider extends ServiceProvider {
 const cacheServiceProvider = `/**
  * Binds the {@link CacheManager} under {@link CACHE}, built from config/cache.ts. \`CACHE_STORE\` picks
  * the default store (\`file\` out of the box). The \`database\` store reuses the application's database
- * connection. A \`redis\` store needs a client: add a \`redis\` resolver to \`connections\` below.
+ * connection. The \`redis\` store uses the connection named in config/redis.ts (REDIS_HOST, REDIS_PORT,
+ * REDIS_PASSWORD, REDIS_CACHE_DB), opened on first use and closed when a console command ends.
  */
 import { CacheManager } from '@plinthjs/cache'
 import { ServiceProvider } from '@plinthjs/core'
+import { RedisManager } from '@plinthjs/redis'
 
-import { DB } from './app-service-provider.js'
+import { DB, onShutdown } from './app-service-provider.js'
 
 import type { CacheStoreConfig } from '@plinthjs/cache'
 import type { Connection } from '@plinthjs/database'
+import type { RedisConnectionConfig } from '@plinthjs/redis'
 
 /** The container token the {@link CacheManager} is bound under. */
 export const CACHE = Symbol.for('app.cache')
@@ -379,8 +384,34 @@ export class CacheServiceProvider extends ServiceProvider {
       config: config.get<Record<string, CacheStoreConfig>>('cache.stores', {}),
       connections: {
         database: () => this.app.make<Connection>(DB),
+        redis: (name) => this.redis().connection(name ?? 'cache'),
       },
     })
+  }
+
+  private redisManager: RedisManager | undefined
+
+  /** The Redis manager, built from config/redis.ts on first use. */
+  private redis(): RedisManager {
+    if (this.redisManager !== undefined) return this.redisManager
+    const config = this.app.config
+    const connections: Record<string, RedisConnectionConfig> = {}
+    const raw = config.get<Record<string, Record<string, unknown>>>('redis.connections', {})
+    for (const [name, entry] of Object.entries(raw)) {
+      const password = entry['password']
+      const username = entry['username']
+      connections[name] = {
+        host: String(entry['host'] ?? '127.0.0.1'),
+        port: Number(entry['port'] ?? 6379),
+        db: Number(entry['db'] ?? 0),
+        ...(typeof password === 'string' && password !== '' ? { password } : {}),
+        ...(typeof username === 'string' && username !== '' ? { username } : {}),
+      }
+    }
+    const manager = new RedisManager({ default: config.string('redis.default', 'default'), connections })
+    onShutdown(() => manager.disconnectAll())
+    this.redisManager = manager
+    return manager
   }
 }
 `
@@ -537,6 +568,30 @@ export default {
   },
 
   passwordTimeout: 10800,
+}
+`
+
+const configRedis = `/**
+ * Redis configuration. Each entry under connections is one Redis server and database; the cache
+ * store reads the connection named by REDIS_CACHE_CONNECTION (default: cache).
+ */
+import { env } from '@plinthjs/core'
+
+const connection = (database: number) => ({
+  host: env('REDIS_HOST', '127.0.0.1'),
+  port: env('REDIS_PORT', 6379),
+  password: env('REDIS_PASSWORD', null),
+  username: env('REDIS_USERNAME', null),
+  db: database,
+})
+
+export default {
+  default: 'default',
+
+  connections: {
+    default: connection(Number(env('REDIS_DB', 0))),
+    cache: connection(Number(env('REDIS_CACHE_DB', 1))),
+  },
 }
 `
 
@@ -901,11 +956,19 @@ let activeConnection: Connection | null = null
  * that never touched the database.
  */
 export async function closeDatabase(): Promise<void> {
+  for (const hook of shutdownHooks.splice(0)) hook()
   if (activeConnection !== null) {
     const connection = activeConnection
     activeConnection = null
     await connection.close()
   }
+}
+
+const shutdownHooks: Array<() => void> = []
+
+/** Run \`hook\` when a console command ends (e.g. to close a Redis connection that would keep it alive). */
+export function onShutdown(hook: () => void): void {
+  shutdownHooks.push(hook)
 }
 
 export class AppServiceProvider extends ServiceProvider {
@@ -3301,6 +3364,7 @@ const plinthPackageJson = `{
     "@plinthjs/logging": "{{plinthVersion}}",
     "@plinthjs/mail": "{{plinthVersion}}",
     "@plinthjs/rate-limiter": "{{plinthVersion}}",
+    "@plinthjs/redis": "{{plinthVersion}}",
     "@plinthjs/session": "{{plinthVersion}}",
     "@plinthjs/validation": "{{plinthVersion}}",
     "@plinthjs/view": "{{plinthVersion}}",
@@ -3343,6 +3407,7 @@ const apiPackageJson = `{
     "@plinthjs/logging": "{{plinthVersion}}",
     "@plinthjs/mail": "{{plinthVersion}}",
     "@plinthjs/rate-limiter": "{{plinthVersion}}",
+    "@plinthjs/redis": "{{plinthVersion}}",
     "@plinthjs/validation": "{{plinthVersion}}",
     "mysql2": "^3.11.0"
   },
@@ -3385,6 +3450,7 @@ const reactPackageJson = `{
     "@plinthjs/logging": "{{plinthVersion}}",
     "@plinthjs/mail": "{{plinthVersion}}",
     "@plinthjs/rate-limiter": "{{plinthVersion}}",
+    "@plinthjs/redis": "{{plinthVersion}}",
     "@plinthjs/vite": "{{plinthVersion}}",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
@@ -3434,6 +3500,7 @@ const vuePackageJson = `{
     "@plinthjs/logging": "{{plinthVersion}}",
     "@plinthjs/mail": "{{plinthVersion}}",
     "@plinthjs/rate-limiter": "{{plinthVersion}}",
+    "@plinthjs/redis": "{{plinthVersion}}",
     "@plinthjs/vite": "{{plinthVersion}}",
     "vue": "^3.5.13",
     "mysql2": "^3.11.0"
@@ -3638,6 +3705,7 @@ const sharedCore: readonly TemplateFile[] = [
   { path: 'src/config/hashing.ts', contents: configHashing },
   { path: 'src/config/logging.ts', contents: configLogging },
   { path: 'src/config/mail.ts', contents: configMail },
+  { path: 'src/config/redis.ts', contents: configRedis },
   { path: 'src/config/queue.ts', contents: configQueue },
   { path: 'src/config/services.ts', contents: configServices },
   { path: 'src/config/session.ts', contents: configSession },

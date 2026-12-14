@@ -43,6 +43,7 @@ describe('scaffold', () => {
     expect(written).toContain('src/providers/app-service-provider.ts')
     expect(written).toContain('src/providers/mail-service-provider.ts')
     expect(written).toContain('src/providers/cache-service-provider.ts')
+    expect(written).toContain('src/config/redis.ts')
     expect(written).toContain('src/database/migrations/0001_01_01_000000_create_users_table.ts')
     expect(written).toContain('src/resources/views/welcome.html')
     expect(written).toContain('storage/logs/.gitignore')
@@ -106,6 +107,7 @@ describe('scaffold', () => {
     expect(JSON.parse(fs.files.get('/out/package.json') ?? '{}').dependencies).toMatchObject({
       '@plinthjs/mail': expect.any(String),
       '@plinthjs/cache': expect.any(String),
+      '@plinthjs/redis': expect.any(String),
     })
 
     // The migration adds the usual auth columns.

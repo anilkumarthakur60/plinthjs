@@ -1,6 +1,6 @@
 {
   "name": "@plinthjs/contracts",
-  "version": "0.1.12",
+  "version": "0.1.13",
   "description": "Plinth contracts: the interface-only foundation.",
   "keywords": [
     "plinth",

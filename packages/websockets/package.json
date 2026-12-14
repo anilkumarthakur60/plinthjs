@@ -1,6 +1,6 @@
 {
   "name": "@plinthjs/websockets",
-  "version": "0.1.12",
+  "version": "0.1.13",
   "description": "Plinth WebSocket server.",
   "keywords": [
     "plinth",

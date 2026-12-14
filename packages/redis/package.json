@@ -1,6 +1,6 @@
 {
   "name": "@plinthjs/redis",
-  "version": "0.1.12",
+  "version": "0.1.13",
   "description": "Plinth Redis client over node:net speaking RESP.",
   "keywords": [
     "plinth",

@@ -9,7 +9,7 @@ pnpm add @plinthjs/mail
 ```
 
 ::: info
-The package ships two transports: `ArrayTransport`, which keeps messages in memory, and `LogTransport`, which writes them to a sink. Neither touches the network. To deliver through SMTP or a provider API, implement the `Transport` interface (see [Writing a transport](#writing-a-transport)).
+The package ships three transports: `ArrayTransport`, which keeps messages in memory, `LogTransport`, which writes them to a sink, and `SmtpTransport`, which delivers over SMTP. The first two never touch the network. For a provider API, implement the `Transport` interface (see [Writing a transport](#writing-a-transport)).
 :::
 
 ## Sending mail
@@ -291,7 +291,7 @@ manager.transport('array') // the ArrayTransport
 ``` Mailers you supply through `mailers` or `extend` are built by your own factory, so pass those options to their constructors yourself.
 
 ::: tip
-A generated app has `config/mail.ts` with a `default` mailer, a `mailers` map (`smtp`, `log`, `array`) and a `from` address. Those are configuration values for your application; the manager above takes its mailers as code, and `smtp` needs a transport you provide.
+A generated app has `config/mail.ts` with a `default` mailer, a `mailers` map (`smtp`, `log`, `array`) and a `from` address. Those are configuration values for your application; the manager above takes its mailers as code. Pass the `smtp` mailer's host, port, encryption, username and password to `new MailManager({ smtp: { ... } })` to register the built-in `smtp` mailer (see [SMTP transport](#smtp-transport)).
 :::
 
 ## Transports
@@ -328,6 +328,68 @@ await mailer.send(
 lines[0]
 // => 'Message-Id: log-1\nFrom: a@a.com\nTo: Bee <b@b.com>\nSubject: Hi\n\nBody'
 ```
+
+### SMTP transport
+
+`SmtpTransport` delivers a message over SMTP. It uses only `node:net` and `node:tls`, so it adds no dependency. Each `send` opens one connection, announces itself with `EHLO`, secures it, logs in, sends the message and quits.
+
+```ts
+import { Mailable, Mailer, SmtpTransport } from '@plinthjs/mail'
+
+const mailer = new Mailer(
+  new SmtpTransport({
+    host: 'smtp.gmail.com',
+    port: 587,
+    encryption: 'tls', // STARTTLS. 'ssl' = implicit TLS (port 465), 'none' = no encryption
+    username: 'me@example.com',
+    password: process.env.MAIL_PASSWORD, // for Gmail, an app password
+  }),
+)
+
+await mailer.send(
+  new Mailable().from('me@example.com').to('you@example.com').subject('Hi').text('Hello'),
+)
+```
+
+Or let the manager build it: `new MailManager({ default: 'smtp', smtp: { host, port, encryption, username, password } })` registers an `smtp` mailer next to `array` and `log`.
+
+| Option                 | Meaning                                                                                                                                                         |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `host`                 | The server. Required.                                                                                                                                           |
+| `port`                 | Defaults to `465` for `ssl` and `587` otherwise.                                                                                                                |
+| `encryption`           | `'tls'` (default) upgrades with STARTTLS and fails if the server does not offer it. `'ssl'` uses TLS from the first byte. `'none'` is for a local mail catcher. |
+| `username`, `password` | The login. Leave both out for a server that needs none. PLAIN and LOGIN are supported.                                                                          |
+| `hostname`             | The name sent in `EHLO`. Defaults to the machine's host name.                                                                                                   |
+| `timeout`              | Milliseconds to connect and to wait for each reply. Defaults to `20000`.                                                                                        |
+| `allowInsecureAuth`    | Allow sending a password without encryption to a host that is not on this machine. Off by default.                                                              |
+| `tls`                  | Extra options for the TLS connection, such as a private `ca`.                                                                                                   |
+
+What the transport does for you:
+
+- It builds a standards-compliant message: `Date`, `Message-ID`, `MIME-Version`, `multipart/alternative` for text plus HTML, and `multipart/mixed` for attachments (from data or from a path).
+- Non-ASCII subjects, names and bodies are encoded, and long lines are wrapped.
+- `Bcc` recipients are addressed in the envelope but never written into the headers.
+- A line break in a subject, a name, an address or a custom header is rejected, so user input cannot inject extra headers.
+- Certificates are verified, and the connection never falls back to plain text when you asked for `tls` or `ssl`.
+
+If the server refuses something, `send` rejects with an `SmtpError` carrying the reply `code`. `transient` is `true` for a 4xx reply or a lost connection, which are worth retrying later, and `false` for a permanent refusal such as a rejected recipient or a bad login.
+
+```ts
+import { SmtpError } from '@plinthjs/mail'
+
+try {
+  await mailer.send(mailable)
+} catch (error) {
+  if (error instanceof SmtpError && error.transient) {
+    // try again later
+  }
+  throw error
+}
+```
+
+For local development, point it at a mail catcher such as Mailpit: `host: '127.0.0.1', port: 1025, encryption: 'none'`.
+
+Not supported yet: OAuth2 (XOAUTH2) login, DKIM signing and connection pooling.
 
 ### Writing a transport
 

@@ -40,6 +40,7 @@ export {
 } from './mailer'
 export { type MailerFactory, MailManager, type MailManagerOptions } from './manager'
 export { renderMarkdown, type RenderedMarkdown } from './markdown'
+export { SmtpError, type SmtpEncryption, type SmtpOptions, SmtpTransport } from './smtp'
 export {
   ArrayTransport,
   type LogSink,

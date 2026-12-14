@@ -5,17 +5,19 @@
  * Plinth's `CacheManager`.
  *
  * Mailers are defined by a registry of factories (`name -> () => Mailer`) (the `mailers` config). The built-in `array` and `log` drivers are registered up front (the
- * two dependency-free transports this package ships); an application adds its own with
+ * dependency-free transports this package ships; `smtp` is added when {@link MailManagerOptions.smtp} is given); an application adds its own with
  * {@link MailManager.extend}. The shared queue/event seams are forwarded to the built-in drivers
  * so every resolved mailer participates in the same lifecycle.
  */
 
 import { Mailer } from './mailer'
+import { SmtpTransport } from './smtp'
 import { ArrayTransport, LogTransport } from './transport'
 
 import type { MailEventDispatcher } from './events'
 import type { EmailMessage } from './mailable'
 import type { MailerOptions, MailQueueSeam } from './mailer'
+import type { SmtpOptions } from './smtp'
 import type { LogSink, Transport } from './transport'
 
 /** Builds a {@link Mailer} for a named mailer on demand. */
@@ -33,6 +35,8 @@ export interface MailManagerOptions {
   events?: MailEventDispatcher
   /** Where the built-in `log` mailer writes formatted messages. Defaults to `console.log`. */
   logSink?: LogSink
+  /** SMTP settings. When given, the built-in `smtp` mailer is registered and delivers for real. */
+  smtp?: SmtpOptions
 }
 
 /**
@@ -67,6 +71,14 @@ export class MailManager {
       this.builtinTransports.set('log', transport)
       return new Mailer(transport, mailerOptions)
     })
+    const smtp = options.smtp
+    if (smtp !== undefined) {
+      this.factories.set('smtp', () => {
+        const transport = new SmtpTransport(smtp)
+        this.builtinTransports.set('smtp', transport)
+        return new Mailer(transport, mailerOptions)
+      })
+    }
     for (const [name, factory] of Object.entries(options.mailers ?? {})) {
       this.factories.set(name, factory)
     }

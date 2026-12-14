@@ -41,15 +41,60 @@ export function fileCache(options: FileStoreOptions & RepositoryOptions): Reposi
 export {
   CacheEvent,
   type CacheEventDispatcher,
+  CacheFailedOver,
   CacheFlushed,
+  CacheFlushing,
   CacheHit,
   CacheMissed,
+  ForgettingKey,
+  KeyForgetFailed,
   KeyForgotten,
   KeyWriteFailed,
   KeyWritten,
+  RetrievingKey,
+  RetrievingManyKeys,
+  WritingKey,
+  WritingManyKeys,
 } from './events'
+export {
+  DatabaseStore,
+  type CacheDatabase,
+  type CacheDatabaseBinding,
+  type DatabaseStoreOptions,
+} from './database-store'
+export {
+  DynamoDbError,
+  DynamoDbHttpClient,
+  type DynamoDbHttpClientOptions,
+  type DynamoDbClientLike,
+  DynamoDbStore,
+  type DynamoDbStoreOptions,
+} from './dynamodb-store'
+export {
+  MongoDbStore,
+  type MongoCacheDocument,
+  type MongoCollectionLike,
+  type MongoDbStoreOptions,
+} from './mongodb-store'
+export { FailoverStore, type FailoverStoreOptions } from './failover-store'
+export { ConcurrencyLimiter, LimiterTimeoutError } from './funnel'
+export { MemcachedStore, type MemcachedServer, type MemcachedStoreOptions } from './memcached-store'
+export { MemoStore } from './memo-store'
+export { NullStore } from './null-store'
+export {
+  RedisStore,
+  type RedisClientLike,
+  type RedisSetOptions,
+  type RedisStoreOptions,
+} from './redis-store'
 export { ArrayLock, type ArrayLockOptions, type Lock, LockTimeoutError } from './lock'
-export { CacheManager, type CacheManagerOptions, type StoreFactory } from './manager'
+export {
+  type CacheConnectionResolvers,
+  CacheManager,
+  type CacheManagerOptions,
+  type CacheStoreConfig,
+  type StoreFactory,
+} from './manager'
 export { Repository, type RepositoryOptions } from './repository'
 export {
   ArrayStore,

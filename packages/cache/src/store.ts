@@ -60,6 +60,12 @@ export interface Store {
    * read-then-rewrite.
    */
   touch?(key: string, ttlSeconds?: number): Promise<boolean>
+  /**
+   * Delete a lock key only while it still holds `owner`'s token, as one atomic step - so a holder
+   * whose lock expired can never free a lock another process took since. Optional: stores shared
+   * between processes implement it; without it locks fall back to read-then-delete.
+   */
+  releaseLock?(key: string, owner: string): Promise<boolean>
 }
 
 /** A stored entry: the value plus an absolute expiry in epoch ms (`null` means it never expires). */
@@ -147,13 +153,14 @@ export class ArrayStore implements Store {
 
   /** {@inheritDoc Store.increment} */
   async increment(key: string, by = 1): Promise<number> {
-    const current = await this.get(key)
-    const base = typeof current === 'number' ? current : 0
+    // Read and write with no `await` in between, so concurrent increments cannot interleave and
+    // lose an update (rate limiters and counters rely on this).
+    const entry = this.entries.get(key)
+    const live = entry !== undefined && !this.isExpired(entry)
+    const base = live && typeof entry.value === 'number' ? entry.value : 0
     const next = base + by
     // Preserve any existing expiry window rather than resetting it on each step.
-    const entry = this.entries.get(key)
-    const expiresAt = entry && !this.isExpired(entry) ? entry.expiresAt : null
-    this.entries.set(key, { value: next, expiresAt })
+    this.entries.set(key, { value: next, expiresAt: live ? entry.expiresAt : null })
     return next
   }
 
@@ -210,9 +217,30 @@ interface FileEnvelope {
  * and treated as a miss on access. Mirrors {@link ArrayStore}'s async contract exactly so a
  * {@link Repository} works over either backend unchanged.
  */
+const noop = (): void => undefined
+
 export class FileStore implements Store {
   private readonly directory: string
   private readonly now: Clock
+  /** Tail of the pending read-modify-write chain per key (see {@link FileStore.serial}). */
+  private readonly pending = new Map<string, Promise<unknown>>()
+
+  /**
+   * Run `task` after every earlier read-modify-write on the same key in this process has finished,
+   * so concurrent `add`/`increment`/`touch` calls cannot interleave their read and write. This
+   * guards one process only: several processes sharing a directory are not coordinated, so use the
+   * `redis` or `database` store for locks and counters that span processes.
+   */
+  private serial<R>(key: string, task: () => Promise<R>): Promise<R> {
+    const previous = this.pending.get(key) ?? Promise.resolve()
+    const run = previous.then(task, task)
+    const tail = run.catch(noop)
+    this.pending.set(key, tail)
+    void tail.then(() => {
+      if (this.pending.get(key) === tail) this.pending.delete(key)
+    })
+    return run
+  }
 
   /**
    * @param options Supplies the storage {@link FileStoreOptions.directory} and injects the clock;
@@ -245,8 +273,10 @@ export class FileStore implements Store {
   /** {@inheritDoc Store.add} */
   // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters -- T constrains value at call site; removing it loses type-safe writes
   async add<T>(key: string, value: T, ttlSeconds?: number): Promise<boolean> {
-    if (await this.has(key)) return false
-    return this.put(key, value, ttlSeconds)
+    return this.serial(key, async () => {
+      if (await this.has(key)) return false
+      return this.put(key, value, ttlSeconds)
+    })
   }
 
   /** {@inheritDoc Store.forever} */
@@ -280,12 +310,14 @@ export class FileStore implements Store {
 
   /** {@inheritDoc Store.increment} */
   async increment(key: string, by = 1): Promise<number> {
-    const envelope = await this.liveEnvelope(key)
-    const base = typeof envelope?.value === 'number' ? envelope.value : 0
-    const next = base + by
-    // Preserve any existing expiry window rather than resetting it on each step.
-    await this.writeEnvelope(key, next, envelope?.expiresAt ?? null)
-    return next
+    return this.serial(key, async () => {
+      const envelope = await this.liveEnvelope(key)
+      const base = typeof envelope?.value === 'number' ? envelope.value : 0
+      const next = base + by
+      // Preserve any existing expiry window rather than resetting it on each step.
+      await this.writeEnvelope(key, next, envelope?.expiresAt ?? null)
+      return next
+    })
   }
 
   /** {@inheritDoc Store.decrement} */
@@ -298,10 +330,12 @@ export class FileStore implements Store {
    * value across verbatim.
    */
   async touch(key: string, ttlSeconds?: number): Promise<boolean> {
-    const envelope = await this.liveEnvelope(key)
-    if (envelope === null) return false
-    await this.writeEnvelope(key, envelope.value, this.expiryFor(ttlSeconds))
-    return true
+    return this.serial(key, async () => {
+      const envelope = await this.liveEnvelope(key)
+      if (envelope === null) return false
+      await this.writeEnvelope(key, envelope.value, this.expiryFor(ttlSeconds))
+      return true
+    })
   }
 
   /** Read and parse the envelope for `key`, or `null` when the file is absent. */

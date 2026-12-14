@@ -57,7 +57,9 @@
     "@plinthjs/support": "workspace:^"
   },
   "devDependencies": {
+    "@plinthjs/database": "workspace:^",
     "@plinthjs/events": "workspace:^",
+    "@plinthjs/redis": "workspace:^",
     "@types/node": "^22.19.19",
     "tsup": "^9.0.0",
     "typescript": "^6.0.3",

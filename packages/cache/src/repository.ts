@@ -7,13 +7,22 @@
 
 import {
   CacheFlushed,
+  CacheFlushing,
   CacheHit,
   CacheMissed,
+  ForgettingKey,
+  KeyForgetFailed,
   KeyForgotten,
   KeyWriteFailed,
   KeyWritten,
+  RetrievingKey,
+  RetrievingManyKeys,
+  WritingKey,
+  WritingManyKeys,
 } from './events'
+import { ConcurrencyLimiter } from './funnel'
 import { ArrayLock } from './lock'
+import { MemoStore } from './memo-store'
 
 import type { CacheEventDispatcher } from './events'
 import type { ArrayLockOptions, Lock } from './lock'
@@ -97,14 +106,27 @@ export class Repository {
    * Fetch a value by key, or `null` when missing/expired. The `Cache::get` equivalent. A stored
    * `null` also reads back as `null`; use {@link Repository.has} to tell the two apart.
    */
-  async get<T = unknown>(key: string): Promise<T | null> {
+  get<T = unknown>(key: string): Promise<T | null>
+  /** With a default (a value, or a function that makes one, which may be async) returned on a miss. */
+  get<T>(key: string, defaultValue: T | (() => T | Promise<T>)): Promise<T>
+  async get<T = unknown>(
+    key: string,
+    defaultValue?: T | (() => T | Promise<T>),
+  ): Promise<T | null> {
     const found = await this.lookup<T>(key)
-    return found.value
+    if (found.value !== null || defaultValue === undefined) return found.value
+    return typeof defaultValue === 'function'
+      ? await (defaultValue as () => T | Promise<T>)()
+      : defaultValue
   }
 
   /** Read a key and report whether it was a hit, so a stored `null` is distinguishable from a miss. */
   // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters -- T types the decoded value at the call site
-  protected async lookup<T>(key: string): Promise<{ hit: boolean; value: T | null }> {
+  protected async lookup<T>(
+    key: string,
+    announce = true,
+  ): Promise<{ hit: boolean; value: T | null }> {
+    if (announce) this.events?.dispatch(new RetrievingKey(this.storeName, key))
     const raw = await this.store.get<T>(key)
     const hit = raw !== null
     const value = (raw as unknown) === NULL_SENTINEL ? null : raw
@@ -121,9 +143,11 @@ export class Repository {
    * miss. The `Cache::many` equivalent; built on {@link Repository.get} so tag scoping applies.
    */
   async many<T = unknown>(keys: string[]): Promise<Record<string, T | null>> {
+    this.events?.dispatch(new RetrievingManyKeys(this.storeName, keys))
     const result: Record<string, T | null> = {}
     for (const key of keys) {
-      result[key] = await this.get<T>(key)
+      const found = await this.lookup<T>(key, false)
+      result[key] = found.value
     }
     return result
   }
@@ -136,6 +160,7 @@ export class Repository {
   /** Store a value for `ttlSeconds` (or forever when omitted). The `Cache::put` equivalent. */
   // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters -- T constrains value at the call site; removing it loses type-safe writes
   async put<T>(key: string, value: T, ttlSeconds?: number): Promise<boolean> {
+    this.events?.dispatch(new WritingKey(this.storeName, key, value, ttlSeconds))
     const written = await this.store.put(key, encodeNull(value), ttlSeconds)
     this.dispatchWrite(written, key, value, ttlSeconds)
     return written
@@ -146,9 +171,20 @@ export class Repository {
    * every write succeeded. The `Cache::putMany` equivalent; built on {@link Repository.put}.
    */
   async putMany(values: Record<string, unknown>, ttlSeconds?: number): Promise<boolean> {
+    const keys = Object.keys(values)
+    this.events?.dispatch(
+      new WritingManyKeys(
+        this.storeName,
+        keys,
+        keys.map((key) => values[key]),
+        ttlSeconds,
+      ),
+    )
     let ok = true
-    for (const key of Object.keys(values)) {
-      ok = (await this.put(key, values[key], ttlSeconds)) && ok
+    for (const key of keys) {
+      const written = await this.store.put(key, encodeNull(values[key]), ttlSeconds)
+      this.dispatchWrite(written, key, values[key], ttlSeconds)
+      ok = written && ok
     }
     return ok
   }
@@ -156,6 +192,7 @@ export class Repository {
   /** Store only if absent, returning whether it was written. The `Cache::add` equivalent. */
   // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters -- T constrains value at the call site; removing it loses type-safe writes
   async add<T>(key: string, value: T, ttlSeconds?: number): Promise<boolean> {
+    this.events?.dispatch(new WritingKey(this.storeName, key, value, ttlSeconds))
     const written = await this.store.add(key, encodeNull(value), ttlSeconds)
     // the reference framework only announces `add` when it actually wrote; a declined add is silent, not a failure.
     if (written && this.events !== undefined) {
@@ -167,6 +204,7 @@ export class Repository {
   /** Store a value that never expires. The `Cache::forever` equivalent. */
   // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters -- T constrains value at the call site; removing it loses type-safe writes
   async forever<T>(key: string, value: T): Promise<boolean> {
+    this.events?.dispatch(new WritingKey(this.storeName, key, value))
     const written = await this.store.forever(key, encodeNull(value))
     this.dispatchWrite(written, key, value)
     return written
@@ -174,15 +212,17 @@ export class Repository {
 
   /** Remove a key, returning whether it existed. The `Cache::forget` equivalent. */
   async forget(key: string): Promise<boolean> {
+    this.events?.dispatch(new ForgettingKey(this.storeName, key))
     const removed = await this.store.forget(key)
-    if (removed && this.events !== undefined) {
-      this.events.dispatch(new KeyForgotten(this.storeName, key))
-    }
+    this.events?.dispatch(
+      removed ? new KeyForgotten(this.storeName, key) : new KeyForgetFailed(this.storeName, key),
+    )
     return removed
   }
 
   /** Remove every key. The `Cache::flush` equivalent. */
   async flush(): Promise<boolean> {
+    this.events?.dispatch(new CacheFlushing(this.storeName))
     const flushed = await this.store.flush()
     if (flushed && this.events !== undefined) {
       this.events.dispatch(new CacheFlushed(this.storeName))
@@ -400,6 +440,54 @@ export class Repository {
    */
   lock(name: string, seconds?: number): Lock {
     return new ArrayLock(this.store, name, seconds, this.lockOptions)
+  }
+
+  /**
+   * Rebuild a lock that was taken elsewhere (typically before the work was queued) from its
+   * {@link Lock.owner} token - the `Cache::restoreLock` equivalent - so another process can release it.
+   */
+  restoreLock(name: string, owner: string, seconds?: number): Lock {
+    return new ArrayLock(this.store, name, seconds, { ...this.lockOptions, owner })
+  }
+
+  /**
+   * Run `callback` while holding the lock `name`, waiting up to `waitFor` seconds (default 10) for
+   * it - the `Cache::withoutOverlapping` equivalent. The lock is held until the callback ends, or
+   * for at most `lockFor` seconds when given.
+   *
+   * @throws {LockTimeoutError} when the lock is not free within `waitFor`.
+   */
+  async withoutOverlapping<T>(
+    name: string,
+    callback: () => T | Promise<T>,
+    options: { lockFor?: number; waitFor?: number } = {},
+  ): Promise<T> {
+    return (await this.lock(name, options.lockFor).block(options.waitFor ?? 10, callback)) as T
+  }
+
+  /**
+   * Start a concurrency limiter named `name` - the `Cache::funnel` equivalent. At most `limit`
+   * callers run its section at once; the rest wait (up to `block` seconds) for a slot.
+   */
+  funnel(name: string): ConcurrencyLimiter {
+    return new ConcurrencyLimiter(
+      (slot, seconds) => this.lock(slot, seconds),
+      name,
+      this.lockOptions,
+    )
+  }
+
+  /**
+   * A copy of this cache that remembers what it reads for the lifetime of the object (use one per
+   * request or job) - the `Cache::memo` equivalent. Writes drop the memoized value and go straight
+   * to the underlying store.
+   */
+  memo(): Repository {
+    return new Repository(new MemoStore(this.store), {
+      ...this.lockOptions,
+      ...(this.events === undefined ? {} : { events: this.events }),
+      ...(this.storeName === undefined ? {} : { storeName: this.storeName }),
+    })
   }
 
   /** Announce a write's outcome (`KeyWritten`/`KeyWriteFailed`) when a dispatcher is wired up. */

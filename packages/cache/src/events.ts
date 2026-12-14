@@ -94,3 +94,76 @@ export class CacheFlushed {
   /** @param storeName The configured name of the store that was flushed, when known. */
   constructor(readonly storeName: string | undefined) {}
 }
+
+/** Fired just before a key is read - the `RetrievingKey` equivalent. */
+export class RetrievingKey extends CacheEvent {}
+
+/** Fired just before several keys are read at once - the `RetrievingManyKeys` equivalent. */
+export class RetrievingManyKeys {
+  /**
+   * @param storeName The configured name of the store, when known.
+   * @param keys      The keys about to be read.
+   */
+  constructor(
+    readonly storeName: string | undefined,
+    readonly keys: readonly string[],
+  ) {}
+}
+
+/** Fired just before a value is written - the `WritingKey` equivalent. */
+export class WritingKey extends CacheEvent {
+  /**
+   * @param storeName {@inheritDoc CacheEvent}
+   * @param key       The key about to be written.
+   * @param value     The value about to be written.
+   * @param seconds   The TTL it will be stored with, or `undefined` for a forever write.
+   */
+  constructor(
+    storeName: string | undefined,
+    key: string,
+    readonly value: unknown,
+    readonly seconds?: number,
+  ) {
+    super(storeName, key)
+  }
+}
+
+/** Fired just before several values are written at once - the `WritingManyKeys` equivalent. */
+export class WritingManyKeys {
+  /**
+   * @param storeName The configured name of the store, when known.
+   * @param keys      The keys about to be written.
+   * @param values    The values about to be written, in the same order.
+   * @param seconds   The TTL they will be stored with, or `undefined` for forever.
+   */
+  constructor(
+    readonly storeName: string | undefined,
+    readonly keys: readonly string[],
+    readonly values: readonly unknown[],
+    readonly seconds?: number,
+  ) {}
+}
+
+/** Fired just before a key is removed - the `ForgettingKey` equivalent. */
+export class ForgettingKey extends CacheEvent {}
+
+/** Fired when removing a key did not remove anything - the `KeyForgetFailed` equivalent. */
+export class KeyForgetFailed extends CacheEvent {}
+
+/** Fired just before the whole store is flushed - the `CacheFlushing` equivalent. */
+export class CacheFlushing {
+  /** @param storeName The configured name of the store about to be flushed, when known. */
+  constructor(readonly storeName: string | undefined) {}
+}
+
+/** Fired when a `failover` store skips a store that threw - the `CacheFailedOver` equivalent. */
+export class CacheFailedOver {
+  /**
+   * @param storeName The name of the failover store, when known.
+   * @param exception What the skipped store threw.
+   */
+  constructor(
+    readonly storeName: string | undefined,
+    readonly exception: unknown,
+  ) {}
+}

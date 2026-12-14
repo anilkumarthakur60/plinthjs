@@ -195,14 +195,13 @@ describe('scaffold', () => {
     expect(users).toContain("table.integer('last_activity')")
     expect(users).toContain("schema.dropIfExists('sessions')")
 
-    // cache + cache_locks.
+    // cache (locks live in the same table).
     const cache =
       fs.files.get('/m/src/database/migrations/0001_01_01_000001_create_cache_table.ts') ?? ''
     expect(cache).toContain("schema.create('cache'")
-    expect(cache).toContain("schema.create('cache_locks'")
-    expect(cache).toContain("table.string('key').primary()")
-    expect(cache).toContain("table.integer('expiration')")
-    expect(cache).toContain("schema.dropIfExists('cache_locks')")
+    expect(cache).toContain("table.string('cache_key').primary()")
+    expect(cache).toContain("table.bigInteger('expires_at').nullable()")
+    expect(cache).toContain("schema.dropIfExists('cache')")
 
     // jobs + job_batches + failed_jobs.
     const jobs =

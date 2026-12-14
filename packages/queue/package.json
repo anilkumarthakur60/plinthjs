@@ -1,6 +1,6 @@
 {
   "name": "@plinthjs/queue",
-  "version": "0.1.12",
+  "version": "0.1.13",
   "description": "Plinth queue: jobs, sync + array drivers, chains, batches, retries.",
   "keywords": [
     "plinth",

@@ -37,6 +37,8 @@ export interface MailManagerOptions {
   logSink?: LogSink
   /** SMTP settings. When given, the built-in `smtp` mailer is registered and delivers for real. */
   smtp?: SmtpOptions
+  /** The sender every resolved mailer applies to messages that set none (see {@link Mailer.alwaysFrom}). */
+  from?: { address: string; name?: string }
 }
 
 /**
@@ -46,6 +48,7 @@ export interface MailManagerOptions {
  */
 export class MailManager {
   private readonly defaultMailer: string
+  private readonly from: MailManagerOptions['from']
   private readonly factories = new Map<string, MailerFactory>()
   private readonly resolved = new Map<string, Mailer>()
   /** Transports the built-in `array`/`log` mailers were built with, kept readable by name. */
@@ -57,6 +60,7 @@ export class MailManager {
    */
   constructor(options: MailManagerOptions = {}) {
     this.defaultMailer = options.default ?? 'array'
+    this.from = options.from
     const mailerOptions: MailerOptions = {
       ...(options.queue === undefined ? {} : { queue: options.queue }),
       ...(options.events === undefined ? {} : { events: options.events }),
@@ -114,6 +118,7 @@ export class MailManager {
       throw new Error(`Mailer [${resolvedName}] is not defined.`)
     }
     const mailer = factory()
+    if (this.from !== undefined) mailer.alwaysFrom(this.from.address, this.from.name)
     this.resolved.set(resolvedName, mailer)
     return mailer
   }

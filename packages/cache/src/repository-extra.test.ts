@@ -457,3 +457,20 @@ describe('cached null values', () => {
     expect(await repo.get('k')).toBeNull()
   })
 })
+
+describe('CacheManager config over built-ins', () => {
+  it('builds the built-in file store from its config entry', async () => {
+    const directory = await mkdtemp(path.join(tmpdir(), 'plinth-cache-'))
+    try {
+      const manager = new CacheManager({
+        default: 'file',
+        config: { file: { driver: 'file', path: directory } },
+      })
+      const cache = manager.store()
+      await cache.put('k', 'v', 60)
+      expect(await cache.get('k')).toBe('v')
+    } finally {
+      await rm(directory, { recursive: true, force: true })
+    }
+  })
+})

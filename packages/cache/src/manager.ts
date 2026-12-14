@@ -116,6 +116,7 @@ export class CacheManager {
   private readonly defaultStore: string
   private readonly repositoryOptions: RepositoryOptions
   private readonly factories = new Map<string, StoreFactory>()
+  private readonly builtins = new Map<string, StoreFactory>()
   private readonly resolved = new Map<string, Repository>()
   private readonly rawStores = new Map<string, Store>()
   private readonly config: Record<string, CacheStoreConfig>
@@ -138,11 +139,8 @@ export class CacheManager {
       ...(options.events === undefined ? {} : { events: options.events }),
     }
     const clockOptions = options.now === undefined ? {} : { now: options.now }
-    this.factories.set('array', () => new ArrayStore(clockOptions))
-    this.factories.set(
-      'file',
-      () => new FileStore({ ...clockOptions, directory: fileDir(options) }),
-    )
+    this.builtins.set('array', () => new ArrayStore(clockOptions))
+    this.builtins.set('file', () => new FileStore({ ...clockOptions, directory: fileDir(options) }))
     for (const [name, factory] of Object.entries(options.stores ?? {})) {
       this.factories.set(name, factory)
     }
@@ -185,7 +183,9 @@ export class CacheManager {
 
   /** The names of every store this manager can build (registered factories and configured stores). */
   storeNames(): string[] {
-    return [...new Set([...this.factories.keys(), ...Object.keys(this.config)])]
+    return [
+      ...new Set([...this.builtins.keys(), ...this.factories.keys(), ...Object.keys(this.config)]),
+    ]
   }
 
   /** A memoizing view of a store (see {@link Repository.memo}) - the `Cache::memo` equivalent. */
@@ -201,13 +201,17 @@ export class CacheManager {
     const config = this.config[name]
     let built: Store
     if (factory !== undefined) built = factory(config)
-    else if (config === undefined) {
-      throw new Error(`Cache store [${name}] is not defined.`)
-    } else {
-      built = this.fromConfig(name, config)
-    }
+    else if (config === undefined) built = this.builtinStore(name)
+    else built = this.fromConfig(name, config)
     this.rawStores.set(name, built)
     return built
+  }
+
+  /** The built-in `array` or `file` store for a name with no factory and no config entry. */
+  private builtinStore(name: string): Store {
+    const builtin = this.builtins.get(name)
+    if (builtin === undefined) throw new Error(`Cache store [${name}] is not defined.`)
+    return builtin()
   }
 
   private fromConfig(name: string, config: CacheStoreConfig): Store {

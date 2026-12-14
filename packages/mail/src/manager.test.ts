@@ -110,3 +110,14 @@ describe('MailManager built-in transports', () => {
     expect(manager.transport('custom')).toBeUndefined()
   })
 })
+
+describe('MailManager from option', () => {
+  it('applies the configured sender to messages that set none', async () => {
+    const manager = new MailManager({
+      default: 'array',
+      from: { address: 'hello@example.test', name: 'Plinth' },
+    })
+    await manager.mailer().send(new Mailable().to('a@example.test').subject('Hi').text('Hello'))
+    expect(manager.sent()[0]?.from).toEqual({ email: 'hello@example.test', name: 'Plinth' })
+  })
+})

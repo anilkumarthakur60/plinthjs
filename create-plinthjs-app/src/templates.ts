@@ -316,15 +316,97 @@ export function buildRouter(): Router {
 }
 `
 
+const mailServiceProvider = `/**
+ * Binds the {@link MailManager} under {@link MAIL}, built from config/mail.ts. \`MAIL_MAILER\` picks the
+ * default mailer (\`log\` prints messages, \`array\` keeps them in memory, \`smtp\` delivers them), and
+ * \`MAIL_FROM_ADDRESS\` / \`MAIL_FROM_NAME\` set the sender for messages that name none.
+ */
+import { ServiceProvider } from '@plinthjs/core'
+import { MailManager } from '@plinthjs/mail'
+
+import type { SmtpEncryption } from '@plinthjs/mail'
+
+/** The container token the {@link MailManager} is bound under. */
+export const MAIL = Symbol.for('app.mail')
+
+export class MailServiceProvider extends ServiceProvider {
+  override register(): void {
+    this.app.singleton(MAIL, (): MailManager => this.makeManager())
+  }
+
+  private makeManager(): MailManager {
+    const config = this.app.config
+    const smtp = config.get<Record<string, unknown>>('mail.mailers.smtp', {})
+    const username = smtp['username']
+    const password = smtp['password']
+    const name = config.string('mail.from.name', '')
+    return new MailManager({
+      default: config.string('mail.default', 'log'),
+      smtp: {
+        host: String(smtp['host'] ?? '127.0.0.1'),
+        port: Number(smtp['port'] ?? 587),
+        encryption: String(smtp['encryption'] ?? 'tls') as SmtpEncryption,
+        ...(typeof username === 'string' && username !== '' ? { username } : {}),
+        ...(typeof password === 'string' && password !== '' ? { password } : {}),
+      },
+      from: {
+        address: config.string('mail.from.address', 'hello@example.com'),
+        ...(name === '' ? {} : { name }),
+      },
+    })
+  }
+}
+`
+
+const cacheServiceProvider = `/**
+ * Binds the {@link CacheManager} under {@link CACHE}, built from config/cache.ts. \`CACHE_STORE\` picks
+ * the default store (\`file\` out of the box). The \`database\` store reuses the application's database
+ * connection. A \`redis\` store needs a client: add a \`redis\` resolver to \`connections\` below.
+ */
+import { CacheManager } from '@plinthjs/cache'
+import { ServiceProvider } from '@plinthjs/core'
+
+import { DB } from './app-service-provider.js'
+
+import type { CacheStoreConfig } from '@plinthjs/cache'
+import type { Connection } from '@plinthjs/database'
+
+/** The container token the {@link CacheManager} is bound under. */
+export const CACHE = Symbol.for('app.cache')
+
+export class CacheServiceProvider extends ServiceProvider {
+  override register(): void {
+    this.app.singleton(CACHE, (): CacheManager => this.makeManager())
+  }
+
+  private makeManager(): CacheManager {
+    const config = this.app.config
+    return new CacheManager({
+      default: config.string('cache.default', 'file'),
+      config: config.get<Record<string, CacheStoreConfig>>('cache.stores', {}),
+      connections: {
+        database: () => this.app.make<Connection>(DB),
+      },
+    })
+  }
+}
+`
+
 const bootstrapProviders = `/**
  * The application's service providers. Add your providers
  * here; createApplication() registers (then boots) them in order.
  */
 import { AppServiceProvider } from '../providers/app-service-provider.js'
+import { CacheServiceProvider } from '../providers/cache-service-provider.js'
+import { MailServiceProvider } from '../providers/mail-service-provider.js'
 
 import type { ServiceProviderClass } from '@plinthjs/core'
 
-export const providers: ServiceProviderClass[] = [AppServiceProvider]
+export const providers: ServiceProviderClass[] = [
+  AppServiceProvider,
+  CacheServiceProvider,
+  MailServiceProvider,
+]
 `
 
 const bootstrapProvidersPlinth = `/**
@@ -334,10 +416,17 @@ const bootstrapProvidersPlinth = `/**
  */
 import { AppServiceProvider } from '../providers/app-service-provider.js'
 import { AuthServiceProvider } from '../providers/auth-service-provider.js'
+import { CacheServiceProvider } from '../providers/cache-service-provider.js'
+import { MailServiceProvider } from '../providers/mail-service-provider.js'
 
 import type { ServiceProviderClass } from '@plinthjs/core'
 
-export const providers: ServiceProviderClass[] = [AppServiceProvider, AuthServiceProvider]
+export const providers: ServiceProviderClass[] = [
+  AppServiceProvider,
+  AuthServiceProvider,
+  CacheServiceProvider,
+  MailServiceProvider,
+]
 `
 
 const configApp = `/**
@@ -3185,6 +3274,7 @@ const plinthPackageJson = `{
   "dependencies": {
     "tsx": "^4.19.2",
     "@plinthjs/auth": "{{plinthVersion}}",
+    "@plinthjs/cache": "{{plinthVersion}}",
     "@plinthjs/console": "{{plinthVersion}}",
     "@plinthjs/core": "{{plinthVersion}}",
     "@plinthjs/database": "{{plinthVersion}}",
@@ -3192,6 +3282,7 @@ const plinthPackageJson = `{
     "@plinthjs/encryption": "{{plinthVersion}}",
     "@plinthjs/http": "{{plinthVersion}}",
     "@plinthjs/logging": "{{plinthVersion}}",
+    "@plinthjs/mail": "{{plinthVersion}}",
     "@plinthjs/rate-limiter": "{{plinthVersion}}",
     "@plinthjs/session": "{{plinthVersion}}",
     "@plinthjs/validation": "{{plinthVersion}}",
@@ -3226,12 +3317,14 @@ const apiPackageJson = `{
   },
   "dependencies": {
     "tsx": "^4.19.2",
+    "@plinthjs/cache": "{{plinthVersion}}",
     "@plinthjs/console": "{{plinthVersion}}",
     "@plinthjs/core": "{{plinthVersion}}",
     "@plinthjs/database": "{{plinthVersion}}",
     "@plinthjs/support": "{{plinthVersion}}",
     "@plinthjs/http": "{{plinthVersion}}",
     "@plinthjs/logging": "{{plinthVersion}}",
+    "@plinthjs/mail": "{{plinthVersion}}",
     "@plinthjs/rate-limiter": "{{plinthVersion}}",
     "@plinthjs/validation": "{{plinthVersion}}",
     "mysql2": "^3.11.0"
@@ -3266,12 +3359,14 @@ const reactPackageJson = `{
   },
   "dependencies": {
     "tsx": "^4.19.2",
+    "@plinthjs/cache": "{{plinthVersion}}",
     "@plinthjs/console": "{{plinthVersion}}",
     "@plinthjs/core": "{{plinthVersion}}",
     "@plinthjs/database": "{{plinthVersion}}",
     "@plinthjs/support": "{{plinthVersion}}",
     "@plinthjs/http": "{{plinthVersion}}",
     "@plinthjs/logging": "{{plinthVersion}}",
+    "@plinthjs/mail": "{{plinthVersion}}",
     "@plinthjs/rate-limiter": "{{plinthVersion}}",
     "@plinthjs/vite": "{{plinthVersion}}",
     "react": "^18.3.1",
@@ -3313,12 +3408,14 @@ const vuePackageJson = `{
   },
   "dependencies": {
     "tsx": "^4.19.2",
+    "@plinthjs/cache": "{{plinthVersion}}",
     "@plinthjs/console": "{{plinthVersion}}",
     "@plinthjs/core": "{{plinthVersion}}",
     "@plinthjs/database": "{{plinthVersion}}",
     "@plinthjs/support": "{{plinthVersion}}",
     "@plinthjs/http": "{{plinthVersion}}",
     "@plinthjs/logging": "{{plinthVersion}}",
+    "@plinthjs/mail": "{{plinthVersion}}",
     "@plinthjs/rate-limiter": "{{plinthVersion}}",
     "@plinthjs/vite": "{{plinthVersion}}",
     "vue": "^3.5.13",
@@ -3531,6 +3628,8 @@ const sharedCore: readonly TemplateFile[] = [
   { path: 'src/models/user.ts', contents: userModel },
   { path: 'src/database/mysql-driver.ts', contents: mysqlDriver },
   { path: 'src/providers/app-service-provider.ts', contents: appServiceProvider },
+  { path: 'src/providers/cache-service-provider.ts', contents: cacheServiceProvider },
+  { path: 'src/providers/mail-service-provider.ts', contents: mailServiceProvider },
   {
     path: 'src/database/migrations/0001_01_01_000000_create_users_table.ts',
     contents: migrationCreateUsers,

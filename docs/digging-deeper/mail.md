@@ -291,7 +291,7 @@ manager.transport('array') // the ArrayTransport
 ``` Mailers you supply through `mailers` or `extend` are built by your own factory, so pass those options to their constructors yourself.
 
 ::: tip
-A generated app has `config/mail.ts` with a `default` mailer, a `mailers` map (`smtp`, `log`, `array`) and a `from` address. Those are configuration values for your application; the manager above takes its mailers as code. Pass the `smtp` mailer's host, port, encryption, username and password to `new MailManager({ smtp: { ... } })` to register the built-in `smtp` mailer (see [SMTP transport](#smtp-transport)).
+A generated app does this for you. Its `MailServiceProvider` builds the manager from `config/mail.ts` and binds it under the `MAIL` token (`app.make(MAIL)`). `MAIL_MAILER` picks the default mailer, `MAIL_HOST`, `MAIL_PORT`, `MAIL_ENCRYPTION`, `MAIL_USERNAME` and `MAIL_PASSWORD` configure `smtp`, and `MAIL_FROM_ADDRESS` and `MAIL_FROM_NAME` set the sender. Outside a generated app, pass the same values to `new MailManager({ smtp: { ... }, from: { address } })` (see [SMTP transport](#smtp-transport)).
 :::
 
 ## Transports

@@ -137,6 +137,80 @@ for (const name of names) {
 
 run('install', 'pnpm', ['install', '--no-frozen-lockfile'])
 
+/**
+ * The mail and cache settings in `config/` must reach the framework. Boot the generated app with
+ * `MAIL_MAILER=smtp` pointed at a local SMTP server, send a message, and check that the server
+ * received it from the configured sender; then store and read a value through the cache.
+ */
+function mailAndCacheScenario(app, cwd) {
+  const script = `${cwd}/wiring-check.ts`
+  writeFileSync(
+    script,
+    `import net from 'node:net'
+
+import { Mailable } from '@plinthjs/mail'
+
+let received = ''
+const server = net.createServer((socket) => {
+  let data = false
+  let buffer = ''
+  socket.write('220 test ESMTP\\r\\n')
+  socket.on('data', (chunk) => {
+    buffer += chunk.toString()
+    if (data) {
+      if (!buffer.includes('\\r\\n.\\r\\n')) return
+      received = buffer
+      data = false
+      buffer = ''
+      socket.write('250 queued\\r\\n')
+      return
+    }
+    for (const line of buffer.split('\\r\\n').filter(Boolean)) {
+      if (/^EHLO/i.test(line)) socket.write('250 test\\r\\n')
+      else if (/^(MAIL|RCPT)/i.test(line)) socket.write('250 ok\\r\\n')
+      else if (/^DATA/i.test(line)) {
+        data = true
+        socket.write('354 go\\r\\n')
+      } else if (/^QUIT/i.test(line)) socket.end('221 bye\\r\\n')
+    }
+    if (!data) buffer = ''
+  })
+})
+await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+const { port } = server.address() as net.AddressInfo
+process.env['MAIL_MAILER'] = 'smtp'
+process.env['MAIL_HOST'] = '127.0.0.1'
+process.env['MAIL_PORT'] = String(port)
+process.env['MAIL_ENCRYPTION'] = 'none'
+process.env['MAIL_FROM_ADDRESS'] = 'sender@example.test'
+process.env['CACHE_STORE'] = 'file'
+
+// The config files read the environment when they load, so import the app only now.
+const { createApplication } = await import('./src/bootstrap/app.js')
+const { CACHE } = await import('./src/providers/cache-service-provider.js')
+const { MAIL } = await import('./src/providers/mail-service-provider.js')
+const app = await createApplication({ runningInConsole: true })
+await app.make<any>(MAIL).mailer().send(new Mailable().to('to@example.test').subject('Wired').text('Hello'))
+const cache = app.make<any>(CACHE).store()
+await cache.put('answer', 42, 60)
+const answer = await cache.get('answer')
+server.close()
+if (!received.includes('From: ') || !received.includes('sender@example.test')) {
+  throw new Error('The SMTP server did not receive a message from the configured sender.')
+}
+if (!received.includes('Subject: Wired')) throw new Error('The SMTP server got the wrong message.')
+if (answer !== 42) throw new Error('The cache did not return the stored value.')
+console.log('mail and cache are wired to config')
+process.exit(0)
+`,
+  )
+  try {
+    run(`${app}: mail and cache wiring`, 'pnpm', ['exec', 'tsx', 'wiring-check.ts'], { cwd })
+  } finally {
+    rmSync(script, { force: true })
+  }
+}
+
 let port = 3900
 for (const name of names) {
   const app = `e2e-${name}`
@@ -177,6 +251,7 @@ for (const name of names) {
     ['exec', 'plinth', 'db:seed', '--class=PostSeeder'],
     { cwd },
   )
+  mailAndCacheScenario(app, cwd)
   run(`${app}: plinth route:list`, 'pnpm', ['exec', 'plinth', 'route:list'], { cwd })
   run(`${app}: test`, 'pnpm', ['test'], { cwd })
   run(`${app}: build`, 'pnpm', ['run', 'build'], { cwd })

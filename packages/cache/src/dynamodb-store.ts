@@ -8,7 +8,7 @@
  * expired items, a TTL setting on the `expires_at` attribute (epoch **seconds**). The store also
  * checks the expiry itself on every read, because DynamoDB deletes expired items lazily.
  *
- * `flush` is not supported (DynamoDB cannot clear a table cheaply), matching Laravel's driver.
+ * `flush` is not supported (DynamoDB cannot clear a table cheaply).
  */
 
 import { createHash, createHmac } from 'node:crypto'

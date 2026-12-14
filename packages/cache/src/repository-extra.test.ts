@@ -323,7 +323,7 @@ describe('Repository.touch', () => {
   })
 })
 
-/** The "about to happen" events; these tests follow the outcome events, which `laravel-parity.test.ts` pairs with them. */
+/** The "about to happen" events; these tests follow the outcome events, which `repository-events.test.ts` pairs with them. */
 const ANNOUNCEMENTS = [
   RetrievingKey,
   RetrievingManyKeys,

@@ -29,7 +29,7 @@ import type { RedisClientLike } from './redis-store'
 import type { RepositoryOptions } from './repository'
 import type { Clock, Store } from './store'
 
-/** Builds a {@link Store} for a named cache store on demand - the `config/cache.php` driver closure. */
+/** Builds a {@link Store} for a named cache store on demand. */
 export type StoreFactory = (config?: CacheStoreConfig) => Store
 
 /**

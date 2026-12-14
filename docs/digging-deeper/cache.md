@@ -292,7 +292,7 @@ await cache
   )
 ```
 
-The method is `run` rather than Laravel's `then` because an object with a `then` method is mistaken for a promise by `await`.
+The method is `run` rather than `then` because an object with a `then` method is mistaken for a promise by `await`.
 
 ## Choosing a store
 

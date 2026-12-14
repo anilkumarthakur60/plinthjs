@@ -38,7 +38,32 @@ export {
   type QueuedMail,
   type Sendable,
 } from './mailer'
-export { type MailerFactory, MailManager, type MailManagerOptions } from './manager'
+export {
+  type MailerConfig,
+  type MailerFactory,
+  MailManager,
+  type MailManagerOptions,
+  type TransportFactory,
+} from './manager'
+export {
+  type HttpTransportOptions,
+  MailgunTransport,
+  type MailgunOptions,
+  MailHttpError,
+  PostmarkTransport,
+  type PostmarkOptions,
+  ResendTransport,
+  type ResendOptions,
+  SesTransport,
+  type SesOptions,
+} from './http-transports'
+export {
+  AllTransportsFailedError,
+  FailoverTransport,
+  type MultiTransportOptions,
+  RoundRobinTransport,
+} from './multi-transport'
+export { SendmailError, type SendmailOptions, SendmailTransport } from './sendmail'
 export { renderMarkdown, type RenderedMarkdown } from './markdown'
 export { SmtpError, type SmtpEncryption, type SmtpOptions, SmtpTransport } from './smtp'
 export {

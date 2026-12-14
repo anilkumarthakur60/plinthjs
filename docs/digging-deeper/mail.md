@@ -290,8 +290,57 @@ manager.sent()[0]?.subject // => 'Welcome, Ada'
 manager.transport('array') // the ArrayTransport
 ``` Mailers you supply through `mailers` or `extend` are built by your own factory, so pass those options to their constructors yourself.
 
+### Building mailers from config
+
+Give the manager the `mailers` map from `config/mail.ts` and it builds each mailer from its `transport`. Credentials go straight in the entry (read them from the environment). A mailer is only built when it is used, so an entry with a missing key fails when you ask for it, with a message naming what is missing, not at startup.
+
+```ts
+const mail = new MailManager({
+  default: env('MAIL_MAILER', 'log'),
+  from: { address: 'hello@example.com', name: 'Example' },
+  config: {
+    smtp: { transport: 'smtp', host: 'smtp.example.com', port: 587, encryption: 'tls', username: '...', password: '...' },
+    postmark: { transport: 'postmark', token: env('POSTMARK_API_KEY'), messageStreamId: 'outbound' },
+    resend: { transport: 'resend', key: env('RESEND_API_KEY') },
+    mailgun: { transport: 'mailgun', domain: 'mg.example.com', secret: env('MAILGUN_SECRET'), endpoint: 'api.eu.mailgun.net' },
+    ses: { transport: 'ses', key: env('AWS_ACCESS_KEY_ID'), secret: env('AWS_SECRET_ACCESS_KEY'), region: 'eu-west-1' },
+    sendmail: { transport: 'sendmail', path: '/usr/sbin/sendmail' },
+    failover: { transport: 'failover', mailers: ['postmark', 'mailgun', 'sendmail'], retryAfter: 60 },
+    spread: { transport: 'roundrobin', mailers: ['ses', 'postmark'] },
+  },
+})
+```
+
+A `null` or empty value (what `env()` gives for an unset variable) counts as not given. A factory registered with `mailers` or `extend` wins over a config entry of the same name. To use your own transport in config, register how to build it, which receives that mailer's entry:
+
+```ts
+mail.extendTransport('acme', (config) => new AcmeTransport(String(config.apiKey)))
+// config: { acme: { transport: 'acme', apiKey: '...' } }
+```
+
+### Hosted services
+
+`postmark`, `resend`, `mailgun` and `ses` call the service's HTTPS API with `fetch`, with no client library. Each returns the service's message id and, when the service refuses a message, throws a `MailHttpError` with the `status` and the service's explanation (`transient` is `true` for a network failure, 429 and 5xx).
+
+| Transport  | Config keys                                                           | Tags and metadata                                    |
+| ---------- | --------------------------------------------------------------------- | ---------------------------------------------------- |
+| `postmark` | `token` (or `key`), `messageStreamId`                                 | first tag is sent as `Tag`; metadata as `Metadata`   |
+| `resend`   | `key`                                                                 | each tag as `{ name, value: 'true' }`, metadata as pairs |
+| `mailgun`  | `domain`, `secret`, `endpoint` (default `api.mailgun.net`), `scheme`  | `o:tag` and `v:<key>` variables                      |
+| `ses`      | `key`, `secret`, `token`, `region`, `endpoint`, `options`             | `EmailTags`                                          |
+
+Mailgun and SES are sent as the finished MIME message, so attachments and custom headers arrive as built. For SES, `options` is merged into the `SendEmail` request (`ConfigurationSetName` and so on), a `X-Ses-Tenant-Name` header becomes the request's `TenantName`, and `X-Ses-List-Management-Options: contactListName=MyList;topicName=MyTopic` becomes its `ListManagementOptions`. Requests are signed with AWS Signature V4.
+
+### Sendmail
+
+`sendmail` pipes the message to a local `sendmail`-compatible program (Postfix, Exim, msmtp). Recipients are passed as arguments after `--`, never through a shell, and bcc recipients are delivered without appearing in the message. A non-zero exit throws a `SendmailError` with the exit code and the program's error output.
+
+### Failover and round robin
+
+A `failover` mailer tries the listed mailers in order and uses the first that accepts the message. A mailer that failed is skipped for `retryAfter` seconds (default 60), so a dead service is not tried on every message; if every mailer is paused they are all tried anyway. When all fail you get an `AllTransportsFailedError` whose `causes` lists what each threw. A `roundrobin` mailer starts at a random mailer and moves to the next for each message, skipping failed ones the same way. Failover gives availability, round robin spreads load. A message that is invalid before it reaches any service (no sender, no recipients) is thrown straight away. The listed mailers must be config entries (or the built-in `smtp`, `log` and `array`), not factories you registered yourself.
+
 ::: tip
-A generated app does this for you. Its `MailServiceProvider` builds the manager from `config/mail.ts` and binds it under the `MAIL` token (`app.make(MAIL)`). `MAIL_MAILER` picks the default mailer, `MAIL_HOST`, `MAIL_PORT`, `MAIL_ENCRYPTION`, `MAIL_USERNAME` and `MAIL_PASSWORD` configure `smtp`, and `MAIL_FROM_ADDRESS` and `MAIL_FROM_NAME` set the sender. Outside a generated app, pass the same values to `new MailManager({ smtp: { ... }, from: { address } })` (see [SMTP transport](#smtp-transport)).
+A generated app does this for you. Its `MailServiceProvider` builds the manager from `config/mail.ts` and binds it under the `MAIL` token (`app.make(MAIL)`). `MAIL_MAILER` picks the default mailer, `MAIL_HOST`, `MAIL_PORT`, `MAIL_ENCRYPTION`, `MAIL_USERNAME` and `MAIL_PASSWORD` configure `smtp`, `POSTMARK_API_KEY`, `RESEND_API_KEY`, `MAILGUN_DOMAIN` / `MAILGUN_SECRET` and `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` configure the hosted services, and `MAIL_FROM_ADDRESS` and `MAIL_FROM_NAME` set the sender. Every mailer in `config/mail.ts` is available. Outside a generated app, pass the same values to `new MailManager({ smtp: { ... }, from: { address } })` (see [SMTP transport](#smtp-transport)).
 :::
 
 ## Transports

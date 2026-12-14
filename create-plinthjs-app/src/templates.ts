@@ -318,13 +318,15 @@ export function buildRouter(): Router {
 
 const mailServiceProvider = `/**
  * Binds the {@link MailManager} under {@link MAIL}, built from config/mail.ts. \`MAIL_MAILER\` picks the
- * default mailer (\`log\` prints messages, \`array\` keeps them in memory, \`smtp\` delivers them), and
- * \`MAIL_FROM_ADDRESS\` / \`MAIL_FROM_NAME\` set the sender for messages that name none.
+ * default mailer (\`log\` prints messages, \`array\` keeps them in memory, \`smtp\`, \`sendmail\`, \`postmark\`,
+ * \`resend\`, \`mailgun\` and \`ses\` deliver them, \`failover\` and \`roundrobin\` combine several), and
+ * \`MAIL_FROM_ADDRESS\` / \`MAIL_FROM_NAME\` set the sender for messages that name none. Every mailer is
+ * built from its entry in config/mail.ts.
  */
 import { ServiceProvider } from '@plinthjs/core'
 import { MailManager } from '@plinthjs/mail'
 
-import type { SmtpEncryption } from '@plinthjs/mail'
+import type { MailerConfig } from '@plinthjs/mail'
 
 /** The container token the {@link MailManager} is bound under. */
 export const MAIL = Symbol.for('app.mail')
@@ -336,19 +338,10 @@ export class MailServiceProvider extends ServiceProvider {
 
   private makeManager(): MailManager {
     const config = this.app.config
-    const smtp = config.get<Record<string, unknown>>('mail.mailers.smtp', {})
-    const username = smtp['username']
-    const password = smtp['password']
     const name = config.string('mail.from.name', '')
     return new MailManager({
       default: config.string('mail.default', 'log'),
-      smtp: {
-        host: String(smtp['host'] ?? '127.0.0.1'),
-        port: Number(smtp['port'] ?? 587),
-        encryption: String(smtp['encryption'] ?? 'tls') as SmtpEncryption,
-        ...(typeof username === 'string' && username !== '' ? { username } : {}),
-        ...(typeof password === 'string' && password !== '' ? { password } : {}),
-      },
+      config: config.get<Record<string, MailerConfig>>('mail.mailers', {}),
       from: {
         address: config.string('mail.from.address', 'hello@example.com'),
         ...(name === '' ? {} : { name }),
@@ -649,6 +642,30 @@ export default {
       username: env('MAIL_USERNAME', null),
       password: env('MAIL_PASSWORD', null),
     },
+    sendmail: { transport: 'sendmail', path: env('MAIL_SENDMAIL_PATH', '/usr/sbin/sendmail') },
+    postmark: {
+      transport: 'postmark',
+      token: env('POSTMARK_API_KEY', null),
+      messageStreamId: env('POSTMARK_MESSAGE_STREAM_ID', null),
+    },
+    resend: { transport: 'resend', key: env('RESEND_API_KEY', null) },
+    mailgun: {
+      transport: 'mailgun',
+      domain: env('MAILGUN_DOMAIN', null),
+      secret: env('MAILGUN_SECRET', null),
+      endpoint: env('MAILGUN_ENDPOINT', 'api.mailgun.net'),
+    },
+    ses: {
+      transport: 'ses',
+      key: env('AWS_ACCESS_KEY_ID', null),
+      secret: env('AWS_SECRET_ACCESS_KEY', null),
+      token: env('AWS_SESSION_TOKEN', null),
+      region: env('AWS_DEFAULT_REGION', 'us-east-1'),
+    },
+    // Tries each mailer in order; one that fails is skipped for \`retryAfter\` seconds.
+    failover: { transport: 'failover', mailers: ['postmark', 'mailgun', 'sendmail'], retryAfter: 60 },
+    // Spreads mail across the listed mailers.
+    roundrobin: { transport: 'roundrobin', mailers: ['ses', 'postmark'], retryAfter: 60 },
     log: { transport: 'log', channel: env('MAIL_LOG_CHANNEL', null) },
     array: { transport: 'array' },
   },

@@ -99,9 +99,19 @@ export class Repl {
       // the seeded one - is re-hosted to the matching host error type so caller-side `instanceof`
       // holds across the realm boundary. A non-error throw (`throw 'str'`) is wrapped, keeping the
       // original as `cause` so nothing is lost.
-      if (error instanceof Error) throw error
-      if (isErrorLike(error)) throw rehostError(error)
-      throw new Error(String(error), { cause: error })
+      throw toHostError(error)
+    }
+  }
+
+  /**
+   * Like {@link evaluate}, for code that may wait: `await` works at the top level, and a promise
+   * gives the value it resolves to. This is what the interactive session uses.
+   */
+  async evaluateAsync(code: string): Promise<unknown> {
+    try {
+      return await this.evaluate(compiles(code) ? code : (wrapAwait(code) ?? code))
+    } catch (error: unknown) {
+      throw toHostError(error)
     }
   }
 
@@ -214,6 +224,35 @@ function hostGlobals(): ReplContext {
     if (name in host) out[name] = host[name]
   }
   return out
+}
+
+function compiles(code: string): boolean {
+  try {
+    new vm.Script(code)
+    return true
+  } catch {
+    return false
+  }
+}
+
+/** `code` as an async function call, or `undefined` when `await` is not what stops it compiling. */
+function wrapAwait(code: string): string | undefined {
+  if (!/\bawait\b/.test(code)) return undefined
+  const body = code.trim().replace(/;$/, '')
+  // Without its keyword, a declaration assigns a global, so the variable is there on the next line.
+  const declaration = /^(?:const|let|var)\s+([\s\S]+)$/.exec(body)?.[1]
+  const candidates =
+    declaration === undefined
+      ? [`(async () => (${body}\n))()`, `(async () => {${body}\n})()`]
+      : [`(async () => { void (${declaration}\n) })()`, `(async () => {${body}\n})()`]
+  return candidates.find((candidate) => compiles(candidate))
+}
+
+/** The error as one of the host's, whichever realm it was thrown in. */
+function toHostError(error: unknown): Error {
+  if (error instanceof Error) return error
+  if (isErrorLike(error)) return rehostError(error)
+  return new Error(String(error), { cause: error })
 }
 
 /**

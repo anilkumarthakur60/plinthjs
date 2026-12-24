@@ -49,7 +49,7 @@ repl.getVariable('count') // => 10
 
 ### Promises
 
-There is no top-level `await`. An expression that produces a promise returns that promise, so await it from your own code.
+In `plinth app shell` a promise shows the value it resolves to, and `await` works at the prompt: `const user = await User.find(1)`. From code, use `evaluateAsync()` for the same. `evaluate()` returns the promise itself:
 
 ```ts
 const result = await (repl.evaluate('Promise.resolve(5)') as Promise<number>)

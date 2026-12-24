@@ -63,13 +63,6 @@ export type Frontend = 'html' | 'vue' | 'react'
 /** The database the generated app is configured for (its default `DB_CONNECTION`). */
 export type Database = 'sqlite' | 'mysql' | 'mariadb'
 
-/**
- * The default published-range used for the generated app's `@plinthjs/*` dependencies. These packages
- * must be published to the registry for `npm install` to resolve them; for in-monorepo dogfooding the
- * CLI's `--link` flag rewrites this placeholder to `workspace:*` instead.
- */
-export const PLINTH_DEP_RANGE = '^0.1.0'
-
 /** The placeholder used in templates for the `@plinthjs/*` dependency range. */
 export const PLINTH_VERSION_PLACEHOLDER = '{{plinthVersion}}'
 
@@ -77,6 +70,12 @@ export const PLINTH_VERSION_PLACEHOLDER = '{{plinthVersion}}'
 export const NAME_PLACEHOLDER = '{{name}}'
 
 // ── Root files (shared across every stack) ──────────────────────────────────────
+
+/** pnpm refuses to install until the packages that run a build script are approved by name. */
+export const PNPM_WORKSPACE = `# Packages that may run their install script. pnpm stops the install for any other that has one.
+allowBuilds:
+  esbuild: true
+`
 
 const editorconfig = `root = true
 

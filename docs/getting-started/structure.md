@@ -68,7 +68,7 @@ The `plinth` command comes from the `@plinthjs/cli` package in `devDependencies`
 
 ### Other files
 
-`tsconfig.json` enables strict TypeScript with ES modules. `.editorconfig` and `.gitattributes` set editor and line-ending defaults. `.gitignore` excludes `node_modules`, `dist`, `.env`, log files, and the SQLite database. `README.md` is a short readme for the new project.
+`tsconfig.json` enables strict TypeScript with ES modules. `.editorconfig` and `.gitattributes` set editor and line-ending defaults. `.gitignore` excludes `node_modules`, `dist`, `.env`, log files, and the SQLite database. `README.md` is a short readme for the new project. `pnpm-workspace.yaml` lists the packages pnpm may run install scripts for (`esbuild`); other package managers ignore it.
 
 ## public
 

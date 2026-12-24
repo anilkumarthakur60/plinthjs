@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { assertValidName, scaffold, ScaffoldError } from './scaffold.js'
+import { VERSION } from './version.js'
 
 import type { FsSeam } from './scaffold.js'
 
@@ -63,8 +64,8 @@ describe('scaffold', () => {
       dependencies: Record<string, string>
     }
     expect(pkg.name).toBe('my-blog')
-    expect(pkg.dependencies['@plinthjs/view']).toBe('^0.1.0')
-    expect(pkg.dependencies['@plinthjs/database']).toBe('^0.1.0')
+    expect(pkg.dependencies['@plinthjs/view']).toBe(`^${VERSION}`)
+    expect(pkg.dependencies['@plinthjs/database']).toBe(`^${VERSION}`)
 
     // No template placeholders survive anywhere.
     expect(allContents(fs)).not.toContain('{{name}}')
@@ -120,10 +121,10 @@ describe('scaffold', () => {
     const pkg = JSON.parse(fs.files.get('/out/package.json') ?? '{}') as {
       dependencies: Record<string, string>
     }
-    expect(pkg.dependencies['@plinthjs/auth']).toBe('^0.1.0')
-    expect(pkg.dependencies['@plinthjs/session']).toBe('^0.1.0')
-    expect(pkg.dependencies['@plinthjs/encryption']).toBe('^0.1.0')
-    expect(pkg.dependencies['@plinthjs/validation']).toBe('^0.1.0')
+    expect(pkg.dependencies['@plinthjs/auth']).toBe(`^${VERSION}`)
+    expect(pkg.dependencies['@plinthjs/session']).toBe(`^${VERSION}`)
+    expect(pkg.dependencies['@plinthjs/encryption']).toBe(`^${VERSION}`)
+    expect(pkg.dependencies['@plinthjs/validation']).toBe(`^${VERSION}`)
   })
 
   it('scaffolds the full conventional config tree and a MySQL driver (SQLite stays the default)', () => {
@@ -348,7 +349,7 @@ describe('scaffold', () => {
     const pkg = JSON.parse(fs.files.get('/cli/package.json') ?? '{}') as {
       dependencies: Record<string, string>
     }
-    expect(pkg.dependencies['@plinthjs/support']).toBe('^0.1.0')
+    expect(pkg.dependencies['@plinthjs/support']).toBe(`^${VERSION}`)
 
     // The api stack gets the api router builder instead of the web one.
     const apiFs = new MemoryFs()
@@ -371,7 +372,7 @@ describe('scaffold', () => {
     const pkg = JSON.parse(fs.files.get('/api/package.json') ?? '{}') as {
       dependencies: Record<string, string>
     }
-    expect(pkg.dependencies['@plinthjs/validation']).toBe('^0.1.0')
+    expect(pkg.dependencies['@plinthjs/validation']).toBe(`^${VERSION}`)
     expect(pkg.dependencies['@plinthjs/view']).toBeUndefined()
     expect(allContents(fs)).not.toContain('{{name}}')
   })
@@ -396,11 +397,11 @@ describe('scaffold', () => {
       devDependencies: Record<string, string>
     }
     expect(pkg.dependencies['react']).toBeDefined()
-    expect(pkg.dependencies['@plinthjs/vite']).toBe('^0.1.0')
+    expect(pkg.dependencies['@plinthjs/vite']).toBe(`^${VERSION}`)
     expect(pkg.devDependencies['@vitejs/plugin-react']).toBeDefined()
 
     // The Vite build plugin is Plinth's own, not a third-party plugin.
-    expect(pkg.devDependencies['@plinthjs/vite-plugin']).toBe('^0.1.0')
+    expect(pkg.devDependencies['@plinthjs/vite-plugin']).toBe(`^${VERSION}`)
     expect(pkg.devDependencies['example-vite-plugin']).toBeUndefined()
     const viteConfig = fs.files.get('/r/vite.config.ts') ?? ''
     expect(viteConfig).toContain("import plinth from '@plinthjs/vite-plugin'")
@@ -442,6 +443,14 @@ describe('scaffold', () => {
     })
     expect(written).toContain('src/controllers/health-controller.ts')
     expect(written).not.toContain('vite.config.ts')
+  })
+
+  it('approves the esbuild install script for pnpm, except in a linked app', () => {
+    const fs = new MemoryFs()
+    scaffold({ name: 'app', stack: 'api', targetDir: '/a', fs })
+    expect(fs.files.get('/a/pnpm-workspace.yaml')).toContain('allowBuilds:\n  esbuild: true')
+    const linked = scaffold({ name: 'app', stack: 'api', targetDir: '/b', fs, link: true })
+    expect(linked).not.toContain('pnpm-workspace.yaml')
   })
 
   it('emits workspace:* ranges when link is set', () => {

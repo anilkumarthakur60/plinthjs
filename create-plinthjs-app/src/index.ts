@@ -15,13 +15,14 @@
  * to emit `workspace:*` ranges for in-monorepo dogfooding instead.
  */
 import { spawn, spawnSync } from 'node:child_process'
-import { readFileSync, realpathSync } from 'node:fs'
+import { realpathSync } from 'node:fs'
 import path from 'node:path'
 import process from 'node:process'
 import { fileURLToPath } from 'node:url'
 
 import { createPrompter, PromptCancelled } from './prompts.js'
 import { assertValidName, scaffold, ScaffoldError } from './scaffold.js'
+import { VERSION } from './version.js'
 
 import type { Prompter } from './prompts.js'
 import type { FsSeam } from './scaffold.js'
@@ -29,6 +30,7 @@ import type { Database, Frontend, Stack } from './templates.js'
 
 export { scaffold, ScaffoldError } from './scaffold.js'
 export type { FsSeam, ScaffoldOptions } from './scaffold.js'
+export { VERSION } from './version.js'
 export type { Database, Frontend, Stack, TemplateFile } from './templates.js'
 export { createPrompter, PromptCancelled } from './prompts.js'
 export type {
@@ -40,21 +42,6 @@ export type {
   SelectOptions,
   TextOptions,
 } from './prompts.js'
-
-/** The package version, read from this package's `package.json` so it can never drift. */
-function readVersion(): string {
-  try {
-    const manifest = JSON.parse(
-      readFileSync(new URL('../package.json', import.meta.url), 'utf8'),
-    ) as { version?: string }
-    return manifest.version ?? '0.0.0'
-  } catch {
-    return '0.0.0'
-  }
-}
-
-/** The package version, surfaced by `--version`. */
-export const VERSION: string = readVersion()
 
 /** The package managers the scaffolder can install with and run scripts through. */
 export type PackageManagerName = 'npm' | 'pnpm' | 'yarn' | 'bun'

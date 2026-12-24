@@ -13,11 +13,12 @@ import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 
 import {
-  PLINTH_DEP_RANGE,
   PLINTH_VERSION_PLACEHOLDER,
   NAME_PLACEHOLDER,
+  PNPM_WORKSPACE,
   templatesFor,
 } from './templates.js'
+import { VERSION } from './version.js'
 
 import type { Database, Frontend, Stack } from './templates.js'
 
@@ -59,7 +60,7 @@ export interface ScaffoldOptions {
   readonly fs?: FsSeam
   /**
    * Emit `workspace:*` for the generated app's `@plinthjs/*` deps instead of the published range, for
-   * in-monorepo dogfooding. Defaults to `false` (the published {@link PLINTH_DEP_RANGE}).
+   * in-monorepo dogfooding. Defaults to `false` (this version or newer).
    */
   readonly link?: boolean
   /**
@@ -137,7 +138,9 @@ export function scaffold(options: ScaffoldOptions): string[] {
   const fs = options.fs ?? nodeFsSeam
   const frontend = options.frontend ?? 'html'
   const database = options.database ?? 'sqlite'
-  const plinthRange = options.link === true ? 'workspace:*' : PLINTH_DEP_RANGE
+  // Ask for this version at least: the generated code uses it, and pnpm prefers older releases to
+  // ones published in the last day when the range allows both.
+  const plinthRange = options.link === true ? 'workspace:*' : `^${VERSION}`
 
   assertValidName(name)
 
@@ -161,6 +164,12 @@ export function scaffold(options: ScaffoldOptions): string[] {
       file.path === '.env.example' ? applyDatabase(contents, database, name) : contents,
     )
     written.push(file.path)
+  }
+
+  // Not for a linked app: it belongs to the monorepo's workspace, and this file would start its own.
+  if (options.link !== true) {
+    fs.writeFile(path.join(targetDir, 'pnpm-workspace.yaml'), PNPM_WORKSPACE)
+    written.push('pnpm-workspace.yaml')
   }
 
   // Generate a ready-to-run .env from .env.example with a fresh APP_KEY, so the app boots and

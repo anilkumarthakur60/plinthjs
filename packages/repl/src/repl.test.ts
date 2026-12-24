@@ -158,3 +158,41 @@ describe('Repl app integration', () => {
     expect(repl.getVariable('app')).toBe('overridden')
   })
 })
+
+const lookup = (id: number): Promise<{ id: number; name: string }> =>
+  Promise.resolve({ id, name: 'Ada' })
+
+describe('Repl.evaluateAsync', () => {
+  it('gives the value of a promise, and plain values as they are', async () => {
+    const repl = new Repl({ context: { lookup } })
+    expect(await repl.evaluateAsync('lookup(1)')).toEqual({ id: 1, name: 'Ada' })
+    expect(await repl.evaluateAsync('1 + 1')).toBe(2)
+  })
+
+  it('takes await, with or without a semicolon and a comment', async () => {
+    const repl = new Repl({ context: { lookup } })
+    expect(await repl.evaluateAsync('(await lookup(1)).name;\n')).toBe('Ada')
+    expect(await repl.evaluateAsync('await lookup(2) // the second\n')).toMatchObject({ id: 2 })
+  })
+
+  it('keeps variables declared with await', async () => {
+    const repl = new Repl({ context: { lookup } })
+    expect(await repl.evaluateAsync('const user = await lookup(3)')).toBeUndefined()
+    expect(await repl.evaluateAsync('user.id')).toBe(3)
+    await repl.evaluateAsync('let { name, id } = await lookup(4), twice = id * 2')
+    expect(await repl.evaluateAsync('[name, twice]')).toEqual(['Ada', 8])
+  })
+
+  it('runs statements that wait', async () => {
+    const repl = new Repl({ context: { lookup, seen: [] } })
+    await repl.evaluateAsync('for (const id of [1, 2]) seen.push((await lookup(id)).id)')
+    expect(await repl.evaluateAsync('seen')).toEqual([1, 2])
+  })
+
+  it('rejects with host errors', async () => {
+    const repl = new Repl()
+    await expect(repl.evaluateAsync('await null.foo')).rejects.toBeInstanceOf(TypeError)
+    await expect(repl.evaluateAsync('Promise.reject(new Error("no"))')).rejects.toThrow('no')
+    await expect(repl.evaluateAsync('const = await')).rejects.toBeInstanceOf(SyntaxError)
+  })
+})

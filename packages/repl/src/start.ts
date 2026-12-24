@@ -2,7 +2,7 @@
  * `start` - the interactive front-end for {@link Repl}.
  *
  * Boots a `node:repl` server whose custom `eval` hook routes every entered line through a single
- * shared {@link Repl} instance, so the live REPL and {@link Repl.evaluate} (which the tests
+ * shared {@link Repl} instance, so the live REPL and {@link Repl.evaluateAsync} (which the tests
  * exercise) run identical evaluation against the same persistent scope. The repl's own context is
  * seeded with the same bindings, so tab-completion and inspection see what the engine sees.
  *
@@ -49,12 +49,14 @@ export function start(options: StartOptions = {}): repl.REPLServer {
     // Route the repl's evaluator through the shared Repl engine. The callback contract is
     // node's: report errors via `cb(err)`, results via `cb(null, result)`.
     eval(code: string, _context, _file, cb: (error: Error | null, result?: unknown) => void): void {
-      try {
-        const result = engine.evaluate(code)
-        cb(null, result)
-      } catch (error: unknown) {
-        cb(error instanceof Error ? error : new Error(String(error)))
-      }
+      engine.evaluateAsync(code).then(
+        (result) => {
+          cb(null, result)
+        },
+        (error: unknown) => {
+          cb(error instanceof Error ? error : new Error(String(error)))
+        },
+      )
     },
   })
 

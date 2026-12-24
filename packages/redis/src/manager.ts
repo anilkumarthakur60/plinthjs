@@ -58,7 +58,7 @@ export class RedisManager {
   }
 
   /**
-   * Register (or replace) a connection factory under `name` - the `Redis::extend` equivalent. Drops
+   * Register (or replace) a connection factory under `name`. Drops
    * any previously resolved connection for that name so the next resolution rebuilds it. Returns
    * `this` for chaining.
    *
@@ -73,7 +73,7 @@ export class RedisManager {
 
   /**
    * Resolve the connection `name` (or the default) to a {@link RedisConnection}, building it from the
-   * registered factory or config on first use and caching it - the `Redis::connection` equivalent.
+   * registered factory or config on first use and caching it.
    * Throws when neither a factory nor a config is registered for the name.
    *
    * @param name The connection name; the default connection when omitted.

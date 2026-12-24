@@ -43,7 +43,7 @@ export type ReportSink = (error: unknown, context: Record<string, unknown>) => v
 export type LogLevel =
   'debug' | 'info' | 'notice' | 'warning' | 'error' | 'critical' | 'alert' | 'emergency'
 
-/** A base HTTP error carrying a status code. The `HttpException` equivalent. */
+/** A base HTTP error carrying a status code. */
 export class HttpException extends Error {
   /** Extra headers to attach to the rendered response. */
   readonly headers: Record<string, string>
@@ -60,7 +60,7 @@ export class HttpException extends Error {
   }
 }
 
-/** A `404 Not Found`. The `NotFoundHttpException` equivalent. */
+/** A `404 Not Found`. */
 export class NotFoundHttpException extends HttpException {
   constructor(message = 'Not Found') {
     super(404, message)
@@ -68,7 +68,7 @@ export class NotFoundHttpException extends HttpException {
   }
 }
 
-/** A `405 Method Not Allowed`, advertising the `Allow` header. The `MethodNotAllowedHttpException` equivalent. */
+/** A `405 Method Not Allowed`, advertising the `Allow` header. */
 export class MethodNotAllowedHttpException extends HttpException {
   constructor(allowed: string[] = [], message = 'Method Not Allowed') {
     super(405, message, allowed.length > 0 ? { Allow: allowed.join(', ') } : {})
@@ -215,7 +215,7 @@ export class ExceptionHandler {
 
   /**
    * @param debug When `true`, non-HTTP errors expose their real message (and a stack hint in JSON);
-   *              otherwise they render a generic `500`. The `APP_DEBUG` equivalent.
+   *              otherwise they render a generic `500`.
    */
   constructor(private readonly debug = false) {}
 

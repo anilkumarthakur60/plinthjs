@@ -172,8 +172,7 @@ export class FakeMailer {
   }
 
   /**
-   * Assert no mailable was queued - optionally only those of `type`/matching `predicate` - the
-   * `Mail::assertNotQueued()` equivalent. Throws when one or more matched.
+   * Assert no mailable was queued - optionally only those of `type`/matching `predicate`. Throws when one or more matched.
    */
   assertNotQueued<T extends Mailable>(
     type?: MailableClass<T>,

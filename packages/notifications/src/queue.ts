@@ -1,5 +1,5 @@
 /**
- * The queued-notification seam - the `SendQueuedNotifications` equivalent. A notification can opt in to being *queued*
+ * The queued-notification seam. A notification can opt in to being *queued*
  * (handed to a background worker) rather than sent inline. Because Plinth notifications are plain
  * classes rather than container-resolved jobs, the opt-in is expressed as a branded {@link SHOULD_QUEUE}
  * flag the {@link NotificationSender} reads, mirroring how `@plinthjs/events` marks queued listeners.

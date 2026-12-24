@@ -136,7 +136,7 @@ export class CronExpression {
     this.dayOfWeekRestricted = fields[4]! !== '*'
   }
 
-  /** Parse `expression` into a {@link CronExpression}. The `CronExpression::factory` equivalent. */
+  /** Parse `expression` into a {@link CronExpression}. */
   static parse(expression: string): CronExpression {
     return new CronExpression(expression)
   }
@@ -165,7 +165,7 @@ export class CronExpression {
   /**
    * The next minute at or after `from` that satisfies the expression. Scans forward minute by minute
    * (with the seconds/millis floored to the start of the minute) and is bounded so an impossible
-   * expression throws rather than spinning forever. The `CronExpression::getNextRunDate` equivalent.
+   * expression throws rather than spinning forever.
    */
   nextRunDate(from: Date): Date {
     const candidate = new Date(from)

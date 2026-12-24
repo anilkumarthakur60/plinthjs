@@ -20,7 +20,7 @@ A scaffolded application has `src/config/session.ts` with these settings, driven
 
 ```ts
 export default {
-  driver: env('SESSION_DRIVER', 'file'), // 'file' or 'database' are wired by the generated provider
+  driver: env('SESSION_DRIVER', 'file'), // 'file', 'database' or 'redis'
   lifetime: env('SESSION_LIFETIME', 120), // minutes
   encrypt: env('SESSION_ENCRYPT', false),
   files: 'storage/framework/sessions',

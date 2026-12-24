@@ -202,7 +202,7 @@ export class Vite {
     return this.fs.read(`${this.publicDirectory}/${this.buildDirectory}/${file}`)
   }
 
-  /** Render the tags for one or more entrypoints (the `@vite([...])` equivalent). */
+  /** Render the tags for one or more entrypoints. */
   tags(entrypoints: string | readonly string[]): string {
     const entries = typeof entrypoints === 'string' ? [entrypoints] : entrypoints
     return this.isRunningHot() ? this.hotTags(entries) : this.buildTags(entries)

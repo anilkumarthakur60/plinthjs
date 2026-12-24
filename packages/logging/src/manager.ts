@@ -69,7 +69,7 @@ export class LogManager {
     return this.defaultChannel
   }
 
-  /** Register (or replace) a channel factory under `name` - the `Log::extend` equivalent. Returns `this`. */
+  /** Register (or replace) a channel factory under `name`. Returns `this`. */
   extend(name: string, factory: ChannelFactory): this {
     this.factories.set(name, factory)
     this.resolved.delete(name)
@@ -78,7 +78,7 @@ export class LogManager {
 
   /**
    * Resolve the channel `name` (or the default channel) to a {@link Logger}, building it from its
-   * registered factory on first use and caching it - the `Log::channel` equivalent. Throws when no
+   * registered factory on first use and caching it. Throws when no
    * factory is registered for the name.
    */
   channel(name?: string): Logger {
@@ -97,7 +97,7 @@ export class LogManager {
 
   /**
    * Build an on-the-fly {@link Logger} named `name` from the given `handlers`, caching it like a
-   * configured channel - the `Log::build` equivalent. A later {@link LogManager.channel} for the
+   * configured channel. A later {@link LogManager.channel} for the
    * same name returns this logger.
    */
   build(name: string, handlers: Handler[]): Logger {
@@ -108,7 +108,7 @@ export class LogManager {
 
   /**
    * Combine several channels into one {@link Logger} whose handler list is the concatenation of
-   * each channel's handlers - the `Log::stack` equivalent. The result is not cached; writing to it
+   * each channel's handlers. The result is not cached; writing to it
    * fans out to every underlying handler. The combined logger's channel name is `stackName`.
    */
   stack(channels: string[], stackName = 'stack'): Logger {
@@ -132,14 +132,13 @@ export class LogManager {
     return this
   }
 
-  /** The context shared across all channels - a snapshot copy. The `sharedContext()` equivalent. */
+  /** The context shared across all channels - a snapshot copy. */
   sharedChannelContext(): LogContext {
     return { ...this.sharedContext }
   }
 
   /**
-   * Drop the context shared across all channels, flushing it from every resolved logger too - the
-   * `LogManager::flushSharedContext` equivalent. Returns `this`.
+   * Drop the context shared across all channels, flushing it from every resolved logger too. Returns `this`.
    */
   flushSharedContext(): this {
     this.sharedContext = {}

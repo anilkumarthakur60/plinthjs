@@ -82,7 +82,7 @@ export abstract class Seeder {
   }
 
   /**
-   * Run one or more child seeders against this seeder's connection - the `Seeder::call` equivalent.
+   * Run one or more child seeders against this seeder's connection.
    * Accepts seeder instances or classes (which are instantiated with no arguments). When this seeder
    * was started with `{ once: true }`, that de-dup applies to these children too.
    */

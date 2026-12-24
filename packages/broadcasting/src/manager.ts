@@ -88,8 +88,7 @@ export class ChannelRegistry {
   private readonly routes: ChannelRoute[] = []
 
   /**
-   * Register an authorization `callback` for the channel `pattern` - the `Broadcast::channel`
-   * equivalent. `{param}` placeholders in the pattern are captured and passed to the callback.
+   * Register an authorization `callback` for the channel `pattern`. `{param}` placeholders in the pattern are captured and passed to the callback.
    * Patterns match against the visibility-prefix-free channel name. Returns `this` for chaining.
    */
   channel(pattern: string, callback: ChannelAuthCallback): this {
@@ -203,7 +202,7 @@ export class BroadcastManager {
   }
 
   /**
-   * Register (or replace) a driver factory under `name` - the `Broadcast::extend` equivalent. Drops
+   * Register (or replace) a driver factory under `name`. Drops
    * any previously resolved broadcaster for that name so the next resolution rebuilds it. Returns
    * `this`.
    */
@@ -241,7 +240,7 @@ export class BroadcastManager {
     return broadcast(event, this.driver(driverName), this.queue)
   }
 
-  /** Alias of {@link BroadcastManager.driver} - the `Broadcast::connection` equivalent. */
+  /** Alias of {@link BroadcastManager.driver}. */
   connection(name?: string): Broadcaster {
     return this.driver(name)
   }

@@ -39,14 +39,13 @@ export interface Lock {
   /** The opaque token identifying this holder; another instance can pass it as `owner` to release. */
   owner(): string
   /**
-   * Acquire, run `callback` (when given), then release in a `finally` - the `Lock::get` equivalent.
+   * Acquire, run `callback` (when given), then release in a `finally`.
    * Returns the callback's result when acquired, the bare `true` when acquired without a callback,
    * or `false` when the lock could not be taken (in which case `callback` never runs).
    */
   get<T>(callback?: () => T | Promise<T>): Promise<T | boolean>
   /**
-   * Block until the lock is acquired or `seconds` elapse, retrying against the injected clock - the
-   * `Lock::block` equivalent. Runs `callback` (when given) once acquired and always releases.
+   * Block until the lock is acquired or `seconds` elapse, retrying against the injected clock. Runs `callback` (when given) once acquired and always releases.
    *
    * @throws {LockTimeoutError} when the lock cannot be acquired within `seconds`.
    */

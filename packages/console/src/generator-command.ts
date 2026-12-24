@@ -49,7 +49,7 @@ export abstract class GeneratorCommand extends Command {
     return this
   }
 
-  /** The raw stub template, containing `{{ placeholder }}` tokens. The `getStub()` equivalent. */
+  /** The raw stub template, containing `{{ placeholder }}` tokens. */
   protected abstract stub(): string
 
   /**
@@ -63,8 +63,7 @@ export abstract class GeneratorCommand extends Command {
   protected abstract replacements(name: string): Record<string, string>
 
   /**
-   * Render the stub for the `name` argument and write it to {@link GeneratorCommand.getPath}. The
-   * `GeneratorCommand::handle()` equivalent. Refuses to overwrite an existing file unless a
+   * Render the stub for the `name` argument and write it to {@link GeneratorCommand.getPath}. Refuses to overwrite an existing file unless a
    * `--force` option is present and set, reporting the outcome through the command output. Returns
    * `0` on success and `1` when the file already exists and was not forced.
    */

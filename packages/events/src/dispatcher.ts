@@ -336,8 +336,7 @@ export class Dispatcher {
   }
 
   /**
-   * Dispatch every event previously {@link push}ed under `event`, in push order, then discard them -
-   * the `Event::flush($event)` equivalent. Returns the concatenated listener results from all
+   * Dispatch every event previously {@link push}ed under `event`, in push order, then discard them. Returns the concatenated listener results from all
    * flushed dispatches. Flushing an event with nothing pushed is a no-op returning `[]`.
    */
   async flush(event: string): Promise<unknown[]> {

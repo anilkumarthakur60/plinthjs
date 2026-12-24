@@ -245,7 +245,7 @@ export class ProgressBar {
     return Math.max(0, this.total)
   }
 
-  /** Render the bar at its current (initial) position. The `ProgressBar::start()` equivalent. */
+  /** Render the bar at its current (initial) position. */
   start(): void {
     this.render()
   }
@@ -267,7 +267,7 @@ export class ProgressBar {
     this.render()
   }
 
-  /** Fill the bar to completion and render the final line. The `ProgressBar::finish()` equivalent. */
+  /** Fill the bar to completion and render the final line. */
   finish(): void {
     this.current = this.max
     this.render()

@@ -1,12 +1,12 @@
 /**
- * The broadcast channel - the `BroadcastNotificationCreated` equivalent. A {@link BroadcastChannel} takes a notification's
+ * The broadcast channel. A {@link BroadcastChannel} takes a notification's
  * broadcast payload ({@link Notification.toBroadcast}, a {@link BroadcastMessage}) and pushes it
  * through an injected structural {@link Broadcaster} seam - any
  * `{ broadcast(channels, event, payload) }` (a websocket server, an event bus bridge, a test fake)
  * plugs in, so nothing here is bound to a concrete realtime backend.
  *
  * Channel names resolve from the recipient: `routeNotificationFor('broadcast')` may return one
- * name or a list (the `receivesBroadcastNotificationsOn()` equivalent); when it returns nothing,
+ * name or a list; when it returns nothing,
  * the usual private channel `notifiable.{key}` is used - the `App.Models.User.{id}` convention, condensed.
  */
 
@@ -104,7 +104,7 @@ export class BroadcastChannel implements NotificationChannel {
   ) {}
 
   /**
-   * Broadcast `notification` for `notifiable` - the `BroadcastChannel::send` equivalent. The event
+   * Broadcast `notification` for `notifiable`. The event
    * name is the notification's class name (the `broadcastType()` default).
    *
    * @param notifiable   The recipient whose broadcast channels are resolved.

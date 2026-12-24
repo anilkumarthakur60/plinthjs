@@ -36,15 +36,14 @@ export type ResponseCallback<TPayload = unknown, TResponse = unknown> = (
  */
 export class Limit {
   /**
-   * The throttle key this limit applies to (e.g. a user id or IP), or `''` for an unkeyed limit -
-   * the `Limit::$key` equivalent. Set fluently via {@link Limit.by}; the {@link RateLimiter} folds
+   * The throttle key this limit applies to (e.g. a user id or IP), or `''` for an unkeyed limit. Set fluently via {@link Limit.by}; the {@link RateLimiter} folds
    * it into the per-request cache key. Defaults to `''`.
    */
   key = ''
 
   /**
    * The custom rejection-response builder set via {@link Limit.response}, or `undefined` to use the
-   * caller's default 429 - the `Limit::$responseCallback` equivalent. The HTTP layer invokes it when
+   * caller's default 429. The HTTP layer invokes it when
    * the limit is hit; this package only stores the seam.
    */
   responseCallback: ResponseCallback | undefined = undefined
@@ -60,7 +59,7 @@ export class Limit {
   ) {}
 
   /**
-   * Allow `maxAttempts` attempts per minute - the `Limit::perMinute` equivalent.
+   * Allow `maxAttempts` attempts per minute.
    *
    * @param maxAttempts The number of attempts allowed each minute.
    */
@@ -69,7 +68,7 @@ export class Limit {
   }
 
   /**
-   * Allow `maxAttempts` attempts per `minutes`-minute window - the `Limit::perMinutes` equivalent.
+   * Allow `maxAttempts` attempts per `minutes`-minute window.
    *
    * @param minutes     The length of the decay window in minutes.
    * @param maxAttempts The number of attempts allowed within the window.
@@ -79,7 +78,7 @@ export class Limit {
   }
 
   /**
-   * Allow `maxAttempts` attempts per hour - the `Limit::perHour` equivalent.
+   * Allow `maxAttempts` attempts per hour.
    *
    * @param maxAttempts The number of attempts allowed each hour.
    * @param hours       The number of hours the window spans (defaults to 1).
@@ -89,7 +88,7 @@ export class Limit {
   }
 
   /**
-   * Allow `maxAttempts` attempts per day - the `Limit::perDay` equivalent.
+   * Allow `maxAttempts` attempts per day.
    *
    * @param maxAttempts The number of attempts allowed each day.
    * @param days        The number of days the window spans (defaults to 1).
@@ -99,7 +98,7 @@ export class Limit {
   }
 
   /**
-   * An unlimited limit that never locks out - the `Limit::none` equivalent. Backed by an infinite
+   * An unlimited limit that never locks out. Backed by an infinite
    * `maxAttempts` so {@link RateLimiter.tooManyAttempts} is always `false`.
    */
   static none(): Limit {
@@ -117,8 +116,7 @@ export class Limit {
   }
 
   /**
-   * Register a custom rejection {@link Limit.responseCallback} and return `this` for chaining - the
-   * `Limit::response` equivalent. The HTTP layer calls it (with the request and seconds-until-reset)
+   * Register a custom rejection {@link Limit.responseCallback} and return `this` for chaining. The HTTP layer calls it (with the request and seconds-until-reset)
    * to build the response sent when the limit is hit, instead of the default 429.
    *
    * @param callback Builds the rejection response from the payload and retry-after seconds.

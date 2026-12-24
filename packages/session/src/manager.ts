@@ -46,7 +46,7 @@ export class SessionManager {
   }
 
   /**
-   * Begin a session - the `StartSession::handle` equivalent. With an `id`, the bag is loaded from
+   * Begin a session. With an `id`, the bag is loaded from
    * the store; when the id is unknown to the store (or absent) a fresh id and empty bag are minted,
    * so a browser can never choose its own session id. Either way the session's flash data is aged once so prior-request flashes are
    * promoted to "old" (visible this request) and stale ones are swept away.
@@ -64,7 +64,7 @@ export class SessionManager {
   }
 
   /**
-   * Persist a session's attribute bag back to the store - the `Store::save` equivalent. The manager
+   * Persist a session's attribute bag back to the store. The manager
    * is the only writer, so flash bookkeeping and the CSRF token ride along in the bag automatically.
    */
   async save(session: Session): Promise<void> {

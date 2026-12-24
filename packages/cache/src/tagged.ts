@@ -31,13 +31,13 @@ export class TagSet {
     private readonly names: string[],
   ) {}
 
-  /** The tag names backing this set. The `TagSet::getNames` equivalent. */
+  /** The tag names backing this set. */
   getNames(): string[] {
     return this.names
   }
 
   /**
-   * Reset the version of every tag in the set - the `TagSet::reset` equivalent. Called by a tagged
+   * Reset the version of every tag in the set. Called by a tagged
    * flush: minting new ids leaves every previously derived cache key pointing at a stale namespace.
    */
   async reset(): Promise<void> {
@@ -48,7 +48,7 @@ export class TagSet {
 
   /**
    * Return the current version id for `name`, seeding a fresh one (stored forever) when the tag has
-   * never been used. The `TagSet::tagId` equivalent.
+   * never been used.
    */
   async tagId(name: string): Promise<string> {
     const existing = await this.store.get<string>(this.tagKey(name))
@@ -56,14 +56,14 @@ export class TagSet {
     return this.resetTag(name)
   }
 
-  /** Mint and persist a brand-new version id for `name`. The `TagSet::resetTag` equivalent. */
+  /** Mint and persist a brand-new version id for `name`. */
   async resetTag(name: string): Promise<string> {
     const id = randomBytes(20).toString('hex')
     await this.store.forever(this.tagKey(name), id)
     return id
   }
 
-  /** The current version ids of every tag in the set. The `TagSet::tagIds` equivalent. */
+  /** The current version ids of every tag in the set. */
   async tagIds(): Promise<string[]> {
     const ids: string[] = []
     for (const name of this.names) {
@@ -73,15 +73,14 @@ export class TagSet {
   }
 
   /**
-   * The namespace formed by joining the set's current tag versions - the `TagSet::getNamespace`
-   * equivalent. Any change to a member tag's version yields a different namespace.
+   * The namespace formed by joining the set's current tag versions. Any change to a member tag's version yields a different namespace.
    */
   async getNamespace(): Promise<string> {
     const ids = await this.tagIds()
     return ids.join('|')
   }
 
-  /** The store key a tag's version id is held under. The `TagSet::tagKey` equivalent. */
+  /** The store key a tag's version id is held under. */
   tagKey(name: string): string {
     return `tag:${name}:key`
   }
@@ -163,7 +162,7 @@ export class TaggedCache extends Repository {
   }
 
   /**
-   * Invalidate only the entries written under this tag set - the `TaggedCache::flush` equivalent.
+   * Invalidate only the entries written under this tag set.
    * Re-versions every member tag so all keys derived from the old namespace are orphaned; entries
    * under other tags (and untagged entries) are untouched.
    */
@@ -173,8 +172,7 @@ export class TaggedCache extends Repository {
   }
 
   /**
-   * Map a caller-facing key to its fully namespaced store key - the `TaggedCache::taggedItemKey`
-   * equivalent. The tag set's current namespace is hashed (so the prefix stays a fixed length
+   * Map a caller-facing key to its fully namespaced store key. The tag set's current namespace is hashed (so the prefix stays a fixed length
    * regardless of how many tags participate) and prepended to the key.
    */
   async taggedItemKey(key: string): Promise<string> {

@@ -23,8 +23,7 @@ import { createHash } from 'node:crypto'
 export type FeatureResolver = (scope?: unknown) => unknown
 
 /**
- * Serializes a scope to a stable cache key - the `FeatureScopeable`/`Feature::resolveScope`
- * equivalent. Two scopes that serialize to the same string share a resolved value.
+ * Serializes a scope to a stable cache key. Two scopes that serialize to the same string share a resolved value.
  */
 export type ScopeSerializer = (scope: unknown) => string
 
@@ -46,7 +45,7 @@ export interface FeatureManagerOptions {
 const NULL_SCOPE_KEY = '__plinth_null_scope__'
 
 /**
- * The default scope serializer - the `Feature::resolveScope` equivalent. Handles:
+ * The default scope serializer. Handles:
  *  - `undefined`/`null`: the global/null scope (a shared sentinel key).
  *  - primitives (`string`/`number`/`boolean`/`bigint`): keyed by `type:value` so `1` and `"1"`
  *    never collide.
@@ -122,7 +121,7 @@ export class FeatureManager {
   }
 
   /**
-   * Register a feature `name` resolved by `resolver` - the `Feature::define` equivalent. The
+   * Register a feature `name` resolved by `resolver`. The
    * resolver runs lazily on first access per scope; redefining a feature replaces its resolver but
    * does not clear already-cached values (call {@link FeatureManager.forget} to recompute).
    */
@@ -132,8 +131,7 @@ export class FeatureManager {
   }
 
   /**
-   * Set the resolver that supplies the *default* scope for any query made without an explicit one -
-   * the `Feature::resolveScopeUsing` equivalent. Until set, the default scope is the global/null
+   * Set the resolver that supplies the *default* scope for any query made without an explicit one. Until set, the default scope is the global/null
    * scope (so `value('x')` behaves exactly as before). Pass `undefined` to clear it.
    */
   resolveScopeUsing(resolver: ScopeResolver | undefined): this {
@@ -162,7 +160,7 @@ export class FeatureManager {
     return this.serializer(this.applyDefaultScope(scope))
   }
 
-  /** Whether a feature has been {@link FeatureManager.define}d. The `Feature::defined` equivalent. */
+  /** Whether a feature has been {@link FeatureManager.define}d. */
   defined(name: string): boolean {
     return this.resolvers.has(name)
   }
@@ -173,8 +171,7 @@ export class FeatureManager {
   }
 
   /**
-   * Resolve the value of `name` for `scope`, caching it so the resolver runs once per scope - the
-   * `Feature::value` equivalent. A forced override (see {@link FeatureManager.activate}) takes
+   * Resolve the value of `name` for `scope`, caching it so the resolver runs once per scope. A forced override (see {@link FeatureManager.activate}) takes
    * precedence over the resolver. Resolving an undefined feature yields `false`.
    */
   async value(name: string, scope?: unknown): Promise<unknown> {
@@ -191,20 +188,20 @@ export class FeatureManager {
   }
 
   /**
-   * Whether `name` resolves to a truthy value for `scope` - the `Feature::active` equivalent. Uses
+   * Whether `name` resolves to a truthy value for `scope`. Uses
    * the cached resolution, so it never re-runs a resolver already evaluated for this scope.
    */
   async active(name: string, scope?: unknown): Promise<boolean> {
     return Boolean(await this.value(name, scope))
   }
 
-  /** The negation of {@link FeatureManager.active} - the `Feature::inactive` equivalent. */
+  /** The negation of {@link FeatureManager.active}. */
   async inactive(name: string, scope?: unknown): Promise<boolean> {
     return !(await this.active(name, scope))
   }
 
   /**
-   * Whether **every** named feature is active for `scope` - the `Feature::allAreActive` equivalent.
+   * Whether **every** named feature is active for `scope`.
    * Short-circuits on the first inactive feature.
    */
   async allAreActive(names: readonly string[], scope?: unknown): Promise<boolean> {
@@ -215,8 +212,7 @@ export class FeatureManager {
   }
 
   /**
-   * Whether **at least one** named feature is active for `scope` - the `Feature::someAreActive`
-   * equivalent. Short-circuits on the first active feature.
+   * Whether **at least one** named feature is active for `scope`. Short-circuits on the first active feature.
    */
   async someAreActive(names: readonly string[], scope?: unknown): Promise<boolean> {
     for (const name of names) {
@@ -226,8 +222,7 @@ export class FeatureManager {
   }
 
   /**
-   * Force `name` to `value` (default `true`) for `scope`, bypassing the resolver - the
-   * `Feature::activate` equivalent. The forced value is stored in the resolved-value cache, so
+   * Force `name` to `value` (default `true`) for `scope`, bypassing the resolver. The forced value is stored in the resolved-value cache, so
    * subsequent {@link FeatureManager.value}/{@link FeatureManager.active} reads return it directly.
    */
   activate(name: string, scope?: unknown, value: unknown = true): this {
@@ -236,16 +231,14 @@ export class FeatureManager {
   }
 
   /**
-   * Force `name` to `false` for `scope`, bypassing the resolver - the `Feature::deactivate`
-   * equivalent. Shorthand for {@link FeatureManager.activate} with `false`.
+   * Force `name` to `false` for `scope`, bypassing the resolver. Shorthand for {@link FeatureManager.activate} with `false`.
    */
   deactivate(name: string, scope?: unknown): this {
     return this.activate(name, scope, false)
   }
 
   /**
-   * Clear the cached resolution (or forced override) of `name` for a single `scope` - the
-   * `Feature::forget` equivalent. The next read re-runs the resolver. With no `scope` this targets
+   * Clear the cached resolution (or forced override) of `name` for a single `scope`. The next read re-runs the resolver. With no `scope` this targets
    * only the global/null scope; use {@link FeatureManager.forgetAll} to drop every scope of a
    * feature, or {@link FeatureManager.flushCache} to drop everything.
    */
@@ -261,8 +254,7 @@ export class FeatureManager {
   }
 
   /**
-   * Drop the entire resolved-value cache for every feature and scope - the `Feature::flushCache`
-   * equivalent. Definitions and overrides registered via {@link FeatureManager.define} survive;
+   * Drop the entire resolved-value cache for every feature and scope. Definitions and overrides registered via {@link FeatureManager.define} survive;
    * forced values (which live in the cache) do not.
    */
   flushCache(): this {
@@ -271,8 +263,7 @@ export class FeatureManager {
   }
 
   /**
-   * Resolve **every** defined feature for `scope` and return a name→value record - the
-   * `Feature::all` equivalent. Each value is resolved through {@link FeatureManager.value}, so this
+   * Resolve **every** defined feature for `scope` and return a name→value record. Each value is resolved through {@link FeatureManager.value}, so this
    * also warms (and reuses) the per-scope cache. Features whose value was forced via
    * {@link FeatureManager.activate} report that forced value.
    */
@@ -301,7 +292,7 @@ export class FeatureManager {
 
   /**
    * Like {@link FeatureManager.load}, but only resolves `names` (default: every defined feature) that
-   * are **not** already cached for `scope` - the `Feature::loadMissing` equivalent. Already-resolved
+   * are **not** already cached for `scope`. Already-resolved
    * (or forced) values are left untouched. Returns the resolved name→value record.
    */
   async loadMissing(names?: readonly string[], scope?: unknown): Promise<Record<string, unknown>> {
@@ -315,7 +306,7 @@ export class FeatureManager {
 
   /**
    * Clear stored values for `names` (default: every feature with stored values) across **all**
-   * scopes - the `Feature::purge` equivalent. Differs from {@link FeatureManager.flushCache} only in
+   * scopes. Differs from {@link FeatureManager.flushCache} only in
    * being selectable per feature; definitions survive and the next read re-resolves.
    */
   purge(names?: readonly string[]): this {
@@ -330,7 +321,7 @@ export class FeatureManager {
   }
 
   /**
-   * Return a {@link ScopedFeatures} accessor bound to `scope` - the `Feature::for` equivalent. Every
+   * Return a {@link ScopedFeatures} accessor bound to `scope`. Every
    * call on it implicitly carries this scope, so callers need not repeat it.
    */
   for(scope: unknown): ScopedFeatures {

@@ -18,7 +18,7 @@ export interface ChainDispatcher {
   dispatch(command: object): Promise<unknown>
 }
 
-/** A callback invoked with the error that stopped the chain - the `chain()->catch()` equivalent. */
+/** A callback invoked with the error that stopped the chain. */
 export type ChainCatchCallback = (error: unknown) => void | Promise<void>
 
 /**
@@ -53,7 +53,7 @@ export class PendingChain {
   }
 
   /**
-   * Name the queue the chain's commands should run on - the `PendingChain::onQueue()` equivalent.
+   * Name the queue the chain's commands should run on.
    * The {@link CommandQueue} seam pushes bare commands (`push(command)`), so routing travels *on*
    * each command: a command exposing an `onQueue(name)` method is told the name; otherwise its
    * `queue` property is set. A queue seam that understands those shapes can then route it.
@@ -65,8 +65,7 @@ export class PendingChain {
   }
 
   /**
-   * Name the connection the chain's commands should run on - the `PendingChain::onConnection()`
-   * equivalent. Applied to each command like {@link PendingChain.onQueue}: via an
+   * Name the connection the chain's commands should run on. Applied to each command like {@link PendingChain.onQueue}: via an
    * `onConnection(name)` method when the command has one, else its `connection` property. Chainable.
    */
   onConnection(connection: string): this {
@@ -75,8 +74,7 @@ export class PendingChain {
   }
 
   /**
-   * Register a callback to run if any command in the chain throws - the `chain()->catch()`
-   * equivalent. The callback receives the error; the error still propagates from
+   * Register a callback to run if any command in the chain throws. The callback receives the error; the error still propagates from
    * {@link PendingChain.dispatch} afterwards. Chainable.
    */
   catch(callback: ChainCatchCallback): this {
@@ -85,8 +83,7 @@ export class PendingChain {
   }
 
   /**
-   * Run each command through the dispatcher in order, awaiting one before the next - the
-   * `PendingChain::dispatch()` equivalent. Resolves with each command's result, in order, once the
+   * Run each command through the dispatcher in order, awaiting one before the next. Resolves with each command's result, in order, once the
    * whole chain completes. Stops at the first throw: later commands do not run, the registered
    * {@link PendingChain.catch} callback (if any) runs, and the error is rethrown. Any
    * {@link PendingChain.onQueue}/{@link PendingChain.onConnection} routing is applied to each

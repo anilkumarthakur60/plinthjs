@@ -16,7 +16,7 @@
  *   - `{--name=default}` an option that takes a value with a default
  */
 
-/** A parsed positional argument definition - the `InputArgument` equivalent. */
+/** A parsed positional argument definition. */
 export interface ArgumentDefinition {
   /** The argument name as referenced in `handle()`. */
   name: string
@@ -28,7 +28,7 @@ export interface ArgumentDefinition {
   default: string | string[] | undefined
 }
 
-/** A parsed option definition - the `InputOption` equivalent. */
+/** A parsed option definition. */
 export interface OptionDefinition {
   /** The option name (without the leading `--`). */
   name: string
@@ -54,8 +54,7 @@ export interface ParsedSignature {
 const TOKEN_PATTERN = /\{\s*(.*?)\s*\}/g
 
 /**
- * Parse a command signature string into its name plus typed argument/option definitions. The
- * `Parser::parse` equivalent.
+ * Parse a command signature string into its name plus typed argument/option definitions.
  *
  * @throws if a variadic argument is not the last argument, or a token is malformed.
  */

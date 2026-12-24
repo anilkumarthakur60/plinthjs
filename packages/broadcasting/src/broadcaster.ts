@@ -233,8 +233,7 @@ export class BroadcastFake implements Broadcaster {
   }
 
   /**
-   * Assert at least one broadcast matched `matcher` (a wire event name or predicate) - the
-   * `assertBroadcasted` equivalent. Throws when none matched. Returns `this` for chaining.
+   * Assert at least one broadcast matched `matcher` (a wire event name or predicate). Throws when none matched. Returns `this` for chaining.
    */
   assertBroadcasted(matcher: EventOrPredicate): this {
     if (this.matching(matcher).length === 0) {
@@ -246,8 +245,7 @@ export class BroadcastFake implements Broadcaster {
   }
 
   /**
-   * Assert no broadcast matched `matcher` (a wire event name or predicate) - the
-   * `assertNotBroadcasted` equivalent. Throws when one or more matched. Returns `this`.
+   * Assert no broadcast matched `matcher` (a wire event name or predicate). Throws when one or more matched. Returns `this`.
    */
   assertNotBroadcasted(matcher: EventOrPredicate): this {
     const count = this.matching(matcher).length
@@ -259,7 +257,7 @@ export class BroadcastFake implements Broadcaster {
     return this
   }
 
-  /** Assert nothing at all was broadcast - the `assertNothingBroadcasted` equivalent. Throws if any. */
+  /** Assert nothing at all was broadcast. Throws if any. */
   assertNothingBroadcasted(): this {
     if (this.recorded.length > 0) {
       const names = [...new Set(this.recorded.map((broadcast) => broadcast.event))].join(', ')
@@ -272,7 +270,7 @@ export class BroadcastFake implements Broadcaster {
 
   /**
    * Assert at least one broadcast went out on the channel named `channelName` - optionally also
-   * matching `matcher` (a wire event name or predicate). The `assertBroadcastedOn` equivalent.
+   * matching `matcher` (a wire event name or predicate).
    * Throws when none matched. Returns `this`.
    */
   assertBroadcastedOn(channelName: string, matcher?: EventOrPredicate): this {

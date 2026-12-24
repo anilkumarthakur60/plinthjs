@@ -112,8 +112,7 @@ export class FakeNotificationSender {
 
   /**
    * Assert `notification` of `type` was sent to `notifiable` at least once - optionally matching
-   * `predicate` - the `Notification::assertSentTo($notifiable, MyNotification::class, $cb)`
-   * equivalent. Recipients are matched by identity, then by `getKey()` for the same class. Throws
+   * `predicate`. Recipients are matched by identity, then by `getKey()` for the same class. Throws
    * when no matching send was recorded.
    *
    * @param notifiable The recipient the notification should have gone to.
@@ -190,8 +189,7 @@ export class FakeNotificationSender {
   }
 
   /**
-   * Assert exactly `count` notifications were sent in total, across every recipient and class - the
-   * `Notification::assertCount($count)` equivalent. Throws on any other count.
+   * Assert exactly `count` notifications were sent in total, across every recipient and class. Throws on any other count.
    *
    * @param count The exact total number of sends expected.
    */

@@ -16,7 +16,7 @@ export class PathTraversalError extends Error {
   }
 }
 
-/** Raised when a read targets a path that holds no file. The `FileNotFoundException` equivalent. */
+/** Raised when a read targets a path that holds no file. */
 export class FileNotFoundError extends Error {
   constructor(path: string) {
     super(`File [${path}] does not exist on this disk.`)

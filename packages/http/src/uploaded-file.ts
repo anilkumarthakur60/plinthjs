@@ -108,8 +108,7 @@ export class UploadedFile {
   /**
    * The extension the stored file should carry: the real image kind when the bytes are a PNG, JPEG,
    * GIF, WebP or BMP (so an image with an HTML tail uploaded as `x.html` is stored as `.png` and can
-   * never be served as a page), otherwise the client original extension. The `guessExtension()`
-   * equivalent.
+   * never be served as a page), otherwise the client original extension.
    */
   guessExtension(): string {
     return sniffImageExtension(this.content) ?? this.getClientOriginalExtension()

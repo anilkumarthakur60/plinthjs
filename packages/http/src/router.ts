@@ -415,7 +415,7 @@ export class Route {
     if (domain !== undefined) this.setDomain(domain)
   }
 
-  /** Name this route so it can be resolved by {@link Router.url}. The `->name()` equivalent. */
+  /** Name this route so it can be resolved by {@link Router.url}. */
   name(name: string): this {
     this.routeName = name
     return this
@@ -427,8 +427,7 @@ export class Route {
   }
 
   /**
-   * Constrain this route to a host pattern (e.g. `{account}.myapp.com`). The `->domain()`
-   * equivalent: the route only matches when the request host matches, and any `{param}` labels in
+   * Constrain this route to a host pattern (e.g. `{account}.myapp.com`). the route only matches when the request host matches, and any `{param}` labels in
    * the domain are extracted into the route's parameters (ahead of path params). Chains like the
    * other builders.
    */
@@ -514,7 +513,7 @@ export class Route {
     return this.where(param, WHERE_PATTERNS.ulid)
   }
 
-  /** Constrain `param` to one of `values` (matched literally). The `->whereIn()` equivalent. Chains. */
+  /** Constrain `param` to one of `values` (matched literally). Chains. */
   whereIn(param: string, values: readonly string[]): this {
     const alternation = values.map((value) => escapeRegex(value)).join('|')
     return this.where(param, alternation.length > 0 ? alternation : '(?!)')
@@ -522,8 +521,7 @@ export class Route {
 
   /**
    * Append middleware that wraps only this route. Accepts concrete entries (function/class) and
-   * `string` names referencing a registered alias or middleware group (resolved at match time). The
-   * `->middleware()` equivalent.
+   * `string` names referencing a registered alias or middleware group (resolved at match time).
    */
   middleware(...entries: MiddlewareReference[]): this {
     this.routeMiddleware.push(...entries)
@@ -983,12 +981,12 @@ export class Router {
     return this.addRoute(['OPTIONS'], path, handler)
   }
 
-  /** Register a route answering every standard verb. The `Route::any()` equivalent. */
+  /** Register a route answering every standard verb. */
   any(path: string, handler: RouteHandler): Route {
     return this.addRoute([...ALL_METHODS], path, handler)
   }
 
-  /** Register a route for an explicit set of verbs. The `Route::match()` equivalent. */
+  /** Register a route for an explicit set of verbs. */
   on(methods: HttpMethod[], path: string, handler: RouteHandler): Route {
     return this.addRoute(methods, path, handler)
   }
@@ -1024,8 +1022,7 @@ export class Router {
   }
 
   /**
-   * Register a route answering every verb with a redirect to `destination` (default `302`). The
-   * `Route::redirect()` equivalent.
+   * Register a route answering every verb with a redirect to `destination` (default `302`).
    */
   redirect(uri: string, destination: string, status = 302): Route {
     return this.any(uri, () => Response.redirect(destination, status))
@@ -1176,7 +1173,7 @@ export class Router {
     return this
   }
 
-  /** Register a fallback handler invoked when no route matches. The `Route::fallback()` equivalent. */
+  /** Register a fallback handler invoked when no route matches. */
   fallback(handler: RouteHandler): this {
     this.fallbackHandler = handler
     return this
@@ -1197,8 +1194,7 @@ export class Router {
 
   /**
    * Register a named middleware *group* - a list of references (concrete entries and/or other
-   * alias/group names) that expand in place wherever the group name is used on a route or group. The
-   * `Route::middlewareGroup('web', [...])` equivalent. Re-registering a name replaces it.
+   * alias/group names) that expand in place wherever the group name is used on a route or group. Re-registering a name replaces it.
    * Names are resolved (recursively) at match time by {@link Router.resolveMiddleware}.
    */
   middlewareGroup(name: string, entries: MiddlewareReference[]): this {
@@ -1536,7 +1532,7 @@ export class Router {
   }
 
   /**
-   * Build a signed URL for the named route. The `URL::signedRoute()` equivalent: the route
+   * Build a signed URL for the named route. the route
    * URL is generated as usual, an optional `expires` (a {@link Date} or unix-seconds number) is
    * appended, and an HMAC `signature` over the canonical URL is added last. Verify it later with
    * {@link Router.hasValidSignature}.

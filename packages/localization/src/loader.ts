@@ -70,8 +70,7 @@ export class FileLoader implements Loader {
   }
 
   /**
-   * Register a vendor `namespace` served from `directory` - the `FileLoader::addNamespace()`
-   * equivalent. Files resolve as `<directory>/<locale>/<group>.json` for `namespace::group.key`.
+   * Register a vendor `namespace` served from `directory`. Files resolve as `<directory>/<locale>/<group>.json` for `namespace::group.key`.
    */
   addNamespace(namespace: string, directory: string): this {
     this.namespaces.set(namespace, directory)
@@ -79,8 +78,7 @@ export class FileLoader implements Loader {
   }
 
   /**
-   * Register a `directory` holding flat JSON (string-key) files (`<directory>/<locale>.json`) - the
-   * `FileLoader::addJsonPath()` equivalent. Multiple paths are consulted in registration order and
+   * Register a `directory` holding flat JSON (string-key) files (`<directory>/<locale>.json`). Multiple paths are consulted in registration order and
    * merged, with later paths overriding earlier ones for the same key.
    */
   addJsonPath(directory: string): this {

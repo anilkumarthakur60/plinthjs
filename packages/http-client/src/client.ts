@@ -371,8 +371,7 @@ export class HttpClient {
 
   /**
    * Install a raw request body with an explicit `Content-Type`, sent whenever a request method
-   * carries a body and no per-call body is supplied - the `withBody($content, $contentType)`
-   * equivalent. Accepts text or raw bytes.
+   * carries a body and no per-call body is supplied. Accepts text or raw bytes.
    */
   withBody(raw: string | Uint8Array, contentType: string): this {
     return this.derive((s) => {
@@ -401,8 +400,7 @@ export class HttpClient {
   }
 
   /**
-   * Merge cookies sent with every request via the `Cookie` header (values URI-encoded) - the
-   * `withCookies($cookies, $domain)` equivalent, minus the domain (a single header has no
+   * Merge cookies sent with every request via the `Cookie` header (values URI-encoded), minus the domain (a single header has no
    * domain scoping). An explicit `Cookie` header set by the caller wins.
    */
   withCookies(cookies: Record<string, string>): this {

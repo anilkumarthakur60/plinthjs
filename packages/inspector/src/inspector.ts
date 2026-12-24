@@ -201,8 +201,7 @@ export class Inspector {
   // --- taggers & filters --------------------------------------------------------------------------
 
   /**
-   * Register a global `tagger` whose returned tags are merged (de-duplicated) onto every entry - the
-   * `Inspector::tag(callback)` equivalent. Multiple taggers stack in registration order.
+   * Register a global `tagger` whose returned tags are merged (de-duplicated) onto every entry. Multiple taggers stack in registration order.
    * Returns `this`.
    */
   tag(tagger: Tagger): this {

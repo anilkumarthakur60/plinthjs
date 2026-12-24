@@ -11,14 +11,14 @@
  * Every method is async so a driver may be backed by network or disk I/O.
  */
 export interface Disk {
-  /** Read a file's contents as a UTF-8 string. Rejects when the file is missing. The `get` equivalent. */
+  /** Read a file's contents as a UTF-8 string. Rejects when the file is missing. */
   get(path: string): Promise<string>
-  /** Write `contents` to a file, creating parent directories as needed. The `put` equivalent. */
+  /** Write `contents` to a file, creating parent directories as needed. */
   put(path: string, contents: string): Promise<boolean>
-  /** Whether a file or directory exists at `path`. The `exists` equivalent. */
+  /** Whether a file or directory exists at `path`. */
   exists(path: string): Promise<boolean>
-  /** Remove a file, returning `true` when it existed. The `delete` equivalent. */
+  /** Remove a file, returning `true` when it existed. */
   delete(path: string): Promise<boolean>
-  /** Relative paths of the files directly within `dir` (non-recursive). The `files` equivalent. */
+  /** Relative paths of the files directly within `dir` (non-recursive). */
   files(dir?: string): Promise<string[]>
 }

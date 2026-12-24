@@ -13,6 +13,35 @@
  * scaffolded app boots, migrates, and runs `plinth`.
  */
 
+import {
+  bootstrapJobs,
+  bootstrapJobsHtml,
+  configQueue,
+  makeJobCommand,
+  queueFailedCommand,
+  queueRetryCommand,
+  queueServiceProvider,
+  queueWorkCommand,
+  redisServiceProvider,
+  sendWelcomeEmailJob,
+  supportQueue,
+} from './queue-templates'
+import {
+  appCss,
+  dashboardController,
+  dashboardView,
+  errorView,
+  homeController,
+  layoutView,
+  loginView,
+  reactApp,
+  registerView,
+  spaShell,
+  supportErrors,
+  vueApp,
+  welcomeView,
+} from './ui-templates'
+
 /** A single file to write during scaffolding: a project-relative `path` and its `contents`. */
 export interface TemplateFile {
   /** The path of the file relative to the new project's root (POSIX-style separators). */
@@ -128,6 +157,7 @@ SESSION_DOMAIN=null
 # Broadcasting, filesystem, cache & queue.
 BROADCAST_CONNECTION=log
 FILESYSTEM_DISK=local
+# sync, database or redis. The last two need a worker: npx plinth queue:work
 QUEUE_CONNECTION=sync
 
 CACHE_STORE=file
@@ -361,13 +391,13 @@ const cacheServiceProvider = `/**
  */
 import { CacheManager } from '@plinthjs/cache'
 import { ServiceProvider } from '@plinthjs/core'
-import { RedisManager } from '@plinthjs/redis'
 
-import { DB, onShutdown } from './app-service-provider.js'
+import { DB } from './app-service-provider.js'
+import { REDIS } from './redis-service-provider.js'
 
 import type { CacheStoreConfig } from '@plinthjs/cache'
 import type { Connection } from '@plinthjs/database'
-import type { RedisConnectionConfig } from '@plinthjs/redis'
+import type { RedisManager } from '@plinthjs/redis'
 
 /** The container token the {@link CacheManager} is bound under. */
 export const CACHE = Symbol.for('app.cache')
@@ -384,34 +414,9 @@ export class CacheServiceProvider extends ServiceProvider {
       config: config.get<Record<string, CacheStoreConfig>>('cache.stores', {}),
       connections: {
         database: () => this.app.make<Connection>(DB),
-        redis: (name) => this.redis().connection(name ?? 'cache'),
+        redis: (name) => this.app.make<RedisManager>(REDIS).connection(name ?? 'cache'),
       },
     })
-  }
-
-  private redisManager: RedisManager | undefined
-
-  /** The Redis manager, built from config/redis.ts on first use. */
-  private redis(): RedisManager {
-    if (this.redisManager !== undefined) return this.redisManager
-    const config = this.app.config
-    const connections: Record<string, RedisConnectionConfig> = {}
-    const raw = config.get<Record<string, Record<string, unknown>>>('redis.connections', {})
-    for (const [name, entry] of Object.entries(raw)) {
-      const password = entry['password']
-      const username = entry['username']
-      connections[name] = {
-        host: String(entry['host'] ?? '127.0.0.1'),
-        port: Number(entry['port'] ?? 6379),
-        db: Number(entry['db'] ?? 0),
-        ...(typeof password === 'string' && password !== '' ? { password } : {}),
-        ...(typeof username === 'string' && username !== '' ? { username } : {}),
-      }
-    }
-    const manager = new RedisManager({ default: config.string('redis.default', 'default'), connections })
-    onShutdown(() => manager.disconnectAll())
-    this.redisManager = manager
-    return manager
   }
 }
 `
@@ -423,13 +428,17 @@ const bootstrapProviders = `/**
 import { AppServiceProvider } from '../providers/app-service-provider.js'
 import { CacheServiceProvider } from '../providers/cache-service-provider.js'
 import { MailServiceProvider } from '../providers/mail-service-provider.js'
+import { QueueServiceProvider } from '../providers/queue-service-provider.js'
+import { RedisServiceProvider } from '../providers/redis-service-provider.js'
 
 import type { ServiceProviderClass } from '@plinthjs/core'
 
 export const providers: ServiceProviderClass[] = [
   AppServiceProvider,
+  RedisServiceProvider,
   CacheServiceProvider,
   MailServiceProvider,
+  QueueServiceProvider,
 ]
 `
 
@@ -442,14 +451,18 @@ import { AppServiceProvider } from '../providers/app-service-provider.js'
 import { AuthServiceProvider } from '../providers/auth-service-provider.js'
 import { CacheServiceProvider } from '../providers/cache-service-provider.js'
 import { MailServiceProvider } from '../providers/mail-service-provider.js'
+import { QueueServiceProvider } from '../providers/queue-service-provider.js'
+import { RedisServiceProvider } from '../providers/redis-service-provider.js'
 
 import type { ServiceProviderClass } from '@plinthjs/core'
 
 export const providers: ServiceProviderClass[] = [
   AppServiceProvider,
   AuthServiceProvider,
+  RedisServiceProvider,
   CacheServiceProvider,
   MailServiceProvider,
+  QueueServiceProvider,
 ]
 `
 
@@ -611,16 +624,16 @@ export default {
     file: { driver: 'file', path: 'storage/framework/cache/data' },
     null: { driver: 'null' },
     database: { driver: 'database', table: 'cache', connection: env('DB_CACHE_CONNECTION') },
-    redis: { driver: 'redis', connection: env('REDIS_CACHE_CONNECTION', 'default'), prefix: env('CACHE_PREFIX', 'plinth_cache_') },
+    redis: { driver: 'redis', connection: env('REDIS_CACHE_CONNECTION', 'cache'), prefix: env('CACHE_PREFIX', '{{name}}_cache_') },
     memcached: {
       driver: 'memcached',
-      prefix: env('CACHE_PREFIX', 'plinth_cache_'),
+      prefix: env('CACHE_PREFIX', '{{name}}_cache_'),
       servers: [{ host: env('MEMCACHED_HOST', '127.0.0.1'), port: 11211, weight: 100 }],
     },
     failover: { driver: 'failover', stores: ['database', 'array'] },
   },
 
-  prefix: env('CACHE_PREFIX', 'plinth_cache_'),
+  prefix: env('CACHE_PREFIX', '{{name}}_cache_'),
 }
 `
 
@@ -732,29 +745,6 @@ export default {
 }
 `
 
-const configQueue = `/**
- * Queue configuration.
- */
-import { env } from '@plinthjs/core'
-
-export default {
-  default: env('QUEUE_CONNECTION', 'sync'),
-
-  connections: {
-    sync: { driver: 'sync' },
-    database: {
-      driver: 'database',
-      connection: null,
-      table: 'jobs',
-      queue: 'default',
-      retryAfter: 90,
-    },
-  },
-
-  failed: { driver: 'database', database: null, table: 'failed_jobs' },
-}
-`
-
 const configServices = `/**
  * Third-party service credentials. Add entries as you wire up
  * external services, e.g.:
@@ -768,7 +758,7 @@ export default {}
 `
 
 const configSession = `/**
- * Session configuration.
+ * Session configuration. SESSION_DRIVER is file, database or redis.
  */
 import { env } from '@plinthjs/core'
 
@@ -1867,6 +1857,7 @@ import { DbSeedCommand } from '../commands/db-seed-command.js'
 import { InspireCommand } from '../commands/inspire-command.js'
 import { KeyGenerateCommand } from '../commands/key-generate-command.js'
 import { MakeControllerCommand } from '../commands/make-controller-command.js'
+import { MakeJobCommand } from '../commands/make-job-command.js'
 import { MakeMiddlewareCommand } from '../commands/make-middleware-command.js'
 import { MakeMigrationCommand } from '../commands/make-migration-command.js'
 import { MakeModelCommand } from '../commands/make-model-command.js'
@@ -1875,6 +1866,9 @@ import { MigrateCommand } from '../commands/migrate-command.js'
 import { MigrateRefreshCommand } from '../commands/migrate-refresh-command.js'
 import { MigrateRollbackCommand } from '../commands/migrate-rollback-command.js'
 import { MigrateStatusCommand } from '../commands/migrate-status-command.js'
+import { QueueFailedCommand } from '../commands/queue-failed-command.js'
+import { QueueRetryCommand } from '../commands/queue-retry-command.js'
+import { QueueWorkCommand } from '../commands/queue-work-command.js'
 import { RouteListCommand } from '../commands/route-list-command.js'
 
 import type { Kernel } from '@plinthjs/console'
@@ -1895,6 +1889,10 @@ export function registerConsole(kernel: Kernel): void {
     .register(MakeMigrationCommand)
     .register(MakeSeederCommand)
     .register(MakeMiddlewareCommand)
+    .register(MakeJobCommand)
+    .register(QueueWorkCommand)
+    .register(QueueFailedCommand)
+    .register(QueueRetryCommand)
 }
 `
 
@@ -2085,317 +2083,6 @@ export function registerWebRoutes(router: Router): void {
 }
 `
 
-const homeControllerPlinth = `/**
- * Serves the welcome page. Renders the
- * src/resources/views/welcome.html template (which extends layouts/app) through the shared view helper,
- * so the navigation reflects whether the visitor is signed in.
- */
-import { Controller } from './controller.js'
-import { view } from '../support/view.js'
-
-import type { Request, Response } from '@plinthjs/http'
-
-export class HomeController extends Controller {
-  /** GET / - render the marketing landing page. */
-  index(request: Request): Response {
-    return view(request, 'welcome')
-  }
-}
-`
-
-const welcomePlinth = `@extends('layouts.app')
-
-@section('content')
-  <section class="hero">
-    <span class="eyebrow">Built on Plinth, for TypeScript</span>
-    <h1>Ship your idea on <span class="grad">{{ appName }}</span>.</h1>
-    <p class="lead">
-      A dependency-free TypeScript framework with batteries included: routing, an expressive query
-      builder, server-rendered views, and authentication - all wired up and ready to go.
-    </p>
-    <div class="cta">
-      @if (user)
-        <a class="btn btn-primary" href="/dashboard">Go to dashboard</a>
-      @else
-        <a class="btn btn-primary" href="/register">Get started</a>
-        <a class="btn btn-ghost" href="/login">Sign in</a>
-      @endif
-    </div>
-  </section>
-
-  <section class="features">
-    <article class="feature">
-      <div class="feature-icon">🔐</div>
-      <h3>Authentication, done</h3>
-      <p>Register, login, logout and a protected dashboard ship out of the box - sessions and scrypt password hashing included.</p>
-    </article>
-    <article class="feature">
-      <div class="feature-icon">🗄️</div>
-      <h3>Expressive data layer</h3>
-      <p>A fluent query builder over SQLite (via <code>node:sqlite</code>) with migrations, seeders, and factories. Zero native deps.</p>
-    </article>
-    <article class="feature">
-      <div class="feature-icon">⚡</div>
-      <h3>Plinth console</h3>
-      <p>Run <code>npx plinth migrate</code>, scaffold commands, and automate tasks with a familiar console kernel.</p>
-    </article>
-  </section>
-@endsection
-`
-
-// ── PLINTH auth views (layout + login + register + dashboard) ────────────────────
-
-const layoutPlinth = `<!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>{{ appName }}</title>
-    <style>
-      :root {
-        --bg: #0b1120;
-        --panel: #111a2e;
-        --panel-2: #16213c;
-        --border: #243049;
-        --text: #e6ecf8;
-        --muted: #94a3b8;
-        --brand: #6366f1;
-        --brand-2: #8b5cf6;
-        --accent: #22d3ee;
-        --danger: #f87171;
-        --ok: #34d399;
-      }
-      * { box-sizing: border-box; }
-      body {
-        margin: 0;
-        min-height: 100vh;
-        font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-        color: var(--text);
-        background:
-          radial-gradient(1100px 600px at 80% -10%, rgba(139, 92, 246, 0.18), transparent 60%),
-          radial-gradient(900px 500px at 0% 0%, rgba(34, 211, 238, 0.12), transparent 55%),
-          var(--bg);
-        display: flex;
-        flex-direction: column;
-      }
-      a { color: inherit; text-decoration: none; }
-      .nav {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 1rem;
-        padding: 1.1rem clamp(1rem, 5vw, 3rem);
-        border-bottom: 1px solid var(--border);
-        backdrop-filter: blur(6px);
-      }
-      .brand { display: flex; align-items: center; gap: 0.6rem; font-weight: 700; font-size: 1.15rem; }
-      .brand .dot {
-        width: 1.6rem; height: 1.6rem; border-radius: 0.5rem;
-        background: linear-gradient(135deg, var(--brand), var(--brand-2));
-        box-shadow: 0 6px 20px rgba(99, 102, 241, 0.45);
-      }
-      .nav-links { display: flex; align-items: center; gap: 0.5rem; }
-      .btn {
-        display: inline-flex; align-items: center; justify-content: center;
-        padding: 0.6rem 1.1rem; border-radius: 0.7rem; font-weight: 600; font-size: 0.95rem;
-        border: 1px solid transparent; cursor: pointer; transition: transform 0.05s ease, background 0.2s ease;
-      }
-      .btn:active { transform: translateY(1px); }
-      .btn-primary { background: linear-gradient(135deg, var(--brand), var(--brand-2)); color: white; }
-      .btn-primary:hover { filter: brightness(1.07); }
-      .btn-ghost { border-color: var(--border); color: var(--text); background: transparent; }
-      .btn-ghost:hover { background: var(--panel-2); }
-      .btn-block { width: 100%; }
-      .nav-links a.link { padding: 0.6rem 0.9rem; color: var(--muted); font-weight: 600; }
-      .nav-links a.link:hover { color: var(--text); }
-      .logout { display: inline; margin: 0; }
-      .main { flex: 1; padding: clamp(2rem, 6vw, 5rem) clamp(1rem, 5vw, 3rem); }
-      .flash {
-        max-width: 60rem; margin: 0 auto 1.5rem; padding: 0.85rem 1.1rem;
-        border-radius: 0.7rem; border: 1px solid rgba(52, 211, 153, 0.4);
-        background: rgba(52, 211, 153, 0.12); color: var(--ok); font-weight: 600;
-      }
-      .hero { max-width: 52rem; margin: 0 auto; text-align: center; }
-      .eyebrow {
-        display: inline-block; padding: 0.35rem 0.8rem; border-radius: 999px;
-        border: 1px solid var(--border); background: var(--panel); color: var(--muted);
-        font-size: 0.8rem; font-weight: 600; letter-spacing: 0.02em; margin-bottom: 1.4rem;
-      }
-      .hero h1 { font-size: clamp(2.2rem, 6vw, 3.6rem); line-height: 1.05; margin: 0 0 1rem; letter-spacing: -0.02em; }
-      .grad { background: linear-gradient(135deg, var(--accent), var(--brand-2)); -webkit-background-clip: text; background-clip: text; color: transparent; }
-      .lead { font-size: 1.15rem; color: var(--muted); max-width: 38rem; margin: 0 auto 2rem; }
-      .cta { display: flex; gap: 0.8rem; justify-content: center; flex-wrap: wrap; }
-      .features { max-width: 62rem; margin: 4rem auto 0; display: grid; gap: 1.2rem; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); }
-      .feature { padding: 1.5rem; border-radius: 1rem; border: 1px solid var(--border); background: linear-gradient(180deg, var(--panel), var(--panel-2)); }
-      .feature-icon { font-size: 1.8rem; }
-      .feature h3 { margin: 0.8rem 0 0.4rem; font-size: 1.1rem; }
-      .feature p { margin: 0; color: var(--muted); font-size: 0.95rem; line-height: 1.5; }
-      .auth-wrap { max-width: 26rem; margin: 0 auto; }
-      .card { padding: 2rem; border-radius: 1rem; border: 1px solid var(--border); background: linear-gradient(180deg, var(--panel), var(--panel-2)); box-shadow: 0 30px 60px -30px rgba(0, 0, 0, 0.6); }
-      .card h1 { margin: 0 0 0.3rem; font-size: 1.6rem; }
-      .card .sub { margin: 0 0 1.5rem; color: var(--muted); }
-      .field { margin-bottom: 1.1rem; }
-      .field label { display: block; margin-bottom: 0.4rem; font-size: 0.9rem; font-weight: 600; color: var(--muted); }
-      .field input {
-        width: 100%; padding: 0.7rem 0.85rem; border-radius: 0.6rem;
-        border: 1px solid var(--border); background: #0c1426; color: var(--text); font-size: 0.95rem;
-      }
-      .field input:focus { outline: none; border-color: var(--brand); box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.25); }
-      .field .error { display: block; margin-top: 0.4rem; color: var(--danger); font-size: 0.85rem; }
-      .demo-note {
-        margin-bottom: 1.4rem; padding: 0.75rem 0.9rem; border-radius: 0.6rem;
-        border: 1px dashed var(--border); background: rgba(34, 211, 238, 0.07);
-        color: var(--muted); font-size: 0.85rem; line-height: 1.5;
-      }
-      .demo-note strong { color: var(--text); }
-      .form-foot { margin-top: 1.4rem; text-align: center; color: var(--muted); font-size: 0.9rem; }
-      .form-foot a { color: var(--accent); font-weight: 600; }
-      .grid { display: grid; gap: 1.2rem; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); margin-top: 1.5rem; }
-      .stat { padding: 1.3rem; border-radius: 1rem; border: 1px solid var(--border); background: linear-gradient(180deg, var(--panel), var(--panel-2)); }
-      .stat .label { color: var(--muted); font-size: 0.85rem; }
-      .stat .value { font-size: 1.5rem; font-weight: 700; margin-top: 0.3rem; }
-      .page-head { max-width: 60rem; margin: 0 auto; }
-      .page-head h1 { margin: 0 0 0.3rem; font-size: 1.9rem; }
-      .page-head p { margin: 0; color: var(--muted); }
-      .dashboard { max-width: 60rem; margin: 0 auto; }
-      .footer { padding: 1.5rem; text-align: center; color: var(--muted); font-size: 0.85rem; border-top: 1px solid var(--border); }
-      code { background: #0c1426; padding: 0.12rem 0.4rem; border-radius: 0.3rem; font-size: 0.85em; }
-    </style>
-  </head>
-  <body>
-    <nav class="nav">
-      <a class="brand" href="/"><span class="dot"></span>{{ appName }}</a>
-      <div class="nav-links">
-        @if (user)
-          <a class="link" href="/dashboard">Dashboard</a>
-          <form class="logout" method="POST" action="/logout">
-            <input type="hidden" name="_token" value="{{ csrf }}" />
-            <button type="submit" class="btn btn-ghost">Log out</button>
-          </form>
-        @else
-          <a class="link" href="/login">Log in</a>
-          <a class="btn btn-primary" href="/register">Register</a>
-        @endif
-      </div>
-    </nav>
-    <main class="main">
-      @if (status)
-        <div class="flash">{{ status }}</div>
-      @endif
-      @yield('content')
-    </main>
-    <footer class="footer">Built with Plinth - the dependency-free TypeScript framework.</footer>
-  </body>
-</html>
-`
-
-const loginPlinth = `@extends('layouts.app')
-
-@section('content')
-  <div class="auth-wrap">
-    <div class="card">
-      <h1>Welcome back</h1>
-      <p class="sub">Sign in to your {{ appName }} account.</p>
-      <div class="demo-note">
-        <strong>Demo account</strong> - pre-filled below. Run <code>npx plinth db:seed</code> once to create it.<br />
-        <code>{{ demoEmail }}</code> / <code>{{ demoPassword }}</code>
-      </div>
-      <form method="POST" action="/login">
-        <input type="hidden" name="_token" value="{{ csrf }}" />
-        <div class="field">
-          <label for="email">Email</label>
-          <input id="email" type="email" name="email" value="{{ old('email', demoEmail) }}" autocomplete="email" autofocus />
-          @if (errors.email)
-            <span class="error">{{ errors.email }}</span>
-          @endif
-        </div>
-        <div class="field">
-          <label for="password">Password</label>
-          <input id="password" type="password" name="password" value="{{ demoPassword }}" autocomplete="current-password" />
-          @if (errors.password)
-            <span class="error">{{ errors.password }}</span>
-          @endif
-        </div>
-        <button type="submit" class="btn btn-primary btn-block">Log in</button>
-      </form>
-      <p class="form-foot">New here? <a href="/register">Create an account</a></p>
-    </div>
-  </div>
-@endsection
-`
-
-const registerPlinth = `@extends('layouts.app')
-
-@section('content')
-  <div class="auth-wrap">
-    <div class="card">
-      <h1>Create your account</h1>
-      <p class="sub">Get started with {{ appName }} in seconds.</p>
-      <form method="POST" action="/register">
-        <input type="hidden" name="_token" value="{{ csrf }}" />
-        <div class="field">
-          <label for="name">Name</label>
-          <input id="name" type="text" name="name" value="{{ old('name') }}" autocomplete="name" autofocus />
-          @if (errors.name)
-            <span class="error">{{ errors.name }}</span>
-          @endif
-        </div>
-        <div class="field">
-          <label for="email">Email</label>
-          <input id="email" type="email" name="email" value="{{ old('email') }}" autocomplete="email" />
-          @if (errors.email)
-            <span class="error">{{ errors.email }}</span>
-          @endif
-        </div>
-        <div class="field">
-          <label for="password">Password</label>
-          <input id="password" type="password" name="password" autocomplete="new-password" />
-          @if (errors.password)
-            <span class="error">{{ errors.password }}</span>
-          @endif
-        </div>
-        <div class="field">
-          <label for="password_confirmation">Confirm password</label>
-          <input id="password_confirmation" type="password" name="password_confirmation" autocomplete="new-password" />
-        </div>
-        <button type="submit" class="btn btn-primary btn-block">Create account</button>
-      </form>
-      <p class="form-foot">Already registered? <a href="/login">Log in</a></p>
-    </div>
-  </div>
-@endsection
-`
-
-const dashboardPlinth = `@extends('layouts.app')
-
-@section('content')
-  <div class="dashboard">
-    <div class="page-head">
-      <h1>Welcome back, {{ user.name }} 👋</h1>
-      <p>You are signed in to your {{ appName }} dashboard.</p>
-    </div>
-    <div class="grid">
-      <div class="stat">
-        <div class="label">Signed in as</div>
-        <div class="value">{{ user.email }}</div>
-      </div>
-      <div class="stat">
-        <div class="label">Account ID</div>
-        <div class="value">#{{ user.id }}</div>
-      </div>
-      <div class="stat">
-        <div class="label">Member since</div>
-        <div class="value">{{ user.created_at }}</div>
-      </div>
-    </div>
-    <p style="margin-top:2rem;color:var(--muted)">
-      This protected page is rendered by <code>DashboardController</code> and guarded by the
-      <code>authenticate</code> middleware. Edit <code>src/resources/views/dashboard.html</code> to build out your app.
-    </p>
-  </div>
-@endsection
-`
-
 // ── PLINTH auth wiring (providers, user provider, middleware, controllers, helpers) ──
 
 const authServiceProvider = `/**
@@ -2405,13 +2092,20 @@ const authServiceProvider = `/**
  */
 import { ServiceProvider } from '@plinthjs/core'
 import { Hasher } from '@plinthjs/encryption'
-import { DatabaseSessionStore, FileSessionStore, SessionManager } from '@plinthjs/session'
+import {
+  CacheSessionStore,
+  DatabaseSessionStore,
+  FileSessionStore,
+  SessionManager,
+} from '@plinthjs/session'
 
 import { resolve } from 'node:path'
 
 import { DatabaseUserProvider } from '../auth/database-user-provider.js'
 import { DB } from './app-service-provider.js'
+import { CACHE } from './cache-service-provider.js'
 
+import type { CacheManager } from '@plinthjs/cache'
 import type { Connection } from '@plinthjs/database'
 import type { SessionStore } from '@plinthjs/session'
 
@@ -2434,17 +2128,30 @@ export class AuthServiceProvider extends ServiceProvider {
     )
   }
 
-  /** Build the session store for the configured SESSION_DRIVER (\`file\` default, or \`database\`). */
+  /** Build the session store for the configured SESSION_DRIVER (\`file\`, \`database\` or \`redis\`). */
   private makeSessionStore(): SessionStore {
     const config = this.app.config
     const lifetimeSeconds = config.integer('session.lifetime', 120) * 60
-    if (config.string('session.driver', 'file') === 'database') {
-      return new DatabaseSessionStore(this.app.make<Connection>(DB), {
-        table: config.string('session.table', 'sessions'),
-        lifetimeSeconds,
-      })
+    const driver = config.string('session.driver', 'file')
+    switch (driver) {
+      case 'file':
+        return new FileSessionStore(
+          resolve(config.string('session.files', 'storage/framework/sessions')),
+        )
+      case 'database':
+        return new DatabaseSessionStore(this.app.make<Connection>(DB), {
+          table: config.string('session.table', 'sessions'),
+          lifetimeSeconds,
+        })
+      case 'redis':
+        // The redis cache store (config/cache.ts), so flushing that store also logs everyone out.
+        return new CacheSessionStore(this.app.make<CacheManager>(CACHE).store('redis'), {
+          lifetimeSeconds,
+          prefix: 'session:',
+        })
+      default:
+        throw new Error(\`Unknown SESSION_DRIVER [\${driver}]. Use file, database or redis.\`)
     }
-    return new FileSessionStore(resolve(config.string('session.files', 'storage/framework/sessions')))
   }
 }
 `
@@ -2655,9 +2362,19 @@ function viewEngine(): ViewEngine {
  * page needs (csrf, user, errors, old, status). Returns a Response so controllers just
  * \`return view(request, 'welcome')\` - the familiar \`view()\` helper.
  */
-export function view(request: Request, name: string, data: Record<string, unknown> = {}): Response {
+export function view(
+  request: Request,
+  name: string,
+  data: Record<string, unknown> = {},
+  status = 200,
+): Response {
   const session = getSession(request)
-  const errors = session?.get<Record<string, string>>('errors') ?? {}
+  // Validation flashes a list of messages per field; pages show the first.
+  const errors = Object.fromEntries(
+    Object.entries(session?.get<Record<string, string | string[]>>('errors') ?? {}).map(
+      ([field, messages]) => [field, Array.isArray(messages) ? messages[0] : messages],
+    ),
+  )
   const old = (key: string, fallback = ''): unknown => {
     const value = session?.getOldInput(key)
     return value === null || value === undefined ? fallback : value
@@ -2671,6 +2388,7 @@ export function view(request: Request, name: string, data: Record<string, unknow
       old,
       ...data,
     }),
+    status,
   )
 }
 `
@@ -2795,23 +2513,6 @@ export function shareCurrentUser(application: Application): Middleware {
 }
 `
 
-const dashboardController = `/**
- * The dashboard - the protected landing area after sign-in. Guarded by the \`authenticate\` middleware,
- * so \`currentUser()\` is always present here.
- */
-import { Controller } from './controller.js'
-import { view } from '../support/view.js'
-
-import type { Request, Response } from '@plinthjs/http'
-
-export class DashboardController extends Controller {
-  /** GET /dashboard - render the authenticated dashboard. */
-  index(request: Request): Response {
-    return view(request, 'dashboard')
-  }
-}
-`
-
 const registeredUserController = `/**
  * Registration. Shows the form and creates
  * the user (hashing the password with scrypt), then signs them in and sends them to the dashboard.
@@ -2820,14 +2521,18 @@ import { session } from '@plinthjs/session'
 import { validate } from '@plinthjs/validation'
 
 import { Controller } from '../controller.js'
+import { SendWelcomeEmail } from '../../jobs/send-welcome-email.js'
+import { LOGGER } from '../../providers/app-service-provider.js'
 import { HASHER } from '../../providers/auth-service-provider.js'
 import { auth } from '../../support/auth.js'
 import { app, db } from '../../support/container.js'
 import { redirect } from '../../support/http.js'
+import { dispatch } from '../../support/queue.js'
 import { view } from '../../support/view.js'
 
 import type { Hasher } from '@plinthjs/encryption'
 import type { Request, Response } from '@plinthjs/http'
+import type { Logger } from '@plinthjs/logging'
 
 export class RegisteredUserController extends Controller {
   /** GET /register - show the registration form. */
@@ -2837,11 +2542,18 @@ export class RegisteredUserController extends Controller {
 
   /** POST /register - validate, create the user, sign in, and redirect to the dashboard. */
   async store(request: Request): Promise<Response> {
-    await validate(request, {
-      name: 'required|string|max:255',
-      email: 'required|email|max:255',
-      password: 'required|string|min:8|confirmed',
-    })
+    await validate(
+      request,
+      {
+        name: 'required|string|max:255',
+        email: 'required|email|max:255',
+        password: 'required|string|min:8|confirmed',
+      },
+      {
+        'password.min': 'Use at least 8 characters.',
+        'password.confirmed': 'The two passwords do not match.',
+      },
+    )
     const name = request.string('name')
     const email = request.string('email')
 
@@ -2868,7 +2580,14 @@ export class RegisteredUserController extends Controller {
 
     await auth(request).loginUsingId(id)
     session(request).regenerate()
-    session(request).flash('status', 'Welcome aboard! Your account is ready.')
+    session(request).flash('status', 'Your account is ready.')
+
+    try {
+      await dispatch(new SendWelcomeEmail(id))
+    } catch (error) {
+      // The account exists either way: a queue that is down must not turn sign-up into an error.
+      app().make<Logger>(LOGGER).error('Could not queue the welcome email', { error: String(error) })
+    }
 
     return redirect('/dashboard')
   }
@@ -2886,15 +2605,20 @@ import { validate } from '@plinthjs/validation'
 import { Controller } from '../controller.js'
 import { DEMO_EMAIL, DEMO_PASSWORD } from '../../database/seeders/database-seeder.js'
 import { auth } from '../../support/auth.js'
+import { app } from '../../support/container.js'
 import { redirect } from '../../support/http.js'
 import { view } from '../../support/view.js'
 
 import type { Request, Response } from '@plinthjs/http'
 
 export class AuthenticatedSessionController extends Controller {
-  /** GET /login - show the login form, pre-filled with the seeded demo account. */
+  /** GET /login - show the login form, filled in with the seeded demo account outside production. */
   create(request: Request): Response {
-    return view(request, 'auth.login', { demoEmail: DEMO_EMAIL, demoPassword: DEMO_PASSWORD })
+    const demo = app().config.string('app.env', 'production') !== 'production'
+    return view(request, 'auth.login', {
+      demoEmail: demo ? DEMO_EMAIL : '',
+      demoPassword: demo ? DEMO_PASSWORD : '',
+    })
   }
 
   /** POST /login - validate, attempt the credentials, and redirect to the dashboard on success. */
@@ -2927,7 +2651,14 @@ const publicIndexPlinth = `/**
  * and serves it over node:http.
  */
 import { env } from '@plinthjs/core'
-import { gracefulShutdown, HttpKernel, Router, securityHeaders, serve } from '@plinthjs/http'
+import {
+  EXCEPTION_HANDLER,
+  gracefulShutdown,
+  HttpKernel,
+  Router,
+  securityHeaders,
+  serve,
+} from '@plinthjs/http'
 import { startSession, verifyCsrfToken } from '@plinthjs/session'
 
 import { createApplication, ensureAppKey } from './bootstrap/app.js'
@@ -2935,8 +2666,10 @@ import { shareCurrentUser } from './middleware/share-current-user.js'
 import { closeDatabase } from './providers/app-service-provider.js'
 import { SESSION_MANAGER } from './providers/auth-service-provider.js'
 import { setApplication } from './support/container.js'
+import { registerErrorPages } from './support/errors.js'
 import { registerWebRoutes } from './routes/web.js'
 
+import type { ExceptionHandler } from '@plinthjs/http'
 import type { SessionManager } from '@plinthjs/session'
 
 async function bootstrap(): Promise<void> {
@@ -2948,6 +2681,8 @@ async function bootstrap(): Promise<void> {
   const production = config.string('app.env', 'production') === 'production'
   const domain = config.get<string | null>('session.domain', null)
   const manager = app.make<SessionManager>(SESSION_MANAGER)
+
+  registerErrorPages(app.make<ExceptionHandler>(EXCEPTION_HANDLER), config.boolean('app.debug', false))
 
   const router = new Router()
   registerWebRoutes(router)
@@ -3067,23 +2802,12 @@ export class HomeController extends Controller {
 
   /** GET /api/message - the JSON the frontend fetches on mount. */
   message(_request: Request): Response {
-    return Response.json({ message: 'Hello from Plinth 👋' })
+    return Response.json({ message: 'Hello from Plinth' })
   }
 }
 
 function shell(head: string): string {
-  return \`<!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>{{name}}</title>
-    \${head}
-  </head>
-  <body>
-    <div id="app"></div>
-  </body>
-</html>\`
+  return \`${spaShell}\`
 }
 `
 
@@ -3121,33 +2845,12 @@ export class HomeController extends Controller {
 
   /** GET /api/message - the JSON the frontend fetches on mount. */
   message(_request: Request): Response {
-    return Response.json({ message: 'Hello from Plinth 👋' })
+    return Response.json({ message: 'Hello from Plinth' })
   }
 }
 
 function shell(head: string): string {
-  return \`<!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>{{name}}</title>
-    \${head}
-  </head>
-  <body>
-    <div id="app"></div>
-  </body>
-</html>\`
-}
-`
-
-const appCss = `:root {
-  color-scheme: light dark;
-}
-
-body {
-  margin: 0;
-  font-family: system-ui, sans-serif;
+  return \`${spaShell}\`
 }
 `
 
@@ -3169,46 +2872,6 @@ export default defineConfig({
 })
 `
 
-const reactEntry = `import '../css/app.css'
-
-import { StrictMode, useEffect, useState } from 'react'
-import { createRoot } from 'react-dom/client'
-
-function App() {
-  const [message, setMessage] = useState('Loading…')
-
-  useEffect(() => {
-    fetch('/api/message')
-      .then((response) => response.json() as Promise<{ message: string }>)
-      .then((data) => {
-        setMessage(data.message)
-      })
-      .catch(() => {
-        setMessage('Could not reach the API.')
-      })
-  }, [])
-
-  return (
-    <main className="card">
-      <h1>{{name}}</h1>
-      <p>
-        A Plinth + React app. Edit <code>src/resources/js/app.tsx</code> and save.
-      </p>
-      <p>{message}</p>
-    </main>
-  )
-}
-
-const container = document.querySelector('#app')
-if (container) {
-  createRoot(container).render(
-    <StrictMode>
-      <App />
-    </StrictMode>,
-  )
-}
-`
-
 const vueEntry = `import '../css/app.css'
 
 import { createApp } from 'vue'
@@ -3216,31 +2879,6 @@ import { createApp } from 'vue'
 import App from './App.vue'
 
 createApp(App).mount('#app')
-`
-
-const vueApp = `<script setup lang="ts">
-import { onMounted, ref } from 'vue'
-
-const message = ref('Loading…')
-
-onMounted(async () => {
-  try {
-    const response = await fetch('/api/message')
-    const data = (await response.json()) as { message: string }
-    message.value = data.message
-  } catch {
-    message.value = 'Could not reach the API.'
-  }
-})
-</script>
-
-<template>
-  <main class="card">
-    <h1>{{name}}</h1>
-    <p>A Plinth + Vue app. Edit <code>src/resources/js/App.vue</code> and save.</p>
-    <p>{{ message }}</p>
-  </main>
-</template>
 `
 
 const vueShim = `declare module '*.vue' {
@@ -3363,6 +3001,7 @@ const plinthPackageJson = `{
     "@plinthjs/http": "{{plinthVersion}}",
     "@plinthjs/logging": "{{plinthVersion}}",
     "@plinthjs/mail": "{{plinthVersion}}",
+    "@plinthjs/queue": "{{plinthVersion}}",
     "@plinthjs/rate-limiter": "{{plinthVersion}}",
     "@plinthjs/redis": "{{plinthVersion}}",
     "@plinthjs/session": "{{plinthVersion}}",
@@ -3406,6 +3045,7 @@ const apiPackageJson = `{
     "@plinthjs/http": "{{plinthVersion}}",
     "@plinthjs/logging": "{{plinthVersion}}",
     "@plinthjs/mail": "{{plinthVersion}}",
+    "@plinthjs/queue": "{{plinthVersion}}",
     "@plinthjs/rate-limiter": "{{plinthVersion}}",
     "@plinthjs/redis": "{{plinthVersion}}",
     "@plinthjs/validation": "{{plinthVersion}}",
@@ -3449,6 +3089,7 @@ const reactPackageJson = `{
     "@plinthjs/http": "{{plinthVersion}}",
     "@plinthjs/logging": "{{plinthVersion}}",
     "@plinthjs/mail": "{{plinthVersion}}",
+    "@plinthjs/queue": "{{plinthVersion}}",
     "@plinthjs/rate-limiter": "{{plinthVersion}}",
     "@plinthjs/redis": "{{plinthVersion}}",
     "@plinthjs/vite": "{{plinthVersion}}",
@@ -3499,6 +3140,7 @@ const vuePackageJson = `{
     "@plinthjs/http": "{{plinthVersion}}",
     "@plinthjs/logging": "{{plinthVersion}}",
     "@plinthjs/mail": "{{plinthVersion}}",
+    "@plinthjs/queue": "{{plinthVersion}}",
     "@plinthjs/rate-limiter": "{{plinthVersion}}",
     "@plinthjs/redis": "{{plinthVersion}}",
     "@plinthjs/vite": "{{plinthVersion}}",
@@ -3715,6 +3357,13 @@ const sharedCore: readonly TemplateFile[] = [
   { path: 'src/providers/app-service-provider.ts', contents: appServiceProvider },
   { path: 'src/providers/cache-service-provider.ts', contents: cacheServiceProvider },
   { path: 'src/providers/mail-service-provider.ts', contents: mailServiceProvider },
+  { path: 'src/providers/redis-service-provider.ts', contents: redisServiceProvider },
+  { path: 'src/providers/queue-service-provider.ts', contents: queueServiceProvider },
+  { path: 'src/support/queue.ts', contents: supportQueue },
+  { path: 'src/commands/make-job-command.ts', contents: makeJobCommand },
+  { path: 'src/commands/queue-work-command.ts', contents: queueWorkCommand },
+  { path: 'src/commands/queue-failed-command.ts', contents: queueFailedCommand },
+  { path: 'src/commands/queue-retry-command.ts', contents: queueRetryCommand },
   {
     path: 'src/database/migrations/0001_01_01_000000_create_users_table.ts',
     contents: migrationCreateUsers,
@@ -3771,6 +3420,8 @@ const plinthFiles: readonly TemplateFile[] = [
   { path: '.gitignore', contents: gitignoreServer },
   { path: 'README.md', contents: plinthReadme },
   { path: 'src/bootstrap/providers.ts', contents: bootstrapProvidersPlinth },
+  { path: 'src/bootstrap/jobs.ts', contents: bootstrapJobsHtml },
+  { path: 'src/jobs/send-welcome-email.ts', contents: sendWelcomeEmailJob },
   { path: 'src/database/seeders/database-seeder.ts', contents: databaseSeederPlinth },
   { path: 'src/server.ts', contents: publicIndexPlinth },
   { path: 'src/routes/web.ts', contents: routesWebPlinth },
@@ -3780,13 +3431,14 @@ const plinthFiles: readonly TemplateFile[] = [
   // Support helpers (view(), forms, current user). The app() accessor is in the shared core.
   { path: 'src/support/auth.ts', contents: supportAuth },
   { path: 'src/support/view.ts', contents: supportView },
+  { path: 'src/support/errors.ts', contents: supportErrors },
   { path: 'src/bootstrap/router.ts', contents: bootstrapRouterWeb },
   // Middleware.
   { path: 'src/middleware/authenticate.ts', contents: middlewareAuthenticate },
   { path: 'src/middleware/redirect-if-authenticated.ts', contents: middlewareGuest },
   { path: 'src/middleware/share-current-user.ts', contents: middlewareShareCurrentUser },
   // Controllers.
-  { path: 'src/controllers/home-controller.ts', contents: homeControllerPlinth },
+  { path: 'src/controllers/home-controller.ts', contents: homeController },
   { path: 'src/controllers/dashboard-controller.ts', contents: dashboardController },
   {
     path: 'src/controllers/auth/registered-user-controller.ts',
@@ -3797,11 +3449,13 @@ const plinthFiles: readonly TemplateFile[] = [
     contents: authenticatedSessionController,
   },
   // Views (layout + landing + auth + dashboard).
-  { path: 'src/resources/views/layouts/app.html', contents: layoutPlinth },
-  { path: 'src/resources/views/welcome.html', contents: welcomePlinth },
-  { path: 'src/resources/views/auth/login.html', contents: loginPlinth },
-  { path: 'src/resources/views/auth/register.html', contents: registerPlinth },
-  { path: 'src/resources/views/dashboard.html', contents: dashboardPlinth },
+  { path: 'src/resources/views/layouts/app.html', contents: layoutView },
+  { path: 'src/resources/views/partials/styles.html', contents: appCss },
+  { path: 'src/resources/views/errors/error.html', contents: errorView },
+  { path: 'src/resources/views/welcome.html', contents: welcomeView },
+  { path: 'src/resources/views/auth/login.html', contents: loginView },
+  { path: 'src/resources/views/auth/register.html', contents: registerView },
+  { path: 'src/resources/views/dashboard.html', contents: dashboardView },
 ]
 
 /** The React web stack: a Vite-bundled React SPA served through the `@plinthjs/vite` glue. */
@@ -3811,13 +3465,14 @@ const reactFiles: readonly TemplateFile[] = [
   { path: '.gitignore', contents: gitignoreSpa },
   { path: 'README.md', contents: reactReadme },
   { path: 'src/bootstrap/providers.ts', contents: bootstrapProviders },
+  { path: 'src/bootstrap/jobs.ts', contents: bootstrapJobs },
   { path: 'src/bootstrap/router.ts', contents: bootstrapRouterWeb },
   { path: 'src/database/seeders/database-seeder.ts', contents: databaseSeeder },
   { path: 'src/server.ts', contents: publicIndexWeb },
   { path: 'src/routes/web.ts', contents: routesWebSpa },
   { path: 'src/controllers/home-controller.ts', contents: homeControllerReact },
   { path: 'vite.config.ts', contents: reactViteConfig },
-  { path: 'src/resources/js/app.tsx', contents: reactEntry },
+  { path: 'src/resources/js/app.tsx', contents: reactApp },
   { path: 'src/resources/css/app.css', contents: appCss },
   { path: 'src/resources/tsconfig.json', contents: reactResourcesTsconfig },
 ]
@@ -3829,6 +3484,7 @@ const vueFiles: readonly TemplateFile[] = [
   { path: '.gitignore', contents: gitignoreSpa },
   { path: 'README.md', contents: vueReadme },
   { path: 'src/bootstrap/providers.ts', contents: bootstrapProviders },
+  { path: 'src/bootstrap/jobs.ts', contents: bootstrapJobs },
   { path: 'src/bootstrap/router.ts', contents: bootstrapRouterWeb },
   { path: 'src/database/seeders/database-seeder.ts', contents: databaseSeeder },
   { path: 'src/server.ts', contents: publicIndexWeb },
@@ -3849,6 +3505,7 @@ const apiFiles: readonly TemplateFile[] = [
   { path: '.gitignore', contents: gitignoreServer },
   { path: 'README.md', contents: apiReadme },
   { path: 'src/bootstrap/providers.ts', contents: bootstrapProviders },
+  { path: 'src/bootstrap/jobs.ts', contents: bootstrapJobs },
   { path: 'src/bootstrap/router.ts', contents: bootstrapRouterApi },
   { path: 'src/database/seeders/database-seeder.ts', contents: databaseSeeder },
   { path: 'src/server.ts', contents: publicIndexApi },

@@ -19,7 +19,7 @@ import type { Batch, BatchResult, ConcurrencyDriver, DeferHandle } from './drive
 /** Builds a {@link ConcurrencyDriver} for a named driver on demand - the driver closure equivalent. */
 export type DriverFactory = () => ConcurrencyDriver
 
-/** Options for a {@link ConcurrencyManager} - the `config/concurrency.php` equivalent. */
+/** Options for a {@link ConcurrencyManager}. */
 export interface ConcurrencyManagerOptions {
   /** The driver name {@link ConcurrencyManager.driver} resolves when called with no argument. */
   default?: string
@@ -62,7 +62,7 @@ export class ConcurrencyManager implements ConcurrencyDriver {
   }
 
   /**
-   * Register (or replace) a driver factory under `name` - the `Concurrency::extend` equivalent. Drops
+   * Register (or replace) a driver factory under `name`. Drops
    * any previously resolved instance for that name so the next resolution rebuilds it. Returns `this`.
    */
   extend(name: string, factory: DriverFactory): this {
@@ -73,7 +73,7 @@ export class ConcurrencyManager implements ConcurrencyDriver {
 
   /**
    * Resolve the driver `name` (or the default driver), building it from the registered factory on
-   * first use and caching the instance - the `Concurrency::driver` equivalent. Throws when no factory
+   * first use and caching the instance. Throws when no factory
    * is registered for the name.
    */
   driver(name?: string): ConcurrencyDriver {
@@ -90,12 +90,12 @@ export class ConcurrencyManager implements ConcurrencyDriver {
     return driver
   }
 
-  /** Run a batch on the default driver - the `Concurrency::run` equivalent. See {@link ConcurrencyDriver.run}. */
+  /** Run a batch on the default driver. See {@link ConcurrencyDriver.run}. */
   run<B extends Batch<unknown>>(tasks: B): Promise<BatchResult<B>> {
     return this.driver().run(tasks)
   }
 
-  /** Defer a batch on the default driver - the `Concurrency::defer` equivalent. See {@link ConcurrencyDriver.defer}. */
+  /** Defer a batch on the default driver. See {@link ConcurrencyDriver.defer}. */
   defer(tasks: Batch<unknown>): DeferHandle {
     return this.driver().defer(tasks)
   }

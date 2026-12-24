@@ -17,7 +17,7 @@ export type { ChainResult } from './job'
 
 import type { BatchRepository } from './batch'
 import type { ChainResult, Job } from './job'
-import type { Queue } from './queue'
+import type { PushQueue } from './queue'
 
 /**
  * The database-transactions seam {@link Dispatcher.dispatch} consults for {@link Job.afterCommit}
@@ -63,7 +63,7 @@ export interface DispatcherOptions {
  *
  */
 export class Dispatcher {
-  private readonly defaultQueue: Queue
+  private readonly defaultQueue: PushQueue
   private readonly transactions: TransactionsAware | undefined
   private readonly batches: BatchRepository | undefined
 
@@ -72,20 +72,20 @@ export class Dispatcher {
    *                     to a fresh {@link SyncQueue}, which runs each job immediately.
    * @param options      The {@link TransactionsAware} and {@link BatchRepository} seams.
    */
-  constructor(defaultQueue: Queue = new SyncQueue(), options: DispatcherOptions = {}) {
+  constructor(defaultQueue: PushQueue = new SyncQueue(), options: DispatcherOptions = {}) {
     this.defaultQueue = defaultQueue
     this.transactions = options.transactions
     this.batches = options.batches
   }
 
   /**
-   * Dispatch a single job onto a queue - the `dispatch` equivalent. Uses {@link Dispatcher}'s default
+   * Dispatch a single job onto a queue. Uses {@link Dispatcher}'s default
    * queue unless an explicit `queue` is supplied. Returns once the queue has accepted (or, for the
    * sync driver, run) the job - except for an {@link Job.afterCommit} job dispatched while the
    * injected {@link TransactionsAware} seam reports an open transaction: that job is enqueued only
-   * when the transaction commits (the `afterCommit` equivalent).
+   * when the transaction commits.
    */
-  async dispatch(job: Job, queue: Queue = this.defaultQueue): Promise<void> {
+  async dispatch(job: Job, queue: PushQueue = this.defaultQueue): Promise<void> {
     if (job.afterCommit === true && this.transactions?.inTransaction() === true) {
       this.transactions.addAfterCommitCallback(async () => {
         await queue.push(job)
@@ -96,8 +96,7 @@ export class Dispatcher {
   }
 
   /**
-   * Run an ordered list of jobs one after another, stopping at the first failure - the
-   * `Bus::chain([...])->dispatch()` equivalent. Only the first job is pushed onto the queue, with
+   * Run an ordered list of jobs one after another, stopping at the first failure. Only the first job is pushed onto the queue, with
    * the rest of the chain carried on it; the worker pushes the next job when the current one
    * succeeds, so every chained job gets the queue's retries, backoff, middleware, `failed()` hook
    * and failed-job store. When a job exhausts its attempts the chain stops, the remaining jobs never
@@ -111,7 +110,7 @@ export class Dispatcher {
    */
   async dispatchChain(
     jobs: readonly Job[],
-    options: { queue?: Queue; onFailure?: (error: unknown) => void | Promise<void> } = {},
+    options: { queue?: PushQueue; onFailure?: (error: unknown) => void | Promise<void> } = {},
   ): Promise<ChainResult> {
     const state: ChainResult = {
       completed: jobs.length === 0,
@@ -126,7 +125,7 @@ export class Dispatcher {
   }
 
   /**
-   * Build a {@link Batch} over `jobs` - the `Bus::batch([...])` equivalent. The batch is stored in
+   * Build a {@link Batch} over `jobs`. The batch is stored in
    * the configured {@link BatchRepository} (when one was injected) and is not run until
    * {@link Batch.dispatch} is called; chain {@link Batch.onSuccess}/{@link Batch.onFailure}/
    * {@link Batch.onFinally}/{@link Batch.allowFailures} first to configure it.
@@ -138,8 +137,7 @@ export class Dispatcher {
   }
 
   /**
-   * Look a batch up by id in the configured {@link BatchRepository} - the `Bus::findBatch`
-   * equivalent. Returns `undefined` when no repository was injected or the id is unknown.
+   * Look a batch up by id in the configured {@link BatchRepository}. Returns `undefined` when no repository was injected or the id is unknown.
    */
   findBatch(id: string): Batch | undefined {
     // eslint-disable-next-line unicorn/no-array-callback-reference -- BatchRepository.find takes an id, not a predicate

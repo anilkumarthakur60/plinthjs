@@ -8,7 +8,7 @@
  */
 
 /**
- * The eight PSR-3 log levels - the `Psr\Log\LogLevel` equivalent. Listed here in ascending
+ * The eight PSR-3 log levels. Listed here in ascending
  * severity (`debug` is least severe, `emergency` most), which is also the iteration order of
  * {@link LOG_LEVELS}.
  */

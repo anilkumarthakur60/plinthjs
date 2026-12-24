@@ -320,6 +320,10 @@ mail.extendTransport('acme', (config) => new AcmeTransport(String(config.apiKey)
 
 ### Hosted services
 
+::: warning Experimental
+The `postmark`, `resend`, `mailgun` and `ses` transports are tested against stand-ins, not yet against the real services. Send yourself a test message before relying on one.
+:::
+
 `postmark`, `resend`, `mailgun` and `ses` call the service's HTTPS API with `fetch`, with no client library. Each returns the service's message id and, when the service refuses a message, throws a `MailHttpError` with the `status` and the service's explanation (`transient` is `true` for a network failure, 429 and 5xx).
 
 | Transport  | Config keys                                                           | Tags and metadata                                    |

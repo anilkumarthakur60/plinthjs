@@ -22,7 +22,7 @@ import type { LogLevel } from './level'
 export type LogContext = Record<string, unknown>
 
 /**
- * One emitted log entry - the `Monolog\LogRecord` equivalent. Immutable from a handler's view: the
+ * One emitted log entry. Immutable from a handler's view: the
  * {@link Logger} stamps `time` from its injected clock and merges any shared context into `context`
  * before handing the record over.
  */
@@ -40,14 +40,14 @@ export interface LogRecord {
 }
 
 /**
- * The handler contract - the `Monolog\Handler\HandlerInterface` equivalent. A handler advertises a
+ * The handler contract. A handler advertises a
  * minimum {@link Handler.level} and {@link Handler.handle}s records that meet it. {@link Handler.isHandling}
  * is the threshold check; the default implementations call it before doing any work.
  */
 export interface Handler {
   /** The minimum severity this handler acts on; records below it are ignored. */
   readonly level: LogLevel
-  /** Whether this handler would act on a record of `level` - the `isHandling` equivalent. */
+  /** Whether this handler would act on a record of `level`. */
   isHandling(level: LogLevel): boolean
   /** Consume a record (write/store/forward it). Called only for records at/above {@link Handler.level}. */
   handle(record: LogRecord): void
@@ -56,7 +56,7 @@ export interface Handler {
 /**
  * Shared base that implements the {@link Handler.level} threshold once. Subclasses implement
  * {@link AbstractHandler.write}; {@link AbstractHandler.handle} short-circuits below-threshold
- * records - the `Monolog\Handler\AbstractHandler` equivalent.
+ * records.
  */
 export abstract class AbstractHandler implements Handler {
   /**
@@ -100,8 +100,7 @@ export class ArrayHandler extends AbstractHandler {
 }
 
 /**
- * Turns a {@link LogRecord} into a single text line - the `Monolog\Formatter\LineFormatter`
- * equivalent. Implementations must be pure (no clock/IO) so output is deterministic.
+ * Turns a {@link LogRecord} into a single text line. Implementations must be pure (no clock/IO) so output is deterministic.
  */
 export interface Formatter {
   /** Render a record to a one-line string. */
@@ -202,13 +201,13 @@ export class StackHandler extends AbstractHandler {
     this.handlers = [...handlers]
   }
 
-  /** Append a handler to the fan-out list - the `pushHandler` equivalent. Returns `this`. */
+  /** Append a handler to the fan-out list. Returns `this`. */
   pushHandler(handler: Handler): this {
     this.handlers.push(handler)
     return this
   }
 
-  /** A snapshot copy of the underlying handlers - the `getHandlers` equivalent. */
+  /** A snapshot copy of the underlying handlers. */
   getHandlers(): Handler[] {
     return [...this.handlers]
   }

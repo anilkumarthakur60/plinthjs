@@ -23,8 +23,7 @@ import type { Notifiable } from './notifiable'
  */
 export abstract class Notification {
   /**
-   * The channels this notification should be delivered on for `notifiable` - the
-   * `Notification::via($notifiable)` equivalent. Returns channel names (e.g. `['mail', 'database']`)
+   * The channels this notification should be delivered on for `notifiable`. Returns channel names (e.g. `['mail', 'database']`)
    * the {@link NotificationSender} then resolves against its channel registry.
    *
    * @param notifiable The recipient, so routing can vary per recipient (e.g. honour preferences).
@@ -32,8 +31,7 @@ export abstract class Notification {
   abstract via(notifiable: Notifiable): string[]
 
   /**
-   * Gate whether this notification should actually be delivered to `notifiable` on `channel` - the
-   * `Notification::shouldSend($notifiable, $channel)` equivalent. Returning `false` skips that one
+   * Gate whether this notification should actually be delivered to `notifiable` on `channel`. Returning `false` skips that one
    * channel for that one recipient (the others still send). The base allows every channel; override
    * to honour per-recipient, per-channel preferences. Consulted by {@link NotificationSender} after
    * {@link Notification.via} but before the channel runs.
@@ -46,7 +44,7 @@ export abstract class Notification {
   }
 
   /**
-   * The notification's array representation - the `Notification::toArray` equivalent, and the
+   * The notification's array representation, and the
    * default source for {@link Notification.toDatabase}. Override in subclasses that use array- or
    * database-backed channels; the base throws to flag the missing implementation.
    *
@@ -57,7 +55,7 @@ export abstract class Notification {
   }
 
   /**
-   * The notification's mail representation - the `Notification::toMail` equivalent. Override in
+   * The notification's mail representation. Override in
    * subclasses delivered on the `mail` channel to return a built {@link MailMessage}; the base
    * throws to flag the missing implementation.
    *
@@ -79,7 +77,7 @@ export abstract class Notification {
   }
 
   /**
-   * The notification's broadcast representation - the `Notification::toBroadcast` equivalent.
+   * The notification's broadcast representation.
    * Defaults to wrapping {@link Notification.toArray} in a {@link BroadcastMessage}, exactly as
    * the usual `BroadcastChannel` falls back when no `toBroadcast` is written; override when the
    * broadcast payload should differ from the array shape.

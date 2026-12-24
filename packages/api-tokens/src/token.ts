@@ -74,7 +74,7 @@ export class PersonalAccessToken implements PersonalAccessTokenAttributes {
     this.createdAt = attributes.createdAt
   }
 
-  /** Build a token from a plain attributes object. The `PersonalAccessToken::make()` equivalent. */
+  /** Build a token from a plain attributes object. */
   static from(attributes: PersonalAccessTokenAttributes): PersonalAccessToken {
     return new PersonalAccessToken(attributes)
   }

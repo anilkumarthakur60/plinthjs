@@ -108,7 +108,7 @@ export class PendingMail {
   }
 
   /**
-   * Apply the captured recipients to the mailable and queue it - the `Mail::to(...)->queue(...)` equivalent. Recipients are layered on before any later `build()`.
+   * Apply the captured recipients to the mailable and queue it. Recipients are layered on before any later `build()`.
    */
   queue(mailable: Sendable): Promise<void> {
     this.apply(mailable)
@@ -116,7 +116,7 @@ export class PendingMail {
   }
 
   /**
-   * Apply the captured recipients to the mailable and queue it for delayed delivery - the `Mail::to(...)->later($delay, ...)` equivalent.
+   * Apply the captured recipients to the mailable and queue it for delayed delivery.
    */
   later(delaySeconds: number, mailable: Sendable): Promise<void> {
     this.apply(mailable)
@@ -164,8 +164,7 @@ export class Mailer {
   }
 
   /**
-   * Set a global reply-to added to every message - the `Mailer::alwaysReplyTo()`
-   * equivalent. Appended alongside any reply-to addresses the mailable sets (deduplicated by
+   * Set a global reply-to added to every message. Appended alongside any reply-to addresses the mailable sets (deduplicated by
    * email, so a mailable that already replies to the same address is left untouched).
    */
   alwaysReplyTo(address: string | Address, name?: string): this {

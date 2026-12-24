@@ -104,8 +104,7 @@ export class Grammar {
   }
 
   /**
-   * Compile an insert that silently skips conflicting rows - `insert or ignore into …` - the
-   * `SQLiteGrammar::compileInsertOrIgnore` equivalent. MySQL (`insert ignore`) and Postgres
+   * Compile an insert that silently skips conflicting rows - `insert or ignore into …`. MySQL (`insert ignore`) and Postgres
    * (`on conflict do nothing`) override this.
    */
   compileInsertOrIgnore(table: string, rows: Row[]): CompiledQuery {
@@ -117,8 +116,7 @@ export class Grammar {
   }
 
   /**
-   * Compile an `insert into … (<columns>) <select>` from a subquery - the
-   * `Grammar::compileInsertUsing` equivalent.
+   * Compile an `insert into … (<columns>) <select>` from a subquery.
    */
   compileInsertUsing(table: string, columns: readonly string[], spec: QuerySpec): CompiledQuery {
     const select = this.compileSelect(spec)
@@ -321,8 +319,7 @@ export class Grammar {
 
   /**
    * Compile a `whereDate`/`whereDay`/`whereMonth`/`whereYear`/`whereTime` clause. SQLite extracts
-   * the part with `strftime` and compares against a text cast - the
-   * `SQLiteGrammar::dateBasedWhere` equivalent. MySQL/Postgres override with native functions.
+   * the part with `strftime` and compares against a text cast. MySQL/Postgres override with native functions.
    */
   protected compileDateBasedWhere(
     where: Extract<WhereClause, { type: 'date' }>,
@@ -358,7 +355,7 @@ export class Grammar {
 
   /**
    * Compile a `whereJsonContains`. SQLite has no `json_contains`, so membership is expressed as an
-   * `exists` over `json_each` - the `SQLiteGrammar::compileJsonContains` equivalent.
+   * `exists` over `json_each`.
    */
   protected compileJsonContains(
     where: Extract<WhereClause, { type: 'jsonContains' }>,
@@ -394,8 +391,7 @@ export class Grammar {
 
   /**
    * Wrap one operand of a compound (union) select. SQLite forbids parenthesising a bare compound
-   * operand, so it nests the select in a `from` subquery - the `SQLiteGrammar::wrapUnion`
-   * equivalent. Dialects that allow `(<select>)` operands override this.
+   * operand, so it nests the select in a `from` subquery. Dialects that allow `(<select>)` operands override this.
    */
   protected wrapUnion(sql: string): string {
     return `select * from (${sql})`
@@ -602,7 +598,7 @@ export class PostgresGrammar extends Grammar {
 
   /**
    * Append `returning <sequence>` so the driver can populate `lastInsertId` from the returned
-   * row - the `PostgresGrammar::compileInsertGetId` equivalent.
+   * row.
    */
   override compileInsertGetId(table: string, row: Row, sequence = 'id'): CompiledQuery {
     const insert = this.compileInsert(table, [row])

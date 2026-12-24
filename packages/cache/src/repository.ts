@@ -53,8 +53,7 @@ export interface RepositoryOptions {
   /** Async sleep used by blocking locks; injected so tests advance a fake clock. */
   sleep?: (ms: number) => Promise<void>
   /**
-   * Optional dispatcher cache events (`CacheHit`, `KeyWritten`, …) are announced through - the
-   * `Repository::setEventDispatcher` equivalent. When omitted, no event objects are even
+   * Optional dispatcher cache events (`CacheHit`, `KeyWritten`, …) are announced through. When omitted, no event objects are even
    * constructed, so the seam costs nothing unless it is wired up.
    */
   events?: CacheEventDispatcher
@@ -103,7 +102,7 @@ export class Repository {
   }
 
   /**
-   * Fetch a value by key, or `null` when missing/expired. The `Cache::get` equivalent. A stored
+   * Fetch a value by key, or `null` when missing/expired. A stored
    * `null` also reads back as `null`; use {@link Repository.has} to tell the two apart.
    */
   get<T = unknown>(key: string): Promise<T | null>
@@ -152,12 +151,12 @@ export class Repository {
     return result
   }
 
-  /** Alias of {@link Repository.many} - the `Cache::getMany` equivalent. */
+  /** Alias of {@link Repository.many}. */
   getMany<T = unknown>(keys: string[]): Promise<Record<string, T | null>> {
     return this.many<T>(keys)
   }
 
-  /** Store a value for `ttlSeconds` (or forever when omitted). The `Cache::put` equivalent. */
+  /** Store a value for `ttlSeconds` (or forever when omitted). */
   // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters -- T constrains value at the call site; removing it loses type-safe writes
   async put<T>(key: string, value: T, ttlSeconds?: number): Promise<boolean> {
     this.events?.dispatch(new WritingKey(this.storeName, key, value, ttlSeconds))
@@ -189,7 +188,7 @@ export class Repository {
     return ok
   }
 
-  /** Store only if absent, returning whether it was written. The `Cache::add` equivalent. */
+  /** Store only if absent, returning whether it was written. */
   // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters -- T constrains value at the call site; removing it loses type-safe writes
   async add<T>(key: string, value: T, ttlSeconds?: number): Promise<boolean> {
     this.events?.dispatch(new WritingKey(this.storeName, key, value, ttlSeconds))
@@ -201,7 +200,7 @@ export class Repository {
     return written
   }
 
-  /** Store a value that never expires. The `Cache::forever` equivalent. */
+  /** Store a value that never expires. */
   // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters -- T constrains value at the call site; removing it loses type-safe writes
   async forever<T>(key: string, value: T): Promise<boolean> {
     this.events?.dispatch(new WritingKey(this.storeName, key, value))
@@ -210,7 +209,7 @@ export class Repository {
     return written
   }
 
-  /** Remove a key, returning whether it existed. The `Cache::forget` equivalent. */
+  /** Remove a key, returning whether it existed. */
   async forget(key: string): Promise<boolean> {
     this.events?.dispatch(new ForgettingKey(this.storeName, key))
     const removed = await this.store.forget(key)
@@ -220,7 +219,7 @@ export class Repository {
     return removed
   }
 
-  /** Remove every key. The `Cache::flush` equivalent. */
+  /** Remove every key. */
   async flush(): Promise<boolean> {
     this.events?.dispatch(new CacheFlushing(this.storeName))
     const flushed = await this.store.flush()
@@ -230,29 +229,29 @@ export class Repository {
     return flushed
   }
 
-  /** Whether a live value exists for the key. The `Cache::has` equivalent. */
+  /** Whether a live value exists for the key. */
   has(key: string): Promise<boolean> {
     return this.store.has(key)
   }
 
-  /** Whether the key is absent/expired - the inverse of {@link Repository.has}. The `Cache::missing` equivalent. */
+  /** Whether the key is absent/expired - the inverse of {@link Repository.has}. */
   async missing(key: string): Promise<boolean> {
     return !(await this.has(key))
   }
 
-  /** Add `by` to a numeric key, returning the new value. The `Cache::increment` equivalent. */
+  /** Add `by` to a numeric key, returning the new value. */
   increment(key: string, by = 1): Promise<number> {
     return this.store.increment(key, by)
   }
 
-  /** Subtract `by` from a numeric key, returning the new value. The `Cache::decrement` equivalent. */
+  /** Subtract `by` from a numeric key, returning the new value. */
   decrement(key: string, by = 1): Promise<number> {
     return this.store.decrement(key, by)
   }
 
   /**
    * Return the cached value for `key`, or compute it via `callback`, store it for `ttlSeconds`, and
-   * return it. The `Cache::remember` equivalent: the callback runs exactly once per miss, so it
+   * return it. the callback runs exactly once per miss, so it
    * recomputes only after the entry expires.
    */
   async remember<T>(key: string, ttlSeconds: number, callback: () => T | Promise<T>): Promise<T> {
@@ -264,8 +263,7 @@ export class Repository {
   }
 
   /**
-   * Like {@link Repository.remember} but stores the computed value forever - the
-   * `Cache::rememberForever` equivalent.
+   * Like {@link Repository.remember} but stores the computed value forever.
    */
   async rememberForever<T>(key: string, callback: () => T | Promise<T>): Promise<T> {
     const cached = await this.lookup<T>(key)
@@ -275,13 +273,13 @@ export class Repository {
     return fresh
   }
 
-  /** Alias of {@link Repository.rememberForever} - the `Cache::sear` equivalent. */
+  /** Alias of {@link Repository.rememberForever}. */
   sear<T>(key: string, callback: () => T | Promise<T>): Promise<T> {
     return this.rememberForever<T>(key, callback)
   }
 
   /**
-   * Fetch a value and remove it in one shot - the `Cache::pull` equivalent. Returns `defaultValue`
+   * Fetch a value and remove it in one shot. Returns `defaultValue`
    * (default `null`) when the key is missing/expired, in which case the forget is a no-op.
    */
   async pull<T = unknown>(key: string, defaultValue: T | null = null): Promise<T | null> {
@@ -291,7 +289,7 @@ export class Repository {
   }
 
   /**
-   * Stale-while-revalidate caching - the `Cache::flexible` equivalent. `ttl` is `[fresh, stale]`
+   * Stale-while-revalidate caching. `ttl` is `[fresh, stale]`
    * in seconds: a value younger than `fresh` is returned as-is; one between `fresh` and `stale` is
    * returned immediately while a fire-and-forget refresh recomputes it in the background (guarded
    * by an atomic lock so concurrent stale readers trigger exactly one refresh); past `stale` the
@@ -340,7 +338,7 @@ export class Repository {
 
   /**
    * Refresh a key's expiry to `ttlSeconds` from now (forever when omitted) without changing its
-   * value - the `Cache::touch` equivalent. Uses the store's native {@link Store.touch} when it has
+   * value. Uses the store's native {@link Store.touch} when it has
    * one; otherwise falls back to reading the value and rewriting it with the new TTL. Returns
    * `false` when the key is absent/expired (an expired entry cannot be revived).
    */
@@ -354,7 +352,7 @@ export class Repository {
   }
 
   /**
-   * Fetch a string value - the `Cache::string` equivalent. Returns `defaultValue` on a miss and
+   * Fetch a string value. Returns `defaultValue` on a miss and
    * throws when the resolved value is not a string at runtime, like the conventional typed getters.
    *
    * @throws {TypeError} when the resolved value is not a string.
@@ -366,7 +364,7 @@ export class Repository {
   }
 
   /**
-   * Fetch an integer value - the `Cache::integer` equivalent. Returns `defaultValue` on a miss,
+   * Fetch an integer value. Returns `defaultValue` on a miss,
    * coerces integer-shaped strings (`'42'`) the way the conventional `FILTER_VALIDATE_INT` does, and
    * throws for anything else.
    *
@@ -382,7 +380,7 @@ export class Repository {
   }
 
   /**
-   * Fetch a float value - the `Cache::float` equivalent. Returns `defaultValue` on a miss, coerces
+   * Fetch a float value. Returns `defaultValue` on a miss, coerces
    * numeric strings (`'3.14'`) the way the conventional `FILTER_VALIDATE_FLOAT` does, and throws for
    * anything else.
    *
@@ -398,7 +396,7 @@ export class Repository {
   }
 
   /**
-   * Fetch a boolean value - the `Cache::boolean` equivalent. Returns `defaultValue` on a miss and
+   * Fetch a boolean value. Returns `defaultValue` on a miss and
    * throws when the resolved value is not a boolean.
    *
    * @throws {TypeError} when the resolved value is not a boolean.
@@ -410,7 +408,7 @@ export class Repository {
   }
 
   /**
-   * Fetch an array value - the `Cache::array` equivalent. Returns `defaultValue` on a miss and
+   * Fetch an array value. Returns `defaultValue` on a miss and
    * throws when the resolved value is not an array at runtime.
    *
    * @throws {TypeError} when the resolved value is not an array.
@@ -422,7 +420,7 @@ export class Repository {
   }
 
   /**
-   * Open a tag-scoped view of this cache - the `Cache::tags(['a', 'b'])` equivalent. Reads and
+   * Open a tag-scoped view of this cache. Reads and
    * writes through the returned {@link TaggedCache} are namespaced to the tag set, and its
    * `flush()` invalidates only entries stored under those tags (the tag-version technique).
    */
@@ -434,8 +432,7 @@ export class Repository {
   }
 
   /**
-   * Build an atomic {@link Lock} named `name`, optionally auto-expiring after `seconds` - the
-   * `Cache::lock` equivalent. The repository's injected clock/retry/sleep are forwarded so blocking
+   * Build an atomic {@link Lock} named `name`, optionally auto-expiring after `seconds`. The repository's injected clock/retry/sleep are forwarded so blocking
    * acquisition stays deterministic.
    */
   lock(name: string, seconds?: number): Lock {
@@ -452,7 +449,7 @@ export class Repository {
 
   /**
    * Run `callback` while holding the lock `name`, waiting up to `waitFor` seconds (default 10) for
-   * it - the `Cache::withoutOverlapping` equivalent. The lock is held until the callback ends, or
+   * it. The lock is held until the callback ends, or
    * for at most `lockFor` seconds when given.
    *
    * @throws {LockTimeoutError} when the lock is not free within `waitFor`.
@@ -466,7 +463,7 @@ export class Repository {
   }
 
   /**
-   * Start a concurrency limiter named `name` - the `Cache::funnel` equivalent. At most `limit`
+   * Start a concurrency limiter named `name`. At most `limit`
    * callers run its section at once; the rest wait (up to `block` seconds) for a slot.
    */
   funnel(name: string): ConcurrencyLimiter {
@@ -479,7 +476,7 @@ export class Repository {
 
   /**
    * A copy of this cache that remembers what it reads for the lifetime of the object (use one per
-   * request or job) - the `Cache::memo` equivalent. Writes drop the memoized value and go straight
+   * request or job). Writes drop the memoized value and go straight
    * to the underlying store.
    */
   memo(): Repository {

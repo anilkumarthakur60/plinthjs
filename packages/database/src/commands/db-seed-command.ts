@@ -1,5 +1,5 @@
 /**
- * `DbSeedCommand` - the `db:seed` equivalent. Runs `DatabaseSeeder` (or the seeder named by
+ * `DbSeedCommand`. Runs `DatabaseSeeder` (or the seeder named by
  * `--class`) loaded from the seeders directory, against the bound connection.
  */
 import { access } from 'node:fs/promises'

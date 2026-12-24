@@ -46,8 +46,7 @@ export type RunOptions = PretendOption
 /** {@link Migrator.rollback} options - the `migrate:rollback` command's `--step`/`--batch`. */
 export interface RollbackOptions extends PretendOption {
   /**
-   * Roll back this many individual migrations, most recent first across batch boundaries - the
-   * `--step` equivalent. Takes priority over {@link batch} when both are set.
+   * Roll back this many individual migrations, most recent first across batch boundaries. Takes priority over {@link batch} when both are set.
    */
   step?: number
   /** Roll back every migration in this specific batch number instead of counting back steps. */
@@ -154,8 +153,7 @@ export class Migrator {
   }
 
   /**
-   * Every migration's status: its recorded batch and whether it has run - the `migrate:status`
-   * equivalent. Ordered exactly as `migrations` is given (the caller sorts by filename, i.e.
+   * Every migration's status: its recorded batch and whether it has run. Ordered exactly as `migrations` is given (the caller sorts by filename, i.e.
    * chronologically), not by ledger order, so an unrun migration still shows up in place.
    */
   async status(migrations: MigrationEntry[]): Promise<MigrationStatusEntry[]> {
@@ -178,7 +176,7 @@ export class Migrator {
   /**
    * Apply every pending migration in order, each inside its own transaction, recording it under
    * the next batch number. Returns the names actually run (or, under `pretend`, the names that
-   * *would* run). The `migrate` command equivalent.
+   * *would* run).
    */
   async run(migrations: MigrationEntry[], options: RunOptions = {}): Promise<string[]> {
     await this.ensureMigrationsTable()
@@ -203,8 +201,7 @@ export class Migrator {
   }
 
   /**
-   * The migration names to roll back, most-recent-first - the `Migrator::getMigrationsForRollback`
-   * equivalent. `options.step` wins when set (a row-count cut across batch boundaries); otherwise
+   * The migration names to roll back, most-recent-first. `options.step` wins when set (a row-count cut across batch boundaries); otherwise
    * an explicit `options.batch` rolls back that whole batch; with neither, only the single most
    * recent batch is returned (an empty ledger yields `[]`).
    */
@@ -237,7 +234,6 @@ export class Migrator {
   /**
    * Reverse the most recent batch (or `steps` batches, or a specific `batch`) by calling each
    * migration's `down` in reverse order and removing its record. Returns the names rolled back.
-   * The `migrate:rollback` equivalent.
    *
    * The second parameter also accepts a plain number - kept for the original `rollback(m, steps)`
    * call shape - meaning "roll back this many individual migrations", equivalent to
@@ -275,7 +271,7 @@ export class Migrator {
 
   /**
    * Roll back *every* applied migration, newest first, by calling each `down` and removing its
-   * record. Returns the names rolled back in that order. The `migrate:reset` equivalent.
+   * record. Returns the names rolled back in that order.
    */
   async reset(migrations: MigrationEntry[], options: ResetOptions = {}): Promise<string[]> {
     await this.ensureMigrationsTable()
@@ -307,7 +303,7 @@ export class Migrator {
 
   /**
    * Roll back then re-run: every migration when `step` is `0` (the default), or just the most
-   * recent `step` migrations otherwise. Returns the names re-run. The `migrate:refresh` equivalent.
+   * recent `step` migrations otherwise. Returns the names re-run.
    */
   async refresh(migrations: MigrationEntry[], options: RefreshOptions = {}): Promise<string[]> {
     const { step = 0, pretend = false } = options
@@ -319,8 +315,7 @@ export class Migrator {
 
   /**
    * Drop every table, then run every migration from scratch (including recreating the `migrations`
-   * ledger, which is itself among the dropped tables). Returns the names run. The `migrate:fresh`
-   * equivalent.
+   * ledger, which is itself among the dropped tables). Returns the names run.
    *
    * The table list is read once, for real, before any dropping - even under `pretend` - so a dry
    * run reports the tables that actually exist rather than nothing (a `pretend`-wrapped read would
@@ -347,8 +342,7 @@ export class Migrator {
 }
 
 /**
- * Load every migration file in `directory`, sorted by filename - the
- * `Migrator::getMigrationFiles` equivalent. Each migration's conventional filename is prefixed
+ * Load every migration file in `directory`, sorted by filename. Each migration's conventional filename is prefixed
  * with a sortable `Y_MM_DD_HHmmss` timestamp (see `make:migration`), so filename order is
  * chronological; the name recorded in the `migrations` ledger is the filename without its
  * extension.

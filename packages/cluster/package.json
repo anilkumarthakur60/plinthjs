@@ -55,8 +55,7 @@
   },
   "dependencies": {
     "@plinthjs/core": "workspace:^",
-    "@plinthjs/http": "workspace:^",
-    "@plinthjs/support": "workspace:^"
+    "@plinthjs/http": "workspace:^"
   },
   "devDependencies": {
     "tsup": "^9.0.0",

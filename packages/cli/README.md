@@ -23,8 +23,8 @@ npm install -g @plinthjs/cli
 plinth new blog --api          # create an application (runs create-plinthjs-app)
 plinth about                   # project, Node and package details
 plinth list                    # list the application's console commands
-plinth migrate                 # run an application command
-plinth make:controller PostController --resource
+plinth db migrate                 # run an application command
+plinth add controller PostController --resource
 ```
 
 Inside a project, `plinth` with no arguments is the same as `plinth list`.

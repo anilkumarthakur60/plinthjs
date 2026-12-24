@@ -45,24 +45,24 @@ describe('down and up', () => {
     }
 
     expect(await status('/posts')).toBe(200)
-    expect(await commands.run(['down', '--retry=30'], out)).toBe(0)
+    expect(await commands.run(['app', 'pause', '--retry=30'], out)).toBe(0)
     const down = await get('/posts')
     expect(down.status).toBe(503)
     expect(down.headers).toMatchObject({ 'Retry-After': '30' })
     expect(await status('/up')).toBe(200)
 
-    await commands.run(['up'], out)
+    await commands.run(['app', 'resume'], out)
     expect(await status('/posts')).toBe(200)
   })
 
   it('refuses a --retry that is not a number', async () => {
-    expect(await commands.run(['down', '--retry=soon'], out)).toBe(1)
+    expect(await commands.run(['app', 'pause', '--retry=soon'], out)).toBe(1)
   })
 })
 
-describe('route:list', () => {
+describe('app routes', () => {
   it('filters by method and path', async () => {
-    await commands.run(['route:list', '--method=get', '--path=posts'], out)
+    await commands.run(['app', 'routes', '--method=get', '--path=posts'], out)
     expect(out.lines.join('\n')).toContain('posts.index')
     expect(out.lines.join('\n')).not.toMatch(/POST|\/up/)
   })

@@ -1,5 +1,5 @@
 /**
- * `MakeMigrationCommand` - the `make:migration` equivalent (the conventional
+ * `MakeMigrationCommand` - the `add migration` equivalent (the conventional
  * migration creator and table guesser). Writes a timestamped migration file from one of three
  * stubs, picking the stub - and the table it fills in - the same way conventional tooling guesses it: from an
  * explicit `--table`/`--create` option, or else from the migration name itself
@@ -88,7 +88,7 @@ function pad(value: number, width = 2): string {
 
 export class MakeMigrationCommand extends GeneratorCommand {
   static override signature =
-    'make:migration {name : Its name} {--create= : The table it creates} {--table= : The table it changes} {--path= : Folder to use instead of the default} {--force : Overwrite the file if it exists}'
+    'add migration {name : Its name} {--create= : The table it creates} {--table= : The table it changes} {--path= : Folder to use instead of the default} {--force : Overwrite the file if it exists}'
   static override description = 'Create a new migration file'
 
   /** Injectable clock - {@link Migrator}'s tests pin this instead of racing the real one. */

@@ -21,6 +21,7 @@ export {
   type ConnectionSource,
   DatabaseCommand,
   databaseCommands,
+  DbQueryCommand,
   DbShowCommand,
   DbTableCommand,
   DbWipeCommand,

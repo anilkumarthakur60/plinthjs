@@ -13,7 +13,7 @@ nothing touches `process` or the real console by surprise.
 import { Command } from '@plinthjs/console'
 
 class MailSendCommand extends Command {
-  static signature = 'mail:send {user} {--queue} {--times=1}'
+  static signature = 'mail send {user} {--queue} {--times=1}'
   static description = 'Send a mail to the given user'
 
   handle(): number {
@@ -49,11 +49,11 @@ kernel.register(MailSendCommand)
 
 // Dispatch by name with explicit argv.
 const output = new BufferedOutput()
-const exitCode = await kernel.call('mail:send', ['taylor', '--queue', '--times=2'], output)
+const exitCode = await kernel.call('mail send', ['taylor', '--queue', '--times=2'], output)
 console.log(output.lines)
 
 // Or drive from a full argv list - the first token is the command name.
-await kernel.run(['mail:send', 'taylor'], output)
+await kernel.run(['mail', 'send', 'taylor'], output)
 
 // With no tokens, the built-in `list` command prints the registry.
 await kernel.run([], output)
@@ -66,6 +66,6 @@ memory without printing:
 
 ```ts
 const output = new BufferedOutput()
-await kernel.call('mail:send', ['taylor'], output)
+await kernel.call('mail send', ['taylor'], output)
 expect(output.lines).toContain('Sending mail to taylor')
 ```

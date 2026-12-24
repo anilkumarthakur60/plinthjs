@@ -4,11 +4,11 @@ import { Command } from '@plinthjs/console'
 import type { CacheManager } from './manager'
 import type { CommandClass } from '@plinthjs/console'
 
-/** `cache:clear` and `cache:forget`, ready to register. `manager` is called when a command runs. */
+/** `cache clear` and `cache drop`, ready to register. `manager` is called when a command runs. */
 export function cacheCommands(manager: () => CacheManager): CommandClass[] {
   return [
     class extends Command {
-      static override signature = 'cache:clear {store? : A store from config/cache.ts}'
+      static override signature = 'cache clear {store? : A store from config/cache.ts}'
       static override description = 'Delete everything in the cache'
 
       override async handle(): Promise<number> {
@@ -21,7 +21,7 @@ export function cacheCommands(manager: () => CacheManager): CommandClass[] {
     },
     class extends Command {
       static override signature =
-        'cache:forget {key : The key to delete} {--store= : A store from config/cache.ts}'
+        'cache drop {key : The key to delete} {--store= : A store from config/cache.ts}'
       static override description = 'Delete one key from the cache'
 
       override async handle(): Promise<number> {

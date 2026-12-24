@@ -1,6 +1,6 @@
 /**
- * `@plinthjs/database`'s console commands: `make:migration`, `make:seeder`, `db:seed` and the
- * `migrate:*` family. Built on `@plinthjs/console`'s `Command`/`GeneratorCommand`. The Kernel
+ * `@plinthjs/database`'s console commands: `add migration`, `add seeder`, `db seed` and the
+ * `db migrate` family. Built on `@plinthjs/console`'s `Command`/`GeneratorCommand`. The Kernel
  * constructs commands with a bare `new`, so register the ready-made classes from
  * {@link databaseCommands} (or {@link migrateCommands}/{@link seedCommands}), which bind the
  * connection for you.
@@ -15,7 +15,7 @@ export {
   seedCommands,
 } from './factories'
 export { guessTable, MakeMigrationCommand } from './make-migration-command'
-export { DbShowCommand, DbTableCommand, DbWipeCommand } from './inspect-commands'
+export { DbQueryCommand, DbShowCommand, DbTableCommand, DbWipeCommand } from './inspect-commands'
 export { MakeSeederCommand } from './make-seeder-command'
 export { MigrationCommand } from './migration-command'
 export { MigrateCommand } from './migrate-command'

@@ -173,7 +173,7 @@ export function scaffold(options: ScaffoldOptions): string[] {
   }
 
   // Generate a ready-to-run .env from .env.example with a fresh APP_KEY, so the app boots and
-  // migrates immediately with no manual key:generate step.
+  // migrates immediately with no manual app key step.
   const envExample = files.find((file) => file.path === '.env.example')
   if (envExample !== undefined) {
     const key = `base64:${randomBytes(32).toString('base64')}`

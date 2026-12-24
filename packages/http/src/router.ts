@@ -132,7 +132,7 @@ export interface CachedRoute {
   readonly action: readonly [controller: string, method: string]
 }
 
-/** A JSON-serializable snapshot of a {@link Router}'s routes - the `route:cache` artifact. */
+/** A JSON-serializable snapshot of a {@link Router}'s routes. */
 export interface RouteCache {
   readonly routes: readonly CachedRoute[]
 }
@@ -1287,13 +1287,13 @@ export class Router {
     return [...this.routes]
   }
 
-  // --- Route caching (the `route:cache` family) -----------------------------
+  // --- Route caching -----------------------------
 
   /**
    * Serialize the registered routes to a plain, JSON-serializable {@link RouteCache} snapshot
    * (methods, path, name, domain, middleware names, and the `[controller, method]` action).
    *
-   * Closures cannot be serialized. Mirroring the conventional `route:cache` - which aborts with
+   * Closures cannot be serialized. Like most route caches, which abort with
    * "Unable to prepare route … for serialization. Uses Closure." - this **throws** when any route
    * uses a closure handler, rather than silently dropping it, so a cache is always complete or
    * absent. Rehydrate with {@link Router.loadCache} or {@link Router.fromCache}.
@@ -1353,7 +1353,7 @@ export class Router {
 
   /**
    * Build a fresh {@link Router} from a {@link RouteCache} snapshot, resolving cached controller
-   * names through `resolver`. The static `route:cache` rehydration entry point; pass
+   * names through `resolver`. The static entry point for restoring a cached route table; pass
    * {@link LoadCacheOptions} (or a bare {@link ControllerResolver}) plus optional {@link RouterOptions}.
    */
   static fromCache(

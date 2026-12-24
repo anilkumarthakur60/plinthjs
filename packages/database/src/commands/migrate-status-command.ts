@@ -5,7 +5,7 @@
 import { MigrationCommand } from './migration-command'
 
 export class MigrateStatusCommand extends MigrationCommand {
-  static override signature = 'migrate:status {--path= : Folder to use instead of the default}'
+  static override signature = 'db status {--path= : Folder to use instead of the default}'
   static override description = 'Show the status of each migration'
 
   override async handle(): Promise<number> {

@@ -82,8 +82,8 @@ export class SearchManager {
   }
 
   /**
-   * Import `records` into their index on the engine `name` - the `search:import` / `make:searchable`
-   * flow. Each {@link Searchable} reports its own `searchableAs()` index and `getSearchKey()`, so a
+   * Import `records` into their index on the engine `name` - for example from a console command.
+   * Each {@link Searchable} reports its own `searchableAs()` index and `getSearchKey()`, so a
    * single call can span multiple indexes; documents are grouped by index and upserted per index.
    * Returns `this`. Throws for an asynchronous engine; use {@link SearchManager.importAsync}.
    */

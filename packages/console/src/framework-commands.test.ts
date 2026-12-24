@@ -54,12 +54,12 @@ describe('help', () => {
   })
 
   it('suggests by prefix, by last part and by typo', async () => {
-    await run('make:contr')
-    expect(printed()).toContain('Did you mean make:controller?')
+    await run('add', 'contr')
+    expect(printed()).toContain('Did you mean add controller?')
     await run('policy')
-    expect(printed()).toContain('Did you mean make:policy?')
-    await run('mkae:job')
-    expect(printed()).toContain('Did you mean make:job')
+    expect(printed()).toContain('Did you mean add policy?')
+    await run('ad', 'job')
+    expect(printed()).toContain('Did you mean add job')
     out.clear()
     await run('zzzzzzzz')
     expect(printed()).not.toContain('Did you mean')
@@ -67,25 +67,50 @@ describe('help', () => {
 
   it('lists one group', async () => {
     kernel.register(Greet)
-    await run('list', 'make')
-    expect(printed()).toContain('make:model')
+    await run('list', 'add')
+    expect(printed()).toContain('add model')
     expect(printed()).not.toContain('greet')
+  })
+})
+
+describe('topics', () => {
+  it('runs a command whose name has several words', async () => {
+    kernel.register(
+      class extends Command {
+        static override signature = 'posts prune {days}'
+        override handle(): void {
+          this.line(`pruned ${String(this.argument('days'))}`)
+        }
+      },
+    )
+    expect(await run('posts', 'prune', '30')).toBe(0)
+    expect(printed()).toContain('pruned 30')
+    await run('posts', 'prune', '--help')
+    expect(printed()).toContain('plinth posts prune <days>')
+  })
+
+  it('lists the commands of a topic given on its own', async () => {
+    expect(await run('add')).toBe(0)
+    expect(printed()).toContain('add controller')
+    out.clear()
+    await run('add', '--help')
+    expect(printed()).toContain('add controller')
   })
 })
 
 describe('generatorCommands', () => {
   it('adds the suffix once and nests folders', async () => {
-    await run('make:controller', 'Post')
-    await run('make:controller', 'Admin/UserController')
+    await run('add', 'controller', 'Post')
+    await run('add', 'controller', 'Admin/UserController')
     expect(files.get('src/controllers/post-controller.ts')).toContain('class PostController')
     const nested = files.get('src/controllers/admin/user-controller.ts')
     expect(nested).toContain('class UserController')
     expect(nested).toContain("from '../controller.js'")
   })
 
-  it('make:model --all creates its companions', async () => {
+  it('add model --all creates its companions', async () => {
     const made: string[][] = []
-    for (const name of ['make:migration', 'make:seeder']) {
+    for (const name of ['add migration', 'add seeder']) {
       kernel.register(
         class extends Command {
           static override signature = `${name} {name}`
@@ -95,33 +120,33 @@ describe('generatorCommands', () => {
         },
       )
     }
-    expect(await run('make:model', 'BlogPost', '--all')).toBe(0)
+    expect(await run('add', 'model', 'BlogPost', '--all')).toBe(0)
     expect(files.get('src/models/blog-post.ts')).toContain("BLOG_POST_TABLE = 'blog_posts'")
     expect(files.get('src/controllers/blog-post-controller.ts')).toContain('destroy(')
     expect(files.get('src/database/factories/blog-post-factory.ts')).toContain('blogPostFactory')
     expect(made).toEqual([
-      ['make:migration', 'create_blog_posts_table'],
-      ['make:seeder', 'BlogPostSeeder'],
+      ['add migration', 'create_blog_posts_table'],
+      ['add seeder', 'BlogPostSeeder'],
     ])
   })
 
   it('places tests, views and commands', async () => {
-    await run('make:test', 'Posts', '--unit')
-    await run('make:view', 'posts.index')
-    await run('make:command', 'PostsPrune')
+    await run('add', 'test', 'Posts', '--unit')
+    await run('add', 'view', 'posts.index')
+    await run('add', 'command', 'PostsPrune')
     expect(files.exists('tests/unit/posts.test.ts')).toBe(true)
     expect(files.exists('src/resources/views/posts/index.html')).toBe(true)
-    expect(files.get('src/commands/posts-prune-command.ts')).toContain("signature = 'posts:prune'")
+    expect(files.get('src/commands/posts-prune-command.ts')).toContain("signature = 'posts prune'")
   })
 
   it('leaves no placeholder behind and refuses names that leave the folder', async () => {
     for (const { name } of kernel.registrations()) {
-      if (!name.startsWith('make:')) continue
-      await run(name, 'Sample')
+      if (!name.startsWith('add ')) continue
+      await run(...name.split(' '), 'Sample')
     }
-    expect(files.paths()).toHaveLength(15)
+    expect(files.paths()).toHaveLength(22)
     for (const file of files.paths()) expect(files.get(file)).not.toMatch(/\{\{/)
-    expect(await run('make:job', '../../etc')).toBe(1)
+    expect(await run('add', 'job', '../../etc')).toBe(1)
     expect(printed()).toContain('is not a usable name')
   })
 })
@@ -139,27 +164,47 @@ describe('commands that use the working folder', () => {
     rmSync(root, { recursive: true, force: true })
   })
 
-  it('key:generate replaces the key in .env', async () => {
+  it('app key replaces the key in .env', async () => {
     kernel.registerAll(appCommands(() => ({ all: () => ({}), get: () => null })))
-    expect(await run('key:generate')).toBe(1)
+    expect(await run('app', 'key')).toBe(1)
     writeFileSync('.env', 'A=1\nAPP_KEY=\nB=2\n')
-    expect(await run('key:generate')).toBe(0)
+    expect(await run('app', 'key')).toBe(0)
     expect(readFileSync('.env', 'utf8')).toMatch(/^A=1\nAPP_KEY=base64:.{44}\nB=2\n$/)
   })
 
-  it('config:show hides secrets', async () => {
+  it('app config hides secrets', async () => {
     const config = {
       app: { name: 'Blog', key: 'k3y', previousKeys: ['k3y-old'] },
       mail: { password: 'hunter2', port: 25 },
       redis: { url: 'redis://me:hunter2@cache:6379' },
     }
     kernel.registerAll(appCommands(() => ({ all: () => config, get: () => null })))
-    await run('config:show')
+    await run('app', 'config')
     expect(printed()).toContain("'Blog'")
     expect(printed()).toContain('25')
     expect(printed()).toContain('redis://me:(hidden)@cache:6379')
     expect(printed()).not.toMatch(/k3y|hunter2/)
-    expect(await run('config:show', 'nope')).toBe(1)
+    expect(await run('app', 'config', 'nope')).toBe(1)
+  })
+
+  it('app logs shows the newest file, filtered', async () => {
+    kernel.registerAll(appCommands(() => ({ all: () => ({}), get: () => null })))
+    expect(await run('app', 'logs')).toBe(0)
+    expect(printed()).toContain('no log files')
+    mkdirSync('storage/logs', { recursive: true })
+    writeFileSync('storage/logs/app.log', 'one\nERROR two\nthree\nERROR four\n')
+    out.clear()
+    await run('app', 'logs', '--find=error', '--lines=1')
+    expect(out.lines).toEqual(['ERROR four'])
+    expect(await run('app', 'logs', '--lines=x')).toBe(1)
+  })
+
+  it('app clean runs every task', async () => {
+    const cleaned: string[] = []
+    const clean = { sessions: () => cleaned.push('sessions') }
+    kernel.registerAll(appCommands(() => ({ all: () => ({}), get: () => null }), { clean }))
+    expect(await run('app', 'clean')).toBe(0)
+    expect(cleaned).toEqual(['sessions'])
   })
 
   it('loadCommands finds command classes and accepts a missing folder', async () => {

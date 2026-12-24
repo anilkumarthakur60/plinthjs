@@ -51,7 +51,7 @@ function run(label, command, args, options = {}) {
 
 async function boot(app, port, page) {
   step(`${app}: boot and request /up${page ? ` and ${page}` : ''}`)
-  const child = spawn('node', ['--import', 'tsx', 'src/server.ts'], {
+  const child = spawn('node', ['dist/server.js'], {
     cwd: `apps/${app}`,
     env: { ...process.env, PORT: String(port), NODE_ENV: 'production' },
     stdio: ['ignore', 'inherit', 'inherit'],
@@ -117,7 +117,7 @@ function sharedDatabaseScenario(app, cwd) {
     failures.push(`${app}: could not create the foreign migrations table: ${seed.stderr}`)
     return
   }
-  const refused = plinthQuietly(cwd, ['migrate'])
+  const refused = plinthQuietly(cwd, ['db', 'migrate'])
   if (refused.code === 0 || !refused.output.includes('not created by Plinth')) {
     failures.push(`${app}: migrate should refuse a migrations table it did not create`)
     console.error(refused.output)
@@ -125,7 +125,11 @@ function sharedDatabaseScenario(app, cwd) {
     console.log('refused with a clear message')
   }
   const shared = { DB_MIGRATIONS_TABLE: 'plinth_migrations' }
-  for (const args of [['migrate'], ['migrate:refresh', '--seed', '--force'], ['migrate:status']]) {
+  for (const args of [
+    ['db', 'migrate'],
+    ['db', 'redo', '--seed', '--force'],
+    ['db', 'status'],
+  ]) {
     const result = plinthQuietly(cwd, args, shared)
     if (result.code !== 0) {
       failures.push(`${app}: plinth ${args.join(' ')} with DB_MIGRATIONS_TABLE failed`)
@@ -226,7 +230,7 @@ setTimeout(() => {
 
 /**
  * A job pushed on a stored queue must reach a separate worker process, a failing one must end up in
- * `failed_jobs`, and `queue:retry` must put it back.
+ * `failed_jobs`, and `jobs retry` must put it back.
  */
 function queueScenario(app, cwd, connection) {
   const jobFile = `${cwd}/src/jobs/e2e-job.ts`
@@ -288,13 +292,13 @@ await closeDatabase()
     run(`${label}: dispatch`, 'pnpm', ['exec', 'tsx', 'dispatch-check.ts'], { cwd, env })
     step(`${label}: work, fail and retry`)
     if (existsSync(marker)) failures.push(`${label}: a job ran before a worker started`)
-    expectOutput(['queue:work', '--stop-when-empty'], 'Processed 2, failed 1.')
+    expectOutput(['jobs', 'run', '--stop-when-empty'], 'Processed 2, failed 1.')
     const ran = existsSync(marker) ? readFileSync(marker, 'utf8') : ''
     if (ran !== 'one two ') failures.push(`${label}: jobs ran as "${ran}"`)
-    expectOutput(['queue:failed'], 'broken on purpose')
-    expectOutput(['queue:retry', 'all'], '1 job put back on the queue.')
-    expectOutput(['queue:failed'], 'No failed jobs.')
-    expectOutput(['queue:work', '--stop-when-empty'], 'Processed 0, failed 1.')
+    expectOutput(['jobs', 'failed'], 'broken on purpose')
+    expectOutput(['jobs', 'retry', 'all'], '1 job put back on the queue.')
+    expectOutput(['jobs', 'failed'], 'No failed jobs.')
+    expectOutput(['jobs', 'run', '--stop-when-empty'], 'Processed 0, failed 1.')
   } finally {
     writeFileSync(registry, original)
     for (const file of [jobFile, `${cwd}/dispatch-check.ts`, marker]) rmSync(file, { force: true })
@@ -309,14 +313,14 @@ async function checkApp(name, port) {
   // The generators write into the new folders and import from their neighbours: compile the result.
   const generate = (args) =>
     run(`${app}: plinth ${args.join(' ')}`, 'pnpm', ['exec', 'plinth', ...args], { cwd })
-  generate(['make:controller', 'PostController', '--resource'])
-  generate(['make:middleware', 'EnsureAdmin'])
-  generate(['make:model', 'Post'])
-  generate(['make:seeder', 'PostSeeder'])
-  generate(['make:job', 'PublishPost'])
-  generate(['make:model', 'BlogEntry', '--all'])
-  generate(['make:controller', 'admin/Report'])
-  generate(['make:command', 'PostsPrune'])
+  generate(['add', 'controller', 'PostController', '--resource'])
+  generate(['add', 'middleware', 'EnsureAdmin'])
+  generate(['add', 'model', 'Post'])
+  generate(['add', 'seeder', 'PostSeeder'])
+  generate(['add', 'job', 'PublishPost'])
+  generate(['add', 'model', 'BlogEntry', '--all'])
+  generate(['add', 'controller', 'admin/Report'])
+  generate(['add', 'command', 'PostsPrune'])
   for (const [kind, thing] of [
     ['event', 'PostPublished'],
     ['listener', 'NotifyFollowers'],
@@ -325,19 +329,31 @@ async function checkApp(name, port) {
     ['provider', 'Search'],
     ['request', 'StorePost'],
     ['test', 'Posts'],
+    ['class', 'Slugger'],
+    ['config', 'Payments'],
+    ['enum', 'PostStatus'],
+    ['error', 'PostLocked'],
+    ['resource', 'Post'],
+    ['type', 'PostSummary'],
+    ['rule', 'NotReserved'],
   ]) {
-    if (kind === 'request' && name !== 'web' && name !== 'api') continue
-    generate([`make:${kind}`, thing])
+    if ((kind === 'request' || kind === 'rule') && name !== 'web' && name !== 'api') continue
+    generate(['add', kind, thing])
   }
-  if (name === 'web') generate(['make:view', 'posts.index'])
+  if (name === 'web') generate(['add', 'view', 'posts.index'])
   for (const args of [
-    ['posts:prune'],
-    ['cache:clear'],
-    ['schedule:list'],
-    ['schedule:run'],
-    ['config:show', 'app'],
-    ['help', 'migrate'],
-    ['mail:test', 'you@example.com'],
+    ['posts', 'prune'],
+    ['cache', 'clear'],
+    ['schedule', 'list'],
+    ['schedule', 'tick'],
+    ['app', 'config', 'app'],
+    ['app', 'logs'],
+    ['jobs', 'pause'],
+    ['jobs', 'resume'],
+    ['jobs', 'restart'],
+    ['hello', 'Ada'],
+    ['help', 'db', 'migrate'],
+    ['mail', 'try', 'you@example.com'],
   ])
     generate(args)
   for (const file of [
@@ -357,31 +373,33 @@ async function checkApp(name, port) {
   // A database that another tool already uses has its own `migrations` table. Plinth must say so
   // plainly and change nothing; then DB_MIGRATIONS_TABLE lets the two share the database.
   if (name === 'web') sharedDatabaseScenario(app, cwd)
-  run(`${app}: plinth migrate`, 'pnpm', ['exec', 'plinth', 'migrate'], { cwd })
+  run(`${app}: plinth db migrate`, 'pnpm', ['exec', 'plinth', 'db', 'migrate'], { cwd })
   run(
-    `${app}: plinth migrate:refresh --seed`,
+    `${app}: plinth db redo --seed`,
     'pnpm',
-    ['exec', 'plinth', 'migrate:refresh', '--seed', '--force'],
+    ['exec', 'plinth', 'db', 'redo', '--seed', '--force'],
     { cwd },
   )
-  run(`${app}: plinth db:seed`, 'pnpm', ['exec', 'plinth', 'db:seed'], { cwd })
+  run(`${app}: plinth db seed`, 'pnpm', ['exec', 'plinth', 'db', 'seed'], { cwd })
   run(
-    `${app}: plinth db:seed --class=PostSeeder`,
+    `${app}: plinth db seed --class=PostSeeder`,
     'pnpm',
-    ['exec', 'plinth', 'db:seed', '--class=PostSeeder'],
+    ['exec', 'plinth', 'db', 'seed', '--class=PostSeeder'],
     { cwd },
   )
   mailAndCacheScenario(app, cwd)
   queueScenario(app, cwd, 'database')
   if (process.env.E2E_REDIS === '1') queueScenario(app, cwd, 'redis')
   for (const args of [
-    ['db:show'],
-    ['db:table', 'users'],
-    ['migrate:status'],
-    ['migrate:fresh', '--seed', '--force'],
+    ['db', 'tables'],
+    ['db', 'query', 'select count(*) as total from migrations'],
+    ['app', 'clean'],
+    ['db', 'describe', 'users'],
+    ['db', 'status'],
+    ['db', 'rebuild', '--seed', '--force'],
   ])
     run(`${app}: plinth ${args.join(' ')}`, 'pnpm', ['exec', 'plinth', ...args], { cwd })
-  run(`${app}: plinth route:list`, 'pnpm', ['exec', 'plinth', 'route:list'], { cwd })
+  run(`${app}: plinth app routes`, 'pnpm', ['exec', 'plinth', 'app', 'routes'], { cwd })
   run(`${app}: test`, 'pnpm', ['test'], { cwd })
   run(`${app}: build`, 'pnpm', ['run', 'build'], { cwd })
   if (SPA.has(name)) run(`${app}: frontend build`, 'pnpm', ['run', 'frontend:build'], { cwd })

@@ -18,7 +18,7 @@ export class {{ class }} extends Seeder {
 
 export class MakeSeederCommand extends GeneratorCommand {
   static override signature =
-    'make:seeder {name : Its name} {--path= : Folder to use instead of the default} {--force : Overwrite the file if it exists}'
+    'add seeder {name : Its name} {--path= : Folder to use instead of the default} {--force : Overwrite the file if it exists}'
   static override description = 'Create a new seeder class'
 
   private defaultPath: string | undefined

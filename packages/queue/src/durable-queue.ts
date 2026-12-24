@@ -132,8 +132,8 @@ export class DurableQueue implements PushQueue {
     return summary
   }
 
-  /** Run jobs as they arrive, until `signal` aborts or `maxJobs` have run. */
-  async listen(options: ListenOptions = {}): Promise<void> {
+  /** Run jobs as they arrive, until `signal` aborts or `maxJobs` have run. Resolves to how many jobs it ran. */
+  async listen(options: ListenOptions = {}): Promise<number> {
     const { signal, onError } = options
     const max = options.maxJobs ?? Number.POSITIVE_INFINITY
     let ran = 0
@@ -148,6 +148,7 @@ export class DurableQueue implements PushQueue {
       if (outcome === undefined) await pause((options.sleep ?? 1) * 1000, signal)
       else ran += 1
     }
+    return ran
   }
 
   /** Run the next available job, or return `undefined` when there is none. */

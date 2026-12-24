@@ -2,7 +2,7 @@
  * Migrations. A {@link Migration} declares its
  * forward (`up`) and reverse (`down`) schema changes; the {@link Migrator} runs pending migrations
  * in order (each in a transaction), records them in a `migrations` table with a batch number, and
- * rolls back the most recent batch(es) - plus the `migrate:refresh`/`migrate:fresh`/`migrate:status`
+ * rolls back the most recent batch(es) - plus the `db redo`/`db rebuild`/`db status`
  * verbs and a `pretend` dry-run shared by every mutating one.
  */
 import { readdir } from 'node:fs/promises'
@@ -43,7 +43,7 @@ export interface PretendOption {
 /** {@link Migrator.run} options. */
 export type RunOptions = PretendOption
 
-/** {@link Migrator.rollback} options - the `migrate:rollback` command's `--step`/`--batch`. */
+/** {@link Migrator.rollback} options - the `db undo` command's `--step`/`--batch`. */
 export interface RollbackOptions extends PretendOption {
   /**
    * Roll back this many individual migrations, most recent first across batch boundaries. Takes priority over {@link batch} when both are set.
@@ -56,7 +56,7 @@ export interface RollbackOptions extends PretendOption {
 /** {@link Migrator.reset} options. */
 export type ResetOptions = PretendOption
 
-/** {@link Migrator.refresh} options - the `migrate:refresh` command's `--step`. */
+/** {@link Migrator.refresh} options - the `db redo` command's `--step`. */
 export interface RefreshOptions extends PretendOption {
   /** Roll back only this many migrations then re-run them; `0` (the default) resets everything. */
   step?: number
@@ -65,7 +65,7 @@ export interface RefreshOptions extends PretendOption {
 /** {@link Migrator.fresh} options. */
 export type FreshOptions = PretendOption
 
-/** One migration's row in {@link Migrator.status} - the `migrate:status` table's equivalent. */
+/** One migration's row in {@link Migrator.status} - the `db status` table's equivalent. */
 export interface MigrationStatusEntry {
   name: string
   /** The batch it ran under, or `null` when it has not run. */
@@ -343,7 +343,7 @@ export class Migrator {
 
 /**
  * Load every migration file in `directory`, sorted by filename. Each migration's conventional filename is prefixed
- * with a sortable `Y_MM_DD_HHmmss` timestamp (see `make:migration`), so filename order is
+ * with a sortable `Y_MM_DD_HHmmss` timestamp (see `add migration`), so filename order is
  * chronological; the name recorded in the `migrations` ledger is the filename without its
  * extension.
  *

@@ -113,11 +113,11 @@ The default is `once: false`: every call runs.
 
 ### In a generated application
 
-A scaffolded app includes a root seeder, `src/database/seeders/database-seeder.ts`, and a `db:seed` command. The seeder creates a demo account (`test@example.com` with the password `password`) and is written to be safe to run repeatedly. Run it with the console entry at the project root:
+A scaffolded app includes a root seeder, `src/database/seeders/database-seeder.ts`, and a `db seed` command. The seeder creates a demo account (`test@example.com` with the password `password`) and is written to be safe to run repeatedly. Run it with the console entry at the project root:
 
 ```bash
-npx plinth db:seed
-npx plinth db:seed --class=UserSeeder
+npx plinth db seed
+npx plinth db seed --class=UserSeeder
 ```
 
 Without `--class` it runs `DatabaseSeeder`. With `--class=Name` it loads `src/database/seeders/<name in kebab-case>.ts` (for `--class=UserSeeder`, the file `user-seeder.ts`) and runs the exported class of that name (or its default export). The command prints a confirmation once the seeder finishes.
@@ -125,18 +125,18 @@ Without `--class` it runs `DatabaseSeeder`. With `--class=Name` it loads `src/da
 To seed straight after rebuilding the schema, add `--seed` to the refresh command:
 
 ```bash
-npx plinth migrate:refresh --seed
+npx plinth db redo --seed
 ```
 
-Generate a new seeder with `make:seeder`, which writes a class stub to `src/database/seeders/`:
+Generate a new seeder with `add seeder`, which writes a class stub to `src/database/seeders/`:
 
 ```bash
-npx plinth make:seeder UserSeeder
+npx plinth add seeder UserSeeder
 ```
 
 ### With the packaged commands
 
-`@plinthjs/database` ships `db:seed` and `make:seeder` next to the migrate commands. Register them with the `seedCommands()` factory, which returns command classes with the connection already bound (the kernel builds commands with a bare constructor, so a command cannot receive it any other way):
+`@plinthjs/database` ships `db seed` and `add seeder` next to the migrate commands. Register them with the `seedCommands()` factory, which returns command classes with the connection already bound (the kernel builds commands with a bare constructor, so a command cannot receive it any other way):
 
 ```ts
 import { createKernel } from '@plinthjs/console'
@@ -146,9 +146,9 @@ const db = sqliteConnection()
 const kernel = createKernel(seedCommands(db, { seedersPath: 'src/database/seeders' }))
 ```
 
-`connection` may also be a function, `() => app.make(DB)`, which is called when the command runs. `databaseCommands(connection, options)` registers these two together with every migrate command and `make:migration`.
+`connection` may also be a function, `() => app.make(DB)`, which is called when the command runs. `databaseCommands(connection, options)` registers these two together with every migrate command and `add migration`.
 
-`db:seed` takes `--class=Name` (default `DatabaseSeeder`), `--path=` for the seeders directory (default `database/seeders`, or the `seedersPath` option) and `--force`. It loads `<path>/<name in kebab-case>.ts`, or `<path>/<Name>.ts` (or `.js`), runs the exported class of that name or its default export, and in production it refuses to run without `--force`. `make:seeder Name` writes a `Seeder` stub into the same directory.
+`db seed` takes `--class=Name` (default `DatabaseSeeder`), `--path=` for the seeders directory (default `database/seeders`, or the `seedersPath` option) and `--force`. It loads `<path>/<name in kebab-case>.ts`, or `<path>/<Name>.ts` (or `.js`), runs the exported class of that name or its default export, and in production it refuses to run without `--force`. `add seeder Name` writes a `Seeder` stub into the same directory.
 
 A scaffolded app registers its own equivalent commands, which load from `src/database/seeders` and resolve the connection from the container, so it keeps working without any of this.
 

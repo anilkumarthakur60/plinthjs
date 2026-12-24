@@ -6,7 +6,7 @@ import { MigrationCommand } from './migration-command'
 
 export class MigrateRefreshCommand extends MigrationCommand {
   static override signature =
-    'migrate:refresh {--step= : How many migrations} {--path= : Folder to use instead of the default} {--seed : Seed the database afterwards} {--pretend : Print the SQL without running it} {--force : Do not ask first, and allow it in production}'
+    'db redo {--step= : How many migrations} {--path= : Folder to use instead of the default} {--seed : Seed the database afterwards} {--pretend : Print the SQL without running it} {--force : Do not ask first, and allow it in production}'
   static override description = 'Reset and re-run all migrations'
 
   override async handle(): Promise<number> {

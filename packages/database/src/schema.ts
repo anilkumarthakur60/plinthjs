@@ -1863,7 +1863,7 @@ export class SchemaGrammar {
 
   /**
    * Compile the statement(s) that drop every one of `tables` (the `compileDropAllTables`
-   * equivalent, used by `migrate:fresh`). SQLite has no multi-table `DROP TABLE`, so this is one
+   * equivalent, used by `db rebuild`). SQLite has no multi-table `DROP TABLE`, so this is one
    * `DROP TABLE IF EXISTS` per table; MySQL/Postgres override with a single combined statement.
    */
   compileDropAllTables(tables: readonly string[]): string[] {
@@ -3681,7 +3681,7 @@ export class Schema {
 
   /**
    * Drop every table on this connection - what
-   * `migrate:fresh` uses instead of rolling back one migration at a time. Foreign-key checking is
+   * `db rebuild` uses instead of rolling back one migration at a time. Foreign-key checking is
    * disabled for the drop and restored afterward unconditionally (even if the drop throws), since
    * a schema with a cycle between two tables would otherwise fail partway through in whichever
    * order the tables happen to come back from the catalog.

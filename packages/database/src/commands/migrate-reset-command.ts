@@ -6,7 +6,7 @@ import { MigrationCommand } from './migration-command'
 
 export class MigrateResetCommand extends MigrationCommand {
   static override signature =
-    'migrate:reset {--path= : Folder to use instead of the default} {--pretend : Print the SQL without running it} {--force : Do not ask first, and allow it in production}'
+    'db reset {--path= : Folder to use instead of the default} {--pretend : Print the SQL without running it} {--force : Do not ask first, and allow it in production}'
   static override description = 'Rollback all database migrations'
 
   override async handle(): Promise<number> {

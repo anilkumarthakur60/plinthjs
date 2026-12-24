@@ -139,7 +139,7 @@ LOG_LEVEL=debug
 # Database.
 # The default is SQLite (zero-config, via node:sqlite). To use MySQL, set
 # DB_CONNECTION=mysql and fill in the connection details below (the app ships a
-# mysql2-backed driver), then run: npx plinth migrate
+# mysql2-backed driver), then run: npx plinth db migrate
 DB_CONNECTION=sqlite
 # DB_DATABASE means different things per driver: a FILE PATH for sqlite
 # (storage/database.sqlite) and a DATABASE NAME for mysql/mariadb (e.g. my_app).
@@ -165,7 +165,7 @@ SESSION_DOMAIN=null
 # Broadcasting, filesystem, cache & queue.
 BROADCAST_CONNECTION=log
 FILESYSTEM_DISK=local
-# sync, database or redis. The last two need a worker: npx plinth queue:work
+# sync, database or redis. The last two need a worker: npx plinth jobs run
 QUEUE_CONNECTION=sync
 
 CACHE_STORE=file
@@ -294,7 +294,7 @@ export async function createApplication(
 /**
  * Fail closed when serving in production without an APP_KEY - the conventional "No application encryption
  * key has been specified" guard. The HTTP entries call this (the console does not, so
- * \`plinth key:generate\` can still run on a keyless app).
+ * \`plinth app key\` can still run on a keyless app).
  */
 export function ensureAppKey(app: Application): void {
   if (
@@ -302,7 +302,7 @@ export function ensureAppKey(app: Application): void {
     app.config.string('app.key', '') === ''
   ) {
     throw new Error(
-      'APP_KEY is not set. Run \`npx plinth key:generate\` (or set APP_KEY in .env) before serving in production.',
+      'APP_KEY is not set. Run \`npx plinth app key\` (or set APP_KEY in .env) before serving in production.',
     )
   }
 }
@@ -328,7 +328,7 @@ try {
 
 const bootstrapRouterWeb = `/**
  * Build the application's HTTP router - registers the web routes onto a fresh {@link Router}. Shared
- * by the route:list console command (the HTTP entry builds its own router with middleware).
+ * by the app routes console command (the HTTP entry builds its own router with middleware).
  */
 import { Router } from '@plinthjs/http'
 
@@ -343,7 +343,7 @@ export function buildRouter(): Router {
 
 const bootstrapRouterApi = `/**
  * Build the application's HTTP router - registers the API routes onto a fresh {@link Router}. Shared
- * by the route:list console command (the HTTP entry builds its own router with middleware).
+ * by the app routes console command (the HTTP entry builds its own router with middleware).
  */
 import { Router } from '@plinthjs/http'
 
@@ -1208,7 +1208,7 @@ const databaseSeederPlinth = `/**
  *   Email:    test@example.com
  *   Password: password
  *
- * The login page is pre-filled with these credentials. Run it with: npx plinth db:seed
+ * The login page is pre-filled with these credentials. Run it with: npx plinth db seed
  */
 import { Seeder } from '@plinthjs/database'
 import { Hasher } from '@plinthjs/encryption'
@@ -1263,25 +1263,25 @@ export function makeUser(overrides: Partial<Row> = {}): Row {
 
 // ── src/routes/console + plinth (shared) ───────────────────────────────────────
 
-const inspireCommand = `import { Command } from '@plinthjs/console'
+const helloCommand = `import { Command } from '@plinthjs/console'
 
-/** \`plinth inspire\` - display an inspiring quote (the closure-command example). */
-export class InspireCommand extends Command {
-  static override signature = 'inspire'
-  static override description = 'Display an inspiring quote'
+/** An example: \`plinth hello Ada\`. Change it, or create your own with \`plinth add command\`. */
+export class HelloCommand extends Command {
+  static override signature = 'hello {name=there : Who to greet}'
+  static override description = 'Say hello (an example in src/commands)'
 
   override handle(): number {
-    this.comment('"Simplicity is the ultimate sophistication." - Leonardo da Vinci')
+    this.info('Hello, ' + String(this.argument('name')) + '!')
     return 0
   }
 }
 `
 
-// ── make:* generators ──────────────────────────
+// ── add * generators ──────────────────────────
 
 const routesConsole = `/**
  * Console routes: the commands behind \`plinth <command>\`. The framework's are registered here, and
- * every command class in src/commands is loaded as well (\`plinth make:command\` creates one).
+ * every command class in src/commands is loaded as well (\`plinth add command\` creates one).
  */
 import { cacheCommands } from '@plinthjs/cache'
 import { appCommands, generatorCommands, loadCommands } from '@plinthjs/console'
@@ -1296,6 +1296,7 @@ import { buildRouter } from '../bootstrap/router.js'
 import { CACHE } from '../providers/cache-service-provider.js'
 import { MAIL } from '../providers/mail-service-provider.js'
 import { FAILED_JOBS } from '../providers/queue-service-provider.js'
+import { leftovers } from '../support/cleanup.js'
 import { app, db } from '../support/container.js'
 import { queue } from '../support/queue.js'
 import { buildSchedule } from './schedule.js'
@@ -1308,7 +1309,7 @@ import type { DatabaseFailedJobs } from '@plinthjs/queue'
 /** Register every command on the given kernel. */
 export async function registerConsole(kernel: Kernel): Promise<void> {
   kernel
-    .registerAll(appCommands(() => app().config))
+    .registerAll(appCommands(() => app().config, { clean: leftovers }))
     .registerAll(generatorCommands())
     .registerAll(
       databaseCommands(db, {
@@ -1324,15 +1325,46 @@ export async function registerConsole(kernel: Kernel): Promise<void> {
       queueCommands({ queue, failed: () => app().make<DatabaseFailedJobs>(FAILED_JOBS) }),
     )
     .registerAll(scheduleCommands(buildSchedule))
-    // What \`plinth repl\` makes available by name.
+    // What \`plinth app shell\` makes available by name.
     .registerAll(replCommands(() => ({ app: app(), db: db(), queue: queue() })))
     .registerAll(await loadCommands('src/commands'))
 }
 `
 
+const supportCleanup = `/** What \`plinth app clean\` deletes. Run it once a day, from src/routes/schedule.ts for example. */
+import { CACHE } from '../providers/cache-service-provider.js'
+import { app } from './container.js'
+
+import type { CacheManager } from '@plinthjs/cache'
+
+export const leftovers: Record<string, () => Promise<unknown>> = {
+  'expired cache entries': () => app().make<CacheManager>(CACHE).store().prune(),
+}
+`
+
+const supportCleanupAuth = `/** What \`plinth app clean\` deletes. Run it once a day, from src/routes/schedule.ts for example. */
+import { PASSWORD_TOKENS, SESSION_MANAGER } from '../providers/auth-service-provider.js'
+import { CACHE } from '../providers/cache-service-provider.js'
+import { app } from './container.js'
+
+import type { TokenRepository } from '@plinthjs/auth'
+import type { CacheManager } from '@plinthjs/cache'
+import type { SessionManager } from '@plinthjs/session'
+
+export const leftovers: Record<string, () => Promise<unknown>> = {
+  'expired cache entries': () => app().make<CacheManager>(CACHE).store().prune(),
+  'expired sessions': () =>
+    app()
+      .make<SessionManager>(SESSION_MANAGER)
+      .prune(app().config.integer('session.lifetime', 120) * 60),
+  'expired password reset links': () =>
+    app().make<TokenRepository>(PASSWORD_TOKENS).deleteExpired(),
+}
+`
+
 const routesSchedule = `/**
- * Scheduled tasks. In production run \`plinth schedule:work\` as a service, or call
- * \`plinth schedule:run\` from cron every minute. \`plinth schedule:list\` shows what is here.
+ * Scheduled tasks. In production run \`plinth schedule watch\` as a service, or call
+ * \`plinth schedule tick\` from cron every minute. \`plinth schedule list\` shows what is here.
  */
 import { Schedule } from '@plinthjs/scheduling'
 
@@ -1605,7 +1637,7 @@ import { DatabaseUserRepository } from '../auth/database-user-repository.js'
 import { DB } from './app-service-provider.js'
 import { CACHE } from './cache-service-provider.js'
 
-import type { UserProvider } from '@plinthjs/auth'
+import type { TokenRepository, UserProvider } from '@plinthjs/auth'
 import type { CacheManager } from '@plinthjs/cache'
 import type { Connection } from '@plinthjs/database'
 import type { SessionStore } from '@plinthjs/session'
@@ -1620,6 +1652,8 @@ export const USER_PROVIDER = Symbol.for('app.auth.provider')
 export const USERS = Symbol.for('app.auth.users')
 /** Container token for password resets. */
 export const PASSWORD_BROKER = Symbol.for('app.auth.passwords')
+/** Container token for the emailed password reset tokens. */
+export const PASSWORD_TOKENS = Symbol.for('app.auth.password-tokens')
 /** Container token for email confirmation links. */
 export const EMAIL_VERIFIER = Symbol.for('app.auth.verifier')
 /** Container token for two-factor authentication. */
@@ -1655,16 +1689,21 @@ export class AuthServiceProvider extends ServiceProvider {
         }),
     )
     this.app.singleton(
+      PASSWORD_TOKENS,
+      () =>
+        new DatabaseTokenRepository(this.app.make<Connection>(DB), {
+          hasher: this.app.make<Hasher>(HASHER),
+          table: config.string('auth.passwords.users.table', 'password_reset_tokens'),
+          expireMinutes: config.integer('auth.passwords.users.expire', 60),
+          throttleSeconds: config.integer('auth.passwords.users.throttle', 60),
+        }),
+    )
+    this.app.singleton(
       PASSWORD_BROKER,
       () =>
         new PasswordBroker(
           this.app.make<UserProvider>(USER_PROVIDER),
-          new DatabaseTokenRepository(this.app.make<Connection>(DB), {
-            hasher: this.app.make<Hasher>(HASHER),
-            table: config.string('auth.passwords.users.table', 'password_reset_tokens'),
-            expireMinutes: config.integer('auth.passwords.users.expire', 60),
-            throttleSeconds: config.integer('auth.passwords.users.throttle', 60),
-          }),
+          this.app.make<TokenRepository>(PASSWORD_TOKENS),
         ),
     )
     this.app.singleton(
@@ -2261,7 +2300,7 @@ async function bootstrap(): Promise<void> {
     // Order: security headers → session → CSRF → current-user. All driven by config/*.
     middleware: [
       securityHeaders({ hsts: production }),
-      maintenanceMode({ except: ['up'] }), // \`plinth down\` and \`plinth up\`
+      maintenanceMode({ except: ['up'] }), // \`plinth app pause\` and \`plinth app resume\`
       startSession(manager, {
         cookie: config.string('session.cookie', 'plinth_session'),
         lifetime: config.integer('session.lifetime', 120) * 60,
@@ -2553,8 +2592,8 @@ const plinthPackageJson = `{
   },
   "scripts": {
     "dev": "tsx watch src/server.ts",
-    "start": "tsx src/server.ts",
-    "build": "tsup src/server.ts --format esm --target es2022",
+    "start": "node --enable-source-maps dist/server.js",
+    "build": "tsup src/server.ts --format esm --target es2022 --clean --sourcemap",
     "plinth": "plinth",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"
@@ -2564,6 +2603,7 @@ const plinthPackageJson = `{
     "@plinthjs/accounts": "{{plinthVersion}}",
     "@plinthjs/auth": "{{plinthVersion}}",
     "@plinthjs/cache": "{{plinthVersion}}",
+    "@plinthjs/cli": "{{plinthVersion}}",
     "@plinthjs/console": "{{plinthVersion}}",
     "@plinthjs/core": "{{plinthVersion}}",
     "@plinthjs/database": "{{plinthVersion}}",
@@ -2585,7 +2625,6 @@ const plinthPackageJson = `{
   "devDependencies": {
     "@types/node": "^22.10.0",
     "tsup": "^8.3.5",
-    "@plinthjs/cli": "{{plinthVersion}}",
     "typescript": "^5.7.2",
     "vitest": "^3.0.0"
   }
@@ -2602,8 +2641,8 @@ const apiPackageJson = `{
   },
   "scripts": {
     "dev": "tsx watch src/server.ts",
-    "start": "tsx src/server.ts",
-    "build": "tsup src/server.ts --format esm --target es2022",
+    "start": "node --enable-source-maps dist/server.js",
+    "build": "tsup src/server.ts --format esm --target es2022 --clean --sourcemap",
     "plinth": "plinth",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"
@@ -2611,6 +2650,7 @@ const apiPackageJson = `{
   "dependencies": {
     "tsx": "^4.19.2",
     "@plinthjs/cache": "{{plinthVersion}}",
+    "@plinthjs/cli": "{{plinthVersion}}",
     "@plinthjs/console": "{{plinthVersion}}",
     "@plinthjs/core": "{{plinthVersion}}",
     "@plinthjs/database": "{{plinthVersion}}",
@@ -2629,7 +2669,6 @@ const apiPackageJson = `{
   "devDependencies": {
     "@types/node": "^22.10.0",
     "tsup": "^8.3.5",
-    "@plinthjs/cli": "{{plinthVersion}}",
     "typescript": "^5.7.2",
     "vitest": "^3.0.0"
   }
@@ -2646,8 +2685,8 @@ const reactPackageJson = `{
   },
   "scripts": {
     "dev": "tsx watch src/server.ts",
-    "start": "tsx src/server.ts",
-    "build": "tsup src/server.ts --format esm --target es2022",
+    "start": "node --enable-source-maps dist/server.js",
+    "build": "tsup src/server.ts --format esm --target es2022 --clean --sourcemap",
     "plinth": "plinth",
     "frontend:dev": "vite",
     "frontend:build": "vite build",
@@ -2657,6 +2696,7 @@ const reactPackageJson = `{
   "dependencies": {
     "tsx": "^4.19.2",
     "@plinthjs/cache": "{{plinthVersion}}",
+    "@plinthjs/cli": "{{plinthVersion}}",
     "@plinthjs/console": "{{plinthVersion}}",
     "@plinthjs/core": "{{plinthVersion}}",
     "@plinthjs/database": "{{plinthVersion}}",
@@ -2681,7 +2721,6 @@ const reactPackageJson = `{
     "@vitejs/plugin-react": "^4.3.4",
     "@plinthjs/vite-plugin": "{{plinthVersion}}",
     "tsup": "^8.3.5",
-    "@plinthjs/cli": "{{plinthVersion}}",
     "typescript": "^5.7.2",
     "vite": "^6.0.0",
     "vitest": "^3.0.0"
@@ -2699,8 +2738,8 @@ const vuePackageJson = `{
   },
   "scripts": {
     "dev": "tsx watch src/server.ts",
-    "start": "tsx src/server.ts",
-    "build": "tsup src/server.ts --format esm --target es2022",
+    "start": "node --enable-source-maps dist/server.js",
+    "build": "tsup src/server.ts --format esm --target es2022 --clean --sourcemap",
     "plinth": "plinth",
     "frontend:dev": "vite",
     "frontend:build": "vite build",
@@ -2710,6 +2749,7 @@ const vuePackageJson = `{
   "dependencies": {
     "tsx": "^4.19.2",
     "@plinthjs/cache": "{{plinthVersion}}",
+    "@plinthjs/cli": "{{plinthVersion}}",
     "@plinthjs/console": "{{plinthVersion}}",
     "@plinthjs/core": "{{plinthVersion}}",
     "@plinthjs/database": "{{plinthVersion}}",
@@ -2731,7 +2771,6 @@ const vuePackageJson = `{
     "@vitejs/plugin-vue": "^5.2.1",
     "@plinthjs/vite-plugin": "{{plinthVersion}}",
     "tsup": "^8.3.5",
-    "@plinthjs/cli": "{{plinthVersion}}",
     "typescript": "^5.7.2",
     "vite": "^6.0.0",
     "vitest": "^3.0.0"
@@ -2749,7 +2788,7 @@ const structureBlurb = `## Structure
 │   ├── middleware/              # HTTP middleware
 │   ├── providers/               # service providers
 │   ├── models/user.ts           # typed query-builder helper
-│   ├── commands/                # console commands (migrate, db:seed, make:*, ...)
+│   ├── commands/                # console commands (db migrate, db seed, add *, ...)
 │   ├── support/                 # small helpers (container, http, view, auth)
 │   ├── bootstrap/{app.ts, providers.ts}
 │   ├── config/{app.ts, database.ts}
@@ -2773,8 +2812,8 @@ A [Plinth](https://github.com/) web application (server-rendered \`.html\` views
 \`\`\`bash
 cp .env.example .env
 npm install
-npx plinth migrate   # create the SQLite schema (storage/database.sqlite)
-npx plinth db:seed   # create the demo account (test@example.com / password)
+npx plinth db migrate   # create the SQLite schema (storage/database.sqlite)
+npx plinth db seed   # create the demo account (test@example.com / password)
 npm run dev               # serve on http://localhost:3000
 \`\`\`
 
@@ -2785,15 +2824,15 @@ you can sign in with one click.
 
 Sign-up, log-in, forgotten passwords, email confirmation, two-factor authentication and a settings page are
 ready to use. With \`MAIL_MAILER=log\` the emails, links included, are printed in the terminal. Before you
-deploy, set \`APP_URL\` and a real mailer, then check it with \`npx plinth mail:test you@example.com\`.
+deploy, set \`APP_URL\` and a real mailer, then check it with \`npx plinth mail try you@example.com\`.
 
 ## Plinth
 
 \`\`\`bash
 npx plinth list      # list commands
-npx plinth migrate   # run database migrations
-npx plinth db:seed   # seed the database
-npx plinth inspire   # a closure command example
+npx plinth db migrate   # run database migrations
+npx plinth db seed   # seed the database
+npx plinth hello     # the example command in src/commands
 \`\`\`
 
 ${structureBlurb}
@@ -2815,7 +2854,7 @@ mirrors a default app, rooted under \`src/\`.
 \`\`\`bash
 cp .env.example .env
 npm install
-npx plinth migrate
+npx plinth db migrate
 npm run dev               # serve on http://localhost:3000
 \`\`\`
 
@@ -2829,7 +2868,7 @@ npm run dev               # serve on http://localhost:3000
 ## Plinth
 
 \`\`\`bash
-npx plinth list      # migrate, db:seed, inspire, …
+npx plinth list      # db migrate, db seed, hello, …
 \`\`\`
 
 ${structureBlurb}
@@ -2853,7 +2892,7 @@ Run the Vite dev server and the Plinth server side by side:
 \`\`\`bash
 cp .env.example .env
 npm install
-npx plinth migrate    # create the SQLite schema
+npx plinth db migrate    # create the SQLite schema
 npm run frontend:dev       # Vite - HMR for src/resources/js/* on :5173
 npm run dev                # Plinth - serves the shell + /api/message on :3000
 \`\`\`
@@ -2865,7 +2904,7 @@ client-side from \`src/resources/js/app.tsx\` and fetches \`GET /api/message\`. 
 ## Plinth
 
 \`\`\`bash
-npx plinth list       # migrate, db:seed, inspire, …
+npx plinth list       # db migrate, db seed, hello, …
 \`\`\`
 
 ${structureBlurb}
@@ -2889,7 +2928,7 @@ Run the Vite dev server and the Plinth server side by side:
 \`\`\`bash
 cp .env.example .env
 npm install
-npx plinth migrate    # create the SQLite schema
+npx plinth db migrate    # create the SQLite schema
 npm run frontend:dev       # Vite - HMR for src/resources/js/* on :5173
 npm run dev                # Plinth - serves the shell + /api/message on :3000
 \`\`\`
@@ -2901,7 +2940,7 @@ client-side from \`src/resources/js/app.ts\` (mounting \`src/resources/js/App.vu
 ## Plinth
 
 \`\`\`bash
-npx plinth list       # migrate, db:seed, inspire, …
+npx plinth list       # db migrate, db seed, hello, …
 \`\`\`
 
 ${structureBlurb}
@@ -2960,10 +2999,11 @@ const sharedCore: readonly TemplateFile[] = [
   { path: 'src/database/factories/user-factory.ts', contents: userFactory },
   { path: 'src/routes/console.ts', contents: routesConsole },
   { path: 'src/routes/schedule.ts', contents: routesSchedule },
+  { path: 'src/support/cleanup.ts', contents: supportCleanup },
   // The app() accessor + the plinth console commands, shared by every stack.
   { path: 'src/support/container.ts', contents: supportContainer },
   { path: 'src/support/http.ts', contents: supportHttp },
-  { path: 'src/commands/inspire-command.ts', contents: inspireCommand },
+  { path: 'src/commands/hello-command.ts', contents: helloCommand },
   { path: 'public/robots.txt', contents: robotsTxt },
   // Keep the storage tree in git but ignore its runtime contents.
   { path: 'storage/app/.gitignore', contents: storageGitignore },
@@ -2981,7 +3021,8 @@ const sharedCore: readonly TemplateFile[] = [
  * dashboard - baked in.
  */
 const plinthFiles: readonly TemplateFile[] = [
-  ...sharedCore,
+  ...sharedCore.filter((file) => file.path !== 'src/support/cleanup.ts'),
+  { path: 'src/support/cleanup.ts', contents: supportCleanupAuth },
   { path: 'package.json', contents: plinthPackageJson },
   { path: '.gitignore', contents: gitignoreServer },
   { path: 'README.md', contents: plinthReadme },

@@ -7,7 +7,7 @@ import { MigrationCommand } from './migration-command'
 
 export class MigrateCommand extends MigrationCommand {
   static override signature =
-    'migrate {--path= : Folder to use instead of the default} {--seed : Seed the database afterwards} {--pretend : Print the SQL without running it}'
+    'db migrate {--path= : Folder to use instead of the default} {--seed : Seed the database afterwards} {--pretend : Print the SQL without running it}'
   static override description = 'Run the database migrations'
 
   override async handle(): Promise<number> {

@@ -187,7 +187,7 @@ export class Config {
 
   /**
    * Produce a serialisable, deep-cloned snapshot of the repository - the cached-config artifact
-   * (`config:cache`). Restore it with {@link Config.loadCached} or the `cached` constructor option.
+   *. Restore it with {@link Config.loadCached} or the `cached` constructor option.
    */
   cache(): CachedConfig {
     return { items: structuredClone(this.items) }

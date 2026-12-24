@@ -1,7 +1,7 @@
 /**
  * Seeding. A {@link Seeder} populates the database
  * with records inside its {@link Seeder.run} method, and may delegate to child seeders via
- * {@link Seeder.call}. The {@link runSeeder} helper is the lightweight `db:seed` runner for a single
+ * {@link Seeder.call}. The {@link runSeeder} helper is the lightweight `db seed` runner for a single
  * seeder; {@link runSeeders} (and the static {@link Seeder.call}) orchestrate a list of seeders,
  * with optional "once" de-duplication so a seeder is not run twice in one pass.
  */
@@ -49,7 +49,7 @@ export abstract class Seeder {
   abstract run(connection: Connection): Promise<void>
 
   /**
-   * Run one or more seeders against `connection` - the static `db:seed` entrypoint. Instantiates any
+   * Run one or more seeders against `connection` - the static `db seed` entrypoint. Instantiates any
    * classes, then runs each in order. Pass `{ once: true }` to skip seeders already run in this pass
    * (de-dup spans nested {@link Seeder.call}s too).
    */
@@ -99,7 +99,7 @@ export abstract class Seeder {
 }
 
 /**
- * Run a single seeder against a connection - the `db:seed` runner for one seeder. Instantiates the
+ * Run a single seeder against a connection - the `db seed` runner for one seeder. Instantiates the
  * seeder if a class is given, binds the connection, and awaits its {@link Seeder.run}. No de-dup is
  * applied (use {@link runSeeders} with `{ once: true }` for that).
  */

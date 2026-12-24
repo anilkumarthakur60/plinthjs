@@ -251,6 +251,17 @@ describe('project commands', () => {
     expect(calls).toHaveLength(2)
   })
 
+  it('start asks for a build when there is none', async () => {
+    withScripts({ start: 'node dist/server.js' })
+    const { context, err, calls } = makeContext(root)
+    expect(await runCli(['start'], context)).toBe(1)
+    expect(err.join('\n')).toContain('plinth build')
+    mkdirSync(path.join(root, 'dist'))
+    writeFileSync(path.join(root, 'dist/server.js'), '')
+    expect(await runCli(['start'], context)).toBe(0)
+    expect(calls).toHaveLength(1)
+  })
+
   it('says which script is missing', async () => {
     withScripts({})
     const { context, err } = makeContext(root)

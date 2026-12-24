@@ -53,9 +53,6 @@
     "typecheck": "tsc --noEmit",
     "clean": "rm -rf dist .turbo *.tsbuildinfo"
   },
-  "dependencies": {
-    "@plinthjs/support": "workspace:^"
-  },
   "devDependencies": {
     "@plinthjs/events": "workspace:^",
     "@types/node": "^22.19.19",

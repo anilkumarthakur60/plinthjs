@@ -548,7 +548,7 @@ export function nextSteps(
   options: { readonly installed: boolean; readonly migrated: boolean },
 ): string[] {
   const pm = answers.packageManager
-  const plinth = (command: string): string => `${pm.exec.join(' ')} plinth ${command}`
+  const plinth = (...words: string[]): string => [...pm.exec, 'plinth', ...words].join(' ')
   const isPlinth = answers.stack === 'web' && answers.frontend === 'html'
   const isSpa = answers.stack === 'web' && answers.frontend !== 'html'
   const database =
@@ -559,9 +559,9 @@ export function nextSteps(
     `cd ${answers.name}`,
     ...(options.installed ? [] : [`${pm.name} ${pm.install}`]),
     ...database,
-    // .env (with a fresh APP_KEY) is generated at scaffold time - no cp/key:generate needed.
-    ...(options.migrated ? [] : [plinth('migrate')]),
-    ...(isPlinth && !options.migrated ? [plinth('db:seed')] : []),
+    // .env (with a fresh APP_KEY) is generated at scaffold time - no "plinth app key" needed.
+    ...(options.migrated ? [] : [plinth('db', 'migrate')]),
+    ...(isPlinth && !options.migrated ? [plinth('db', 'seed')] : []),
     ...(isSpa ? [`${pm.name} run frontend:dev   # in a second terminal`] : []),
     `${pm.name} run dev`,
   ]
@@ -697,17 +697,17 @@ export async function run(
     migrated = await runStep(
       prompter,
       'Running the database migrations',
-      [...pm.exec, 'plinth', 'migrate'],
+      [...pm.exec, 'plinth', 'db', 'migrate'],
       targetDir,
-      `Run "${pm.exec.join(' ')} plinth migrate" yourself.`,
+      `Run "${pm.exec.join(' ')} plinth db migrate" yourself.`,
     )
     if (migrated && answers.stack === 'web' && answers.frontend === 'html') {
       await runStep(
         prompter,
         'Creating the demo account',
-        [...pm.exec, 'plinth', 'db:seed'],
+        [...pm.exec, 'plinth', 'db', 'seed'],
         targetDir,
-        `Run "${pm.exec.join(' ')} plinth db:seed" yourself.`,
+        `Run "${pm.exec.join(' ')} plinth db seed" yourself.`,
       )
     }
   }

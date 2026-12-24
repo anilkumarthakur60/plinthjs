@@ -1,5 +1,5 @@
 /**
- * The `make:*` generators for an application's own classes. Each kind of file is one entry in
+ * The `add *` generators for an application's own classes. Each kind of file is one entry in
  * {@link GENERATORS}: where it goes, what its class is called and what it starts with.
  */
 import { existsSync, readFileSync } from 'node:fs'
@@ -26,7 +26,7 @@ interface Names {
   plural: string
   /** The name in upper snake case: `BLOG_POST`. */
   constant: string
-  /** The name without its suffix, in kebab-case with a colon after the first word: `posts:prune`. */
+  /** The name without its suffix, in kebab-case with a space after the first word: `posts prune`. */
   command: string
   /** The name as words: `Blog post`. */
   title: string
@@ -35,7 +35,7 @@ interface Names {
 }
 
 interface Generator {
-  /** The command is `make:<kind>`. */
+  /** The command is `add <kind>`. */
   kind: string
   description: string
   /** Added to the class name when the given name lacks it. */
@@ -60,6 +60,90 @@ export class {{ class }} extends Controller {
 `
 
 const GENERATORS: readonly Generator[] = [
+  {
+    kind: 'class',
+    description: 'Create a new class',
+    path: ({ file }) => `support/${file}.ts`,
+    stub: `export class {{ class }} {
+  // ...
+}
+`,
+  },
+  {
+    kind: 'config',
+    description: 'Create a new configuration file',
+    next: 'Import it in src/bootstrap/app.ts and add it to the list there.',
+    path: ({ file }) => `config/${file}.ts`,
+    stub: `import { env } from '@plinthjs/core'
+
+export default {
+  enabled: env('{{ constant }}_ENABLED', true),
+}
+`,
+  },
+  {
+    kind: 'enum',
+    description: 'Create a new set of named values',
+    path: ({ file }) => `enums/${file}.ts`,
+    stub: `/** The possible values, usable as \`{{ class }}.Active\` and as the type \`{{ class }}\`. */
+export const {{ class }} = {
+  Active: 'active',
+  Inactive: 'inactive',
+} as const
+
+export type {{ class }} = (typeof {{ class }})[keyof typeof {{ class }}]
+`,
+  },
+  {
+    kind: 'error',
+    description: 'Create a new error class',
+    suffix: 'Error',
+    path: ({ file }) => `errors/${file}.ts`,
+    stub: `import { HttpException } from '@plinthjs/http'
+
+/** Throw it anywhere in a request: the visitor gets this status and message. */
+export class {{ class }} extends HttpException {
+  constructor(message = '{{ title }}') {
+    super(400, message)
+    this.name = '{{ class }}'
+  }
+}
+`,
+  },
+  {
+    kind: 'resource',
+    description: 'Create a new API resource, which shapes a record for JSON',
+    suffix: 'Resource',
+    path: ({ file }) => `resources/api/${file}.ts`,
+    stub: `/** The fields of a record that the API returns. */
+export function {{ camel }}(record: Record<string, unknown>): Record<string, unknown> {
+  return {
+    id: record['id'],
+    created_at: record['created_at'],
+  }
+}
+`,
+  },
+  {
+    kind: 'rule',
+    description: 'Create a new validation rule',
+    path: ({ file }) => `rules/${file}.ts`,
+    stub: `import type { ClosureRule } from '@plinthjs/validation'
+
+/** Use it in a list of rules: \`{ title: ['required', {{ camel }}] }\`. */
+export const {{ camel }}: ClosureRule = (value) =>
+  typeof value === 'string' && value !== '' ? true : 'This value is not allowed.'
+`,
+  },
+  {
+    kind: 'type',
+    description: 'Create a new TypeScript interface',
+    path: ({ file }) => `types/${file}.ts`,
+    stub: `export interface {{ class }} {
+  id: number
+}
+`,
+  },
   {
     kind: 'command',
     description: 'Create a new console command',
@@ -346,10 +430,8 @@ export interface GeneratorCommandsOptions {
 }
 
 /**
- * `make:command`, `make:controller`, `make:event`, `make:factory`, `make:job`, `make:listener`,
- * `make:mail`, `make:middleware`, `make:model`, `make:notification`, `make:policy`,
- * `make:provider`, `make:request`, `make:test` and `make:view`. The names may include folders
- * (`make:controller admin/Post`).
+ * The `add` commands, one for each entry in {@link GENERATORS}. The names may include folders
+ * (`add controller admin/Post`).
  */
 export function generatorCommands(options: GeneratorCommandsOptions = {}): CommandClass[] {
   const root = options.root ?? 'src'
@@ -358,7 +440,7 @@ export function generatorCommands(options: GeneratorCommandsOptions = {}): Comma
 
 function makeGenerator(generator: Generator, root: string): CommandClass {
   return class extends GeneratorCommand {
-    static override signature = `make:${generator.kind} {name : Its name; may include folders, as in admin/Post} ${generator.options ?? ''} {--force : Overwrite the file if it exists}`
+    static override signature = `add ${generator.kind} {name : Its name; may include folders, as in admin/Post} ${generator.options ?? ''} {--force : Overwrite the file if it exists}`
     static override description = generator.description
 
     private readonly flag = (name: string): boolean =>
@@ -374,15 +456,15 @@ function makeGenerator(generator: Generator, root: string): CommandClass {
       return generator.kind === 'model' ? this.companions() : 0
     }
 
-    /** The files `make:model` creates next to the model. */
+    /** The files `add model` creates next to the model. */
     private async companions(): Promise<number> {
       const name = String(this.argument('name'))
       const base = name.split('/').at(-1)!
       const wanted: [string, string, string[]][] = [
-        ['migration', 'make:migration', [`create_${tableOf(base)}_table`]],
-        ['controller', 'make:controller', [name, '--resource']],
-        ['factory', 'make:factory', [name]],
-        ['seeder', 'make:seeder', [`${Str.studly(base)}Seeder`]],
+        ['migration', 'add migration', [`create_${tableOf(base)}_table`]],
+        ['controller', 'add controller', [name, '--resource']],
+        ['factory', 'add factory', [name]],
+        ['seeder', 'add seeder', [`${Str.studly(base)}Seeder`]],
       ]
       let failed = 0
       for (const [option, command, args] of wanted) {
@@ -437,7 +519,7 @@ function namesFor(input: string, suffix = ''): Names {
     table: tableOf(base),
     plural: Str.camel(Str.plural(base)),
     constant: Str.snake(base).toUpperCase(),
-    command: words.replace('-', ':'),
+    command: words.replace('-', ' '),
     title: words.charAt(0).toUpperCase() + words.slice(1).replaceAll('-', ' '),
     view: [...folders, ...last.split('.').map((part) => Str.kebab(Str.studly(part)))].join('.'),
   }

@@ -1,5 +1,15 @@
 # create-plinthjs-app
 
+## 0.1.14
+
+### Patch Changes
+
+- 45c4495: Queued jobs can be stored in a database table or Redis and run by separate workers. `@plinthjs/queue` adds `DurableQueue` with `DatabaseQueueStore`, `RedisQueueStore`, `DatabaseFailedJobs` and `JobRegistry`. A generated app reads `QUEUE_CONNECTION` (`sync`, `database` or `redis`) and gains `queue:work`, `queue:failed`, `queue:retry` and `make:job`. `SESSION_DRIVER=redis` works too.
+- f03e24b: A generated app can use Redis for the cache. It now has `config/redis.ts` (host, port, password and database from `REDIS_HOST`, `REDIS_PORT`, `REDIS_PASSWORD`, `REDIS_DB` and `REDIS_CACHE_DB`), depends on `@plinthjs/redis`, and its `CacheServiceProvider` supplies the Redis connection, so `CACHE_STORE=redis` works without extra code. The connection opens on first use and closes when a console command ends.
+  
+  The Redis cache uses the `cache` connection, so `REDIS_CACHE_DB` takes effect, and cache keys start with the app's name, so apps that share a Redis server do not read each other's entries.
+- 45c4495: The web, React and Vue starters have a new interface: a responsive layout with light and dark themes, accessible forms, and styled error pages in the web starter. Signing up sends a welcome email through the queue. The login form is filled with the demo account only outside production.
+
 ## 0.1.13
 
 ### Patch Changes

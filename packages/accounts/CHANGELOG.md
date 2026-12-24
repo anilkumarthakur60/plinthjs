@@ -1,5 +1,12 @@
 # @plinthjs/accounts
 
+## 0.1.15
+
+### Patch Changes
+
+- Updated dependencies [2cb30bb]
+  - @plinthjs/auth@0.1.15
+
 ## 0.1.14
 
 ### Patch Changes

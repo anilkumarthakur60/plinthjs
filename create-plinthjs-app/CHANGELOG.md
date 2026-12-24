@@ -1,5 +1,30 @@
 # create-plinthjs-app
 
+## 0.1.15
+
+### Patch Changes
+
+- 2cb30bb: New web apps have complete account pages: forgotten passwords, email confirmation, "Keep me logged in", two-factor authentication with recovery codes, and a settings page for the profile, the password and deleting the account.
+  
+  - Changing or resetting a password now logs out every other session and remembered device.
+  - `DatabaseTokenRepository` keeps password-reset tokens in a table, so every server and worker sees them.
+  - `SessionGuard.remember()` keeps a user's existing token, so being remembered on a phone no longer forgets a laptop. Pass `true` as the second argument to replace the token.
+  - When sending a reset link fails, the token is dropped, so the next attempt is not refused as too soon.
+  - Each account page has its own rate limit instead of sharing one.
+- 5d53ca4: Everything an app does from a terminal is now a `plinth` command, with names of its own: plain words grouped by topic.
+  
+  - `plinth db migrate`, `plinth add model Post`, `plinth jobs run`, `plinth schedule watch`, `plinth cache clear`, `plinth app routes`. A topic on its own, such as `plinth db`, lists its commands. Your own commands may have several words too.
+  - `plinth dev`, `start`, `build`, `test` and `check` run the app's scripts, and its frontend's.
+  - `plinth <command> --help` and `plinth help <command>` explain a command. A mistyped command suggests the closest ones, and a failure prints one line instead of a stack trace (`--verbose` shows it).
+  - Database: `db migrate --seed`, `undo`, `redo`, `reset`, `rebuild`, `status`, `seed`, `tables`, `describe`, `query` and `empty`. Those that delete data ask first; pass `--force` in scripts.
+  - Jobs: `jobs run`, `status`, `pause`, `resume`, `restart`, `failed`, `retry`, `discard` and `clear`. `DurableQueue.listen()` resolves to how many jobs it ran.
+  - The app: `app key`, `config`, `routes`, `logs`, `clean`, `shell`, `pause` and `resume`. Also `schedule try`, `cache drop` and `mail try`.
+  - Generators for 24 kinds of file. `add model --all` creates a model's migration, controller, factory and seeder too.
+  - The commands come from the packages (`queueCommands()`, `cacheCommands()`, `generatorCommands()` and others), so a new app no longer carries copies of them. Command classes in `src/commands` are loaded without registering them.
+  - In a new app `start` runs the built `dist/server.js`, with source maps, and a production-only install includes the `plinth` command.
+  - Packages no longer list `@plinthjs/support` as a dependency when they do not use it.
+- 8460d8d: A new app works with current pnpm. It ships a `pnpm-workspace.yaml` that lets esbuild run its install script, so the install no longer stops at `ERR_PNPM_IGNORED_BUILDS`. It also asks for `@plinthjs/*` packages at least as new as the scaffolder, because pnpm could otherwise pick older ones that the generated code does not work with.
+
 ## 0.1.14
 
 ### Patch Changes

@@ -43,22 +43,36 @@ export function start(options: StartOptions = {}): repl.REPLServer {
 
   const engine = options.repl ?? new Repl(options)
 
+  // Pasted or piped lines arrive at once; each waits for the one before it.
+  let last: Promise<void> = Promise.resolve()
+
   const server = repl.start({
     prompt: options.prompt ?? 'plinth> ',
     useGlobal: false,
     // Route the repl's evaluator through the shared Repl engine. The callback contract is
     // node's: report errors via `cb(err)`, results via `cb(null, result)`.
     eval(code: string, _context, _file, cb: (error: Error | null, result?: unknown) => void): void {
-      engine.evaluateAsync(code).then(
-        (result) => {
-          cb(null, result)
-        },
-        (error: unknown) => {
-          cb(error instanceof Error ? error : new Error(String(error)))
-        },
-      )
+      last = last
+        .then(() => engine.evaluateAsync(code))
+        .then(
+          (result) => {
+            cb(null, result)
+          },
+          (error: unknown) => {
+            cb(error instanceof Error ? error : new Error(String(error)))
+          },
+        )
     },
   })
+
+  // Piped input ends right after its last line: finish the work before closing. At a terminal,
+  // leaving is immediate, so a line that never finishes cannot hold the session open.
+  if (!server.terminal) {
+    const close = server.close.bind(server)
+    server.close = () => {
+      void last.then(close)
+    }
+  }
 
   // Mirror the engine's bindings onto the repl context so `.help`, inspection, and completion see
   // the same names the evaluator does.

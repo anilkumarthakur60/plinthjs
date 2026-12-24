@@ -22,22 +22,24 @@ A scaffolded application has `src/config/session.ts` with these settings, driven
 export default {
   driver: env('SESSION_DRIVER', 'file'), // 'file', 'database' or 'redis'
   lifetime: env('SESSION_LIFETIME', 120), // minutes
-  encrypt: env('SESSION_ENCRYPT', false),
+  expireOnClose: env('SESSION_EXPIRE_ON_CLOSE', false),
+  encrypt: env('SESSION_ENCRYPT', false), // with APP_KEY
+
   files: 'storage/framework/sessions',
   table: 'sessions',
+  store: env('SESSION_STORE', 'redis'), // a store of config/cache.ts
+  prefix: 'session:',
+
   cookie: env('SESSION_COOKIE', 'plinth_session'),
   path: env('SESSION_PATH', '/'),
   domain: env('SESSION_DOMAIN', null),
   secure: env('SESSION_SECURE_COOKIE', false),
-  sameSite: 'lax',
+  httpOnly: env('SESSION_HTTP_ONLY', true),
+  sameSite: env('SESSION_SAME_SITE', 'lax'), // 'lax', 'strict' or 'none'
 }
 ```
 
-The generated `AuthServiceProvider` (`src/providers/auth-service-provider.ts`) reads this and binds a `SessionManager` in the container, choosing a `FileSessionStore` or a `DatabaseSessionStore`. The cookie, lifetime, `secure` and domain settings are passed to `startSession()` in `src/server.ts`. The other drivers below are available when you build the manager yourself.
-
-::: info
-The generated provider reads `driver`, `lifetime`, `files` and `table`, and `src/server.ts` reads the cookie options. If you want the cache or encrypted drivers, construct them as shown below and bind that manager in your own provider.
-:::
+`AuthServiceProvider` (`src/providers/auth-service-provider.ts`) builds the store from the first two groups. `src/server.ts` passes the cookie settings to `startSession()`, and the "Remember me" cookie uses the same path, domain, `secure` and `sameSite`. To use a driver that is not listed, add a case to `makePlainSessionStore()` in that provider.
 
 ### Starting the session
 
@@ -59,12 +61,13 @@ const kernel = new HttpKernel(router, {
       sameSite: 'Lax', // default 'Lax'
       path: '/', // default
       // domain: 'example.com',   // omitted by default (host-only cookie)
+      // expireOnClose: true,     // no Max-Age: the browser drops it when it closes
     }),
   ],
 })
 ```
 
-The session cookie is always `HttpOnly`. Set `secure: true` in production so it is only sent over HTTPS.
+The session cookie is `HttpOnly` unless you pass `httpOnly: false`. Set `secure: true` in production so it is only sent over HTTPS.
 
 ## Drivers
 

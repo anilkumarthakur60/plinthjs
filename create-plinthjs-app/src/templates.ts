@@ -59,7 +59,7 @@ import {
   redisServiceProvider,
   supportQueue,
 } from './queue-templates'
-import { apiClient, reactFrontend, vueFrontend } from './spa-templates'
+import { appNameModule, apiClient, reactFrontend, vueFrontend } from './spa-templates'
 import {
   appCss,
   dashboardController,
@@ -134,7 +134,7 @@ pnpm-lock.yaml -diff
 yarn.lock -diff
 `
 
-const envExample = `# The HTTP port the dev server listens on.
+const envExample = `# The HTTP port the server listens on.
 PORT=3000
 
 # Reverse proxies allowed to set X-Forwarded-* headers: a comma list of their IPs, or * for any.
@@ -149,7 +149,8 @@ APP_KEY=change-me-to-a-random-secret
 APP_URL=http://localhost:3000
 
 APP_LOCALE=en
-APP_FALLBACK_LOCALE=en
+# The time zone of the scheduled tasks.
+APP_TIMEZONE=UTC
 
 # LOG_CHANNEL: stack, single, daily or stderr (stack fans out to the channels in LOG_STACK,
 # e.g. LOG_STACK=single,stderr).
@@ -183,14 +184,14 @@ SESSION_LIFETIME=120
 SESSION_ENCRYPT=false
 SESSION_PATH=/
 SESSION_DOMAIN=null
+SESSION_SAME_SITE=lax
+# Set it to true when the site uses HTTPS.
+SESSION_SECURE_COOKIE=false
 
-# Broadcasting, filesystem, cache & queue.
-BROADCAST_CONNECTION=log
+# Filesystem, cache & queue.
 FILESYSTEM_DISK=local
 # sync, database or redis. The last two need a worker: npx plinth jobs run
 QUEUE_CONNECTION=sync
-# Who may open the /jobs page of an HTML app: confirmed email addresses, separated by commas.
-JOBS_ADMINS=
 
 CACHE_STORE=file
 # CACHE_PREFIX=
@@ -202,7 +203,8 @@ REDIS_PORT=6379
 
 # Mail.
 MAIL_MAILER=log
-MAIL_SCHEME=null
+# tls, ssl or none.
+MAIL_ENCRYPTION=tls
 MAIL_HOST=127.0.0.1
 MAIL_PORT=2525
 MAIL_USERNAME=null
@@ -469,6 +471,7 @@ import { CacheServiceProvider } from '../providers/cache-service-provider.js'
 import { MailServiceProvider } from '../providers/mail-service-provider.js'
 import { QueueServiceProvider } from '../providers/queue-service-provider.js'
 import { RedisServiceProvider } from '../providers/redis-service-provider.js'
+import { StorageServiceProvider } from '../providers/storage-service-provider.js'
 
 import type { ServiceProviderClass } from '@plinthjs/core'
 
@@ -479,6 +482,7 @@ export const providers: ServiceProviderClass[] = [
   CacheServiceProvider,
   MailServiceProvider,
   QueueServiceProvider,
+  StorageServiceProvider,
 ]
 `
 
@@ -493,11 +497,19 @@ export default {
   env: env('APP_ENV', 'production'),
   debug: env('APP_DEBUG', false),
   url: env('APP_URL', 'http://localhost'),
-  timezone: 'UTC',
+  // The address and port the server listens on. An empty host means every address.
+  host: env('APP_HOST', ''),
+  port: env('PORT', 3000),
+  // Reverse proxies that may set X-Forwarded-* headers: a comma list of IPs, or * for any.
+  trustedProxies: env('TRUSTED_PROXIES', ''),
+  // The largest request body the server reads, in kilobytes.
+  maxBodyKb: env('APP_MAX_BODY_KB', 1024),
+  // The time zone of the times in src/routes/schedule.ts.
+  timezone: env('APP_TIMEZONE', 'UTC'),
+  // The language of the pages, for the lang attribute.
   locale: env('APP_LOCALE', 'en'),
-  fallbackLocale: env('APP_FALLBACK_LOCALE', 'en'),
   key: env('APP_KEY', ''),
-  cipher: 'aes-256-gcm',
+  // Old keys, so what they encrypted can still be read after APP_KEY changes.
   previousKeys: String(env('APP_PREVIOUS_KEYS', '') ?? '')
     .split(',')
     .filter((key) => key !== ''),
@@ -530,8 +542,7 @@ export default {
       database: env('DB_DATABASE', '{{name}}'),
       username: env('DB_USERNAME', 'root'),
       password: env('DB_PASSWORD', ''),
-      charset: 'utf8mb4',
-      collation: 'utf8mb4_unicode_ci',
+      collation: env('DB_COLLATION', 'utf8mb4_unicode_ci'),
       // The most connections this server opens. A transaction keeps one to itself while it runs.
       pool: env('DB_POOL', 10),
     },
@@ -543,8 +554,7 @@ export default {
       database: env('DB_DATABASE', '{{name}}'),
       username: env('DB_USERNAME', 'root'),
       password: env('DB_PASSWORD', ''),
-      charset: 'utf8mb4',
-      collation: 'utf8mb4_unicode_ci',
+      collation: env('DB_COLLATION', 'utf8mb4_unicode_ci'),
       // The most connections this server opens. A transaction keeps one to itself while it runs.
       pool: env('DB_POOL', 10),
     },
@@ -569,38 +579,31 @@ export default {
 `
 
 const configAuth = `/**
- * Authentication configuration. Defines the default guard, the
- * guards (session for web, token for API), the user provider (database-backed), and password-reset
- * settings.
+ * Accounts: logging in, password resets, email confirmation and the limits on guessing.
  */
+import { env } from '@plinthjs/core'
+
 export default {
-  defaults: {
-    guard: 'web',
-    passwords: 'users',
-  },
-
-  guards: {
-    web: { driver: 'session', provider: 'users' },
-    api: { driver: 'token', provider: 'users' },
-  },
-
-  providers: {
-    users: { driver: 'database', table: 'users' },
-  },
-
-  passwords: {
-    users: {
-      provider: 'users',
-      table: 'password_reset_tokens',
-      expire: 60,
-      throttle: 60,
-    },
-  },
+  /** Password reset links: how long one works in minutes, and the seconds between two emails. */
+  passwords: { table: 'password_reset_tokens', expire: 60, throttle: 60 },
 
   /** How long an email confirmation link works, in minutes. */
   verification: { expire: 60 },
 
-  passwordTimeout: 10800,
+  /** The cookie behind "Remember me", and how many days it lasts. */
+  remember: { cookie: env('REMEMBER_COOKIE', 'plinth_remember'), days: env('REMEMBER_DAYS', 400) },
+
+  /**
+   * How often one IP address may send each kind of form, per number of seconds: login (and every
+   * other form a guest can send), settings, and opening a password reset link.
+   */
+  throttle: { seconds: 60, login: env('AUTH_THROTTLE_LOGIN', 5), settings: 10, resetLink: 20 },
+
+  /**
+   * The two-factor step: wrong codes allowed per account, the seconds before they are forgotten, the
+   * minutes someone has to enter one, and how many recovery codes an account gets.
+   */
+  twoFactor: { attempts: 5, seconds: 300, expire: 10, recoveryCodes: 8 },
 }
 `
 
@@ -643,7 +646,7 @@ export default {
     array: { driver: 'array' },
     file: { driver: 'file', path: 'storage/framework/cache/data' },
     null: { driver: 'null' },
-    database: { driver: 'database', table: 'cache', connection: env('DB_CACHE_CONNECTION') },
+    database: { driver: 'database', table: 'cache' },
     redis: { driver: 'redis', connection: env('REDIS_CACHE_CONNECTION', 'cache'), prefix: env('CACHE_PREFIX', '{{name}}_cache_') },
     memcached: {
       driver: 'memcached',
@@ -652,13 +655,12 @@ export default {
     },
     failover: { driver: 'failover', stores: ['database', 'array'] },
   },
-
-  prefix: env('CACHE_PREFIX', '{{name}}_cache_'),
 }
 `
 
 const configFilesystems = `/**
- * Filesystem configuration.
+ * File storage. disk() in src/support/storage.ts opens one of these; FILESYSTEM_DISK is the one it
+ * opens when no name is given.
  */
 import { env } from '@plinthjs/core'
 
@@ -666,23 +668,13 @@ export default {
   default: env('FILESYSTEM_DISK', 'local'),
 
   disks: {
-    local: {
-      driver: 'local',
-      root: 'storage/app/private',
-      serve: true,
-      throw: false,
-    },
+    local: { driver: 'local', root: 'storage/app/private' },
+    // url is what disk('public').url('a.png') starts with. Have your web server serve the folder there.
     public: {
       driver: 'local',
       root: 'storage/app/public',
-      url: env('APP_URL', 'http://localhost') + '/storage',
-      visibility: 'public',
-      throw: false,
+      url: env('FILESYSTEM_PUBLIC_URL', '/storage'),
     },
-  },
-
-  links: {
-    'public/storage': 'storage/app/public',
   },
 }
 `
@@ -699,7 +691,6 @@ export default {
     stack: {
       driver: 'stack',
       channels: String(env('LOG_STACK', 'single')).split(','),
-      ignoreExceptions: false,
     },
     single: { driver: 'single', path: 'storage/logs/plinth.log', level: env('LOG_LEVEL', 'debug') },
     daily: {
@@ -791,32 +782,40 @@ import { env } from '@plinthjs/core'
 
 export default {
   driver: env('SESSION_DRIVER', 'file'),
+  // Minutes without a visit before someone is logged out.
   lifetime: env('SESSION_LIFETIME', 120),
-  expireOnClose: false,
+  // End the session when the browser closes.
+  expireOnClose: env('SESSION_EXPIRE_ON_CLOSE', false),
+  // Encrypt what is stored, with APP_KEY.
   encrypt: env('SESSION_ENCRYPT', false),
+
+  // Where each driver keeps sessions: a folder, a table, or a store of config/cache.ts.
   files: 'storage/framework/sessions',
-  connection: env('SESSION_CONNECTION', null),
   table: 'sessions',
+  store: env('SESSION_STORE', 'redis'),
+  prefix: 'session:',
+
+  // The cookie. "Remember me" uses the same path, domain, secure and sameSite.
   cookie: env('SESSION_COOKIE', 'plinth_session'),
   path: env('SESSION_PATH', '/'),
   domain: env('SESSION_DOMAIN', null),
   secure: env('SESSION_SECURE_COOKIE', false),
-  httpOnly: true,
-  sameSite: 'lax',
+  httpOnly: env('SESSION_HTTP_ONLY', true),
+  // lax, strict or none. none also needs secure.
+  sameSite: env('SESSION_SAME_SITE', 'lax'),
 }
 `
 
 const configHashing = `/**
- * Hashing configuration. Plinth hashes passwords with scrypt (a
- * memory-hard KDF built into node:crypto), the dependency-free stand-in for bcrypt/argon2.
+ * Password hashing with scrypt. A higher cost makes each guess, and each login, slower; it has to be a
+ * power of two. Passwords hashed with other settings keep working.
  */
+import { env } from '@plinthjs/core'
+
 export default {
-  driver: 'scrypt',
-  scrypt: {
-    cost: 16384,
-    blockSize: 8,
-    parallelism: 1,
-  },
+  cost: env('HASH_COST', 16384),
+  blockSize: 8,
+  parallelism: 1,
 }
 `
 
@@ -992,6 +991,8 @@ export interface MySqlConfig {
   database: string
   /** The most connections to open at once. */
   connectionLimit?: number
+  /** The collation of the connection, as in utf8mb4_unicode_ci. */
+  charset?: string
 }
 
 /** The slice of the \`mysql2/promise\` pool API this driver uses. */
@@ -1238,6 +1239,7 @@ export class AppServiceProvider extends ServiceProvider {
           password: String(connection['password'] ?? ''),
           database: String(connection['database'] ?? ''),
           connectionLimit: Number(connection['pool'] ?? 10),
+          charset: String(connection['collation'] ?? 'utf8mb4_unicode_ci'),
         }),
       )
     }
@@ -1260,7 +1262,10 @@ export class AppServiceProvider extends ServiceProvider {
     // SQLite (the zero-config default) - ensure the parent directory exists, then open the file.
     const file = resolve(String(connection['database'] ?? 'storage/database.sqlite'))
     mkdirSync(dirname(file), { recursive: true })
-    return sqliteConnection({ filename: file })
+    return sqliteConnection({
+      filename: file,
+      foreignKeys: connection['foreignKeyConstraints'] !== false,
+    })
   }
 
   override boot(): void {
@@ -1406,7 +1411,10 @@ const databaseSeederPlinth = `/**
 import { Seeder } from '@plinthjs/database'
 import { Hasher } from '@plinthjs/encryption'
 
+import { app } from '../../support/container.js'
+
 import type { Connection } from '@plinthjs/database'
+import type { HashOptions } from '@plinthjs/encryption'
 
 /** The seeded demo account. */
 export const DEMO_EMAIL = 'test@example.com'
@@ -1422,7 +1430,7 @@ export class DatabaseSeeder extends Seeder {
       name: 'Test User',
       email: DEMO_EMAIL,
       email_verified_at: now,
-      password: new Hasher().make(DEMO_PASSWORD),
+      password: new Hasher(app().config.get<HashOptions>('hashing', {})).make(DEMO_PASSWORD),
       remember_token: null,
       created_at: now,
       updated_at: now,
@@ -1515,7 +1523,14 @@ export async function registerConsole(kernel: Kernel): Promise<void> {
     .registerAll(cacheCommands(() => app().make<CacheManager>(CACHE)))
     .registerAll(mailCommands(() => app().make<MailManager>(MAIL)))
     .registerAll(
-      queueCommands({ queue, failed: () => app().make<DatabaseFailedJobs>(FAILED_JOBS) }),
+      queueCommands({
+        queue,
+        failed: () => app().make<DatabaseFailedJobs>(FAILED_JOBS),
+        worker: () => ({
+          queues: app().config.get<string[]>('queue.names', ['default']),
+          sleep: app().config.integer('queue.sleep', 1),
+        }),
+      }),
     )
     .registerAll(scheduleCommands(buildSchedule))
     // What \`plinth app shell\` makes available by name.
@@ -1557,9 +1572,12 @@ const routesSchedule = `/**
 import { Schedule } from '@plinthjs/scheduling'
 
 import { leftovers } from '../support/cleanup.js'
+import { app } from '../support/container.js'
 
 export function buildSchedule(): Schedule {
-  const schedule = new Schedule().useEnvironment(process.env['APP_ENV'] ?? 'production')
+  const schedule = new Schedule()
+    .useEnvironment(app().config.string('app.env', 'production'))
+    .useTimezone(app().config.string('app.timezone', 'UTC'))
 
   schedule
     .call(async () => {
@@ -1677,14 +1695,15 @@ const publicIndexApi = `/**
  * The HTTP entry point. Bootstraps the application, builds the
  * router from the API routes, and serves JSON over node:http.
  */
-import { env } from '@plinthjs/core'
 import { cors, gracefulShutdown, HttpKernel, maintenanceMode, Router, serve } from '@plinthjs/http'
 
 import { createApplication, ensureAppKey } from './bootstrap/app.js'
 import { closeDatabase } from './providers/app-service-provider.js'
 import { setApplication } from './support/container.js'
-import { forceJson } from './support/http.js'
+import { forceJson, serverOptions } from './support/http.js'
 import { registerApiRoutes } from './routes/api.js'
+
+import type { CorsOptions } from '@plinthjs/http'
 
 async function bootstrap(): Promise<void> {
   const app = await createApplication()
@@ -1695,22 +1714,18 @@ async function bootstrap(): Promise<void> {
   registerApiRoutes(router)
 
   // cors handles preflight + cross-origin; forceJson makes every error render as JSON, not a redirect.
-  const origins = String(env('CORS_ALLOWED_ORIGINS', '*'))
   const kernel = new HttpKernel(router, {
     container: app,
     middleware: [
-      cors({ origin: origins === '*' ? '*' : origins.split(',').map((o) => o.trim()) }),
+      cors(app.config.get<CorsOptions>('cors', {})),
       forceJson(),
       maintenanceMode({ except: ['up'] }),
     ],
   })
-  const port = Number(env('PORT', '3000'))
-  // Only honour X-Forwarded-* headers from proxies you list ('*' trusts every peer).
-  const proxies = String(env('TRUSTED_PROXIES', '')).trim()
-  const trustedProxies = proxies === '*' ? true : proxies.split(',').map((entry) => entry.trim()).filter(Boolean)
-  const server = await serve(kernel, port, undefined, { trustedProxies })
+  const { host, port, ...options } = serverOptions()
+  const server = await serve(kernel, port, host, options)
   gracefulShutdown(server, { onShutdown: closeDatabase })
-  console.log(\`{{name}} API is running at http://localhost:\${String(port)}/api/health\`)
+  console.log(\`\${app.config.string('app.name')} API is running at http://localhost:\${String(port)}/api/health\`)
 }
 
 bootstrap().catch((error: unknown) => {
@@ -1797,7 +1812,7 @@ export function registerWebRoutes(router: Router): void {
     ['/settings/two-factor/disable', 'disableTwoFactor'],
     ['/settings/delete', 'destroy'],
   ] as const) {
-    router.post(path, [SettingsController, action]).middleware(authenticate(), throttleAuth(10))
+    router.post(path, [SettingsController, action]).middleware(authenticate(), throttleAuth('settings'))
   }
 
   // The queue, for the people in JOBS_ADMINS.
@@ -1827,6 +1842,7 @@ import { Encrypter, Hasher } from '@plinthjs/encryption'
 import {
   CacheSessionStore,
   DatabaseSessionStore,
+  EncryptedSessionStore,
   FileSessionStore,
   SessionManager,
 } from '@plinthjs/session'
@@ -1841,6 +1857,7 @@ import { CACHE } from './cache-service-provider.js'
 import type { TokenRepository, UserProvider } from '@plinthjs/auth'
 import type { CacheManager } from '@plinthjs/cache'
 import type { Connection } from '@plinthjs/database'
+import type { HashOptions } from '@plinthjs/encryption'
 import type { SessionStore } from '@plinthjs/session'
 
 /** Container token for the password {@link Hasher}. */
@@ -1862,7 +1879,7 @@ export const TWO_FACTOR = Symbol.for('app.auth.two-factor')
 
 export class AuthServiceProvider extends ServiceProvider {
   override register(): void {
-    this.app.singleton(HASHER, () => new Hasher())
+    this.app.singleton(HASHER, () => new Hasher(this.app.config.get<HashOptions>('hashing', {})))
 
     this.app.singleton(SESSION_MANAGER, () => new SessionManager(this.makeSessionStore()))
 
@@ -1887,15 +1904,16 @@ export class AuthServiceProvider extends ServiceProvider {
         new TwoFactorManager({
           repository: this.app.make<DatabaseUserRepository>(USERS),
           hasher: this.app.make<Hasher>(HASHER),
+          recoveryCodeCount: config.integer('auth.twoFactor.recoveryCodes', 8),
         }),
     )
     this.app.singleton(
       PASSWORD_TOKENS,
       () =>
         new DatabaseTokenRepository(this.app.make<Connection>(DB), {
-          table: config.string('auth.passwords.users.table', 'password_reset_tokens'),
-          expireMinutes: config.integer('auth.passwords.users.expire', 60),
-          throttleSeconds: config.integer('auth.passwords.users.throttle', 60),
+          table: config.string('auth.passwords.table', 'password_reset_tokens'),
+          expireMinutes: config.integer('auth.passwords.expire', 60),
+          throttleSeconds: config.integer('auth.passwords.throttle', 60),
         }),
     )
     this.app.singleton(
@@ -1916,8 +1934,18 @@ export class AuthServiceProvider extends ServiceProvider {
     )
   }
 
-  /** Build the session store for the configured SESSION_DRIVER (\`file\`, \`database\` or \`redis\`). */
+  /** The session store of SESSION_DRIVER, encrypted when SESSION_ENCRYPT is on. */
   private makeSessionStore(): SessionStore {
+    const config = this.app.config
+    const store = this.makePlainSessionStore()
+    if (!config.boolean('session.encrypt', false)) return store
+    return new EncryptedSessionStore(
+      store,
+      new Encrypter(config.string('app.key'), config.get<string[]>('app.previousKeys', [])),
+    )
+  }
+
+  private makePlainSessionStore(): SessionStore {
     const config = this.app.config
     const lifetimeSeconds = config.integer('session.lifetime', 120) * 60
     const driver = config.string('session.driver', 'file')
@@ -1932,11 +1960,11 @@ export class AuthServiceProvider extends ServiceProvider {
           lifetimeSeconds,
         })
       case 'redis':
-        // The redis cache store (config/cache.ts), so flushing that store also logs everyone out.
-        return new CacheSessionStore(this.app.make<CacheManager>(CACHE).store('redis'), {
-          lifetimeSeconds,
-          prefix: 'session:',
-        })
+        // A store of config/cache.ts, so flushing that store also logs everyone out.
+        return new CacheSessionStore(
+          this.app.make<CacheManager>(CACHE).store(config.string('session.store', 'redis')),
+          { lifetimeSeconds, prefix: config.string('session.prefix', 'session:') },
+        )
       default:
         throw new Error(\`Unknown SESSION_DRIVER [\${driver}]. Use file, database or redis.\`)
     }
@@ -2026,11 +2054,37 @@ import type { Request } from '@plinthjs/http'
 
 /** The session guard for this request - the familiar \`auth()\` helper (\`auth()->attempt()\`, etc.). */
 export function auth(request: Request): SessionGuard {
-  return new SessionGuard(app().make<UserProvider>(USER_PROVIDER), session(request))
+  const guard = new SessionGuard(app().make<UserProvider>(USER_PROVIDER), session(request))
+  return guard.setRememberDuration(app().config.integer('auth.remember.days', 400) * 1440)
 }
 
 /** The cookie that logs a remembered visitor back in after their session has ended. */
-export const REMEMBER_COOKIE = 'plinth_remember'
+export function rememberCookie(): string {
+  return app().config.string('auth.remember.cookie', 'plinth_remember')
+}
+
+const SAME_SITE = { lax: 'Lax', strict: 'Strict', none: 'None' } as const
+
+/** What the session, "Remember me" and CSRF cookies share, from config/session.ts. */
+export function cookieOptions(): {
+  path: string
+  secure: boolean
+  sameSite: 'Lax' | 'Strict' | 'None'
+  domain?: string
+} {
+  const config = app().config
+  const domain = config.get<string | null>('session.domain', null)
+  const setting = config.string('session.sameSite', 'lax').toLowerCase()
+  if (!Object.hasOwn(SAME_SITE, setting)) {
+    throw new Error(\`Unknown SESSION_SAME_SITE [\${setting}]. Use lax, strict or none.\`)
+  }
+  return {
+    path: config.string('session.path', '/'),
+    secure: config.boolean('session.secure', false),
+    sameSite: SAME_SITE[setting as keyof typeof SAME_SITE],
+    ...(domain ? { domain } : {}),
+  }
+}
 
 /** Request-attribute key holding the signed-in user (or absent for a guest). */
 export const AUTH_USER = 'plinth.auth.user'
@@ -2092,20 +2146,18 @@ import { Response } from '@plinthjs/http'
 import { ViewEngine } from '@plinthjs/view'
 
 import { readdirSync, readFileSync } from 'node:fs'
-import { join, relative, sep } from 'node:path'
+import { join, relative, resolve, sep } from 'node:path'
 
 import { currentUser } from './auth.js'
+import { app } from './container.js'
 
 import type { Request } from '@plinthjs/http'
-
-/** The app name baked in at scaffold time; shared with every view. */
-const APP_NAME = '{{name}}'
 
 let engine: ViewEngine | undefined
 
 /** The src/resources/views directory of the running app. */
 function viewsRoot(): string {
-  return join(process.cwd(), 'src', 'resources', 'views')
+  return resolve(app().config.string('view.path', 'src/resources/views'))
 }
 
 /** Turn an absolute template path into its dotted view name (\`auth/login.html\` -> \`auth.login\`). */
@@ -2127,20 +2179,15 @@ function viewFilesIn(dir: string): string[] {
   return found
 }
 
-/**
- * Whether compiled views may be cached for the process lifetime. On in production; off everywhere
- * else so editing a \`.html\` file reflects on the next request without restarting the server.
- */
-function cacheViews(): boolean {
-  return process.env['APP_ENV'] === 'production'
-}
-
 /** Build the engine with every view registered under its dotted name (rebuilt per request in dev). */
 function viewEngine(): ViewEngine {
-  if (engine !== undefined && cacheViews()) return engine
+  if (engine !== undefined && app().config.boolean('view.cache', false)) return engine
   const root = viewsRoot()
   const built = new ViewEngine()
-  built.share({ appName: APP_NAME })
+  built.share({
+    appName: app().config.string('app.name'),
+    locale: app().config.string('app.locale', 'en'),
+  })
   for (const file of viewFilesIn(root)) {
     built.register(viewName(file, root), readFileSync(file, 'utf8'))
   }
@@ -2192,22 +2239,37 @@ const supportHttp = `/**
 import { Response, throttle } from '@plinthjs/http'
 import { RateLimiter } from '@plinthjs/rate-limiter'
 
-import type { Middleware, Request } from '@plinthjs/http'
+import { app } from './container.js'
+
+import type { Middleware, Request, ServerOptions } from '@plinthjs/http'
 
 /** One process-wide limiter shared by every throttle in the app (the \`RateLimiter\` facade analogue). */
 export const limiter = new RateLimiter()
 
-/**
- * Throttle the auth endpoints by client IP, each path on its own
- * (5 attempts/minute by default). Returns 429 with \`Retry-After\` once the window is full.
- */
-export function throttleAuth(max = 5, decaySeconds = 60): Middleware {
-  return throttle({
-    limiter,
-    max,
-    decaySeconds,
-    key: (req) => \`auth|\${req.path()}|\${req.ip() ?? 'unknown'}\`,
-  })
+/** Limit how often one IP address may call a route. The limits are \`throttle\` in config/auth.ts. */
+export function throttleAuth(limit: 'login' | 'settings' | 'resetLink' = 'login'): Middleware {
+  return (request, next) => {
+    const config = app().config
+    return throttle({
+      limiter,
+      max: config.integer(\`auth.throttle.\${limit}\`),
+      decaySeconds: config.integer('auth.throttle.seconds', 60),
+      key: (req) => \`auth|\${req.path()}|\${req.ip() ?? 'unknown'}\`,
+    })(request, next)
+  }
+}
+
+/** Where and how the server listens, from config/app.ts. */
+export function serverOptions(): ServerOptions & { host: string | undefined; port: number } {
+  const config = app().config
+  const proxies = String(config.get('app.trustedProxies', '')).trim()
+  return {
+    host: String(config.get('app.host', '')) || undefined,
+    port: config.integer('app.port', 3000),
+    maxBodyBytes: config.integer('app.maxBodyKb', 1024) * 1024,
+    trustedProxies:
+      proxies === '*' ? true : proxies.split(',').map((entry) => entry.trim()).filter(Boolean),
+  }
 }
 
 /** Redirect to \`url\` (302 by default) - like a conventional \`redirect(url)\`. */
@@ -2279,7 +2341,7 @@ const middlewareShareCurrentUser = `/**
 import { GenericUser, PASSWORD_HASH_SESSION_KEY } from '@plinthjs/auth'
 import { getSession } from '@plinthjs/session'
 
-import { auth, AUTH_USER, REMEMBER_COOKIE } from '../support/auth.js'
+import { auth, AUTH_USER, rememberCookie } from '../support/auth.js'
 
 import type { AuthUser } from '../support/auth.js'
 import type { Middleware } from '@plinthjs/http'
@@ -2297,7 +2359,7 @@ export function shareCurrentUser(): Middleware {
       found = null
     }
     if (found === null) {
-      const recaller = request.cookie(REMEMBER_COOKIE)
+      const recaller = request.cookie(rememberCookie())
       if (recaller !== undefined) found = await guard.loginUsingRecaller(recaller)
     }
     if (!(found instanceof GenericUser)) return next(request)
@@ -2402,7 +2464,7 @@ import { Controller } from '../controller.js'
 import { PENDING_LOGIN } from './two-factor-challenge-controller.js'
 import { DEMO_EMAIL, DEMO_PASSWORD } from '../../database/seeders/database-seeder.js'
 import { completeLogin, hasher, twoFactor, users } from '../../support/account.js'
-import { auth, REMEMBER_COOKIE } from '../../support/auth.js'
+import { auth, cookieOptions, rememberCookie } from '../../support/auth.js'
 import { app } from '../../support/container.js'
 import { redirect } from '../../support/http.js'
 import { view } from '../../support/view.js'
@@ -2447,7 +2509,7 @@ export class AuthenticatedSessionController extends Controller {
   async destroy(request: Request): Promise<Response> {
     await auth(request).logout()
     session(request).invalidate()
-    return redirect('/').cookie(REMEMBER_COOKIE, '', { maxAge: 0, httpOnly: true, sameSite: 'Lax' })
+    return redirect('/').cookie(rememberCookie(), '', { ...cookieOptions(), maxAge: 0, httpOnly: true })
   }
 }
 `
@@ -2457,7 +2519,6 @@ const publicIndexPlinth = `/**
  * global middleware (session, CSRF, and current-user sharing), builds the router from the web routes,
  * and serves it over node:http.
  */
-import { env } from '@plinthjs/core'
 import {
   EXCEPTION_HANDLER,
   gracefulShutdown,
@@ -2474,7 +2535,9 @@ import { shareCurrentUser } from './middleware/share-current-user.js'
 import { closeDatabase } from './providers/app-service-provider.js'
 import { SESSION_MANAGER } from './providers/auth-service-provider.js'
 import { setApplication } from './support/container.js'
+import { cookieOptions } from './support/auth.js'
 import { registerErrorPages } from './support/errors.js'
+import { serverOptions } from './support/http.js'
 import { registerWebRoutes } from './routes/web.js'
 
 import type { ExceptionHandler } from '@plinthjs/http'
@@ -2487,7 +2550,6 @@ async function bootstrap(): Promise<void> {
 
   const config = app.config
   const production = config.string('app.env', 'production') === 'production'
-  const domain = config.get<string | null>('session.domain', null)
   const manager = app.make<SessionManager>(SESSION_MANAGER)
 
   registerErrorPages(app.make<ExceptionHandler>(EXCEPTION_HANDLER), config.boolean('app.debug', false))
@@ -2504,23 +2566,20 @@ async function bootstrap(): Promise<void> {
       startSession(manager, {
         cookie: config.string('session.cookie', 'plinth_session'),
         lifetime: config.integer('session.lifetime', 120) * 60,
-        secure: config.boolean('session.secure', false),
-        sameSite: 'Lax',
-        ...(domain === null ? {} : { domain }),
+        expireOnClose: config.boolean('session.expireOnClose', false),
+        httpOnly: config.boolean('session.httpOnly', true),
+        ...cookieOptions(),
       }),
       verifyCsrfToken({ cookie: false }),
       shareCurrentUser(),
     ],
   })
 
-  const port = Number(env('PORT', '3000'))
-  // Only honour X-Forwarded-* headers from proxies you list ('*' trusts every peer).
-  const proxies = String(env('TRUSTED_PROXIES', '')).trim()
-  const trustedProxies = proxies === '*' ? true : proxies.split(',').map((entry) => entry.trim()).filter(Boolean)
-  const server = await serve(kernel, port, undefined, { trustedProxies })
+  const { host, port, ...options } = serverOptions()
+  const server = await serve(kernel, port, host, options)
   // Drain in-flight requests and close the DB on SIGTERM/SIGINT (k8s/systemd rolling deploys).
   gracefulShutdown(server, { onShutdown: closeDatabase })
-  console.log(\`{{name}} is running at http://localhost:\${String(port)}\`)
+  console.log(\`\${config.string('app.name')} is running at http://localhost:\${String(port)}\`)
 }
 
 bootstrap().catch((error: unknown) => {
@@ -2582,9 +2641,11 @@ const homeControllerReact = `/**
  */
 import { Response } from '@plinthjs/http'
 import { Vite } from '@plinthjs/vite'
+import { escapeHtml } from '@plinthjs/view'
 
 import { join } from 'node:path'
 
+import { app } from '../support/container.js'
 import { Controller } from './controller.js'
 
 import type { Request } from '@plinthjs/http'
@@ -2616,6 +2677,8 @@ export class HomeController extends Controller {
 }
 
 function shell(head: string): string {
+  const name = escapeHtml(app().config.string('app.name'))
+  const locale = escapeHtml(app().config.string('app.locale', 'en'))
   return \`${spaShell}\`
 }
 `
@@ -2626,9 +2689,11 @@ const homeControllerVue = `/**
  */
 import { Response } from '@plinthjs/http'
 import { Vite } from '@plinthjs/vite'
+import { escapeHtml } from '@plinthjs/view'
 
 import { join } from 'node:path'
 
+import { app } from '../support/container.js'
 import { Controller } from './controller.js'
 
 import type { Request } from '@plinthjs/http'
@@ -2659,6 +2724,8 @@ export class HomeController extends Controller {
 }
 
 function shell(head: string): string {
+  const name = escapeHtml(app().config.string('app.name'))
+  const locale = escapeHtml(app().config.string('app.locale', 'en'))
   return \`${spaShell}\`
 }
 `
@@ -2811,6 +2878,7 @@ const plinthPackageJson = `{
     "@plinthjs/repl": "{{plinthVersion}}",
     "@plinthjs/scheduling": "{{plinthVersion}}",
     "@plinthjs/session": "{{plinthVersion}}",
+    "@plinthjs/storage": "{{plinthVersion}}",
     "@plinthjs/validation": "{{plinthVersion}}",
     "@plinthjs/view": "{{plinthVersion}}",
     "mysql2": "^3.11.0",
@@ -2861,6 +2929,7 @@ const apiPackageJson = `{
     "@plinthjs/redis": "{{plinthVersion}}",
     "@plinthjs/repl": "{{plinthVersion}}",
     "@plinthjs/scheduling": "{{plinthVersion}}",
+    "@plinthjs/storage": "{{plinthVersion}}",
     "@plinthjs/validation": "{{plinthVersion}}",
     "mysql2": "^3.11.0",
     "pg": "^8.13.0"
@@ -2913,6 +2982,8 @@ const reactPackageJson = `{
     "@plinthjs/redis": "{{plinthVersion}}",
     "@plinthjs/repl": "{{plinthVersion}}",
     "@plinthjs/scheduling": "{{plinthVersion}}",
+    "@plinthjs/storage": "{{plinthVersion}}",
+    "@plinthjs/view": "{{plinthVersion}}",
     "@plinthjs/vite": "{{plinthVersion}}",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
@@ -2973,6 +3044,8 @@ const vuePackageJson = `{
     "@plinthjs/redis": "{{plinthVersion}}",
     "@plinthjs/repl": "{{plinthVersion}}",
     "@plinthjs/scheduling": "{{plinthVersion}}",
+    "@plinthjs/storage": "{{plinthVersion}}",
+    "@plinthjs/view": "{{plinthVersion}}",
     "@plinthjs/vite": "{{plinthVersion}}",
     "vue": "^3.5.13",
     "vue-router": "^4.5.0",
@@ -3193,6 +3266,88 @@ for \`npm install\` to resolve them. When working inside the Plinth monorepo, sc
 use \`workspace:*\` ranges instead.
 `
 
+const configView = `/**
+ * Views: where the .html files are, and whether each is compiled once and kept. Turn the cache off
+ * while editing them.
+ */
+import { env } from '@plinthjs/core'
+
+export default {
+  path: 'src/resources/views',
+  cache: env('VIEW_CACHE', env('APP_ENV', 'production') === 'production'),
+}
+`
+
+const configCors = `/**
+ * Which websites may call the API from a browser.
+ */
+import { env } from '@plinthjs/core'
+
+const origins = String(env('CORS_ALLOWED_ORIGINS', '*')).trim()
+
+export default {
+  // A comma list like https://example.com,https://app.example.com, or * for any website.
+  origin: origins === '*' ? '*' : origins.split(',').map((origin) => origin.trim()),
+  methods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE'],
+  exposedHeaders: [],
+  // Let the browser send cookies along. Needs a list of websites instead of *.
+  credentials: env('CORS_CREDENTIALS', false),
+  // Seconds a browser remembers the answer.
+  maxAge: 86400,
+}
+`
+
+const storageServiceProvider = `/**
+ * Binds the {@link FilesystemManager} under {@link STORAGE}, with the disks of config/filesystems.ts.
+ */
+import { ServiceProvider } from '@plinthjs/core'
+import { FilesystemManager, LocalDisk } from '@plinthjs/storage'
+
+import type { Disk } from '@plinthjs/storage'
+
+/** The container token the {@link FilesystemManager} is bound under. */
+export const STORAGE = Symbol.for('app.storage')
+
+export class StorageServiceProvider extends ServiceProvider {
+  override register(): void {
+    this.app.singleton(STORAGE, (): FilesystemManager => this.makeManager())
+  }
+
+  private makeManager(): FilesystemManager {
+    const config = this.app.config
+    const disks: Record<string, Disk> = {}
+    const entries = config.get<Record<string, Record<string, unknown>>>('filesystems.disks', {})
+    for (const [name, entry] of Object.entries(entries)) disks[name] = this.makeDisk(name, entry)
+    return new FilesystemManager({ default: config.string('filesystems.default', 'local'), disks })
+  }
+
+  /** Add a case here for a disk that is not a folder on this server. */
+  private makeDisk(name: string, entry: Record<string, unknown>): Disk {
+    switch (entry['driver']) {
+      case 'local':
+        return new LocalDisk({
+          root: String(entry['root']),
+          ...(typeof entry['url'] === 'string' ? { urlBase: entry['url'] } : {}),
+        })
+      default:
+        throw new Error('Disk [' + name + '] has an unknown driver in config/filesystems.ts.')
+    }
+  }
+}
+`
+
+const supportStorage = `/** Files: \`await disk().put('a.txt', 'hello')\`, or \`disk('public')\` for another disk. */
+import { STORAGE } from '../providers/storage-service-provider.js'
+import { app } from './container.js'
+
+import type { Disk, FilesystemManager } from '@plinthjs/storage'
+
+/** A disk of config/filesystems.ts, FILESYSTEM_DISK when no name is given. */
+export function disk(name?: string): Disk {
+  return app().make<FilesystemManager>(STORAGE).disk(name)
+}
+`
+
 // ── File lists ──────────────────────────────────────────────────────────────────
 
 /** Files identical across every stack. */
@@ -3207,13 +3362,16 @@ const publicIndexSpa = adapt(publicIndexPlinth, [
   ],
   [
     'verifyCsrfToken({ cookie: false })',
-    "// The frontend sends the XSRF-TOKEN cookie back in a header (src/resources/js/api.ts).\n      verifyCsrfToken({ secure: config.boolean('session.secure', false) })",
+    '// The frontend sends the XSRF-TOKEN cookie back in a header (src/resources/js/api.ts).\n      verifyCsrfToken(cookieOptions())',
   ],
 ])
 
 /** The API has no sessions: it binds the access tokens instead. */
 const authServiceProviderApi = `${adapt(
-  authServiceProvider.slice(0, authServiceProvider.indexOf('\n  /** Build the session store')),
+  authServiceProvider.slice(
+    0,
+    authServiceProvider.indexOf('\n  /** The session store of SESSION_DRIVER'),
+  ),
   [
     [
       authServiceProvider.slice(
@@ -3239,7 +3397,7 @@ const authServiceProviderApi = `${adapt(
     ],
     [
       'this.app.singleton(SESSION_MANAGER, () => new SessionManager(this.makeSessionStore()))',
-      'this.app.singleton(ACCESS_TOKENS, () => new DatabaseTokenStore(this.app.make<Connection>(DB)))',
+      "this.app.singleton(ACCESS_TOKENS, () => new DatabaseTokenStore(this.app.make<Connection>(DB), this.app.config.string('auth.tokens.table', 'personal_access_tokens')))",
     ],
   ],
 )}}
@@ -3260,6 +3418,24 @@ const supportCleanupApi = adapt(supportCleanupAuth, [
     "  'expired access tokens': () => app().make<DatabaseTokenStore>(ACCESS_TOKENS).deleteExpired(),\n",
   ],
 ])
+
+/** `source` (src/bootstrap/app.ts) loading config/<name>.ts too, listed next to `near`. */
+function withConfig(name: string, near: string, source = bootstrapApp): string {
+  const load = `import ${near}Config from '../config/${near}.js'\n`
+  const use = `      ${near}: ${near}Config,\n`
+  return adapt(source, [
+    [load, `${load}import ${name}Config from '../config/${name}.js'\n`],
+    [use, `${use}      ${name}: ${name}Config,\n`],
+  ])
+}
+
+/** `source` (src/bootstrap/app.ts) without config/<name>.ts. */
+function without(source: string, name: string): string {
+  return adapt(source, [
+    [`import ${name}Config from '../config/${name}.js'\n`, ''],
+    [`      ${name}: ${name}Config,\n`, ''],
+  ])
+}
 
 /** What every starter's accounts are built from, besides its own way of signing in. */
 const accountCore: readonly TemplateFile[] = [
@@ -3292,6 +3468,7 @@ const spaCore: readonly TemplateFile[] = [
   { path: 'src/providers/auth-service-provider.ts', contents: authServiceProvider },
   { path: 'src/resources/css/app.css', contents: appCss },
   { path: 'src/resources/js/api.ts', contents: apiClient },
+  { path: 'src/resources/js/app-name.ts', contents: appNameModule },
   { path: 'src/routes/web.ts', contents: routesWebSpa },
   { path: 'src/server.ts', contents: publicIndexSpa },
   { path: 'src/support/account.ts', contents: supportAccountSpa },
@@ -3322,6 +3499,8 @@ const sharedCore: readonly TemplateFile[] = [
   { path: 'src/config/redis.ts', contents: configRedis },
   { path: 'src/config/services.ts', contents: configServices },
   { path: 'src/config/session.ts', contents: configSession },
+  { path: 'src/providers/storage-service-provider.ts', contents: storageServiceProvider },
+  { path: 'src/support/storage.ts', contents: supportStorage },
   { path: 'src/controllers/controller.ts', contents: baseController },
   { path: 'src/models/user.ts', contents: userModel },
   { path: 'src/database/mysql-driver.ts', contents: mysqlDriver },
@@ -3374,7 +3553,16 @@ const sharedCore: readonly TemplateFile[] = [
  * dashboard - baked in.
  */
 const plinthFiles: readonly TemplateFile[] = [
-  ...sharedCore,
+  ...sharedCore.filter((file) => !['.env.example', 'src/bootstrap/app.ts'].includes(file.path)),
+  {
+    path: '.env.example',
+    contents: adapt(envExample, [
+      [
+        'QUEUE_CONNECTION=sync\n',
+        'QUEUE_CONNECTION=sync\n# Who may open the /jobs page: confirmed email addresses, separated by commas.\nJOBS_ADMINS=\n',
+      ],
+    ]),
+  },
   ...accountCore,
   { path: 'src/support/cleanup.ts', contents: supportCleanupAuth },
   { path: 'package.json', contents: plinthPackageJson },
@@ -3404,6 +3592,11 @@ const plinthFiles: readonly TemplateFile[] = [
   // Support helpers (view(), forms, current user). The app() accessor is in the shared core.
   { path: 'src/support/auth.ts', contents: supportAuth },
   { path: 'src/support/view.ts', contents: supportView },
+  {
+    path: 'src/bootstrap/app.ts',
+    contents: withConfig('view', 'session'),
+  },
+  { path: 'src/config/view.ts', contents: configView },
   { path: 'src/support/errors.ts', contents: supportErrors },
   { path: 'src/bootstrap/router.ts', contents: bootstrapRouterWeb },
   // Middleware.
@@ -3463,7 +3656,14 @@ const vueFiles: readonly TemplateFile[] = [
 
 const apiFiles: readonly TemplateFile[] = [
   ...sharedCore.filter(
-    (file) => !['.env.example', 'src/config/app.ts', 'src/config/auth.ts'].includes(file.path),
+    (file) =>
+      ![
+        '.env.example',
+        'src/bootstrap/app.ts',
+        'src/config/app.ts',
+        'src/config/auth.ts',
+        'src/config/session.ts',
+      ].includes(file.path),
   ),
   ...accountApi,
   {
@@ -3471,7 +3671,15 @@ const apiFiles: readonly TemplateFile[] = [
     contents: adapt(envExample, [
       [
         'APP_URL=http://localhost:3000\n',
-        'APP_URL=http://localhost:3000\n# The website or app that uses this API. Links in emails open it.\nFRONTEND_URL=\n',
+        'APP_URL=http://localhost:3000\n# The website or app that uses this API. Links in emails open it.\nFRONTEND_URL=\n# Websites whose pages may call the API: a comma list like https://example.com, or * for any.\nCORS_ALLOWED_ORIGINS=*\n',
+      ],
+      ['APP_LOCALE=en\n', ''],
+      [
+        envExample.slice(
+          envExample.indexOf('# Sessions.'),
+          envExample.indexOf('# Filesystem, cache'),
+        ),
+        '',
       ],
     ]),
   },
@@ -3482,17 +3690,33 @@ const apiFiles: readonly TemplateFile[] = [
         "  url: env('APP_URL', 'http://localhost'),\n",
         "  url: env('APP_URL', 'http://localhost'),\n  // Password reset links open /reset-password/{token}?email= here.\n  frontendUrl: env('FRONTEND_URL', ''),\n",
       ],
+      [
+        "  // The language of the pages, for the lang attribute.\n  locale: env('APP_LOCALE', 'en'),\n",
+        '',
+      ],
     ]),
   },
   {
     path: 'src/config/auth.ts',
     contents: adapt(configAuth, [
       [
-        '  passwordTimeout: 10800,\n',
-        '  /** How long an access token works after logging in. */\n  tokens: { expireDays: 90 },\n\n  passwordTimeout: 10800,\n',
+        configAuth.slice(
+          configAuth.indexOf('  /** The cookie behind'),
+          configAuth.indexOf('  /**\n   * How often'),
+        ),
+        "  /** Access tokens: their table, and how many days one works after logging in. */\n  tokens: { table: 'personal_access_tokens', expireDays: env('TOKEN_DAYS', 90) },\n\n",
+      ],
+      [
+        '  /**\n   * The two-factor step: wrong codes allowed per account, the seconds before they are forgotten, the\n   * minutes someone has to enter one, and how many recovery codes an account gets.\n   */\n  twoFactor: { attempts: 5, seconds: 300, expire: 10, recoveryCodes: 8 },\n',
+        '  /**\n   * The two-factor step: wrong codes allowed per account, the seconds before they are forgotten, and\n   * how many recovery codes an account gets.\n   */\n  twoFactor: { attempts: 5, seconds: 300, recoveryCodes: 8 },\n',
       ],
     ]),
   },
+  {
+    path: 'src/bootstrap/app.ts',
+    contents: withConfig('cors', 'database', without(bootstrapApp, 'session')),
+  },
+  { path: 'src/config/cors.ts', contents: configCors },
   { path: 'package.json', contents: apiPackageJson },
   { path: '.gitignore', contents: gitignoreServer },
   { path: 'README.md', contents: apiReadme },

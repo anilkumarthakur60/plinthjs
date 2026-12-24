@@ -56,14 +56,27 @@ import { env } from '@plinthjs/core'
 // Seconds before a job whose worker died is handed out again. Keep it above your slowest job.
 const retryAfter = env('QUEUE_RETRY_AFTER', 90)
 
+// The queue a job goes to when it does not name one.
+const queue = env('QUEUE_NAME', 'default')
+
 export default {
   default: env('QUEUE_CONNECTION', 'sync'),
 
   connections: {
     sync: { driver: 'sync' },
-    database: { driver: 'database', table: 'jobs', queue: 'default', retryAfter },
-    redis: { driver: 'redis', connection: 'default', queue: 'default', retryAfter },
+    database: { driver: 'database', table: 'jobs', queue, retryAfter },
+    redis: {
+      driver: 'redis',
+      connection: 'default',
+      queue,
+      prefix: env('QUEUE_PREFIX', '{{name}}:queues:'),
+      retryAfter,
+    },
   },
+
+  // The queues "plinth jobs run" works, first ones first, and the seconds it waits when they are empty.
+  names: [queue],
+  sleep: env('QUEUE_SLEEP', 1),
 
   // Jobs that ran out of attempts. See jobs failed and jobs retry.
   failed: { table: 'failed_jobs' },
@@ -165,7 +178,7 @@ export class QueueServiceProvider extends ServiceProvider {
       case 'redis':
         return new RedisQueueStore(
           this.app.make<RedisManager>(REDIS).connection(String(connection['connection'] ?? 'default')),
-          { prefix: '{{name}}:queues:' },
+          { prefix: String(connection['prefix'] ?? 'queues:') },
         )
       default:
         throw new Error('Queue connection [' + name + '] has an unknown driver. Use sync, database or redis.')
@@ -219,8 +232,7 @@ export const configQueueHtml: string = configQueue.replace(
   "  history: { table: 'job_runs', days: 7 },\n",
   `  history: { table: 'job_runs', days: 7 },
 
-  // The /jobs page: the queues it shows, and the email addresses that may open it.
-  names: ['default'],
+  // The email addresses that may open the /jobs page, which shows the queues in names.
   admins: env('JOBS_ADMINS', ''),
 `,
 )

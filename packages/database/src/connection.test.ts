@@ -101,3 +101,17 @@ describe('Connection - execution against node:sqlite', () => {
     })
   })
 })
+
+it.each([
+  [{}, true],
+  [{ foreignKeys: false }, false],
+])('enforces SQLite foreign keys unless told not to: %o', async (options, enforced) => {
+  const connection = sqliteConnection(options)
+  await connection.statement('create table a (id integer primary key)')
+  await connection.statement('create table b (a_id integer references a (id))')
+  const orphan = connection.statement('insert into b (a_id) values (9)')
+  await (enforced
+    ? expect(orphan).rejects.toThrow(/FOREIGN KEY/)
+    : expect(orphan).resolves.toBeDefined())
+  await connection.close()
+})

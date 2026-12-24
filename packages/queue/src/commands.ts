@@ -19,6 +19,18 @@ export interface QueueCommandsOptions {
   failed: () => DatabaseFailedJobs
   /** The file workers on this server watch for `jobs pause` and `jobs restart`. */
   controlFile?: string
+  /** What `jobs run` does when its options do not say, read when the command runs. */
+  worker?: () => WorkerDefaults
+}
+
+/** The defaults of `jobs run`. */
+export interface WorkerDefaults {
+  /** The queues to work, first ones first. Default: the connection's own queue. */
+  queues?: string[]
+  /** Seconds to wait when nothing is due. Default `1`. */
+  sleep?: number
+  /** Exit after this many jobs. Default: never. */
+  maxJobs?: number
 }
 
 /**
@@ -63,14 +75,16 @@ export function queueCommands(options: QueueCommandsOptions): CommandClass[] {
   return [
     class extends QueueCommand {
       static override signature =
-        'jobs run {--queue= : Queues to work, first ones first, as in high,default} {--stop-when-empty : Exit once nothing is due} {--max-jobs= : Exit after this many jobs} {--sleep=1 : Seconds to wait when nothing is due}'
+        'jobs run {--queue= : Queues to work, first ones first, as in high,default} {--stop-when-empty : Exit once nothing is due} {--max-jobs= : Exit after this many jobs} {--sleep= : Seconds to wait when nothing is due}'
       static override description = 'Run the jobs on the queue'
 
       override async handle(): Promise<number> {
         const queue = this.durable()
         if (queue === undefined) return 1
-        const queues = this.queues()
-        const maxJobs = this.count('max-jobs', 1)
+        const defaults = options.worker?.() ?? {}
+        const queues = this.queues() ?? defaults.queues
+        const maxJobs = this.count('max-jobs', 1) ?? defaults.maxJobs
+        const pause = this.count('sleep', 0) ?? defaults.sleep ?? 1
         const stop = new AbortController()
         const work = {
           signal: stop.signal,
@@ -120,7 +134,7 @@ export function queueCommands(options: QueueCommandsOptions): CommandClass[] {
                 ...work,
                 ...(left === undefined ? {} : { maxJobs: left }),
                 signal: round.signal,
-                sleep: this.count('sleep', 0) ?? 1,
+                sleep: pause,
                 onError: (error) => {
                   this.error(error instanceof Error ? error.message : String(error))
                 },

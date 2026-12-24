@@ -11,7 +11,17 @@ pnpm add @plinthjs/storage
 Paths are POSIX style (forward slashes) and relative to the disk's root. A leading slash is ignored, so `avatars/1.png` and `/avatars/1.png` mean the same file.
 
 ::: info
-A generated app declares its disks in `config/filesystems.ts`: a `local` disk rooted at `storage/app/private` and a `public` disk rooted at `storage/app/public`. Those entries describe the disks; you build the disk objects shown below from them.
+A generated app has this set up. `src/config/filesystems.ts` lists its disks, and `disk()` from `src/support/storage.ts` opens them:
+
+```ts
+import { disk } from '../support/storage.js'
+
+await disk().put('notes.txt', 'Hello') // the disk named by FILESYSTEM_DISK
+await disk('public').put('avatars/1.png', image)
+disk('public').url('avatars/1.png') // => '/storage/avatars/1.png'
+```
+
+The `public` disk keeps its files in `storage/app/public`. Have your web server serve that folder at `/storage`.
 :::
 
 ## Creating disks

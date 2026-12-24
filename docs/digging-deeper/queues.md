@@ -326,7 +326,7 @@ Say who may open it in `.env`. Each address needs an account whose email is conf
 JOBS_ADMINS=you@example.com,colleague@example.com
 ```
 
-If you push to other queues than `default`, add their names to `names` in `src/config/queue.ts`.
+If you push to other queues than `default`, add their names to `names` in `src/config/queue.ts`, most urgent first. The page shows those queues, and `plinth jobs run` works them unless you pass `--queue`.
 
 Running and waiting jobs are read from the queue with `queue.list()`. Finished attempts are kept in the `job_runs` table by `DatabaseJobHistory`, in every starter, for seven days. `plinth app clean` deletes older ones, and `src/routes/schedule.ts` runs that every night while `plinth schedule watch` is running.
 

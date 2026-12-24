@@ -645,7 +645,7 @@ main {
 `
 
 export const layoutView: string = `<!doctype html>
-<html lang="en">
+<html lang="{{ locale }}">
   <head>
     ${HEAD}
     <title>@yield('title', appName)</title>
@@ -994,16 +994,16 @@ export function registerErrorPages(handler: ExceptionHandler, debug: boolean): v
 
 /** The HTML page a single-page app starts in, for the inside of a generated template literal. */
 export const spaShell: string = `<!doctype html>
-<html lang="en">
+<html lang="\${locale}">
   <head>
     ${HEAD}
-    <meta name="description" content="{{name}}" />
-    <title>{{name}}</title>
+    <meta name="description" content="\${name}" />
+    <title>\${name}</title>
     \${head}
   </head>
   <body>
-    <div id="app"></div>
-    <noscript>{{name}} needs JavaScript to run.</noscript>
+    <div id="app" data-name="\${name}"></div>
+    <noscript>\${name} needs JavaScript to run.</noscript>
   </body>
 </html>`
 

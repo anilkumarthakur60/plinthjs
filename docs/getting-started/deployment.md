@@ -180,7 +180,7 @@ Declare the proxies with the `trustedProxies` option of `serve()` / `createServe
 await serve(kernel, port, undefined, { trustedProxies: ['127.0.0.1', '10.0.0.2'] })
 ```
 
-The generated entry point reads this from the `TRUSTED_PROXIES` environment variable: a comma separated list of IPs, or `*` to trust every peer. It is empty by default, so a freshly generated app ignores forwarding headers. Set it to your proxy's address in production, otherwise `request.ip()` is the proxy's address and every visitor shares one login throttle bucket.
+The generated app reads this from `TRUSTED_PROXIES` (`trustedProxies` in `src/config/app.ts`): a comma separated list of IPs, or `*` to trust every peer. It is empty by default, so a freshly generated app ignores forwarding headers. Set it to your proxy's address in production, otherwise `request.ip()` is the proxy's address and every visitor shares one login throttle bucket.
 
 ::: warning
 Keep the Node port reachable only from the proxy when you use `*`, and make the proxy overwrite `X-Forwarded-For` and `X-Forwarded-Proto` instead of appending to what the client sent. The login throttle in the generated app keys on `request.ip()`.

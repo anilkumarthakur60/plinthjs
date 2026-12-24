@@ -21,6 +21,8 @@ const { DatabaseSync: DatabaseSyncCtor } = nodeRequire(
 export interface SqliteDriverOptions {
   /** File path, or `:memory:` (default) for an in-memory database. */
   filename?: string
+  /** Whether foreign keys are enforced. Default `true`. */
+  foreignKeys?: boolean
 }
 
 export class SqliteDriver implements Driver {
@@ -28,7 +30,9 @@ export class SqliteDriver implements Driver {
   private readonly db: DatabaseSync
 
   constructor(options: SqliteDriverOptions = {}) {
-    this.db = new DatabaseSyncCtor(options.filename ?? ':memory:')
+    this.db = new DatabaseSyncCtor(options.filename ?? ':memory:', {
+      enableForeignKeyConstraints: options.foreignKeys ?? true,
+    })
   }
 
   async select(sql: string, bindings: readonly Binding[]): Promise<Row[]> {

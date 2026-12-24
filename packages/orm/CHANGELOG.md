@@ -1,5 +1,12 @@
 # @plinthjs/orm
 
+## 0.1.16
+
+### Patch Changes
+
+- Updated dependencies [1e38fcc]
+  - @plinthjs/database@0.1.16
+
 ## 0.1.15
 
 ### Patch Changes

@@ -316,17 +316,38 @@ The worker prints each job as it starts and ends:
 
 To do something else with this, pass `onProgress` to the queue's `work()` or `listen()`.
 
+### Watching jobs in the browser
+
+A new HTML app has a page at `/jobs` with what is running, waiting, finished and failed. It updates by itself, and has buttons to retry or delete a failed job and to empty a queue. The data a job carries is never shown, but error messages are.
+
+Say who may open it in `.env`. Each address needs an account whose email is confirmed. While the list is empty, nobody can open the page.
+
+```bash
+JOBS_ADMINS=you@example.com,colleague@example.com
+```
+
+If you push to other queues than `default`, add their names to `names` in `src/config/queue.ts`.
+
+Running and waiting jobs are read from the queue with `queue.list()`. Finished attempts are kept in the `job_runs` table by `DatabaseJobHistory`, in every starter, for seven days. `plinth app clean` deletes older ones, and `src/routes/schedule.ts` runs that every night while `plinth schedule watch` is running.
+
 A worker keeps the code it started with, so restart it when you deploy.
 
 ### Setting it up yourself
 
 ```ts
-import { DatabaseFailedJobs, DatabaseQueueStore, DurableQueue, JobRegistry } from '@plinthjs/queue'
+import {
+  DatabaseFailedJobs,
+  DatabaseJobHistory,
+  DatabaseQueueStore,
+  DurableQueue,
+  JobRegistry,
+} from '@plinthjs/queue'
 
 const queue = new DurableQueue({
   store: new DatabaseQueueStore(connection), // or new RedisQueueStore(redis)
   registry: new JobRegistry([SendInvoice]),
   failed: new DatabaseFailedJobs(connection),
+  history: new DatabaseJobHistory(connection), // optional: remembers finished attempts
   locks: cache, // a cache Repository; only needed for unique jobs
   retryAfter: 90,
 })

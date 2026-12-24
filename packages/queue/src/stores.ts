@@ -14,6 +14,15 @@ export interface ReservedJob {
   reservedUntil: number
 }
 
+/** A stored job, as {@link QueueStore.list} reports it. */
+export interface StoredJob {
+  payload: string
+  /** Attempts started so far. */
+  attempts: number
+  /** When a waiting job may run, or when a running job's reservation ends (epoch milliseconds). */
+  until: number
+}
+
 /** Storage for a {@link DurableQueue}. */
 export interface QueueStore {
   /** Store a job that becomes available at `availableAt` (epoch milliseconds). */
@@ -26,6 +35,12 @@ export interface QueueStore {
   release(queue: string, job: ReservedJob, availableAt: number, attempts: number): Promise<void>
   /** How many jobs are stored: waiting, delayed and reserved. */
   size(queue: string): Promise<number>
+  /** The jobs a worker holds, and the next `limit` waiting ones. */
+  list(
+    queue: string,
+    now: number,
+    limit: number,
+  ): Promise<{ running: StoredJob[]; waiting: StoredJob[] }>
   /** Remove every job. */
   clear(queue: string): Promise<void>
 }
@@ -150,6 +165,30 @@ export class DatabaseQueueStore implements QueueStore {
     return Number(rows[0]?.['total'] ?? 0)
   }
 
+  /** {@inheritDoc QueueStore.list} */
+  async list(
+    queue: string,
+    now: number,
+    limit: number,
+  ): Promise<{ running: StoredJob[]; waiting: StoredJob[] }> {
+    const at = Math.floor(now / 1000)
+    const read = async (where: string, until: string): Promise<StoredJob[]> => {
+      const rows = await this.database.select(
+        `select payload, attempts, ${until} as until_at from ${this.table} where queue = ? and ${where} order by ${until}, id limit ${String(Math.trunc(limit))}`,
+        [queue, at],
+      )
+      return rows.map((row) => ({
+        payload: String(row['payload']),
+        attempts: Number(row['attempts']),
+        until: Number(row['until_at']) * 1000,
+      }))
+    }
+    return {
+      running: await read('reserved_at > ?', 'reserved_at'),
+      waiting: await read('(reserved_at is null or reserved_at <= ?)', 'available_at'),
+    }
+  }
+
   /** {@inheritDoc QueueStore.clear} */
   async clear(queue: string): Promise<void> {
     await this.database.statement(`delete from ${this.table} where queue = ?`, [queue])
@@ -170,6 +209,7 @@ export interface RedisQueueStoreOptions {
 // Each queue is three keys that share a hash tag, so they live on one cluster node:
 //   KEYS[1] sorted set: job id, scored by when it is next available (a reservation just moves that)
 //   KEYS[2] hash: job id to payload      KEYS[3] hash: job id to attempts      KEYS[4] id counter
+//   KEYS[5] hash: job id to when its reservation ends, which tells a running job from a delayed one
 const PUSH = `
 local id = string.format('%016d', redis.call('INCR', KEYS[4]))
 redis.call('HSET', KEYS[2], id, ARGV[1])
@@ -180,6 +220,7 @@ const RESERVE = `
 local id = redis.call('ZRANGEBYSCORE', KEYS[1], '-inf', ARGV[1], 'LIMIT', 0, 1)[1]
 if not id then return nil end
 redis.call('ZADD', KEYS[1], ARGV[2], id)
+redis.call('HSET', KEYS[5], id, ARGV[2])
 local attempts = redis.call('HINCRBY', KEYS[3], id, 1)
 return { id, redis.call('HGET', KEYS[2], id), tostring(attempts) }`
 
@@ -192,12 +233,36 @@ const DELETE = `${HELD}
 redis.call('ZREM', KEYS[1], ARGV[1])
 redis.call('HDEL', KEYS[2], ARGV[1])
 redis.call('HDEL', KEYS[3], ARGV[1])
+redis.call('HDEL', KEYS[5], ARGV[1])
 return 1`
 
 const RELEASE = `${HELD}
 redis.call('ZADD', KEYS[1], ARGV[4], ARGV[1])
 redis.call('HSET', KEYS[3], ARGV[1], ARGV[5])
+redis.call('HDEL', KEYS[5], ARGV[1])
 return 1`
+
+const LIST = `
+local running, waiting, held = {}, {}, {}
+local function describe(id, score)
+  return { redis.call('HGET', KEYS[2], id) or '', redis.call('HGET', KEYS[3], id) or '0', score }
+end
+local reserved = redis.call('HGETALL', KEYS[5])
+for i = 1, #reserved, 2 do
+  local score = redis.call('ZSCORE', KEYS[1], reserved[i])
+  if score and tonumber(score) == tonumber(reserved[i + 1]) and tonumber(score) > tonumber(ARGV[1]) then
+    held[reserved[i]] = true
+    running[#running + 1] = describe(reserved[i], score)
+  end
+end
+local limit = tonumber(ARGV[2])
+local next = redis.call('ZRANGE', KEYS[1], 0, limit + #running - 1, 'WITHSCORES')
+for i = 1, #next, 2 do
+  if not held[next[i]] and #waiting < limit then
+    waiting[#waiting + 1] = describe(next[i], next[i + 1])
+  end
+end
+return { running, waiting }`
 
 /** Jobs in Redis. Every operation is one Lua script, so it is atomic. */
 export class RedisQueueStore implements QueueStore {
@@ -212,7 +277,9 @@ export class RedisQueueStore implements QueueStore {
 
   private keys(queue: string): string[] {
     const base = `${this.prefix}{${queue}}`
-    return [`${base}:pending`, `${base}:payloads`, `${base}:attempts`, `${base}:sequence`]
+    return ['pending', 'payloads', 'attempts', 'sequence', 'reserved'].map(
+      (part) => `${base}:${part}`,
+    )
   }
 
   /** {@inheritDoc QueueStore.push} */
@@ -264,11 +331,30 @@ export class RedisQueueStore implements QueueStore {
     return Number(await this.redis.eval(`return redis.call('ZCARD', KEYS[1])`, this.keys(queue)))
   }
 
+  /** {@inheritDoc QueueStore.list} */
+  async list(
+    queue: string,
+    now: number,
+    limit: number,
+  ): Promise<{ running: StoredJob[]; waiting: StoredJob[] }> {
+    const reply = await this.redis.eval(LIST, this.keys(queue), [
+      Math.floor(now),
+      Math.trunc(limit),
+    ])
+    const [running = [], waiting = []] = reply as [unknown, unknown, unknown][][]
+    const toJob = ([payload, attempts, until]: [unknown, unknown, unknown]): StoredJob => ({
+      payload: String(payload),
+      attempts: Number(attempts),
+      until: Number(until),
+    })
+    return { running: running.map((job) => toJob(job)), waiting: waiting.map((job) => toJob(job)) }
+  }
+
   /** {@inheritDoc QueueStore.clear} */
   async clear(queue: string): Promise<void> {
     await this.redis.eval(
-      `return redis.call('DEL', KEYS[1], KEYS[2], KEYS[3])`,
-      this.keys(queue).slice(0, 3),
+      `return redis.call('DEL', KEYS[1], KEYS[2], KEYS[3], KEYS[5])`,
+      this.keys(queue),
     )
   }
 }

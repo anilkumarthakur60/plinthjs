@@ -67,16 +67,20 @@ export default {
 
   // Jobs that ran out of attempts. See jobs failed and jobs retry.
   failed: { table: 'failed_jobs' },
+
+  // Every attempt a worker finished. "plinth app clean" deletes the ones older than this many days.
+  history: { table: 'job_runs', days: 7 },
 }
 `
 
 export const queueServiceProvider: string = `/**
- * Binds the queue under {@link QUEUE}, built from config/queue.ts, and the failed jobs table under
- * {@link FAILED_JOBS}. Dispatch with \`dispatch()\` from support/queue.ts.
+ * Binds the queue under {@link QUEUE}, built from config/queue.ts, the failed jobs table under
+ * {@link FAILED_JOBS} and the finished attempts under {@link JOB_HISTORY}. Dispatch with \`dispatch()\` from support/queue.ts.
  */
 import { ServiceProvider } from '@plinthjs/core'
 import {
   DatabaseFailedJobs,
+  DatabaseJobHistory,
   DatabaseQueueStore,
   DurableQueue,
   JobRegistry,
@@ -101,6 +105,9 @@ export const QUEUE = Symbol.for('app.queue')
 /** The container token the {@link DatabaseFailedJobs} is bound under. */
 export const FAILED_JOBS = Symbol.for('app.queue.failed')
 
+/** The container token the {@link DatabaseJobHistory} is bound under. */
+export const JOB_HISTORY = Symbol.for('app.queue.history')
+
 export class QueueServiceProvider extends ServiceProvider {
   override register(): void {
     this.app.singleton(QUEUE, () => this.makeQueue())
@@ -109,6 +116,13 @@ export class QueueServiceProvider extends ServiceProvider {
       () =>
         new DatabaseFailedJobs(this.app.make<Connection>(DB), {
           table: this.app.config.string('queue.failed.table', 'failed_jobs'),
+        }),
+    )
+    this.app.singleton(
+      JOB_HISTORY,
+      () =>
+        new DatabaseJobHistory(this.app.make<Connection>(DB), {
+          table: this.app.config.string('queue.history.table', 'job_runs'),
         }),
     )
   }
@@ -137,6 +151,7 @@ export class QueueServiceProvider extends ServiceProvider {
       queue: String(connection['queue'] ?? 'default'),
       retryAfter: Number(connection['retryAfter'] ?? 90),
       failed: this.app.make<DatabaseFailedJobs>(FAILED_JOBS),
+      history: this.app.make<DatabaseJobHistory>(JOB_HISTORY),
       locks: this.app.make<CacheManager>(CACHE).store(),
     })
   }
@@ -198,3 +213,14 @@ import type { JobClass } from '@plinthjs/queue'
 
 export const jobs: JobClass[] = [SendPasswordResetEmail, SendVerificationEmail]
 `
+
+/** The HTML starter's config, with the settings of its /jobs page. */
+export const configQueueHtml: string = configQueue.replace(
+  "  history: { table: 'job_runs', days: 7 },\n",
+  `  history: { table: 'job_runs', days: 7 },
+
+  // The /jobs page: the queues it shows, and the email addresses that may open it.
+  names: ['default'],
+  admins: env('JOBS_ADMINS', ''),
+`,
+)

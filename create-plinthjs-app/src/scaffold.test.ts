@@ -210,11 +210,20 @@ describe('scaffold', () => {
     expect(jobs).toContain("table.integer('reserved_at').unsigned().nullable()")
     expect(jobs).toContain("schema.dropIfExists('failed_jobs')")
 
+    // Only the HTML starter has the /jobs page, but every starter keeps the history it shows.
+    expect(written).toContain('src/controllers/jobs-controller.ts')
+    expect(written.filter((file) => file === 'src/config/queue.ts')).toHaveLength(1)
+    expect(fs.files.get('/m/src/config/queue.ts')).toContain('JOBS_ADMINS')
+
     // The api stack carries the same shared migrations.
     const apiFs = new MemoryFs()
     const apiWritten = scaffold({ name: 'migrated-api', stack: 'api', targetDir: '/ma', fs: apiFs })
     expect(apiWritten).toContain('src/database/migrations/0001_01_01_000001_create_cache_table.ts')
     expect(apiWritten).toContain('src/database/migrations/0001_01_01_000002_create_jobs_table.ts')
+    expect(apiWritten).toContain(
+      'src/database/migrations/0001_01_01_000003_create_job_runs_table.ts',
+    )
+    expect(apiWritten).not.toContain('src/controllers/jobs-controller.ts')
   })
 
   it('fills the skeleton gaps: env keys, app config, /up route, and public/storage files', () => {

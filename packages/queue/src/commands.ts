@@ -203,8 +203,7 @@ export function queueCommands(options: QueueCommandsOptions): CommandClass[] {
           return 1
         }
         for (const row of rows) {
-          await queue.pushRaw(row.payload, row.queue)
-          await failed.forget(row.uuid)
+          await failed.retry(row.uuid, queue)
         }
         const many = rows.length === 1 ? 'job' : 'jobs'
         this.info(`${String(rows.length)} ${many} put back on the queue.`)

@@ -866,6 +866,9 @@ export const dashboardView: string = `@extends('layouts.app')
         <div><dt>Member since</dt><dd>{{ memberSince }}</dd></div>
       </dl>
       <a class="button button-outline panel-action" href="/settings">Account settings</a>
+      @if (jobsAdmin)
+        <a class="button button-outline panel-action" href="/jobs">Background jobs</a>
+      @endif
     </section>
     <section class="panel" aria-labelledby="build">
       <h2 id="build">Build on this page</h2>
@@ -929,6 +932,7 @@ export const dashboardController: string = `/**
  * The dashboard. The \`authenticate\` middleware guards it, so \`currentUser()\` is always present here.
  */
 import { Controller } from './controller.js'
+import { isJobsAdmin } from '../middleware/jobs-admin.js'
 import { currentUser } from '../support/auth.js'
 import { view } from '../support/view.js'
 
@@ -942,6 +946,7 @@ export class DashboardController extends Controller {
     const joined = new Date(currentUser(request)?.created_at ?? Number.NaN)
     return view(request, 'dashboard', {
       memberSince: Number.isNaN(joined.getTime()) ? 'Unknown' : DATE.format(joined),
+      jobsAdmin: isJobsAdmin(request),
     })
   }
 }

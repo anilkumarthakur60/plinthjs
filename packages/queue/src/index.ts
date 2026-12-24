@@ -66,6 +66,7 @@ export {
   type ListenOptions,
   type UniqueLocks,
   type JobProgress,
+  type QueuedJobInfo,
   type WorkOptions,
 } from './durable-queue'
 export {
@@ -74,6 +75,7 @@ export {
   type FailedJobRecorder,
   type FailedJobRow,
 } from './failed-jobs'
+export { DatabaseJobHistory, type JobHistoryRecorder, type JobRun } from './job-history'
 export { type JobClass, type JobPayload, JobRegistry } from './serializer'
 export {
   DatabaseQueueStore,
@@ -85,6 +87,7 @@ export {
   RedisQueueStore,
   type RedisQueueStoreOptions,
   type ReservedJob,
+  type StoredJob,
 } from './stores'
 export { type QueueFactory, QueueManager, type QueueManagerOptions } from './manager'
 export {

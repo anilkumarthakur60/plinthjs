@@ -344,7 +344,7 @@ export interface Answers {
   readonly packageManager: PackageManager
   readonly git: boolean
   readonly install: boolean
-  /** Run the migrations (and seed the demo account for the web starter) after installing. */
+  /** Run the migrations (and seed the demo account) after installing. */
   readonly migrate: boolean
 }
 
@@ -549,7 +549,6 @@ export function nextSteps(
 ): string[] {
   const pm = answers.packageManager
   const plinth = (...words: string[]): string => [...pm.exec, 'plinth', ...words].join(' ')
-  const isPlinth = answers.stack === 'web' && answers.frontend === 'html'
   const isSpa = answers.stack === 'web' && answers.frontend !== 'html'
   const database =
     answers.database === 'sqlite'
@@ -561,7 +560,7 @@ export function nextSteps(
     ...database,
     // .env (with a fresh APP_KEY) is generated at scaffold time - no "plinth app key" needed.
     ...(options.migrated ? [] : [plinth('db', 'migrate')]),
-    ...(isPlinth && !options.migrated ? [plinth('db', 'seed')] : []),
+    ...(options.migrated ? [] : [plinth('db', 'seed')]),
     ...(isSpa ? [`${pm.name} run frontend:dev   # in a second terminal`] : []),
     `${pm.name} run dev`,
   ]
@@ -701,7 +700,7 @@ export async function run(
       targetDir,
       `Run "${pm.exec.join(' ')} plinth db migrate" yourself.`,
     )
-    if (migrated && answers.stack === 'web' && answers.frontend === 'html') {
+    if (migrated) {
       await runStep(
         prompter,
         'Creating the demo account',
@@ -714,7 +713,10 @@ export async function run(
 
   prompter.info('\nNext steps:')
   for (const step of nextSteps(answers, { installed, migrated })) prompter.info(`  ${step}`)
-  if (answers.stack === 'web' && answers.frontend === 'html') {
+  if (answers.stack === 'api') {
+    prompter.info('\nThen POST to http://localhost:3000/api/login as the demo account:')
+    prompter.info('  test@example.com / password')
+  } else {
     prompter.info('\nThen open http://localhost:3000 and sign in with the demo account:')
     prompter.info('  test@example.com / password')
   }

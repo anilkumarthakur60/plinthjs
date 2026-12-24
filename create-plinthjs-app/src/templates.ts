@@ -14,6 +14,21 @@
  */
 
 import {
+  accountControllerApi,
+  accountControllerSpa,
+  adapt,
+  authController,
+  middlewareAuthenticateJson,
+  middlewareVerifiedJson,
+  migrationCreateTokens,
+  passwordResetEmailJobApi,
+  routesAccount,
+  signInApi,
+  signInSpa,
+  supportAccountApi,
+  supportAccountSpa,
+} from './account-api-templates'
+import {
   emailVerificationController,
   forgotPasswordView,
   middlewareVerified,
@@ -30,13 +45,13 @@ import {
   verificationEmailJob,
 } from './auth-templates'
 import {
-  bootstrapJobs,
   bootstrapJobsHtml,
   configQueue,
   queueServiceProvider,
   redisServiceProvider,
   supportQueue,
 } from './queue-templates'
+import { apiClient, reactFrontend, vueFrontend } from './spa-templates'
 import {
   appCss,
   dashboardController,
@@ -45,11 +60,9 @@ import {
   homeController,
   layoutView,
   loginView,
-  reactApp,
   registerView,
   spaShell,
   supportErrors,
-  vueApp,
   welcomeView,
 } from './ui-templates'
 
@@ -433,27 +446,6 @@ export class CacheServiceProvider extends ServiceProvider {
     })
   }
 }
-`
-
-const bootstrapProviders = `/**
- * The application's service providers. Add your providers
- * here; createApplication() registers (then boots) them in order.
- */
-import { AppServiceProvider } from '../providers/app-service-provider.js'
-import { CacheServiceProvider } from '../providers/cache-service-provider.js'
-import { MailServiceProvider } from '../providers/mail-service-provider.js'
-import { QueueServiceProvider } from '../providers/queue-service-provider.js'
-import { RedisServiceProvider } from '../providers/redis-service-provider.js'
-
-import type { ServiceProviderClass } from '@plinthjs/core'
-
-export const providers: ServiceProviderClass[] = [
-  AppServiceProvider,
-  RedisServiceProvider,
-  CacheServiceProvider,
-  MailServiceProvider,
-  QueueServiceProvider,
-]
 `
 
 const bootstrapProvidersPlinth = `/**
@@ -1229,27 +1221,6 @@ export default class extends Migration {
 }
 `
 
-const databaseSeeder = `/**
- * The root database seeder. Inserts records (via the user factory).
- */
-import { Seeder } from '@plinthjs/database'
-
-import { makeUser } from '../factories/user-factory.js'
-
-import type { Connection } from '@plinthjs/database'
-
-export class DatabaseSeeder extends Seeder {
-  async run(connection: Connection): Promise<void> {
-    const exists = await connection.table('users').where('email', 'test@example.com').exists()
-    if (!exists) {
-      await connection
-        .table('users')
-        .insert(makeUser({ name: 'Test User', email: 'test@example.com' }))
-    }
-  }
-}
-`
-
 const databaseSeederPlinth = `/**
  * The root database seeder. Creates a ready-to-use demo account with
  * a scrypt-hashed password so you can sign in immediately:
@@ -1257,14 +1228,14 @@ const databaseSeederPlinth = `/**
  *   Email:    test@example.com
  *   Password: password
  *
- * The login page is pre-filled with these credentials. Run it with: npx plinth db seed
+ * Run it with: npx plinth db seed
  */
 import { Seeder } from '@plinthjs/database'
 import { Hasher } from '@plinthjs/encryption'
 
 import type { Connection } from '@plinthjs/database'
 
-/** The seeded demo account, pre-filled on the login form (see src/resources/views/auth/login.html). */
+/** The seeded demo account. */
 export const DEMO_EMAIL = 'test@example.com'
 export const DEMO_PASSWORD = 'password'
 
@@ -1380,17 +1351,6 @@ export async function registerConsole(kernel: Kernel): Promise<void> {
 }
 `
 
-const supportCleanup = `/** What \`plinth app clean\` deletes. Run it once a day, from src/routes/schedule.ts for example. */
-import { CACHE } from '../providers/cache-service-provider.js'
-import { app } from './container.js'
-
-import type { CacheManager } from '@plinthjs/cache'
-
-export const leftovers: Record<string, () => Promise<unknown>> = {
-  'expired cache entries': () => app().make<CacheManager>(CACHE).store().prune(),
-}
-`
-
 const supportCleanupAuth = `/** What \`plinth app clean\` deletes. Run it once a day, from src/routes/schedule.ts for example. */
 import { PASSWORD_TOKENS, SESSION_MANAGER } from '../providers/auth-service-provider.js'
 import { CACHE } from '../providers/cache-service-provider.js'
@@ -1487,46 +1447,6 @@ describe('UserFactory', () => {
 `
 
 // ── HTTP entry (src/server.ts) ────────────────────────────────────────────────
-
-const publicIndexWeb = `/**
- * The HTTP entry point. Bootstraps the application, builds the
- * router from the web routes, and serves it over node:http.
- */
-import { env } from '@plinthjs/core'
-import { gracefulShutdown, HttpKernel, maintenanceMode, Router, securityHeaders, serve } from '@plinthjs/http'
-
-import { createApplication, ensureAppKey } from './bootstrap/app.js'
-import { closeDatabase } from './providers/app-service-provider.js'
-import { setApplication } from './support/container.js'
-import { registerWebRoutes } from './routes/web.js'
-
-async function bootstrap(): Promise<void> {
-  const app = await createApplication()
-  setApplication(app)
-  ensureAppKey(app)
-
-  const router = new Router()
-  registerWebRoutes(router)
-
-  const production = app.config.string('app.env', 'production') === 'production'
-  const kernel = new HttpKernel(router, {
-    container: app,
-    middleware: [securityHeaders({ hsts: production }), maintenanceMode({ except: ['up'] })],
-  })
-  const port = Number(env('PORT', '3000'))
-  // Only honour X-Forwarded-* headers from proxies you list ('*' trusts every peer).
-  const proxies = String(env('TRUSTED_PROXIES', '')).trim()
-  const trustedProxies = proxies === '*' ? true : proxies.split(',').map((entry) => entry.trim()).filter(Boolean)
-  const server = await serve(kernel, port, undefined, { trustedProxies })
-  gracefulShutdown(server, { onShutdown: closeDatabase })
-  console.log(\`{{name}} is running at http://localhost:\${String(port)}\`)
-}
-
-bootstrap().catch((error: unknown) => {
-  console.error('Failed to start the application:', error)
-  process.exitCode = 1
-})
-`
 
 const publicIndexApi = `/**
  * The HTTP entry point. Bootstraps the application, builds the
@@ -2381,9 +2301,7 @@ bootstrap().catch((error: unknown) => {
 // ── SPA frontends (Vue / React via @plinthjs/vite) ─────────────────────────────────
 
 const routesWebSpa = `/**
- * Web routes. Serves the SPA at "/", the JSON endpoint the frontend
- * fetches at "/api/message", and a fallback that serves Vite's built assets from public/build (the
- * Vite dev server serves them during development).
+ * Web routes: the JSON endpoints, and a fallback that serves the frontend.
  */
 import { NotFoundHttpException, Response } from '@plinthjs/http'
 
@@ -2391,28 +2309,30 @@ import { existsSync, statSync } from 'node:fs'
 import { join, normalize, sep } from 'node:path'
 
 import { HomeController } from '../controllers/home-controller.js'
+import { registerAccountRoutes } from './account.js'
 
 import type { Request, Router } from '@plinthjs/http'
 
 const BUILD_DIR = join(process.cwd(), 'public', 'build')
 
 export function registerWebRoutes(router: Router): void {
-  router.get('/', [HomeController, 'index']).name('home')
+  registerAccountRoutes(router)
   router.get('/api/message', [HomeController, 'message']).name('api.message')
 
   // Health check.
   router.get('/up', (): Response => Response.html('OK')).name('up')
 
-  // Plinth's kernel only routes - it does not serve static files - so in production the hashed JS/CSS
-  // that @plinthjs/vite references need a handler. In development the Vite dev server serves them.
-  router.fallback((request: Request) => serveBuildAsset(request))
+  // Everything else is a built JS or CSS file, or a page of the frontend, which has its own router
+  // (src/resources/js). In development the Vite dev server serves the files.
+  router.fallback((request: Request) => {
+    const path = request.path()
+    if (path.startsWith('/build/')) return serveBuildAsset(path)
+    if (path === '/api' || path.startsWith('/api/')) throw new NotFoundHttpException()
+    return new HomeController().index(request)
+  })
 }
 
-function serveBuildAsset(request: Request): Response {
-  const path = request.path()
-  if (path !== '/build' && !path.startsWith('/build/')) {
-    throw new NotFoundHttpException()
-  }
+function serveBuildAsset(path: string): Response {
   const relative = path.slice('/build/'.length)
   const target = normalize(join(BUILD_DIR, relative))
   if (target !== BUILD_DIR && !target.startsWith(BUILD_DIR + sep)) {
@@ -2530,15 +2450,6 @@ export default defineConfig({
 })
 `
 
-const vueEntry = `import '../css/app.css'
-
-import { createApp } from 'vue'
-
-import App from './App.vue'
-
-createApp(App).mount('#app')
-`
-
 const vueShim = `declare module '*.vue' {
   import type { DefineComponent } from 'vue'
 
@@ -2587,10 +2498,12 @@ const routesApi = `/**
 import { Response } from '@plinthjs/http'
 
 import { HealthController } from '../controllers/health-controller.js'
+import { registerAccountRoutes } from './account.js'
 
 import type { Router } from '@plinthjs/http'
 
 export function registerApiRoutes(router: Router): void {
+  registerAccountRoutes(router)
   // Health check.
   router.get('/up', (): Response => Response.json({ status: 'ok' })).name('up')
 
@@ -2698,6 +2611,10 @@ const apiPackageJson = `{
   },
   "dependencies": {
     "tsx": "^4.19.2",
+    "@plinthjs/accounts": "{{plinthVersion}}",
+    "@plinthjs/api-tokens": "{{plinthVersion}}",
+    "@plinthjs/auth": "{{plinthVersion}}",
+    "@plinthjs/encryption": "{{plinthVersion}}",
     "@plinthjs/cache": "{{plinthVersion}}",
     "@plinthjs/cli": "{{plinthVersion}}",
     "@plinthjs/console": "{{plinthVersion}}",
@@ -2740,10 +2657,15 @@ const reactPackageJson = `{
     "frontend:dev": "vite",
     "frontend:build": "vite build",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit && tsc --noEmit -p src/resources"
   },
   "dependencies": {
     "tsx": "^4.19.2",
+    "@plinthjs/accounts": "{{plinthVersion}}",
+    "@plinthjs/auth": "{{plinthVersion}}",
+    "@plinthjs/encryption": "{{plinthVersion}}",
+    "@plinthjs/session": "{{plinthVersion}}",
+    "@plinthjs/validation": "{{plinthVersion}}",
     "@plinthjs/cache": "{{plinthVersion}}",
     "@plinthjs/cli": "{{plinthVersion}}",
     "@plinthjs/console": "{{plinthVersion}}",
@@ -2761,6 +2683,7 @@ const reactPackageJson = `{
     "@plinthjs/vite": "{{plinthVersion}}",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
+    "react-router-dom": "^6.28.0",
     "mysql2": "^3.11.0"
   },
   "devDependencies": {
@@ -2793,10 +2716,15 @@ const vuePackageJson = `{
     "frontend:dev": "vite",
     "frontend:build": "vite build",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit && vue-tsc --noEmit -p src/resources"
   },
   "dependencies": {
     "tsx": "^4.19.2",
+    "@plinthjs/accounts": "{{plinthVersion}}",
+    "@plinthjs/auth": "{{plinthVersion}}",
+    "@plinthjs/encryption": "{{plinthVersion}}",
+    "@plinthjs/session": "{{plinthVersion}}",
+    "@plinthjs/validation": "{{plinthVersion}}",
     "@plinthjs/cache": "{{plinthVersion}}",
     "@plinthjs/cli": "{{plinthVersion}}",
     "@plinthjs/console": "{{plinthVersion}}",
@@ -2813,6 +2741,7 @@ const vuePackageJson = `{
     "@plinthjs/scheduling": "{{plinthVersion}}",
     "@plinthjs/vite": "{{plinthVersion}}",
     "vue": "^3.5.13",
+    "vue-router": "^4.5.0",
     "mysql2": "^3.11.0"
   },
   "devDependencies": {
@@ -2822,7 +2751,8 @@ const vuePackageJson = `{
     "tsup": "^8.3.5",
     "typescript": "^5.7.2",
     "vite": "^6.0.0",
-    "vitest": "^3.0.0"
+    "vitest": "^3.0.0",
+    "vue-tsc": "^2.2.0"
   }
 }
 `
@@ -2895,7 +2825,7 @@ use \`workspace:*\` ranges instead.
 
 const apiReadme = `# {{name}}
 
-A [Plinth](https://github.com/) JSON API, scaffolded with \`create-plinthjs-app\`. Its directory layout
+A [Plinth](https://github.com/anilkumarthakur60/plinthjs) JSON API, scaffolded with \`create-plinthjs-app\`. Its directory layout
 mirrors a default app, rooted under \`src/\`.
 
 ## Getting started
@@ -2914,6 +2844,15 @@ npm run dev               # serve on http://localhost:3000
 | GET    | \`/api/health\` | Liveness probe; returns \`{ status }\`.  |
 | POST   | \`/api/greet\`  | Validates \`{ name }\`, echoes a hello.  |
 
+## Accounts
+
+Sign up, log in, password reset, email confirmation, two-factor authentication and account settings
+work from the start. The endpoints are in \`src/routes/account.ts\`, and \`POST /api/login\`
+answers with a \`token\`. Send it as \`Authorization: Bearer <token>\`. Set \`FRONTEND_URL\` in \`.env\` to the
+website or app that uses this API, so that password reset links open there.
+
+With \`MAIL_MAILER=log\` the emails are printed in the terminal, links included.
+
 ## Plinth
 
 \`\`\`bash
@@ -2931,7 +2870,7 @@ use \`workspace:*\` ranges instead.
 
 const reactReadme = `# {{name}}
 
-A [Plinth](https://github.com/) web app with a **Vite + React** frontend, scaffolded with
+A [Plinth](https://github.com/anilkumarthakur60/plinthjs) web app with a **Vite + React** frontend, scaffolded with
 \`create-plinthjs-app\`. All code lives under \`src/\`; \`public/\`, \`storage/\` and \`tests/\` sit at the root.
 
 ## Getting started
@@ -2947,8 +2886,17 @@ npm run dev                # Plinth - serves the shell + /api/message on :3000
 \`\`\`
 
 Plinth serves an HTML shell with an empty \`<div id="app">\` plus the \`@plinthjs/vite\` tags; React boots
-client-side from \`src/resources/js/app.tsx\` and fetches \`GET /api/message\`. Build for production with
+client-side from \`src/resources/js/app.tsx\` and shows the page for the address. Build for production with
 \`npm run frontend:build\`.
+
+## Accounts
+
+Sign up, log in, password reset, email confirmation, two-factor authentication and account settings
+work from the start. The endpoints are in \`src/routes/account.ts\`, and the pages in
+\`src/resources/js/pages\`. \`npx plinth db seed\` creates the demo account \`test@example.com\` with the
+password \`password\`.
+
+With \`MAIL_MAILER=log\` the emails are printed in the terminal, links included.
 
 ## Plinth
 
@@ -2967,7 +2915,7 @@ use \`workspace:*\` ranges instead.
 
 const vueReadme = `# {{name}}
 
-A [Plinth](https://github.com/) web app with a **Vite + Vue** frontend, scaffolded with
+A [Plinth](https://github.com/anilkumarthakur60/plinthjs) web app with a **Vite + Vue** frontend, scaffolded with
 \`create-plinthjs-app\`. All code lives under \`src/\`; \`public/\`, \`storage/\` and \`tests/\` sit at the root.
 
 ## Getting started
@@ -2983,8 +2931,17 @@ npm run dev                # Plinth - serves the shell + /api/message on :3000
 \`\`\`
 
 Plinth serves an HTML shell with an empty \`<div id="app">\` plus the \`@plinthjs/vite\` tags; Vue boots
-client-side from \`src/resources/js/app.ts\` (mounting \`src/resources/js/App.vue\`) and fetches
-\`GET /api/message\`. Build for production with \`npm run frontend:build\`.
+client-side from \`src/resources/js/app.ts\` (mounting \`src/resources/js/App.vue\`) and shows
+the page for the address. Build for production with \`npm run frontend:build\`.
+
+## Accounts
+
+Sign up, log in, password reset, email confirmation, two-factor authentication and account settings
+work from the start. The endpoints are in \`src/routes/account.ts\`, and the pages in
+\`src/resources/js/pages\`. \`npx plinth db seed\` creates the demo account \`test@example.com\` with the
+password \`password\`.
+
+With \`MAIL_MAILER=log\` the emails are printed in the terminal, links included.
 
 ## Plinth
 
@@ -3004,6 +2961,112 @@ use \`workspace:*\` ranges instead.
 // ── File lists ──────────────────────────────────────────────────────────────────
 
 /** Files identical across every stack. */
+/** The server entry of the React and Vue apps: the HTML one, without its error pages. */
+const publicIndexSpa = adapt(publicIndexPlinth, [
+  ['import {\n  EXCEPTION_HANDLER,\n', 'import {\n'],
+  ["import { registerErrorPages } from './support/errors.js'\n", ''],
+  ["import type { ExceptionHandler } from '@plinthjs/http'\n", ''],
+  [
+    "  registerErrorPages(app.make<ExceptionHandler>(EXCEPTION_HANDLER), config.boolean('app.debug', false))\n\n",
+    '',
+  ],
+  [
+    'verifyCsrfToken({ cookie: false })',
+    "// The frontend sends the XSRF-TOKEN cookie back in a header (src/resources/js/api.ts).\n      verifyCsrfToken({ secure: config.boolean('session.secure', false) })",
+  ],
+])
+
+/** The API has no sessions: it binds the access tokens instead. */
+const authServiceProviderApi = `${adapt(
+  authServiceProvider.slice(0, authServiceProvider.indexOf('\n  /** Build the session store')),
+  [
+    [
+      authServiceProvider.slice(
+        authServiceProvider.indexOf('import {\n  CacheSessionStore,'),
+        authServiceProvider.indexOf('import { DatabaseUserProvider }'),
+      ),
+      '\n',
+    ],
+    [
+      "import { TwoFactorManager } from '@plinthjs/accounts'\n",
+      "import { TwoFactorManager } from '@plinthjs/accounts'\nimport { DatabaseTokenStore } from '@plinthjs/api-tokens'\n",
+    ],
+    ["import { CACHE } from './cache-service-provider.js'\n", ''],
+    ["import type { CacheManager } from '@plinthjs/cache'\n", ''],
+    ["import type { SessionStore } from '@plinthjs/session'\n", ''],
+    [
+      ' * Binds the password hasher (scrypt), the session manager (file-backed sessions in\n * storage/framework/sessions), and the database-backed user provider used by the auth guards.\n',
+      ' * Binds the password hasher (scrypt), the access tokens, and the database-backed user provider.\n',
+    ],
+    [
+      "/** Container token for the {@link SessionManager}. */\nexport const SESSION_MANAGER = Symbol.for('app.session.manager')\n",
+      "/** Container token for the access tokens. */\nexport const ACCESS_TOKENS = Symbol.for('app.auth.access-tokens')\n",
+    ],
+    [
+      'this.app.singleton(SESSION_MANAGER, () => new SessionManager(this.makeSessionStore()))',
+      'this.app.singleton(ACCESS_TOKENS, () => new DatabaseTokenStore(this.app.make<Connection>(DB)))',
+    ],
+  ],
+)}}
+`
+
+const supportCleanupApi = adapt(supportCleanupAuth, [
+  ['PASSWORD_TOKENS, SESSION_MANAGER', 'ACCESS_TOKENS, PASSWORD_TOKENS'],
+  ["import type { SessionManager } from '@plinthjs/session'\n", ''],
+  [
+    'import type { TokenRepository }',
+    "import type { DatabaseTokenStore } from '@plinthjs/api-tokens'\nimport type { TokenRepository }",
+  ],
+  [
+    supportCleanupAuth.slice(
+      supportCleanupAuth.indexOf("  'expired sessions'"),
+      supportCleanupAuth.indexOf("  'expired password reset links'"),
+    ),
+    "  'expired access tokens': () => app().make<DatabaseTokenStore>(ACCESS_TOKENS).deleteExpired(),\n",
+  ],
+])
+
+/** What every starter's accounts are built from, besides its own way of signing in. */
+const accountCore: readonly TemplateFile[] = [
+  { path: 'src/auth/database-user-provider.ts', contents: databaseUserProvider },
+  { path: 'src/auth/database-user-repository.ts', contents: userRepository },
+  { path: 'src/bootstrap/jobs.ts', contents: bootstrapJobsHtml },
+  { path: 'src/bootstrap/providers.ts', contents: bootstrapProvidersPlinth },
+  { path: 'src/database/seeders/database-seeder.ts', contents: databaseSeederPlinth },
+  { path: 'src/jobs/send-verification-email.ts', contents: verificationEmailJob },
+  { path: 'src/support/mail.ts', contents: supportMail },
+]
+
+/** The JSON account endpoints, shared by the React, Vue and API starters. */
+const accountApi: readonly TemplateFile[] = [
+  ...accountCore,
+  { path: 'src/controllers/auth-controller.ts', contents: authController },
+  { path: 'src/middleware/authenticate.ts', contents: middlewareAuthenticateJson },
+  { path: 'src/middleware/verified.ts', contents: middlewareVerifiedJson },
+  { path: 'src/routes/account.ts', contents: routesAccount },
+]
+
+/** What the React and Vue starters share. */
+const spaCore: readonly TemplateFile[] = [
+  ...accountApi,
+  { path: 'src/bootstrap/router.ts', contents: bootstrapRouterWeb },
+  { path: 'src/controllers/account-controller.ts', contents: accountControllerSpa },
+  { path: 'src/jobs/send-password-reset-email.ts', contents: passwordResetEmailJob },
+  { path: 'src/middleware/share-current-user.ts', contents: middlewareShareCurrentUser },
+  { path: 'src/providers/auth-service-provider.ts', contents: authServiceProvider },
+  { path: 'src/resources/css/app.css', contents: appCss },
+  { path: 'src/resources/js/api.ts', contents: apiClient },
+  { path: 'src/routes/web.ts', contents: routesWebSpa },
+  { path: 'src/server.ts', contents: publicIndexSpa },
+  { path: 'src/support/account.ts', contents: supportAccountSpa },
+  { path: 'src/support/auth.ts', contents: supportAuth },
+  { path: 'src/support/cleanup.ts', contents: supportCleanupAuth },
+  { path: 'src/support/sign-in.ts', contents: signInSpa },
+]
+
+const frontend = (files: Readonly<Record<string, string>>): TemplateFile[] =>
+  Object.entries(files).map(([name, contents]) => ({ path: `src/resources/js/${name}`, contents }))
+
 const sharedCore: readonly TemplateFile[] = [
   { path: '.editorconfig', contents: editorconfig },
   { path: '.gitattributes', contents: gitattributes },
@@ -3048,7 +3111,6 @@ const sharedCore: readonly TemplateFile[] = [
   { path: 'src/database/factories/user-factory.ts', contents: userFactory },
   { path: 'src/routes/console.ts', contents: routesConsole },
   { path: 'src/routes/schedule.ts', contents: routesSchedule },
-  { path: 'src/support/cleanup.ts', contents: supportCleanup },
   // The app() accessor + the plinth console commands, shared by every stack.
   { path: 'src/support/container.ts', contents: supportContainer },
   { path: 'src/support/http.ts', contents: supportHttp },
@@ -3070,18 +3132,14 @@ const sharedCore: readonly TemplateFile[] = [
  * dashboard - baked in.
  */
 const plinthFiles: readonly TemplateFile[] = [
-  ...sharedCore.filter((file) => file.path !== 'src/support/cleanup.ts'),
+  ...sharedCore,
+  ...accountCore,
   { path: 'src/support/cleanup.ts', contents: supportCleanupAuth },
   { path: 'package.json', contents: plinthPackageJson },
   { path: '.gitignore', contents: gitignoreServer },
   { path: 'README.md', contents: plinthReadme },
-  { path: 'src/bootstrap/providers.ts', contents: bootstrapProvidersPlinth },
-  { path: 'src/bootstrap/jobs.ts', contents: bootstrapJobsHtml },
-  { path: 'src/jobs/send-verification-email.ts', contents: verificationEmailJob },
   { path: 'src/jobs/send-password-reset-email.ts', contents: passwordResetEmailJob },
-  { path: 'src/auth/database-user-repository.ts', contents: userRepository },
   { path: 'src/support/account.ts', contents: supportAccount },
-  { path: 'src/support/mail.ts', contents: supportMail },
   { path: 'src/middleware/verified.ts', contents: middlewareVerified },
   { path: 'src/controllers/settings-controller.ts', contents: settingsController },
   { path: 'src/controllers/auth/password-reset-controller.ts', contents: passwordResetController },
@@ -3097,12 +3155,10 @@ const plinthFiles: readonly TemplateFile[] = [
   { path: 'src/resources/views/auth/reset-password.html', contents: resetPasswordView },
   { path: 'src/resources/views/auth/two-factor-challenge.html', contents: twoFactorChallengeView },
   { path: 'src/resources/views/settings.html', contents: settingsView },
-  { path: 'src/database/seeders/database-seeder.ts', contents: databaseSeederPlinth },
   { path: 'src/server.ts', contents: publicIndexPlinth },
   { path: 'src/routes/web.ts', contents: routesWebPlinth },
   // Providers + auth wiring.
   { path: 'src/providers/auth-service-provider.ts', contents: authServiceProvider },
-  { path: 'src/auth/database-user-provider.ts', contents: databaseUserProvider },
   // Support helpers (view(), forms, current user). The app() accessor is in the shared core.
   { path: 'src/support/auth.ts', contents: supportAuth },
   { path: 'src/support/view.ts', contents: supportView },
@@ -3136,56 +3192,78 @@ const plinthFiles: readonly TemplateFile[] = [
 /** The React web stack: a Vite-bundled React SPA served through the `@plinthjs/vite` glue. */
 const reactFiles: readonly TemplateFile[] = [
   ...sharedCore,
+  ...spaCore,
   { path: 'package.json', contents: reactPackageJson },
   { path: '.gitignore', contents: gitignoreSpa },
   { path: 'README.md', contents: reactReadme },
-  { path: 'src/bootstrap/providers.ts', contents: bootstrapProviders },
-  { path: 'src/bootstrap/jobs.ts', contents: bootstrapJobs },
-  { path: 'src/bootstrap/router.ts', contents: bootstrapRouterWeb },
-  { path: 'src/database/seeders/database-seeder.ts', contents: databaseSeeder },
-  { path: 'src/server.ts', contents: publicIndexWeb },
-  { path: 'src/routes/web.ts', contents: routesWebSpa },
   { path: 'src/controllers/home-controller.ts', contents: homeControllerReact },
   { path: 'vite.config.ts', contents: reactViteConfig },
-  { path: 'src/resources/js/app.tsx', contents: reactApp },
-  { path: 'src/resources/css/app.css', contents: appCss },
+  ...frontend(reactFrontend),
   { path: 'src/resources/tsconfig.json', contents: reactResourcesTsconfig },
 ]
 
-/** The Vue web stack: a Vite-bundled Vue SPA served through the `@plinthjs/vite` glue. */
 const vueFiles: readonly TemplateFile[] = [
   ...sharedCore,
+  ...spaCore,
   { path: 'package.json', contents: vuePackageJson },
   { path: '.gitignore', contents: gitignoreSpa },
   { path: 'README.md', contents: vueReadme },
-  { path: 'src/bootstrap/providers.ts', contents: bootstrapProviders },
-  { path: 'src/bootstrap/jobs.ts', contents: bootstrapJobs },
-  { path: 'src/bootstrap/router.ts', contents: bootstrapRouterWeb },
-  { path: 'src/database/seeders/database-seeder.ts', contents: databaseSeeder },
-  { path: 'src/server.ts', contents: publicIndexWeb },
-  { path: 'src/routes/web.ts', contents: routesWebSpa },
   { path: 'src/controllers/home-controller.ts', contents: homeControllerVue },
   { path: 'vite.config.ts', contents: vueViteConfig },
-  { path: 'src/resources/js/app.ts', contents: vueEntry },
-  { path: 'src/resources/js/App.vue', contents: vueApp },
+  ...frontend(vueFrontend),
   { path: 'src/resources/js/shims-vue.d.ts', contents: vueShim },
-  { path: 'src/resources/css/app.css', contents: appCss },
   { path: 'src/resources/tsconfig.json', contents: vueResourcesTsconfig },
 ]
 
-/** The API stack: a JSON API with request validation (no frontend). */
 const apiFiles: readonly TemplateFile[] = [
-  ...sharedCore,
+  ...sharedCore.filter(
+    (file) => !['.env.example', 'src/config/app.ts', 'src/config/auth.ts'].includes(file.path),
+  ),
+  ...accountApi,
+  {
+    path: '.env.example',
+    contents: adapt(envExample, [
+      [
+        'APP_URL=http://localhost:3000\n',
+        'APP_URL=http://localhost:3000\n# The website or app that uses this API. Links in emails open it.\nFRONTEND_URL=\n',
+      ],
+    ]),
+  },
+  {
+    path: 'src/config/app.ts',
+    contents: adapt(configApp, [
+      [
+        "  url: env('APP_URL', 'http://localhost'),\n",
+        "  url: env('APP_URL', 'http://localhost'),\n  // Password reset links open /reset-password/{token}?email= here.\n  frontendUrl: env('FRONTEND_URL', ''),\n",
+      ],
+    ]),
+  },
+  {
+    path: 'src/config/auth.ts',
+    contents: adapt(configAuth, [
+      [
+        '  passwordTimeout: 10800,\n',
+        '  /** How long an access token works after logging in. */\n  tokens: { expireDays: 90 },\n\n  passwordTimeout: 10800,\n',
+      ],
+    ]),
+  },
   { path: 'package.json', contents: apiPackageJson },
   { path: '.gitignore', contents: gitignoreServer },
   { path: 'README.md', contents: apiReadme },
-  { path: 'src/bootstrap/providers.ts', contents: bootstrapProviders },
-  { path: 'src/bootstrap/jobs.ts', contents: bootstrapJobs },
   { path: 'src/bootstrap/router.ts', contents: bootstrapRouterApi },
-  { path: 'src/database/seeders/database-seeder.ts', contents: databaseSeeder },
-  { path: 'src/server.ts', contents: publicIndexApi },
-  { path: 'src/routes/api.ts', contents: routesApi },
+  { path: 'src/controllers/account-controller.ts', contents: accountControllerApi },
   { path: 'src/controllers/health-controller.ts', contents: healthController },
+  {
+    path: 'src/database/migrations/0001_01_01_000003_create_personal_access_tokens_table.ts',
+    contents: migrationCreateTokens,
+  },
+  { path: 'src/jobs/send-password-reset-email.ts', contents: passwordResetEmailJobApi },
+  { path: 'src/providers/auth-service-provider.ts', contents: authServiceProviderApi },
+  { path: 'src/routes/api.ts', contents: routesApi },
+  { path: 'src/server.ts', contents: publicIndexApi },
+  { path: 'src/support/account.ts', contents: supportAccountApi },
+  { path: 'src/support/cleanup.ts', contents: supportCleanupApi },
+  { path: 'src/support/sign-in.ts', contents: signInApi },
 ]
 
 /**

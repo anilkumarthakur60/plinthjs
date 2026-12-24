@@ -21,7 +21,7 @@ import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
 import { setTimeout as sleep } from 'node:timers/promises'
 
-import { accountScenario } from './e2e-accounts.mjs'
+import { accountApiScenario, accountScenario } from './e2e-accounts.mjs'
 
 const STACKS = {
   web: ['--web'],
@@ -312,7 +312,7 @@ async function checkApp(name, port) {
   const app = `e2e-${name}`
   if (!existsSync(`apps/${app}`)) return
   const cwd = `apps/${app}`
-  run(`${app}: typecheck`, 'pnpm', ['exec', 'tsc', '--noEmit'], { cwd })
+  run(`${app}: typecheck`, 'pnpm', ['run', 'typecheck'], { cwd })
   // The generators write into the new folders and import from their neighbours: compile the result.
   const generate = (args) =>
     run(`${app}: plinth ${args.join(' ')}`, 'pnpm', ['exec', 'plinth', ...args], { cwd })
@@ -340,7 +340,6 @@ async function checkApp(name, port) {
     ['type', 'PostSummary'],
     ['rule', 'NotReserved'],
   ]) {
-    if ((kind === 'request' || kind === 'rule') && name !== 'web' && name !== 'api') continue
     generate(['add', kind, thing])
   }
   if (name === 'web') generate(['add', 'view', 'posts.index'])
@@ -372,7 +371,7 @@ async function checkApp(name, port) {
     step(`${app}: generated ${file}`)
     if (!existsSync(`${cwd}/${file}`)) failures.push(`${app}: ${file} was not generated`)
   }
-  run(`${app}: typecheck the generated code`, 'pnpm', ['exec', 'tsc', '--noEmit'], { cwd })
+  run(`${app}: typecheck the generated code`, 'pnpm', ['run', 'typecheck'], { cwd })
   // A database that another tool already uses has its own `migrations` table. Plinth must say so
   // plainly and change nothing; then DB_MIGRATIONS_TABLE lets the two share the database.
   if (name === 'web') sharedDatabaseScenario(app, cwd)
@@ -406,18 +405,26 @@ async function checkApp(name, port) {
   run(`${app}: test`, 'pnpm', ['test'], { cwd })
   run(`${app}: build`, 'pnpm', ['run', 'build'], { cwd })
   if (SPA.has(name)) run(`${app}: frontend build`, 'pnpm', ['run', 'frontend:build'], { cwd })
+  if (name !== 'web' && process.env.SKIP_BOOT !== '1') {
+    step(`${app}: accounts`)
+    for (const problem of await accountApiScenario(cwd, port + 10, name === 'api')) {
+      failures.push(`${app}: accounts: ${problem}`)
+    }
+    if (name === 'api' && process.env.E2E_MYSQL === '1')
+      await mysqlScenario(name, app, cwd, port + 20)
+  }
   if (name === 'web' && process.env.SKIP_BOOT !== '1') {
     step(`${app}: accounts`)
     for (const problem of await accountScenario(cwd, port + 10)) {
       failures.push(`${app}: accounts: ${problem}`)
     }
-    if (process.env.E2E_MYSQL === '1') await mysqlScenario(app, cwd, port + 20)
+    if (process.env.E2E_MYSQL === '1') await mysqlScenario(name, app, cwd, port + 20)
   }
   if (process.env.SKIP_BOOT !== '1') await boot(app, port, name === 'api' ? undefined : '/')
 }
 
 /** The migrations, transactions and account pages on a real MySQL server. */
-async function mysqlScenario(app, cwd, port) {
+async function mysqlScenario(name, app, cwd, port) {
   const mysql = createRequire(new URL(`../${cwd}/package.json`, import.meta.url))('mysql2/promise')
   const database = `plinth_e2e_${process.pid}`
   const server = { host: '127.0.0.1', port: 3306, user: 'root', password: '' }
@@ -454,7 +461,9 @@ async function mysqlScenario(app, cwd, port) {
     )
     rmSync(file)
     step(`${app}: mysql: accounts`)
-    for (const problem of await accountScenario(cwd, port, env)) {
+    const scenario =
+      name === 'web' ? accountScenario(cwd, port, env) : accountApiScenario(cwd, port, true, env)
+    for (const problem of await scenario) {
       failures.push(`${app}: mysql: accounts: ${problem}`)
     }
   } finally {

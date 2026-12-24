@@ -30,23 +30,23 @@ ahead of time. With the `plinth` command-line tool the same thing is `plinth new
 
 You're asked to pick a stack (or pass a flag):
 
-| Stack   | Flag    | Includes                                                                      |
-| ------- | ------- | ----------------------------------------------------------------------------- |
-| **web** | `--web` | Routes + controllers + a frontend (your pick of `.html` / Vue / React)        |
-| **api** | `--api` | Lean JSON controllers + request validation (`@plinthjs/validation`), no views |
+| Stack   | Flag    | Includes                                                               |
+| ------- | ------- | ---------------------------------------------------------------------- |
+| **web** | `--web` | Routes + controllers + a frontend (your pick of `.html` / Vue / React) |
+| **api** | `--api` | JSON controllers + validation + accounts with access tokens, no views  |
 
 ### Web frontend
 
 For the **web** stack you also pick a frontend (or pass a flag):
 
-| Frontend  | Flag      | Includes                                                                              |
-| --------- | --------- | ------------------------------------------------------------------------------------- |
-| **html**  | `--html`  | Server-rendered `.html` views + **a full auth starter** (the default; see below)      |
-| **vue**   | `--vue`   | A Vite-bundled Vue SPA wired through `@plinthjs/vite` (+ a `/api/message` endpoint)   |
-| **react** | `--react` | A Vite-bundled React SPA wired through `@plinthjs/vite` (+ a `/api/message` endpoint) |
+| Frontend  | Flag      | Includes                                                                             |
+| --------- | --------- | ------------------------------------------------------------------------------------ |
+| **html**  | `--html`  | Server-rendered `.html` views + **a full auth starter** (the default; see below)     |
+| **vue**   | `--vue`   | A Vite-bundled Vue SPA with the same account pages, wired through `@plinthjs/vite`   |
+| **react** | `--react` | A Vite-bundled React SPA with the same account pages, wired through `@plinthjs/vite` |
 
 The Vue/React stacks serve an HTML shell carrying the `@plinthjs/vite` tags and an empty `#app`; the
-SPA boots client-side and calls a small JSON route to prove the round-trip. `@plinthjs/vite` switches
+SPA boots client-side and calls the app's JSON endpoints. `@plinthjs/vite` switches
 between the Vite dev server (HMR) and the built manifest automatically. The build is configured by
 **`@plinthjs/vite-plugin`** - Plinth's own Vite build plugin (input entries, the dev
 `hot` file, the build manifest, and full-reload refresh) - so a Plinth app pulls in no extra npm
@@ -146,7 +146,7 @@ key set (`LOG_STACK`, `SESSION_ENCRYPT`/`SESSION_PATH`/`SESSION_DOMAIN`,
   views under `src/resources/views/`, plus the controllers, middleware, and providers that power them.
 - **vue / react**: a Vite SPA (`src/resources/js`, `vite.config.ts`) served through `@plinthjs/vite` - run
   `npm run frontend:dev` alongside `npm run dev`, then `npm run frontend:build` for production.
-- **api**: a JSON `HealthController` with `@plinthjs/validation`; no `src/resources/`.
+- **api**: JSON account endpoints with access tokens and a `HealthController`; no `src/resources/`.
 
 It also ships the full **default config tree** (`config/app.ts`, `auth`, `cache`, `database`,
 `filesystems`, `hashing`, `logging`, `mail`, `queue`, `redis`, `services`, `session`), loaded from `.env` via

@@ -38,12 +38,12 @@ In a terminal, the scaffolder asks for whatever you did not pass as a flag, one 
 
 1. **Project name.** Type it, or press Enter for `my-plinthjs-app`.
 2. **Starter.** A web application (pages, forms, sessions and sign-in) or a JSON API.
-3. **Frontend** (web only). HTML templates (server-rendered, with authentication pages), Vue or React.
+3. **Frontend** (web only). HTML templates (server-rendered), Vue or React. All of them come with [account pages](/security/accounts).
 4. **Database.** SQLite (no setup), MySQL or MariaDB.
 5. **Git.** Whether to initialise a repository.
 6. **Install.** Whether to install dependencies now.
 7. **Package manager.** Asked only when you chose to install and more than one of npm, pnpm, yarn and bun is installed.
-8. **Migrations.** Asked only for SQLite when you chose to install: whether to run the migrations now (and, for the HTML templates starter, create the demo account).
+8. **Migrations.** Asked only for SQLite when you chose to install: whether to run the migrations now (and create the demo account).
 
 Choose from a list with the up and down arrow keys and press Enter. Answer yes or no questions with `y` or `n`, or the left and right arrow keys. Press Ctrl+C at any point to cancel; nothing is written until the questions are done.
 
@@ -63,12 +63,12 @@ Every flag below answers its question ahead of time, so `plinth new blog --react
 
 A project is either a web app or a JSON API. Pass a flag to choose, or answer the question:
 
-| Flag          | Stack                                                      |
-| ------------- | ---------------------------------------------------------- |
-| `--web`       | Routes, controllers and a frontend (the default)           |
-| `--api`       | Lean JSON controllers with request validation and no views |
-| `--stack=web` | Same as `--web`                                            |
-| `--stack=api` | Same as `--api`                                            |
+| Flag          | Stack                                                   |
+| ------------- | ------------------------------------------------------- |
+| `--web`       | Routes, controllers and a frontend (the default)        |
+| `--api`       | JSON controllers, accounts with access tokens, no views |
+| `--stack=web` | Same as `--web`                                         |
+| `--stack=api` | Same as `--api`                                         |
 
 ```bash
 npx create-plinthjs-app blog --web
@@ -159,11 +159,12 @@ npm run dev
 
 `db migrate` creates the SQLite database at `storage/database.sqlite` and its tables. `db seed` creates a demo account. `npm run dev` starts the server, which listens on port 3000 unless you set `PORT`. Open `http://localhost:3000` and sign in with `test@example.com` and `password`.
 
-The API stack has no seeded account. After `db migrate`, start it the same way and request the health endpoint:
+Start the API stack the same way, and log in to get an access token:
 
 ```bash
 npm run dev
-curl http://localhost:3000/api/health
+curl http://localhost:3000/api/login -H 'content-type: application/json' \
+  -d '{"email":"test@example.com","password":"password"}'
 ```
 
 The Vue and React stacks need Vite running as well. Start the frontend dev server in a second terminal:

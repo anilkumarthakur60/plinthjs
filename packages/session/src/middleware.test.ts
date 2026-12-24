@@ -96,6 +96,25 @@ describe('verifyCsrfToken middleware', () => {
     expect(res.cookies().some((c) => c.startsWith('XSRF-TOKEN=TOKEN'))).toBe(true)
   })
 
+  it('publishes the new token when the request changes it, as logging in does', async () => {
+    const store = new ArraySessionStore()
+    await store.write('known', { _token: 'OLD' })
+    const router = new Router()
+    let current: string | undefined
+    router.post('/submit', (req) => {
+      getSession(req)?.regenerateToken()
+      current = getSession(req)?.token()
+      return Response.json({ ok: true })
+    })
+    const kernel = new HttpKernel(router, {
+      middleware: [startSession(new SessionManager(store)), verifyCsrfToken()],
+    })
+    const res = await kernel.handle(post({ 'x-csrf-token': 'OLD' }))
+    expect(res.status).toBe(200)
+    expect(current).not.toBe('OLD')
+    expect(res.cookies().some((c) => c.startsWith(`XSRF-TOKEN=${current ?? ''};`))).toBe(true)
+  })
+
   it('rejects a POST without a token with 419', async () => {
     const kernel = await seeded('TOKEN')
     const res = await kernel.handle(post({}))

@@ -4,7 +4,7 @@
 
 A generated Plinth application has a conventional layout, so you always know where a thing lives. All code lives under `src/`, in lowercase, kebab-case folders: the application, the HTTP entry `server.ts`, the console entry `console.ts`, and the views and frontend sources in `src/resources/`. Static files sit in `public/`, runtime files in `storage/`, and tests in `tests/`.
 
-This page walks through the tree of the default web stack (server-rendered `.html` views with the authentication starter) folder by folder, and notes where the API, Vue, and React stacks differ. It describes what `create-plinthjs-app` actually generates; see [Installation](/getting-started/installation) for how to create one.
+This page walks through the tree of the default web stack (server-rendered `.html` views) folder by folder, and notes where the API, Vue, and React stacks differ. It describes what `create-plinthjs-app` actually generates; see [Installation](/getting-started/installation) for how to create one.
 
 ```
 blog/
@@ -98,11 +98,11 @@ The service providers. `app-service-provider.ts` binds the database connection, 
 
 ### src/jobs
 
-Work that runs on the queue. The web stack includes the emails that confirm an address and reset a password; `plinth add job` adds more. See [Queues](/digging-deeper/queues).
+Work that runs on the queue. It includes the emails that confirm an address and reset a password; `plinth add job` adds more. See [Queues](/digging-deeper/queues).
 
 ### src/auth
 
-Web stack only. `database-user-provider.ts` looks users up in the `users` table for the authentication guards, and `database-user-repository.ts` reads and writes them for the account pages. See [Authentication](/security/authentication) and [Accounts](/security/accounts).
+`database-user-provider.ts` looks users up in the `users` table for the authentication guards, and `database-user-repository.ts` reads and writes them for the accounts. See [Authentication](/security/authentication) and [Accounts](/security/accounts).
 
 ### src/models
 
@@ -114,7 +114,7 @@ Your console commands. Every command class here is loaded, so `plinth add comman
 
 ### src/support
 
-Small helpers: `container.ts` (the `app()` and `db()` accessors), `http.ts` (`redirect`, `back`, a login throttle, and `forceJson`, which the API stack uses to make every error render as JSON), `queue.ts` (`dispatch`), `cleanup.ts` (what `plinth app clean` deletes), and in the web stack `view.ts` (the view renderer), `errors.ts` (the error pages) and `auth.ts` (the session guard and `currentUser`).
+Small helpers: `container.ts` (the `app()` and `db()` accessors), `http.ts` (`redirect`, `back`, a login throttle, and `forceJson`, which the API stack uses to make every error render as JSON), `queue.ts` (`dispatch`), `cleanup.ts` (what `plinth app clean` deletes), `account.ts` and `mail.ts` (what the accounts and their emails use), `auth.ts` (the session guard and `currentUser`, not in the API stack), and in the HTML stack `view.ts` (the view renderer) and `errors.ts` (the error pages). The React, Vue and API stacks have `sign-in.ts`, which signs a user in with a session cookie or an access token.
 
 ### src/bootstrap
 
@@ -141,17 +141,17 @@ src/resources/views/
 
 `partials/styles.html` is the stylesheet, included by the layout. The colours are variables at the top of it, for the light and dark themes. `errors/error.html` is the page visitors see for errors such as 404.
 
-See [Views](/basics/views). The Vue and React stacks have no `.html` views. They have `src/resources/js` (the entry `app.ts` and `App.vue`, or `app.tsx`), `src/resources/css`, and a `src/resources/tsconfig.json` for the frontend code; `vite.config.ts` at the project root points the build at the entry file. See [Vite](/basics/vite). The API stack has no `resources` directory.
+See [Views](/basics/views). The Vue and React stacks have no `.html` views. They have `src/resources/js` (the entry `app.ts` and `App.vue`, or `app.tsx`, the API client `api.ts`, and the `pages`), `src/resources/css`, and a `src/resources/tsconfig.json` for the frontend code; `vite.config.ts` at the project root points the build at the entry file. See [Vite](/basics/vite). The API stack has no `resources` directory.
 
 ### src/routes
 
-`routes/web.ts` registers the routes of the web stacks, and `routes/api.ts` registers the API stack's routes. Each file exports a function that receives the `Router`. Every stack defines a `GET /up` health route, covered in [Deployment](/getting-started/deployment). `routes/console.ts` registers the console commands on the console kernel; add your own command classes there. See [Routing](/basics/routing).
+`routes/web.ts` registers the routes of the web stacks, and `routes/api.ts` registers the API stack's routes. The React, Vue and API stacks keep the account endpoints in `routes/account.ts`. Each file exports a function that receives the `Router`. Every stack defines a `GET /up` health route, covered in [Deployment](/getting-started/deployment). `routes/console.ts` registers the console commands on the console kernel; add your own command classes there. See [Routing](/basics/routing).
 
 ### src/database
 
 - `mysql-driver.ts` is the `mysql2`-backed driver used when `DB_CONNECTION` is `mysql` or `mariadb`.
-- `migrations` contains the default migrations: `create_users_table` (which also creates `password_reset_tokens` and `sessions`), `create_cache_table` (`cache` and `cache_locks`), and `create_jobs_table` (`jobs`, `job_batches`, and `failed_jobs`). File names start with a timestamp and run in order. See [Migrations](/database/migrations).
-- `seeders` contains `database-seeder.ts`. In the web stack it creates the demo account `test@example.com`. See [Seeding](/database/seeding).
+- `migrations` contains the default migrations: `create_users_table` (which also creates `password_reset_tokens` and `sessions`), `create_cache_table` (`cache` and `cache_locks`), and `create_jobs_table` (`jobs`, `job_batches`, and `failed_jobs`). The API stack adds `create_personal_access_tokens_table`. File names start with a timestamp and run in order. See [Migrations](/database/migrations).
+- `seeders` contains `database-seeder.ts`. It creates the demo account `test@example.com`. See [Seeding](/database/seeding).
 - `factories` contains `user-factory.ts`, a small function that builds user rows for tests and seeders.
 
 ### src/server.ts

@@ -455,7 +455,7 @@ const caches = new CacheManager({
 
 Then `CACHE_STORE=redis` is all it takes to switch the application to Redis. A store configured with `events: false` announces nothing. A factory registered with `extend` or the `stores` option wins over a config entry of the same name, and a config entry wins over the built-in `array` and `file` stores of the same name.
 
-A generated app does this in its `CacheServiceProvider`, which binds the manager under the `CACHE` token (`app.make(CACHE)`). It already supplies the `database` connection; add a `redis` resolver to `connections` there to use a Redis store.
+A generated app does this in its `CacheServiceProvider`, which binds the manager under the `CACHE` token (`app.make(CACHE)`). It supplies the `database` connection and a `redis` connection read from `config/redis.ts`, so `CACHE_STORE=redis` works once `REDIS_HOST`, `REDIS_PORT` and (if needed) `REDIS_PASSWORD` are set. The cache uses Redis database `REDIS_CACHE_DB` (default 1), separate from `REDIS_DB`.
 
 ## Adding your own store
 

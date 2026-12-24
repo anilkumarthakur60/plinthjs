@@ -1,5 +1,9 @@
 # @plinthjs/monitor
 
+## 0.1.18
+
+No changes in this release.
+
 ## 0.1.17
 
 No changes in this release.

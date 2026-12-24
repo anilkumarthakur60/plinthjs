@@ -4,6 +4,11 @@
 
 A Plinth application is an ordinary Node.js process: it listens on a port, answers HTTP requests, and needs a handful of environment variables and writable directories. There is no special hosting requirement. This page covers what the generated application gives you for production: the build step, the settings that must change, how the server shuts down, the health route, running behind a proxy, and the optional persistent server.
 
+For complete instructions from an empty machine to a running site, follow one of these:
+
+- [Deploy to a Server](/getting-started/deploy-to-a-server): Ubuntu with systemd, PostgreSQL, Redis and HTTPS, with scripts to release and go back.
+- [Deploy with Docker](/getting-started/deploy-with-docker): one image, Docker Compose, and container platforms.
+
 Everything here describes the code the scaffolder generates. If you wrote your own entry point, apply the same ideas to it.
 
 ## Building the application
@@ -48,6 +53,17 @@ npx plinth db migrate
 ```
 
 This needs your source files, and `tsx` and `@plinthjs/cli`, which are regular dependencies of the generated app. A production-only install (`npm install --omit=dev`) can run it.
+
+### Running the worker and the scheduler
+
+The web server does not run queued jobs or scheduled tasks. With `QUEUE_CONNECTION=database` or `redis`, keep a worker running. If you have scheduled tasks, keep one scheduler running as well:
+
+```bash
+npx plinth jobs run
+npx plinth schedule watch
+```
+
+Without the worker, queued emails such as password resets are never sent. Let a process manager start both and keep them running. The guides above have the files for systemd and Docker.
 
 ### Restarting the workers
 
@@ -203,14 +219,14 @@ By default each process runs the application you booted at startup and handles r
 pnpm add @plinthjs/cluster
 ```
 
-You replace `serve` in `src/server.ts` with an `ClusterWorker` and an `ClusterServer`. The worker takes a factory that returns the booted application and its kernel:
+You replace `serve` in `src/server.ts` with a `ClusterWorker` and a `ClusterServer`. The worker takes a factory that returns the booted application and its kernel:
 
 ```ts
 import { ClusterServer, ClusterWorker } from '@plinthjs/cluster'
 import { HttpKernel, Router } from '@plinthjs/http'
 
-import { createApplication, ensureAppKey } from '../src/bootstrap/app.js'
-import { registerWebRoutes } from '../src/routes/web.js'
+import { createApplication, ensureAppKey } from './bootstrap/app.js'
+import { registerWebRoutes } from './routes/web.js'
 
 const worker = new ClusterWorker({
   factory: async () => {
@@ -247,3 +263,5 @@ The persistent server does not install the signal handlers that `gracefulShutdow
 - Make `storage/` writable and persistent, or move sessions, cache, and logs to shared services.
 - Put a proxy in front that overwrites the `X-Forwarded-*` headers, set `TRUSTED_PROXIES` to its address, and probe `GET /up`.
 - Give the process enough time to drain on `SIGTERM`.
+- Keep a worker running (`npx plinth jobs run`) and, if you have scheduled tasks, one scheduler (`npx plinth schedule watch`).
+- Back up the database, `storage/app` and `APP_KEY`, and try a restore.

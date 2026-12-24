@@ -15,6 +15,8 @@ const manual: Sidebar = [
       { text: 'Configuration', link: '/getting-started/configuration' },
       { text: 'Directory Structure', link: '/getting-started/structure' },
       { text: 'Deployment', link: '/getting-started/deployment' },
+      { text: 'Deploy to a Server', link: '/getting-started/deploy-to-a-server' },
+      { text: 'Deploy with Docker', link: '/getting-started/deploy-with-docker' },
       { text: 'The plinth Command', link: '/getting-started/cli' },
       { text: 'Using Packages on Their Own', link: '/getting-started/standalone-packages' },
     ],

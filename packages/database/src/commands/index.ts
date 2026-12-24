@@ -9,11 +9,13 @@ export { DatabaseCommand, type ConnectionSource } from './database-command'
 export { DbSeedCommand } from './db-seed-command'
 export {
   databaseCommands,
+  inspectCommands,
   type DatabaseCommandsOptions,
   migrateCommands,
   seedCommands,
 } from './factories'
 export { guessTable, MakeMigrationCommand } from './make-migration-command'
+export { DbShowCommand, DbTableCommand, DbWipeCommand } from './inspect-commands'
 export { MakeSeederCommand } from './make-seeder-command'
 export { MigrationCommand } from './migration-command'
 export { MigrateCommand } from './migrate-command'

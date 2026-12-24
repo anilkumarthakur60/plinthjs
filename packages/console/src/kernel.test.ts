@@ -179,11 +179,11 @@ describe('Kernel - run()', () => {
     expect(out.toString()).toContain('mail:send')
   })
 
-  it('throws for an unknown command name', async () => {
-    const kernel = new Kernel()
-    await expect(kernel.run(['ghost'], new BufferedOutput())).rejects.toThrow(
-      /Command "ghost" is not defined/,
-    )
+  it('prints a hint for an unknown command name', async () => {
+    const out = new BufferedOutput()
+    expect(await new Kernel().run(['lst'], out)).toBe(1)
+    expect(out.lines.join('\n')).toContain('There is no command named "lst".')
+    expect(out.lines.join('\n')).toContain('Did you mean list?')
   })
 })
 

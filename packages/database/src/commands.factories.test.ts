@@ -204,7 +204,7 @@ describe('migrateCommands / seedCommands - no subclassing needed', () => {
       new BufferedOutput(),
     )
     expect(command.handle()).toBe(0)
-    expect(files.get('seeds/User.ts')).toContain('export class User extends Seeder')
-    expect(databaseCommands(db)).toHaveLength(9)
+    expect(files.get('seeds/user.ts')).toContain('export class User extends Seeder')
+    expect(databaseCommands(db)).toHaveLength(12)
   })
 })

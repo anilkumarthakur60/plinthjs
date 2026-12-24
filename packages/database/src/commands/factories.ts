@@ -7,6 +7,7 @@
  *   const kernel = createKernel(databaseCommands(() => app.make(DB)))
  */
 import { DbSeedCommand } from './db-seed-command'
+import { DbShowCommand, DbTableCommand, DbWipeCommand } from './inspect-commands'
 import { MakeMigrationCommand } from './make-migration-command'
 import { MakeSeederCommand } from './make-seeder-command'
 import { MigrateCommand } from './migrate-command'
@@ -103,10 +104,23 @@ export function seedCommands(
   ]
 }
 
-/** Every packaged database command: {@link migrateCommands} plus {@link seedCommands}. */
+/** `db:show`, `db:table` and `db:wipe`, ready to register on a Kernel. */
+export function inspectCommands(connection: ConnectionSource): CommandClass[] {
+  return [DbShowCommand, DbTableCommand, DbWipeCommand].map((base) =>
+    bound(base, (command) => {
+      command.usingConnection(connection)
+    }),
+  )
+}
+
+/** Every packaged database command: {@link migrateCommands}, {@link seedCommands} and {@link inspectCommands}. */
 export function databaseCommands(
   connection: ConnectionSource,
   options: DatabaseCommandsOptions = {},
 ): CommandClass[] {
-  return [...migrateCommands(connection, options), ...seedCommands(connection, options)]
+  return [
+    ...migrateCommands(connection, options),
+    ...seedCommands(connection, options),
+    ...inspectCommands(connection),
+  ]
 }

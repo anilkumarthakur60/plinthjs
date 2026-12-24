@@ -228,3 +228,33 @@ describe('resolveLaunch', () => {
     })
   })
 })
+
+function withScripts(scripts: Record<string, string>): void {
+  makeProject()
+  writeFileSync(path.join(root, 'package.json'), JSON.stringify({ name: 'blog', scripts }))
+}
+
+describe('project commands', () => {
+  it('dev also starts the frontend when there is one', async () => {
+    withScripts({ dev: 'x', 'frontend:dev': 'y' })
+    const { context, calls } = makeContext(root)
+    expect(await runCli(['dev'], context)).toBe(0)
+    expect(calls.map((call) => call.args.at(-1))).toEqual(['dev', 'frontend:dev'])
+  })
+
+  it('passes options on, and stops at the first failure', async () => {
+    withScripts({ test: 'x', build: 'x', 'frontend:build': 'y' })
+    const { context, calls } = makeContext(root, 3)
+    expect(await runCli(['test', '--watch'], context)).toBe(3)
+    expect(calls[0]?.args).toEqual(['run', '--silent', 'test', '--', '--watch'])
+    expect(await runCli(['build'], context)).toBe(3)
+    expect(calls).toHaveLength(2)
+  })
+
+  it('says which script is missing', async () => {
+    withScripts({})
+    const { context, err } = makeContext(root)
+    expect(await runCli(['start'], context)).toBe(1)
+    expect(err.join('\n')).toContain('no "start" script')
+  })
+})

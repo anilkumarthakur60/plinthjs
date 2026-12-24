@@ -67,7 +67,12 @@ export abstract class GeneratorCommand extends Command {
    * `--force` option is present and set, reporting the outcome through the command output. Returns
    * `0` on success and `1` when the file already exists and was not forced.
    */
-  override handle(): number {
+  override handle(): number | Promise<number> {
+    return this.generate()
+  }
+
+  /** Write the file; see {@link GeneratorCommand.handle}. */
+  protected generate(): number {
     const name = this.qualifyName()
     const path = this.getPath(name)
 

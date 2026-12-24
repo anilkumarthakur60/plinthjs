@@ -308,41 +308,19 @@ schedule
 await schedule.runDueEvents(new Date())
 ```
 
-Call it once per minute. There are two common ways.
+A generated app has commands for this. Define tasks in `src/routes/schedule.ts`, then pick one:
 
-### From a loop in your process
-
-```ts
-function startScheduler(schedule: Schedule): void {
-  const tick = (): void => {
-    void schedule.runDueEvents(new Date())
-    setTimeout(tick, 60_000 - (Date.now() % 60_000)) // wake at the start of the next minute
-  }
-  setTimeout(tick, 60_000 - (Date.now() % 60_000))
-}
-```
-
-### From a console command
-
-Wrap the call in a [console command](/digging-deeper/console) and run it from the system cron every minute. This is the right choice when the application is not a long-running process.
-
-```ts
-import { Command } from '@plinthjs/console'
-
-export class ScheduleRunCommand extends Command {
-  static override signature = 'schedule:run'
-  static override description = 'Run the scheduled tasks that are due'
-
-  override async handle(): Promise<number> {
-    await schedule.runDueEvents(new Date())
-    return 0
-  }
-}
+```bash
+npx plinth schedule:work   # keeps running and starts each task on time; run it as a service
+npx plinth schedule:run    # runs what is due this minute, then exits; call it from cron
+npx plinth schedule:list   # shows each task and when it runs next
 ```
 
 ```bash
-* * * * * cd /path/to/app && npx tsx src/console.ts schedule:run
+* * * * * cd /path/to/app && npx plinth schedule:run
 ```
+
+`schedule:work` finishes the tasks in hand on Ctrl+C or SIGTERM. Elsewhere, register `scheduleCommands(() => schedule)` on your [console kernel](/digging-deeper/console), or call `runDueEvents` once a minute yourself.
 
 If you want an error to surface instead of being swallowed, call `event.run(now)` yourself. It runs the task, fires the hooks and rethrows. `schedule.run(now)` runs every due task without checking conditions and stops at the first failure.
 

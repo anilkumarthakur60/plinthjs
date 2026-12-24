@@ -578,19 +578,20 @@ See [Console](/digging-deeper/console) for the kernel and how commands are built
 
 ### In a generated application
 
-A scaffolded app does not register the packaged classes. It ships its own commands in `src/commands`, registered in `src/routes/console.ts`, which resolve the connection from the container and load migrations from `src/database/migrations`. Run them through the console entry at the project root:
+A generated app registers these commands in `src/routes/console.ts`, with migrations in `src/database/migrations` and seeders in `src/database/seeders`:
 
 ```bash
-npx plinth migrate
+npx plinth migrate --seed            # run what is pending, then the database seeder
 npx plinth migrate:status
 npx plinth migrate:rollback          # undoes the whole last batch
 npx plinth migrate:rollback --step=3 # undoes the last three migrations
-npx plinth migrate:refresh           # roll everything back, then migrate again
-npx plinth migrate:refresh --seed    # ...and then run the database seeder
+npx plinth migrate:refresh --seed    # roll everything back, migrate again, seed
+npx plinth migrate:fresh --seed      # drop every table, migrate, seed
 npx plinth make:migration create_posts_table --create=posts
+npx plinth make:migration add_slug_to_posts_table --table=posts
 ```
 
-The generated `migrate:rollback` behaves like the packaged command and `Migrator.rollback()`: with no option it undoes the whole last batch, and `--step=N` undoes the last N migrations. `make:migration create_posts_table --create=posts` writes the create stub, and `make:migration add_slug_to_posts_table --table=posts` (without `--create`) writes the alter stub. The generated app has no `migrate:reset` or `migrate:fresh` command; add the packaged ones, or call `Migrator.reset()` and `Migrator.fresh()` from your own command.
+`reset`, `refresh` and `fresh` ask first. Pass `--force` in scripts and in production.
 
 ## Testing migrations
 

@@ -73,7 +73,7 @@ describe('@plinthjs/console barrel', () => {
   it('re-exports GeneratorCommand and the MakeClassCommand example', () => {
     expect(MakeClassCommand.prototype).toBeInstanceOf(GeneratorCommand)
     const fs = new InMemoryFilesystem()
-    new MakeClassCommand()
+    void new MakeClassCommand()
       .usingFilesystem(fs)
       .bind({ arguments: { name: 'thing' }, options: { force: false } }, new BufferedOutput())
       .handle()

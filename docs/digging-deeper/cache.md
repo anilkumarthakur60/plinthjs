@@ -93,6 +93,8 @@ await cache.flush() // remove everything in this store
 `flush` clears the whole store, not just keys your code wrote. If other code shares the store, forget individual keys or use [tags](#tags) instead.
 :::
 
+From a terminal, `npx plinth cache:clear` empties the default store and `npx plinth cache:forget <key>` deletes one key.
+
 ### Fetching and removing
 
 `pull` reads a key and removes it in one step. Pass a second argument for a default when the key is missing.

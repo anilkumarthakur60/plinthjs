@@ -31,6 +31,7 @@
  * {@link EventsDispatcher}.
  */
 
+export { queueCommands, type QueueCommandsOptions } from './commands'
 export {
   ArrayBatchRepository,
   Batch,

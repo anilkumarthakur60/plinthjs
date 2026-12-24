@@ -433,7 +433,7 @@ describe('command signatures', () => {
   it('make:migration takes a required name plus the conventional options', () => {
     const parsed = parseSignature(MakeMigrationCommand.signature)
     expect(parsed.name).toBe('make:migration')
-    expect(parsed.arguments).toEqual([
+    expect(parsed.arguments).toMatchObject([
       { name: 'name', required: true, isArray: false, default: undefined },
     ])
     expect(parsed.options.map((o) => o.name)).toEqual(['create', 'table', 'path', 'force'])
@@ -501,9 +501,7 @@ describe('destructive commands refuse without confirmation', () => {
     process.env['NODE_ENV'] = 'production'
     const { command, output } = bind(MigrateFreshCommand, [])
     expect(await command.handle()).toBe(1)
-    expect(output.toString()).toContain(
-      'Refusing to run a destructive migration command in production',
-    )
+    expect(output.toString()).toContain('Refusing to run a destructive command in production')
   })
 
   it('--force skips both the production refusal and the prompt', async () => {

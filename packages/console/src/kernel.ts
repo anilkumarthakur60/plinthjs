@@ -1,6 +1,6 @@
 /**
  * The console kernel - the console application. Commands are registered by class, resolved
- * by name, then parsed and dispatched. A built-in `list` command prints the registered commands.
+ * by name, then parsed and dispatched. The built-in `list` and `help` commands describe them.
  */
 
 import { Command } from './command'
@@ -33,9 +33,9 @@ export class Kernel {
 
   constructor(options: KernelOptions = {}) {
     this.files = options.files
-    // The framework ships a `list` command that introspects the kernel - registered eagerly so it
-    // is always available, following the usual default `list` command.
+    // Both introspect the kernel, so they are always available.
     this.register(makeListCommand(this))
+    this.register(makeHelpCommand(this))
   }
 
   /**
@@ -94,10 +94,11 @@ export class Kernel {
 
   /**
    * Run the kernel from a full argv list: the first token is the command name and the rest are its
-   * arguments/options. With no tokens
-   * the built-in `list` command runs.
+   * arguments/options. With no tokens the built-in `list` command runs. `help <command>`,
+   * `<command> --help` and `<command> -h` describe a command instead of running it.
    *
-   * @throws if the named command is unknown.
+   * A failure is printed as one line and resolves to exit code `1`; add `--verbose` for the stack.
+   * Use {@link Kernel.call} to get the error itself.
    */
   async run(
     argv: string[],
@@ -105,17 +106,51 @@ export class Kernel {
     input: Input = new Input(),
   ): Promise<number> {
     const [name, ...rest] = argv
-    if (name === undefined) {
-      return this.call('list', [], output, input)
+    if (name === undefined) return this.call('list', [], output, input)
+
+    const registration = this.registry.get(name)
+    if (registration === undefined) {
+      output.error(`There is no command named "${name}".`)
+      const close = closest(name, this.names())
+      if (close.length > 0) output.line(`Did you mean ${close.join(' or ')}?`)
+      output.line('Run "plinth list" to see every command.')
+      return 1
     }
-    return this.call(name, rest, output, input)
+    if (rest.includes('--help') || rest.includes('-h')) return this.call('help', [name], output)
+
+    const declared = registration.parsed.options.some((option) => option.name === 'verbose')
+    const verbose = !declared && rest.includes('--verbose')
+    try {
+      return await this.call(
+        name,
+        verbose ? rest.filter((token) => token !== '--verbose') : rest,
+        output,
+        input,
+      )
+    } catch (error) {
+      const detail = error instanceof Error ? error : new Error(String(error))
+      output.error(detail.message === '' ? detail.name : detail.message)
+      output.line(
+        verbose
+          ? (detail.stack ?? '')
+          : `Run "plinth ${name} --help" for usage, or add --verbose for the full error.`,
+      )
+      return 1
+    }
   }
 
-  /** The parsed signatures of every registered command - used by the `list` command. */
-  registrations(): { name: string; description: string }[] {
+  /** Register several command classes, in order. */
+  registerAll(commands: Iterable<CommandClass>): this {
+    for (const command of commands) this.register(command)
+    return this
+  }
+
+  /** The name, description and parsed signature of every registered command. */
+  registrations(): { name: string; description: string; signature: ParsedSignature }[] {
     return [...this.registry.values()].map((r) => ({
       name: r.parsed.name,
       description: r.commandClass.description,
+      signature: r.parsed,
     }))
   }
 
@@ -126,28 +161,127 @@ export class Kernel {
   }
 }
 
-/**
- * Build the built-in `list` command bound to a specific kernel. The conventional
- * the conventional API default `list` command equivalent - it prints each registered
- * command's name and description.
- */
+/** Up to three names that look like `wanted`: the same start, the same last part, or a typo away. */
+function closest(wanted: string, names: readonly string[]): string[] {
+  const scored = names
+    .map((name) => {
+      const partial = wanted.length > 2 && (name.startsWith(wanted) || name.endsWith(`:${wanted}`))
+      return { name, score: partial ? 0 : distance(wanted, name) }
+    })
+    .filter(({ name, score }) => score <= Math.max(1, Math.floor(name.length / 4)))
+  scored.sort((a, b) => a.score - b.score)
+  return scored.slice(0, 3).map(({ name }) => name)
+}
+
+/** The number of single-character edits between two strings. */
+function distance(a: string, b: string): number {
+  let previous = Array.from({ length: b.length + 1 }, (_, index) => index)
+  for (let i = 1; i <= a.length; i++) {
+    const row = [i]
+    for (let j = 1; j <= b.length; j++) {
+      const change = previous[j - 1]! + (a[i - 1] === b[j - 1] ? 0 : 1)
+      row.push(Math.min(change, previous[j]! + 1, row[j - 1]! + 1))
+    }
+    previous = row
+  }
+  return previous[b.length]!
+}
+
+/** Build the built-in `list` command: every command, grouped by the part before the colon. */
 function makeListCommand(kernel: Kernel): CommandClass {
   class ListCommand extends Command {
-    static override signature = 'list'
+    static override signature = 'list {group? : Only this group, such as make or queue}'
     static override description = 'List the registered commands'
 
     override handle(): number {
+      const only = this.argument('group')
+      const groups = new Map<string, { name: string; description: string }[]>()
+      const all = kernel.registrations()
+      // `migrate` belongs with `migrate:fresh`; a command with no such relatives is general.
+      const prefixes = new Set(
+        all.filter((row) => row.name.includes(':')).map((row) => row.name.split(':')[0]!),
+      )
+      for (const row of all) {
+        const prefix = row.name.split(':')[0]!
+        const group = prefixes.has(prefix) ? prefix : ''
+        if (typeof only === 'string' && group !== only) continue
+        groups.set(group, [...(groups.get(group) ?? []), row])
+      }
+      if (groups.size === 0) {
+        this.error(`There are no commands in the group "${String(only)}".`)
+        return 1
+      }
+      const width = Math.max(...[...groups.values()].flat().map((row) => row.name.length))
+      const names = [...groups.keys()]
+      names.sort((a, b) => a.localeCompare(b))
       this.line('Available commands:')
-      const rows = kernel.registrations()
-      const width = rows.reduce((max, row) => Math.max(max, row.name.length), 0)
-      for (const row of rows) {
-        const padded = row.name.padEnd(width)
-        this.line(row.description === '' ? `  ${padded}` : `  ${padded}  ${row.description}`)
+      for (const group of names) {
+        if (group !== '') this.comment(` ${group}`)
+        for (const row of groups.get(group)!) {
+          this.line(`  ${row.name.padEnd(width)}  ${row.description}`.trimEnd())
+        }
       }
       return 0
     }
   }
   return ListCommand
+}
+
+/** Build the built-in `help` command, which describes one command's arguments and options. */
+function makeHelpCommand(kernel: Kernel): CommandClass {
+  class HelpCommand extends Command {
+    static override signature = 'help {command? : The command to describe}'
+    static override description = 'Show how to use a command'
+
+    override async handle(): Promise<number> {
+      const wanted = this.argument('command')
+      if (typeof wanted !== 'string') return this.call('list')
+      const found = kernel.registrations().find((row) => row.name === wanted)
+      if (found === undefined) {
+        this.error(`There is no command named "${wanted}".`)
+        return 1
+      }
+      const { arguments: args, options } = found.signature
+      if (found.description !== '') {
+        this.line(found.description)
+        this.newLine()
+      }
+      const usage = args.map((arg) => {
+        const label = arg.isArray ? `${arg.name}...` : arg.name
+        return arg.required ? `<${label}>` : `[${label}]`
+      })
+      this.comment('Usage:')
+      this.line(
+        `  ${['plinth', wanted, ...usage, ...(options.length > 0 ? ['[options]'] : [])].join(' ')}`,
+      )
+      this.section(
+        'Arguments:',
+        args.map((arg) => [arg.name, describe(arg.description, arg.default)]),
+      )
+      this.section('Options:', [
+        ...options.map((option): [string, string] => [
+          option.takesValue ? `--${option.name}=<value>` : `--${option.name}`,
+          describe(option.description, option.default),
+        ]),
+        ['--help', 'Show this help'],
+      ])
+      return 0
+    }
+
+    private section(title: string, rows: [string, string][]): void {
+      if (rows.length === 0) return
+      const width = Math.max(...rows.map(([name]) => name.length))
+      this.newLine()
+      this.comment(title)
+      for (const [name, text] of rows) this.line(`  ${name.padEnd(width)}  ${text}`.trimEnd())
+    }
+  }
+  return HelpCommand
+}
+
+/** An argument or option's description, followed by its default when it has one worth showing. */
+function describe(text = '', fallback?: string | string[] | boolean): string {
+  return typeof fallback === 'string' ? `${text} [default: ${fallback}]`.trim() : text
 }
 
 /**

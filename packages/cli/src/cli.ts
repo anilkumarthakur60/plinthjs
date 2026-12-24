@@ -80,15 +80,20 @@ Usage:
 
 Built-in commands:
   new [name] [options]   Create a new application; asks what it needs to know
+  dev                    Start the app, restarting on changes (and Vite, if it has a frontend)
+  start                  Start the app once
+  build                  Build the app (and its frontend)
+  test [options]         Run the tests
+  typecheck              Check the types
   about                  Show the project, Node and package details
-  help                   Show this help
+  help [command]         Show this help, or how to use one of the app's commands
 
 Options:
   -v, --version          Print the CLI version
   -h, --help             Print this help
 
-Inside a Plinth project every other command is handed to the application's console.
-Run "plinth list" to see what is available (migrate, route:list, make:controller, ...).`
+Every other command comes from the application: "plinth list" shows them all, and
+"plinth <command> --help" explains one.`
 
 /** Run the CLI and resolve with the process exit code. */
 export async function runCli(argv: readonly string[], context: CliContext): Promise<number> {
@@ -100,8 +105,13 @@ export async function runCli(argv: readonly string[], context: CliContext): Prom
     return 0
   }
   if (first === undefined || first === 'help' || first === '--help' || first === '-h') {
-    if (first === undefined && findProject(context.cwd) !== null) {
-      return runApplication(['list'], context)
+    if (findProject(context.cwd) !== null) {
+      if (rest.length > 0) return runApplication(['help', ...rest], context)
+      if (first === undefined) {
+        io.out(HELP)
+        io.out('')
+        return runApplication(['list'], context)
+      }
     }
     io.out(HELP)
     return 0
@@ -114,17 +124,59 @@ export async function runCli(argv: readonly string[], context: CliContext): Prom
     )
   }
   if (first === 'about') return about(context)
+  if (Object.hasOwn(SCRIPTS, first)) return runScripts(first, rest, context)
   return runApplication(argv, context)
+}
+
+/** The `package.json` scripts behind each project command; missing ones are skipped. */
+const SCRIPTS: Readonly<Record<string, readonly string[]>> = {
+  dev: ['dev', 'frontend:dev'],
+  start: ['start'],
+  build: ['build', 'frontend:build'],
+  test: ['test'],
+  typecheck: ['typecheck'],
+}
+
+async function runScripts(
+  command: string,
+  args: readonly string[],
+  context: CliContext,
+): Promise<number> {
+  const project = findProject(context.cwd)
+  if (project === null) return noProject(context)
+  const declared = readJson(path.join(project.root, 'package.json'))?.['scripts']
+  const scripts = (SCRIPTS[command] ?? []).filter(
+    (name) => typeof (declared as Record<string, unknown> | undefined)?.[name] === 'string',
+  )
+  if (scripts.length === 0) {
+    context.io.err(`plinth: package.json has no "${command}" script.`)
+    return 1
+  }
+  const run = (name: string): Promise<number> =>
+    context.spawner.run(
+      'npm',
+      ['run', '--silent', name, ...(args.length > 0 ? ['--', ...args] : [])],
+      project.root,
+    )
+  // The dev servers run side by side; the rest run in order and stop at the first failure.
+  if (command === 'dev') return Math.max(...(await Promise.all(scripts.map((name) => run(name)))))
+  for (const name of scripts) {
+    const code = await run(name)
+    if (code !== 0) return code
+  }
+  return 0
+}
+
+function noProject({ io, cwd }: CliContext): number {
+  io.err(`plinth: no Plinth project found from ${cwd}.`)
+  io.err('Run this inside an application (it has src/console.ts), or create one with: plinth new')
+  return 1
 }
 
 async function runApplication(args: readonly string[], context: CliContext): Promise<number> {
   const { io } = context
   const project = findProject(context.cwd)
-  if (project === null) {
-    io.err(`plinth: no Plinth project found from ${context.cwd}.`)
-    io.err('Run this inside an application (it has src/console.ts), or create one with: plinth new')
-    return 1
-  }
+  if (project === null) return noProject(context)
   const runner = chooseRunner(project.root, project.entry, (context.hasTsx ?? hasTsx)(project.root))
   if (runner.kind === 'missing-tsx') {
     io.err(

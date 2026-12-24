@@ -110,7 +110,7 @@ Web stack only. `database-user-provider.ts` looks users up in the `users` table 
 
 ### src/commands
 
-The console commands: the migration and seed commands, `route:list`, `key:generate`, the `queue:*` commands, the `make:*` generators, and `inspire`, one file per command (for example `migrate-command.ts`). `migrations.ts` discovers the migration files.
+Your console commands. Every command class here is loaded, so `plinth make:command` is all it takes to add one; `inspire-command.ts` is an example. The framework's own commands are registered in `src/routes/console.ts`, and scheduled tasks go in `src/routes/schedule.ts`. See [Console](/digging-deeper/console).
 
 ### src/support
 

@@ -137,10 +137,9 @@ Like most scaffolders, every app ships the **three default migrations**:
 
 …plus a **`GET /up` health route** on every stack - HTML `OK` for
 the web stacks, `{ "status": "ok" }` JSON for the api stack - and the default `.env.example`
-key set (`APP_MAINTENANCE_DRIVER`, `LOG_STACK`, `SESSION_ENCRYPT`/`SESSION_PATH`/`SESSION_DOMAIN`,
+key set (`LOG_STACK`, `SESSION_ENCRYPT`/`SESSION_PATH`/`SESSION_DOMAIN`,
 `BROADCAST_CONNECTION`, `FILESYSTEM_DISK`, `QUEUE_CONNECTION`, `CACHE_STORE`, `REDIS_*`, `MAIL_*`).
-`config/app.ts` carries the matching `cipher`, `previousKeys` (from `APP_PREVIOUS_KEYS`), and
-`maintenance.driver` keys.
+`config/app.ts` carries the matching `cipher` and `previousKeys` (from `APP_PREVIOUS_KEYS`) keys.
 
 - **plinth** (default): the auth starter - a landing page, a shared layout, register/login/dashboard
   views under `src/resources/views/`, plus the controllers, middleware, and providers that power them.
@@ -177,35 +176,20 @@ either engine.
 
 ## Plinth
 
-Every app ships a console, run with the `plinth` command (`@plinthjs/cli`). `npx plinth list` shows everything; the commands follow
-familiar full-stack framework conventions:
-
-| Command                                  | What it does                                       |
-| ---------------------------------------- | -------------------------------------------------- |
-| `migrate`                                | Run pending migrations                             |
-| `migrate:rollback [--step=N]`            | Reverse the last migration batch(es)               |
-| `migrate:status`                         | Show which migrations have run (as a table)        |
-| `migrate:refresh [--seed]`               | Roll everything back, re-migrate, optionally seed  |
-| `db:seed [--class=Name]`                 | Run the `DatabaseSeeder` (or a named seeder)       |
-| `route:list`                             | List registered routes (method, URI, name, action) |
-| `key:generate`                           | Set a fresh `APP_KEY` in `.env`                    |
-| `make:controller {name} [--resource]`    | Generate a controller                              |
-| `make:model {name}`                      | Generate a typed query-builder model helper        |
-| `make:migration {name} [--create=table]` | Generate a timestamped migration                   |
-| `make:seeder {name}`                     | Generate a seeder                                  |
-| `make:middleware {name}`                 | Generate an HTTP middleware                        |
-| `inspire`                                | The closure-command example                        |
+Every app is run with the `plinth` command (`@plinthjs/cli`). `npx plinth` shows everything, and
+`npx plinth <command> --help` explains one:
 
 ```bash
-npx plinth make:controller PostController --resource
-npx plinth make:migration create_posts_table --create=posts
-npx plinth migrate
+npx plinth dev                             # also: start, build, test, typecheck
+npx plinth make:model Post --all           # model, migration, controller, factory, seeder
+npx plinth migrate --seed
+npx plinth queue:work
+npx plinth schedule:work
 npx plinth route:list
 ```
 
-The commands live in `src/commands/` and are registered in `src/routes/console.ts` - add
-your own command classes there. Database-aware commands resolve services through the `app()` helper
-(`src/support/container.ts`).
+The framework's commands are registered in `src/routes/console.ts`. Your own go in `src/commands/`,
+where they are loaded for you (`npx plinth make:command` creates one).
 
 ## Requirements
 

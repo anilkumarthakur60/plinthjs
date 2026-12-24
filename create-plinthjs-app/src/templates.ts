@@ -17,11 +17,7 @@ import {
   bootstrapJobs,
   bootstrapJobsHtml,
   configQueue,
-  makeJobCommand,
-  queueFailedCommand,
-  queueRetryCommand,
   queueServiceProvider,
-  queueWorkCommand,
   redisServiceProvider,
   sendWelcomeEmailJob,
   supportQueue,
@@ -118,8 +114,6 @@ APP_URL=http://localhost:3000
 
 APP_LOCALE=en
 APP_FALLBACK_LOCALE=en
-
-APP_MAINTENANCE_DRIVER=file
 
 # LOG_CHANNEL: stack, single, daily or stderr (stack fans out to the channels in LOG_STACK,
 # e.g. LOG_STACK=single,stderr).
@@ -484,9 +478,6 @@ export default {
   previousKeys: String(env('APP_PREVIOUS_KEYS', '') ?? '')
     .split(',')
     .filter((key) => key !== ''),
-  maintenance: {
-    driver: env('APP_MAINTENANCE_DRIVER', 'file'),
-  },
 }
 `
 
@@ -1251,280 +1242,6 @@ export function makeUser(overrides: Partial<Row> = {}): Row {
 
 // ── src/routes/console + plinth (shared) ───────────────────────────────────────
 
-const consoleMigrationsHelper = `/**
- * Discover the application's migrations - the loader shared by the migrate / rollback / status
- * commands. Scans src/database/migrations, dynamic-imports each file, and returns ordered
- * {@link MigrationEntry} records (the file name without extension is the migration name).
- */
-import { readdirSync } from 'node:fs'
-import { join } from 'node:path'
-import { pathToFileURL } from 'node:url'
-
-import { Migrator } from '@plinthjs/database'
-
-import { app } from '../support/container.js'
-
-import type { Connection, Migration, MigrationEntry } from '@plinthjs/database'
-
-/**
- * A {@link Migrator} that records migrations in the table named by \`database.migrations\`
- * (DB_MIGRATIONS_TABLE, default \`migrations\`). Point it at a table of its own when this
- * app shares a database with another tool that already owns a \`migrations\` table.
- */
-export function makeMigrator(db: Connection): Migrator {
-  return new Migrator(db, { table: app().config.string('database.migrations', 'migrations') })
-}
-
-/** Load every migration under src/database/migrations, sorted by file name (timestamp order). */
-export async function loadMigrations(): Promise<MigrationEntry[]> {
-  const dir = join(process.cwd(), 'src', 'database', 'migrations')
-  const files = readdirSync(dir)
-    .filter((file) => file.endsWith('.ts') || file.endsWith('.js'))
-    .sort()
-
-  const entries: MigrationEntry[] = []
-  for (const file of files) {
-    const loaded = (await import(pathToFileURL(join(dir, file)).href)) as {
-      default: new () => Migration
-    }
-    entries.push({ name: file.slice(0, file.lastIndexOf('.')), migration: new loaded.default() })
-  }
-  return entries
-}
-`
-
-const migrateCommand = `import { Command } from '@plinthjs/console'
-
-import { DB } from '../providers/app-service-provider.js'
-import { app } from '../support/container.js'
-import { loadMigrations, makeMigrator } from './migrations.js'
-
-import type { Connection } from '@plinthjs/database'
-
-/** \`plinth migrate\` - run any pending database migrations. */
-export class MigrateCommand extends Command {
-  static override signature = 'migrate'
-  static override description = 'Run the database migrations'
-
-  override async handle(): Promise<number> {
-    const db = app().make<Connection>(DB)
-    const ran = await makeMigrator(db).run(await loadMigrations())
-    if (ran.length === 0) {
-      this.info('Nothing to migrate.')
-    } else {
-      for (const name of ran) this.line('Migrated: ' + name)
-    }
-    return 0
-  }
-}
-`
-
-const migrateRollbackCommand = `import { Command } from '@plinthjs/console'
-
-import { DB } from '../providers/app-service-provider.js'
-import { app } from '../support/container.js'
-import { loadMigrations, makeMigrator } from './migrations.js'
-
-import type { Connection } from '@plinthjs/database'
-
-/** \`plinth migrate:rollback\` - reverse the last batch, or the last N migrations with --step=N. */
-export class MigrateRollbackCommand extends Command {
-  static override signature = 'migrate:rollback {--step=}'
-  static override description = 'Rollback the last database migration batch'
-
-  override async handle(): Promise<number> {
-    const db = app().make<Connection>(DB)
-    const step = Number(this.option('step'))
-    // Same contract as the packaged command and Migrator: no --step means the whole last batch.
-    const options = Number.isInteger(step) && step > 0 ? { step } : {}
-    const rolledBack = await makeMigrator(db).rollback(await loadMigrations(), options)
-    if (rolledBack.length === 0) {
-      this.info('Nothing to rollback.')
-    } else {
-      for (const name of rolledBack) this.line('Rolled back: ' + name)
-    }
-    return 0
-  }
-}
-`
-
-const migrateStatusCommand = `import { Command } from '@plinthjs/console'
-
-import { DB } from '../providers/app-service-provider.js'
-import { app } from '../support/container.js'
-import { loadMigrations, makeMigrator } from './migrations.js'
-
-import type { Connection } from '@plinthjs/database'
-
-/** \`plinth migrate:status\` - show which migrations have run. */
-export class MigrateStatusCommand extends Command {
-  static override signature = 'migrate:status'
-  static override description = 'Show the status of each migration'
-
-  override async handle(): Promise<number> {
-    const db = app().make<Connection>(DB)
-    const ran = new Set(await makeMigrator(db).ran())
-    const rows = (await loadMigrations()).map((entry) => [
-      ran.has(entry.name) ? 'Yes' : 'No',
-      entry.name,
-    ])
-    if (rows.length === 0) {
-      this.info('No migrations found.')
-    } else {
-      this.table(['Ran?', 'Migration'], rows)
-    }
-    return 0
-  }
-}
-`
-
-const migrateRefreshCommand = `import { Command } from '@plinthjs/console'
-
-import { DB } from '../providers/app-service-provider.js'
-import { app } from '../support/container.js'
-import { loadMigrations, makeMigrator } from './migrations.js'
-
-import type { Connection } from '@plinthjs/database'
-
-/** \`plinth migrate:refresh\` - roll back every migration, then run them all again. */
-export class MigrateRefreshCommand extends Command {
-  static override signature = 'migrate:refresh {--seed}'
-  static override description = 'Reset and re-run all migrations'
-
-  override async handle(): Promise<number> {
-    const db = app().make<Connection>(DB)
-    const migrator = makeMigrator(db)
-    const entries = await loadMigrations()
-
-    const rolledBack = await migrator.rollback(entries, Number.MAX_SAFE_INTEGER)
-    for (const name of rolledBack) this.line('Rolled back: ' + name)
-
-    const ran = await migrator.run(entries)
-    for (const name of ran) this.line('Migrated: ' + name)
-
-    if (this.option('seed') === true) {
-      await this.call('db:seed')
-    }
-    return 0
-  }
-}
-`
-
-const dbSeedCommand = `import { Command } from '@plinthjs/console'
-import { runSeeder } from '@plinthjs/database'
-import { Str } from '@plinthjs/support'
-
-import { join } from 'node:path'
-import { pathToFileURL } from 'node:url'
-
-import { DB } from '../providers/app-service-provider.js'
-import { app } from '../support/container.js'
-import { DatabaseSeeder } from '../database/seeders/database-seeder.js'
-
-import type { Connection, Seeder } from '@plinthjs/database'
-
-/** \`plinth db:seed\` - run the DatabaseSeeder, or a specific seeder via --class. */
-export class DbSeedCommand extends Command {
-  static override signature = 'db:seed {--class=}'
-  static override description = 'Seed the database with records'
-
-  override async handle(): Promise<number> {
-    const db = app().make<Connection>(DB)
-    const seeder = await this.resolveSeeder()
-    await runSeeder(db, seeder)
-    this.info('Database seeding completed successfully.')
-    return 0
-  }
-
-  /** Resolve the seeder to run: the named --class (a file in src/database/seeders named after the class in kebab-case) or DatabaseSeeder. */
-  private async resolveSeeder(): Promise<Seeder> {
-    const name = this.option('class')
-    if (typeof name !== 'string' || name === '') return new DatabaseSeeder()
-
-    const file = join(process.cwd(), 'src', 'database', 'seeders', Str.kebab(name) + '.ts')
-    const loaded = (await import(pathToFileURL(file).href)) as Record<string, new () => Seeder>
-    const SeederClass = loaded[name] ?? loaded['default']
-    if (SeederClass === undefined) {
-      throw new Error('Seeder [' + name + '] was not found in src/database/seeders.')
-    }
-    return new SeederClass()
-  }
-}
-`
-
-const keyGenerateCommand = `import { Command } from '@plinthjs/console'
-
-import { randomBytes } from 'node:crypto'
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
-
-/** \`plinth key:generate\` - set a fresh random APP_KEY in the .env file. */
-export class KeyGenerateCommand extends Command {
-  static override signature = 'key:generate'
-  static override description = 'Set the application key in the .env file'
-
-  override handle(): number {
-    const key = 'base64:' + randomBytes(32).toString('base64')
-    const envPath = join(process.cwd(), '.env')
-
-    if (!existsSync(envPath)) {
-      this.error('No .env file found. Copy .env.example to .env first.')
-      return 1
-    }
-
-    const contents = readFileSync(envPath, 'utf8')
-    const next = /^APP_KEY=.*$/m.test(contents)
-      ? contents.replace(/^APP_KEY=.*$/m, 'APP_KEY=' + key)
-      : contents.replace(/\\n?$/, '\\n') + 'APP_KEY=' + key + '\\n'
-    writeFileSync(envPath, next)
-
-    this.info('Application key set successfully.')
-    return 0
-  }
-}
-`
-
-const routeListCommand = `import { Command } from '@plinthjs/console'
-
-import { buildRouter } from '../bootstrap/router.js'
-
-import type { RouteHandler } from '@plinthjs/http'
-
-/** \`plinth route:list\` - list the application's registered routes. */
-export class RouteListCommand extends Command {
-  static override signature = 'route:list'
-  static override description = 'List all registered routes'
-
-  override handle(): number {
-    const routes = buildRouter().getRoutes()
-    if (routes.length === 0) {
-      this.info('No routes registered.')
-      return 0
-    }
-    const rows = routes.map((route) => [
-      route.methods.join('|'),
-      route.path,
-      route.getName() ?? '',
-      actionLabel(route.handler),
-    ])
-    this.table(['Method', 'URI', 'Name', 'Action'], rows)
-    return 0
-  }
-}
-
-/** A short label for a route's handler: \`Controller@method\`, the class name, or \`Closure\`. */
-function actionLabel(handler: RouteHandler): string {
-  if (Array.isArray(handler)) {
-    const [controller, method] = handler as [{ name: string }, string?]
-    return controller.name + '@' + (method ?? '__invoke')
-  }
-  if (typeof handler === 'function') {
-    return handler.name === '' ? 'Closure' : handler.name
-  }
-  return 'Closure'
-}
-`
-
 const inspireCommand = `import { Command } from '@plinthjs/console'
 
 /** \`plinth inspire\` - display an inspiring quote (the closure-command example). */
@@ -1541,357 +1258,72 @@ export class InspireCommand extends Command {
 
 // ── make:* generators ──────────────────────────
 
-const makeControllerCommand = `import { GeneratorCommand } from '@plinthjs/console'
-import { Str } from '@plinthjs/support'
-
-const STUB = \`import { Response } from '@plinthjs/http'
-
-import { Controller } from './controller.js'
-
-import type { Request } from '@plinthjs/http'
-
-export class {{ class }} extends Controller {
-  index(request: Request): Response {
-    return Response.json({ message: 'Hello from {{ class }}' })
-  }
-}
-\`
-
-const RESOURCE_STUB = \`import { Response } from '@plinthjs/http'
-
-import { Controller } from './controller.js'
-
-import type { Request } from '@plinthjs/http'
-
-export class {{ class }} extends Controller {
-  index(request: Request): Response {
-    return Response.json({ data: [] })
-  }
-
-  store(request: Request): Response {
-    return Response.json({ created: true }, 201)
-  }
-
-  show(request: Request): Response {
-    return Response.json({ id: request.param('id') })
-  }
-
-  update(request: Request): Response {
-    return Response.json({ updated: request.param('id') })
-  }
-
-  destroy(request: Request): Response {
-    return Response.json({ deleted: request.param('id') })
-  }
-}
-\`
-
-/** \`plinth make:controller {name} {--resource}\` - generate a controller class. */
-export class MakeControllerCommand extends GeneratorCommand {
-  static override signature = 'make:controller {name} {--resource} {--force}'
-  static override description = 'Create a new controller class'
-
-  protected override stub(): string {
-    return this.option('resource') === true ? RESOURCE_STUB : STUB
-  }
-
-  protected override getPath(name: string): string {
-    return 'src/controllers/' + Str.kebab(name) + '.ts'
-  }
-
-  protected override replacements(name: string): Record<string, string> {
-    return { class: Str.studly(name) }
-  }
-
-  protected override type(): string {
-    return 'Controller'
-  }
-}
-`
-
-const makeModelCommand = `import { GeneratorCommand } from '@plinthjs/console'
-import { Str } from '@plinthjs/support'
-
-const STUB = \`import type { Connection, QueryBuilder } from '@plinthjs/database'
-
-/** The shape of a row in the \\\`{{ table }}\\\` table. */
-export interface {{ class }} {
-  id: number
-  created_at: string | null
-  updated_at: string | null
-}
-
-/** The table backing the {{ class }} model. */
-export const {{ constant }}_TABLE = '{{ table }}'
-
-/** A query builder scoped to the {{ table }} table. */
-export function {{ plural }}(db: Connection): QueryBuilder {
-  return db.table({{ constant }}_TABLE)
-}
-\`
-
-/** \`plinth make:model {name}\` - generate a typed query-builder model helper. */
-export class MakeModelCommand extends GeneratorCommand {
-  static override signature = 'make:model {name} {--force}'
-  static override description = 'Create a new model'
-
-  protected override stub(): string {
-    return STUB
-  }
-
-  protected override getPath(name: string): string {
-    return 'src/models/' + Str.kebab(name) + '.ts'
-  }
-
-  protected override replacements(name: string): Record<string, string> {
-    const klass = Str.studly(name)
-    const table = Str.snake(Str.plural(name))
-    return {
-      class: klass,
-      table,
-      plural: Str.camel(Str.plural(name)),
-      constant: Str.snake(name).toUpperCase(),
-    }
-  }
-
-  protected override type(): string {
-    return 'Model'
-  }
-}
-`
-
-const makeMigrationCommand = `import { GeneratorCommand } from '@plinthjs/console'
-import { Str } from '@plinthjs/support'
-
-const CREATE_STUB = \`import { Migration } from '@plinthjs/database'
-
-import type { Schema } from '@plinthjs/database'
-
-export default class extends Migration {
-  async up(schema: Schema): Promise<void> {
-    await schema.create('{{ table }}', (table) => {
-      table.id()
-      table.timestamps()
-    })
-  }
-
-  async down(schema: Schema): Promise<void> {
-    await schema.dropIfExists('{{ table }}')
-  }
-}
-\`
-
-const UPDATE_STUB = \`import { Migration } from '@plinthjs/database'
-
-import type { Schema } from '@plinthjs/database'
-
-export default class extends Migration {
-  async up(schema: Schema): Promise<void> {
-    await schema.table('{{ table }}', (table) => {
-      // ...
-    })
-  }
-
-  async down(schema: Schema): Promise<void> {
-    await schema.table('{{ table }}', (table) => {
-      // ...
-    })
-  }
-}
-\`
-
-const BLANK_STUB = \`import { Migration } from '@plinthjs/database'
-
-import type { Schema } from '@plinthjs/database'
-
-export default class extends Migration {
-  async up(schema: Schema): Promise<void> {
-    // ...
-  }
-
-  async down(schema: Schema): Promise<void> {
-    // ...
-  }
-}
-\`
-
-/** \`plinth make:migration {name} {--create=table}\` - generate a timestamped migration. */
-export class MakeMigrationCommand extends GeneratorCommand {
-  static override signature = 'make:migration {name} {--create=} {--table=} {--force}'
-  static override description = 'Create a new migration file'
-
-  protected override stub(): string {
-    if (this.tableName() === '') return BLANK_STUB
-    // --table=x alone alters an existing table; --create=x (or --create --table) creates it.
-    return this.isCreate() ? CREATE_STUB : UPDATE_STUB
-  }
-
-  protected override getPath(name: string): string {
-    return 'src/database/migrations/' + timestamp() + '_' + Str.snake(name) + '.ts'
-  }
-
-  protected override replacements(): Record<string, string> {
-    return { table: this.tableName() }
-  }
-
-  protected override type(): string {
-    return 'Migration'
-  }
-
-  /** Whether the migration creates its table: --create was given with a table name. */
-  private isCreate(): boolean {
-    const create = this.option('create')
-    return typeof create === 'string' && create !== ''
-  }
-
-  /** The target table from --create or --table (empty when neither is given). */
-  private tableName(): string {
-    const create = this.option('create')
-    if (typeof create === 'string' && create !== '') return create
-    const table = this.option('table')
-    return typeof table === 'string' ? table : ''
-  }
-}
-
-/** A migration timestamp prefix (YYYY_MM_DD_HHMMSS), giving a stable ordering. */
-function timestamp(): string {
-  const now = new Date()
-  const pad = (value: number): string => String(value).padStart(2, '0')
-  return (
-    String(now.getFullYear()) +
-    '_' +
-    pad(now.getMonth() + 1) +
-    '_' +
-    pad(now.getDate()) +
-    '_' +
-    pad(now.getHours()) +
-    pad(now.getMinutes()) +
-    pad(now.getSeconds())
-  )
-}
-`
-
-const makeSeederCommand = `import { GeneratorCommand } from '@plinthjs/console'
-import { Str } from '@plinthjs/support'
-
-const STUB = \`import { Seeder } from '@plinthjs/database'
-
-import type { Connection } from '@plinthjs/database'
-
-export class {{ class }} extends Seeder {
-  async run(connection: Connection): Promise<void> {
-    // await connection.table('users').insert({ ... })
-  }
-}
-\`
-
-/** \`plinth make:seeder {name}\` - generate a database seeder. */
-export class MakeSeederCommand extends GeneratorCommand {
-  static override signature = 'make:seeder {name} {--force}'
-  static override description = 'Create a new seeder class'
-
-  protected override stub(): string {
-    return STUB
-  }
-
-  protected override getPath(name: string): string {
-    return 'src/database/seeders/' + Str.kebab(name) + '.ts'
-  }
-
-  protected override replacements(name: string): Record<string, string> {
-    return { class: Str.studly(name) }
-  }
-
-  protected override type(): string {
-    return 'Seeder'
-  }
-}
-`
-
-const makeMiddlewareCommand = `import { GeneratorCommand } from '@plinthjs/console'
-import { Str } from '@plinthjs/support'
-
-const STUB = \`import type { Middleware } from '@plinthjs/http'
-
-/** The {{ class }} middleware. */
-export function {{ camel }}(): Middleware {
-  return async (request, next) => {
-    // ... before
-    const response = await next(request)
-    // ... after
-    return response
-  }
-}
-\`
-
-/** \`plinth make:middleware {name}\` - generate an HTTP middleware. */
-export class MakeMiddlewareCommand extends GeneratorCommand {
-  static override signature = 'make:middleware {name} {--force}'
-  static override description = 'Create a new middleware'
-
-  protected override stub(): string {
-    return STUB
-  }
-
-  protected override getPath(name: string): string {
-    return 'src/middleware/' + Str.kebab(name) + '.ts'
-  }
-
-  protected override replacements(name: string): Record<string, string> {
-    return { class: Str.studly(name), camel: Str.camel(name) }
-  }
-
-  protected override type(): string {
-    return 'Middleware'
-  }
-}
-`
-
 const routesConsole = `/**
- * Console routes. Registers the
- * application's console commands on the kernel. Database-aware commands resolve services through the
- * \`app()\` helper, which the console entry binds before dispatch.
+ * Console routes: the commands behind \`plinth <command>\`. The framework's are registered here, and
+ * every command class in src/commands is loaded as well (\`plinth make:command\` creates one).
  */
-import { DbSeedCommand } from '../commands/db-seed-command.js'
-import { InspireCommand } from '../commands/inspire-command.js'
-import { KeyGenerateCommand } from '../commands/key-generate-command.js'
-import { MakeControllerCommand } from '../commands/make-controller-command.js'
-import { MakeJobCommand } from '../commands/make-job-command.js'
-import { MakeMiddlewareCommand } from '../commands/make-middleware-command.js'
-import { MakeMigrationCommand } from '../commands/make-migration-command.js'
-import { MakeModelCommand } from '../commands/make-model-command.js'
-import { MakeSeederCommand } from '../commands/make-seeder-command.js'
-import { MigrateCommand } from '../commands/migrate-command.js'
-import { MigrateRefreshCommand } from '../commands/migrate-refresh-command.js'
-import { MigrateRollbackCommand } from '../commands/migrate-rollback-command.js'
-import { MigrateStatusCommand } from '../commands/migrate-status-command.js'
-import { QueueFailedCommand } from '../commands/queue-failed-command.js'
-import { QueueRetryCommand } from '../commands/queue-retry-command.js'
-import { QueueWorkCommand } from '../commands/queue-work-command.js'
-import { RouteListCommand } from '../commands/route-list-command.js'
+import { cacheCommands } from '@plinthjs/cache'
+import { appCommands, generatorCommands, loadCommands } from '@plinthjs/console'
+import { databaseCommands } from '@plinthjs/database'
+import { httpCommands } from '@plinthjs/http'
+import { mailCommands } from '@plinthjs/mail'
+import { queueCommands } from '@plinthjs/queue'
+import { replCommands } from '@plinthjs/repl'
+import { scheduleCommands } from '@plinthjs/scheduling'
 
+import { buildRouter } from '../bootstrap/router.js'
+import { CACHE } from '../providers/cache-service-provider.js'
+import { MAIL } from '../providers/mail-service-provider.js'
+import { FAILED_JOBS } from '../providers/queue-service-provider.js'
+import { app, db } from '../support/container.js'
+import { queue } from '../support/queue.js'
+import { buildSchedule } from './schedule.js'
+
+import type { CacheManager } from '@plinthjs/cache'
 import type { Kernel } from '@plinthjs/console'
+import type { MailManager } from '@plinthjs/mail'
+import type { DatabaseFailedJobs } from '@plinthjs/queue'
 
-/** Register the application's console commands on the given kernel. */
-export function registerConsole(kernel: Kernel): void {
+/** Register every command on the given kernel. */
+export async function registerConsole(kernel: Kernel): Promise<void> {
   kernel
-    .register(MigrateCommand)
-    .register(MigrateRollbackCommand)
-    .register(MigrateStatusCommand)
-    .register(MigrateRefreshCommand)
-    .register(DbSeedCommand)
-    .register(RouteListCommand)
-    .register(KeyGenerateCommand)
-    .register(InspireCommand)
-    .register(MakeControllerCommand)
-    .register(MakeModelCommand)
-    .register(MakeMigrationCommand)
-    .register(MakeSeederCommand)
-    .register(MakeMiddlewareCommand)
-    .register(MakeJobCommand)
-    .register(QueueWorkCommand)
-    .register(QueueFailedCommand)
-    .register(QueueRetryCommand)
+    .registerAll(appCommands(() => app().config))
+    .registerAll(generatorCommands())
+    .registerAll(
+      databaseCommands(db, {
+        migrationsPath: 'src/database/migrations',
+        seedersPath: 'src/database/seeders',
+        migrationsTable: app().config.string('database.migrations', 'migrations'),
+      }),
+    )
+    .registerAll(httpCommands(buildRouter))
+    .registerAll(cacheCommands(() => app().make<CacheManager>(CACHE)))
+    .registerAll(mailCommands(() => app().make<MailManager>(MAIL)))
+    .registerAll(
+      queueCommands({ queue, failed: () => app().make<DatabaseFailedJobs>(FAILED_JOBS) }),
+    )
+    .registerAll(scheduleCommands(buildSchedule))
+    // What \`plinth repl\` makes available by name.
+    .registerAll(replCommands(() => ({ app: app(), db: db(), queue: queue() })))
+    .registerAll(await loadCommands('src/commands'))
+}
+`
+
+const routesSchedule = `/**
+ * Scheduled tasks. In production run \`plinth schedule:work\` as a service, or call
+ * \`plinth schedule:run\` from cron every minute. \`plinth schedule:list\` shows what is here.
+ */
+import { Schedule } from '@plinthjs/scheduling'
+
+export function buildSchedule(): Schedule {
+  const schedule = new Schedule().useEnvironment(process.env['APP_ENV'] ?? 'production')
+
+  // schedule
+  //   .call(() => dispatch(new PruneOldPosts()), 'posts:prune')
+  //   .dailyAt('03:00')
+  //   .withoutOverlapping()
+
+  return schedule
 }
 `
 
@@ -1910,7 +1342,7 @@ const app = await createApplication({ runningInConsole: true })
 setApplication(app)
 
 const kernel = createKernel()
-registerConsole(kernel)
+await registerConsole(kernel)
 
 // Output.forStdout() redraws progress bars and spinners in place on a terminal and prints plain
 // lines when output is piped.
@@ -1959,7 +1391,7 @@ const publicIndexWeb = `/**
  * router from the web routes, and serves it over node:http.
  */
 import { env } from '@plinthjs/core'
-import { gracefulShutdown, HttpKernel, Router, securityHeaders, serve } from '@plinthjs/http'
+import { gracefulShutdown, HttpKernel, maintenanceMode, Router, securityHeaders, serve } from '@plinthjs/http'
 
 import { createApplication, ensureAppKey } from './bootstrap/app.js'
 import { closeDatabase } from './providers/app-service-provider.js'
@@ -1977,7 +1409,7 @@ async function bootstrap(): Promise<void> {
   const production = app.config.string('app.env', 'production') === 'production'
   const kernel = new HttpKernel(router, {
     container: app,
-    middleware: [securityHeaders({ hsts: production })],
+    middleware: [securityHeaders({ hsts: production }), maintenanceMode({ except: ['up'] })],
   })
   const port = Number(env('PORT', '3000'))
   // Only honour X-Forwarded-* headers from proxies you list ('*' trusts every peer).
@@ -1999,7 +1431,7 @@ const publicIndexApi = `/**
  * router from the API routes, and serves JSON over node:http.
  */
 import { env } from '@plinthjs/core'
-import { cors, gracefulShutdown, HttpKernel, Router, serve } from '@plinthjs/http'
+import { cors, gracefulShutdown, HttpKernel, maintenanceMode, Router, serve } from '@plinthjs/http'
 
 import { createApplication, ensureAppKey } from './bootstrap/app.js'
 import { closeDatabase } from './providers/app-service-provider.js'
@@ -2022,6 +1454,7 @@ async function bootstrap(): Promise<void> {
     middleware: [
       cors({ origin: origins === '*' ? '*' : origins.split(',').map((o) => o.trim()) }),
       forceJson(),
+      maintenanceMode({ except: ['up'] }),
     ],
   })
   const port = Number(env('PORT', '3000'))
@@ -2654,6 +2087,7 @@ import {
   EXCEPTION_HANDLER,
   gracefulShutdown,
   HttpKernel,
+  maintenanceMode,
   Router,
   securityHeaders,
   serve,
@@ -2691,6 +2125,7 @@ async function bootstrap(): Promise<void> {
     // Order: security headers → session → CSRF → current-user. All driven by config/*.
     middleware: [
       securityHeaders({ hsts: production }),
+      maintenanceMode({ except: ['up'] }), // \`plinth down\` and \`plinth up\`
       startSession(manager, {
         cookie: config.string('session.cookie', 'plinth_session'),
         lifetime: config.integer('session.lifetime', 120) * 60,
@@ -3003,6 +2438,8 @@ const plinthPackageJson = `{
     "@plinthjs/queue": "{{plinthVersion}}",
     "@plinthjs/rate-limiter": "{{plinthVersion}}",
     "@plinthjs/redis": "{{plinthVersion}}",
+    "@plinthjs/repl": "{{plinthVersion}}",
+    "@plinthjs/scheduling": "{{plinthVersion}}",
     "@plinthjs/session": "{{plinthVersion}}",
     "@plinthjs/validation": "{{plinthVersion}}",
     "@plinthjs/view": "{{plinthVersion}}",
@@ -3047,6 +2484,8 @@ const apiPackageJson = `{
     "@plinthjs/queue": "{{plinthVersion}}",
     "@plinthjs/rate-limiter": "{{plinthVersion}}",
     "@plinthjs/redis": "{{plinthVersion}}",
+    "@plinthjs/repl": "{{plinthVersion}}",
+    "@plinthjs/scheduling": "{{plinthVersion}}",
     "@plinthjs/validation": "{{plinthVersion}}",
     "mysql2": "^3.11.0"
   },
@@ -3091,6 +2530,8 @@ const reactPackageJson = `{
     "@plinthjs/queue": "{{plinthVersion}}",
     "@plinthjs/rate-limiter": "{{plinthVersion}}",
     "@plinthjs/redis": "{{plinthVersion}}",
+    "@plinthjs/repl": "{{plinthVersion}}",
+    "@plinthjs/scheduling": "{{plinthVersion}}",
     "@plinthjs/vite": "{{plinthVersion}}",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
@@ -3142,6 +2583,8 @@ const vuePackageJson = `{
     "@plinthjs/queue": "{{plinthVersion}}",
     "@plinthjs/rate-limiter": "{{plinthVersion}}",
     "@plinthjs/redis": "{{plinthVersion}}",
+    "@plinthjs/repl": "{{plinthVersion}}",
+    "@plinthjs/scheduling": "{{plinthVersion}}",
     "@plinthjs/vite": "{{plinthVersion}}",
     "vue": "^3.5.13",
     "mysql2": "^3.11.0"
@@ -3359,10 +2802,6 @@ const sharedCore: readonly TemplateFile[] = [
   { path: 'src/providers/redis-service-provider.ts', contents: redisServiceProvider },
   { path: 'src/providers/queue-service-provider.ts', contents: queueServiceProvider },
   { path: 'src/support/queue.ts', contents: supportQueue },
-  { path: 'src/commands/make-job-command.ts', contents: makeJobCommand },
-  { path: 'src/commands/queue-work-command.ts', contents: queueWorkCommand },
-  { path: 'src/commands/queue-failed-command.ts', contents: queueFailedCommand },
-  { path: 'src/commands/queue-retry-command.ts', contents: queueRetryCommand },
   {
     path: 'src/database/migrations/0001_01_01_000000_create_users_table.ts',
     contents: migrationCreateUsers,
@@ -3377,26 +2816,11 @@ const sharedCore: readonly TemplateFile[] = [
   },
   { path: 'src/database/factories/user-factory.ts', contents: userFactory },
   { path: 'src/routes/console.ts', contents: routesConsole },
+  { path: 'src/routes/schedule.ts', contents: routesSchedule },
   // The app() accessor + the plinth console commands, shared by every stack.
   { path: 'src/support/container.ts', contents: supportContainer },
   { path: 'src/support/http.ts', contents: supportHttp },
-  { path: 'src/commands/migrations.ts', contents: consoleMigrationsHelper },
-  { path: 'src/commands/migrate-command.ts', contents: migrateCommand },
-  {
-    path: 'src/commands/migrate-rollback-command.ts',
-    contents: migrateRollbackCommand,
-  },
-  { path: 'src/commands/migrate-status-command.ts', contents: migrateStatusCommand },
-  { path: 'src/commands/migrate-refresh-command.ts', contents: migrateRefreshCommand },
-  { path: 'src/commands/db-seed-command.ts', contents: dbSeedCommand },
-  { path: 'src/commands/route-list-command.ts', contents: routeListCommand },
-  { path: 'src/commands/key-generate-command.ts', contents: keyGenerateCommand },
   { path: 'src/commands/inspire-command.ts', contents: inspireCommand },
-  { path: 'src/commands/make-controller-command.ts', contents: makeControllerCommand },
-  { path: 'src/commands/make-model-command.ts', contents: makeModelCommand },
-  { path: 'src/commands/make-migration-command.ts', contents: makeMigrationCommand },
-  { path: 'src/commands/make-seeder-command.ts', contents: makeSeederCommand },
-  { path: 'src/commands/make-middleware-command.ts', contents: makeMiddlewareCommand },
   { path: 'public/robots.txt', contents: robotsTxt },
   // Keep the storage tree in git but ignore its runtime contents.
   { path: 'storage/app/.gitignore', contents: storageGitignore },

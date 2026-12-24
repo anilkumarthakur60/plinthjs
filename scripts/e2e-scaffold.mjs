@@ -18,6 +18,8 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import { fileURLToPath } from 'node:url'
 import { setTimeout as sleep } from 'node:timers/promises'
 
+import { accountScenario } from './e2e-accounts.mjs'
+
 const STACKS = {
   web: ['--web'],
   api: ['--api'],
@@ -383,6 +385,12 @@ async function checkApp(name, port) {
   run(`${app}: test`, 'pnpm', ['test'], { cwd })
   run(`${app}: build`, 'pnpm', ['run', 'build'], { cwd })
   if (SPA.has(name)) run(`${app}: frontend build`, 'pnpm', ['run', 'frontend:build'], { cwd })
+  if (name === 'web' && process.env.SKIP_BOOT !== '1') {
+    step(`${app}: accounts`)
+    for (const problem of await accountScenario(cwd, port + 10)) {
+      failures.push(`${app}: accounts: ${problem}`)
+    }
+  }
   if (process.env.SKIP_BOOT !== '1') await boot(app, port, name === 'api' ? undefined : '/')
 }
 

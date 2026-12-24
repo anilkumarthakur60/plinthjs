@@ -14,12 +14,27 @@
  */
 
 import {
+  emailVerificationController,
+  forgotPasswordView,
+  middlewareVerified,
+  passwordResetController,
+  passwordResetEmailJob,
+  resetPasswordView,
+  settingsController,
+  settingsView,
+  supportAccount,
+  supportMail,
+  twoFactorChallengeController,
+  twoFactorChallengeView,
+  userRepository,
+  verificationEmailJob,
+} from './auth-templates'
+import {
   bootstrapJobs,
   bootstrapJobsHtml,
   configQueue,
   queueServiceProvider,
   redisServiceProvider,
-  sendWelcomeEmailJob,
   supportQueue,
 } from './queue-templates'
 import {
@@ -570,6 +585,9 @@ export default {
     },
   },
 
+  /** How long an email confirmation link works, in minutes. */
+  verification: { expire: 60 },
+
   passwordTimeout: 10800,
 }
 `
@@ -1055,13 +1073,16 @@ export default class extends Migration {
       table.timestamp('email_verified_at').nullable()
       table.string('password')
       table.string('remember_token', 100).nullable()
+      table.text('two_factor_secret').nullable()
+      table.text('two_factor_recovery_codes').nullable()
+      table.bigInteger('two_factor_confirmed_at').nullable()
       table.timestamps()
     })
 
     await schema.create('password_reset_tokens', (table) => {
       table.string('email').primary()
       table.string('token')
-      table.timestamp('created_at').nullable()
+      table.integer('created_at')
     })
 
     await schema.create('sessions', (table) => {
@@ -1482,9 +1503,13 @@ const routesWebPlinth = `/**
 import { Response } from '@plinthjs/http'
 
 import { AuthenticatedSessionController } from '../controllers/auth/authenticated-session-controller.js'
+import { EmailVerificationController } from '../controllers/auth/email-verification-controller.js'
+import { PasswordResetController } from '../controllers/auth/password-reset-controller.js'
 import { RegisteredUserController } from '../controllers/auth/registered-user-controller.js'
+import { TwoFactorChallengeController } from '../controllers/auth/two-factor-challenge-controller.js'
 import { DashboardController } from '../controllers/dashboard-controller.js'
 import { HomeController } from '../controllers/home-controller.js'
+import { SettingsController } from '../controllers/settings-controller.js'
 import { authenticate } from '../middleware/authenticate.js'
 import { guest } from '../middleware/redirect-if-authenticated.js'
 import { throttleAuth } from '../support/http.js'
@@ -1509,6 +1534,46 @@ export function registerWebRoutes(router: Router): void {
   router.post('/login', [AuthenticatedSessionController, 'store']).middleware(guest(), throttleAuth())
 
   router
+    .get('/two-factor-challenge', [TwoFactorChallengeController, 'create'])
+    .middleware(guest())
+    .name('two-factor')
+  router
+    .post('/two-factor-challenge', [TwoFactorChallengeController, 'store'])
+    .middleware(guest(), throttleAuth())
+
+  // Forgotten passwords. The reset pages also open for someone who is still logged in.
+  router
+    .get('/forgot-password', [PasswordResetController, 'create'])
+    .middleware(guest())
+    .name('password.request')
+  router
+    .post('/forgot-password', [PasswordResetController, 'store'])
+    .middleware(guest(), throttleAuth())
+  router.get('/reset-password/{token}', [PasswordResetController, 'edit']).name('password.reset')
+  router.post('/reset-password', [PasswordResetController, 'update']).middleware(throttleAuth())
+
+  // Confirming an email address. Add verified() to the routes that require it.
+  router
+    .get('/verify-email/{id}/{expires}/{signature}', [EmailVerificationController, 'verify'])
+    .name('verification.verify')
+  router
+    .post('/verify-email', [EmailVerificationController, 'store'])
+    .middleware(authenticate(), throttleAuth())
+
+  // Account settings. The forms check a password, so they are rate-limited too.
+  router.get('/settings', [SettingsController, 'index']).middleware(authenticate()).name('settings')
+  for (const [path, action] of [
+    ['/settings/profile', 'updateProfile'],
+    ['/settings/password', 'updatePassword'],
+    ['/settings/two-factor', 'enableTwoFactor'],
+    ['/settings/two-factor/confirm', 'confirmTwoFactor'],
+    ['/settings/two-factor/disable', 'disableTwoFactor'],
+    ['/settings/delete', 'destroy'],
+  ] as const) {
+    router.post(path, [SettingsController, action]).middleware(authenticate(), throttleAuth(10))
+  }
+
+  router
     .post('/logout', [AuthenticatedSessionController, 'destroy'])
     .middleware(authenticate())
     .name('logout')
@@ -1522,8 +1587,10 @@ const authServiceProvider = `/**
  * Binds the password hasher (scrypt), the session manager (file-backed sessions in
  * storage/framework/sessions), and the database-backed user provider used by the auth guards.
  */
+import { TwoFactorManager } from '@plinthjs/accounts'
+import { DatabaseTokenRepository, EmailVerifier, PasswordBroker } from '@plinthjs/auth'
 import { ServiceProvider } from '@plinthjs/core'
-import { Hasher } from '@plinthjs/encryption'
+import { Encrypter, Hasher } from '@plinthjs/encryption'
 import {
   CacheSessionStore,
   DatabaseSessionStore,
@@ -1534,9 +1601,11 @@ import {
 import { resolve } from 'node:path'
 
 import { DatabaseUserProvider } from '../auth/database-user-provider.js'
+import { DatabaseUserRepository } from '../auth/database-user-repository.js'
 import { DB } from './app-service-provider.js'
 import { CACHE } from './cache-service-provider.js'
 
+import type { UserProvider } from '@plinthjs/auth'
 import type { CacheManager } from '@plinthjs/cache'
 import type { Connection } from '@plinthjs/database'
 import type { SessionStore } from '@plinthjs/session'
@@ -1547,6 +1616,14 @@ export const HASHER = Symbol.for('app.hasher')
 export const SESSION_MANAGER = Symbol.for('app.session.manager')
 /** Container token for the authentication user provider. */
 export const USER_PROVIDER = Symbol.for('app.auth.provider')
+/** Container token for the users table, as the account pages use it. */
+export const USERS = Symbol.for('app.auth.users')
+/** Container token for password resets. */
+export const PASSWORD_BROKER = Symbol.for('app.auth.passwords')
+/** Container token for email confirmation links. */
+export const EMAIL_VERIFIER = Symbol.for('app.auth.verifier')
+/** Container token for two-factor authentication. */
+export const TWO_FACTOR = Symbol.for('app.auth.two-factor')
 
 export class AuthServiceProvider extends ServiceProvider {
   override register(): void {
@@ -1557,6 +1634,46 @@ export class AuthServiceProvider extends ServiceProvider {
     this.app.singleton(
       USER_PROVIDER,
       () => new DatabaseUserProvider(this.app.make<Connection>(DB), this.app.make<Hasher>(HASHER)),
+    )
+
+    const config = this.app.config
+    this.app.singleton(
+      USERS,
+      () =>
+        new DatabaseUserRepository(
+          this.app.make<Connection>(DB),
+          () =>
+            new Encrypter(config.string('app.key'), config.get<string[]>('app.previousKeys', [])),
+        ),
+    )
+    this.app.singleton(
+      TWO_FACTOR,
+      () =>
+        new TwoFactorManager({
+          repository: this.app.make<DatabaseUserRepository>(USERS),
+          hasher: this.app.make<Hasher>(HASHER),
+        }),
+    )
+    this.app.singleton(
+      PASSWORD_BROKER,
+      () =>
+        new PasswordBroker(
+          this.app.make<UserProvider>(USER_PROVIDER),
+          new DatabaseTokenRepository(this.app.make<Connection>(DB), {
+            hasher: this.app.make<Hasher>(HASHER),
+            table: config.string('auth.passwords.users.table', 'password_reset_tokens'),
+            expireMinutes: config.integer('auth.passwords.users.expire', 60),
+            throttleSeconds: config.integer('auth.passwords.users.throttle', 60),
+          }),
+        ),
+    )
+    this.app.singleton(
+      EMAIL_VERIFIER,
+      () =>
+        new EmailVerifier({
+          secret: config.string('app.key'),
+          expireMinutes: config.integer('auth.verification.expire', 60),
+        }),
     )
   }
 
@@ -1672,6 +1789,9 @@ import type { Request } from '@plinthjs/http'
 export function auth(request: Request): SessionGuard {
   return new SessionGuard(app().make<UserProvider>(USER_PROVIDER), session(request))
 }
+
+/** The cookie that logs a remembered visitor back in after their session has ended. */
+export const REMEMBER_COOKIE = 'plinth_remember'
 
 /** Request-attribute key holding the signed-in user (or absent for a guest). */
 export const AUTH_USER = 'plinth.auth.user'
@@ -1836,14 +1956,19 @@ import { RateLimiter } from '@plinthjs/rate-limiter'
 import type { Middleware, Request } from '@plinthjs/http'
 
 /** One process-wide limiter shared by every throttle in the app (the \`RateLimiter\` facade analogue). */
-const limiter = new RateLimiter()
+export const limiter = new RateLimiter()
 
 /**
- * Throttle the auth endpoints by client IP - applied to login/register
+ * Throttle the auth endpoints by client IP, each path on its own
  * (5 attempts/minute by default). Returns 429 with \`Retry-After\` once the window is full.
  */
 export function throttleAuth(max = 5, decaySeconds = 60): Middleware {
-  return throttle({ limiter, max, decaySeconds, key: (req) => \`auth|\${req.ip() ?? 'unknown'}\` })
+  return throttle({
+    limiter,
+    max,
+    decaySeconds,
+    key: (req) => \`auth|\${req.path()}|\${req.ip() ?? 'unknown'}\`,
+  })
 }
 
 /** Redirect to \`url\` (302 by default) - like a conventional \`redirect(url)\`. */
@@ -1908,30 +2033,37 @@ export function guest(): Middleware {
 
 const middlewareShareCurrentUser = `/**
  * The ShareCurrentUser global middleware - resolves the signed-in user once per request from the
- * session id and attaches a view-safe copy to the request (read via \`currentUser()\`). Runs after the
- * session middleware so every downstream layer (routes, controllers, views) sees the auth state.
+ * session, or from the remember-me cookie, and attaches a view-safe copy to the request (read via
+ * \`currentUser()\`). Runs after the session middleware so every downstream layer (routes,
+ * controllers, views) sees the auth state.
  */
+import { GenericUser, PASSWORD_HASH_SESSION_KEY } from '@plinthjs/auth'
 import { getSession } from '@plinthjs/session'
 
-import { DB } from '../providers/app-service-provider.js'
-import { AUTH_USER } from '../support/auth.js'
+import { auth, AUTH_USER, REMEMBER_COOKIE } from '../support/auth.js'
 
 import type { AuthUser } from '../support/auth.js'
-import type { Application } from '@plinthjs/core'
-import type { Connection } from '@plinthjs/database'
 import type { Middleware } from '@plinthjs/http'
 
-/** Build the middleware, closing over the booted application to resolve the database connection. */
-export function shareCurrentUser(application: Application): Middleware {
+export function shareCurrentUser(): Middleware {
   return async (request, next) => {
     const session = getSession(request)
-    const id = session?.get<number | string>('auth.id') ?? null
-    if (id === null) return next(request)
+    if (session === undefined) return next(request)
 
-    const db = application.make<Connection>(DB)
-    const row = await db.table('users').where('id', id).first()
-    if (row === null) return next(request)
+    const guard = auth(request)
+    let found = await guard.user()
+    if (found !== null && session.get(PASSWORD_HASH_SESSION_KEY) !== found.getAuthPassword()) {
+      // The password was changed after this session logged in: whoever has it must log in again.
+      await guard.logoutCurrentDevice()
+      found = null
+    }
+    if (found === null) {
+      const recaller = request.cookie(REMEMBER_COOKIE)
+      if (recaller !== undefined) found = await guard.loginUsingRecaller(recaller)
+    }
+    if (!(found instanceof GenericUser)) return next(request)
 
+    const row = found.attributes
     const user: AuthUser = {
       id: Number(row['id']),
       name: String(row['name'] ?? ''),
@@ -1953,18 +2085,16 @@ import { session } from '@plinthjs/session'
 import { validate } from '@plinthjs/validation'
 
 import { Controller } from '../controller.js'
-import { SendWelcomeEmail } from '../../jobs/send-welcome-email.js'
-import { LOGGER } from '../../providers/app-service-provider.js'
+import { SendVerificationEmail } from '../../jobs/send-verification-email.js'
 import { HASHER } from '../../providers/auth-service-provider.js'
+import { queueEmail } from '../../support/account.js'
 import { auth } from '../../support/auth.js'
 import { app, db } from '../../support/container.js'
 import { redirect } from '../../support/http.js'
-import { dispatch } from '../../support/queue.js'
 import { view } from '../../support/view.js'
 
 import type { Hasher } from '@plinthjs/encryption'
 import type { Request, Response } from '@plinthjs/http'
-import type { Logger } from '@plinthjs/logging'
 
 export class RegisteredUserController extends Controller {
   /** GET /register - show the registration form. */
@@ -2014,29 +2144,26 @@ export class RegisteredUserController extends Controller {
     session(request).regenerate()
     session(request).flash('status', 'Your account is ready.')
 
-    try {
-      await dispatch(new SendWelcomeEmail(id))
-    } catch (error) {
-      // The account exists either way: a queue that is down must not turn sign-up into an error.
-      app().make<Logger>(LOGGER).error('Could not queue the welcome email', { error: String(error) })
-    }
-
+    await queueEmail(new SendVerificationEmail(id))
     return redirect('/dashboard')
   }
 }
 `
 
 const authenticatedSessionController = `/**
- * Login + logout. Uses the
- * @plinthjs/auth SessionGuard to attempt credentials, regenerates the session on login (thwarting
- * fixation), and invalidates it on logout.
+ * Login + logout. Checks the credentials, asks for a code when the account has two-factor
+ * authentication, and otherwise logs in. The guard gives the session a new id on login (thwarting
+ * fixation), and logout invalidates it.
  */
+import { AttemptToAuthenticate } from '@plinthjs/accounts'
 import { session } from '@plinthjs/session'
 import { validate } from '@plinthjs/validation'
 
 import { Controller } from '../controller.js'
+import { PENDING_LOGIN } from './two-factor-challenge-controller.js'
 import { DEMO_EMAIL, DEMO_PASSWORD } from '../../database/seeders/database-seeder.js'
-import { auth } from '../../support/auth.js'
+import { completeLogin, hasher, twoFactor, users } from '../../support/account.js'
+import { auth, REMEMBER_COOKIE } from '../../support/auth.js'
 import { app } from '../../support/container.js'
 import { redirect } from '../../support/http.js'
 import { view } from '../../support/view.js'
@@ -2058,21 +2185,30 @@ export class AuthenticatedSessionController extends Controller {
     await validate(request, { email: 'required|email', password: 'required|string' })
     const email = request.string('email')
 
-    if (!(await auth(request).attempt({ email, password: request.string('password') }))) {
+    const user = await new AttemptToAuthenticate(users(), hasher()).handle({
+      email,
+      password: request.string('password'),
+    })
+    if (user === null) {
       return redirect('/login')
         .withErrors({ email: 'These credentials do not match our records.' })
         .withInput({ email })
     }
 
-    session(request).regenerate()
-    return redirect('/dashboard')
+    const remember = request.boolean('remember')
+    if (twoFactor().isEnabled(user)) {
+      // Not logged in yet: the next page asks for a code.
+      session(request).put(PENDING_LOGIN, { id: user.getAuthIdentifier(), remember, at: Date.now() })
+      return redirect('/two-factor-challenge')
+    }
+    return completeLogin(request, user, remember)
   }
 
   /** POST /logout - log the user out and invalidate the session. */
   async destroy(request: Request): Promise<Response> {
     await auth(request).logout()
     session(request).invalidate()
-    return redirect('/')
+    return redirect('/').cookie(REMEMBER_COOKIE, '', { maxAge: 0, httpOnly: true, sameSite: 'Lax' })
   }
 }
 `
@@ -2134,7 +2270,7 @@ async function bootstrap(): Promise<void> {
         ...(domain === null ? {} : { domain }),
       }),
       verifyCsrfToken({ cookie: false }),
-      shareCurrentUser(app),
+      shareCurrentUser(),
     ],
   })
 
@@ -2425,6 +2561,7 @@ const plinthPackageJson = `{
   },
   "dependencies": {
     "tsx": "^4.19.2",
+    "@plinthjs/accounts": "{{plinthVersion}}",
     "@plinthjs/auth": "{{plinthVersion}}",
     "@plinthjs/cache": "{{plinthVersion}}",
     "@plinthjs/console": "{{plinthVersion}}",
@@ -2644,6 +2781,12 @@ npm run dev               # serve on http://localhost:3000
 The login page is pre-filled with the seeded demo account - **test@example.com** / **password** - so
 you can sign in with one click.
 
+## Accounts
+
+Sign-up, log-in, forgotten passwords, email confirmation, two-factor authentication and a settings page are
+ready to use. With \`MAIL_MAILER=log\` the emails, links included, are printed in the terminal. Before you
+deploy, set \`APP_URL\` and a real mailer, then check it with \`npx plinth mail:test you@example.com\`.
+
 ## Plinth
 
 \`\`\`bash
@@ -2844,7 +2987,26 @@ const plinthFiles: readonly TemplateFile[] = [
   { path: 'README.md', contents: plinthReadme },
   { path: 'src/bootstrap/providers.ts', contents: bootstrapProvidersPlinth },
   { path: 'src/bootstrap/jobs.ts', contents: bootstrapJobsHtml },
-  { path: 'src/jobs/send-welcome-email.ts', contents: sendWelcomeEmailJob },
+  { path: 'src/jobs/send-verification-email.ts', contents: verificationEmailJob },
+  { path: 'src/jobs/send-password-reset-email.ts', contents: passwordResetEmailJob },
+  { path: 'src/auth/database-user-repository.ts', contents: userRepository },
+  { path: 'src/support/account.ts', contents: supportAccount },
+  { path: 'src/support/mail.ts', contents: supportMail },
+  { path: 'src/middleware/verified.ts', contents: middlewareVerified },
+  { path: 'src/controllers/settings-controller.ts', contents: settingsController },
+  { path: 'src/controllers/auth/password-reset-controller.ts', contents: passwordResetController },
+  {
+    path: 'src/controllers/auth/email-verification-controller.ts',
+    contents: emailVerificationController,
+  },
+  {
+    path: 'src/controllers/auth/two-factor-challenge-controller.ts',
+    contents: twoFactorChallengeController,
+  },
+  { path: 'src/resources/views/auth/forgot-password.html', contents: forgotPasswordView },
+  { path: 'src/resources/views/auth/reset-password.html', contents: resetPasswordView },
+  { path: 'src/resources/views/auth/two-factor-challenge.html', contents: twoFactorChallengeView },
+  { path: 'src/resources/views/settings.html', contents: settingsView },
   { path: 'src/database/seeders/database-seeder.ts', contents: databaseSeederPlinth },
   { path: 'src/server.ts', contents: publicIndexPlinth },
   { path: 'src/routes/web.ts', contents: routesWebPlinth },

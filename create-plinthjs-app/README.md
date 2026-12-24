@@ -141,7 +141,8 @@ key set (`LOG_STACK`, `SESSION_ENCRYPT`/`SESSION_PATH`/`SESSION_DOMAIN`,
 `BROADCAST_CONNECTION`, `FILESYSTEM_DISK`, `QUEUE_CONNECTION`, `CACHE_STORE`, `REDIS_*`, `MAIL_*`).
 `config/app.ts` carries the matching `cipher` and `previousKeys` (from `APP_PREVIOUS_KEYS`) keys.
 
-- **plinth** (default): the auth starter - a landing page, a shared layout, register/login/dashboard
+- **plinth** (default): the auth starter - a landing page, a shared layout, register/login/dashboard,
+  password recovery, email confirmation, two-factor authentication and account settings
   views under `src/resources/views/`, plus the controllers, middleware, and providers that power them.
 - **vue / react**: a Vite SPA (`src/resources/js`, `vite.config.ts`) served through `@plinthjs/vite` - run
   `npm run frontend:dev` alongside `npm run dev`, then `npm run frontend:build` for production.

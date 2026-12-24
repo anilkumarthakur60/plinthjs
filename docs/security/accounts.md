@@ -14,6 +14,26 @@ pnpm add @plinthjs/accounts @plinthjs/auth @plinthjs/encryption
 The actions do only required-field checks. Format rules, uniqueness, password strength, and confirmation matching are your application's job, typically with [Validation](/basics/validation) before you call the action.
 :::
 
+## In a generated application
+
+The web starter comes with working account pages, so start there and change what you need:
+
+| Page                    | What it does                                                              |
+| ----------------------- | ------------------------------------------------------------------------- |
+| `/register`, `/login`   | Sign up and log in, with "Keep me logged in"                              |
+| `/forgot-password`      | Emails a link that works once, for an hour                                |
+| `/verify-email/...`     | Confirms an address; the dashboard can send the link again                |
+| `/two-factor-challenge` | Asks for a code from an authenticator app, or a recovery code             |
+| `/settings`             | Name and email, password, two-factor authentication, deleting the account |
+
+- **Emails** are sent by the jobs in `src/jobs`. With `MAIL_MAILER=log` they are printed in the terminal, links included. Links start with `APP_URL`, so set it in production.
+- **Changing or resetting a password** logs out every other session and remembered device.
+- **Changing the email address, the password or two-factor authentication** asks for the current password first, as does deleting the account.
+- **Requiring a confirmed address** is up to you: add `verified()` after `authenticate()` on a route.
+- **The two-factor secret** is encrypted with `APP_KEY`. When you change the key, keep the old one in `APP_PREVIOUS_KEYS`. The settings page shows the key as text and as a link for the authenticator app; it does not draw a QR code.
+
+The rest of this page describes the pieces those pages use.
+
 ## Setting up
 
 Create one `Accounts` instance for your application. It needs a repository and a hasher; the real `Hasher` from `@plinthjs/encryption` satisfies the hasher seam.

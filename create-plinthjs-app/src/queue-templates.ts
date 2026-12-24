@@ -196,73 +196,10 @@ export const bootstrapJobs: string = `${bootstrapJobsHeader}import type { JobCla
 export const jobs: JobClass[] = []
 `
 
-export const bootstrapJobsHtml: string = `${bootstrapJobsHeader}import { SendWelcomeEmail } from '../jobs/send-welcome-email.js'
+export const bootstrapJobsHtml: string = `${bootstrapJobsHeader}import { SendPasswordResetEmail } from '../jobs/send-password-reset-email.js'
+import { SendVerificationEmail } from '../jobs/send-verification-email.js'
 
 import type { JobClass } from '@plinthjs/queue'
 
-export const jobs: JobClass[] = [SendWelcomeEmail]
-`
-
-export const sendWelcomeEmailJob: string = String.raw`/**
- * Emails a new user. Dispatched by RegisteredUserController. It is given an id rather than the user,
- * because a job is stored as JSON and the row may change before the job runs.
- */
-import { Mailable } from '@plinthjs/mail'
-import { Job } from '@plinthjs/queue'
-
-import { MAIL } from '../providers/mail-service-provider.js'
-import { app, db } from '../support/container.js'
-
-import type { MailManager } from '@plinthjs/mail'
-
-export class SendWelcomeEmail extends Job {
-  override tries = 3
-
-  constructor(readonly userId: number) {
-    super()
-  }
-
-  /** Seconds to wait before the second and third attempt. */
-  override backoff(): number[] {
-    return [10, 60]
-  }
-
-  override async handle(): Promise<void> {
-    const user = await db().table('users').where('id', this.userId).first()
-    if (user === null) return
-
-    const appName = app().config.string('app.name', '{{name}}')
-    const url = app().config.string('app.url', 'http://localhost:3000') + '/dashboard'
-    const name = String(user['name'])
-    await app()
-      .make<MailManager>(MAIL)
-      .mailer()
-      .send(
-        new Mailable()
-          .to(String(user['email']))
-          .subject('Welcome to ' + appName)
-          .text(
-            'Hi ' + name + ',\n\nYour ' + appName + ' account is ready.\n\nOpen your dashboard: ' + url +
-              '\n\nIf you did not create this account, you can ignore this email.\n',
-          )
-          .html(html(name, appName, url)),
-      )
-  }
-}
-
-function escape(value: string): string {
-  return value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;')
-}
-
-/** Inline styles and a single column: email clients support little else. */
-function html(name: string, appName: string, url: string): string {
-  return (
-    '<div style="max-width:480px;margin:0 auto;padding:32px 24px;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;font-size:16px;line-height:1.6;color:#15191b">' +
-    '<h1 style="margin:0 0 16px;font-size:22px;line-height:1.3">Your account is ready</h1>' +
-    '<p style="margin:0 0 24px">Hi ' + escape(name) + ', your ' + escape(appName) + ' account has been created.</p>' +
-    '<p style="margin:0 0 24px"><a href="' + escape(url) + '" style="display:inline-block;padding:11px 18px;border-radius:8px;background:#0b6e4f;color:#ffffff;font-weight:600;text-decoration:none">Open your dashboard</a></p>' +
-    '<p style="margin:0;font-size:14px;color:#5c666b">If you did not create this account, you can ignore this email.</p>' +
-    '</div>'
-  )
-}
+export const jobs: JobClass[] = [SendPasswordResetEmail, SendVerificationEmail]
 `

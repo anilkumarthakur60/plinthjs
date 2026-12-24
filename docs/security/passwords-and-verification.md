@@ -23,6 +23,10 @@ const user = new GenericUser({
 const provider = new ArrayUserProvider([user], hasher)
 ```
 
+::: tip
+A generated web application has all of this working: forgotten passwords, email confirmation, remember me, two-factor authentication and a settings page. See [Accounts](/security/accounts#in-a-generated-application).
+:::
+
 ## Resetting forgotten passwords
 
 The reset flow has two halves. First you send the user a link containing a single-use token. Later, when they submit the new password, you verify the token and store the password. The `PasswordBroker` does the bookkeeping for both halves. It needs a `UserProvider` to find users and a `TokenRepository` to store tokens.
@@ -117,29 +121,26 @@ const tokens = new ArrayTokenRepository({
 
 ### Storing tokens in your database
 
-Implement `TokenRepository` to keep tokens in a table. It has five methods, and `create()` returns the plaintext token while only a hash is stored:
+`ArrayTokenRepository` forgets its tokens when the process stops, and a queue worker cannot see them. Use `DatabaseTokenRepository` for a real application:
 
 ```ts
-import type { Authenticatable, TokenRepository } from '@plinthjs/auth'
+import { DatabaseTokenRepository, PasswordBroker } from '@plinthjs/auth'
 
-class DatabaseTokenRepository implements TokenRepository {
-  async create(user: Authenticatable): Promise<string> {
-    // generate a random token, store hasher.make(token) with the user's email and a timestamp, return the token
-  }
-  async exists(user: Authenticatable, token: string): Promise<boolean> {
-    // load the row, check it has not expired, then hasher.check(token, row.token)
-  }
-  async recentlyCreatedToken(user: Authenticatable): Promise<boolean> {
-    // true when a row was created within the throttle window
-  }
-  async delete(user: Authenticatable): Promise<void> {
-    // remove the user's row
-  }
-  async deleteExpired(): Promise<void> {
-    // remove every row older than the lifetime
-  }
-}
+const tokens = new DatabaseTokenRepository(connection, { hasher, expireMinutes: 60 })
+const broker = new PasswordBroker(users, tokens)
 ```
+
+It needs a table with three columns. `created_at` holds seconds since 1970, so time zones play no part:
+
+```ts
+await schema.create('password_reset_tokens', (table) => {
+  table.string('email').primary()
+  table.string('token')
+  table.integer('created_at')
+})
+```
+
+Only a hash of the token is stored. Set `table`, `throttleSeconds` or `email` (a function that reads the user's address) to change the defaults, or implement `TokenRepository` to keep tokens somewhere else.
 
 ### Reacting to resets
 

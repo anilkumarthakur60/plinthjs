@@ -77,4 +77,9 @@ export {
   type ResetLinkSender,
   type TokenRepository,
 } from './passwords'
+export {
+  DatabaseTokenRepository,
+  type DatabaseTokenRepositoryOptions,
+  type TokenDatabase,
+} from './database-tokens'
 export { ArrayUserProvider, GenericUser } from './providers'

@@ -26,6 +26,15 @@ describe('SessionGuard remember-me', () => {
     expect(await provider.retrieveByToken(1, token)).not.toBeNull()
   })
 
+  it('keeps the token of other devices, unless a fresh one is asked for', async () => {
+    const provider = makeProvider()
+    const user = (await provider.retrieveById(1))!
+    const laptop = await new SessionGuard(provider, new Session('a', {})).remember(user)
+    const phone = new SessionGuard(provider, new Session('b', {}))
+    expect(await phone.remember(user)).toBe(laptop)
+    expect(await phone.remember(user, true)).not.toBe(laptop)
+  })
+
   it('loginUsingRecaller logs the user in from a valid recaller', async () => {
     const provider = makeProvider()
     const session = new Session('s', {})

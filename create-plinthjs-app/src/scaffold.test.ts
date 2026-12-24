@@ -601,6 +601,34 @@ describe('the project layout', () => {
   })
 })
 
+describe('accounts in the web starter', () => {
+  it('ships recovery, verification, two-factor and settings, and registers their jobs', () => {
+    const fs = new MemoryFs()
+    const written = scaffold({ name: 'members', stack: 'web', targetDir: '/members', fs })
+    for (const file of [
+      'src/controllers/auth/password-reset-controller.ts',
+      'src/controllers/auth/email-verification-controller.ts',
+      'src/controllers/auth/two-factor-challenge-controller.ts',
+      'src/controllers/settings-controller.ts',
+      'src/middleware/verified.ts',
+    ]) {
+      expect(written).toContain(file)
+    }
+    const jobs = fs.files.get('/members/src/bootstrap/jobs.ts') ?? ''
+    expect(jobs).toContain('[SendPasswordResetEmail, SendVerificationEmail]')
+    const routes = fs.files.get('/members/src/routes/web.ts') ?? ''
+    expect(routes).toContain("'/reset-password/{token}'")
+    // The browser and the emails must agree on where a link goes.
+    expect(fs.files.get('/members/src/support/account.ts')).toContain("'app.url'")
+  })
+
+  it('leaves the api starter without them', () => {
+    const fs = new MemoryFs()
+    const written = scaffold({ name: 'service', stack: 'api', targetDir: '/service', fs })
+    expect(written.some((file) => file.includes('password-reset'))).toBe(false)
+  })
+})
+
 describe('the migrations table setting', () => {
   it('is read from DB_MIGRATIONS_TABLE once and passed to the database commands', () => {
     const fs = new MemoryFs()

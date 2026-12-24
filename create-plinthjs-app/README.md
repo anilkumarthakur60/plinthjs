@@ -75,20 +75,20 @@ helper - all type-checked, lint-clean, and ready to extend.
 
 ## Options
 
-| Flag                                  | Description                                                           |
-| ------------------------------------- | --------------------------------------------------------------------- |
-| `<name>`                              | Project directory/name (positional; prompted if omitted)              |
-| `--stack=<web\|api>`                  | Choose the starter stack (or use `--web` / `--api`)                   |
-| `--frontend=<html\|vue\|react>`       | Web frontend (or use `--html` / `--vue` / `--react`)                  |
-| `--database=<sqlite\|mysql\|mariadb>` | Database (or `--sqlite` / `--mysql` / `--mariadb`)                    |
-| `--pm=<npm\|pnpm\|yarn\|bun>`         | Package manager to install with (default: the one running this)       |
-| `--git`, `--no-git`                   | Initialise (or skip) a git repository                                 |
-| `--install`, `--no-install`           | Install (or skip) dependencies                                        |
-| `--migrate`, `--no-migrate`           | Run (or skip) the migrations and demo account seeder after installing |
-| `--dry-run`                           | Print the files that would be created, without writing anything       |
-| `--link`                              | Use `workspace:*` for `@plinthjs/*` deps (for in-monorepo dogfooding) |
-| `-h`, `--help`                        | Show help                                                             |
-| `-v`, `--version`                     | Show the version                                                      |
+| Flag                                            | Description                                                           |
+| ----------------------------------------------- | --------------------------------------------------------------------- |
+| `<name>`                                        | Project directory/name (positional; prompted if omitted)              |
+| `--stack=<web\|api>`                            | Choose the starter stack (or use `--web` / `--api`)                   |
+| `--frontend=<html\|vue\|react>`                 | Web frontend (or use `--html` / `--vue` / `--react`)                  |
+| `--database=<sqlite\|mysql\|mariadb\|postgres>` | Database (or `--sqlite`, `--mysql`, `--mariadb`, `--postgres`)        |
+| `--pm=<npm\|pnpm\|yarn\|bun>`                   | Package manager to install with (default: the one running this)       |
+| `--git`, `--no-git`                             | Initialise (or skip) a git repository                                 |
+| `--install`, `--no-install`                     | Install (or skip) dependencies                                        |
+| `--migrate`, `--no-migrate`                     | Run (or skip) the migrations and demo account seeder after installing |
+| `--dry-run`                                     | Print the files that would be created, without writing anything       |
+| `--link`                                        | Use `workspace:*` for `@plinthjs/*` deps (for in-monorepo dogfooding) |
+| `-h`, `--help`                                  | Show help                                                             |
+| `-v`, `--version`                               | Show the version                                                      |
 
 The package manager defaults to the one that started the scaffolder (npm, pnpm, yarn or bun), and
 you are asked to choose when more than one is installed. When it is not attached to a terminal (a
@@ -119,7 +119,8 @@ blog/
 │   │   ├── migrations/              # the default trio (see below)
 │   │   ├── seeders/database-seeder.ts
 │   │   ├── factories/user-factory.ts
-│   │   └── mysql-driver.ts          # mysql2-backed driver (used when DB_CONNECTION=mysql)
+│   │   ├── mysql-driver.ts          # used when DB_CONNECTION=mysql or mariadb
+│   │   └── postgres-driver.ts       # used when DB_CONNECTION=pgsql
 │   └── routes/                      # web.ts | api.ts + console.ts (each wires GET /up)
 ├── public/robots.txt                # static files only
 ├── storage/{app, framework, logs}/  # each runtime dir carries a framework-style .gitignore
@@ -152,28 +153,23 @@ It also ships the full **default config tree** (`config/app.ts`, `auth`, `cache`
 `filesystems`, `hashing`, `logging`, `mail`, `queue`, `redis`, `services`, `session`), loaded from `.env` via
 `bootstrap/env.ts` and merged into the container's config.
 
-### Database (SQLite by default, MySQL ready)
+### Database
 
-The default database is **SQLite** at `storage/database.sqlite` (Node's built-in `node:sqlite` - no
-native deps), so a fresh app runs with zero setup. **MySQL/MariaDB is configured and ready to go:**
+The default is **SQLite** at `storage/database.sqlite` (Node's built-in `node:sqlite`), so a new app runs
+with no setup. For **MySQL, MariaDB or PostgreSQL**, pass `--mysql`, `--mariadb` or `--postgres`, or set
+the connection in `.env`:
 
 ```bash
-npm install mysql2          # the driver lives in your app (the framework stays dependency-free)
-# then in .env:
-#   DB_CONNECTION=mysql
-#   DB_HOST=127.0.0.1
-#   DB_PORT=3306
-#   DB_DATABASE=your_db
-#   DB_USERNAME=root
-#   DB_PASSWORD=secret
-npx plinth db migrate     # builds the schema with MySQL's SQL grammar
+DB_CONNECTION=pgsql       # or mysql, mariadb
+DB_HOST=127.0.0.1
+DB_PORT=5432              # 3306 for MySQL and MariaDB
+DB_DATABASE=your_db
+DB_USERNAME=postgres
+DB_PASSWORD=secret
 ```
 
-`AppServiceProvider` reads `config/database.ts` and builds the connection for the selected driver:
-SQLite uses the built-in driver, while MySQL/MariaDB uses the app's `src/database/mysql-driver.ts`
-(backed by `mysql2`). The MySQL SQL dialect - backtick quoting, `AUTO_INCREMENT`, real column types,
-`ON DUPLICATE KEY UPDATE` - is supplied by `@plinthjs/database`, so migrations and queries Just Work on
-either engine.
+Then run `npx plinth db migrate`. The drivers are in the app, in `src/database`, on `mysql2` and `pg`.
+The migrations and queries are the same on every database.
 
 ## Plinth
 

@@ -75,6 +75,12 @@ jobs:
           MYSQL_ALLOW_EMPTY_PASSWORD: 'yes'
         ports: ['3306:3306']
         options: --health-cmd "mysqladmin ping -h 127.0.0.1" --health-interval 5s --health-retries 20
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-retries 20
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup
@@ -87,6 +93,7 @@ jobs:
         env:
           E2E_REDIS: '1'
           E2E_MYSQL: '1'
+          E2E_POSTGRES: '1'
           E2E_BROWSER: '1'
 
   docs:

@@ -40,9 +40,8 @@ app keeps all of its code under `src/` (`controllers`, `middleware`, `providers`
 `routes/`, `server.ts`), with `public/`, `storage/` and `tests/` at the root and a `plinth` console (`npx plinth db migrate`), the full default
 config tree (`config/app`, `auth`, `cache`, `database`, `filesystems`, `hashing`, `logging`, `mail`,
 `queue`, `services`, `session`) loaded from `.env`. The default database is **SQLite** (zero-config,
-via `node:sqlite`), with **MySQL/MariaDB** configured and ready - flip `DB_CONNECTION=mysql` in `.env`
-and `npm install mysql2`; `@plinthjs/database` supplies the MySQL SQL dialect and the app ships the
-`mysql2`-backed driver (the framework itself stays dependency-free). (The scaffolder lives in
+via `node:sqlite`), with **MySQL, MariaDB and PostgreSQL** ready to use: set `DB_CONNECTION` in `.env`. Their drivers are
+files in the app, on `mysql2` and `pg` (the framework itself stays dependency-free). (The scaffolder lives in
 [`create-plinthjs-app/`](create-plinthjs-app); it dogfoods `@plinthjs/console`'s prompt suite.)
 
 ## Dependency-free by design

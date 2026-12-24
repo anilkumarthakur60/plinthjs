@@ -322,6 +322,21 @@ function scaffolded(options: Partial<ScaffoldOptions>): Map<string, string> {
 }
 
 describe('scaffold: the database option', () => {
+  it('fills in the usual PostgreSQL port and user', () => {
+    for (const file of ['/out/.env', '/out/.env.example']) {
+      const env = scaffolded({ database: 'pgsql' }).get(file) ?? ''
+      expect(env).toContain('DB_CONNECTION=pgsql\n')
+      expect(env).toContain('DB_DATABASE=blog_app\n')
+      expect(env).toContain('DB_PORT=5432\n')
+      expect(env).toContain('DB_USERNAME=postgres\n')
+    }
+  })
+
+  it('takes PostgreSQL by any of its names', () => {
+    for (const flag of ['--postgres', '--pgsql', '--database=postgres', '--database=postgresql'])
+      expect(parseArgs(['blog', flag]).database).toBe('pgsql')
+  })
+
   it('leaves SQLite as the default connection', () => {
     const env = scaffolded({}).get('/out/.env') ?? ''
     expect(env).toContain('DB_CONNECTION=sqlite')
@@ -408,6 +423,6 @@ describe('run: the whole flow in a temporary folder', () => {
 
     const help = nonInteractive()
     await run(['--help'], help.prompter)
-    expect(help.lines.join('\n')).toContain('--database=<sqlite|mysql|mariadb>')
+    expect(help.lines.join('\n')).toContain('--database=<sqlite|mysql|mariadb|postgres>')
   })
 })

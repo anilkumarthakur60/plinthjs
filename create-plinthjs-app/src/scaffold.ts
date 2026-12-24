@@ -64,7 +64,7 @@ export interface ScaffoldOptions {
    */
   readonly link?: boolean
   /**
-   * The database the app is configured for: sets `DB_CONNECTION` (and, for MySQL and MariaDB, a
+   * The database the app is configured for: sets `DB_CONNECTION` (and, except for SQLite, a
    * `DB_DATABASE` name derived from the project name) in `.env` and `.env.example`. Defaults to
    * `'sqlite'`, which needs no setup.
    */
@@ -114,6 +114,11 @@ export function assertValidName(name: string): void {
 function applyDatabase(contents: string, database: Database, name: string): string {
   if (database === 'sqlite') return contents
   const databaseName = name.replaceAll(/[^a-z0-9_]/gi, '_')
+  if (database === 'pgsql') {
+    contents = contents
+      .replace(/^DB_PORT=.*$/m, 'DB_PORT=5432')
+      .replace(/^DB_USERNAME=.*$/m, 'DB_USERNAME=postgres')
+  }
   return contents
     .replace(/^DB_CONNECTION=.*$/m, `DB_CONNECTION=${database}`)
     .replace(/^DB_DATABASE=.*$/m, `DB_DATABASE=${databaseName}`)

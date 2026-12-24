@@ -96,7 +96,7 @@ The session cookie is only marked `Secure` when the `session.secure` setting is 
 
 ### The database
 
-The default SQLite file lives in `storage/database.sqlite`, which suits a single server with a persistent disk. For anything larger, switch to MySQL or MariaDB with the `DB_*` variables described in [Installation](/getting-started/installation).
+The default SQLite file lives in `storage/database.sqlite`, which suits a single server with a persistent disk. For anything larger, switch to MySQL, MariaDB or PostgreSQL with the `DB_*` variables described in [Installation](/getting-started/installation).
 
 ## Graceful shutdown
 

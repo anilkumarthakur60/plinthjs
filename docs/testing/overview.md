@@ -29,6 +29,16 @@ describe('application', () => {
 })
 ```
 
+`tests/feature/console.test.ts` runs a `plinth` command and checks what it printed. Copy it to test your own:
+
+```ts
+const { code, output } = await plinth('hello', 'Ada')
+expect(code).toBe(0)
+expect(output).toContain('Hello, Ada!')
+```
+
+The framework opens your commands, migrations and seeders by their path. `vitest.config.ts` sends the framework through Vite too, so that those files can import the rest of your application in a test.
+
 In your own package, install Vitest and add the script:
 
 ```bash

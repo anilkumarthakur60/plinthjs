@@ -56,7 +56,7 @@ export class Browser {
 }
 
 /** Starts the app, and reads the links it emails from its output. */
-function harness(cwd, port, environment) {
+export function harness(cwd, port, environment) {
   const problems = []
   const origin = `http://127.0.0.1:${port}`
   let output = ''

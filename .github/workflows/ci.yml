@@ -87,6 +87,7 @@ jobs:
         env:
           E2E_REDIS: '1'
           E2E_MYSQL: '1'
+          E2E_BROWSER: '1'
 
   docs:
     name: Docs build

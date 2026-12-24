@@ -30,6 +30,7 @@ export {
   ValidationError,
 } from './actions'
 export { Accounts, type AccountsOptions } from './accounts'
+export { qrModules, qrSvg, type QrSvgOptions } from './qr-code'
 export {
   ArrayUserRepository,
   type ArrayUserRepositoryOptions,

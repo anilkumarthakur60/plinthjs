@@ -49,7 +49,7 @@ export {
   type TransactionsAware,
   causedByConcurrencyError,
 } from './connection'
-export type { Binding, Driver, Row, StatementResult } from './driver'
+export type { Binding, Driver, ReservedDriver, Row, StatementResult } from './driver'
 export { Expression, isExpression, raw } from './expression'
 export { type CompiledQuery, Grammar, MySqlGrammar, PostgresGrammar } from './grammar'
 export {

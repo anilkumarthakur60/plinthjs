@@ -404,6 +404,27 @@ await mailer.send(
 )
 ```
 
+### Signing in with OAuth
+
+Gmail and Microsoft 365 can take a short-lived access token instead of a password. Give the transport a function that returns one; `oauthToken` makes it from a refresh token and renews it when needed:
+
+```ts
+import { oauthToken, SmtpTransport } from '@plinthjs/mail'
+
+new SmtpTransport({
+  host: 'smtp.gmail.com',
+  username: 'you@example.com',
+  accessToken: oauthToken({
+    provider: 'google', // or 'microsoft', or the https token URL of another provider
+    clientId: '...',
+    clientSecret: '...',
+    refreshToken: '...',
+  }),
+})
+```
+
+In a generated app, set `MAIL_OAUTH_PROVIDER`, `MAIL_OAUTH_CLIENT_ID`, `MAIL_OAUTH_CLIENT_SECRET` and `MAIL_OAUTH_REFRESH_TOKEN`. The refresh token replaces `MAIL_PASSWORD`; `MAIL_USERNAME` stays the mailbox address. You get the refresh token once, by approving your own OAuth client for the mailbox (for Google with the scope `https://mail.google.com/`).
+
 Or let the manager build it: `new MailManager({ default: 'smtp', smtp: { host, port, encryption, username, password } })` registers an `smtp` mailer next to `array` and `log`.
 
 | Option                 | Meaning                                                                                                                                                         |

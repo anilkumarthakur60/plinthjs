@@ -55,7 +55,7 @@ export class Browser {
   }
 }
 
-export async function accountScenario(cwd, port) {
+export async function accountScenario(cwd, port, environment = {}) {
   const problems = []
   const origin = `http://127.0.0.1:${port}`
   let output = ''
@@ -69,6 +69,7 @@ export async function accountScenario(cwd, port) {
         APP_URL: origin,
         MAIL_MAILER: 'log',
         QUEUE_CONNECTION: 'sync',
+        ...environment,
       },
     })
     for (const stream of [server.stdout, server.stderr])
@@ -195,6 +196,7 @@ export async function accountScenario(cwd, port) {
     })
     const secret = /<pre>([A-Z2-7 ]+)<\/pre>/.exec(page.html)?.[1]?.replaceAll(' ', '')
     check('two-factor shows a key', secret !== undefined)
+    check('and a QR code', page.html.includes('<div class="qr"><svg'))
     const totp = new TwoFactorAuthenticationProvider()
     page = await laptop.submit('/settings', '/settings/two-factor/confirm', {
       code: totp.getCurrentOtp(secret ?? ''),

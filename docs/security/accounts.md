@@ -30,7 +30,7 @@ The web starter comes with working account pages, so start there and change what
 - **Changing or resetting a password** logs out every other session and remembered device.
 - **Changing the email address, the password or two-factor authentication** asks for the current password first, as does deleting the account.
 - **Requiring a confirmed address** is up to you: add `verified()` after `authenticate()` on a route.
-- **The two-factor secret** is encrypted with `APP_KEY`. When you change the key, keep the old one in `APP_PREVIOUS_KEYS`. The settings page shows the key as text and as a link for the authenticator app; it does not draw a QR code.
+- **The two-factor secret** is encrypted with `APP_KEY`. When you change the key, keep the old one in `APP_PREVIOUS_KEYS`. The settings page shows the key as a QR code (`qrSvg()`), as text, and as a link for the authenticator app.
 
 The rest of this page describes the pieces those pages use.
 

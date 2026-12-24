@@ -66,6 +66,7 @@ export {
 } from './multi-transport'
 export { SendmailError, type SendmailOptions, SendmailTransport } from './sendmail'
 export { renderMarkdown, type RenderedMarkdown } from './markdown'
+export { oauthToken, type OAuthTokenOptions } from './oauth'
 export { SmtpError, type SmtpEncryption, type SmtpOptions, SmtpTransport } from './smtp'
 export {
   ArrayTransport,

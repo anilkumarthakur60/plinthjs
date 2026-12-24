@@ -222,6 +222,10 @@ try {
 
 The callback receives the connection. Use it (or the original connection, which is the same object) for every query that should be part of the transaction. The callback's return value becomes the value of `transaction()`.
 
+### Transactions at the same time
+
+Each `transaction()` is separate from the others, so requests that run together do not see or undo each other's work. A driver with a connection pool gives each transaction a connection of its own, through `Driver.reserve()`; the MySQL driver in a generated app does this, and `DB_POOL` sets how many connections it may open (10 by default). SQLite has one connection, so transactions take turns and other writes wait for the open one. Keep transactions short, and do not wait for a slow network call inside one.
+
 ### Nested transactions and savepoints
 
 Calling `transaction()` inside a transaction opens a savepoint instead. If the inner callback throws, only the work since that savepoint is rolled back, and the outer transaction can carry on.
@@ -245,7 +249,7 @@ await db.transaction(async (tx) => {
 
 ### Manual control
 
-When a callback does not fit, drive the transaction yourself with `beginTransaction()`, `commit()` and `rollBack()`. Nested calls become savepoints in the same way.
+When a callback does not fit, drive the transaction yourself with `beginTransaction()`, `commit()` and `rollBack()`. Nested calls become savepoints in the same way. Everything that uses the connection shares a transaction opened like this, so use it in scripts and tests, and `transaction()` in code that serves requests.
 
 ```ts
 await db.beginTransaction()

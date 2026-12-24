@@ -40,6 +40,11 @@ export interface SmtpOptions {
   username?: string
   /** The password (for Gmail, an app password). */
   password?: string
+  /**
+   * Sign in with an OAuth access token instead of a password: the token, or a function that gets a
+   * valid one, such as {@link oauthToken}. Needs `username`, the address of the mailbox.
+   */
+  accessToken?: string | (() => string | Promise<string>)
   /** The name announced in `EHLO`. Defaults to the machine's host name. */
   hostname?: string
   /** Milliseconds allowed for connecting, and for the server to answer each command. Default 20000. */
@@ -343,6 +348,7 @@ export class SmtpTransport implements Transport {
 
   private async authenticate(session: Session, capabilities: readonly string[]): Promise<void> {
     const username = this.options.username ?? ''
+    const { accessToken } = this.options
     const password = this.options.password ?? ''
     const advertised =
       capabilities
@@ -351,7 +357,17 @@ export class SmtpTransport implements Transport {
         .toUpperCase()
         .split(/\s+/) ?? []
     if (advertised.length === 0) throw new SmtpError('The server does not offer authentication.')
-    if (advertised.includes('PLAIN')) {
+    if (accessToken !== undefined) {
+      if (!advertised.includes('XOAUTH2')) {
+        throw new SmtpError('The server does not offer OAuth sign-in (XOAUTH2).')
+      }
+      const token = typeof accessToken === 'function' ? await accessToken() : accessToken
+      const login = `user=${username}\u0001auth=Bearer ${token}\u0001\u0001`
+      const encoded = Buffer.from(login, 'utf8').toString('base64')
+      const reply = await session.command(`AUTH XOAUTH2 ${encoded}`, [235, 334], true)
+      // A refusal comes as a question; the empty answer makes the server say what is wrong.
+      if (reply.code === 334) await session.command('', [235], true)
+    } else if (advertised.includes('PLAIN')) {
       const token = Buffer.from(`\0${username}\0${password}`, 'utf8').toString('base64')
       await session.command(`AUTH PLAIN ${token}`, [235], true)
     } else if (advertised.includes('LOGIN')) {

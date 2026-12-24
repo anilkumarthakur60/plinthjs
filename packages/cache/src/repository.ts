@@ -219,6 +219,12 @@ export class Repository {
     return removed
   }
 
+  /** Delete expired entries from a store that keeps them (the database store); returns how many. */
+  async prune(): Promise<number> {
+    const store = this.store as Store & { pruneExpired?: () => Promise<number> }
+    return (await store.pruneExpired?.()) ?? 0
+  }
+
   /** Remove every key. */
   async flush(): Promise<boolean> {
     this.events?.dispatch(new CacheFlushing(this.storeName))

@@ -1,4 +1,4 @@
-/** Maintenance mode: `plinth down` writes a file, and the middleware answers 503 while it exists. */
+/** Maintenance mode: `plinth app pause` writes a file, and the middleware answers 503 while it exists. */
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 

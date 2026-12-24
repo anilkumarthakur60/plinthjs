@@ -14,36 +14,29 @@ The generated `package.json` has a `build` script that bundles the HTTP entry po
 npm run build
 ```
 
-This writes a single ES module, `dist/index.js`, targeting ES2022. Your own code (controllers, providers, config) is bundled into that file, while the `@plinthjs` packages and your other dependencies stay external, so `node_modules` must be present where you run it.
+This writes a single ES module, `dist/server.js`, targeting ES2022. Your own code (controllers, providers, config) is bundled into that file, while the `@plinthjs` packages and your other dependencies stay external, so `node_modules` must be present where you run it.
 
 The bundle covers only `src/server.ts`. The console (`plinth`), the migrations, and the seeders are not part of it. Those still run through `tsx`.
 
 ## Starting the server
 
-You have two choices for starting the app in production.
-
-Run the built bundle with Node. This is the lean option and needs no TypeScript tooling at runtime:
+Build first, then start the built file:
 
 ```bash
-node dist/index.js
+npx plinth build
+npx plinth start
 ```
 
-Or run the TypeScript entry directly with the `start` script:
+`plinth start` runs the `start` script, `node --enable-source-maps dist/server.js`, so errors point at your TypeScript files. It needs no TypeScript tooling. If you have not built yet, it says so.
 
-```bash
-npm start
-```
-
-::: warning
-`npm start` runs `tsx src/server.ts`. The generated `package.json` lists `tsx` under `dependencies`, so a production-only install (`npm install --omit=dev`) can still run `npm start`. `node dist/index.js` needs no TypeScript tooling at all.
-:::
+Keep `src/` on the server too: the views are read from `src/resources/views` while the app runs, and the console runs from the source files.
 
 Start the process from the project root. The entry point reads `.env`, `src/resources/views`, and `storage/` relative to the current working directory, so a service manager must set that directory.
 
 The server listens on the port in the `PORT` environment variable, or 3000 when it is not set:
 
 ```bash
-PORT=8080 node dist/index.js
+PORT=8080 node dist/server.js
 ```
 
 ### Running migrations
@@ -51,10 +44,14 @@ PORT=8080 node dist/index.js
 Run migrations as part of your deploy, before the new version starts taking traffic:
 
 ```bash
-npx plinth migrate
+npx plinth db migrate
 ```
 
-This needs `tsx` (a regular dependency of the generated app) and your source files, plus `@plinthjs/cli` (a dev dependency), so run it in a build or release step that has your dev dependencies.
+This needs your source files, and `tsx` and `@plinthjs/cli`, which are regular dependencies of the generated app. A production-only install (`npm install --omit=dev`) can run it.
+
+### Restarting the workers
+
+A running worker keeps the code it started with. After a deploy, run `npx plinth jobs restart` on each server: its workers stop after the job in hand, and your process manager starts them again with the new code.
 
 ## Production settings
 
@@ -80,7 +77,7 @@ LOG_LEVEL=warning
 The application key is a 32-byte secret used by the encryption services, written as `base64:` followed by the key. The scaffolder generates one into `.env` when it creates the project. That value belongs to your development machine, so generate a separate key for each environment and never commit it:
 
 ```bash
-npx plinth key:generate
+npx plinth app key
 ```
 
 This command rewrites the `APP_KEY` line of the local `.env` file. On a platform that sets variables for you, generate a key once and store it as a secret.
@@ -88,7 +85,7 @@ This command rewrites the `APP_KEY` line of the local `.env` file. On a platform
 The app fails closed: when `APP_ENV` is `production` and `APP_KEY` is empty, startup stops with this error:
 
 ```
-APP_KEY is not set. Run `npx plinth key:generate` (or set APP_KEY in .env) before serving in production.
+APP_KEY is not set. Run `npx plinth app key` (or set APP_KEY in .env) before serving in production.
 ```
 
 Changing the key invalidates anything encrypted with the old one. To rotate keys without breaking existing data, put the retired keys in `APP_PREVIOUS_KEYS` as a comma-separated list, which the config exposes as `app.previousKeys`, and build your `Encrypter` with them. See [Encryption](/security/encryption).
@@ -244,9 +241,9 @@ The persistent server does not install the signal handlers that `gracefulShutdow
 
 ## Deployment checklist
 
-- Build with `npm run build` and start with `node dist/index.js`, from the project root.
+- Build with `npm run build` and start with `node dist/server.js`, from the project root.
 - Set `APP_ENV=production`, `APP_DEBUG=false`, a unique `APP_KEY`, `APP_URL`, and `SESSION_SECURE_COOKIE=true`.
-- Run `npx plinth migrate` before starting the new version.
+- Run `npx plinth db migrate` before starting the new version.
 - Make `storage/` writable and persistent, or move sessions, cache, and logs to shared services.
 - Put a proxy in front that overwrites the `X-Forwarded-*` headers, set `TRUSTED_PROXIES` to its address, and probe `GET /up`.
 - Give the process enough time to drain on `SIGTERM`.

@@ -1,7 +1,7 @@
 /**
  * The queue supervisor, headless. A
  * {@link Supervisor} owns a pool of logical worker "slots" that drain one or more queues by calling a
- * {@link WorkLoop} (the `queue:work` loop seam), and an auto-balancer that shifts those slots between
+ * {@link WorkLoop} (the `jobs run` loop seam), and an auto-balancer that shifts those slots between
  * queues according to pending load.
  *
  * ## Logical workers, not OS processes
@@ -29,7 +29,7 @@ import type { Clock, Queue, WorkSummary } from '@plinthjs/queue'
 /**
  * The narrow slice of a `@plinthjs/queue` driver the default {@link workLoopFor} needs: a `work()` that
  * drains the queue once and reports a {@link WorkSummary}. The contract {@link Queue} only guarantees
- * `push`/`later`/`size`/`pop`; the in-memory {@link ArrayQueue} adds `work()` (the `queue:work` drain),
+ * `push`/`later`/`size`/`pop`; the in-memory {@link ArrayQueue} adds `work()` (the `jobs run` drain),
  * so this structural type lets the supervisor wrap any driver that can be worked without depending on
  * a concrete class.
  */
@@ -39,7 +39,7 @@ export interface WorkableQueue {
 }
 
 /**
- * The worker loop seam - one drain of a single queue, the `queue:work --once` equivalent. A
+ * The worker loop seam - one drain of a single queue, the `jobs run --stop-when-empty` equivalent. A
  * {@link Supervisor} calls this once per allocated slot per {@link Supervisor.tick}; the default
  * implementation ({@link workLoopFor}) delegates to a real {@link Queue.work}, but tests inject a fake
  * to drive the supervisor deterministically without a queue or processes.
@@ -368,7 +368,7 @@ export class Supervisor {
 
   /**
    * Tick repeatedly until the supervisor leaves the `'running'` state - a convenience driver for the
-   * `queue:work` loop. Folds every tick's {@link WorkSummary} into a running total. The supervisor must
+   * `jobs run` loop. Folds every tick's {@link WorkSummary} into a running total. The supervisor must
    * already be {@link Supervisor.start | started}; if it is not running this returns immediately with a
    * zeroed summary.
    *

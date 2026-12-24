@@ -76,7 +76,7 @@ await kernel.run([], output)
 A project created with `create-plinthjs-app` has the wiring already. Create a command and it is there:
 
 ```bash
-npx plinth make:command PostsPrune   # src/commands/posts-prune-command.ts
+npx plinth add command PostsPrune   # src/commands/posts-prune-command.ts
 npx plinth posts:prune
 ```
 
@@ -95,7 +95,7 @@ kernel.registerAll(await loadCommands('src/commands'))
 The signature is the command name followed by arguments and options in braces. The parser turns it into definitions that decide how `argv` is bound.
 
 ```ts
-static override signature = 'mail:send {user} {tags*} {--queue} {--times=1} {--subject=}'
+static override signature = 'mail send {user} {tags*} {--queue} {--times=1} {--subject=}'
 ```
 
 ### Arguments
@@ -135,7 +135,7 @@ Inside `handle()` read the bound input with `argument()` and `option()`. Argumen
 
 ```ts
 export class MailSendCommand extends Command {
-  static override signature = 'mail:send {user} {tags*} {--queue} {--times=1} {--subject=}'
+  static override signature = 'mail send {user} {tags*} {--queue} {--times=1} {--subject=}'
   static override description = 'Send a mail to the given user'
 
   override handle(): number {
@@ -150,7 +150,10 @@ export class MailSendCommand extends Command {
   }
 }
 
-await kernel.run(['mail:send', 'ann', 'a', 'b', '--queue', '--times', '3', '--subject=Hi'], output)
+await kernel.run(
+  ['mail', 'send', 'ann', 'a', 'b', '--queue', '--times', '3', '--subject=Hi'],
+  output,
+)
 ```
 
 The same data is available in bulk: `arguments()` and `options()` return the whole map, and `hasArgument(name)` and `hasOption(name)` test for presence.
@@ -203,7 +206,7 @@ this.table(
 // +-------+-------+
 ```
 
-Cells must be strings, so convert numbers first. The generated `route:list` command uses `table()` to print the router's routes.
+Cells must be strings, so convert numbers first. The generated `app routes` command uses `table()` to print the router's routes.
 
 ### Progress bars
 
@@ -370,11 +373,11 @@ export class DeployCommand extends Command {
   static override description = 'Run the deployment steps'
 
   override async handle(): Promise<number> {
-    const code = await this.call('migrate')
+    const code = await this.call('db migrate')
     if (code !== 0) return code
 
-    await this.callSilently('cache:clear') // output is discarded
-    await this.call('mail:send', ['ops', '--queue'])
+    await this.callSilently('cache clear') // output is discarded
+    await this.call('mail send', ['ops', '--queue'])
     return 0
   }
 }
@@ -393,7 +396,7 @@ import { GeneratorCommand } from '@plinthjs/console'
 import { Str } from '@plinthjs/support'
 
 export class MakeJobCommand extends GeneratorCommand {
-  static override signature = 'make:job {name} {--force}'
+  static override signature = 'add job {name} {--force}'
   static override description = 'Create a new job class'
 
   protected override stub(): string {
@@ -417,11 +420,11 @@ export class MakeJobCommand extends GeneratorCommand {
 The command needs a `name` argument. `stub()` returns the template, and any `{{ key }}` placeholder (spaces optional) is replaced with the matching entry from `replacements()`. Placeholders with no matching key are left untouched. `getPath()` returns where to write the file and `type()` is the label used in messages (it defaults to the class name without the `Command` suffix).
 
 ```bash
-npx plinth make:job send_mail
+npx plinth add job send_mail
 # Job [src/jobs/SendMail.ts] created successfully.
-npx plinth make:job send_mail
+npx plinth add job send_mail
 # Job [src/jobs/SendMail.ts] already exists.      (exit code 1)
-npx plinth make:job send_mail --force
+npx plinth add job send_mail --force
 # Job [src/jobs/SendMail.ts] created successfully.
 ```
 
@@ -439,7 +442,7 @@ import { InMemoryFilesystem } from '@plinthjs/console'
 const files = new InMemoryFilesystem()
 
 const kernel = createKernel([MakeJobCommand], { files })
-await kernel.call('make:job', ['send_mail'], new BufferedOutput())
+await kernel.call('add job', ['send_mail'], new BufferedOutput())
 
 files.get('src/jobs/SendMail.ts') // => 'export class SendMailJob {...'
 files.paths() // => ['src/jobs/SendMail.ts']
@@ -447,48 +450,62 @@ files.paths() // => ['src/jobs/SendMail.ts']
 
 The kernel hands its `files` option to every generator it runs, so no subclass is needed. To set a default for all generators, assign `GeneratorCommand.defaultFilesystem`. If you construct a command yourself, `usingFilesystem(files)` swaps the filesystem.
 
-The package also ships `MakeClassCommand` (`make:class {name} {--force}`), which writes an empty class to `src/<Name>.ts`. It is a working example of a generator you can read and copy.
+The package also ships `MakeClassCommand` (`add class {name} {--force}`), which writes an empty class to `src/<Name>.ts`. It is a working example of a generator you can read and copy.
 
 ## The commands in a generated app
 
-| Command                                                       | What it does                                                         |
-| ------------------------------------------------------------- | -------------------------------------------------------------------- |
-| `list [group]`, `help <command>`                              | Lists the commands, or describes one                                 |
-| `inspire`                                                     | Prints a quote; the example command in `src/commands`                |
-| **Application**                                               |                                                                      |
-| `key:generate [--show] [--force]`                             | Writes a new random `APP_KEY` into `.env`                            |
-| `config:show [key]`                                           | Prints the configuration with secrets hidden                         |
-| `route:list [--method=] [--path=]`                            | Prints the registered routes                                         |
-| `down [--message=] [--retry=]`, `up`                          | Turns maintenance mode on and off                                    |
-| `repl`                                                        | Opens an interactive session with `app`, `db` and `queue` available  |
-| `mail:test <address> [--mailer=]`                             | Sends a test email                                                   |
-| **Database**                                                  |                                                                      |
-| `migrate [--seed] [--pretend]`                                | Runs pending migrations                                              |
-| `migrate:status`                                              | Shows which migrations have run                                      |
-| `migrate:rollback [--step=]`                                  | Undoes the last batch, or the last `--step` migrations               |
-| `migrate:reset`, `migrate:refresh [--seed]`                   | Undoes everything; `refresh` then migrates again                     |
-| `migrate:fresh [--seed]`                                      | Drops every table and migrates again                                 |
-| `db:seed [--class=]`                                          | Runs `DatabaseSeeder`, or the seeder named by `--class`              |
-| `db:show`, `db:table <table>`                                 | Lists the tables, or describes one                                   |
-| `db:wipe`                                                     | Drops every table                                                    |
-| **Queue, schedule and cache**                                 |                                                                      |
-| `queue:work [--queue=] [--stop-when-empty] [--max-jobs=]`     | Runs the jobs on the queue                                           |
-| `queue:failed`, `queue:retry <id>`                            | Lists failed jobs, or puts one (or `all`) back                       |
-| `queue:forget <id>`, `queue:flush`                            | Deletes one failed job, or all of them                               |
-| `queue:clear [--queue=]`                                      | Deletes every waiting job                                            |
-| `schedule:list`, `schedule:run`, `schedule:work`              | Lists tasks, runs the due ones once, or keeps running them           |
-| `cache:clear [store]`, `cache:forget <key>`                   | Empties a cache store, or deletes one key                            |
-| **Generators**                                                |                                                                      |
-| `make:model <name>`                                           | With `--migration`, `--controller`, `--factory`, `--seeder`, `--all` |
-| `make:controller <name> [--resource]`                         | A controller, optionally with the five resource actions              |
-| `make:migration <name> [--create=] [--table=]`                | A timestamped file in `src/database/migrations`                      |
-| `make:seeder`, `make:factory`                                 | Data for development and tests                                       |
-| `make:job`, `make:event`, `make:listener`, `make:command`     | Work outside a request                                               |
-| `make:mail`, `make:notification`                              | Messages                                                             |
-| `make:middleware`, `make:request`, `make:policy`, `make:view` | Parts of a request                                                   |
-| `make:provider`, `make:test [--unit]`                         | A service provider, or a test                                        |
+| Command                                                   | What it does                                                         |
+| --------------------------------------------------------- | -------------------------------------------------------------------- |
+| `list [topic]`, `help <command>`                          | Lists the commands, or describes one                                 |
+| `hello [name]`                                            | The example command in `src/commands`                                |
+| **Application**                                           |                                                                      |
+| `app key [--show] [--force]`                              | Writes a new random `APP_KEY` into `.env`                            |
+| `app config [key]`                                        | Prints the configuration with secrets hidden                         |
+| `app routes [--method=] [--path=]`                        | Prints the registered routes                                         |
+| `app logs [--lines=] [--find=] [--follow]`                | Prints the latest log lines                                          |
+| `app pause [--message=] [--retry=]`, `app resume`         | Turns maintenance mode on and off                                    |
+| `app clean`                                               | Deletes expired leftovers, listed in `src/support/cleanup.ts`        |
+| `app shell`                                               | Opens an interactive session with `app`, `db` and `queue` available  |
+| `mail try <address> [--mailer=]`                          | Sends a test email                                                   |
+| **Database**                                              |                                                                      |
+| `db migrate [--seed] [--pretend]`                         | Runs pending migrations                                              |
+| `db status`                                               | Shows which migrations have run                                      |
+| `db undo [--step=]`                                       | Undoes the last batch, or the last `--step` migrations               |
+| `db reset`                                                | Undoes every migration                                               |
+| `db redo [--seed]`                                        | Undoes every migration, then migrates again                          |
+| `db rebuild [--seed]`                                     | Drops every table and migrates again                                 |
+| `db seed [--class=]`                                      | Runs `DatabaseSeeder`, or the seeder named by `--class`              |
+| `db tables`, `db describe <table>`                        | Lists the tables, or describes one                                   |
+| `db query <sql>`                                          | Runs one SQL statement; asks first when it is not a plain read       |
+| `db empty`                                                | Drops every table                                                    |
+| **Jobs, schedule and cache**                              |                                                                      |
+| `jobs run [--queue=] [--stop-when-empty] [--max-jobs=]`   | Runs the jobs on the queue                                           |
+| `jobs status [--queue=]`                                  | Counts the waiting and failed jobs                                   |
+| `jobs pause`, `jobs resume`                               | Makes the workers on this server wait, or continue                   |
+| `jobs restart`                                            | Stops the workers after the job in hand, so new code is used         |
+| `jobs failed`, `jobs retry <id>`                          | Lists failed jobs, or puts one (or `all`) back                       |
+| `jobs discard <id>`                                       | Deletes one failed job, or `all`                                     |
+| `jobs clear [--queue=]`                                   | Deletes every waiting job                                            |
+| `schedule list`                                           | Lists the tasks and when each runs next                              |
+| `schedule tick`, `schedule watch`                         | Runs the due tasks once, or keeps running them                       |
+| `schedule try <task>`                                     | Runs one task now, whatever its schedule                             |
+| `cache clear [store]`, `cache drop <key>`                 | Empties a cache store, or deletes one key                            |
+| **Generators**                                            |                                                                      |
+| `add model <name>`                                        | With `--migration`, `--controller`, `--factory`, `--seeder`, `--all` |
+| `add controller <name> [--resource]`                      | A controller, optionally with the five resource actions              |
+| `add migration <name> [--create=] [--table=]`             | A timestamped file in `src/database/migrations`                      |
+| `add seeder`, `add factory`                               | Data for development and tests                                       |
+| `add job`, `add event`, `add listener`, `add command`     | Work outside a request                                               |
+| `add mail`, `add notification`                            | Messages                                                             |
+| `add middleware`, `add request`, `add rule`, `add policy` | Parts of a request                                                   |
+| `add view`, `add resource`                                | What a response contains: a page, or a record as JSON                |
+| `add provider`, `add config`                              | A service provider, or a configuration file                          |
+| `add class`, `add enum`, `add type`, `add error`          | Plain TypeScript                                                     |
+| `add test [--unit]`                                       | A test                                                               |
 
-Generated files are named in kebab-case and the kind is added when you leave it out: `make:controller Post` and `make:controller PostController` both create `src/controllers/post-controller.ts` with the class `PostController`. A name may include folders, as in `make:controller admin/Post`. An existing file is kept unless you pass `--force`.
+Give only a topic, as in `plinth db`, to list its commands.
+
+Generated files are named in kebab-case and the kind is added when you leave it out: `add controller Post` and `add controller PostController` both create `src/controllers/post-controller.ts` with the class `PostController`. A name may include folders, as in `add controller admin/Post`. An existing file is kept unless you pass `--force`.
 
 Commands that delete data ask first. In production, or without a terminal to ask on, they stop unless you pass `--force`.
 
@@ -509,7 +526,7 @@ Each package exports a function that returns its commands. They take functions, 
 
 ### Maintenance mode
 
-`plinth down` writes `storage/framework/down.json`. While that file exists, the `maintenanceMode()` middleware answers `503` to every request except `/up`, with a `Retry-After` header when you pass `--retry`. No restart is needed. With several servers, run it on each one, or put the file on a shared disk with `maintenanceMode({ file })`.
+`plinth app pause` writes `storage/framework/down.json`. While that file exists, the `maintenanceMode()` middleware answers `503` to every request except `/up`, with a `Retry-After` header when you pass `--retry`. No restart is needed. With several servers, run it on each one, or put the file on a shared disk with `maintenanceMode({ file })`.
 
 ## Testing commands
 

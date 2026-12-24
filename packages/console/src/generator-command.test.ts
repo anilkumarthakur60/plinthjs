@@ -8,7 +8,7 @@ import type { BoundInput } from './signature'
 
 /** A minimal generator used to exercise the base end to end. */
 class MakeWidgetCommand extends GeneratorCommand {
-  static override signature = 'make:widget {name} {--force}'
+  static override signature = 'add widget {name} {--force}'
   static override description = 'Create a widget'
 
   protected override stub(): string {
@@ -30,7 +30,7 @@ class MakeWidgetCommand extends GeneratorCommand {
 
 /** A generator that keeps the default `type()` derivation (constructor name minus `Command`). */
 class GadgetCommand extends GeneratorCommand {
-  static override signature = 'make:gadget {name}'
+  static override signature = 'add gadget {name}'
   static override description = ''
 
   protected override stub(): string {

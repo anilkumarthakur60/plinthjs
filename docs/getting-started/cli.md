@@ -8,18 +8,18 @@ A generated application already depends on it, so inside a project you can run i
 
 ```bash
 npx plinth list
-npx plinth migrate
-npx plinth make:controller PostController --resource
+npx plinth db migrate
+npx plinth add controller PostController --resource
 ```
 
-With pnpm you can leave out `npx`: `pnpm plinth migrate`. The generated `package.json` also has a `plinth` script, so `npm run plinth -- migrate` works too.
+With pnpm you can leave out `npx`: `pnpm plinth db migrate`. The generated `package.json` also has a `plinth` script, so `npm run plinth -- db migrate` works too.
 
 ## Installing it
 
-The scaffold adds `@plinthjs/cli` to `devDependencies` and `tsx` to `dependencies`. To add it to an existing project:
+The scaffold adds `@plinthjs/cli` and `tsx` to `dependencies`, so a production-only install has them. To add it to an existing project:
 
 ```bash
-pnpm add -D @plinthjs/cli tsx
+pnpm add @plinthjs/cli tsx
 ```
 
 To use `plinth` from any folder, including to create new applications, install it globally:
@@ -41,10 +41,10 @@ plinth new blog
 | ------------------------ | ---------------------------------------------------------------------------------------------------- |
 | `plinth new [name]`      | Creates an application, asking what it needs to know. Takes the same flags as `create-plinthjs-app`. |
 | `plinth dev`             | Starts the app and restarts it on changes. Also starts Vite when the app has a frontend.             |
-| `plinth start`           | Starts the app once.                                                                                 |
+| `plinth start`           | Starts the built app. Run `plinth build` first.                                                      |
 | `plinth build`           | Builds the app, and its frontend when it has one.                                                    |
 | `plinth test [options]`  | Runs the tests. Options go to the test runner: `plinth test --watch`.                                |
-| `plinth typecheck`       | Checks the types.                                                                                    |
+| `plinth check`           | Checks the types.                                                                                    |
 | `plinth about`           | Shows the project, Node version, console entry and `@plinthjs/*` packages.                           |
 | `plinth help [command]`  | Prints the built-in help, or how to use one of the app's commands.                                   |
 | `plinth --version`       | Prints the CLI version. Also `-v`.                                                                   |
@@ -58,7 +58,7 @@ plinth new blog --react --mysql # asks only what is left
 plinth about
 ```
 
-`dev`, `start`, `build`, `test` and `typecheck` run the scripts of the same name in your `package.json`, so change a script and the command follows. `dev` and `build` also run `frontend:dev` and `frontend:build` when they exist.
+`dev`, `start`, `build` and `test` run the scripts of the same name in your `package.json`, and `check` runs `typecheck`, so change a script and the command follows. `dev` and `build` also run `frontend:dev` and `frontend:build` when they exist.
 
 `plinth new` is interactive in a terminal: it asks for the project name, the starter, the frontend, the database, whether to initialise git and install dependencies, which package manager to use, and whether to run the migrations. See [Installation](/getting-started/installation#the-interview) for each question and the flags that answer them ahead of time.
 
@@ -82,14 +82,21 @@ Packages
 Every command that is not built in goes to your application's console entry, with the rest of the arguments unchanged. The command runs in the project root and its exit code is passed back, so `plinth` works in scripts and CI:
 
 ```bash
-plinth migrate --seed
+plinth db migrate --seed
 echo $?   # the exit code of the migrate command
 ```
 
 Add `--help` to any command to see its arguments and options:
 
 ```bash
-plinth make:model --help
+plinth add model --help
+```
+
+Commands are grouped by topic. Give only the topic to see what it has:
+
+```bash
+plinth db
+plinth add
 ```
 
 A mistyped command suggests the closest ones. A command that fails prints one line and exits with `1`; add `--verbose` to see the whole error.

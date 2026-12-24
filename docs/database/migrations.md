@@ -9,7 +9,7 @@ The pieces fit together like this:
 - A `Migration` class describes one change using the `Schema` builder.
 - The `Schema` builder creates, alters and drops tables, columns, indexes and foreign keys, and compiles them to the SQL of whichever database you use.
 - A `Migrator` runs, rolls back and reports on a list of migrations, recording them in a `migrations` table.
-- Console commands (`migrate`, `migrate:rollback`, and others) wrap the `Migrator` for the command line.
+- Console commands (`db migrate`, `db undo`, and others) wrap the `Migrator` for the command line.
 
 ```bash
 pnpm add @plinthjs/database
@@ -44,14 +44,14 @@ Name files with a sortable timestamp prefix, such as `2024_01_05_090307_create_u
 
 ### Generating a migration
 
-`make:migration` writes a timestamped file from a stub. The stub depends on the name: `create_widgets_table` produces a `schema.create('widgets', ...)` stub, `add_email_to_users_table` produces a `schema.table('users', ...)` stub, and any other name produces an empty one. `--create=widgets` or `--table=widgets` set the table explicitly.
+`add migration` writes a timestamped file from a stub. The stub depends on the name: `create_widgets_table` produces a `schema.create('widgets', ...)` stub, `add_email_to_users_table` produces a `schema.table('users', ...)` stub, and any other name produces an empty one. `--create=widgets` or `--table=widgets` set the table explicitly.
 
 ```bash
-npx plinth make:migration create_posts_table
-npx plinth make:migration add_slug_to_posts_table
+npx plinth add migration create_posts_table
+npx plinth add migration add_slug_to_posts_table
 ```
 
-In a generated application the file lands in `src/database/migrations/`, and `make:migration create_posts_table --create=posts` (using `--create` to name the table) writes a create stub for `posts`. The command in `@plinthjs/database` writes to `database/migrations` by default and accepts a `--path` option. See [Running migrations](#running-migrations) for how the commands are wired.
+In a generated application the file lands in `src/database/migrations/`, and `add migration create_posts_table --create=posts` (using `--create` to name the table) writes a create stub for `posts`. The command in `@plinthjs/database` writes to `database/migrations` by default and accepts a `--path` option. See [Running migrations](#running-migrations) for how the commands are wired.
 
 ## Creating tables
 
@@ -367,7 +367,7 @@ await schema.drop('users')
 await schema.dropIfExists('users')
 ```
 
-`dropAllTables()` and `dropAllViews()` clear a whole database; they are what `migrate:fresh` uses.
+`dropAllTables()` and `dropAllViews()` clear a whole database; they are what `db rebuild` uses.
 
 ### Conditional changes
 
@@ -467,9 +467,9 @@ You have two ways out. The cleaner one is a database of its own for the app. If 
 const migrator = new Migrator(db, { table: 'plinth_migrations' })
 ```
 
-The other tool's `migrations` table is never read or written. In a generated app, set `DB_MIGRATIONS_TABLE=plinth_migrations` in `.env`; the `migrate`, `migrate:rollback`, `migrate:refresh` and `migrate:status` commands all use it. For the packaged commands, pass `migrationsTable` to `migrateCommands(connection, { migrationsTable: 'plinth_migrations' })`.
+The other tool's `migrations` table is never read or written. In a generated app, set `DB_MIGRATIONS_TABLE=plinth_migrations` in `.env`; the `migrate`, `db undo`, `db redo` and `db status` commands all use it. For the packaged commands, pass `migrationsTable` to `migrateCommands(connection, { migrationsTable: 'plinth_migrations' })`.
 
-Be careful with `migrate:fresh` on a shared database: it drops every table in the database, including the other tool's.
+Be careful with `db rebuild` on a shared database: it drops every table in the database, including the other tool's.
 
 ### Reporting status
 
@@ -537,28 +537,28 @@ import { migrateCommands, sqliteConnection } from '@plinthjs/database'
 
 const db = sqliteConnection()
 
-// migrate, migrate:rollback, migrate:reset, migrate:refresh, migrate:fresh, migrate:status, make:migration
+// db migrate, db undo, db reset, db redo, db rebuild, db status, add migration
 const kernel = createKernel(migrateCommands(db, { migrationsPath: 'src/database/migrations' }))
 ```
 
-`connection` can also be a function that returns the connection (or a promise of it), which is called the first time a command needs it, so the database is only opened when a command runs: `migrateCommands(() => app.make(DB))`. `databaseCommands(connection, options)` adds `db:seed` and `make:seeder` (see [Seeding](/database/seeding#with-the-packaged-commands)). Without a bound connection a command exits with an error that names these factories.
+`connection` can also be a function that returns the connection (or a promise of it), which is called the first time a command needs it, so the database is only opened when a command runs: `migrateCommands(() => app.make(DB))`. `databaseCommands(connection, options)` adds `db seed` and `add seeder` (see [Seeding](/database/seeding#with-the-packaged-commands)). Without a bound connection a command exits with an error that names these factories.
 
 You can still bind one class by hand: `new MigrateCommand().usingConnection(db)`, or `.usingPath(directory)` for the default directory.
 
-| Command            | Options                                             | What it does                                  |
-| ------------------ | --------------------------------------------------- | --------------------------------------------- |
-| `migrate`          | `--path=`, `--pretend`                              | run pending migrations                        |
-| `migrate:rollback` | `--step=`, `--batch=`, `--path=`, `--pretend`       | undo the last batch, or a step or batch count |
-| `migrate:status`   | `--path=`                                           | list each migration and whether it has run    |
-| `migrate:reset`    | `--path=`, `--pretend`, `--force`                   | roll back every migration                     |
-| `migrate:refresh`  | `--step=`, `--path=`, `--pretend`, `--force`        | roll back, then run again                     |
-| `migrate:fresh`    | `--path=`, `--pretend`, `--force`                   | drop all tables, then run all migrations      |
-| `make:migration`   | name, `--create=`, `--table=`, `--path=`, `--force` | write a new migration file                    |
+| Command         | Options                                             | What it does                                  |
+| --------------- | --------------------------------------------------- | --------------------------------------------- |
+| `db migrate`    | `--path=`, `--pretend`                              | run pending migrations                        |
+| `db undo`       | `--step=`, `--batch=`, `--path=`, `--pretend`       | undo the last batch, or a step or batch count |
+| `db status`     | `--path=`                                           | list each migration and whether it has run    |
+| `db reset`      | `--path=`, `--pretend`, `--force`                   | roll back every migration                     |
+| `db redo`       | `--step=`, `--path=`, `--pretend`, `--force`        | roll back, then run again                     |
+| `db rebuild`    | `--path=`, `--pretend`, `--force`                   | drop all tables, then run all migrations      |
+| `add migration` | name, `--create=`, `--table=`, `--path=`, `--force` | write a new migration file                    |
 
-`--path` is the migrations directory, which defaults to `database/migrations`. The destructive commands (`reset`, `refresh`, `fresh`) ask for confirmation, `--force` skips the question, and when `NODE_ENV` is `production` they refuse to run at all unless you pass `--force`. With `--pretend`, a command prints the SQL it would run.
+`--path` is the migrations directory, which defaults to `database/migrations`. The destructive commands (`db reset`, `db redo`, `db rebuild`) ask for confirmation, `--force` skips the question, and when `NODE_ENV` is `production` they refuse to run at all unless you pass `--force`. With `--pretend`, a command prints the SQL it would run.
 
 ```bash
-migrate:status
+db status
 # +--------------------------------------------+----------------+
 # | Migration                                  | Batch / Status |
 # +--------------------------------------------+----------------+
@@ -570,8 +570,8 @@ migrate:status
 You can also run one in-process, for example from a test, with `kernel.call(name, argv)`:
 
 ```ts
-await kernel.call('migrate', ['--pretend'])
-await kernel.call('migrate:fresh', ['--force'])
+await kernel.call('db migrate', ['--pretend'])
+await kernel.call('db rebuild', ['--force'])
 ```
 
 See [Console](/digging-deeper/console) for the kernel and how commands are built.
@@ -581,14 +581,14 @@ See [Console](/digging-deeper/console) for the kernel and how commands are built
 A generated app registers these commands in `src/routes/console.ts`, with migrations in `src/database/migrations` and seeders in `src/database/seeders`:
 
 ```bash
-npx plinth migrate --seed            # run what is pending, then the database seeder
-npx plinth migrate:status
-npx plinth migrate:rollback          # undoes the whole last batch
-npx plinth migrate:rollback --step=3 # undoes the last three migrations
-npx plinth migrate:refresh --seed    # roll everything back, migrate again, seed
-npx plinth migrate:fresh --seed      # drop every table, migrate, seed
-npx plinth make:migration create_posts_table --create=posts
-npx plinth make:migration add_slug_to_posts_table --table=posts
+npx plinth db migrate --seed            # run what is pending, then the database seeder
+npx plinth db status
+npx plinth db undo          # undoes the whole last batch
+npx plinth db undo --step=3 # undoes the last three migrations
+npx plinth db redo --seed    # roll everything back, migrate again, seed
+npx plinth db rebuild --seed      # drop every table, migrate, seed
+npx plinth add migration create_posts_table --create=posts
+npx plinth add migration add_slug_to_posts_table --table=posts
 ```
 
 `reset`, `refresh` and `fresh` ask first. Pass `--force` in scripts and in production.

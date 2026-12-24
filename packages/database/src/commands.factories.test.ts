@@ -78,7 +78,7 @@ describe('migrateCommands / seedCommands - no subclassing needed', () => {
       `import { Migration } from '../../migrations'\nexport default class extends Migration {\n async up(s) { await s.create('widgets', (t) => t.id()) }\n async down(s) { await s.dropIfExists('widgets') }\n}\n`,
     )
     const commands = migrateCommands(db, { migrationsPath: migrations })
-    const { code, out } = await run(commands, ['migrate'])
+    const { code, out } = await run(commands, ['db', 'migrate'])
     expect(out).not.toContain('No database connection')
     expect(code).toBe(0)
     expect(await new Schema(db).hasTable('widgets')).toBe(true)
@@ -90,19 +90,16 @@ describe('migrateCommands / seedCommands - no subclassing needed', () => {
     for (const command of commands) kernel.register(command)
     expect(kernel.names()).toEqual(
       expect.arrayContaining([
-        'migrate',
-        'migrate:rollback',
-        'migrate:reset',
-        'migrate:refresh',
-        'migrate:fresh',
-        'migrate:status',
-        'make:migration',
+        'db migrate',
+        'db undo',
+        'db reset',
+        'db redo',
+        'db rebuild',
+        'db status',
+        'add migration',
       ]),
     )
-    const { code, out } = await run(commands, [
-      'migrate:status',
-      '--path=' + path.join(dir, 'none'),
-    ])
+    const { code, out } = await run(commands, ['db status', '--path=' + path.join(dir, 'none')])
     expect(code).toBe(0)
     expect(out).toContain('No migrations found.')
   })
@@ -141,7 +138,7 @@ describe('migrateCommands / seedCommands - no subclassing needed', () => {
       migrationsPath: migrations,
       migrationsTable: 'plinth_migrations',
     })
-    const { code } = await run(commands, ['migrate'])
+    const { code } = await run(commands, ['db', 'migrate'])
     expect(code).toBe(0)
     expect(await new Schema(db).hasTable('widgets')).toBe(true)
     expect(await db.table('plinth_migrations').pluck('name')).toEqual([
@@ -150,7 +147,7 @@ describe('migrateCommands / seedCommands - no subclassing needed', () => {
     expect(await db.table('migrations').get()).toEqual([])
   })
 
-  it('db:seed runs DatabaseSeeder from the seeders directory and --class picks another', async () => {
+  it('db seed runs DatabaseSeeder from the seeders directory and --class picks another', async () => {
     const seeders = path.join(dir, 'seeders')
     await mkdir(seeders)
     const write = (name: string, label: string): Promise<void> =>
@@ -163,18 +160,18 @@ describe('migrateCommands / seedCommands - no subclassing needed', () => {
     await db.statement('create table seen (label text)')
 
     const commands = seedCommands(db, { seedersPath: seeders })
-    expect((await run(commands, ['db:seed'])).code).toBe(0)
-    expect((await run(commands, ['db:seed', '--class=ExtraSeeder'])).code).toBe(0)
+    expect((await run(commands, ['db', 'seed'])).code).toBe(0)
+    expect((await run(commands, ['db', 'seed', '--class=ExtraSeeder'])).code).toBe(0)
     expect((await db.table('seen').orderBy('label').get()).map((r) => r['label'])).toEqual([
       'default',
       'extra',
     ])
-    const missing = await run(commands, ['db:seed', '--class=Nope'])
+    const missing = await run(commands, ['db', 'seed', '--class=Nope'])
     expect(missing.code).toBe(1)
     expect(missing.out).toContain('was not found')
   })
 
-  it('db:seed accepts an injected seeder and refuses production without --force', async () => {
+  it('db seed accepts an injected seeder and refuses production without --force', async () => {
     class Inline extends Seeder {
       async run(connection: Connection): Promise<void> {
         await connection.statement('create table inline_seen (id integer)')
@@ -196,7 +193,7 @@ describe('migrateCommands / seedCommands - no subclassing needed', () => {
     expect(await new Schema(db).hasTable('inline_seen')).toBe(true)
   })
 
-  it('make:seeder writes a Seeder stub; databaseCommands bundles every command', () => {
+  it('add seeder writes a Seeder stub; databaseCommands bundles every command', () => {
     const files = new InMemoryFilesystem()
     const command: Command = new MakeSeederCommand().usingFilesystem(files)
     command.bind(
@@ -205,6 +202,21 @@ describe('migrateCommands / seedCommands - no subclassing needed', () => {
     )
     expect(command.handle()).toBe(0)
     expect(files.get('seeds/user.ts')).toContain('export class User extends Seeder')
-    expect(databaseCommands(db)).toHaveLength(12)
+    expect(databaseCommands(db)).toHaveLength(13)
+  })
+
+  it('db query prints rows, and asks before a change', async () => {
+    const commands = databaseCommands(db)
+    await run(commands, ['db query', 'create table notes (id integer, body text)', '--force'])
+    const refused = await run(commands, ['db query', "insert into notes values (1, 'hi')"])
+    expect(refused.code).toBe(1)
+    const changed = await run(commands, [
+      'db query',
+      "insert into notes values (1, 'hi')",
+      '--force',
+    ])
+    expect(changed.out).toContain('Rows changed: 1')
+    const read = await run(commands, ['db query', 'select * from notes'])
+    expect(read.out).toContain('hi')
   })
 })

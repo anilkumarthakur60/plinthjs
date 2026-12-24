@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process'
+import { existsSync } from 'node:fs'
 import path from 'node:path'
 
 import { declaredPlinthPackages, findProject, readJson } from './project.js'
@@ -81,10 +82,10 @@ Usage:
 Built-in commands:
   new [name] [options]   Create a new application; asks what it needs to know
   dev                    Start the app, restarting on changes (and Vite, if it has a frontend)
-  start                  Start the app once
+  start                  Start the built app; run build first
   build                  Build the app (and its frontend)
   test [options]         Run the tests
-  typecheck              Check the types
+  check                  Check the types
   about                  Show the project, Node and package details
   help [command]         Show this help, or how to use one of the app's commands
 
@@ -134,7 +135,7 @@ const SCRIPTS: Readonly<Record<string, readonly string[]>> = {
   start: ['start'],
   build: ['build', 'frontend:build'],
   test: ['test'],
-  typecheck: ['typecheck'],
+  check: ['typecheck'],
 }
 
 async function runScripts(
@@ -151,6 +152,16 @@ async function runScripts(
   if (scripts.length === 0) {
     context.io.err(`plinth: package.json has no "${command}" script.`)
     return 1
+  }
+  // Say what is missing instead of letting Node fail to find the file.
+  if (command === 'start') {
+    const bundle = /\bdist\/[\w.-]+/.exec(
+      String((declared as Record<string, unknown>)['start']),
+    )?.[0]
+    if (bundle !== undefined && !existsSync(path.join(project.root, bundle))) {
+      context.io.err(`plinth: ${bundle} does not exist yet. Run "plinth build" first.`)
+      return 1
+    }
   }
   const run = (name: string): Promise<number> =>
     context.spawner.run(

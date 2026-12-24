@@ -36,7 +36,7 @@ schedule.exec('node', ['scripts/report.js', '--daily']) // run a shell command
 `command()` only labels the callback with a name. It does not look anything up, so if you want to run a console command, call the kernel yourself:
 
 ```ts
-schedule.command('migrate:status', () => kernel.call('migrate:status')).daily()
+schedule.command('db status', () => kernel.call('db status')).daily()
 ```
 
 A task callback may be `async`. Whatever it returns is available to the output hooks if it is a string.
@@ -311,16 +311,16 @@ await schedule.runDueEvents(new Date())
 A generated app has commands for this. Define tasks in `src/routes/schedule.ts`, then pick one:
 
 ```bash
-npx plinth schedule:work   # keeps running and starts each task on time; run it as a service
-npx plinth schedule:run    # runs what is due this minute, then exits; call it from cron
-npx plinth schedule:list   # shows each task and when it runs next
+npx plinth schedule watch   # keeps running and starts each task on time; run it as a service
+npx plinth schedule tick    # runs what is due this minute, then exits; call it from cron
+npx plinth schedule list   # shows each task and when it runs next
 ```
 
 ```bash
-* * * * * cd /path/to/app && npx plinth schedule:run
+* * * * * cd /path/to/app && npx plinth schedule tick
 ```
 
-`schedule:work` finishes the tasks in hand on Ctrl+C or SIGTERM. Elsewhere, register `scheduleCommands(() => schedule)` on your [console kernel](/digging-deeper/console), or call `runDueEvents` once a minute yourself.
+`schedule watch` finishes the tasks in hand on Ctrl+C or SIGTERM. Elsewhere, register `scheduleCommands(() => schedule)` on your [console kernel](/digging-deeper/console), or call `runDueEvents` once a minute yourself.
 
 If you want an error to surface instead of being swallowed, call `event.run(now)` yourself. It runs the task, fires the hooks and rethrows. `schedule.run(now)` runs every due task without checking conditions and stops at the first failure.
 

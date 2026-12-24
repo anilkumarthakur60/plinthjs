@@ -1,5 +1,5 @@
 /**
- * `MigrationCommand` - the shared base every `migrate:*` command extends. On top of the connection
+ * `MigrationCommand` - the shared base `db migrate` and its relatives extend. On top of the connection
  * seam of {@link DatabaseCommand} it owns the migration set to run (loaded from disk by default,
  * swappable for tests) and the default migrations directory.
  */
@@ -51,10 +51,10 @@ export abstract class MigrationCommand extends DatabaseCommand {
     return loadMigrations(this.migrationsPath())
   }
 
-  /** Run `db:seed` when `--seed` was passed, and return the exit code. */
+  /** Run `db seed` when `--seed` was passed, and return the exit code. */
   protected async seedIfAsked(): Promise<number> {
     if (this.option('seed') !== true || this.isPretending()) return 0
-    return this.call('db:seed', this.option('force') === true ? ['--force'] : [])
+    return this.call('db seed', this.option('force') === true ? ['--force'] : [])
   }
 
   /** Whether `--pretend` was passed. */

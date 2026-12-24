@@ -1,6 +1,6 @@
 /**
  * `DatabaseCommand` - the base for every packaged command that talks to a {@link Connection}
- * (`migrate:*`, `db:seed`). The console Kernel builds commands with a bare `new`, so the connection
+ * (`db migrate` and its relatives, `db seed`). The console Kernel builds commands with a bare `new`, so the connection
  * cannot come through a constructor: it is bound with {@link usingConnection}, which the
  * {@link databaseCommands} factory does for you.
  */
@@ -53,7 +53,7 @@ export abstract class DatabaseCommand extends Command {
   }
 
   /**
-   * Confirm before running a destructive command - it always asks (a stray `migrate:fresh` is
+   * Confirm before running a destructive command - it always asks (a stray `db rebuild` is
    * destructive against any database), `--force` skips the prompt, and production (`APP_ENV`, else `NODE_ENV`)
    * refuses outright unless forced.
    */

@@ -21,7 +21,7 @@ const key = Encrypter.generateKeyBase64()
 // => 'base64:Zk3...=' (51 characters)
 ```
 
-Store the key outside your source code, for example as `APP_KEY` in your `.env` file. The generated application ships a `key:generate` console command that writes a fresh `APP_KEY` into `.env`, reads it through `config/app.ts`, and refuses to serve in production when the key is empty. See [Console](/digging-deeper/console) and [Configuration](/getting-started/configuration).
+Store the key outside your source code, for example as `APP_KEY` in your `.env` file. The generated application ships a `app key` console command that writes a fresh `APP_KEY` into `.env`, reads it through `config/app.ts`, and refuses to serve in production when the key is empty. See [Console](/digging-deeper/console) and [Configuration](/getting-started/configuration).
 
 The constructor accepts the key in three forms:
 

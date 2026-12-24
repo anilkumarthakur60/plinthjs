@@ -37,7 +37,7 @@ beautiful landing page, complete session authentication (register / login / logo
 and validated, scrypt-hashed passwords), and a protected dashboard, all baked in. Every generated
 app keeps all of its code under `src/` (`controllers`, `middleware`, `providers`, `models`,
 `commands`, `bootstrap/`, `config/`, `database/{migrations,seeders,factories}`, `resources/`,
-`routes/`, `server.ts`), with `public/`, `storage/` and `tests/` at the root and a `plinth` console (`npx plinth migrate`), the full default
+`routes/`, `server.ts`), with `public/`, `storage/` and `tests/` at the root and a `plinth` console (`npx plinth db migrate`), the full default
 config tree (`config/app`, `auth`, `cache`, `database`, `filesystems`, `hashing`, `logging`, `mail`,
 `queue`, `services`, `session`) loaded from `.env`. The default database is **SQLite** (zero-config,
 via `node:sqlite`), with **MySQL/MariaDB** configured and ready - flip `DB_CONNECTION=mysql` in `.env`

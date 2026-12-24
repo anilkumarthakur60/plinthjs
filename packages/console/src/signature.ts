@@ -1,6 +1,6 @@
 /**
  * Signature parsing. A command's `signature`
- * string (e.g. `'mail:send {user} {--queue} {--id=} {--times=1} {extra*}'`) is split into the
+ * string (e.g. `'mail send {user} {--queue} {--id=} {--times=1} {extra*}'`) is split into the
  * command name plus typed argument and option definitions, then bound to an argv token list at
  * dispatch time.
  *
@@ -48,7 +48,7 @@ export interface OptionDefinition {
 
 /** A fully parsed signature - the command name plus its argument and option definitions. */
 export interface ParsedSignature {
-  /** The command name (the part before the first `{` token), e.g. `mail:send`. */
+  /** The command name (the part before the first `{` token), e.g. `mail send`. */
   name: string
   /** The positional argument definitions, in declaration order. */
   arguments: ArgumentDefinition[]

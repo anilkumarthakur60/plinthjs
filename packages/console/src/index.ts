@@ -19,7 +19,12 @@ export const VERSION = '0.1.0'
 export { Command, type CommandClass, type CommandRunner } from './command'
 export { type Filesystem, InMemoryFilesystem, NodeFilesystem } from './filesystem'
 export { GeneratorCommand, renderStub } from './generator-command'
-export { appCommands, KeyGenerateCommand, type ReadableConfig } from './app-commands'
+export {
+  type AppCommandsOptions,
+  appCommands,
+  KeyGenerateCommand,
+  type ReadableConfig,
+} from './app-commands'
 export { ArrayInput, Input, type InputOptions, type InputSource } from './input'
 export { StdinInput, type StdinInputOptions } from './stdin-input'
 export { createKernel, Kernel, type KernelOptions } from './kernel'

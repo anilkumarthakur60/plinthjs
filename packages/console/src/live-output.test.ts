@@ -51,7 +51,7 @@ describe('in-place redraw on a TTY', () => {
 
 describe('GeneratorCommand filesystem', () => {
   class MakeThing extends GeneratorCommand {
-    static override signature = 'make:thing {name}'
+    static override signature = 'add thing {name}'
     static override description = ''
     protected override stub(): string {
       return 'thing {{ name }}'
@@ -67,7 +67,7 @@ describe('GeneratorCommand filesystem', () => {
   it('the kernel injects its filesystem without subclassing', async () => {
     const files = new InMemoryFilesystem()
     const kernel = createKernel([MakeThing], { files })
-    expect(await kernel.call('make:thing', ['a'], new BufferedOutput())).toBe(0)
+    expect(await kernel.call('add thing', ['a'], new BufferedOutput())).toBe(0)
     expect(files.get('things/a.txt')).toBe('thing a')
   })
 
@@ -75,7 +75,7 @@ describe('GeneratorCommand filesystem', () => {
     const files = new InMemoryFilesystem()
     GeneratorCommand.defaultFilesystem = files
     try {
-      await createKernel([MakeThing]).call('make:thing', ['b'], new BufferedOutput())
+      await createKernel([MakeThing]).call('add thing', ['b'], new BufferedOutput())
       expect(files.get('things/b.txt')).toBe('thing b')
     } finally {
       GeneratorCommand.defaultFilesystem = undefined

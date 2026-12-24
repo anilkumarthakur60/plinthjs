@@ -728,7 +728,7 @@ export const welcomeView: string = `@extends('layouts.app')
       <li><strong>Add a route</strong> <span>Point a URL at a controller in <code>src/<wbr />routes/<wbr />web.ts</code></span></li>
       <li>
         <strong>Store something</strong>
-        <span><code>npx plinth make:migration create_posts_table</code>, then <code>npx plinth migrate</code></span>
+        <span><code>npx plinth add migration create_posts_table</code>, then <code>npx plinth db migrate</code></span>
       </li>
     </ol>
   @endif
@@ -786,7 +786,7 @@ export const loginView: string = `@extends('layouts.app')
     <p>Welcome back to {{ appName }}.</p>
     @if (demoEmail)
       <p class="notice">
-        The demo account is filled in for you. If it does not exist yet, run <code>npx plinth db:seed</code>.
+        The demo account is filled in for you. If it does not exist yet, run <code>npx plinth db seed</code>.
       </p>
     @endif
     <form class="form" method="POST" action="/login">

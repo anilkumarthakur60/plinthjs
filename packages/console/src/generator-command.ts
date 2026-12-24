@@ -1,5 +1,5 @@
 /**
- * `GeneratorCommand`. A `make:*`
+ * `GeneratorCommand`. A `add *`
  * command renders a stub string by substituting `{{ placeholder }}` tokens, then writes the result
  * through the injectable {@link Filesystem} seam (default {@link NodeFilesystem}). Subclasses supply
  * the {@link GeneratorCommand.stub}, the target {@link GeneratorCommand.getPath}, and the
@@ -24,7 +24,7 @@ export function renderStub(stub: string, replacements: Record<string, string>): 
 }
 
 /**
- * `GeneratorCommand` - the abstract base for `make:*` commands. Subclasses set the static
+ * `GeneratorCommand` - the abstract base for `add *` commands. Subclasses set the static
  * `signature`/`description` (the signature should declare a `{name}` argument and may add a
  * `{--force}` flag), then implement {@link GeneratorCommand.stub}, {@link GeneratorCommand.getPath},
  * and {@link GeneratorCommand.replacements}. The {@link GeneratorCommand.filesystem} seam defaults to

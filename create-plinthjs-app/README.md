@@ -17,7 +17,7 @@ npx  create-plinthjs-app blog            # equivalent, explicit
 
 cd blog
 npm install
-npx plinth migrate               # create the SQLite schema (storage/database.sqlite)
+npx plinth db migrate               # create the SQLite schema (storage/database.sqlite)
 npm run dev                           # boots an HTTP server on node:http (default :3000)
 ```
 
@@ -61,7 +61,7 @@ a typical starter kit does, but baked in:
   light and dark themes. The colours are variables at the top of
   `src/resources/views/partials/styles.html`.
 - **A queue** - signing up sends a welcome email as a job. Set `QUEUE_CONNECTION` to `database` or
-  `redis` and run `npx plinth queue:work` to process jobs in the background.
+  `redis` and run `npx plinth jobs run` to process jobs in the background.
 - **Complete authentication** - register, login, and logout, built on `@plinthjs/auth`'s
   `SessionGuard`, `@plinthjs/session` (file-backed sessions), and scrypt password hashing via
   `@plinthjs/encryption`. Forms are CSRF-protected and validated with `@plinthjs/validation`, with
@@ -107,7 +107,7 @@ blog/
 │   ├── providers/               # app and auth service providers
 │   ├── auth/                    # web stack: the database user provider
 │   ├── models/user.ts           # typed query-builder helper
-│   ├── commands/                # migrate, db:seed, route:list, make:*, ... (one file each)
+│   ├── commands/                # migrate, db seed, app routes, add *, ... (one file each)
 │   ├── support/                 # container, http, view, auth helpers
 │   ├── bootstrap/{env.ts, app.ts, providers.ts}   # loads .env, then boots the app
 │   ├── config/                      # app, auth, cache, database, filesystems, hashing,
@@ -166,7 +166,7 @@ npm install mysql2          # the driver lives in your app (the framework stays 
 #   DB_DATABASE=your_db
 #   DB_USERNAME=root
 #   DB_PASSWORD=secret
-npx plinth migrate     # builds the schema with MySQL's SQL grammar
+npx plinth db migrate     # builds the schema with MySQL's SQL grammar
 ```
 
 `AppServiceProvider` reads `config/database.ts` and builds the connection for the selected driver:
@@ -182,15 +182,15 @@ Every app is run with the `plinth` command (`@plinthjs/cli`). `npx plinth` shows
 
 ```bash
 npx plinth dev                             # also: start, build, test, typecheck
-npx plinth make:model Post --all           # model, migration, controller, factory, seeder
-npx plinth migrate --seed
-npx plinth queue:work
-npx plinth schedule:work
-npx plinth route:list
+npx plinth add model Post --all           # model, migration, controller, factory, seeder
+npx plinth db migrate --seed
+npx plinth jobs run
+npx plinth schedule watch
+npx plinth app routes
 ```
 
 The framework's commands are registered in `src/routes/console.ts`. Your own go in `src/commands/`,
-where they are loaded for you (`npx plinth make:command` creates one).
+where they are loaded for you (`npx plinth add command` creates one).
 
 ## Requirements
 
@@ -207,9 +207,7 @@ The generated `package.json` pins `@plinthjs/*` at `^0.1.0`, so a plain `npm ins
 - Link the local build into the project's `node_modules/@plinthjs/*` (the framework packages ship a
   built `dist/`) and run with `tsx`.
 
-`npm start` runs the TypeScript sources through `tsx`, which the generated app lists under
-`dependencies` (not `devDependencies`) so a production-only install can still start it. `npm run
-build` bundles `src/server.ts` with tsup if you prefer to run the built output with `node`.
+`npm run build` bundles `src/server.ts` into `dist/server.js`, and `npm start` runs that file with Node.
 
 After publishing (`pnpm release`), `npm install && npm run dev` just works, anywhere.
 

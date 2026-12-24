@@ -15,7 +15,7 @@ describe('parseSignature - command name', () => {
   })
 
   it('trims whitespace around the name', () => {
-    expect(parseSignature('  cache:clear  ').name).toBe('cache:clear')
+    expect(parseSignature('  cache clear  ').name).toBe('cache clear')
   })
 
   it('throws when the signature has no command name', () => {

@@ -275,8 +275,8 @@ describe('nextSteps', () => {
     expect(nextSteps(base, { installed: false, migrated: false })).toEqual([
       'cd blog',
       'pnpm install',
-      'pnpm exec plinth migrate',
-      'pnpm exec plinth db:seed',
+      'pnpm exec plinth db migrate',
+      'pnpm exec plinth db seed',
       'pnpm run dev',
     ])
   })
@@ -294,13 +294,13 @@ describe('nextSteps', () => {
       { installed: true, migrated: false },
     )
     expect(steps[1]).toContain('DB_HOST')
-    expect(steps).toContain('npx plinth migrate')
+    expect(steps).toContain('npx plinth db migrate')
   })
 
   it('adds the frontend dev server for a single page app', () => {
     const steps = nextSteps({ ...base, frontend: 'react' }, { installed: true, migrated: true })
     expect(steps.some((step) => step.startsWith('pnpm run frontend:dev'))).toBe(true)
-    expect(steps).not.toContain('pnpm exec plinth db:seed')
+    expect(steps).not.toContain('pnpm exec plinth db seed')
   })
 })
 

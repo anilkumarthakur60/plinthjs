@@ -46,7 +46,7 @@ describe('MakeClassCommand', () => {
     }
     const kernel = createKernel([InMemoryMakeClass])
 
-    const code = await kernel.call('make:class', ['Invoice'], out)
+    const code = await kernel.call('add class', ['Invoice'], out)
     expect(code).toBe(0)
     expect(fs.get('src/Invoice.ts')).toBe('export class Invoice {\n  //\n}\n')
   })
@@ -62,7 +62,7 @@ describe('MakeClassCommand', () => {
     }
     const kernel = createKernel([InMemoryMakeClass])
 
-    const code = await kernel.call('make:class', ['Invoice', '--force'], out)
+    const code = await kernel.call('add class', ['Invoice', '--force'], out)
     expect(code).toBe(0)
     expect(fs.get('src/Invoice.ts')).toBe('export class Invoice {\n  //\n}\n')
   })

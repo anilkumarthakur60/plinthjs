@@ -1,5 +1,5 @@
 /**
- * `MakeClassCommand` - a concrete {@link GeneratorCommand}, the `make:class` equivalent.
+ * `MakeClassCommand` - a concrete {@link GeneratorCommand}, the `add class` equivalent.
  * It exists to prove the generator base end to end: given a name it renders a minimal class stub and
  * writes a `.ts` file under `src/`. The class name is normalised to StudlyCase via `@plinthjs/support`'s
  * {@link Str}.
@@ -20,7 +20,7 @@ const CLASS_STUB = `export class {{ class }} {
  * and a `--force` flag to allow overwriting, following the usual generator commands.
  */
 export class MakeClassCommand extends GeneratorCommand {
-  static override signature = 'make:class {name} {--force}'
+  static override signature = 'add class {name} {--force}'
   static override description = 'Create a new class'
 
   /** A minimal class definition with a single `{{ class }}` placeholder. */

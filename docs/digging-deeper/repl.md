@@ -152,7 +152,7 @@ The engine's bindings are copied onto the REPL context, so Node's `.help` and ta
 
 ### As a console command
 
-A generated app has it: `npx plinth repl` opens a session with `app`, `db` and `queue` available. Add your own names in `src/routes/console.ts`:
+A generated app has it: `npx plinth app shell` opens a session with `app`, `db` and `queue` available. Add your own names in `src/routes/console.ts`:
 
 ```ts
 .registerAll(replCommands(() => ({ app: app(), db: db(), queue: queue(), Str })))

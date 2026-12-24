@@ -1,7 +1,10 @@
-/** The `queue:*` console commands. */
+/** The `jobs` console commands. */
+import { setTimeout as sleep } from 'node:timers/promises'
+
 import { Command } from '@plinthjs/console'
 
 import { DurableQueue } from './durable-queue'
+import { WorkerControl } from './worker-control'
 
 import type { DatabaseFailedJobs } from './failed-jobs'
 import type { CommandClass } from '@plinthjs/console'
@@ -12,13 +15,17 @@ export interface QueueCommandsOptions {
   queue: () => object
   /** Where jobs that ran out of attempts are kept. */
   failed: () => DatabaseFailedJobs
+  /** The file workers on this server watch for `jobs pause` and `jobs restart`. */
+  controlFile?: string
 }
 
 /**
- * `queue:work`, `queue:clear`, `queue:failed`, `queue:retry`, `queue:forget` and `queue:flush`, ready
- * to register on a console kernel.
+ * The `jobs` commands: run, status, pause, resume, restart, clear, failed, retry and discard. Ready to
+ * register on a console kernel.
  */
 export function queueCommands(options: QueueCommandsOptions): CommandClass[] {
+  const control = new WorkerControl(options.controlFile)
+
   abstract class QueueCommand extends Command {
     /** The queue, or `undefined` (after saying why) when jobs are not stored. */
     protected durable(): DurableQueue | undefined {
@@ -54,7 +61,7 @@ export function queueCommands(options: QueueCommandsOptions): CommandClass[] {
   return [
     class extends QueueCommand {
       static override signature =
-        'queue:work {--queue= : Queues to work, first ones first, as in high,default} {--stop-when-empty : Exit once nothing is due} {--max-jobs= : Exit after this many jobs} {--sleep=1 : Seconds to wait when nothing is due}'
+        'jobs run {--queue= : Queues to work, first ones first, as in high,default} {--stop-when-empty : Exit once nothing is due} {--max-jobs= : Exit after this many jobs} {--sleep=1 : Seconds to wait when nothing is due}'
       static override description = 'Run the jobs on the queue'
 
       override async handle(): Promise<number> {
@@ -82,13 +89,40 @@ export function queueCommands(options: QueueCommandsOptions): CommandClass[] {
             return 0
           }
           this.info('Waiting for jobs. Press Ctrl+C to stop.')
-          await queue.listen({
-            ...work,
-            sleep: this.count('sleep', 0) ?? 1,
-            onError: (error) => {
-              this.error(error instanceof Error ? error.message : String(error))
-            },
-          })
+          const started = Date.now()
+          let left = maxJobs
+          while (!stop.signal.aborted && left !== 0) {
+            if (control.restartedSince(started)) break
+            if (control.paused()) {
+              await delay(1000, stop.signal)
+              continue
+            }
+            // Ends after the job in hand when someone pauses or restarts the workers.
+            const round = new AbortController()
+            const watcher = setInterval(() => {
+              if (control.restartedSince(started)) stop.abort()
+              if (stop.signal.aborted || control.paused()) round.abort()
+            }, 1000)
+            const end = (): void => {
+              round.abort()
+            }
+            stop.signal.addEventListener('abort', end)
+            try {
+              const ran = await queue.listen({
+                ...work,
+                ...(left === undefined ? {} : { maxJobs: left }),
+                signal: round.signal,
+                sleep: this.count('sleep', 0) ?? 1,
+                onError: (error) => {
+                  this.error(error instanceof Error ? error.message : String(error))
+                },
+              })
+              if (left !== undefined) left -= ran
+            } finally {
+              clearInterval(watcher)
+              stop.signal.removeEventListener('abort', end)
+            }
+          }
           this.info('Worker stopped.')
           return 0
         } finally {
@@ -100,7 +134,7 @@ export function queueCommands(options: QueueCommandsOptions): CommandClass[] {
 
     class extends QueueCommand {
       static override signature =
-        'queue:clear {--queue= : Queues to clear, as in high,default} {--force : Do not ask first}'
+        'jobs clear {--queue= : Queues to clear, as in high,default} {--force : Do not ask first}'
       static override description = 'Delete every waiting job'
 
       override async handle(): Promise<number> {
@@ -122,7 +156,7 @@ export function queueCommands(options: QueueCommandsOptions): CommandClass[] {
     },
 
     class extends QueueCommand {
-      static override signature = 'queue:failed'
+      static override signature = 'jobs failed'
       static override description = 'List the jobs that ran out of attempts'
 
       override async handle(): Promise<number> {
@@ -146,7 +180,7 @@ export function queueCommands(options: QueueCommandsOptions): CommandClass[] {
     },
 
     class extends QueueCommand {
-      static override signature = 'queue:retry {id : The ID from queue:failed, or all}'
+      static override signature = 'jobs retry {id : The ID from jobs failed, or all}'
       static override description = 'Put a failed job back on the queue'
 
       override async handle(): Promise<number> {
@@ -171,11 +205,16 @@ export function queueCommands(options: QueueCommandsOptions): CommandClass[] {
     },
 
     class extends QueueCommand {
-      static override signature = 'queue:forget {id : The ID from queue:failed}'
-      static override description = 'Delete one failed job'
+      static override signature = 'jobs discard {id : The ID from "jobs failed", or all}'
+      static override description = 'Delete a failed job'
 
       override async handle(): Promise<number> {
         const id = String(this.argument('id'))
+        if (id === 'all') {
+          await options.failed().flush()
+          this.info('All failed jobs deleted.')
+          return 0
+        }
         if (await options.failed().forget(id)) {
           this.info('Failed job deleted.')
           return 0
@@ -186,16 +225,65 @@ export function queueCommands(options: QueueCommandsOptions): CommandClass[] {
     },
 
     class extends QueueCommand {
-      static override signature = 'queue:flush'
-      static override description = 'Delete every failed job'
+      static override signature =
+        'jobs status {--queue=default : Queues to count, as in high,default}'
+      static override description = 'Show how many jobs are waiting and have failed'
 
       override async handle(): Promise<number> {
-        await options.failed().flush()
-        this.info('All failed jobs deleted.')
+        const queue = this.durable()
+        if (queue === undefined) return 1
+        const rows: string[][] = []
+        for (const name of this.queues() ?? []) rows.push([name, String(await queue.size(name))])
+        this.table(['Queue', 'Waiting'], rows)
+        const failed = await options.failed().all()
+        this.line(`Failed: ${String(failed.length)}`)
+        this.line(`Workers on this server: ${control.paused() ? 'paused' : 'not paused'}`)
+        return 0
+      }
+    },
+
+    class extends QueueCommand {
+      static override signature = 'jobs pause'
+      static override description = 'Make the workers on this server wait, after the job in hand'
+
+      override handle(): number {
+        control.pause()
+        this.info('Workers are paused. Continue with: plinth jobs resume')
+        return 0
+      }
+    },
+
+    class extends QueueCommand {
+      static override signature = 'jobs resume'
+      static override description = 'Let paused workers continue'
+
+      override handle(): number {
+        control.resume()
+        this.info('Workers continue.')
+        return 0
+      }
+    },
+
+    class extends QueueCommand {
+      static override signature = 'jobs restart'
+      static override description = 'Stop the workers after the job in hand, so new code is used'
+
+      override handle(): number {
+        control.restart()
+        this.info('Workers stop after their current job. Your process manager starts them again.')
         return 0
       }
     },
   ]
+}
+
+/** Wait `ms`, or less when the signal aborts. */
+async function delay(ms: number, signal: AbortSignal): Promise<void> {
+  try {
+    await sleep(ms, undefined, { signal })
+  } catch {
+    // Aborted: the caller checks the signal.
+  }
 }
 
 function jobName(payload: string): string {

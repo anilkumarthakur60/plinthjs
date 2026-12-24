@@ -9,7 +9,7 @@ import type { RollbackOptions } from '../migrations'
 
 export class MigrateRollbackCommand extends MigrationCommand {
   static override signature =
-    'migrate:rollback {--step= : How many migrations} {--batch= : Roll back this batch} {--path= : Folder to use instead of the default} {--pretend : Print the SQL without running it}'
+    'db undo {--step= : How many migrations} {--batch= : Roll back this batch} {--path= : Folder to use instead of the default} {--pretend : Print the SQL without running it}'
   static override description = 'Rollback the last database migration'
 
   override async handle(): Promise<number> {

@@ -7,7 +7,7 @@
  *   const kernel = createKernel(databaseCommands(() => app.make(DB)))
  */
 import { DbSeedCommand } from './db-seed-command'
-import { DbShowCommand, DbTableCommand, DbWipeCommand } from './inspect-commands'
+import { DbQueryCommand, DbShowCommand, DbTableCommand, DbWipeCommand } from './inspect-commands'
 import { MakeMigrationCommand } from './make-migration-command'
 import { MakeSeederCommand } from './make-seeder-command'
 import { MigrateCommand } from './migrate-command'
@@ -48,8 +48,8 @@ function bound(base: unknown, configure: (command: Bindable) => void): CommandCl
 }
 
 /**
- * `migrate`, `migrate:rollback`, `migrate:reset`, `migrate:refresh`, `migrate:fresh`,
- * `migrate:status` and `make:migration`, ready to register on a Kernel. `connection` may be the
+ * `db migrate`, `db undo`, `db reset`, `db redo`, `db rebuild`,
+ * `db status` and `add migration`, ready to register on a Kernel. `connection` may be the
  * connection itself or a function that returns it when a command runs (so it is only built when
  * used).
  */
@@ -84,7 +84,7 @@ export function migrateCommands(
   return commands
 }
 
-/** `db:seed` and `make:seeder`, ready to register on a Kernel. */
+/** `db seed` and `add seeder`, ready to register on a Kernel. */
 export function seedCommands(
   connection: ConnectionSource,
   options: DatabaseCommandsOptions = {},
@@ -104,9 +104,9 @@ export function seedCommands(
   ]
 }
 
-/** `db:show`, `db:table` and `db:wipe`, ready to register on a Kernel. */
+/** `db tables`, `db describe` and `db empty`, ready to register on a Kernel. */
 export function inspectCommands(connection: ConnectionSource): CommandClass[] {
-  return [DbShowCommand, DbTableCommand, DbWipeCommand].map((base) =>
+  return [DbQueryCommand, DbShowCommand, DbTableCommand, DbWipeCommand].map((base) =>
     bound(base, (command) => {
       command.usingConnection(connection)
     }),

@@ -308,7 +308,7 @@ for (const route of router.getRoutes()) {
 // GET /users/{id} users.show
 ```
 
-Scaffolded applications also ship a `route:list` console command that prints this as a table with method, URI, name and action. See [Console](/digging-deeper/console).
+Scaffolded applications also ship a `app routes` console command that prints this as a table with method, URI, name and action. See [Console](/digging-deeper/console).
 
 ## Matching without a server
 

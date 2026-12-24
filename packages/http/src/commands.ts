@@ -1,4 +1,4 @@
-/** The `route:list`, `down` and `up` console commands. */
+/** The `app routes`, `down` and `up` console commands. */
 import { Command } from '@plinthjs/console'
 
 import { enterMaintenance, leaveMaintenance } from './maintenance'
@@ -6,12 +6,12 @@ import { enterMaintenance, leaveMaintenance } from './maintenance'
 import type { RouteHandler, Router } from './router'
 import type { CommandClass } from '@plinthjs/console'
 
-/** `route:list`, `down` and `up`, ready to register. `router` is called when `route:list` runs. */
+/** `app routes`, `down` and `up`, ready to register. `router` is called when `app routes` runs. */
 export function httpCommands(router: () => Router): CommandClass[] {
   return [
     class extends Command {
       static override signature =
-        'route:list {--method= : Only this HTTP method} {--path= : Only paths containing this}'
+        'app routes {--method= : Only this HTTP method} {--path= : Only paths containing this}'
       static override description = 'List all registered routes'
 
       override handle(): number {
@@ -42,7 +42,7 @@ export function httpCommands(router: () => Router): CommandClass[] {
     },
     class extends Command {
       static override signature =
-        'down {--message= : What to tell visitors} {--retry= : Seconds after which to try again}'
+        'app pause {--message= : What to tell visitors} {--retry= : Seconds after which to try again}'
       static override description = 'Put the application into maintenance mode'
 
       override handle(): number {
@@ -56,12 +56,12 @@ export function httpCommands(router: () => Router): CommandClass[] {
           ...(typeof message === 'string' ? { message } : {}),
           ...(typeof retry === 'string' ? { retry: Number(retry) } : {}),
         })
-        this.info('The application is down for maintenance. Bring it back with: plinth up')
+        this.info('The application is down for maintenance. Bring it back with: plinth app resume')
         return 0
       }
     },
     class extends Command {
-      static override signature = 'up'
+      static override signature = 'app resume'
       static override description = 'Bring the application out of maintenance mode'
 
       override handle(): number {

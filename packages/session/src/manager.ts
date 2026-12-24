@@ -45,6 +45,11 @@ export class SessionManager {
     this.generateId = options.generateId ?? defaultGenerateId
   }
 
+  /** Delete sessions that have not been used for `maxLifetimeSeconds`. */
+  async prune(maxLifetimeSeconds: number): Promise<void> {
+    await this.store.gc(maxLifetimeSeconds)
+  }
+
   /**
    * Begin a session. With an `id`, the bag is loaded from
    * the store; when the id is unknown to the store (or absent) a fresh id and empty bag are minted,

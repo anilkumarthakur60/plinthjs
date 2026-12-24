@@ -52,7 +52,7 @@ describe('scaffold', () => {
     expect(written).toContain('tests/feature/example.test.ts')
     expect(written).toContain('tests/unit/example.test.ts')
 
-    // A ready-to-run .env is generated with a fresh base64 APP_KEY (no manual key:generate).
+    // A ready-to-run .env is generated with a fresh base64 APP_KEY (no manual app key).
     expect(written).toContain('.env')
     const env = fs.files.get('/out/.env') ?? ''
     expect(env).toMatch(/^APP_KEY=base64:[A-Za-z0-9+/]+=*$/m)
@@ -304,7 +304,7 @@ describe('scaffold', () => {
     expect(written).toContain('src/bootstrap/router.ts')
     // The framework's commands come from its packages; only the example lives in the app.
     expect(written.filter((file) => file.startsWith('src/commands/'))).toEqual([
-      'src/commands/inspire-command.ts',
+      'src/commands/hello-command.ts',
     ])
 
     const routes = fs.files.get('/cli/src/routes/console.ts') ?? ''
@@ -481,10 +481,10 @@ describe('the plinth command', () => {
         engines?: Record<string, string>
       }
       expect(pkg.scripts?.['plinth']).toBe('plinth')
-      expect(pkg.devDependencies?.['@plinthjs/cli']).toBeDefined()
+      expect(pkg.dependencies?.['@plinthjs/cli']).toBeDefined()
       // `start` and the console run the TypeScript sources through tsx, so a production-only
       // install (npm ci --omit=dev) must still have it.
-      expect(pkg.scripts?.['start']).toContain('tsx')
+      expect(pkg.scripts?.['start']).toContain('dist/server.js')
       expect(pkg.dependencies?.['tsx']).toBeDefined()
       expect(pkg.devDependencies?.['tsx']).toBeUndefined()
       expect(pkg.engines?.['node']).toBe('>=22')
@@ -565,7 +565,7 @@ describe('the project layout', () => {
         scripts?: Record<string, string>
       }
       expect(pkg.scripts?.['dev']).toBe('tsx watch src/server.ts')
-      expect(pkg.scripts?.['start']).toBe('tsx src/server.ts')
+      expect(pkg.scripts?.['start']).toBe('node --enable-source-maps dist/server.js')
       expect(pkg.scripts?.['build']).toContain('src/server.ts')
     })
   }

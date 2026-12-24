@@ -54,8 +54,7 @@
     "clean": "rm -rf dist .turbo *.tsbuildinfo"
   },
   "dependencies": {
-    "@plinthjs/auth": "workspace:^",
-    "@plinthjs/support": "workspace:^"
+    "@plinthjs/auth": "workspace:^"
   },
   "devDependencies": {
     "tsup": "^9.0.0",

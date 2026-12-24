@@ -15,7 +15,7 @@ export function replCommands(
 ): CommandClass[] {
   return [
     class extends Command {
-      static override signature = 'repl'
+      static override signature = 'app shell'
       static override description = 'Open an interactive session with the application loaded'
 
       override async handle(): Promise<number> {

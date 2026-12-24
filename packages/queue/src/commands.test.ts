@@ -1,6 +1,11 @@
+import { rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+import { setTimeout as sleep } from 'node:timers/promises'
+
 import { BufferedOutput, Kernel } from '@plinthjs/console'
 import { sqliteConnection } from '@plinthjs/database'
-import { afterEach, beforeEach, expect, it } from 'vitest'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 import { queueCommands } from './commands'
 import { DurableQueue } from './durable-queue'
@@ -19,6 +24,8 @@ async function createTables(db: Connection): Promise<void> {
     'create table failed_jobs (id integer primary key autoincrement, uuid text, connection text, queue text, payload text, exception text, failed_at text)',
   )
 }
+
+const controlFile = path.join(tmpdir(), `plinth-workers-${String(process.pid)}.json`)
 
 let broken = true
 
@@ -46,44 +53,73 @@ beforeEach(async () => {
     failed,
   })
   out = new BufferedOutput()
-  kernel = new Kernel().registerAll(queueCommands({ queue: () => queue, failed: () => failed }))
+  kernel = new Kernel().registerAll(
+    queueCommands({ queue: () => queue, failed: () => failed, controlFile }),
+  )
 })
 
 afterEach(async () => {
   await db.close()
+  rmSync(controlFile, { force: true })
 })
 
 it('works, lists, retries and forgets', async () => {
   await queue.push(new Fragile())
-  expect(await run('queue:work', '--stop-when-empty')).toBe(0)
-  await run('queue:failed')
+  expect(await run('jobs', 'run', '--stop-when-empty')).toBe(0)
+  await run('jobs', 'failed')
   expect(out.lines.join('\n')).toContain('no luck')
 
-  expect(await run('queue:retry', 'nope')).toBe(1)
+  expect(await run('jobs', 'retry', 'nope')).toBe(1)
   broken = false
-  expect(await run('queue:retry', 'all')).toBe(0)
+  expect(await run('jobs', 'retry', 'all')).toBe(0)
   expect(await failed.all()).toHaveLength(0)
-  expect(await run('queue:work', '--stop-when-empty')).toBe(0)
+  expect(await run('jobs', 'run', '--stop-when-empty')).toBe(0)
   expect(await failed.all()).toHaveLength(0)
 
   broken = true
   await queue.push(new Fragile())
-  await run('queue:work', '--stop-when-empty')
+  await run('jobs', 'run', '--stop-when-empty')
   const [row] = await failed.all()
-  expect(await run('queue:forget', row!.uuid)).toBe(0)
-  expect(await run('queue:forget', row!.uuid)).toBe(1)
+  expect(await run('jobs', 'discard', row!.uuid)).toBe(0)
+  expect(await run('jobs', 'discard', row!.uuid)).toBe(1)
 })
 
-it('queue:clear keeps the jobs unless it is confirmed', async () => {
+it('jobs clear keeps the jobs unless it is confirmed', async () => {
   await queue.push(new Fragile())
-  expect(await run('queue:clear')).toBe(1)
-  expect(await run('queue:clear', '--force')).toBe(0)
-  await run('queue:work', '--stop-when-empty')
+  expect(await run('jobs', 'clear')).toBe(1)
+  expect(await run('jobs', 'clear', '--force')).toBe(0)
+  await run('jobs', 'run', '--stop-when-empty')
   expect(await failed.all()).toHaveLength(0)
 })
 
+it('counts jobs, and stops a worker that is asked to restart', async () => {
+  broken = false
+  await queue.push(new Fragile())
+  await run('jobs', 'status')
+  expect(out.lines.join('\n')).toMatch(/default\s*\|\s*1/)
+
+  await run('jobs', 'pause')
+  const worker = run('jobs', 'run', '--sleep=0')
+  await sleep(300)
+  expect(await queue.size()).toBe(1) // paused, so the job waits
+  await run('jobs', 'resume')
+  await vi.waitFor(async () => expect(await queue.size()).toBe(0), 3000)
+  await run('jobs', 'restart')
+  expect(await worker).toBe(0)
+}, 10_000)
+
+it('restarts a paused worker without running a job first', async () => {
+  await queue.push(new Fragile())
+  await run('jobs', 'pause')
+  const worker = run('jobs', 'run', '--sleep=0')
+  await sleep(100)
+  await run('jobs', 'restart')
+  expect(await worker).toBe(0)
+  expect(await queue.size()).toBe(1)
+}, 10_000)
+
 it('refuses to work a queue that stores nothing', async () => {
   kernel = new Kernel().registerAll(queueCommands({ queue: () => ({}), failed: () => failed }))
-  expect(await run('queue:work')).toBe(1)
-  expect(await run('queue:work', '--max-jobs=x')).toBe(1)
+  expect(await run('jobs', 'run')).toBe(1)
+  expect(await run('jobs', 'run', '--max-jobs=x')).toBe(1)
 })

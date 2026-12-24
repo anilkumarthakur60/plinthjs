@@ -16,7 +16,7 @@ import type { SeederRef } from '../seeder'
 
 export class DbSeedCommand extends DatabaseCommand {
   static override signature =
-    'db:seed {--class= : The seeder to run instead of DatabaseSeeder} {--path= : Folder to use instead of the default} {--force : Allow it in production}'
+    'db seed {--class= : The seeder to run instead of DatabaseSeeder} {--path= : Folder to use instead of the default} {--force : Allow it in production}'
   static override description = 'Seed the database with records'
 
   private seederRef: SeederRef | undefined

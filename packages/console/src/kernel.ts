@@ -93,8 +93,8 @@ export class Kernel {
   }
 
   /**
-   * Run the kernel from a full argv list: the first token is the command name and the rest are its
-   * arguments/options. With no tokens the built-in `list` command runs. `help <command>`,
+   * Run the kernel from a full argv list: the command's name, which may be several words, then its
+   * arguments and options. With no tokens the built-in `list` command runs. `help <command>`,
    * `<command> --help` and `<command> -h` describe a command instead of running it.
    *
    * A failure is printed as one line and resolves to exit code `1`; add `--verbose` for the stack.
@@ -105,18 +105,27 @@ export class Kernel {
     output: Output = new Output(),
     input: Input = new Input(),
   ): Promise<number> {
-    const [name, ...rest] = argv
-    if (name === undefined) return this.call('list', [], output, input)
+    if (argv.length === 0) return this.call('list', [], output, input)
 
+    const [name, rest] = this.resolve(argv)
     const registration = this.registry.get(name)
     if (registration === undefined) {
-      output.error(`There is no command named "${name}".`)
-      const close = closest(name, this.names())
+      const flag = argv.findIndex((token) => token.startsWith('-'))
+      const words = argv.slice(0, flag === -1 ? undefined : flag)
+      // A topic on its own, as in `plinth db`, lists its commands.
+      if (words.length === 1 && this.names().some((each) => each.startsWith(`${words[0]!} `))) {
+        return this.call('list', words, output)
+      }
+      const wanted = words.slice(0, 2).join(' ') || argv[0]!
+      output.error(`There is no command named "${wanted}".`)
+      let close = closest(wanted, this.names())
+      if (close.length === 0 && words.length > 0) close = closest(words[0]!, this.names())
       if (close.length > 0) output.line(`Did you mean ${close.join(' or ')}?`)
       output.line('Run "plinth list" to see every command.')
       return 1
     }
-    if (rest.includes('--help') || rest.includes('-h')) return this.call('help', [name], output)
+    if (rest.includes('--help') || rest.includes('-h'))
+      return this.call('help', name.split(' '), output)
 
     const declared = registration.parsed.options.some((option) => option.name === 'verbose')
     const verbose = !declared && rest.includes('--verbose')
@@ -137,6 +146,18 @@ export class Kernel {
       )
       return 1
     }
+  }
+
+  /**
+   * Split argv into a command name and its input. Names may have several words (`db migrate`), so
+   * the longest one that matches wins.
+   */
+  resolve(argv: readonly string[]): [name: string, rest: string[]] {
+    for (let length = Math.min(argv.length, 3); length > 0; length -= 1) {
+      const name = argv.slice(0, length).join(' ')
+      if (this.registry.has(name)) return [name, argv.slice(length)]
+    }
+    return [argv[0] ?? '', argv.slice(1)]
   }
 
   /** Register several command classes, in order. */
@@ -165,7 +186,7 @@ export class Kernel {
 function closest(wanted: string, names: readonly string[]): string[] {
   const scored = names
     .map((name) => {
-      const partial = wanted.length > 2 && (name.startsWith(wanted) || name.endsWith(`:${wanted}`))
+      const partial = wanted.length > 2 && (name.startsWith(wanted) || name.endsWith(` ${wanted}`))
       return { name, score: partial ? 0 : distance(wanted, name) }
     })
     .filter(({ name, score }) => score <= Math.max(1, Math.floor(name.length / 4)))
@@ -187,28 +208,29 @@ function distance(a: string, b: string): number {
   return previous[b.length]!
 }
 
-/** Build the built-in `list` command: every command, grouped by the part before the colon. */
+/** The topic of a command: the first word of a name with several, as in `db migrate`. */
+function topicOf(name: string): string {
+  const space = name.search(/[ :]/)
+  return space === -1 ? '' : name.slice(0, space)
+}
+
+/** Build the built-in `list` command: every command, grouped by topic. */
 function makeListCommand(kernel: Kernel): CommandClass {
   class ListCommand extends Command {
-    static override signature = 'list {group? : Only this group, such as make or queue}'
+    static override signature = 'list {topic? : Only this topic, such as add or db}'
     static override description = 'List the registered commands'
 
     override handle(): number {
-      const only = this.argument('group')
+      const only = this.argument('topic')
       const groups = new Map<string, { name: string; description: string }[]>()
       const all = kernel.registrations()
-      // `migrate` belongs with `migrate:fresh`; a command with no such relatives is general.
-      const prefixes = new Set(
-        all.filter((row) => row.name.includes(':')).map((row) => row.name.split(':')[0]!),
-      )
       for (const row of all) {
-        const prefix = row.name.split(':')[0]!
-        const group = prefixes.has(prefix) ? prefix : ''
+        const group = topicOf(row.name)
         if (typeof only === 'string' && group !== only) continue
         groups.set(group, [...(groups.get(group) ?? []), row])
       }
       if (groups.size === 0) {
-        this.error(`There are no commands in the group "${String(only)}".`)
+        this.error(`There are no commands in the topic "${String(only)}".`)
         return 1
       }
       const width = Math.max(...[...groups.values()].flat().map((row) => row.name.length))
@@ -230,12 +252,16 @@ function makeListCommand(kernel: Kernel): CommandClass {
 /** Build the built-in `help` command, which describes one command's arguments and options. */
 function makeHelpCommand(kernel: Kernel): CommandClass {
   class HelpCommand extends Command {
-    static override signature = 'help {command? : The command to describe}'
+    static override signature = 'help {command?* : The command to describe}'
     static override description = 'Show how to use a command'
 
     override async handle(): Promise<number> {
-      const wanted = this.argument('command')
-      if (typeof wanted !== 'string') return this.call('list')
+      const words = this.argument('command') as string[]
+      if (words.length === 0) return this.call('list')
+      const wanted = words.join(' ')
+      if (words.length === 1 && kernel.names().some((name) => name.startsWith(`${wanted} `))) {
+        return this.call('list', words)
+      }
       const found = kernel.registrations().find((row) => row.name === wanted)
       if (found === undefined) {
         this.error(`There is no command named "${wanted}".`)

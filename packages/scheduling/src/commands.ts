@@ -5,13 +5,13 @@ import type { Schedule } from './schedule'
 import type { CommandClass } from '@plinthjs/console'
 
 /**
- * `schedule:list`, `schedule:run` and `schedule:work`, ready to register. `schedule` is called when a
+ * `schedule list`, `schedule tick` and `schedule watch`, ready to register. `schedule` is called when a
  * command runs.
  */
 export function scheduleCommands(schedule: () => Schedule): CommandClass[] {
   return [
     class extends Command {
-      static override signature = 'schedule:list'
+      static override signature = 'schedule list'
       static override description = 'List the scheduled tasks and when each runs next'
 
       override handle(): number {
@@ -34,7 +34,7 @@ export function scheduleCommands(schedule: () => Schedule): CommandClass[] {
     },
 
     class extends Command {
-      static override signature = 'schedule:run'
+      static override signature = 'schedule tick'
       static override description = 'Run the tasks that are due this minute (call it from cron)'
 
       override async handle(): Promise<number> {
@@ -51,7 +51,26 @@ export function scheduleCommands(schedule: () => Schedule): CommandClass[] {
     },
 
     class extends Command {
-      static override signature = 'schedule:work'
+      static override signature = 'schedule try {task* : The name shown by "schedule list"}'
+      static override description = 'Run one task now, whatever its schedule'
+
+      override async handle(): Promise<number> {
+        const name = (this.argument('task') as string[]).join(' ')
+        const event = schedule()
+          .events()
+          .find((each) => each.description === name)
+        if (event === undefined) {
+          this.error(`There is no task named "${name}".`)
+          return 1
+        }
+        await event.run()
+        this.info(`Ran ${name}.`)
+        return 0
+      }
+    },
+
+    class extends Command {
+      static override signature = 'schedule watch'
       static override description = 'Keep running and start each task when it is due'
 
       override async handle(): Promise<number> {

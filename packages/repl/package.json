@@ -55,8 +55,7 @@
   },
   "dependencies": {
     "@plinthjs/console": "workspace:^",
-    "@plinthjs/core": "workspace:^",
-    "@plinthjs/support": "workspace:^"
+    "@plinthjs/core": "workspace:^"
   },
   "devDependencies": {
     "@types/node": "^22.19.19",

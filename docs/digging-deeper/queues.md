@@ -279,7 +279,7 @@ QUEUE_CONNECTION=database   # or redis; sync runs jobs inside the request
 Create a job, and add its class to the list in `src/bootstrap/jobs.ts`. A stored job is only a name and its data, so the worker uses that list to find the class.
 
 ```bash
-npx plinth make:job PublishPost
+npx plinth add job PublishPost
 ```
 
 ```ts
@@ -295,15 +295,15 @@ import { dispatch } from '../support/queue.js'
 await dispatch(new PublishPost(post.id))
 ```
 
-| Command                                   | What it does                                                            |
-| ----------------------------------------- | ----------------------------------------------------------------------- |
-| `npx plinth queue:work`                   | runs jobs until stopped, finishing the current one on Ctrl+C or SIGTERM |
-| `npx plinth queue:work --queue=a,b`       | works queue `a` first, then `b`                                         |
-| `npx plinth queue:work --stop-when-empty` | runs what is waiting, then exits                                        |
-| `npx plinth queue:failed`                 | lists the jobs that ran out of attempts                                 |
-| `npx plinth queue:retry <id>`             | puts one failed job back (`all` for every one)                          |
-| `npx plinth queue:forget <id>`            | deletes one failed job; `queue:flush` deletes them all                  |
-| `npx plinth queue:clear`                  | deletes every waiting job                                               |
+| Command                                 | What it does                                                            |
+| --------------------------------------- | ----------------------------------------------------------------------- |
+| `npx plinth jobs run`                   | runs jobs until stopped, finishing the current one on Ctrl+C or SIGTERM |
+| `npx plinth jobs run --queue=a,b`       | works queue `a` first, then `b`                                         |
+| `npx plinth jobs run --stop-when-empty` | runs what is waiting, then exits                                        |
+| `npx plinth jobs failed`                | lists the jobs that ran out of attempts                                 |
+| `npx plinth jobs retry <id>`            | puts one failed job back (`all` for every one)                          |
+| `npx plinth jobs discard <id>`          | deletes one failed job; `jobs discard all` deletes them all             |
+| `npx plinth jobs clear`                 | deletes every waiting job                                               |
 
 A worker keeps the code it started with, so restart it when you deploy.
 

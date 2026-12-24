@@ -141,7 +141,7 @@ When the questions are done, it runs these steps in order:
 2. It creates `.env` from `.env.example`, sets the database you chose and replaces `APP_KEY` with a freshly generated random key, so the app can boot immediately. You do not need a separate key-generation step.
 3. Unless you chose `--no-git`, and if git is available, it runs `git init` and stages the files. It does not make a commit.
 4. Unless you chose `--no-install`, it runs your package manager's install command.
-5. If you chose to migrate, it runs `plinth migrate` and, for the HTML templates starter, `plinth db:seed`.
+5. If you chose to migrate, it runs `plinth db migrate` and, for the HTML templates starter, `plinth db seed`.
 6. It prints the next steps, leaving out the ones it has already done.
 
 Every step after writing the files is best-effort: a missing git or a failed install is reported as a hint, with the command to run yourself, and does not abort the scaffold.
@@ -152,14 +152,14 @@ For the default web stack, the scaffolder prints these next steps (it leaves out
 
 ```bash
 cd blog
-npx plinth migrate
-npx plinth db:seed
+npx plinth db migrate
+npx plinth db seed
 npm run dev
 ```
 
-`migrate` creates the SQLite database at `storage/database.sqlite` and its tables. `db:seed` creates a demo account. `npm run dev` starts the server, which listens on port 3000 unless you set `PORT`. Open `http://localhost:3000` and sign in with `test@example.com` and `password`.
+`db migrate` creates the SQLite database at `storage/database.sqlite` and its tables. `db seed` creates a demo account. `npm run dev` starts the server, which listens on port 3000 unless you set `PORT`. Open `http://localhost:3000` and sign in with `test@example.com` and `password`.
 
-The API stack has no seeded account. After `migrate`, start it the same way and request the health endpoint:
+The API stack has no seeded account. After `db migrate`, start it the same way and request the health endpoint:
 
 ```bash
 npm run dev
@@ -175,7 +175,7 @@ npm run dev
 
 `npm run dev` uses `tsx watch`, so the server restarts when you change a source file. Restart it yourself after editing `.env`, because the environment file is read once at startup.
 
-`npx plinth` runs the application's console. Run `npx plinth list` to see every command, including the generators such as `make:controller` and `make:migration`. See [The plinth command](/getting-started/cli) for how it works and [Console](/digging-deeper/console) for writing your own commands.
+`npx plinth` runs the application's console. Run `npx plinth list` to see every command, including the generators such as `add controller` and `add migration`. See [The plinth command](/getting-started/cli) for how it works and [Console](/digging-deeper/console) for writing your own commands.
 
 ### Using MySQL instead of SQLite
 
@@ -194,7 +194,7 @@ DB_USERNAME=root
 DB_PASSWORD=secret
 ```
 
-Then run `npx plinth migrate`. Note that `DB_DATABASE` is the file path for SQLite and the database name for MySQL, so change it when you switch. See [Database](/database/getting-started) for details.
+Then run `npx plinth db migrate`. Note that `DB_DATABASE` is the file path for SQLite and the database name for MySQL, so change it when you switch. See [Database](/database/getting-started) for details.
 
 ## Installing packages individually
 

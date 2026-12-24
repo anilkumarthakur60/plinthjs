@@ -49,7 +49,7 @@ export const configQueue: string = `/**
  *   database  store jobs in the jobs table
  *   redis     store jobs in Redis (config/redis.ts)
  *
- * With database or redis, run a worker: npx plinth queue:work
+ * With database or redis, run a worker: npx plinth jobs run
  */
 import { env } from '@plinthjs/core'
 
@@ -65,7 +65,7 @@ export default {
     redis: { driver: 'redis', connection: 'default', queue: 'default', retryAfter },
   },
 
-  // Jobs that ran out of attempts. See queue:failed and queue:retry.
+  // Jobs that ran out of attempts. See jobs failed and jobs retry.
   failed: { table: 'failed_jobs' },
 }
 `

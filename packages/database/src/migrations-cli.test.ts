@@ -341,7 +341,7 @@ describe('loadMigrations', () => {
   })
 })
 
-describe('make:migration - table guessing', () => {
+describe('add migration - table guessing', () => {
   it('create_<table>_table implies a create stub for <table>', () => {
     expect(guessTable('create_users_table')).toEqual({ table: 'users', create: true })
   })
@@ -366,7 +366,7 @@ function makeCommand(
   return { command, files }
 }
 
-describe('make:migration - file generation', () => {
+describe('add migration - file generation', () => {
   it('create_<table>_table writes a timestamped file from the create stub', () => {
     const { command, files } = makeCommand(['create_widgets_table'], new Date(2024, 0, 5, 9, 3, 7))
     expect(command.handle()).toBe(0)
@@ -430,9 +430,9 @@ describe('command signatures', () => {
     }
   })
 
-  it('make:migration takes a required name plus the conventional options', () => {
+  it('add migration takes a required name plus the conventional options', () => {
     const parsed = parseSignature(MakeMigrationCommand.signature)
-    expect(parsed.name).toBe('make:migration')
+    expect(parsed.name).toBe('add migration')
     expect(parsed.arguments).toMatchObject([
       { name: 'name', required: true, isArray: false, default: undefined },
     ])
@@ -473,19 +473,19 @@ describe('destructive commands refuse without confirmation', () => {
     else process.env['NODE_ENV'] = originalNodeEnv
   })
 
-  it('migrate:fresh cancels on a declined confirmation and never touches the migrator', async () => {
+  it('db rebuild cancels on a declined confirmation and never touches the migrator', async () => {
     const { command, output } = bind(MigrateFreshCommand, [])
     expect(await command.handle()).toBe(1)
     expect(output.toString()).toContain('Command cancelled.')
   })
 
-  it('migrate:reset cancels on a declined confirmation', async () => {
+  it('db reset cancels on a declined confirmation', async () => {
     const { command, output } = bind(MigrateResetCommand, [])
     expect(await command.handle()).toBe(1)
     expect(output.toString()).toContain('Command cancelled.')
   })
 
-  it('migrate:refresh cancels on a declined confirmation', async () => {
+  it('db redo cancels on a declined confirmation', async () => {
     const { command, output } = bind(MigrateRefreshCommand, [])
     expect(await command.handle()).toBe(1)
     expect(output.toString()).toContain('Command cancelled.')

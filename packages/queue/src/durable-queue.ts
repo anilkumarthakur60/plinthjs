@@ -16,9 +16,10 @@ import { maxAttemptsFor, runOnce } from './queue'
 import type { EventsDispatcher } from './events'
 import type { FailedJobRecorder } from './failed-jobs'
 import type { Job } from './job'
+import type { JobHistoryRecorder } from './job-history'
 import type { Clock, PushQueue, WorkSummary } from './queue'
 import type { JobPayload, JobRegistry } from './serializer'
-import type { QueueStore, ReservedJob } from './stores'
+import type { QueueStore, ReservedJob, StoredJob } from './stores'
 
 /** The locks behind {@link Job.uniqueId}. A `@plinthjs/cache` `Repository` satisfies it. */
 export interface UniqueLocks {
@@ -40,10 +41,22 @@ export interface DurableQueueOptions {
   retryAfter?: number
   /** Records jobs that ran out of attempts. */
   failed?: FailedJobRecorder
+  /** Records every attempt once it ends, such as a {@link DatabaseJobHistory}. */
+  history?: JobHistoryRecorder
   /** Shared locks, required to push a job that has a `uniqueId`. */
   locks?: UniqueLocks
   events?: EventsDispatcher
   now?: Clock
+}
+
+/** A job on the queue. The data it carries is left out, as it may be private. */
+export interface QueuedJobInfo {
+  /** The name of the job class. */
+  job: string
+  /** Attempts started so far. */
+  attempts: number
+  /** When it may run, or when its attempt started if it is running. */
+  at: Date
 }
 
 /** What happened to one job. */
@@ -95,6 +108,8 @@ export class DurableQueue implements PushQueue {
   private readonly defaultQueue: string
   private readonly retryAfterMs: number
   private readonly now: Clock
+  /** The last history error shown, so a worker does not repeat it for every job. */
+  private historyWarning: string | undefined
 
   constructor(private readonly options: DurableQueueOptions) {
     this.store = options.store
@@ -131,6 +146,23 @@ export class DurableQueue implements PushQueue {
   /** How many jobs are stored: waiting, delayed and reserved. */
   size(queue: string = this.defaultQueue): Promise<number> {
     return this.store.size(queue)
+  }
+
+  /** The jobs that are running now, and the next `limit` waiting ones. */
+  async list(
+    queue: string = this.defaultQueue,
+    limit = 50,
+  ): Promise<{ running: QueuedJobInfo[]; waiting: QueuedJobInfo[] }> {
+    const { running, waiting } = await this.store.list(queue, this.now(), limit)
+    const describe = (stored: StoredJob, at: number): QueuedJobInfo => ({
+      job: jobName(stored.payload),
+      attempts: stored.attempts,
+      at: new Date(at),
+    })
+    return {
+      running: running.map((stored) => describe(stored, stored.until - this.retryAfterMs)),
+      waiting: waiting.map((stored) => describe(stored, stored.until)),
+    }
   }
 
   /** Remove every job from a queue. */
@@ -211,18 +243,28 @@ export class DurableQueue implements PushQueue {
     onProgress: WorkOptions['onProgress'],
   ): Promise<JobOutcome> {
     const started = performance.now()
-    const report = (
+    const report = async (
       status: JobProgress['status'],
       details: Pick<JobProgress, 'error' | 'retryIn'> = {},
-    ): void => {
-      onProgress?.({
+    ): Promise<void> => {
+      const progress: JobProgress = {
         status,
         job: jobName(reserved.payload),
         queue,
         attempt: reserved.attempts,
         duration: performance.now() - started,
         ...details,
-      })
+      }
+      onProgress?.(progress)
+      if (status === 'running') return
+      try {
+        await this.options.history?.record(progress)
+      } catch (error) {
+        // The job itself is settled, so a history that cannot be written must not change that.
+        const message = error instanceof Error ? error.message : String(error)
+        if (this.historyWarning !== message) process.emitWarning(`Job history: ${message}`)
+        this.historyWarning = message
+      }
     }
     let payload: JobPayload
     let job: Job
@@ -231,7 +273,7 @@ export class DurableQueue implements PushQueue {
       job = this.registry.deserialize(payload)
     } catch (error) {
       await this.record(queue, reserved, error)
-      report('failed', { error })
+      await report('failed', { error })
       return 'failed'
     }
 
@@ -241,11 +283,11 @@ export class DurableQueue implements PushQueue {
         `Job [${payload.job}] was attempted too many times without finishing.`,
       )
       await this.fail(queue, reserved, job, error, reserved.attempts - 1)
-      report('failed', { error })
+      await report('failed', { error })
       return 'failed'
     }
 
-    report('running')
+    await report('running')
     const outcome = await runOnce(job, reserved.attempts - 1, this.options.events)
     switch (outcome.status) {
       case 'processed': {
@@ -257,24 +299,24 @@ export class DurableQueue implements PushQueue {
         }
         await this.store.delete(queue, reserved)
         await this.unlock(job)
-        report('processed')
+        await report('processed')
         return 'processed'
       }
       case 'failed': {
         await this.fail(queue, reserved, job, outcome.error, outcome.attempt)
-        report('failed', { error: outcome.error })
+        await report('failed', { error: outcome.error })
         return 'failed'
       }
       case 'released': {
         // At least a second, so a job that keeps releasing itself cannot spin the worker.
         const seconds = Math.max(outcome.delaySeconds, 1)
         await this.release(queue, reserved, job, seconds, outcome.attempt)
-        report('released', { retryIn: seconds })
+        await report('released', { retryIn: seconds })
         return 'released'
       }
       case 'retry': {
         await this.release(queue, reserved, job, outcome.backoffSeconds, outcome.attempt)
-        report('released', { error: outcome.error, retryIn: outcome.backoffSeconds })
+        await report('released', { error: outcome.error, retryIn: outcome.backoffSeconds })
         return 'released'
       }
     }

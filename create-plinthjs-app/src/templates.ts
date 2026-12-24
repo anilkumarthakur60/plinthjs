@@ -45,8 +45,16 @@ import {
   verificationEmailJob,
 } from './auth-templates'
 import {
+  jobsAdminMiddleware,
+  jobsController,
+  jobsStyles,
+  jobsView,
+  migrationCreateJobRuns,
+} from './jobs-page-templates'
+import {
   bootstrapJobsHtml,
   configQueue,
+  configQueueHtml,
   queueServiceProvider,
   redisServiceProvider,
   supportQueue,
@@ -181,6 +189,8 @@ BROADCAST_CONNECTION=log
 FILESYSTEM_DISK=local
 # sync, database or redis. The last two need a worker: npx plinth jobs run
 QUEUE_CONNECTION=sync
+# Who may open the /jobs page of an HTML app: confirmed email addresses, separated by commas.
+JOBS_ADMINS=
 
 CACHE_STORE=file
 # CACHE_PREFIX=
@@ -1514,13 +1524,15 @@ export async function registerConsole(kernel: Kernel): Promise<void> {
 }
 `
 
-const supportCleanupAuth = `/** What \`plinth app clean\` deletes. Run it once a day, from src/routes/schedule.ts for example. */
+const supportCleanupAuth = `/** What \`plinth app clean\` deletes. src/routes/schedule.ts runs it every night. */
 import { PASSWORD_TOKENS, SESSION_MANAGER } from '../providers/auth-service-provider.js'
 import { CACHE } from '../providers/cache-service-provider.js'
+import { JOB_HISTORY } from '../providers/queue-service-provider.js'
 import { app } from './container.js'
 
 import type { TokenRepository } from '@plinthjs/auth'
 import type { CacheManager } from '@plinthjs/cache'
+import type { DatabaseJobHistory } from '@plinthjs/queue'
 import type { SessionManager } from '@plinthjs/session'
 
 export const leftovers: Record<string, () => Promise<unknown>> = {
@@ -1531,6 +1543,10 @@ export const leftovers: Record<string, () => Promise<unknown>> = {
       .prune(app().config.integer('session.lifetime', 120) * 60),
   'expired password reset links': () =>
     app().make<TokenRepository>(PASSWORD_TOKENS).deleteExpired(),
+  'old job history': () =>
+    app()
+      .make<DatabaseJobHistory>(JOB_HISTORY)
+      .prune(app().config.integer('queue.history.days', 7) * 86_400),
 }
 `
 
@@ -1540,8 +1556,16 @@ const routesSchedule = `/**
  */
 import { Schedule } from '@plinthjs/scheduling'
 
+import { leftovers } from '../support/cleanup.js'
+
 export function buildSchedule(): Schedule {
   const schedule = new Schedule().useEnvironment(process.env['APP_ENV'] ?? 'production')
+
+  schedule
+    .call(async () => {
+      for (const clean of Object.values(leftovers)) await clean()
+    }, 'clean up')
+    .dailyAt('03:00')
 
   // schedule
   //   .call(() => dispatch(new PruneOldPosts()), 'posts:prune')
@@ -1710,9 +1734,11 @@ import { PasswordResetController } from '../controllers/auth/password-reset-cont
 import { RegisteredUserController } from '../controllers/auth/registered-user-controller.js'
 import { TwoFactorChallengeController } from '../controllers/auth/two-factor-challenge-controller.js'
 import { DashboardController } from '../controllers/dashboard-controller.js'
+import { JobsController } from '../controllers/jobs-controller.js'
 import { HomeController } from '../controllers/home-controller.js'
 import { SettingsController } from '../controllers/settings-controller.js'
 import { authenticate } from '../middleware/authenticate.js'
+import { jobsAdmin } from '../middleware/jobs-admin.js'
 import { guest } from '../middleware/redirect-if-authenticated.js'
 import { throttleAuth } from '../support/http.js'
 
@@ -1773,6 +1799,12 @@ export function registerWebRoutes(router: Router): void {
   ] as const) {
     router.post(path, [SettingsController, action]).middleware(authenticate(), throttleAuth(10))
   }
+
+  // The queue, for the people in JOBS_ADMINS.
+  router.get('/jobs', [JobsController, 'index']).middleware(jobsAdmin()).name('jobs')
+  router.post('/jobs/retry', [JobsController, 'retry']).middleware(jobsAdmin())
+  router.post('/jobs/discard', [JobsController, 'discard']).middleware(jobsAdmin())
+  router.post('/jobs/clear', [JobsController, 'clear']).middleware(jobsAdmin())
 
   router
     .post('/logout', [AuthenticatedSessionController, 'destroy'])
@@ -3243,6 +3275,7 @@ const accountCore: readonly TemplateFile[] = [
 /** The JSON account endpoints, shared by the React, Vue and API starters. */
 const accountApi: readonly TemplateFile[] = [
   ...accountCore,
+  { path: 'src/config/queue.ts', contents: configQueue },
   { path: 'src/controllers/auth-controller.ts', contents: authController },
   { path: 'src/middleware/authenticate.ts', contents: middlewareAuthenticateJson },
   { path: 'src/middleware/verified.ts', contents: middlewareVerifiedJson },
@@ -3287,7 +3320,6 @@ const sharedCore: readonly TemplateFile[] = [
   { path: 'src/config/logging.ts', contents: configLogging },
   { path: 'src/config/mail.ts', contents: configMail },
   { path: 'src/config/redis.ts', contents: configRedis },
-  { path: 'src/config/queue.ts', contents: configQueue },
   { path: 'src/config/services.ts', contents: configServices },
   { path: 'src/config/session.ts', contents: configSession },
   { path: 'src/controllers/controller.ts', contents: baseController },
@@ -3311,6 +3343,10 @@ const sharedCore: readonly TemplateFile[] = [
   {
     path: 'src/database/migrations/0001_01_01_000002_create_jobs_table.ts',
     contents: migrationCreateJobs,
+  },
+  {
+    path: 'src/database/migrations/0001_01_01_000003_create_job_runs_table.ts',
+    contents: migrationCreateJobRuns,
   },
   { path: 'src/database/factories/user-factory.ts', contents: userFactory },
   { path: 'src/routes/console.ts', contents: routesConsole },
@@ -3377,6 +3413,10 @@ const plinthFiles: readonly TemplateFile[] = [
   // Controllers.
   { path: 'src/controllers/home-controller.ts', contents: homeController },
   { path: 'src/controllers/dashboard-controller.ts', contents: dashboardController },
+  { path: 'src/controllers/jobs-controller.ts', contents: jobsController },
+  { path: 'src/middleware/jobs-admin.ts', contents: jobsAdminMiddleware },
+  { path: 'src/resources/views/jobs.html', contents: jobsView },
+  { path: 'src/config/queue.ts', contents: configQueueHtml },
   {
     path: 'src/controllers/auth/registered-user-controller.ts',
     contents: registeredUserController,
@@ -3387,7 +3427,7 @@ const plinthFiles: readonly TemplateFile[] = [
   },
   // Views (layout + landing + auth + dashboard).
   { path: 'src/resources/views/layouts/app.html', contents: layoutView },
-  { path: 'src/resources/views/partials/styles.html', contents: appCss },
+  { path: 'src/resources/views/partials/styles.html', contents: appCss + jobsStyles },
   { path: 'src/resources/views/errors/error.html', contents: errorView },
   { path: 'src/resources/views/welcome.html', contents: welcomeView },
   { path: 'src/resources/views/auth/login.html', contents: loginView },

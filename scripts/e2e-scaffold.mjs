@@ -24,7 +24,7 @@ import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
 import { setTimeout as sleep } from 'node:timers/promises'
 
-import { accountApiScenario, accountScenario } from './e2e-accounts.mjs'
+import { accountApiScenario, accountScenario, jobsPageScenario } from './e2e-accounts.mjs'
 import { browserScenario } from './e2e-browser.mjs'
 
 const STACKS = {
@@ -444,6 +444,17 @@ export class UsersCountCommand extends Command {
     for (const problem of await accountScenario(cwd, port + 10)) {
       failures.push(`${app}: accounts: ${problem}`)
     }
+    const queues = ['database', ...(process.env.E2E_REDIS === '1' ? ['redis'] : [])]
+    for (const connection of queues) {
+      step(`${app}: jobs page on the ${connection} queue`)
+      const env = { QUEUE_CONNECTION: connection }
+      run(`${app}: plinth db rebuild`, 'pnpm', ['exec', 'plinth', 'db', 'rebuild', '--force'], {
+        cwd,
+      })
+      for (const problem of await jobsPageScenario(cwd, port + 11, env)) {
+        failures.push(`${app}: ${connection}: ${problem}`)
+      }
+    }
   }
   if (['web', 'api'].includes(name) && process.env.SKIP_BOOT !== '1') {
     if (process.env.E2E_MYSQL === '1') await serverScenario('mysql', name, app, cwd, port + 20)
@@ -529,6 +540,15 @@ async function serverScenario(engine, name, app, cwd, port) {
         : accountApiScenario(cwd, port, true, stored)
     for (const problem of await scenario) {
       failures.push(`${app}: ${engine}: accounts: ${problem}`)
+    }
+    if (name === 'web') {
+      step(`${app}: ${engine}: jobs page`)
+      for (const problem of await jobsPageScenario(cwd, port + 1, {
+        ...stored,
+        QUEUE_CONNECTION: 'database',
+      })) {
+        failures.push(`${app}: ${engine}: ${problem}`)
+      }
     }
   } finally {
     await admin.run(`drop database ${database}`)

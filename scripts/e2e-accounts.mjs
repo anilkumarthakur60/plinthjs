@@ -3,7 +3,8 @@
  * address, reset the password, be remembered, use two-factor authentication, delete the account.
  * Links are read from the emails the `log` mailer prints.
  */
-import { spawn } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
+import { rmSync, writeFileSync } from 'node:fs'
 import { setTimeout as sleep } from 'node:timers/promises'
 
 import { TwoFactorAuthenticationProvider } from '../packages/accounts/dist/index.js'
@@ -111,6 +112,116 @@ export function harness(cwd, port, environment) {
   const tail = () => output.slice(-3000)
   const running = () => server?.exitCode === null
   return { problems, origin, start, stop, check, link, tail, running }
+}
+
+/**
+ * The /jobs page: closed to everyone but confirmed admins, shows waiting, finished and failed jobs,
+ * and its buttons work.
+ */
+export async function jobsPageScenario(cwd, port, environment) {
+  const exec = (command, args, extra) => {
+    const result = spawnSync(command, args, {
+      cwd,
+      env: { ...process.env, MAIL_MAILER: 'log', APP_URL: `http://127.0.0.1:${port}`, ...extra },
+      encoding: 'utf8',
+      timeout: 60_000,
+    })
+    return `${result.stdout}${result.stderr}`
+  }
+  writeFileSync(
+    `${cwd}/push-broken-job.ts`,
+    `import { createApplication } from './src/bootstrap/app.js'
+import { closeDatabase } from './src/providers/app-service-provider.js'
+import { setApplication } from './src/support/container.js'
+import { queue } from './src/support/queue.js'
+
+setApplication(await createApplication({ runningInConsole: true }))
+await (queue() as any).pushRaw('{"job":"GoneJob","data":{"secret":"hidden-value"}}')
+await closeDatabase()
+process.exit(0)
+`,
+  )
+  const admin = 'boss@example.com'
+  const env = { ...environment, JOBS_ADMINS: ` Boss@example.com, other@example.com` }
+  const { problems, origin, start, stop, check, tail, running } = harness(cwd, port, env)
+  const browser = new Browser(origin)
+  const visitor = new Browser(origin)
+  const signUp = (who, email) =>
+    who.submit('/register', '/register', {
+      name: 'Boss',
+      email,
+      password: 'first-pass',
+      password_confirmation: 'first-pass',
+    })
+  const press = (action, fields) => browser.submit('/jobs', action, fields)
+  const clear = () => {
+    exec('pnpm', ['exec', 'plinth', 'jobs', 'clear', '--force'], env)
+    exec('pnpm', ['exec', 'plinth', 'jobs', 'discard', 'all'], env)
+  }
+  try {
+    clear()
+    await start()
+    let page = await visitor.request('/jobs')
+    check('jobs page: a guest has to log in', page.path === '/login', page.path)
+    await signUp(visitor, 'someone@example.com')
+    page = await visitor.request('/jobs')
+    check('jobs page: other users are refused', page.status === 403, page.status)
+    await signUp(browser, admin)
+    page = await browser.request('/jobs')
+    check('jobs page: an unconfirmed admin is refused', page.status === 403, page.status)
+
+    // Signing up queued an email to each; the worker prints it with the link.
+    const worked = exec('pnpm', ['exec', 'plinth', 'jobs', 'run', '--stop-when-empty'], env)
+    const link = new RegExp(`${origin}(/verify-email/[^\\s"<]+)`, 'g')
+    for (const [, path] of worked.matchAll(link)) await browser.request(path)
+    page = await browser.request('/dashboard')
+    check('jobs page: the dashboard links to it', page.html.includes('href="/jobs"'))
+    page = await browser.request('/jobs')
+    check(
+      'jobs page: shows finished jobs, without their data',
+      page.status === 200 &&
+        page.html.includes('SendVerificationEmail') &&
+        page.html.includes('result-processed') &&
+        !page.html.includes('someone@example.com'),
+      page.status,
+    )
+
+    await visitor.submit('/settings', '/verify-email')
+    page = await browser.request('/jobs')
+    check(
+      'jobs page: shows a waiting job',
+      page.html.includes('Waiting on default <span class="count">1<'),
+    )
+    page = await press('/jobs/clear', { queue: 'default' })
+    check('jobs page: clears the queue', page.html.includes('Nothing is waiting'))
+
+    // A job whose class is gone fails at once.
+    exec('node', ['--import', 'tsx', 'push-broken-job.ts'], env)
+    exec('pnpm', ['exec', 'plinth', 'jobs', 'run', '--stop-when-empty'], env)
+    page = await browser.request('/jobs')
+    const failedId = /name="id" value="([\w-]{36})"/.exec(page.html)?.[1]
+    check(
+      'jobs page: shows a failed job, without its data',
+      page.html.includes('GoneJob') &&
+        failedId !== undefined &&
+        !page.html.includes('hidden-value'),
+    )
+    page = await press('/jobs/retry', { id: failedId })
+    check(
+      'jobs page: retries it',
+      page.html.includes('1 job put back') && page.html.includes('No failed jobs'),
+    )
+    page = await press('/jobs/discard', { id: failedId })
+    check('jobs page: says when a job is gone', page.html.includes('no longer there'))
+  } catch (error) {
+    problems.push(error.stack)
+    console.log(tail())
+  } finally {
+    rmSync(`${cwd}/push-broken-job.ts`, { force: true })
+    clear()
+    if (running()) await stop()
+  }
+  return problems
 }
 
 export async function accountScenario(cwd, port, environment = {}) {

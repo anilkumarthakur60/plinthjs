@@ -1,11 +1,12 @@
 import { sqliteConnection } from '@plinthjs/database'
 import { RedisConnection } from '@plinthjs/redis'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { Dispatcher } from './dispatcher'
 import { DurableQueue } from './durable-queue'
 import { DatabaseFailedJobs } from './failed-jobs'
 import { Job } from './job'
+import { DatabaseJobHistory } from './job-history'
 import { JobRegistry } from './serializer'
 import { DatabaseQueueStore, RedisQueueStore } from './stores'
 
@@ -125,6 +126,73 @@ function contract(
       expect(await queue().work()).toEqual({ processed: 2, failed: 0 })
       expect(ran).toEqual(['first:a:b', 'second'])
       expect(await queue().size()).toBe(0)
+    })
+
+    it('lists what is running and waiting, without the data of the jobs', async () => {
+      await queue().push(new Record('secret'))
+      await queue().push(new Flaky())
+      await queue().later(60, new Record('later'))
+      const watcher = queue()
+      expect(await queue().workNext()).toBe('processed')
+      expect(await queue().workNext()).toBe('released') // waits 10 seconds for its next attempt
+      const held = await store.reserve('default', clock + 10_000, clock + 100_000)
+      let seen = await watcher.list()
+      expect(seen.running).toEqual([{ job: 'Flaky', attempts: 2, at: new Date(clock + 10_000) }])
+      expect(seen.waiting).toEqual([{ job: 'Record', attempts: 0, at: new Date(clock + 60_000) }])
+      expect(JSON.stringify(seen)).not.toContain('later')
+
+      // Its worker died: the job is waiting again once the reservation ends.
+      clock += 100_000
+      seen = await watcher.list('default', 1)
+      expect(seen.running).toEqual([])
+      expect(seen.waiting).toHaveLength(1)
+      const { waiting } = await watcher.list()
+      expect(waiting).toHaveLength(2)
+      expect(held).toBeDefined()
+    })
+
+    it('keeps a history of attempts, and settles jobs without one', async () => {
+      const history = new DatabaseJobHistory(db)
+      await queue().push(new Record('fine'))
+      await queue().push(new Flaky())
+      const warnings: string[] = []
+      const warn = vi.spyOn(process, 'emitWarning').mockImplementation((message) => {
+        warnings.push(String(message))
+      })
+      expect(await queue({ history }).workNext()).toBe('processed') // there is no table yet
+      expect(warnings).toEqual([expect.stringContaining('job_runs')])
+      warn.mockRestore()
+
+      await db.statement(
+        'create table job_runs (id integer primary key autoincrement, job text, queue text, status text, attempt integer, duration integer, error text, finished_at integer)',
+      )
+      await queue({ history }).workNext()
+      clock += 10_000
+      await queue({ history }).workNext()
+      const runs = await history.recent()
+      expect(runs.map((run) => [run.job, run.status, run.attempt, run.error])).toEqual([
+        ['Flaky', 'released', 2, 'not today'],
+        ['Flaky', 'released', 1, 'not today'],
+      ])
+      expect(await history.recent(1)).toHaveLength(1)
+      await history.prune(60)
+      expect(await history.recent()).toHaveLength(2)
+      await history.prune(-60)
+      expect(await history.recent()).toHaveLength(0)
+    })
+
+    it('puts a failed job back once, however often it is asked', async () => {
+      await queue().pushRaw('{"job":"Gone","data":{}}')
+      await queue().workNext()
+      const [row] = await failed.recent()
+      expect(row!.failedAt).toMatch(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/)
+      const broken = { pushRaw: () => Promise.reject(new Error('down')) }
+      await expect(failed.retry(row!.uuid, broken)).rejects.toThrow('down')
+      expect(await failed.recent()).toEqual([row])
+      const answers = await Promise.all([1, 2, 3].map(() => failed.retry(row!.uuid, queue())))
+      expect(answers.filter(Boolean)).toHaveLength(1)
+      expect(await queue().size()).toBe(1)
+      expect(await failed.count()).toBe(0)
     })
 
     it('holds a delayed job back until it is due', async () => {

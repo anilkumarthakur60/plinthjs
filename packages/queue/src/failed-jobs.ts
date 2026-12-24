@@ -6,6 +6,7 @@ import { randomUUID } from 'node:crypto'
 
 import { tableName } from './stores'
 
+import type { DurableQueue } from './durable-queue'
 import type { QueueDatabase } from './stores'
 
 /** A failure as a {@link DurableQueue} reports it. */
@@ -30,6 +31,7 @@ export interface FailedJobRow {
   queue: string
   payload: string
   exception: string
+  /** In UTC, as `2026-01-31T09:30:00Z`. */
   failedAt: string
 }
 
@@ -46,16 +48,27 @@ export class DatabaseFailedJobs implements FailedJobRecorder {
 
   /** {@inheritDoc FailedJobRecorder.record} */
   async record(failure: FailedJobRecord): Promise<void> {
-    const { error } = failure
+    const { error, connection, queue, payload } = failure
+    await this.insert({
+      uuid: randomUUID(),
+      connection,
+      queue,
+      payload,
+      exception: error instanceof Error ? (error.stack ?? error.message) : String(error),
+      failedAt: new Date().toISOString(),
+    })
+  }
+
+  private async insert(row: FailedJobRow): Promise<void> {
     await this.database.statement(
       `insert into ${this.table} (uuid, connection, queue, payload, exception, failed_at) values (?, ?, ?, ?, ?, ?)`,
       [
-        randomUUID(),
-        failure.connection,
-        failure.queue,
-        failure.payload,
-        error instanceof Error ? (error.stack ?? error.message) : String(error),
-        new Date().toISOString().slice(0, 19).replace('T', ' '),
+        row.uuid,
+        row.connection,
+        row.queue,
+        row.payload,
+        row.exception,
+        row.failedAt.slice(0, 19).replace('T', ' '),
       ],
     )
   }
@@ -64,6 +77,36 @@ export class DatabaseFailedJobs implements FailedJobRecorder {
   async all(): Promise<FailedJobRow[]> {
     const rows = await this.database.select(`select * from ${this.table} order by id`)
     return rows.map((row) => toRow(row))
+  }
+
+  /** The latest failed jobs, newest first. */
+  async recent(limit = 50): Promise<FailedJobRow[]> {
+    const rows = await this.database.select(
+      `select * from ${this.table} order by id desc limit ${String(Math.trunc(limit))}`,
+    )
+    return rows.map((row) => toRow(row))
+  }
+
+  /** How many failed jobs there are. */
+  async count(): Promise<number> {
+    const rows = await this.database.select(`select count(*) as total from ${this.table}`)
+    return Number(rows[0]?.['total'] ?? 0)
+  }
+
+  /**
+   * Put a failed job back on its queue, returning whether it existed. It is taken out of the table
+   * first, so asking twice at once does not run it twice.
+   */
+  async retry(uuid: string, queue: Pick<DurableQueue, 'pushRaw'>): Promise<boolean> {
+    const row = await this.get(uuid)
+    if (row === undefined || !(await this.forget(uuid))) return false
+    try {
+      await queue.pushRaw(row.payload, row.queue)
+    } catch (error) {
+      await this.insert(row)
+      throw error
+    }
+    return true
   }
 
   /** The failed job with this uuid. */
@@ -92,6 +135,9 @@ function toRow(row: Record<string, unknown>): FailedJobRow {
     queue: String(row['queue']),
     payload: String(row['payload']),
     exception: String(row['exception']),
-    failedAt: failedAt instanceof Date ? failedAt.toISOString() : (failedAt ?? ''),
+    failedAt:
+      failedAt instanceof Date
+        ? failedAt.toISOString()
+        : (failedAt ?? '').replace(/^(\S+) ([\d:]+)(\.\d+)?$/, '$1T$2Z'),
   }
 }

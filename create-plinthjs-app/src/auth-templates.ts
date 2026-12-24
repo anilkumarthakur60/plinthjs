@@ -465,6 +465,7 @@ export const settingsController: string = String.raw`/**
  * The account settings page: profile, password, two-factor authentication and deleting the account.
  * Anything that could take the account over asks for the current password first.
  */
+import { qrSvg } from '@plinthjs/accounts'
 import { session } from '@plinthjs/session'
 import { validate } from '@plinthjs/validation'
 
@@ -488,16 +489,18 @@ export class SettingsController extends Controller {
     const secret = user.twoFactor?.secret ?? null
     const enabled = twoFactor().isEnabled(user)
     const codes = session(request).get<string[]>('recoveryCodes') ?? []
+    const setupUrl =
+      enabled || secret === null
+        ? ''
+        : twoFactor()
+            .getProvider()
+            .qrCodeUrl(app().config.string('app.name', '{{name}}'), String(user.getAttribute('email')), secret)
     return view(request, 'settings', {
       twoFactorEnabled: enabled,
       // Set while the user still has to prove that their app shows the right codes.
       setupKey: enabled || secret === null ? '' : (secret.match(/.{1,4}/g) ?? []).join(' '),
-      setupUrl:
-        enabled || secret === null
-          ? ''
-          : twoFactor()
-              .getProvider()
-              .qrCodeUrl(app().config.string('app.name', '{{name}}'), String(user.getAttribute('email')), secret),
+      setupUrl,
+      setupCode: setupUrl === '' ? '' : qrSvg(setupUrl, { label: 'QR code to scan with your authenticator app' }),
       recoveryCodes: codes.join('\n'),
     })
   }
@@ -723,7 +726,9 @@ export const settingsView: string = `@extends('layouts.app')
           <button type="submit" class="button button-outline">Turn off</button>
         </form>
       @elseif (setupKey)
-        <p>Add this key to your authenticator app, or <a href="{{ setupUrl }}">open it on this device</a>. Then enter the code it shows.</p>
+        <p>Scan this with your authenticator app, then enter the code it shows.</p>
+        <div class="qr">{!! setupCode !!}</div>
+        <p>On your phone? <a href="{{ setupUrl }}">Open the app</a>, or type this key into it:</p>
         <pre>{{ setupKey }}</pre>
         <form class="form" method="POST" action="/settings/two-factor/confirm">
           @csrf${field('code', 'Code', 'text', '', 'autocomplete="one-time-code" inputmode="numeric"')}

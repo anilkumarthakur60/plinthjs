@@ -102,6 +102,15 @@ async function fakeServer(
             .split('\0')
           capture.authed = user === options.user && pass === options.pass
           reply(capture.authed ? '235 2.7.0 ok' : '535 5.7.8 bad credentials')
+        } else if (upper.startsWith('AUTH XOAUTH2')) {
+          const [login] = Buffer.from(line.split(' ')[2] ?? '', 'base64')
+            .toString('utf8')
+            .split('\u0001\u0001')
+          capture.authed =
+            login === `user=${options.user ?? ''}\u0001auth=Bearer ${options.pass ?? ''}`
+          reply(capture.authed ? '235 2.7.0 ok' : '334 eyJzdGF0dXMiOiI0MDEifQ==')
+        } else if (upper === '') {
+          reply('535 5.7.8 token refused')
         } else if (upper === 'AUTH LOGIN') {
           authStep = 'user'
           reply('334 VXNlcm5hbWU6')
@@ -252,6 +261,23 @@ describe('SmtpTransport - authentication', () => {
     }).send(mail().toMessage())
     expect(server.capture.authed).toBe(true)
     expect(server.capture.commands).toContain('AUTH PLAIN')
+  })
+
+  it('signs in with an OAuth token, and reports a refused one', async () => {
+    const server = await start({ auth: ['PLAIN', 'XOAUTH2'], user: 'me', pass: 'token-1' })
+    const options = {
+      host: '127.0.0.1',
+      port: server.port,
+      encryption: 'none' as const,
+      username: 'me',
+    }
+    await new SmtpTransport({ ...options, accessToken: async () => 'token-1' }).send(
+      mail().toMessage(),
+    )
+    expect(server.capture.authed).toBe(true)
+    await expect(
+      new SmtpTransport({ ...options, accessToken: 'old' }).send(mail().toMessage()),
+    ).rejects.toThrow(/token refused/)
   })
 
   it('falls back to AUTH LOGIN', async () => {

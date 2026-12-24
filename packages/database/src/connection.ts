@@ -12,10 +12,12 @@
  * underlying engine cannot run `begin`/`commit` as statements (rare) would need to special-case
  * them, but `node:sqlite` and standard SQL drivers handle them natively.
  */
+import { AsyncLocalStorage } from 'node:async_hooks'
+
 import { Grammar, MySqlGrammar, PostgresGrammar } from './grammar'
 import { QueryBuilder } from './query-builder'
 
-import type { Binding, Driver, Row, StatementResult } from './driver'
+import type { Binding, Driver, ReservedDriver, Row, StatementResult } from './driver'
 import type { CompiledQuery } from './grammar'
 import type { QueryExecutor } from './query-builder'
 import type { QuerySpec } from './types'
@@ -103,6 +105,26 @@ export interface ConnectionOptions {
   sticky?: boolean
 }
 
+function deferred(): { promise: Promise<void>; resolve: () => void } {
+  let settle: (() => void) | undefined
+  const promise = new Promise<void>((resolve) => {
+    settle = resolve
+  })
+  return { promise, resolve: () => settle?.() }
+}
+
+/** One open transaction: how deep it is nested, and what to run once it is committed. */
+interface TransactionState {
+  level: number
+  /** Callbacks queued by {@link Connection.afterCommit}, with the level each was queued at. */
+  callbacks: { level: number; callback: () => void | Promise<void> }[]
+  /** The connection it runs on, when the driver has a pool. */
+  driver?: ReservedDriver | undefined
+  /** A rollback failed, so the connection must not be used again. */
+  broken?: boolean
+  ended?: boolean
+}
+
 export class Connection implements QueryExecutor, TransactionsAware {
   readonly grammar: Grammar
 
@@ -116,8 +138,13 @@ export class Connection implements QueryExecutor, TransactionsAware {
   /** Whether reads become sticky to the write driver after the first write. */
   private readonly sticky: boolean
 
-  /** Nesting depth of the current transaction; `0` means no transaction is open. */
-  private transactionLevel = 0
+  /** The transaction opened by {@link beginTransaction}, which every caller shares. */
+  private readonly shared: TransactionState = { level: 0, callbacks: [] }
+  /** The transaction the running code is inside, when {@link transaction} opened it. */
+  private readonly scope = new AsyncLocalStorage<TransactionState>()
+  /** Settles when the last queued transaction ends; used when the driver has one connection. */
+  private turn: Promise<void> = Promise.resolve()
+  private turnTaken = false
   /** Once `true` (a write happened on a sticky connection), reads run on the write driver. */
   private readOnWriteDriver = false
   /** When `true`, the *next* read uses the write driver, then this clears - the no-callback override. */
@@ -128,8 +155,6 @@ export class Connection implements QueryExecutor, TransactionsAware {
   private readonly queryListeners: ((event: QueryExecutedEvent) => void)[] = []
   /** While non-null, queries are recorded here instead of being executed ({@link pretend}). */
   private pretendedQueries: PretendedQuery[] | null = null
-  /** Callbacks queued by {@link afterCommit}, each tagged with the level it was queued at. */
-  private afterCommitCallbacks: { level: number; callback: () => void | Promise<void> }[] = []
 
   /**
    * @param driver  The write driver (and, by default, the read driver too).
@@ -188,9 +213,11 @@ export class Connection implements QueryExecutor, TransactionsAware {
       this.recordPretended(sql, bindings)
       return { changes: 0, lastInsertId: 0 }
     }
+    // On a single connection, a write from elsewhere would become part of the open transaction.
+    while (this.turnTaken && this.state === this.shared) await this.turn
     if (this.sticky) this.readOnWriteDriver = true
     const started = performance.now()
-    const result = await this.writeDriver.statement(sql, bindings)
+    const result = await (this.state.driver ?? this.writeDriver).statement(sql, bindings)
     this.notifyListeners(sql, bindings, performance.now() - started)
     return result
   }
@@ -278,7 +305,9 @@ export class Connection implements QueryExecutor, TransactionsAware {
   }
 
   /** The driver a read should run on right now, honouring the write-override and sticky flags. */
-  private readDriverForQuery(): Driver {
+  private readDriverForQuery(): Pick<Driver, 'select'> {
+    const { driver, level } = this.state
+    if (driver !== undefined) return driver
     // A scoped `useWritePdo(callback)` override applies to every read for its duration.
     if (this.writeOverrideDepth > 0) return this.writeDriver
     // A one-shot `useWritePdo()` override applies to just the next read, then clears.
@@ -288,7 +317,7 @@ export class Connection implements QueryExecutor, TransactionsAware {
     }
     // Sticky reads (after a write) and reads inside a transaction read from the write driver.
     if (this.readOnWriteDriver) return this.writeDriver
-    if (this.transactionLevel > 0) return this.writeDriver
+    if (level > 0) return this.writeDriver
     return this.readDriver
   }
 
@@ -317,22 +346,50 @@ export class Connection implements QueryExecutor, TransactionsAware {
 
   // --- Transactions --------------------------------------------------------
 
+  /** The transaction the running code belongs to: its own, or else the shared one. */
+  private get state(): TransactionState {
+    const own = this.scope.getStore()
+    // Work left running after its transaction ended no longer belongs to it.
+    return own === undefined || own.ended === true ? this.shared : own
+  }
+
   /** Depth of the currently open transaction; `0` when none is active. */
   transactionCount(): number {
-    return this.transactionLevel
+    return this.state.level
   }
 
   /**
    * Open a transaction, or a savepoint when one is already open. The first call emits `begin`; each
    * nested call emits a `savepoint` named by the new level.
+   *
+   * Everything using this connection shares a transaction opened this way. Where several requests
+   * run at once, use {@link transaction}, which keeps them apart.
    */
   async beginTransaction(): Promise<void> {
-    const sql =
-      this.transactionLevel === 0
-        ? 'begin'
-        : `savepoint ${this.savepointName(this.transactionLevel + 1)}`
-    await this.statement(sql)
-    this.transactionLevel += 1
+    const { state } = this
+    if (state.level === 0 && state === this.shared) {
+      state.driver = await this.writeDriver.reserve?.()
+    }
+    try {
+      await this.statement(
+        state.level === 0 ? 'begin' : `savepoint ${this.savepointName(state.level + 1)}`,
+      )
+    } catch (error) {
+      if (state.level === 0) {
+        state.broken = true
+        this.releaseShared(true)
+      }
+      throw error
+    }
+    state.level += 1
+  }
+
+  /** Return the connection {@link beginTransaction} reserved. {@link transaction} returns its own. */
+  private releaseShared(broken = false): void {
+    if (this.state !== this.shared) return
+    this.shared.driver?.release(broken)
+    delete this.shared.driver
+    delete this.shared.broken
   }
 
   /**
@@ -342,16 +399,19 @@ export class Connection implements QueryExecutor, TransactionsAware {
    * @throws if no transaction is active.
    */
   async commit(): Promise<void> {
-    if (this.transactionLevel === 0) {
+    if (this.state.level === 0) {
       throw new Error('Cannot commit: no active transaction.')
     }
     const sql =
-      this.transactionLevel === 1
+      this.state.level === 1
         ? 'commit'
-        : `release savepoint ${this.savepointName(this.transactionLevel)}`
+        : `release savepoint ${this.savepointName(this.state.level)}`
     await this.statement(sql)
-    this.transactionLevel -= 1
-    if (this.transactionLevel === 0) await this.runAfterCommitCallbacks()
+    this.state.level -= 1
+    if (this.state.level === 0) {
+      this.releaseShared()
+      await this.runAfterCommitCallbacks()
+    }
   }
 
   /**
@@ -360,17 +420,17 @@ export class Connection implements QueryExecutor, TransactionsAware {
    * `DatabaseTransactionsManager::addCallback` / `afterCommit` behaviour.
    */
   async afterCommit(callback: () => void | Promise<void>): Promise<void> {
-    if (this.transactionLevel === 0) {
+    if (this.state.level === 0) {
       await callback()
       return
     }
-    this.afterCommitCallbacks.push({ level: this.transactionLevel, callback })
+    this.state.callbacks.push({ level: this.state.level, callback })
   }
 
   /** Drain and run the queued after-commit callbacks (the outermost commit just succeeded). */
   private async runAfterCommitCallbacks(): Promise<void> {
-    const callbacks = this.afterCommitCallbacks
-    this.afterCommitCallbacks = []
+    const callbacks = this.state.callbacks
+    this.state.callbacks = []
     for (const { callback } of callbacks) await callback()
   }
 
@@ -382,21 +442,20 @@ export class Connection implements QueryExecutor, TransactionsAware {
    * @throws if no transaction is active.
    */
   async rollBack(): Promise<void> {
-    if (this.transactionLevel === 0) {
+    if (this.state.level === 0) {
       throw new Error('Cannot roll back: no active transaction.')
     }
-    if (this.transactionLevel === 1) {
+    if (this.state.level === 1) {
       await this.statement('rollback')
-      this.transactionLevel = 0
+      this.state.level = 0
+      this.releaseShared()
     } else {
-      await this.statement(`rollback to savepoint ${this.savepointName(this.transactionLevel)}`)
-      this.transactionLevel -= 1
+      await this.statement(`rollback to savepoint ${this.savepointName(this.state.level)}`)
+      this.state.level -= 1
     }
     // Discard after-commit work queued at (or below) the level that just rolled back.
-    const surviving = this.transactionLevel
-    this.afterCommitCallbacks = this.afterCommitCallbacks.filter(
-      (entry) => entry.level <= surviving,
-    )
+    const surviving = this.state.level
+    this.state.callbacks = this.state.callbacks.filter((entry) => entry.level <= surviving)
   }
 
   /**
@@ -409,6 +468,53 @@ export class Connection implements QueryExecutor, TransactionsAware {
    * @param attempts How many times to run the callback in total on a deadlock. Defaults to `1`.
    */
   async transaction<T>(callback: (tx: Connection) => Promise<T>, attempts?: number): Promise<T> {
+    // Inside a transaction already, or in what runs after its commit: stay on its connection.
+    if (this.state !== this.shared || this.state.level > 0 || this.pretendedQueries !== null) {
+      return this.attempt(callback, attempts)
+    }
+    const driver = await this.writeDriver.reserve?.()
+    if (driver === undefined) return this.takeTurn(() => this.isolated(callback, attempts))
+    return this.isolated(callback, attempts, driver)
+  }
+
+  /** Run a transaction whose state only `callback`, and what it calls, can see. */
+  private async isolated<T>(
+    callback: (tx: Connection) => Promise<T>,
+    attempts: number | undefined,
+    driver?: ReservedDriver,
+  ): Promise<T> {
+    const state: TransactionState = {
+      level: 0,
+      callbacks: [],
+      ...(driver === undefined ? {} : { driver }),
+    }
+    try {
+      return await this.scope.run(state, () => this.attempt(callback, attempts))
+    } finally {
+      state.ended = true
+      driver?.release(state.broken === true)
+    }
+  }
+
+  /** Wait for the transactions before this one: they share a single connection. */
+  private async takeTurn<T>(run: () => Promise<T>): Promise<T> {
+    const before = this.turn
+    const { promise, resolve } = deferred()
+    this.turn = promise
+    await before
+    this.turnTaken = true
+    try {
+      return await run()
+    } finally {
+      this.turnTaken = false
+      resolve()
+    }
+  }
+
+  private async attempt<T>(
+    callback: (tx: Connection) => Promise<T>,
+    attempts?: number,
+  ): Promise<T> {
     const maxAttempts = Math.max(attempts ?? DEFAULT_TRANSACTION_ATTEMPTS, 1)
     for (let attempt = 1; ; attempt += 1) {
       await this.beginTransaction()
@@ -418,11 +524,7 @@ export class Connection implements QueryExecutor, TransactionsAware {
         return result
       } catch (error) {
         await this.rollBackAfterFailure()
-        if (
-          this.transactionLevel === 0 &&
-          attempt < maxAttempts &&
-          causedByConcurrencyError(error)
-        ) {
+        if (this.state.level === 0 && attempt < maxAttempts && causedByConcurrencyError(error)) {
           continue
         }
         throw error
@@ -439,11 +541,11 @@ export class Connection implements QueryExecutor, TransactionsAware {
       await this.rollBack()
     } catch {
       // The transaction may already be aborted/closed; reset the level and surface the real error.
-      this.transactionLevel = Math.max(this.transactionLevel - 1, 0)
-      const surviving = this.transactionLevel
-      this.afterCommitCallbacks = this.afterCommitCallbacks.filter(
-        (entry) => entry.level <= surviving,
-      )
+      this.state.level = Math.max(this.state.level - 1, 0)
+      this.state.broken = true
+      if (this.state.level === 0) this.releaseShared(true)
+      const surviving = this.state.level
+      this.state.callbacks = this.state.callbacks.filter((entry) => entry.level <= surviving)
     }
   }
 

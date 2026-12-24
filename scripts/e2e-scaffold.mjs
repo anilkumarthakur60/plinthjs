@@ -11,10 +11,13 @@
  *   node scripts/e2e-scaffold.mjs [web] [api] [react] [vue]     (default: all four)
  *   KEEP=1 node scripts/e2e-scaffold.mjs          keep apps/e2e-* afterwards
  *   E2E_REDIS=1 node scripts/e2e-scaffold.mjs     also check the cache and queue on a local Redis
+ *   E2E_MYSQL=1 node scripts/e2e-scaffold.mjs     also check the web app on a local MySQL (root, no
+ *                                                 password), in a database it creates and drops
  *   SKIP_BOOT=1 node scripts/e2e-scaffold.mjs     skip the step that starts the server
  */
 import { spawn, spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
 import { setTimeout as sleep } from 'node:timers/promises'
 
@@ -408,9 +411,92 @@ async function checkApp(name, port) {
     for (const problem of await accountScenario(cwd, port + 10)) {
       failures.push(`${app}: accounts: ${problem}`)
     }
+    if (process.env.E2E_MYSQL === '1') await mysqlScenario(app, cwd, port + 20)
   }
   if (process.env.SKIP_BOOT !== '1') await boot(app, port, name === 'api' ? undefined : '/')
 }
+
+/** The migrations, transactions and account pages on a real MySQL server. */
+async function mysqlScenario(app, cwd, port) {
+  const mysql = createRequire(new URL(`../${cwd}/package.json`, import.meta.url))('mysql2/promise')
+  const database = `plinth_e2e_${process.pid}`
+  const server = { host: '127.0.0.1', port: 3306, user: 'root', password: '' }
+  const env = {
+    DB_CONNECTION: 'mysql',
+    DB_HOST: server.host,
+    DB_PORT: String(server.port),
+    DB_DATABASE: database,
+    DB_USERNAME: server.user,
+    DB_PASSWORD: server.password,
+  }
+  const admin = await mysql.createConnection(server)
+  await admin.query(`create database ${database}`)
+  try {
+    const options = { cwd, env: { ...process.env, ...env } }
+    for (const args of [
+      ['db', 'migrate', '--seed'],
+      ['db', 'redo', '--seed', '--force'],
+      ['db', 'rebuild', '--seed', '--force'],
+      ['db', 'tables'],
+      ['app', 'clean'],
+    ])
+      run(`${app}: mysql: plinth ${args.join(' ')}`, 'pnpm', ['exec', 'plinth', ...args], options)
+    const file = `${cwd}/mysql-transactions.ts`
+    writeFileSync(file, mysqlTransactions)
+    run(
+      `${app}: mysql: transactions and dates`,
+      'node',
+      ['--import', 'tsx', 'mysql-transactions.ts'],
+      {
+        ...options,
+        env: { ...options.env, TZ: 'Asia/Kathmandu' },
+      },
+    )
+    rmSync(file)
+    step(`${app}: mysql: accounts`)
+    for (const problem of await accountScenario(cwd, port, env)) {
+      failures.push(`${app}: mysql: accounts: ${problem}`)
+    }
+  } finally {
+    await admin.query(`drop database ${database}`)
+    await admin.end()
+  }
+}
+
+/** Runs inside the app: many transactions at once, half of which fail. */
+const mysqlTransactions = `
+import { setTimeout as pause } from 'node:timers/promises'
+import { createApplication } from './src/bootstrap/app.js'
+import { DB } from './src/providers/app-service-provider.js'
+import type { Connection } from '@plinthjs/database'
+
+setTimeout(() => {
+  throw new Error('The transactions did not finish.')
+}, 20_000).unref()
+
+const db = (await createApplication()).make<Connection>(DB)
+await db.statement('create table tx_check (id int)')
+await Promise.allSettled(
+  Array.from({ length: 40 }, async (_, id) => {
+    await pause(id % 7)
+    await db.transaction(async (tx) => {
+      await tx.table('tx_check').insert({ id })
+      await pause(id % 5)
+      await tx.table('tx_check').insert({ id: id + 100 })
+      if (id % 2 === 1) throw new Error('undo')
+    })
+  }),
+)
+const kept = (await db.select('select id from tx_check')).map((row) => Number(row['id']))
+await db.statement('drop table tx_check')
+const saved = '2026-01-02T03:04:05.000Z'
+await db.table('users').where('id', 1).update({ email_verified_at: saved })
+const read = (await db.table('users').where('id', 1).first())?.['email_verified_at']
+if (new Date(read as string | Date).toISOString() !== saved) throw new Error('Date changed: ' + String(read))
+await db.close()
+if (kept.length !== 40 || kept.some((id) => id % 2 === 1)) throw new Error('Kept: ' + kept.join(' '))
+console.log('40 transactions, 20 rolled back: only the others were kept.')
+`
 
 /** Check one app in a process of its own, printing its output in one piece when it is done. */
 function checkInOwnProcess(name) {

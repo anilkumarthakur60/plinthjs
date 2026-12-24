@@ -154,6 +154,7 @@ DB_HOST=127.0.0.1
 DB_PORT=3306
 DB_USERNAME=root
 DB_PASSWORD=
+# DB_POOL=10
 
 # Sessions.
 SESSION_DRIVER=file
@@ -183,6 +184,11 @@ MAIL_HOST=127.0.0.1
 MAIL_PORT=2525
 MAIL_USERNAME=null
 MAIL_PASSWORD=null
+# To sign in to Gmail or Microsoft 365 with OAuth instead of a password, set these.
+# MAIL_OAUTH_PROVIDER=google
+# MAIL_OAUTH_CLIENT_ID=
+# MAIL_OAUTH_CLIENT_SECRET=
+# MAIL_OAUTH_REFRESH_TOKEN=
 MAIL_FROM_ADDRESS="hello@example.com"
 MAIL_FROM_NAME="{{name}}"
 `
@@ -525,6 +531,8 @@ export default {
       password: env('DB_PASSWORD', ''),
       charset: 'utf8mb4',
       collation: 'utf8mb4_unicode_ci',
+      // The most connections this server opens. A transaction keeps one to itself while it runs.
+      pool: env('DB_POOL', 10),
     },
 
     mariadb: {
@@ -536,6 +544,8 @@ export default {
       password: env('DB_PASSWORD', ''),
       charset: 'utf8mb4',
       collation: 'utf8mb4_unicode_ci',
+      // The most connections this server opens. A transaction keeps one to itself while it runs.
+      pool: env('DB_POOL', 10),
     },
 
     pgsql: {
@@ -717,6 +727,13 @@ export default {
       encryption: env('MAIL_ENCRYPTION', 'tls'),
       username: env('MAIL_USERNAME', null),
       password: env('MAIL_PASSWORD', null),
+      // Used instead of the password once MAIL_OAUTH_REFRESH_TOKEN is set.
+      oauth: {
+        provider: env('MAIL_OAUTH_PROVIDER', 'google'),
+        clientId: env('MAIL_OAUTH_CLIENT_ID', null),
+        clientSecret: env('MAIL_OAUTH_CLIENT_SECRET', null),
+        refreshToken: env('MAIL_OAUTH_REFRESH_TOKEN', null),
+      },
     },
     sendmail: { transport: 'sendmail', path: env('MAIL_SENDMAIL_PATH', '/usr/sbin/sendmail') },
     postmark: {
@@ -813,7 +830,7 @@ const mysqlDriver = `/**
  */
 import { createRequire } from 'node:module'
 
-import type { Binding, Driver, Row, StatementResult } from '@plinthjs/database'
+import type { Binding, Driver, ReservedDriver, Row, StatementResult } from '@plinthjs/database'
 
 const requireModule = createRequire(import.meta.url)
 
@@ -824,11 +841,17 @@ export interface MySqlConfig {
   user: string
   password: string
   database: string
+  /** The most connections to open at once. */
+  connectionLimit?: number
 }
 
 /** The slice of the \`mysql2/promise\` pool API this driver uses. */
-interface MySqlPool {
+interface MySqlClient {
   query(sql: string, values: readonly unknown[]): Promise<[unknown, unknown]>
+}
+
+interface MySqlPool extends MySqlClient {
+  getConnection(): Promise<MySqlClient & { release(): void; destroy(): void }>
   end(): Promise<void>
 }
 
@@ -845,26 +868,51 @@ export class MySqlDriver implements Driver {
   constructor(config: MySqlConfig) {
     const mysql = requireModule('mysql2/promise') as {
       createPool(
-        options: MySqlConfig & { waitForConnections: boolean; connectionLimit: number },
+        options: MySqlConfig & { waitForConnections: boolean; timezone: string },
       ): MySqlPool
     }
-    this.pool = mysql.createPool({ ...config, waitForConnections: true, connectionLimit: 10 })
+    this.pool = mysql.createPool({ connectionLimit: 10, ...config, waitForConnections: true, timezone: 'Z' })
   }
 
-  async select(sql: string, bindings: readonly Binding[]): Promise<Row[]> {
-    const [rows] = await this.pool.query(sql, bindings.map(toMysqlValue))
-    return rows as Row[]
+  select(sql: string, bindings: readonly Binding[]): Promise<Row[]> {
+    return select(this.pool, sql, bindings)
   }
 
-  async statement(sql: string, bindings: readonly Binding[]): Promise<StatementResult> {
-    const [result] = await this.pool.query(sql, bindings.map(toMysqlValue))
-    const header = result as MySqlResultHeader
-    return { changes: header.affectedRows ?? 0, lastInsertId: header.insertId ?? 0 }
+  statement(sql: string, bindings: readonly Binding[]): Promise<StatementResult> {
+    return statement(this.pool, sql, bindings)
+  }
+
+  /** One connection of the pool: every query of a transaction has to run on the same one. */
+  async reserve(): Promise<ReservedDriver> {
+    const connection = await this.pool.getConnection()
+    return {
+      select: (sql, bindings) => select(connection, sql, bindings),
+      statement: (sql, bindings) => statement(connection, sql, bindings),
+      release: (broken = false) => {
+        if (broken) connection.destroy()
+        else connection.release()
+      },
+    }
   }
 
   async close(): Promise<void> {
     await this.pool.end()
   }
+}
+
+async function select(client: MySqlClient, sql: string, bindings: readonly Binding[]): Promise<Row[]> {
+  const [rows] = await client.query(sql, bindings.map(toMysqlValue))
+  return rows as Row[]
+}
+
+async function statement(
+  client: MySqlClient,
+  sql: string,
+  bindings: readonly Binding[],
+): Promise<StatementResult> {
+  const [result] = await client.query(sql, bindings.map(toMysqlValue))
+  const header = result as MySqlResultHeader
+  return { changes: header.affectedRows ?? 0, lastInsertId: header.insertId ?? 0 }
 }
 
 /** Matches an ISO-8601 datetime (what \`new Date().toISOString()\` produces). */
@@ -1039,6 +1087,7 @@ export class AppServiceProvider extends ServiceProvider {
           user: String(connection['username'] ?? 'root'),
           password: String(connection['password'] ?? ''),
           database: String(connection['database'] ?? ''),
+          connectionLimit: Number(connection['pool'] ?? 10),
         }),
       )
     }

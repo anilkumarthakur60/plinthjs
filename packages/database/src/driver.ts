@@ -26,6 +26,17 @@ export interface Driver {
   statement(sql: string, bindings: readonly Binding[]): Promise<StatementResult>
   /** The grammar dialect name (e.g. `'sqlite'`) so the connection can pick a `Grammar`. */
   readonly dialect: string
+  /**
+   * For drivers with a pool: take one connection out of it, for a transaction to run on. A driver
+   * without this has a single connection, so its transactions take turns.
+   */
+  reserve?(): Promise<ReservedDriver>
   /** Release any underlying resources. */
   close(): Promise<void>
+}
+
+/** One connection taken from a pool by {@link Driver.reserve}. */
+export interface ReservedDriver extends Pick<Driver, 'select' | 'statement'> {
+  /** Return the connection to the pool, or drop it when `broken` (its state is unknown). */
+  release(broken?: boolean): void
 }

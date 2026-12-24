@@ -18,6 +18,7 @@ import {
 } from './http-transports'
 import { Mailer } from './mailer'
 import { FailoverTransport, RoundRobinTransport } from './multi-transport'
+import { oauthToken } from './oauth'
 import { SendmailTransport } from './sendmail'
 import { SmtpTransport } from './smtp'
 import { ArrayTransport, LogTransport } from './transport'
@@ -45,6 +46,14 @@ export interface MailerConfig {
   username?: string
   password?: string
   timeout?: number
+  /** `smtp`: sign in with OAuth instead of `password`. Ignored until it has a `refreshToken`. */
+  oauth?: {
+    provider?: string
+    clientId?: string
+    clientSecret?: string
+    refreshToken?: string
+    scope?: string
+  }
   /** `sendmail`: the program (default `/usr/sbin/sendmail`). */
   path?: string
   /** `postmark`: server token (`token` or `key`) and optional `messageStreamId`. `resend`: `key`. `ses`: `key`, `secret`, `token`, `region`, `options`. */
@@ -90,6 +99,21 @@ export interface MailManagerOptions {
   smtp?: SmtpOptions
   /** The sender every resolved mailer applies to messages that set none (see {@link Mailer.alwaysFrom}). */
   from?: { address: string; name?: string }
+}
+
+/** The access token option for an `oauth` block in the config, once it has a refresh token. */
+function smtpOauth(config: MailerConfig['oauth']): Pick<SmtpOptions, 'accessToken'> {
+  if (!config?.refreshToken) return {}
+  if (!config.clientId) throw new Error('OAuth sign-in for mail needs a clientId.')
+  return {
+    accessToken: oauthToken({
+      provider: config.provider ?? 'google',
+      clientId: config.clientId,
+      refreshToken: config.refreshToken,
+      ...(config.clientSecret ? { clientSecret: config.clientSecret } : {}),
+      ...(config.scope ? { scope: config.scope } : {}),
+    }),
+  }
 }
 
 /**
@@ -228,6 +252,7 @@ export class MailManager {
           ...(config.encryption === undefined ? {} : { encryption: config.encryption }),
           ...(given(config.username) === undefined ? {} : { username: given(config.username)! }),
           ...(given(config.password) === undefined ? {} : { password: given(config.password)! }),
+          ...smtpOauth(config.oauth),
           ...(config.timeout === undefined ? {} : { timeout: config.timeout }),
         })
       }

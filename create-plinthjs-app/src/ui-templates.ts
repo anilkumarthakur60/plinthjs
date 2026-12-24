@@ -577,6 +577,17 @@ main {
   overflow-wrap: anywhere;
 }
 
+.qr {
+  max-width: 13rem;
+  margin-bottom: 1rem;
+}
+
+.qr svg {
+  display: block;
+  width: 100%;
+  border-radius: 8px;
+}
+
 .recovery {
   margin-top: 2rem;
 }

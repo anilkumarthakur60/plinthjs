@@ -1,6 +1,6 @@
 {
   "name": "@plinthjs/vite-plugin",
-  "version": "0.1.16",
+  "version": "0.1.17",
   "description": "Plinth Vite plugin: input entries, build manifest, dev hot file, and full reload.",
   "keywords": [
     "plinth",

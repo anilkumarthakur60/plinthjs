@@ -1,6 +1,6 @@
 {
   "name": "@plinthjs/core",
-  "version": "0.1.16",
+  "version": "0.1.17",
   "description": "Plinth core: the service container, configuration repository, service providers, application kernel, and facades.",
   "keywords": [
     "plinth",

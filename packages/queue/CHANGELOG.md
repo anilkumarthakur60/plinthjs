@@ -1,5 +1,11 @@
 # @plinthjs/queue
 
+## 0.1.17
+
+### Patch Changes
+
+- @plinthjs/console@0.1.17
+
 ## 0.1.16
 
 ### Patch Changes

@@ -1,5 +1,13 @@
 # @plinthjs/http
 
+## 0.1.17
+
+### Patch Changes
+
+- @plinthjs/console@0.1.17
+  - @plinthjs/core@0.1.17
+  - @plinthjs/support@0.1.17
+
 ## 0.1.16
 
 ### Patch Changes

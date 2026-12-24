@@ -1,5 +1,12 @@
 # create-plinthjs-app
 
+## 0.1.17
+
+### Patch Changes
+
+- dc4d009: New apps can use PostgreSQL: pass `--postgres`, pick it when asked, or set `DB_CONNECTION=pgsql`. The driver is in `src/database/postgres-driver.ts`, on the `pg` client, with a connection pool, transactions on their own connection and times in UTC. `DB_SCHEMA` and `DB_SSL` configure it further.
+- 76c75ce: Tests in a new app can run its `plinth` commands, with an example in `tests/feature/console.test.ts`. Before, a test failed when a command imported another file of the app. In an existing app, copy `vitest.config.ts` from a new one.
+
 ## 0.1.16
 
 ### Patch Changes

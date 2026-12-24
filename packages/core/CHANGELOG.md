@@ -1,5 +1,11 @@
 # @plinthjs/core
 
+## 0.1.16
+
+### Patch Changes
+
+- @plinthjs/support@0.1.16
+
 ## 0.1.15
 
 ### Patch Changes

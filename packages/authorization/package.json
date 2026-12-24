@@ -1,6 +1,6 @@
 {
   "name": "@plinthjs/authorization",
-  "version": "0.1.15",
+  "version": "0.1.16",
   "description": "Plinth authorization: Gate + Policies.",
   "keywords": [
     "plinth",

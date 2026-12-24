@@ -1,5 +1,11 @@
 # @plinthjs/cache
 
+## 0.1.16
+
+### Patch Changes
+
+- @plinthjs/console@0.1.16
+
 ## 0.1.15
 
 ### Patch Changes

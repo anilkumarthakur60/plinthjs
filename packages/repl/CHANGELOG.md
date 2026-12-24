@@ -1,5 +1,13 @@
 # @plinthjs/repl
 
+## 0.1.16
+
+### Patch Changes
+
+- cb67e36: `plinth app shell` shows the result of a query instead of a pending promise, and `await` works at the prompt. `Repl.evaluateAsync()` does the same from code.
+- @plinthjs/console@0.1.16
+  - @plinthjs/core@0.1.16
+
 ## 0.1.15
 
 ### Patch Changes

@@ -10,6 +10,7 @@
  * Usage:
  *   node scripts/e2e-scaffold.mjs [web] [api] [react] [vue]     (default: all four)
  *   KEEP=1 node scripts/e2e-scaffold.mjs          keep apps/e2e-* afterwards
+ *   E2E_REDIS=1 node scripts/e2e-scaffold.mjs     also check the cache and queue on a local Redis
  *   SKIP_BOOT=1 node scripts/e2e-scaffold.mjs     skip the step that starts the server
  */
 import { spawn, spawnSync } from 'node:child_process'
@@ -27,6 +28,8 @@ const STACKS = {
 const SPA = new Set(['react', 'vue'])
 const selected = process.argv.slice(2).filter((name) => name in STACKS)
 const names = selected.length > 0 ? selected : Object.keys(STACKS)
+// Set when this script calls itself to check one app that is already scaffolded and installed.
+const checking = process.env.E2E_CHECK_ONLY === '1'
 
 // The generated apps join the workspace, which rewrites the lockfile; put it back afterwards.
 const lockfile = existsSync('pnpm-lock.yaml') ? readFileSync('pnpm-lock.yaml', 'utf8') : undefined
@@ -60,13 +63,19 @@ async function boot(app, port, page) {
       // not listening yet
     }
   }
-  // The web starter renders its welcome page from a view file: prove the loader finds it.
+  // The web starters render a page: prove it arrives complete.
   let pageOk = true
   if (page !== undefined && status === 200) {
     const response = await fetch(`http://127.0.0.1:${port}${page}`)
     const body = await response.text()
     pageOk = response.status === 200 && body.toLowerCase().includes('<html')
-    console.log(`GET ${page} -> ${response.status}${pageOk ? '' : ' (not rendered HTML)'}`)
+    // A single-page app is blank unless its page loads the built script.
+    const script = /<script[^>]*src="([^"]+)"/.exec(body)?.[1]
+    if (SPA.has(app.replace('e2e-', ''))) {
+      pageOk &&= script !== undefined
+      if (pageOk) pageOk = (await fetch(new URL(script, `http://127.0.0.1:${port}`))).status === 200
+    }
+    console.log(`GET ${page} -> ${response.status}${pageOk ? '' : ' (not a complete page)'}`)
   }
   child.kill('SIGTERM')
   await new Promise((resolve) => child.once('close', resolve))
@@ -123,19 +132,6 @@ function sharedDatabaseScenario(app, cwd) {
   }
   rmSync(database, { force: true })
 }
-
-for (const name of names) rmSync(`apps/e2e-${name}`, { recursive: true, force: true })
-
-for (const name of names) {
-  run(
-    `scaffold ${name}`,
-    'node',
-    [scaffolder, `e2e-${name}`, ...STACKS[name], '--link', '--no-git', '--no-install'],
-    { cwd: 'apps' },
-  )
-}
-
-run('install', 'pnpm', ['install', '--no-frozen-lockfile'])
 
 /**
  * The mail and cache settings in `config/` must reach the framework. Boot the generated app with
@@ -226,10 +222,86 @@ setTimeout(() => {
   }
 }
 
-let port = 3900
-for (const name of names) {
+/**
+ * A job pushed on a stored queue must reach a separate worker process, a failing one must end up in
+ * `failed_jobs`, and `queue:retry` must put it back.
+ */
+function queueScenario(app, cwd, connection) {
+  const jobFile = `${cwd}/src/jobs/e2e-job.ts`
+  const registry = `${cwd}/src/bootstrap/jobs.ts`
+  const original = readFileSync(registry, 'utf8')
+  const marker = `${cwd}/storage/e2e-job.txt`
+  const env = { ...process.env, QUEUE_CONNECTION: connection }
+  mkdirSync(`${cwd}/src/jobs`, { recursive: true })
+  writeFileSync(
+    jobFile,
+    `import { appendFileSync } from 'node:fs'
+
+import { Job } from '@plinthjs/queue'
+
+export class E2eJob extends Job {
+  constructor(readonly label: string) {
+    super()
+  }
+
+  override handle(): void {
+    if (this.label === 'broken') throw new Error('broken on purpose')
+    appendFileSync('storage/e2e-job.txt', this.label + ' ')
+  }
+}
+`,
+  )
+  writeFileSync(
+    registry,
+    `import { E2eJob } from '../jobs/e2e-job.js'\n${original.replace('JobClass[] = [', 'JobClass[] = [E2eJob, ')}`,
+  )
+  writeFileSync(
+    `${cwd}/dispatch-check.ts`,
+    `import { createApplication } from './src/bootstrap/app.js'
+import { E2eJob } from './src/jobs/e2e-job.js'
+import { closeDatabase } from './src/providers/app-service-provider.js'
+import { FAILED_JOBS } from './src/providers/queue-service-provider.js'
+import { setApplication } from './src/support/container.js'
+import { dispatch, dispatchChain } from './src/support/queue.js'
+
+const app = await createApplication({ runningInConsole: true })
+setApplication(app)
+await app.make<any>(FAILED_JOBS).flush()
+await dispatchChain([new E2eJob('one'), new E2eJob('two')])
+await dispatch(new E2eJob('broken'))
+await closeDatabase()
+`,
+  )
+  const label = `${app}: ${connection} queue`
+  const plinth = (args) =>
+    spawnSync('pnpm', ['exec', 'plinth', ...args], { cwd, env, encoding: 'utf8', timeout: 60_000 })
+  const expectOutput = (args, wanted) => {
+    const result = plinth(args)
+    if (!result.stdout?.includes(wanted)) {
+      failures.push(`${label}: ${args.join(' ')} should print "${wanted}"`)
+      console.log(result.stdout, result.stderr)
+    }
+  }
+  try {
+    run(`${label}: dispatch`, 'pnpm', ['exec', 'tsx', 'dispatch-check.ts'], { cwd, env })
+    step(`${label}: work, fail and retry`)
+    if (existsSync(marker)) failures.push(`${label}: a job ran before a worker started`)
+    expectOutput(['queue:work', '--stop-when-empty'], 'Processed 2, failed 1.')
+    const ran = existsSync(marker) ? readFileSync(marker, 'utf8') : ''
+    if (ran !== 'one two ') failures.push(`${label}: jobs ran as "${ran}"`)
+    expectOutput(['queue:failed'], 'broken on purpose')
+    expectOutput(['queue:retry', 'all'], '1 job put back on the queue.')
+    expectOutput(['queue:failed'], 'No failed jobs.')
+    expectOutput(['queue:work', '--stop-when-empty'], 'Processed 0, failed 1.')
+  } finally {
+    writeFileSync(registry, original)
+    for (const file of [jobFile, `${cwd}/dispatch-check.ts`, marker]) rmSync(file, { force: true })
+  }
+}
+
+async function checkApp(name, port) {
   const app = `e2e-${name}`
-  if (!existsSync(`apps/${app}`)) continue
+  if (!existsSync(`apps/${app}`)) return
   const cwd = `apps/${app}`
   run(`${app}: typecheck`, 'pnpm', ['exec', 'tsc', '--noEmit'], { cwd })
   // The generators write into the new folders and import from their neighbours: compile the result.
@@ -239,11 +311,13 @@ for (const name of names) {
   generate(['make:middleware', 'EnsureAdmin'])
   generate(['make:model', 'Post'])
   generate(['make:seeder', 'PostSeeder'])
+  generate(['make:job', 'PublishPost'])
   for (const file of [
     'src/controllers/post-controller.ts',
     'src/middleware/ensure-admin.ts',
     'src/models/post.ts',
     'src/database/seeders/post-seeder.ts',
+    'src/jobs/publish-post.ts',
   ]) {
     step(`${app}: generated ${file}`)
     if (!existsSync(`${cwd}/${file}`)) failures.push(`${app}: ${file} was not generated`)
@@ -267,11 +341,50 @@ for (const name of names) {
     { cwd },
   )
   mailAndCacheScenario(app, cwd)
+  queueScenario(app, cwd, 'database')
+  if (process.env.E2E_REDIS === '1') queueScenario(app, cwd, 'redis')
   run(`${app}: plinth route:list`, 'pnpm', ['exec', 'plinth', 'route:list'], { cwd })
   run(`${app}: test`, 'pnpm', ['test'], { cwd })
   run(`${app}: build`, 'pnpm', ['run', 'build'], { cwd })
   if (SPA.has(name)) run(`${app}: frontend build`, 'pnpm', ['run', 'frontend:build'], { cwd })
-  if (process.env.SKIP_BOOT !== '1') await boot(app, (port += 1), name === 'web' ? '/' : undefined)
+  if (process.env.SKIP_BOOT !== '1') await boot(app, port, name === 'api' ? undefined : '/')
+}
+
+/** Check one app in a process of its own, printing its output in one piece when it is done. */
+function checkInOwnProcess(name) {
+  return new Promise((resolve) => {
+    const child = spawn('node', [fileURLToPath(import.meta.url), name], {
+      env: { ...process.env, E2E_CHECK_ONLY: '1', KEEP: '1' },
+      stdio: ['ignore', 'pipe', 'pipe'],
+    })
+    let output = ''
+    child.stdout.on('data', (chunk) => (output += chunk))
+    child.stderr.on('data', (chunk) => (output += chunk))
+    child.once('close', (code) => {
+      console.log(output)
+      if (code !== 0) failures.push(`${name} (see its output above)`)
+      resolve()
+    })
+  })
+}
+
+if (checking) {
+  for (const name of names) await checkApp(name, 3901 + Object.keys(STACKS).indexOf(name))
+} else {
+  for (const name of names) rmSync(`apps/e2e-${name}`, { recursive: true, force: true })
+
+  for (const name of names) {
+    run(
+      `scaffold ${name}`,
+      'node',
+      [scaffolder, `e2e-${name}`, ...STACKS[name], '--link', '--no-git', '--no-install'],
+      { cwd: 'apps' },
+    )
+  }
+
+  run('install', 'pnpm', ['install', '--no-frozen-lockfile'])
+  // The apps share nothing once installed, so check them side by side.
+  await Promise.all(names.map((name) => checkInOwnProcess(name)))
 }
 
 if (process.env.KEEP !== '1') {

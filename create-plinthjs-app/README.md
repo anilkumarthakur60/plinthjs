@@ -57,8 +57,11 @@ packages. A frontend flag implies `--web`, so `create-plinthjs-app blog --react`
 The default **plinth** stack is more than a hello-world - it ships a working app, the way
 a typical starter kit does, but baked in:
 
-- **A beautiful landing page** - a gradient hero + feature cards (`src/resources/views/welcome.html`),
-  with a shared layout (`src/resources/views/layouts/app.html`) whose nav reflects the auth state.
+- **A clean, responsive interface** - welcome page, sign up, log in, dashboard and error pages, with
+  light and dark themes. The colours are variables at the top of
+  `src/resources/views/partials/styles.html`.
+- **A queue** - signing up sends a welcome email as a job. Set `QUEUE_CONNECTION` to `database` or
+  `redis` and run `npx plinth queue:work` to process jobs in the background.
 - **Complete authentication** - register, login, and logout, built on `@plinthjs/auth`'s
   `SessionGuard`, `@plinthjs/session` (file-backed sessions), and scrypt password hashing via
   `@plinthjs/encryption`. Forms are CSRF-protected and validated with `@plinthjs/validation`, with
@@ -108,7 +111,7 @@ blog/
 │   ├── support/                 # container, http, view, auth helpers
 │   ├── bootstrap/{env.ts, app.ts, providers.ts}   # loads .env, then boots the app
 │   ├── config/                      # app, auth, cache, database, filesystems, hashing,
-│   │                                # logging, mail, queue, services, session
+│   │                                # logging, mail, queue, redis, services, session
 │   ├── console.ts                   # console entry (run by the plinth CLI)
 │   ├── server.ts                    # HTTP entry
 │   ├── resources/                   # views (plinth) or js + css (vue/react)
@@ -146,7 +149,7 @@ key set (`APP_MAINTENANCE_DRIVER`, `LOG_STACK`, `SESSION_ENCRYPT`/`SESSION_PATH`
 - **api**: a JSON `HealthController` with `@plinthjs/validation`; no `src/resources/`.
 
 It also ships the full **default config tree** (`config/app.ts`, `auth`, `cache`, `database`,
-`filesystems`, `hashing`, `logging`, `mail`, `queue`, `services`, `session`), loaded from `.env` via
+`filesystems`, `hashing`, `logging`, `mail`, `queue`, `redis`, `services`, `session`), loaded from `.env` via
 `bootstrap/env.ts` and merged into the container's config.
 
 ### Database (SQLite by default, MySQL ready)

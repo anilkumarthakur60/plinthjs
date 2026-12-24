@@ -4,14 +4,14 @@
 
 A queue lets you move slow or unreliable work (sending an invoice, resizing an image, calling a third-party API) out of the request that triggered it. You describe the work as a job class, push an instance onto a queue, and something else runs it later, retrying it if it fails.
 
-`@plinthjs/queue` gives you the job contract, two in-process drivers (`sync` and `array`), a dispatcher for chains and batches, a set of job middleware, lifecycle events, and a `QueueManager` that names connections. `@plinthjs/bus` builds on the same ideas for commands, and is covered at the end of this page.
+`@plinthjs/queue` gives you the job contract, two in-process drivers (`sync` and `array`), a durable queue that stores jobs in a database or Redis, a dispatcher for chains and batches, a set of job middleware, lifecycle events, and a `QueueManager` that names connections. `@plinthjs/bus` builds on the same ideas for commands, and is covered at the end of this page.
 
 ```bash
 pnpm add @plinthjs/queue
 ```
 
 ::: info
-The built-in drivers are in-memory. `sync` runs a job the moment you push it and `array` holds jobs in a list until you call `work()`. Nothing in the package sleeps or reads the wall clock on its own: delays are recorded as timestamps and checked against an injectable clock, so every code path is deterministic. To run jobs from a durable store, implement the small `Queue` interface and register it with the `QueueManager` (see [Connections and the queue manager](#connections-and-the-queue-manager)).
+`sync` runs a job the moment you push it and `array` holds jobs in memory until you call `work()`: both lose waiting jobs when the process ends, which suits development and tests. In production use a [durable queue](#durable-queues), which keeps jobs in a database table or Redis and runs them in a separate worker process.
 :::
 
 ## Writing jobs
@@ -263,6 +263,74 @@ const { processed, failed } = await queue.work()
 Delayed and backed-off jobs that are not yet due stay on the queue and are reported by `size()`. Jobs that release themselves are not re-run in the same drain unless the clock still reads the instant the drain started, so a job that releases itself forever cannot spin the loop.
 
 To keep draining on a schedule and scale the number of workers, hand the queue to the [queue supervisor](/operations/queue-supervisor).
+
+## Durable queues
+
+`DurableQueue` stores jobs outside the process, so they survive a restart and any number of workers can share them.
+
+### In a generated app
+
+Everything is set up. Pick a connection in `.env`:
+
+```bash
+QUEUE_CONNECTION=database   # or redis; sync runs jobs inside the request
+```
+
+Create a job, and add its class to the list in `src/bootstrap/jobs.ts`. A stored job is only a name and its data, so the worker uses that list to find the class.
+
+```bash
+npx plinth make:job PublishPost
+```
+
+```ts
+// src/bootstrap/jobs.ts
+export const jobs: JobClass[] = [SendWelcomeEmail, PublishPost]
+```
+
+Dispatch it from anywhere, and run a worker:
+
+```ts
+import { dispatch } from '../support/queue.js'
+
+await dispatch(new PublishPost(post.id))
+```
+
+| Command                                   | What it does                                                            |
+| ----------------------------------------- | ----------------------------------------------------------------------- |
+| `npx plinth queue:work`                   | runs jobs until stopped, finishing the current one on Ctrl+C or SIGTERM |
+| `npx plinth queue:work --queue=a,b`       | works queue `a` first, then `b`                                         |
+| `npx plinth queue:work --stop-when-empty` | runs what is waiting, then exits                                        |
+| `npx plinth queue:failed`                 | lists the jobs that ran out of attempts                                 |
+| `npx plinth queue:retry <id>`             | puts one failed job back (`all` for every one)                          |
+
+A worker keeps the code it started with, so restart it when you deploy.
+
+### Setting it up yourself
+
+```ts
+import { DatabaseFailedJobs, DatabaseQueueStore, DurableQueue, JobRegistry } from '@plinthjs/queue'
+
+const queue = new DurableQueue({
+  store: new DatabaseQueueStore(connection), // or new RedisQueueStore(redis)
+  registry: new JobRegistry([SendInvoice]),
+  failed: new DatabaseFailedJobs(connection),
+  locks: cache, // a cache Repository; only needed for unique jobs
+  retryAfter: 90,
+})
+
+await queue.push(new SendInvoice(1))
+await queue.later(60, new SendInvoice(2))
+await queue.on('reports').push(new SendInvoice(3))
+
+await queue.work() // run what is due, then resolve
+await queue.listen({ signal }) // keep running until the signal aborts
+```
+
+### What to know
+
+- **Jobs are stored as JSON.** Pass ids, strings, numbers and plain objects. A field that JSON cannot hold, such as a model or a `Date`, is refused when you push the job.
+- **A job can run twice.** If a worker dies in the middle of a job, the job is handed out again after `retryAfter` seconds. Keep `retryAfter` above your slowest job, and write jobs so that running one again does no harm.
+- **Chains work; batches do not.** A chain continues from whichever worker finished the previous job. Batches and a chain's `onFailure` callback hold functions, which cannot be stored, so they are refused with an error.
 
 ## Chains
 
@@ -522,7 +590,7 @@ manager.connection('missing')
 ```
 
 ::: tip
-A generated app contains `config/queue.ts` with `default`, `connections` and `failed` keys. Those are the app's configuration values; the manager above takes its connections as code, so map your configuration onto `QueueManager` where you bootstrap your application.
+A generated app does not use `QueueManager`. Its `QueueServiceProvider` builds the connection named by `QUEUE_CONNECTION` from `config/queue.ts` and binds it under the `QUEUE` token. See [Durable queues](#durable-queues).
 :::
 
 ## Testing jobs

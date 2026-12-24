@@ -17,6 +17,7 @@ blog/
 │   ├── config/
 │   ├── controllers/
 │   ├── database/
+│   ├── jobs/
 │   ├── middleware/
 │   ├── models/
 │   ├── providers/
@@ -93,6 +94,12 @@ The web stack's middleware: `authenticate.ts` (redirects guests to `/login`), `r
 
 The service providers. `app-service-provider.ts` binds the database connection, the logger, and the exception handler. The web stack adds `auth-service-provider.ts`, which binds the password hasher, the session manager, and the user provider. See [Service Providers](/concepts/providers).
 
+`redis-service-provider.ts`, `cache-service-provider.ts`, `mail-service-provider.ts` and `queue-service-provider.ts` build those services from their config files.
+
+### src/jobs
+
+Work that runs on the queue. The web stack includes `send-welcome-email.ts`, sent when someone signs up; `plinth make:job` adds more. See [Queues](/digging-deeper/queues).
+
 ### src/auth
 
 Web stack only. `database-user-provider.ts` looks users up in the `users` table for the authentication guards. See [Authentication](/security/authentication).
@@ -103,19 +110,19 @@ Web stack only. `database-user-provider.ts` looks users up in the `users` table 
 
 ### src/commands
 
-The console commands: the migration and seed commands, `route:list`, `key:generate`, the `make:*` generators, and `inspire`, one file per command (for example `migrate-command.ts`). `migrations.ts` discovers the migration files.
+The console commands: the migration and seed commands, `route:list`, `key:generate`, the `queue:*` commands, the `make:*` generators, and `inspire`, one file per command (for example `migrate-command.ts`). `migrations.ts` discovers the migration files.
 
 ### src/support
 
-Small helpers: `container.ts` (the `app()` and `db()` accessors), `http.ts` (`redirect`, `back`, a login throttle, and `forceJson`, which the API stack uses to make every error render as JSON), and in the web stack `view.ts` (the view renderer) and `auth.ts` (the session guard and `currentUser`).
+Small helpers: `container.ts` (the `app()` and `db()` accessors), `http.ts` (`redirect`, `back`, a login throttle, and `forceJson`, which the API stack uses to make every error render as JSON), `queue.ts` (`dispatch`), and in the web stack `view.ts` (the view renderer), `errors.ts` (the error pages) and `auth.ts` (the session guard and `currentUser`).
 
 ### src/bootstrap
 
-`bootstrap/app.ts` creates the `Application`, merges the config files, and boots the service providers. Both `src/server.ts` and `console.ts` call it, so the web server and the console start from the same place. `bootstrap/env.ts` loads `.env` into the process environment before any config file is read. `bootstrap/providers.ts` is the list of service providers: add yours here. `bootstrap/router.ts` (web stack) builds a router for tools such as `route:list`.
+`bootstrap/app.ts` creates the `Application`, merges the config files, and boots the service providers. Both `src/server.ts` and `console.ts` call it, so the web server and the console start from the same place. `bootstrap/env.ts` loads `.env` into the process environment before any config file is read. `bootstrap/providers.ts` is the list of service providers: add yours here. `bootstrap/jobs.ts` is the list of job classes a queue worker may run. `bootstrap/router.ts` (web stack) builds a router for tools such as `route:list`.
 
 ### src/config
 
-One file per area of configuration: `app`, `auth`, `cache`, `database`, `filesystems`, `hashing`, `logging`, `mail`, `queue`, `services`, and `session`. See [Configuration](/getting-started/configuration).
+One file per area of configuration: `app`, `auth`, `cache`, `database`, `filesystems`, `hashing`, `logging`, `mail`, `queue`, `redis`, `services`, and `session`. See [Configuration](/getting-started/configuration).
 
 ### src/resources
 
@@ -126,9 +133,13 @@ src/resources/views/
 ├── layouts/app.html
 ├── auth/login.html
 ├── auth/register.html
+├── errors/error.html
+├── partials/styles.html
 ├── dashboard.html
 └── welcome.html
 ```
+
+`partials/styles.html` is the stylesheet, included by the layout. The colours are variables at the top of it, for the light and dark themes. `errors/error.html` is the page visitors see for errors such as 404.
 
 See [Views](/basics/views). The Vue and React stacks have no `.html` views. They have `src/resources/js` (the entry `app.ts` and `App.vue`, or `app.tsx`), `src/resources/css`, and a `src/resources/tsconfig.json` for the frontend code; `vite.config.ts` at the project root points the build at the entry file. See [Vite](/basics/vite). The API stack has no `resources` directory.
 

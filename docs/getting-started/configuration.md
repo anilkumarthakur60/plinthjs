@@ -108,7 +108,7 @@ export default {
 }
 ```
 
-The scaffold ships these files: `app`, `auth`, `cache`, `database`, `filesystems`, `hashing`, `logging`, `mail`, `queue`, `services`, and `session`. They are loaded in `src/bootstrap/app.ts`, which imports each one and passes them to the `Application` under a key named after the file:
+The scaffold ships these files: `app`, `auth`, `cache`, `database`, `filesystems`, `hashing`, `logging`, `mail`, `queue`, `redis`, `services`, and `session`. They are loaded in `src/bootstrap/app.ts`, which imports each one and passes them to the `Application` under a key named after the file:
 
 ```ts
 const app = new Application({

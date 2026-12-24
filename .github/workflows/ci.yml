@@ -64,11 +64,22 @@ jobs:
     name: Scaffolded app end to end
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    services:
+      redis:
+        image: redis:7
+        ports: ['6379:6379']
+        options: --health-cmd "redis-cli ping" --health-interval 5s --health-retries 10
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup
       - run: pnpm build
+      - name: Queue against a real Redis
+        run: pnpm --filter @plinthjs/queue exec vitest run
+        env:
+          REDIS_HOST: 127.0.0.1
       - run: node scripts/e2e-scaffold.mjs
+        env:
+          E2E_REDIS: '1'
 
   docs:
     name: Docs build

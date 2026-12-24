@@ -348,6 +348,10 @@ const cache = new Repository(new DatabaseStore(db.connection(), { table: 'cache'
 
 The primary key arbitrates `add` and locks, counters use compare-and-set so concurrent increments are not lost, and expired rows are removed when they are read. Run `store.pruneExpired()` from a scheduled task to clear the rest. `flush()` empties the table (or only the rows under the prefix, when you set one), so give the cache its own table.
 
+::: warning Experimental
+The Memcached, DynamoDB and MongoDB stores are tested against stand-ins, not yet against the real services. Try them with your own server before relying on them.
+:::
+
 ### The Memcached store
 
 `MemcachedStore` speaks the Memcached text protocol itself. List several servers to spread keys across them (weighted).

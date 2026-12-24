@@ -52,12 +52,12 @@ export class Session {
     private attributes: Record<string, unknown> = {},
   ) {}
 
-  /** The current session id. The `getId` equivalent. */
+  /** The current session id. */
   getId(): string {
     return this.id
   }
 
-  /** Replace the session id without touching the bag. The `setId` equivalent. */
+  /** Replace the session id without touching the bag. */
   setId(id: string): void {
     this.id = id
   }
@@ -81,65 +81,64 @@ export class Session {
     return this.idGenerator()
   }
 
-  /** Every attribute in the bag (including the internal `_flash`/`_token` keys). The `all` equivalent. */
+  /** Every attribute in the bag (including the internal `_flash`/`_token` keys). */
   all(): Record<string, unknown> {
     return { ...this.attributes }
   }
 
-  /** Fetch an attribute, returning `fallback` (default `null`) when it is absent. The `get` equivalent. */
+  /** Fetch an attribute, returning `fallback` (default `null`) when it is absent. */
   get<T = unknown>(key: string, fallback: T | null = null): T | null {
     if (Object.hasOwn(this.attributes, key)) return this.attributes[key] as T
     return fallback
   }
 
-  /** Store an attribute. The `put` equivalent. */
+  /** Store an attribute. */
   put(key: string, value: unknown): void {
     this.attributes[key] = value
   }
 
-  /** Whether the bag holds the key with a non-`null`/non-`undefined` value. The `has` equivalent. */
+  /** Whether the bag holds the key with a non-`null`/non-`undefined` value. */
   has(key: string): boolean {
     return Object.hasOwn(this.attributes, key) && this.attributes[key] != null
   }
 
-  /** Whether the bag contains the key at all, regardless of value. The `exists` equivalent. */
+  /** Whether the bag contains the key at all, regardless of value. */
   exists(key: string): boolean {
     return Object.hasOwn(this.attributes, key)
   }
 
   /**
-   * Whether at least one of the given keys is present with a non-`null`/non-`undefined` value -
-   * the `hasAny` equivalent, i.e. `keys.some(has)`.
+   * Whether at least one of the given keys is present with a non-`null`/non-`undefined` value, i.e. `keys.some(has)`.
    */
   hasAny(keys: string[]): boolean {
     return keys.some((key) => this.has(key))
   }
 
-  /** Remove an attribute. The `forget` equivalent. */
+  /** Remove an attribute. */
   forget(key: string): void {
     // eslint-disable-next-line @typescript-eslint/no-dynamic-delete -- session attributes are a string-keyed record; key-based removal is the intended API
     delete this.attributes[key]
   }
 
-  /** Remove every attribute, including flash and token bookkeeping. The `flush` equivalent. */
+  /** Remove every attribute, including flash and token bookkeeping. */
   flush(): void {
     this.attributes = {}
   }
 
-  /** Fetch then remove an attribute, returning `fallback` when absent. The `pull` equivalent. */
+  /** Fetch then remove an attribute, returning `fallback` when absent. */
   pull<T = unknown>(key: string, fallback: T | null = null): T | null {
     const value = this.get<T>(key, fallback)
     this.forget(key)
     return value
   }
 
-  /** Fetch then remove an attribute - the `remove` equivalent, an alias of {@link Session.pull}. */
+  /** Fetch then remove an attribute, an alias of {@link Session.pull}. */
   // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters -- T is the caller-supplied cast type for the removed value, matching pull's call-site inference
   remove<T = unknown>(key: string): T | null {
     return this.pull<T>(key)
   }
 
-  /** Add `amount` (default 1) to a numeric attribute, seeding `0` when absent. The `increment` equivalent. */
+  /** Add `amount` (default 1) to a numeric attribute, seeding `0` when absent. */
   increment(key: string, amount = 1): number {
     const current = this.get(key)
     const base = typeof current === 'number' ? current : 0
@@ -148,7 +147,7 @@ export class Session {
     return next
   }
 
-  /** Subtract `amount` (default 1) from a numeric attribute. The `decrement` equivalent. */
+  /** Subtract `amount` (default 1) from a numeric attribute. */
   decrement(key: string, amount = 1): number {
     return this.increment(key, -amount)
   }
@@ -162,7 +161,7 @@ export class Session {
   }
 
   /**
-   * Append `value` to the array stored at `key` - the `push` equivalent. Seeds `[]` when the key is
+   * Append `value` to the array stored at `key`. Seeds `[]` when the key is
    * absent; when the existing value is not an array the usual reader yields `[]`, so the prior value
    * is discarded and replaced with `[value]`.
    */
@@ -174,8 +173,7 @@ export class Session {
   }
 
   /**
-   * Return the value at `key`, or compute it via `callback`, store it, and return it - the
-   * `remember` equivalent. The callback runs only when the key is absent (`has` is false).
+   * Return the value at `key`, or compute it via `callback`, store it, and return it. The callback runs only when the key is absent (`has` is false).
    */
   remember<T>(key: string, callback: () => T): T {
     if (this.has(key)) return this.get<T>(key) as T
@@ -184,14 +182,14 @@ export class Session {
     return value
   }
 
-  /** Merge many attributes into the bag at once - the `replace` equivalent. */
+  /** Merge many attributes into the bag at once. */
   replace(attributes: Record<string, unknown>): void {
     for (const key of Object.keys(attributes)) {
       this.put(key, attributes[key])
     }
   }
 
-  /** A new record holding only the given keys that are present - the `only` equivalent. */
+  /** A new record holding only the given keys that are present. */
   only(keys: string[]): Record<string, unknown> {
     const out: Record<string, unknown> = {}
     for (const key of keys) {
@@ -200,7 +198,7 @@ export class Session {
     return out
   }
 
-  /** A copy of the whole bag with the given keys removed - the `except` equivalent. */
+  /** A copy of the whole bag with the given keys removed. */
   except(keys: string[]): Record<string, unknown> {
     const out: Record<string, unknown> = {}
     for (const key of Object.keys(this.attributes)) {
@@ -212,7 +210,7 @@ export class Session {
   // --- Flash data -----------------------------------------------------------
 
   /**
-   * Flash a value for this request and the next - the `flash` equivalent. The value is stored as a
+   * Flash a value for this request and the next. The value is stored as a
    * normal attribute and its key is registered in `_flash.new`, so it survives one
    * {@link Session.ageFlashData} (the next request) before being swept away by the one after.
    */
@@ -226,7 +224,7 @@ export class Session {
   }
 
   /**
-   * Flash a value for the current request only - the `now` equivalent. The value is set but its key
+   * Flash a value for the current request only. The value is set but its key
    * is registered in `_flash.old`, so the very next {@link Session.ageFlashData} clears it.
    */
   now(key: string, value: unknown): void {
@@ -236,7 +234,7 @@ export class Session {
     this.put(FLASH_KEY, flash)
   }
 
-  /** Re-flash all currently-old flash data for one more request - the `reflash` equivalent. */
+  /** Re-flash all currently-old flash data for one more request. */
   reflash(): void {
     const flash = this.flashBag()
     flash.new = mergeUnique(flash.new, flash.old)
@@ -244,7 +242,7 @@ export class Session {
     this.put(FLASH_KEY, flash)
   }
 
-  /** Re-flash the given currently-old keys for one more request - the `keep` equivalent. */
+  /** Re-flash the given currently-old keys for one more request. */
   keep(keys: string[]): void {
     const flash = this.flashBag()
     flash.new = mergeUnique(flash.new, keys)
@@ -253,7 +251,7 @@ export class Session {
   }
 
   /**
-   * Advance the flash lifetime by one request - the `ageFlashData` equivalent. Removes every value
+   * Advance the flash lifetime by one request. Removes every value
    * whose key is still in `_flash.old` (it has now lived its two requests), then promotes
    * `_flash.new` into `_flash.old` and empties `new`. A manager calls this once right after loading
    * a session so flash data flows new -> old -> gone across exactly two requests.
@@ -271,8 +269,7 @@ export class Session {
   // --- Old input ------------------------------------------------------------
 
   /**
-   * Flash a map of request input under `_old_input` for redirect-back form repopulation - the
-   * `flashInput` equivalent. Routed through {@link Session.flash} so it ages out after exactly one
+   * Flash a map of request input under `_old_input` for redirect-back form repopulation. Routed through {@link Session.flash} so it ages out after exactly one
    * request like any other flash data.
    */
   flashInput(input: Record<string, unknown>): void {
@@ -280,7 +277,7 @@ export class Session {
   }
 
   /**
-   * Read previously flashed input - the `getOldInput` equivalent. With no `key` returns the whole
+   * Read previously flashed input. With no `key` returns the whole
    * old-input record (or `{}` when none was flashed); with a `key` returns that entry, resolved with
    * `dataGet` so dot-paths reach nested values, falling back to `fallback` (default `null`).
    */
@@ -297,7 +294,7 @@ export class Session {
   }
 
   /**
-   * Whether any old input was flashed - the `hasOldInput` equivalent. With a `key`, whether that
+   * Whether any old input was flashed. With a `key`, whether that
    * (dot-path) entry resolved to a non-`null`/non-`undefined` value.
    */
   hasOldInput(key?: string): boolean {
@@ -310,13 +307,13 @@ export class Session {
 
   // --- CSRF token -----------------------------------------------------------
 
-  /** The CSRF token, minting and storing one lazily on first access. The `token` equivalent. */
+  /** The CSRF token, minting and storing one lazily on first access. */
   token(): string {
     if (typeof this.attributes[TOKEN_KEY] !== 'string') this.regenerateToken()
     return this.attributes[TOKEN_KEY] as string
   }
 
-  /** Mint and store a fresh CSRF token. The `regenerateToken` equivalent. */
+  /** Mint and store a fresh CSRF token. */
   regenerateToken(): void {
     this.put(TOKEN_KEY, generateToken())
   }
@@ -363,12 +360,12 @@ export class Session {
 
   // --- Previous URL ---------------------------------------------------------
 
-  /** The previously visited URL recorded for redirect-back, or `null`. The `previousUrl` equivalent. */
+  /** The previously visited URL recorded for redirect-back, or `null`. */
   previousUrl(): string | null {
     return this.get<string>(PREVIOUS_URL_KEY)
   }
 
-  /** Record the previously visited URL for redirect-back. The `setPreviousUrl` equivalent. */
+  /** Record the previously visited URL for redirect-back. */
   setPreviousUrl(url: string): void {
     this.put(PREVIOUS_URL_KEY, url)
   }

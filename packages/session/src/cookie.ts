@@ -3,7 +3,7 @@
  * `Symfony\HttpFoundation\Cookie` plus `CookieValuePrefix` HMAC layer. {@link parseCookies} turns a
  * request `Cookie:` header into a record; {@link serializeCookie} builds a `Set-Cookie:` value with
  * the usual attributes. Signed cookies ({@link sign} / {@link unsign}) prepend an HMAC-SHA256 tag so
- * tampering is detected via a timing-safe compare - the `EncryptCookies`/`hash_equals` equivalent.
+ * tampering is detected via a timing-safe compare.
  */
 
 import { createHmac, timingSafeEqual } from 'node:crypto'
@@ -49,7 +49,7 @@ export function parseCookies(header: string): Record<string, string> {
 }
 
 /**
- * Build a `Set-Cookie:` header value - the `Symfony\HttpFoundation\Cookie::__toString` equivalent.
+ * Build a `Set-Cookie:` header value.
  * The value is URL-encoded; attributes are appended in a stable order. `maxAge`/`expires` are only
  * emitted when supplied, so an omitted lifetime yields a session cookie.
  */

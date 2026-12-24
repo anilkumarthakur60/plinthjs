@@ -29,9 +29,9 @@ export interface StoreOptions {
  * is not implied - callers wanting permanence use {@link Store.forever}.
  */
 export interface Store {
-  /** Fetch a value by key, or `null` when it is missing or expired. The `get` equivalent. */
+  /** Fetch a value by key, or `null` when it is missing or expired. */
   get<T = unknown>(key: string): Promise<T | null>
-  /** Store a value for `ttlSeconds` (or forever when omitted). The `put` equivalent. */
+  /** Store a value for `ttlSeconds` (or forever when omitted). */
   // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters -- T constrains value at call site; removing it loses type-safe writes
   put<T>(key: string, value: T, ttlSeconds?: number): Promise<boolean>
   /**
@@ -40,14 +40,14 @@ export interface Store {
    */
   // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters -- T constrains value at call site; removing it loses type-safe writes
   add<T>(key: string, value: T, ttlSeconds?: number): Promise<boolean>
-  /** Store a value that never expires. The `forever` equivalent. */
+  /** Store a value that never expires. */
   // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters -- T constrains value at call site; removing it loses type-safe writes
   forever<T>(key: string, value: T): Promise<boolean>
-  /** Remove a key, returning `true` when it existed. The `forget` equivalent. */
+  /** Remove a key, returning `true` when it existed. */
   forget(key: string): Promise<boolean>
-  /** Remove every key. The `flush` equivalent. */
+  /** Remove every key. */
   flush(): Promise<boolean>
-  /** Whether a live (non-expired) value exists for the key. The `has` equivalent. */
+  /** Whether a live (non-expired) value exists for the key. */
   has(key: string): Promise<boolean>
   /** Atomically add `by` to a numeric key (seeding `0` when absent), returning the new value. */
   increment(key: string, by?: number): Promise<number>
@@ -55,7 +55,7 @@ export interface Store {
   decrement(key: string, by?: number): Promise<number>
   /**
    * Refresh a live key's expiry to `ttlSeconds` from now (forever when omitted) without rewriting
-   * its value, returning `false` when the key is absent/expired - the `touch` equivalent. Optional:
+   * its value, returning `false` when the key is absent/expired. Optional:
    * stores that cannot reset expiry in place omit it and {@link Repository.touch} falls back to a
    * read-then-rewrite.
    */

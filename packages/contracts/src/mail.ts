@@ -22,6 +22,6 @@ export interface MailableContract extends Renderable {
  * {@link Mailer.send} runs a mailable's lifecycle and dispatches it through the bound transport.
  */
 export interface Mailer {
-  /** Run a mailable's lifecycle and dispatch it. The `send()` equivalent. */
+  /** Run a mailable's lifecycle and dispatch it. */
   send(mailable: MailableContract): Promise<void>
 }

@@ -1,5 +1,5 @@
 /**
- * `MakeSeederCommand` - the `make:seeder` equivalent. Writes a `Seeder` subclass stub into the
+ * `MakeSeederCommand`. Writes a `Seeder` subclass stub into the
  * seeders directory (`database/seeders` by default).
  */
 import { GeneratorCommand } from '@plinthjs/console'

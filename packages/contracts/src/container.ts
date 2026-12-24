@@ -22,12 +22,12 @@ export type Identifier<T = unknown> = string | symbol | Newable<T>
  * contextual binding on top.
  */
 export interface Container {
-  /** Register a binding from an identifier to a factory or constructable class. The `bind` equivalent. */
+  /** Register a binding from an identifier to a factory or constructable class. */
   bind<T>(token: Identifier<T>, concrete?: Newable<T>): void
-  /** Register a shared (singleton) binding - resolved once, then cached. The `singleton` equivalent. */
+  /** Register a shared (singleton) binding - resolved once, then cached. */
   singleton<T>(token: Identifier<T>, concrete?: Newable<T>): void
-  /** Resolve an identifier to a concrete value. The `make` equivalent. */
+  /** Resolve an identifier to a concrete value. */
   make<T>(token: Identifier<T>): T
-  /** Whether anything is registered for this identifier. The `bound` equivalent. */
+  /** Whether anything is registered for this identifier. */
   bound(token: Identifier): boolean
 }

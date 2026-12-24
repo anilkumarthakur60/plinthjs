@@ -91,7 +91,7 @@ export class NotificationSender {
   }
 
   /**
-   * Send `notification` to one or many recipients - the `Notification::send` equivalent. Honours
+   * Send `notification` to one or many recipients. Honours
    * queueing: a notification marked {@link ShouldQueue} (via `queueable(...)`) is handed to the
    * configured {@link NotificationQueue} per recipient via {@link NotificationSender.queue} rather
    * than delivered inline; every other notification is delivered immediately through
@@ -114,8 +114,7 @@ export class NotificationSender {
   }
 
   /**
-   * Deliver `notification` to one or many recipients immediately, bypassing the queue - the
-   * `Notification::sendNow` equivalent. For each {@link Notifiable}, resolves the channels via
+   * Deliver `notification` to one or many recipients immediately, bypassing the queue. For each {@link Notifiable}, resolves the channels via
    * {@link Notification.via}, skips any the notification's {@link Notification.shouldSend} gate
    * rejects, and dispatches down the rest. Recipients are processed in order, and channels per
    * recipient in the order `via()` returns them. Called by {@link NotificationSender.send} for

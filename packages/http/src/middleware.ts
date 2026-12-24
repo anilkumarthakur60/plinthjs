@@ -21,7 +21,7 @@ export type Middleware = (req: Request, next: Next) => Promise<Response>
 export interface TerminableMiddleware {
   /** The request-handling phase. */
   handle: Middleware
-  /** Runs after the response has been produced. The `terminate($request, $response)` equivalent. */
+  /** Runs after the response has been produced. */
   terminate(req: Request, res: Response): void | Promise<void>
 }
 

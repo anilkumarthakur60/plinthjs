@@ -22,7 +22,7 @@ import type { Notification } from './notification'
  */
 export interface NotificationChannel {
   /**
-   * Deliver `notification` to `notifiable` on this channel - the `Channel::send` equivalent.
+   * Deliver `notification` to `notifiable` on this channel.
    *
    * @param notifiable   The recipient to deliver to.
    * @param notification The notification carrying the per-channel payload builders.

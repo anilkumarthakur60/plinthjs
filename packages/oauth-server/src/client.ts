@@ -86,7 +86,7 @@ export class Client implements ClientAttributes {
     this.revoked = attributes.revoked ?? false
   }
 
-  /** Build a client from a plain attributes object. The `Client::make()` equivalent. */
+  /** Build a client from a plain attributes object. */
   static from(attributes: ClientAttributes): Client {
     return new Client(attributes)
   }

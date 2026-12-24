@@ -10,7 +10,7 @@
  * Generic over the element type so `Arrayable<User>` yields `User[]`.
  */
 export interface Arrayable<T = unknown> {
-  /** Return the value as a plain array. The `toArray()` equivalent. */
+  /** Return the value as a plain array. */
   toArray(): T[]
 }
 
@@ -28,7 +28,7 @@ export interface Objectable<T = unknown> {
  * equivalent. Returns the value to be serialized (not the JSON string) so callers control encoding.
  */
 export interface Jsonable {
-  /** Return the JSON-safe representation of this value. The `toJson()` equivalent. */
+  /** Return the JSON-safe representation of this value. */
   toJSON(): unknown
 }
 
@@ -37,6 +37,6 @@ export interface Jsonable {
  * equivalent (e.g. a view or a mailable preview).
  */
 export interface Renderable {
-  /** Render this value to a string. The `render()` equivalent. */
+  /** Render this value to a string. */
   render(): string
 }

@@ -53,7 +53,7 @@ export class SearchManager {
   }
 
   /**
-   * Register (or replace) an engine factory under `name` - the `Search::extend` equivalent. Drops any
+   * Register (or replace) an engine factory under `name`. Drops any
    * previously resolved engine for that name so the next resolution rebuilds it. Returns `this`.
    */
   extend(name: string, factory: EngineFactory): this {
@@ -64,7 +64,7 @@ export class SearchManager {
 
   /**
    * Resolve the engine `name` (or the default engine), building it from the registered factory on
-   * first use and caching it - the `EngineManager::engine` equivalent. Throws when no factory is
+   * first use and caching it. Throws when no factory is
    * registered for the name.
    */
   engine(name?: string): Engine {
@@ -104,7 +104,7 @@ export class SearchManager {
     return this
   }
 
-  /** Empty `index` on the engine `name` - the `search:flush` equivalent. Returns `this`. */
+  /** Empty `index` on the engine `name`. Returns `this`. */
   flush(name: string | undefined, index: string): this {
     settled(this.engine(name).flush(index))
     return this

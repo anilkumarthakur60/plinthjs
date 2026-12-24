@@ -141,7 +141,7 @@ export class MailManager {
   }
 
   /**
-   * Register (or replace) a mailer factory under `name` - the `Mail::extend` equivalent. Drops any
+   * Register (or replace) a mailer factory under `name`. Drops any
    * previously resolved mailer for that name so the next resolution rebuilds it. Returns `this`.
    */
   extend(name: string, factory: MailerFactory): this {
@@ -152,7 +152,7 @@ export class MailManager {
 
   /**
    * Resolve the mailer `name` (or the default) to a {@link Mailer}, building it from the
-   * registered factory on first use and caching it - the `Mail::mailer` equivalent. Throws when
+   * registered factory on first use and caching it. Throws when
    * no factory is registered for the name.
    */
   mailer(name?: string): Mailer {
@@ -174,8 +174,7 @@ export class MailManager {
   }
 
   /**
-   * Register how to build the transport for a custom `transport` name used in the `mailers` config -
-   * the `Mail::extend` equivalent. The factory receives that mailer's config entry.
+   * Register how to build the transport for a custom `transport` name used in the `mailers` config. The factory receives that mailer's config entry.
    */
   extendTransport(transport: string, factory: TransportFactory): this {
     this.customTransports.set(transport, factory)
@@ -317,7 +316,7 @@ export class MailManager {
     return transport instanceof ArrayTransport ? transport.sent : []
   }
 
-  /** Alias of {@link MailManager.mailer} - the `Mail::driver` equivalent. */
+  /** Alias of {@link MailManager.mailer}. */
   driver(name?: string): Mailer {
     return this.mailer(name)
   }

@@ -152,7 +152,7 @@ export class CacheManager {
   }
 
   /**
-   * Register (or replace) a store factory under `driver` - the `Cache::extend` equivalent. Drops any
+   * Register (or replace) a store factory under `driver`. Drops any
    * previously resolved repository for that name so the next resolution rebuilds it. Returns `this`.
    */
   extend(driver: string, factory: StoreFactory): this {
@@ -164,8 +164,7 @@ export class CacheManager {
 
   /**
    * Resolve the store `name` (or the default store) to a {@link Repository}, building its backing
-   * {@link Store} from the registered factory on first use and caching the repository - the
-   * `Cache::store` equivalent. Throws when no factory is registered for the name.
+   * {@link Store} from the registered factory on first use and caching the repository. Throws when no factory is registered for the name.
    */
   store(name?: string): Repository {
     const resolvedName = name ?? this.defaultStore
@@ -188,7 +187,7 @@ export class CacheManager {
     ]
   }
 
-  /** A memoizing view of a store (see {@link Repository.memo}) - the `Cache::memo` equivalent. */
+  /** A memoizing view of a store (see {@link Repository.memo}). */
   memo(name?: string): Repository {
     return this.store(name).memo()
   }
@@ -319,7 +318,7 @@ export class CacheManager {
     }
   }
 
-  /** Alias of {@link CacheManager.store} - the `Cache::driver` equivalent. */
+  /** Alias of {@link CacheManager.store}. */
   driver(name?: string): Repository {
     return this.store(name)
   }

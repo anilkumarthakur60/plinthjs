@@ -163,14 +163,14 @@ export class Connection implements QueryExecutor, TransactionsAware {
     return rows
   }
 
-  /** The first row of a raw select, or `null` - the `Connection::selectOne` equivalent. */
+  /** The first row of a raw select, or `null`. */
   async selectOne(sql: string, bindings: readonly Binding[] = []): Promise<Row | null> {
     const rows = await this.select(sql, bindings)
     return rows[0] ?? null
   }
 
   /**
-   * The first column of the first row of a raw select - the `Connection::scalar` equivalent.
+   * The first column of the first row of a raw select.
    * Returns `undefined` when the query yields no rows.
    */
   async scalar<T = unknown>(
@@ -207,8 +207,7 @@ export class Connection implements QueryExecutor, TransactionsAware {
 
   /**
    * Dry-run `callback`: every query it issues is recorded and *not* executed (selects resolve to
-   * `[]`, statements to zero changes). Returns the recorded queries - the `Connection::pretend`
-   * equivalent.
+   * `[]`, statements to zero changes). Returns the recorded queries.
    */
   async pretend(
     callback: (connection: Connection) => void | Promise<void>,

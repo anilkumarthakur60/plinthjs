@@ -174,7 +174,7 @@ export class Translator {
   }
 
   /**
-   * Register a vendor `namespace` served from `directory` - the `Lang::addNamespace()` equivalent.
+   * Register a vendor `namespace` served from `directory`.
    * Resolves `namespace::group.key` by reading `<directory>/<locale>/<group>.json` on a cache-miss.
    * Lazily creates a backing {@link FileLoader}.
    */
@@ -184,8 +184,7 @@ export class Translator {
   }
 
   /**
-   * Register a `directory` of flat JSON (string-key) files (`<directory>/<locale>.json`) - the
-   * `Lang::addJsonPath()` equivalent. The message IS the key when no translation is found. Lazily
+   * Register a `directory` of flat JSON (string-key) files (`<directory>/<locale>.json`). The message IS the key when no translation is found. Lazily
    * creates a backing {@link FileLoader}; multiple paths merge in registration order.
    */
   addJsonPath(directory: string): this {
@@ -193,19 +192,19 @@ export class Translator {
     return this
   }
 
-  /** The currently active locale - the `App::getLocale()` equivalent. */
+  /** The currently active locale. */
   getLocale(): string {
     return this.locale
   }
 
-  /** Set the active locale - the `App::setLocale()` equivalent. */
+  /** Set the active locale. */
   setLocale(locale: string): this {
     this.locale = locale
     return this
   }
 
   /**
-   * The fallback locale - the `App::getFallbackLocale()` equivalent. Returns the first locale of
+   * The fallback locale. Returns the first locale of
    * the configured chain (the empty string when no fallback is set).
    */
   getFallback(): string {
@@ -218,8 +217,7 @@ export class Translator {
   }
 
   /**
-   * Set the fallback locale, or an ordered chain of them - the `App::setFallbackLocale()`
-   * equivalent. Each is consulted in turn by {@link Translator.get} before the key is returned.
+   * Set the fallback locale, or an ordered chain of them. Each is consulted in turn by {@link Translator.get} before the key is returned.
    */
   setFallback(fallback: string | readonly string[]): this {
     this.fallback = normaliseFallback(fallback)
@@ -227,7 +225,7 @@ export class Translator {
   }
 
   /**
-   * Whether `key` resolves to a string in `locale` - the `Lang::hasForLocale()` equivalent. Checks
+   * Whether `key` resolves to a string in `locale`. Checks
    * the JSON-string map then the nested bag; does not consult the fallback chain.
    */
   hasForLocale(key: string, locale?: string): boolean {
@@ -235,8 +233,7 @@ export class Translator {
   }
 
   /**
-   * Whether `key` resolves to a string in the given (or current) locale - the `Lang::has()`
-   * equivalent. Does not consult the fallback chain.
+   * Whether `key` resolves to a string in the given (or current) locale. Does not consult the fallback chain.
    */
   has(key: string, locale?: string): boolean {
     return this.hasForLocale(key, locale ?? this.locale)

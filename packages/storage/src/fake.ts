@@ -1,6 +1,6 @@
 /**
  * Testing helpers - a {@link FakeDisk} that behaves exactly like a {@link MemoryDisk} but adds the
- * storage assertions tests reach for. The `Storage::fake()` equivalent: swap it in for a
+ * storage assertions tests reach for. swap it in for a
  * real disk (or register it via `FilesystemManager.fake()`), exercise the code under test, then
  * assert with {@link FakeDisk.assertExists}/{@link FakeDisk.assertMissing}/
  * {@link FakeDisk.assertCount} - mirroring how `@plinthjs/mail`'s `FakeMailer` and the other Plinth
@@ -17,8 +17,7 @@ import type { MemoryDiskOptions } from './disk'
  */
 export class FakeDisk extends MemoryDisk {
   /**
-   * Assert that every given path exists on the disk - the `Storage::assertExists()`
-   * equivalent. Throws listing the missing paths when any are absent.
+   * Assert that every given path exists on the disk. Throws listing the missing paths when any are absent.
    */
   async assertExists(path: string | string[]): Promise<void> {
     const paths = Array.isArray(path) ? path : [path]
@@ -32,8 +31,7 @@ export class FakeDisk extends MemoryDisk {
   }
 
   /**
-   * Assert that none of the given paths exist on the disk - the `Storage::assertMissing()`
-   * equivalent. Throws listing the present paths when any exist.
+   * Assert that none of the given paths exist on the disk. Throws listing the present paths when any exist.
    */
   async assertMissing(path: string | string[]): Promise<void> {
     const paths = Array.isArray(path) ? path : [path]

@@ -230,7 +230,7 @@ export class ColumnDefinition {
   }
 
   /**
-   * Request a FULLTEXT index on this column (the column-level `->fulltext()` equivalent); compiled
+   * Request a FULLTEXT index on this column; compiled
    * with the blueprint like {@link index}. MySQL/Postgres only - other grammars throw at compile
    * time, same as the table-level {@link Blueprint.fullText}.
    */
@@ -240,7 +240,7 @@ export class ColumnDefinition {
   }
 
   /**
-   * Request a SPATIAL index on this column (the column-level `->spatialIndex()` equivalent); same
+   * Request a SPATIAL index on this column; same
    * dialect support as the table-level {@link Blueprint.spatialIndex}.
    */
   spatialIndex(name?: string): this {
@@ -379,8 +379,7 @@ export class ColumnDefinition {
   }
 
   /**
-   * Seed an auto-incrementing (MySQL) or identity (Postgres) column's next value - the
-   * `->startingValue()` equivalent; what seeding an id at 1000, or realigning ids after a data
+   * Seed an auto-incrementing (MySQL) or identity (Postgres) column's next value; what seeding an id at 1000, or realigning ids after a data
    * migration, actually calls. See {@link MySqlSchemaGrammar.compileAutoIncrementStartingValues}/
    * {@link PostgresSchemaGrammar.compileAutoIncrementStartingValues}.
    */
@@ -778,8 +777,7 @@ export class Blueprint {
   }
 
   /**
-   * An auto-incrementing integer primary key, 4-byte (0 to 4,294,967,295) - the `->increments()`
-   * equivalent.
+   * An auto-incrementing integer primary key, 4-byte (0 to 4,294,967,295).
    */
   increments(name: string): ColumnDefinition {
     return this.addColumn(name, 'increments').primary().autoIncrement().unsigned()
@@ -791,32 +789,28 @@ export class Blueprint {
   }
 
   /**
-   * An auto-incrementing TINYINT primary key, 1-byte (0 to 255) - the `->tinyIncrements()`
-   * equivalent.
+   * An auto-incrementing TINYINT primary key, 1-byte (0 to 255).
    */
   tinyIncrements(name: string): ColumnDefinition {
     return this.addColumn(name, 'tinyIncrements').primary().autoIncrement().unsigned()
   }
 
   /**
-   * An auto-incrementing SMALLINT primary key, 2-byte (0 to 65,535) - the `->smallIncrements()`
-   * equivalent.
+   * An auto-incrementing SMALLINT primary key, 2-byte (0 to 65,535).
    */
   smallIncrements(name: string): ColumnDefinition {
     return this.addColumn(name, 'smallIncrements').primary().autoIncrement().unsigned()
   }
 
   /**
-   * An auto-incrementing MEDIUMINT primary key, 3-byte (0 to 16,777,215) - the
-   * `->mediumIncrements()` equivalent.
+   * An auto-incrementing MEDIUMINT primary key, 3-byte (0 to 16,777,215).
    */
   mediumIncrements(name: string): ColumnDefinition {
     return this.addColumn(name, 'mediumIncrements').primary().autoIncrement().unsigned()
   }
 
   /**
-   * An auto-incrementing BIGINT primary key, 8-byte (0 to 18,446,744,073,709,551,615) - the
-   * `->bigIncrements()` equivalent. {@link id} is this with the conventional `id` column name.
+   * An auto-incrementing BIGINT primary key, 8-byte (0 to 18,446,744,073,709,551,615). {@link id} is this with the conventional `id` column name.
    */
   bigIncrements(name: string): ColumnDefinition {
     return this.addColumn(name, 'bigIncrements').primary().autoIncrement().unsigned()
@@ -1277,7 +1271,7 @@ export class Blueprint {
   // --- Indexes ---------------------------------------------------------------
 
   /**
-   * Declare a plain index over `columns` (the table-level `->index()` equivalent). `algorithm`
+   * Declare a plain index over `columns`. `algorithm`
    * is the index method (MySQL `BTREE`/`HASH`; Postgres `USING gin`/`gist`/…) - the returned
    * {@link IndexBuilder} chains Postgres' `->online()` (`CONCURRENTLY`).
    */
@@ -1286,7 +1280,7 @@ export class Blueprint {
   }
 
   /**
-   * Declare a unique index over `columns` (the table-level `->unique()` equivalent). The returned
+   * Declare a unique index over `columns`. The returned
    * {@link IndexBuilder} chains Postgres' `->nullsNotDistinct()`, `->deferrable()` and
    * `->initiallyImmediate()`.
    */
@@ -1345,8 +1339,7 @@ export class Blueprint {
   }
 
   /**
-   * Declare a table-level (composite, or explicitly-named single-column) primary key - the
-   * `->primary()` equivalent. Marking two columns `.primary()` individually instead (the
+   * Declare a table-level (composite, or explicitly-named single-column) primary key. Marking two columns `.primary()` individually instead (the
    * column-level modifier) emits two competing inline `PRIMARY KEY` clauses that every dialect but
    * SQLite rejects outright - a pivot table is the first place anyone hits it; this always
    * compiles to the one `PRIMARY KEY (...)` clause a composite key needs. Compiled separately from
@@ -1539,8 +1532,7 @@ export class Blueprint {
   }
 
   /**
-   * Drop the `{name}_type`/`{name}_id` columns and their composite index (the `->dropMorphs()`
-   * equivalent). The index is dropped first: dropping the columns first would
+   * Drop the `{name}_type`/`{name}_id` columns and their composite index. The index is dropped first: dropping the columns first would
    * leave a dangling index on a name/column-set that no longer exists on some dialects.
    */
   dropMorphs(name: string, indexName?: string): void {
@@ -1549,8 +1541,7 @@ export class Blueprint {
   }
 
   /**
-   * Drop a `foreignId()`/`constrained()`-declared column together with its foreign key (the
-   * `->dropConstrainedForeignId()` equivalent). The constraint is dropped first and the column
+   * Drop a `foreignId()`/`constrained()`-declared column together with its foreign key. The constraint is dropped first and the column
    * second - MySQL, Postgres and SQL Server alike refuse to drop a column a live foreign key
    * still references, so reversing the order here makes the drop fail.
    */
@@ -1583,8 +1574,7 @@ export class Blueprint {
   }
 
   /**
-   * Compile every statement this blueprint would run, without executing them (the `->toSql()`
-   * equivalent) - what a migration runner's `--pretend`/dry-run mode needs. Shares its
+   * Compile every statement this blueprint would run, without executing them - what a migration runner's `--pretend`/dry-run mode needs. Shares its
    * compilation with {@link Schema.create}/{@link Schema.table} (via
    * {@link compileCreateStatements}/{@link compileTableStatements}), so a dry run can never list
    * different SQL than a real run would execute.
@@ -1753,7 +1743,7 @@ export class SchemaGrammar {
 
   /**
    * Compile an `ALTER TABLE ... ADD CONSTRAINT ... FOREIGN KEY (...) REFERENCES ...` for an
-   * existing table (the `compileForeign` equivalent) - the alter-time counterpart to
+   * existing table - the alter-time counterpart to
    * {@link compileForeignKey}, which only ever runs inline inside a `CREATE TABLE`. Without this,
    * `Schema.table()` had no way to compile a foreign key added to a live table: it read only
    * `blueprint.columns`/`compileIndexes`/`compileCommands` and never `blueprint.foreignKeys`, so
@@ -1783,8 +1773,7 @@ export class SchemaGrammar {
   }
 
   /**
-   * Compile an `ALTER TABLE ... ADD PRIMARY KEY (...)` for an existing table (the `compilePrimary`
-   * equivalent) - the alter-time counterpart to {@link compilePrimaryKeyClause}, which only ever
+   * Compile an `ALTER TABLE ... ADD PRIMARY KEY (...)` for an existing table - the alter-time counterpart to {@link compilePrimaryKeyClause}, which only ever
    * runs inline inside a `CREATE TABLE`. {@link SqliteSchemaGrammar} overrides this to refuse: a
    * SQLite primary key is part of the table's declared shape and can never be added to a live one.
    */
@@ -1814,7 +1803,7 @@ export class SchemaGrammar {
 
   /**
    * Compile the statement(s) that seed each auto-incrementing/identity column's next value from
-   * `->startingValue()`/`->from()` (the `compileAutoIncrementStartingValues` equivalent) - an
+   * `->startingValue()`/`->from()` - an
    * ordinary schema-migration step (seeding an id at 1000, or realigning ids after a data
    * migration), run once per blueprint right after its columns are created/altered. Only MySQL
    * ({@link MySqlSchemaGrammar.compileAutoIncrementStartingValues}) and Postgres
@@ -1828,7 +1817,7 @@ export class SchemaGrammar {
   }
 
   /**
-   * Compile `CREATE DATABASE <name>` (the `compileCreateDatabase` equivalent) - an ordinary
+   * Compile `CREATE DATABASE <name>` - an ordinary
    * test-bootstrapping tool (spin up a scratch database, migrate it, tear it down), not part of
    * everyday schema work. This generic form, quoted through the concrete grammar's own
    * {@link wrap}, already produces correct DDL for MySQL/Postgres/SQL Server without any
@@ -1839,12 +1828,12 @@ export class SchemaGrammar {
     return `CREATE DATABASE ${this.wrap(name)}`
   }
 
-  /** Compile `DROP DATABASE IF EXISTS <name>` (the `compileDropDatabaseIfExists` equivalent) - see {@link compileCreateDatabase}. */
+  /** Compile `DROP DATABASE IF EXISTS <name>` - see {@link compileCreateDatabase}. */
   compileDropDatabaseIfExists(name: string): string {
     return `DROP DATABASE IF EXISTS ${this.wrap(name)}`
   }
 
-  /** Compile a `CREATE TABLE` statement from a blueprint (the `compileCreate` equivalent). */
+  /** Compile a `CREATE TABLE` statement from a blueprint. */
   compileCreate(table: string, blueprint: Blueprint): string {
     const definitions = blueprint.columns.map((column) => this.compileColumn(column))
     for (const foreign of blueprint.foreignKeys) {
@@ -1862,12 +1851,12 @@ export class SchemaGrammar {
     return this.compileCreate(table, blueprint).replace('TABLE ', 'TABLE IF NOT EXISTS ')
   }
 
-  /** Compile a `DROP TABLE` statement (the `compileDrop` equivalent). */
+  /** Compile a `DROP TABLE` statement. */
   compileDrop(table: string): string {
     return `DROP TABLE ${this.wrap(table)}`
   }
 
-  /** Compile a `DROP TABLE IF EXISTS` statement (the `compileDropIfExists` equivalent). */
+  /** Compile a `DROP TABLE IF EXISTS` statement. */
   compileDropIfExists(table: string): string {
     return `DROP TABLE IF EXISTS ${this.wrap(table)}`
   }
@@ -1882,7 +1871,7 @@ export class SchemaGrammar {
   }
 
   /**
-   * Compile a table-rename statement (the `compileRename` equivalent). Postgres and SQLite both
+   * Compile a table-rename statement. Postgres and SQLite both
    * use this exact `ALTER TABLE ... RENAME TO ...` form; MySQL and SQL Server do, with their own
    * syntax below.
    */
@@ -1891,8 +1880,7 @@ export class SchemaGrammar {
   }
 
   /**
-   * Compile the statement that disables foreign-key enforcement (the
-   * `compileDisableForeignKeyConstraints` equivalent) - SQLite's `foreign_keys` pragma is
+   * Compile the statement that disables foreign-key enforcement - SQLite's `foreign_keys` pragma is
    * connection-scoped and off by default, but a driver may have turned it on, so this is compiled
    * unconditionally rather than assumed.
    */
@@ -2352,7 +2340,7 @@ export class MySqlSchemaGrammar extends SchemaGrammar {
     }
   }
 
-  /** MySQL drops several tables in one statement (the `compileDropAllTables` equivalent). */
+  /** MySQL drops several tables in one statement. */
   override compileDropAllTables(tables: readonly string[]): string[] {
     return [`DROP TABLE ${tables.map((table) => this.wrap(table)).join(', ')}`]
   }
@@ -2386,7 +2374,7 @@ export class MySqlSchemaGrammar extends SchemaGrammar {
     return result
   }
 
-  /** Compile `ALTER TABLE ... ADD COLUMN`, honouring `->instant()`/`->lock()` (the `compileAdd` equivalent). */
+  /** Compile `ALTER TABLE ... ADD COLUMN`, honouring `->instant()`/`->lock()`. */
   override compileAdd(table: string, blueprint: Blueprint): string {
     const column = blueprint.columns[0]
     if (!column) throw new Error('compileAdd requires exactly one column on the blueprint.')
@@ -2408,7 +2396,7 @@ export class MySqlSchemaGrammar extends SchemaGrammar {
 
   /**
    * Compile `ALTER TABLE ... AUTO_INCREMENT = <n>` for whichever column carries a
-   * `->startingValue()`/`->from()` (the `compileAutoIncrementStartingValues` equivalent) - MySQL
+   * `->startingValue()`/`->from()` - MySQL
    * only ever has one `AUTO_INCREMENT` column per table, so at most one statement comes back.
    */
   override compileAutoIncrementStartingValues(table: string, blueprint: Blueprint): string[] {
@@ -2747,7 +2735,7 @@ export class PostgresSchemaGrammar extends SchemaGrammar {
 
   /**
    * Postgres drops several tables in one statement, with `CASCADE` so a foreign key from one
-   * dropped table to another doesn't block the drop - the `compileDropAllTables` equivalent.
+   * dropped table to another doesn't block the drop.
    * Postgres has no session-wide "ignore FK errors" switch the way MySQL/SQLite do, so `CASCADE`
    * (not the enable/disable pair below) is what actually breaks a cycle between dropped tables.
    */
@@ -2787,7 +2775,7 @@ export class PostgresSchemaGrammar extends SchemaGrammar {
 
   /**
    * Compile `select setval(pg_get_serial_sequence(...), <n>, false)` for whichever column carries
-   * a `->startingValue()`/`->from()` (the `compileAutoIncrementStartingValues` equivalent) -
+   * a `->startingValue()`/`->from()` -
    * `pg_get_serial_sequence` looks up the sequence backing a `SERIAL`/`BIGSERIAL`/identity column
    * by name, so this works whether the column got there via `increments()` or `->generatedAs()`.
    * `false` (not the 3-arg `true` form) makes `<n>` itself the *next* value `nextval()` returns -
@@ -3635,7 +3623,7 @@ export class Schema {
   }
 
   /**
-   * Create a new table from a blueprint callback (the `Schema::create` equivalent). Delegates its
+   * Create a new table from a blueprint callback. Delegates its
    * statement list to {@link compileCreateStatements} so a real run and {@link Blueprint.toSql}'s
    * dry run never diverge.
    */
@@ -3647,7 +3635,7 @@ export class Schema {
     }
   }
 
-  /** Create a table only when it does not already exist (the `Schema::createIfNotExists` equivalent). */
+  /** Create a table only when it does not already exist. */
   async createIfNotExists(table: string, callback: (blueprint: Blueprint) => void): Promise<void> {
     const blueprint = new Blueprint(table)
     callback(blueprint)
@@ -3660,39 +3648,39 @@ export class Schema {
     }
   }
 
-  /** Drop a table (the `Schema::drop` equivalent). */
+  /** Drop a table. */
   async drop(table: string): Promise<void> {
     await this.connection.statement(this.grammar.compileDrop(table))
   }
 
-  /** Drop a table only when it exists (the `Schema::dropIfExists` equivalent). */
+  /** Drop a table only when it exists. */
   async dropIfExists(table: string): Promise<void> {
     await this.connection.statement(this.grammar.compileDropIfExists(table))
   }
 
-  /** Rename a table (the `Schema::rename` equivalent). */
+  /** Rename a table. */
   async rename(from: string, to: string): Promise<void> {
     await this.connection.statement(this.grammar.compileRename(from, to))
   }
 
-  /** Every table name on this connection (the `Schema::getTableListing` equivalent). */
+  /** Every table name on this connection. */
   async getAllTables(): Promise<string[]> {
     const tables = await new SchemaInspector(this.connection).getTables()
     return tables.map((table) => table.name)
   }
 
-  /** Disable foreign-key constraint checking (the `Schema::disableForeignKeyConstraints` equivalent). */
+  /** Disable foreign-key constraint checking. */
   async disableForeignKeyConstraints(): Promise<void> {
     await this.connection.statement(this.grammar.compileDisableForeignKeyConstraints())
   }
 
-  /** Re-enable foreign-key constraint checking (the `Schema::enableForeignKeyConstraints` equivalent). */
+  /** Re-enable foreign-key constraint checking. */
   async enableForeignKeyConstraints(): Promise<void> {
     await this.connection.statement(this.grammar.compileEnableForeignKeyConstraints())
   }
 
   /**
-   * Drop every table on this connection (the `Schema::dropAllTables` equivalent) - what
+   * Drop every table on this connection - what
    * `migrate:fresh` uses instead of rolling back one migration at a time. Foreign-key checking is
    * disabled for the drop and restored afterward unconditionally (even if the drop throws), since
    * a schema with a cycle between two tables would otherwise fail partway through in whichever
@@ -3717,7 +3705,7 @@ export class Schema {
 
   /**
    * Alter an existing table: add (or `change()`) each declared column, create declared indexes,
-   * and run queued structural commands (the `Schema::table` equivalent).
+   * and run queued structural commands.
    */
   async table(table: string, callback: (blueprint: Blueprint) => void): Promise<void> {
     const blueprint = new Blueprint(table)
@@ -3767,7 +3755,7 @@ export class Schema {
     }
   }
 
-  /** Whether a table exists (the `Schema::hasTable` equivalent). */
+  /** Whether a table exists. */
   async hasTable(table: string): Promise<boolean> {
     if (this.isMysql()) {
       const rows = await this.connection.select(
@@ -3790,7 +3778,7 @@ export class Schema {
     return rows.length > 0
   }
 
-  /** Whether a column exists on a table (the `Schema::hasColumn` equivalent). */
+  /** Whether a column exists on a table. */
   async hasColumn(table: string, column: string): Promise<boolean> {
     if (this.isMysql()) {
       const rows = await this.connection.select(
@@ -3820,14 +3808,14 @@ export class Schema {
   // `SchemaInspector` (see introspection.ts) so a single normalised shape covers all four
   // dialects; `hasTable`/`hasColumn` above predate it and are left as they are.
 
-  /** Whether `table` has every one of `columns` (the `Schema::hasColumns` equivalent). */
+  /** Whether `table` has every one of `columns`. */
   async hasColumns(table: string, columns: readonly string[]): Promise<boolean> {
     return new SchemaInspector(this.connection).hasColumns(table, columns)
   }
 
   /**
    * Whether `table` has a matching index - by name, or by its exact column list - optionally
-   * narrowed to `'primary'`/`'unique'` (the `Schema::hasIndex` equivalent).
+   * narrowed to `'primary'`/`'unique'`.
    */
   async hasIndex(
     table: string,
@@ -3838,30 +3826,29 @@ export class Schema {
   }
 
   /**
-   * The tables visible on this connection, optionally narrowed to one or more schemas (the
-   * `Schema::getTables($schema)` equivalent). Omitting `schema` keeps the existing "current
+   * The tables visible on this connection, optionally narrowed to one or more schemas. Omitting `schema` keeps the existing "current
    * schema/database" default, unchanged from before this parameter existed.
    */
   async getTables(schema?: SchemaFilter): Promise<TableInfo[]> {
     return new SchemaInspector(this.connection).getTables(schema)
   }
 
-  /** The views visible on this connection, optionally narrowed to one or more schemas (the `Schema::getViews($schema)` equivalent). */
+  /** The views visible on this connection, optionally narrowed to one or more schemas. */
   async getViews(schema?: SchemaFilter): Promise<ViewInfo[]> {
     return new SchemaInspector(this.connection).getViews(schema)
   }
 
-  /** The columns on `table`, normalised across dialects (the `Schema::getColumns` equivalent). */
+  /** The columns on `table`, normalised across dialects. */
   async getColumns(table: string): Promise<ColumnInfo[]> {
     return new SchemaInspector(this.connection).getColumns(table)
   }
 
-  /** The indexes on `table`, including its primary key (the `Schema::getIndexes` equivalent). */
+  /** The indexes on `table`, including its primary key. */
   async getIndexes(table: string): Promise<IndexInfo[]> {
     return new SchemaInspector(this.connection).getIndexes(table)
   }
 
-  /** The foreign keys declared on `table` (the `Schema::getForeignKeys` equivalent). */
+  /** The foreign keys declared on `table`. */
   async getForeignKeys(table: string): Promise<ForeignKeyInfo[]> {
     return new SchemaInspector(this.connection).getForeignKeys(table)
   }
@@ -3872,19 +3859,18 @@ export class Schema {
   // `withoutForeignKeyConstraints`, and the `whenTable*` conditional guards. The read-back ones
   // delegate to {@link SchemaInspector} rather than issuing their own catalog queries.
 
-  /** Whether `view` exists, case-insensitively (the `Schema::hasView` equivalent). */
+  /** Whether `view` exists, case-insensitively. */
   async hasView(view: string): Promise<boolean> {
     return new SchemaInspector(this.connection).hasView(view)
   }
 
-  /** The column names on `table`, in declaration order (the `Schema::getColumnListing` equivalent). */
+  /** The column names on `table`, in declaration order. */
   async getColumnListing(table: string): Promise<string[]> {
     return new SchemaInspector(this.connection).getColumnListing(table)
   }
 
   /**
-   * The dialect's native type text for `column` on `table` (the `Schema::getColumnType`
-   * equivalent).
+   * The dialect's native type text for `column` on `table`.
    *
    * @throws if `table` has no column named `column` (case-insensitive).
    */
@@ -3892,12 +3878,12 @@ export class Schema {
     return new SchemaInspector(this.connection).getColumnType(table, column)
   }
 
-  /** The index names on `table`, including its primary key (the `Schema::getIndexListing` equivalent). */
+  /** The index names on `table`, including its primary key. */
   async getIndexListing(table: string): Promise<string[]> {
     return new SchemaInspector(this.connection).getIndexListing(table)
   }
 
-  /** Drop one or more columns from `table` (the `Schema::dropColumns` equivalent). */
+  /** Drop one or more columns from `table`. */
   async dropColumns(table: string, columns: string | string[]): Promise<void> {
     await this.table(table, (blueprint) => {
       blueprint.dropColumn(columns)
@@ -3905,7 +3891,7 @@ export class Schema {
   }
 
   /**
-   * Drop every view on this connection (the `Schema::dropAllViews` equivalent). `DROP VIEW IF
+   * Drop every view on this connection. `DROP VIEW IF
    * EXISTS` is standard across all four dialects here, so this needs no per-dialect grammar
    * method the way {@link dropAllTables} does.
    */
@@ -3917,8 +3903,7 @@ export class Schema {
 
   /**
    * Run `callback` with foreign-key constraint checking disabled, re-enabling it in a `finally`
-   * so a callback that throws cannot leave the connection with constraints off (the
-   * `Schema::withoutForeignKeyConstraints` equivalent) - what truncating or reordering seed data
+   * so a callback that throws cannot leave the connection with constraints off - what truncating or reordering seed data
    * relies on.
    *
    * On SQLite, inside an open transaction, this defers via `PRAGMA defer_foreign_keys` instead of
@@ -3942,8 +3927,7 @@ export class Schema {
   }
 
   /**
-   * Run a `table()` callback only when `table` already has `column` (the
-   * `Schema::whenTableHasColumn` equivalent) - the usual guard for a migration that must stay
+   * Run a `table()` callback only when `table` already has `column` - the usual guard for a migration that must stay
    * safe to re-run.
    */
   async whenTableHasColumn(
@@ -3954,7 +3938,7 @@ export class Schema {
     if (await this.hasColumn(table, column)) await this.table(table, callback)
   }
 
-  /** The inverse guard (the `Schema::whenTableDoesntHaveColumn` equivalent). */
+  /** The inverse guard. */
   async whenTableDoesntHaveColumn(
     table: string,
     column: string,
@@ -3988,18 +3972,18 @@ export class Schema {
   // there - matching the reference implementation's own `Builder`, which only `PostgresBuilder`/`SqlServerBuilder`
   // override. See `SchemaInspector` (introspection.ts), which does the actual introspection work.
 
-  /** Create a new database (the `Schema::createDatabase` equivalent). */
+  /** Create a new database. */
   async createDatabase(name: string): Promise<void> {
     await this.connection.statement(this.grammar.compileCreateDatabase(name))
   }
 
-  /** Drop a database if it exists (the `Schema::dropDatabaseIfExists` equivalent). */
+  /** Drop a database if it exists. */
   async dropDatabaseIfExists(name: string): Promise<void> {
     await this.connection.statement(this.grammar.compileDropDatabaseIfExists(name))
   }
 
   /**
-   * Every schema/catalog visible on this connection (the `Schema::getSchemas` equivalent) - real
+   * Every schema/catalog visible on this connection - real
    * on MySQL/MariaDB (sibling databases), Postgres and SQL Server; on SQLite it lists the attached
    * databases (`main`, `temp`, and anything `ATTACH`ed).
    */
@@ -4008,8 +3992,7 @@ export class Schema {
   }
 
   /**
-   * The connection's default schema, or `null` where the dialect has no such concept (the
-   * `Schema::getCurrentSchemaName` equivalent) - real on Postgres/SQL Server; `null` on
+   * The connection's default schema, or `null` where the dialect has no such concept - real on Postgres/SQL Server; `null` on
    * MySQL/MariaDB/SQLite, as described above.
    */
   async getCurrentSchemaName(): Promise<string | null> {
@@ -4017,8 +4000,7 @@ export class Schema {
   }
 
   /**
-   * The connection's schema search order, or `null` where the dialect has no such concept (the
-   * `Schema::getCurrentSchemaListing` equivalent) - only Postgres has one (`search_path`); SQL
+   * The connection's schema search order, or `null` where the dialect has no such concept - only Postgres has one (`search_path`); SQL
    * Server has a single default schema, not a search order (see {@link getCurrentSchemaName}).
    */
   async getCurrentSchemaListing(): Promise<string[] | null> {
@@ -4026,8 +4008,7 @@ export class Schema {
   }
 
   /**
-   * Split a `"schema.table"` (or bare `"table"`) reference into its parts (the
-   * `Schema::parseSchemaAndTable` equivalent). `withDefaultSchema` fills in a bare table's schema:
+   * Split a `"schema.table"` (or bare `"table"`) reference into its parts. `withDefaultSchema` fills in a bare table's schema:
    * a literal string uses it directly, `true` resolves it via {@link getCurrentSchemaName}.
    *
    * Unlike the reference framework's synchronous version (which reads the default schema from connection config),

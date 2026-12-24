@@ -348,7 +348,7 @@ export class Cursor {
     return this.pointsToNextItems
   }
 
-  /** Encode to a URL-safe base64 string - the `Cursor::encode` equivalent. */
+  /** Encode to a URL-safe base64 string. */
   encode(): string {
     const payload = { ...this.parameters, _pointsToNextItems: this.pointsToNextItems }
     return Buffer.from(JSON.stringify(payload), 'utf8')
@@ -494,8 +494,7 @@ export async function paginate(
 }
 
 /**
- * Paginate a {@link QueryBuilder} into a {@link Paginator} - the `Builder::simplePaginate()`
- * equivalent. Fetches `perPage + 1` rows so the presence of a next page can be detected without a
+ * Paginate a {@link QueryBuilder} into a {@link Paginator}. Fetches `perPage + 1` rows so the presence of a next page can be detected without a
  * separate `count()`, then trims the result back down to `perPage` rows.
  */
 export async function simplePaginate(

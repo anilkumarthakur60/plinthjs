@@ -45,7 +45,7 @@ const FILE_MODES: Record<Visibility, number> = { public: 0o644, private: 0o600 }
 /** Permission bits a {@link Visibility} maps to for directories - `0755`/`0700`. */
 const DIRECTORY_MODES: Record<Visibility, number> = { public: 0o755, private: 0o700 }
 
-/** Options for constructing a {@link LocalDisk} - the `config('filesystems.disks.local')` equivalent. */
+/** Options for constructing a {@link LocalDisk}. */
 export interface LocalDiskOptions {
   /** Absolute base directory every path is resolved under (the disk root). */
   root: string

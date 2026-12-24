@@ -250,25 +250,24 @@ export class SessionGuard implements StatefulGuard {
     this.events?.dispatch(new Authenticated(this.name, user))
   }
 
-  /** Set the current request (used by the HTTP Basic helpers). The `setRequest` equivalent. */
+  /** Set the current request (used by the HTTP Basic helpers). */
   setRequest(request: Request): this {
     this.request = request
     return this
   }
 
-  /** The last user a credential attempt resolved, or `null`. The `getLastAttempted` equivalent. */
+  /** The last user a credential attempt resolved, or `null`. */
   getLastAttempted(): Authenticatable | null {
     return this.lastAttempted
   }
 
-  /** Whether the current user was authenticated via a remember-me recaller. The `viaRemember` equivalent. */
+  /** Whether the current user was authenticated via a remember-me recaller. */
   viaRemember(): boolean {
     return this.viaRememberFlag
   }
 
   /**
-   * Set how long (in minutes) issued recaller cookies should live - the `setRememberDuration`
-   * equivalent. The guard does not write cookies itself; read it back via
+   * Set how long (in minutes) issued recaller cookies should live. The guard does not write cookies itself; read it back via
    * {@link SessionGuard.getRememberDuration} when turning a recaller value into a cookie.
    */
   setRememberDuration(minutes: number): this {
@@ -276,7 +275,7 @@ export class SessionGuard implements StatefulGuard {
     return this
   }
 
-  /** The "remember me" cookie lifetime in minutes. The `getRememberDuration` equivalent. */
+  /** The "remember me" cookie lifetime in minutes. */
   getRememberDuration(): number {
     return this.rememberDuration
   }
@@ -569,7 +568,7 @@ export class RequestGuard implements Guard {
     this.resolved = true
   }
 
-  /** Swap the request and reset the cached user. The `setRequest` equivalent. */
+  /** Swap the request and reset the cached user. */
   setRequest(request: Request): this {
     this.request = request
     this.cachedUser = null

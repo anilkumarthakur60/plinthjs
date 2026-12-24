@@ -14,9 +14,9 @@ import path from 'node:path'
  * trivial to fake in tests - the `Filesystem` contract narrowed to generation.
  */
 export interface Filesystem {
-  /** Whether a file already exists at `path`. The `File::exists()` equivalent. */
+  /** Whether a file already exists at `path`. */
   exists(path: string): boolean
-  /** Write `contents` to `path`, creating parent directories as needed. The `File::put()` equivalent. */
+  /** Write `contents` to `path`, creating parent directories as needed. */
   write(path: string, contents: string): void
 }
 

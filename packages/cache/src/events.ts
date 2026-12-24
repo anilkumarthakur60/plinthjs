@@ -47,10 +47,10 @@ export class CacheHit extends CacheEvent {
   }
 }
 
-/** Fired when a `get` misses (absent or expired) - the `CacheMissed` equivalent. */
+/** Fired when a `get` misses (absent or expired). */
 export class CacheMissed extends CacheEvent {}
 
-/** Fired when a value is stored successfully - the `KeyWritten` equivalent. */
+/** Fired when a value is stored successfully. */
 export class KeyWritten extends CacheEvent {
   /**
    * @param storeName {@inheritDoc CacheEvent}
@@ -68,7 +68,7 @@ export class KeyWritten extends CacheEvent {
   }
 }
 
-/** Fired when a store rejects a write - the `KeyWriteFailed` equivalent. */
+/** Fired when a store rejects a write. */
 export class KeyWriteFailed extends CacheEvent {
   /**
    * @param storeName {@inheritDoc CacheEvent}
@@ -86,7 +86,7 @@ export class KeyWriteFailed extends CacheEvent {
   }
 }
 
-/** Fired when a key is removed - the `KeyForgotten` equivalent. */
+/** Fired when a key is removed. */
 export class KeyForgotten extends CacheEvent {}
 
 /** Fired when the whole store is flushed - the `CacheFlushed` equivalent (no key applies). */
@@ -95,10 +95,10 @@ export class CacheFlushed {
   constructor(readonly storeName: string | undefined) {}
 }
 
-/** Fired just before a key is read - the `RetrievingKey` equivalent. */
+/** Fired just before a key is read. */
 export class RetrievingKey extends CacheEvent {}
 
-/** Fired just before several keys are read at once - the `RetrievingManyKeys` equivalent. */
+/** Fired just before several keys are read at once. */
 export class RetrievingManyKeys {
   /**
    * @param storeName The configured name of the store, when known.
@@ -110,7 +110,7 @@ export class RetrievingManyKeys {
   ) {}
 }
 
-/** Fired just before a value is written - the `WritingKey` equivalent. */
+/** Fired just before a value is written. */
 export class WritingKey extends CacheEvent {
   /**
    * @param storeName {@inheritDoc CacheEvent}
@@ -128,7 +128,7 @@ export class WritingKey extends CacheEvent {
   }
 }
 
-/** Fired just before several values are written at once - the `WritingManyKeys` equivalent. */
+/** Fired just before several values are written at once. */
 export class WritingManyKeys {
   /**
    * @param storeName The configured name of the store, when known.
@@ -144,19 +144,19 @@ export class WritingManyKeys {
   ) {}
 }
 
-/** Fired just before a key is removed - the `ForgettingKey` equivalent. */
+/** Fired just before a key is removed. */
 export class ForgettingKey extends CacheEvent {}
 
-/** Fired when removing a key did not remove anything - the `KeyForgetFailed` equivalent. */
+/** Fired when removing a key did not remove anything. */
 export class KeyForgetFailed extends CacheEvent {}
 
-/** Fired just before the whole store is flushed - the `CacheFlushing` equivalent. */
+/** Fired just before the whole store is flushed. */
 export class CacheFlushing {
   /** @param storeName The configured name of the store about to be flushed, when known. */
   constructor(readonly storeName: string | undefined) {}
 }
 
-/** Fired when a `failover` store skips a store that threw - the `CacheFailedOver` equivalent. */
+/** Fired when a `failover` store skips a store that threw. */
 export class CacheFailedOver {
   /**
    * @param storeName The name of the failover store, when known.

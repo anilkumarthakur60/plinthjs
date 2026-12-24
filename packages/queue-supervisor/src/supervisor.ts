@@ -63,10 +63,10 @@ export type SupervisorState = 'running' | 'paused' | 'terminated'
 export interface SupervisorOptions {
   /** Queues this supervisor drains, in priority order - the `--queue` list. Must be non-empty. */
   queues: string[]
-  /** Hard ceiling on total worker slots across all queues - the `maxProcesses` equivalent. */
+  /** Hard ceiling on total worker slots across all queues. */
   maxProcesses: number
   /**
-   * Floor on total worker slots when balancing - the `minProcesses` equivalent. Defaults to `1`.
+   * Floor on total worker slots when balancing. Defaults to `1`.
    * The auto-balancer keeps at least this many slots per queue so an idle queue is not starved.
    */
   minProcesses?: number
@@ -77,8 +77,7 @@ export interface SupervisorOptions {
    */
   balance?: BalanceStrategy
   /**
-   * Most slots the `'auto'` balancer may move *in or out of any single queue* per rebalance - the
-   * `balanceMaxShift` equivalent, damping oscillation. Defaults to `1`. Ignored unless `balance` is
+   * Most slots the `'auto'` balancer may move *in or out of any single queue* per rebalance, damping oscillation. Defaults to `1`. Ignored unless `balance` is
    * `'auto'`.
    */
   balanceMaxShift?: number
@@ -251,7 +250,7 @@ export class Supervisor {
     this.seedAllocation()
   }
 
-  /** The lifecycle phase - `'running'`, `'paused'`, or `'terminated'`. The `status` equivalent. */
+  /** The lifecycle phase - `'running'`, `'paused'`, or `'terminated'`. */
   state(): SupervisorState {
     return this.phase
   }
@@ -262,7 +261,7 @@ export class Supervisor {
   }
 
   /**
-   * Begin (or resume) dispatching work - the `start` equivalent. Moves the supervisor to `'running'`.
+   * Begin (or resume) dispatching work. Moves the supervisor to `'running'`.
    * A terminated supervisor cannot be restarted; calling `start()` on one throws. Idempotent while
    * already running. Returns `this`.
    */
@@ -275,7 +274,7 @@ export class Supervisor {
   }
 
   /**
-   * Pause dispatching - the `pause` equivalent. The supervisor stays alive but {@link Supervisor.tick}
+   * Pause dispatching. The supervisor stays alive but {@link Supervisor.tick}
    * becomes a no-op until {@link Supervisor.continue}; in-flight work-loop calls are not interrupted.
    * No-op (stays paused) if already paused; throws if terminated. Returns `this`.
    */
@@ -288,7 +287,7 @@ export class Supervisor {
   }
 
   /**
-   * Resume dispatching after a {@link Supervisor.pause} - the `continue` equivalent. Moves the
+   * Resume dispatching after a {@link Supervisor.pause}. Moves the
    * supervisor back to `'running'`. No-op if already running; throws if terminated. Returns `this`.
    */
   continue(): this {
@@ -300,7 +299,7 @@ export class Supervisor {
   }
 
   /**
-   * Stop the supervisor permanently - the `terminate` equivalent. Moves it to `'terminated'`; further
+   * Stop the supervisor permanently. Moves it to `'terminated'`; further
    * {@link Supervisor.tick}s are no-ops and the lifecycle verbs throw. Idempotent. Returns `this`.
    */
   terminate(): this {

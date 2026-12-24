@@ -29,8 +29,7 @@ export interface ViewInfo {
 
 /**
  * One or more schema/namespace names to narrow {@link SchemaInspector.getTables}/
- * {@link SchemaInspector.getViews} to (the `Builder::getTables($schema)`/`getViews($schema)`
- * equivalent). Omitting it keeps each method's existing "current schema/database" default
+ * {@link SchemaInspector.getViews} to. Omitting it keeps each method's existing "current schema/database" default
  * unchanged from before this filter existed.
  */
 export type SchemaFilter = string | readonly string[]
@@ -724,8 +723,7 @@ export class SchemaInspector {
   constructor(private readonly driver: Driver) {}
 
   /**
-   * The tables visible on this connection, optionally narrowed to one or more schemas (the
-   * `Builder::getTables($schema)` equivalent). Omitting `schema` keeps each dialect's original
+   * The tables visible on this connection, optionally narrowed to one or more schemas. Omitting `schema` keeps each dialect's original
    * "current schema/database" default, unchanged from before this parameter existed.
    */
   async getTables(schema?: SchemaFilter): Promise<TableInfo[]> {
@@ -734,7 +732,7 @@ export class SchemaInspector {
     return processTables(await this.driver.select(dialect.tablesQuery(schema), []))
   }
 
-  /** The views visible on this connection, optionally narrowed to one or more schemas (the `Builder::getViews($schema)` equivalent). */
+  /** The views visible on this connection, optionally narrowed to one or more schemas. */
   async getViews(schema?: SchemaFilter): Promise<ViewInfo[]> {
     const dialect = this.dialectIntrospection()
     if (dialect === null) return sqliteViews(this.driver, schema)
@@ -742,7 +740,7 @@ export class SchemaInspector {
   }
 
   /**
-   * Every schema/catalog visible on this connection (the `Builder::getSchemas` equivalent) -
+   * Every schema/catalog visible on this connection -
    * real on MySQL/MariaDB (where it lists sibling databases), Postgres and SQL Server; on SQLite
    * it lists the attached databases (see {@link sqliteSchemas}).
    */
@@ -753,7 +751,7 @@ export class SchemaInspector {
   }
 
   /**
-   * The connection's default schema (the `Builder::getCurrentSchemaName` equivalent) - real on
+   * The connection's default schema - real on
    * Postgres (`current_schema()`, the first entry of {@link getCurrentSchemaListing}'s search
    * path) and SQL Server (whichever {@link getSchemas} row reports `default: true`); `null` on
    * MySQL/MariaDB/SQLite, matching the reference implementation's own un-overridden base `Builder` (MySQL/MariaDB
@@ -773,7 +771,7 @@ export class SchemaInspector {
   }
 
   /**
-   * The connection's schema search order (the `Builder::getCurrentSchemaListing` equivalent) -
+   * The connection's schema search order -
    * only Postgres has one (`search_path`); every other dialect resolves to at most a single
    * current schema/database (see {@link getCurrentSchemaName}), so this is `null` there, matching
    * the reference implementation's own base `Builder` (only `PostgresBuilder` overrides it). `$user` in `search_path`
@@ -793,40 +791,40 @@ export class SchemaInspector {
     return names.map((name) => (name === '$user' ? username : name))
   }
 
-  /** The columns on `table` (the `Builder::getColumns` equivalent). */
+  /** The columns on `table`. */
   async getColumns(table: string): Promise<ColumnInfo[]> {
     const dialect = this.dialectIntrospection()
     if (dialect === null) return sqliteColumns(this.driver, table)
     return dialect.processColumns(await this.driver.select(dialect.columnsQuery, [table]))
   }
 
-  /** The indexes on `table`, including its primary key (the `Builder::getIndexes` equivalent). */
+  /** The indexes on `table`, including its primary key. */
   async getIndexes(table: string): Promise<IndexInfo[]> {
     const dialect = this.dialectIntrospection()
     if (dialect === null) return sqliteIndexes(this.driver, table)
     return dialect.processIndexes(await this.driver.select(dialect.indexesQuery, [table]))
   }
 
-  /** The foreign keys declared on `table` (the `Builder::getForeignKeys` equivalent). */
+  /** The foreign keys declared on `table`. */
   async getForeignKeys(table: string): Promise<ForeignKeyInfo[]> {
     const dialect = this.dialectIntrospection()
     if (dialect === null) return sqliteForeignKeys(this.driver, table)
     return dialect.processForeignKeys(await this.driver.select(dialect.foreignKeysQuery, [table]))
   }
 
-  /** Whether `table` exists, case-insensitively (the `Builder::hasTable` equivalent). */
+  /** Whether `table` exists, case-insensitively. */
   async hasTable(table: string): Promise<boolean> {
     const needle = table.toLowerCase()
     const tables = await this.getTables()
     return tables.some((value) => value.name.toLowerCase() === needle)
   }
 
-  /** Whether `table` has a `column`, case-insensitively (the `Builder::hasColumn` equivalent). */
+  /** Whether `table` has a `column`, case-insensitively. */
   async hasColumn(table: string, column: string): Promise<boolean> {
     return this.hasColumns(table, [column])
   }
 
-  /** Whether `table` has every one of `columns` (the `Builder::hasColumns` equivalent). */
+  /** Whether `table` has every one of `columns`. */
   async hasColumns(table: string, columns: readonly string[]): Promise<boolean> {
     const tableColumns = await this.getColumns(table)
     const existing = new Set(tableColumns.map((c) => c.name.toLowerCase()))
@@ -835,7 +833,7 @@ export class SchemaInspector {
 
   /**
    * Whether `table` has an index matching `index` - either its name, or (given an array) exactly
-   * its columns in order - the `Builder::hasIndex` equivalent. `type` narrows the match to the
+   * its columns in order. `type` narrows the match to the
    * primary key or a unique index; the reference framework also matches an index-kind string (e.g. `'btree'`),
    * which the normalised {@link IndexInfo} shape here does not carry.
    */
@@ -870,14 +868,14 @@ export class SchemaInspector {
   // These all reuse getViews()/getColumns()/getIndexes() above rather than issuing their own
   // catalog queries - the point of normalising those three in the first place.
 
-  /** Whether `view` exists, case-insensitively (the `Builder::hasView` equivalent). */
+  /** Whether `view` exists, case-insensitively. */
   async hasView(view: string): Promise<boolean> {
     const needle = view.toLowerCase()
     const views = await this.getViews()
     return views.some((value) => value.name.toLowerCase() === needle)
   }
 
-  /** The column names on `table`, in declaration order (the `Builder::getColumnListing` equivalent). */
+  /** The column names on `table`, in declaration order. */
   async getColumnListing(table: string): Promise<string[]> {
     const columns = await this.getColumns(table)
     return columns.map((column) => column.name)
@@ -900,7 +898,7 @@ export class SchemaInspector {
     return found.type
   }
 
-  /** The index names on `table`, including its primary key (the `Builder::getIndexListing` equivalent). */
+  /** The index names on `table`, including its primary key. */
   async getIndexListing(table: string): Promise<string[]> {
     const indexes = await this.getIndexes(table)
     return indexes.map((index) => index.name)

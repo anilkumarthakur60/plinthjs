@@ -31,7 +31,7 @@ export type AbilityResult = boolean | Response
 export type AbilityCallback<User> = (user: User, ...args: any[]) => AbilityResult
 
 /**
- * A `before` hook - the `Gate::before` equivalent. Runs ahead of every check; returning a boolean
+ * A `before` hook. Runs ahead of every check; returning a boolean
  * or {@link Response} short-circuits the decision, while `undefined` defers to the ability/policy.
  */
 export type BeforeCallback<User> = (
@@ -41,7 +41,7 @@ export type BeforeCallback<User> = (
 ) => AbilityResult | undefined
 
 /**
- * An `after` hook - the `Gate::after` equivalent. Runs only when no `before` hook or ability/policy
+ * An `after` hook. Runs only when no `before` hook or ability/policy
  * produced a decision; returning a boolean or {@link Response} supplies the verdict.
  */
 export type AfterCallback<User> = (
@@ -93,7 +93,7 @@ export class Gate<User = unknown> {
   constructor(private readonly defaultUser?: User | null | undefined) {}
 
   /**
-   * Define a named ability - the `Gate::define` equivalent. The callback receives the user and the
+   * Define a named ability. The callback receives the user and the
    * check's extra arguments and returns a boolean or {@link Response}. Redefining replaces it.
    */
   define(ability: string, callback: AbilityCallback<User>): this {
@@ -103,7 +103,7 @@ export class Gate<User = unknown> {
 
   /**
    * Whether every given ability has been defined (directly via {@link Gate.define} or
-   * {@link Gate.resource}) - the `Gate::has` equivalent. Policy methods are not consulted, matching
+   * {@link Gate.resource}). Policy methods are not consulted, matching
    */
   has(ability: string | readonly string[]): boolean {
     const list = typeof ability === 'string' ? [ability] : ability
@@ -116,7 +116,7 @@ export class Gate<User = unknown> {
   }
 
   /**
-   * Register a policy for a resource key - the `Gate::policy` equivalent. `resourceKey` is either a
+   * Register a policy for a resource key. `resourceKey` is either a
    * class constructor or a string tag; when an ability is not defined directly, the gate resolves it
    * to `policy[ability](user, resource, ...args)` using the matching policy.
    */
@@ -126,7 +126,7 @@ export class Gate<User = unknown> {
   }
 
   /**
-   * Register the standard resource abilities for a policy - the `Gate::resource` equivalent. Defines
+   * Register the standard resource abilities for a policy. Defines
    * `{name}.viewAny`, `{name}.view`, `{name}.create`, `{name}.update`, and `{name}.delete` (override
    * the list via `abilities`), each dispatching to the matching method on `policy`. The policy's
    * method receives the user and the check's extra arguments, e.g. `allows('posts.update', user, post)`
@@ -147,7 +147,7 @@ export class Gate<User = unknown> {
   }
 
   /**
-   * Register a `before` hook - the `Gate::before` equivalent. Hooks run in registration order ahead
+   * Register a `before` hook. Hooks run in registration order ahead
    * of every check; the first to return a boolean/{@link Response} decides, `undefined` defers.
    */
   before(callback: BeforeCallback<User | null | undefined>): this {
@@ -156,7 +156,7 @@ export class Gate<User = unknown> {
   }
 
   /**
-   * Register an `after` hook - the `Gate::after` equivalent. Hooks run only when nothing else
+   * Register an `after` hook. Hooks run only when nothing else
    * decided; the first to return a boolean/{@link Response} supplies the verdict.
    */
   after(callback: AfterCallback<User | null | undefined>): this {
@@ -165,7 +165,7 @@ export class Gate<User = unknown> {
   }
 
   /**
-   * Return a gate bound to `user` as its default - the `Gate::forUser` equivalent. The returned gate
+   * Return a gate bound to `user` as its default. The returned gate
    * shares this gate's abilities, policies, and hooks (by reference) so later registrations are seen.
    */
   forUser(user: User | null | undefined): Gate<User> {
@@ -179,7 +179,7 @@ export class Gate<User = unknown> {
   }
 
   /**
-   * Resolve the raw {@link Response} for an ability - the `Gate::inspect` equivalent. Runs `before`
+   * Resolve the raw {@link Response} for an ability. Runs `before`
    * hooks (short-circuiting), then the ability or resolved policy method, then `after` hooks. A guest
    * with no allowing decision is denied. When no callback exists at all the result is a denial.
    */
@@ -211,33 +211,33 @@ export class Gate<User = unknown> {
     return Response.deny()
   }
 
-  /** Whether the ability is allowed - the `Gate::allows` equivalent. */
+  /** Whether the ability is allowed. */
   allows(ability: string, user?: User | null, ...args: unknown[]): boolean {
     return this.inspect(ability, user, ...args).allowed()
   }
 
-  /** Whether the ability is denied - the `Gate::denies` equivalent. */
+  /** Whether the ability is denied. */
   denies(ability: string, user?: User | null, ...args: unknown[]): boolean {
     return this.inspect(ability, user, ...args).denied()
   }
 
-  /** Alias of {@link Gate.allows} - the `Gate::check` equivalent. */
+  /** Alias of {@link Gate.allows}. */
   check(ability: string, user?: User | null, ...args: unknown[]): boolean {
     return this.allows(ability, user, ...args)
   }
 
-  /** Whether *any* of the abilities is allowed - the `Gate::any` equivalent. */
+  /** Whether *any* of the abilities is allowed. */
   any(abilities: string[], user?: User | null, ...args: unknown[]): boolean {
     return abilities.some((ability) => this.allows(ability, user, ...args))
   }
 
-  /** Whether *none* of the abilities is allowed - the `Gate::none` equivalent. */
+  /** Whether *none* of the abilities is allowed. */
   none(abilities: string[], user?: User | null, ...args: unknown[]): boolean {
     return !this.any(abilities, user, ...args)
   }
 
   /**
-   * Assert the ability and return its allowing {@link Response} - the `Gate::authorize` equivalent.
+   * Assert the ability and return its allowing {@link Response}.
    *
    * @throws {AuthorizationError} when the ability is denied, carrying the denying response.
    */
@@ -246,7 +246,7 @@ export class Gate<User = unknown> {
   }
 
   /**
-   * Authorize when an ad-hoc condition holds - the `Gate::allowIf` equivalent. `condition` is a
+   * Authorize when an ad-hoc condition holds. `condition` is a
    * boolean, a {@link Response}, or a callback receiving the gate's default user. Returns the
    * allowing {@link Response}; a falsy/denying condition throws an {@link AuthorizationError}
    * carrying `message`/`code`.
@@ -256,7 +256,7 @@ export class Gate<User = unknown> {
   }
 
   /**
-   * Deny when an ad-hoc condition holds - the `Gate::denyIf` equivalent. The inverse of
+   * Deny when an ad-hoc condition holds. The inverse of
    * {@link Gate.allowIf}: a truthy condition throws, a falsy one authorizes.
    */
   denyIf(condition: GateCondition<User>, message?: string, code?: string | number): Response {
@@ -300,7 +300,7 @@ export class Gate<User = unknown> {
   }
 
   /**
-   * Find the policy registered for a model - the `Gate::getPolicyFor` equivalent. Resolves a string
+   * Find the policy registered for a model. Resolves a string
    * tag, a class constructor, or an instance (by its constructor) to its policy, or `undefined` when
    * none is registered.
    */

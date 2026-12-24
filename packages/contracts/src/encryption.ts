@@ -10,8 +10,8 @@
  * surface. Values round-trip through JSON, so {@link Encrypter.decrypt} returns `unknown`.
  */
 export interface Encrypter {
-  /** Serialize and encrypt a value into an opaque payload string. The `encrypt()` equivalent. */
+  /** Serialize and encrypt a value into an opaque payload string. */
   encrypt(value: unknown): string
-  /** Decrypt and deserialize a payload produced by {@link Encrypter.encrypt}. The `decrypt()` equivalent. */
+  /** Decrypt and deserialize a payload produced by {@link Encrypter.encrypt}. */
   decrypt(payload: string): unknown
 }

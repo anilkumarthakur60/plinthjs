@@ -23,14 +23,14 @@ export class AuthManager {
 
   constructor(private defaultGuard = 'web') {}
 
-  /** Register a guard factory under `name`. The `Auth::extend()` equivalent. */
+  /** Register a guard factory under `name`. */
   extend(name: string, factory: GuardFactory): this {
     this.guards.set(name, factory)
     return this
   }
 
   /**
-   * Register a closure-driven guard under `name` - the `Auth::viaRequest()` equivalent. The
+   * Register a closure-driven guard under `name`. The
    * callback receives the request (and `provider`, when given) and returns the authenticated user
    * or `null`; the manager builds a {@link RequestGuard} around it on every resolve.
    */
@@ -52,7 +52,7 @@ export class AuthManager {
     return factory(request)
   }
 
-  /** Change the default guard name. The `Auth::shouldUse()` equivalent. */
+  /** Change the default guard name. */
   setDefaultGuard(name: string): this {
     this.defaultGuard = name
     return this

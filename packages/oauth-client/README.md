@@ -94,7 +94,7 @@ const oauthClient = new OAuthClient({
   },
 })
 
-// Register a custom driver (the `OAuthClient::extend` equivalent).
+// Register a custom driver.
 oauthClient.extend('acme', (config) => new AbstractProvider(config as ProviderConfig))
 oauthClient.hasDriver('acme') // true
 ```

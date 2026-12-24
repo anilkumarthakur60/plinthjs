@@ -66,7 +66,7 @@ export class Schedule {
 
   /**
    * Register a callback as a scheduled {@link Event} (defaulting to every minute) and return it for
-   * fluent cadence chaining. The `Schedule::call` equivalent.
+   * fluent cadence chaining.
    *
    * @param callback The work to run when the event fires.
    * @param name     An optional human-readable description for the event.
@@ -91,8 +91,7 @@ export class Schedule {
   }
 
   /**
-   * Register a shell command as a scheduled {@link Event} and return it for fluent cadence chaining.
-   * The `Schedule::exec` equivalent. The command line (with `args` appended, space-separated) is
+   * Register a shell command as a scheduled {@link Event} and return it for fluent cadence chaining. The command line (with `args` appended, space-separated) is
    * spawned through a shell via `node:child_process` *at run time* - registration spawns nothing.
    * The captured stdout is the callback's string result, so it flows to any
    * {@link Event.sendOutputTo} / {@link Event.appendOutputTo} sinks; a non-zero exit (or spawn
@@ -123,12 +122,12 @@ export class Schedule {
     return event
   }
 
-  /** Every registered event, in registration order. The `Schedule::events` equivalent. */
+  /** Every registered event, in registration order. */
   events(): Event[] {
     return [...this.registered]
   }
 
-  /** The subset of events due to run at `now`. The `Schedule::dueEvents` equivalent. */
+  /** The subset of events due to run at `now`. */
   dueEvents(now: Date): Event[] {
     return this.registered.filter((event) => event.isDue(now))
   }

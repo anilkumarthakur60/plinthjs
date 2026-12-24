@@ -48,7 +48,7 @@ export interface AttachmentFactories {
   fromPath(path: string, options?: AttachmentOptions): Attachment
   /** Build an in-memory attachment. */
   fromData(content: string | Uint8Array, name: string, options?: AttachmentOptions): Attachment
-  /** Build a URL-backed attachment fetched at send time - the `Attachment::fromUrl` equivalent. */
+  /** Build a URL-backed attachment fetched at send time. */
   fromUrl(url: string, options?: AttachmentOptions): Attachment
 }
 
@@ -242,8 +242,7 @@ export class Mailable {
   }
 
   /**
-   * The message's envelope, in the modern declarative style - the `Mailable::envelope()`
-   * equivalent. Override to return an {@link Envelope}; it is read once at send time (see
+   * The message's envelope, in the modern declarative style. Override to return an {@link Envelope}; it is read once at send time (see
    * {@link Mailable.prepareForDelivery}) and fed into the fluent internals. Explicit fluent calls
    * win over envelope values: recipients/tags accumulate, while scalar fields (`from`, `subject`,
    * metadata keys) apply only where nothing was set fluently. The base returns `null` (no envelope).
@@ -253,8 +252,7 @@ export class Mailable {
   }
 
   /**
-   * The message's content, in the modern declarative style - the `Mailable::content()`
-   * equivalent. Override to return a {@link Content}; it is read once at send time and fed into
+   * The message's content, in the modern declarative style. Override to return a {@link Content}; it is read once at send time and fed into
    * the fluent internals, with explicit fluent calls taking precedence (each body field applies
    * only when unset, and `with` props merge under existing ones). The base returns `null`.
    */
@@ -320,49 +318,49 @@ export class Mailable {
     }
   }
 
-  /** Set the sender. The `from` equivalent. */
+  /** Set the sender. */
   from(addr: string | Address): this {
     this._from = toAddress(addr)
     return this
   }
 
-  /** Append one or more primary recipients. The `to` equivalent. */
+  /** Append one or more primary recipients. */
   to(recipients: Recipients): this {
     this._to.push(...toAddresses(recipients))
     return this
   }
 
-  /** Append one or more carbon-copy recipients. The `cc` equivalent. */
+  /** Append one or more carbon-copy recipients. */
   cc(recipients: Recipients): this {
     this._cc.push(...toAddresses(recipients))
     return this
   }
 
-  /** Append one or more blind-carbon-copy recipients. The `bcc` equivalent. */
+  /** Append one or more blind-carbon-copy recipients. */
   bcc(recipients: Recipients): this {
     this._bcc.push(...toAddresses(recipients))
     return this
   }
 
-  /** Append one or more reply-to addresses. The `replyTo` equivalent. */
+  /** Append one or more reply-to addresses. */
   replyTo(recipients: Recipients): this {
     this._replyTo.push(...toAddresses(recipients))
     return this
   }
 
-  /** Set the subject line. The `subject` equivalent. */
+  /** Set the subject line. */
   subject(subject: string): this {
     this._subject = subject
     return this
   }
 
-  /** Set the plain-text body. The `text` equivalent. */
+  /** Set the plain-text body. */
   text(body: string): this {
     this._text = body
     return this
   }
 
-  /** Set the HTML body. The `html` equivalent. */
+  /** Set the HTML body. */
   html(body: string): this {
     this._html = body
     return this
@@ -441,8 +439,7 @@ export class Mailable {
 
   /**
    * Set the HTML view `template` (recorded on the message as {@link EmailMessage.view}) and, when
-   * given, merge `data` into the view "props" - the `Mailable::view($template, $data)`
-   * equivalent. With no view engine wired in, the template name is the rendered HTML body, so this
+   * given, merge `data` into the view "props". With no view engine wired in, the template name is the rendered HTML body, so this
    * also sets {@link Mailable.html}; bind props with {@link Mailable.with} or the `data` argument.
    */
   view(template: string, data?: ViewData): this {

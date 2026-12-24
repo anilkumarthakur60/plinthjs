@@ -24,10 +24,10 @@ const posts = [
   { id: 3, title: 'Hello Again', status: 'published', views: 20 },
 ].map((post) => makeSearchable(post, { index: 'posts' }))
 
-// The `search:import` equivalent. `undefined` targets the default engine.
+// `undefined` targets the default engine.
 search.import(undefined, posts)
 
-// The `Post::search('hello')` equivalent.
+//
 const results = search(search.engine(), 'posts', 'hello')
   .where('status', 'published')
   .orderBy('views', 'desc')
@@ -84,7 +84,7 @@ const search = new SearchManager({
   engines: { memory: () => new CollectionEngine() },
 })
 
-// Register a custom driver (the `Search::extend` equivalent).
+// Register a custom driver.
 search.extend('remote', (): Engine => new MyRemoteEngine())
 
 search.engine() // the default engine, built once and cached

@@ -250,7 +250,7 @@ export class Response {
     return response
   }
 
-  /** Build a JSON response, serializing `data` and setting `Content-Type`. The `response()->json()` equivalent. */
+  /** Build a JSON response, serializing `data` and setting `Content-Type`. */
   static json(data: unknown, status = 200): Response {
     return new Response(null, status).json(data, status)
   }
@@ -265,7 +265,7 @@ export class Response {
     return new Response(null, status).html(body)
   }
 
-  /** Build an empty `204 No Content` response. The `response()->noContent()` equivalent. */
+  /** Build an empty `204 No Content` response. */
   static noContent(status = 204): Response {
     return new Response(null, status).noContent(status)
   }
@@ -302,8 +302,7 @@ export class Response {
 
   /**
    * Build a response that serves the file at `path` inline (no download prompt), inferring
-   * `Content-Type` from the extension and setting `Content-Length`. The `response()->file()`
-   * equivalent. The file is read synchronously into the body.
+   * `Content-Type` from the extension and setting `Content-Length`. The file is read synchronously into the body.
    */
   static file(filePath: string, headers: Record<string, string> = {}): Response {
     const buffer = readFileSync(filePath)
@@ -317,8 +316,7 @@ export class Response {
 
   /**
    * Build a download response (`Content-Disposition: attachment`) for the file at `path`, using
-   * `name` as the download filename (defaulting to the path's basename). The `response()->download()`
-   * equivalent. The file is read synchronously into the body.
+   * `name` as the download filename (defaulting to the path's basename). The file is read synchronously into the body.
    */
   static download(filePath: string, name?: string, headers: Record<string, string> = {}): Response {
     const buffer = readFileSync(filePath)
@@ -337,7 +335,7 @@ export class Response {
   /**
    * Build a streamed response: `source` (an iterable, async iterable, or a generator/factory
    * returning one) is consumed chunk by chunk as the response is flushed, each chunk written to the
-   * client as it yields - the `response()->stream()` equivalent. No `Content-Length` is set, so
+   * client as it yields. No `Content-Length` is set, so
    * Node serves it with chunked transfer encoding. The kernel/server adapter flushes streamed
    * responses via {@link Response.writeStreamTo}.
    */
@@ -355,7 +353,7 @@ export class Response {
   /**
    * Build a streamed download: like {@link Response.stream} but with
    * `Content-Disposition: attachment` for `filename` and a default `application/octet-stream`
-   * content type (override via `headers`). The `response()->streamDownload()` equivalent.
+   * content type (override via `headers`).
    */
   static streamDownload(
     source: StreamSource,
@@ -370,7 +368,7 @@ export class Response {
   }
 
   /**
-   * Build a streamed JSON response - the `response()->streamJson()` equivalent. An iterable (or
+   * Build a streamed JSON response. An iterable (or
    * async iterable) of rows is streamed as one JSON array, each row serialized as it yields; an
    * object is emitted key by key with iterable values streamed as arrays and plain values encoded
    * in place. Useful for serializing large result sets without buffering them.
@@ -397,7 +395,7 @@ export class Response {
     Response.macros.set(name, fn)
   }
 
-  /** Whether a macro named `name` has been registered. The `Response::hasMacro()` equivalent. */
+  /** Whether a macro named `name` has been registered. */
   static hasMacro(name: string): boolean {
     return Response.macros.has(name)
   }
@@ -426,13 +424,13 @@ export class Response {
     return this
   }
 
-  /** Set a single header. The `->header()` equivalent. */
+  /** Set a single header. */
   header(name: string, value: string): this {
     this.headers[name] = value
     return this
   }
 
-  /** Merge a header map onto the response. The `->withHeaders()` equivalent. */
+  /** Merge a header map onto the response. */
   withHeaders(headers: Record<string, string>): this {
     Object.assign(this.headers, headers)
     return this
@@ -507,8 +505,7 @@ export class Response {
   }
 
   /**
-   * Flash an `input` bag for repopulating a form after a redirect. The `redirect()->withInput()`
-   * equivalent: the bag is stored under the `input` flash key.
+   * Flash an `input` bag for repopulating a form after a redirect. the bag is stored under the `input` flash key.
    */
   withInput(input: Record<string, unknown>): this {
     this.flashData['input'] = input
@@ -516,7 +513,7 @@ export class Response {
   }
 
   /**
-   * Flash a validation `errors` bag. The `redirect()->withErrors()` equivalent: the bag is stored
+   * Flash a validation `errors` bag. the bag is stored
    * under the `errors` flash key for the next request's view.
    */
   withErrors(errors: Record<string, unknown>): this {

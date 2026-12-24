@@ -126,8 +126,7 @@ export class Validator {
   /**
    * Custom display names for fields, used wherever a message shows `:attribute` (default and custom
    * messages alike): `{ email: 'email address' }` turns "The email field is required." into
-   * "The email address field is required.". Merges with names already set. The
-   * `Validator::setAttributeNames()` equivalent.
+   * "The email address field is required.". Merges with names already set.
    */
   setAttributeNames(names: Record<string, string>): this {
     this.attributeNames = { ...this.attributeNames, ...names }
@@ -135,8 +134,7 @@ export class Validator {
   }
 
   /**
-   * Inject the database seam used by `exists`/`unique` - the
-   * `Validator::setPresenceVerifier()` equivalent.
+   * Inject the database seam used by `exists`/`unique`.
    */
   setPresenceVerifier(verifier: PresenceVerifier): this {
     this.presenceVerifier = verifier
@@ -159,7 +157,7 @@ export class Validator {
   }
 
   /**
-   * Conditionally add rules for a field - the `Validator::sometimes()` equivalent. The condition
+   * Conditionally add rules for a field. The condition
    * receives the full input and the rules are merged in only when it returns true. Supports
    * wildcard fields.
    */
@@ -175,7 +173,7 @@ export class Validator {
   }
 
   /**
-   * Register an after-validation hook - the `Validator::after()` equivalent. Runs once all rules
+   * Register an after-validation hook. Runs once all rules
    * have finished; add extra failures via `validator.getMessageBag().add(...)`.
    */
   after(callback: AfterCallback): this {
@@ -207,16 +205,14 @@ export class Validator {
   }
 
   /**
-   * The raw {@link ErrorBag} without triggering a run - the `Validator::getMessageBag()`
-   * equivalent, useful inside {@link after} hooks to add custom failures.
+   * The raw {@link ErrorBag} without triggering a run, useful inside {@link after} hooks to add custom failures.
    */
   getMessageBag(): ErrorBag {
     return this.bag
   }
 
   /**
-   * Validate and return only the fields that had rules and passed - the `Validator::validate()`
-   * equivalent. Throws {@link ValidationError} (carrying the full bag) when any field fails.
+   * Validate and return only the fields that had rules and passed. Throws {@link ValidationError} (carrying the full bag) when any field fails.
    * Fields removed by the `exclude*` rules are absent from the result.
    */
   async validate(): Promise<Record<string, unknown>> {
@@ -232,8 +228,7 @@ export class Validator {
   }
 
   /**
-   * Validate and wrap the result in a {@link ValidatedInput} - the `Validator::safe()`
-   * equivalent, exposing `only()`/`except()`/`all()`/`merge()`.
+   * Validate and wrap the result in a {@link ValidatedInput}, exposing `only()`/`except()`/`all()`/`merge()`.
    */
   async safe(): Promise<ValidatedInput> {
     return new ValidatedInput(await this.validate())

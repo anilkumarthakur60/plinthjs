@@ -355,7 +355,7 @@ export class RedisConnection {
   }
 
   /**
-   * Send a raw command and resolve with its parsed reply - the `Redis::command` equivalent. The
+   * Send a raw command and resolve with its parsed reply. The
    * command is encoded to RESP, written to the socket, and a resolver is queued; the next inbound
    * frame settles it (an error frame rejects with the {@link RedisError}). Connects lazily: the first
    * command on a connection that is not open (never connected, or closed since) runs
@@ -407,7 +407,7 @@ export class RedisConnection {
   }
 
   /**
-   * Run `commands` inside a `MULTI`/`EXEC` transaction - the `Redis::transaction` equivalent. The
+   * Run `commands` inside a `MULTI`/`EXEC` transaction. The
    * commands are queued on the server between `MULTI` and `EXEC`; the resolved value is the array
    * `EXEC` returns, one entry per queued command (or `null` if the transaction was aborted).
    *
@@ -421,8 +421,7 @@ export class RedisConnection {
   }
 
   /**
-   * Enter subscriber mode and register `handler` for messages on each of `channels` - the
-   * `Redis::subscribe` equivalent. Inbound `message` frames invoke `handler(message, channel)`.
+   * Enter subscriber mode and register `handler` for messages on each of `channels`. Inbound `message` frames invoke `handler(message, channel)`.
    * The returned promise resolves once the `SUBSCRIBE` acknowledgement has been received.
    *
    * @param channels The channel name(s) to subscribe to.
@@ -438,8 +437,7 @@ export class RedisConnection {
   }
 
   /**
-   * Enter subscriber mode and register `handler` for each glob `patterns` - the `Redis::psubscribe`
-   * equivalent. Inbound `pmessage` frames invoke `handler(message, channel, pattern)`.
+   * Enter subscriber mode and register `handler` for each glob `patterns`. Inbound `pmessage` frames invoke `handler(message, channel, pattern)`.
    *
    * @param patterns The glob pattern(s) to subscribe to.
    * @param handler Invoked with `(message, channel, pattern)` for each matching message.
@@ -469,7 +467,7 @@ export class RedisConnection {
   }
 
   /**
-   * Publish `message` to `channel` - the `Redis::publish` equivalent. Resolves with the number of
+   * Publish `message` to `channel`. Resolves with the number of
    * subscribers that received it.
    *
    * @param channel The channel to publish on.
@@ -488,7 +486,7 @@ export class RedisConnection {
   }
 
   /**
-   * `SET key value [EX|PX] [NX|XX] [GET] [KEEPTTL]` - the `Redis::set` equivalent. Resolves to `'OK'`
+   * `SET key value [EX|PX] [NX|XX] [GET] [KEEPTTL]`. Resolves to `'OK'`
    * on a successful write, or `null` when an `NX`/`XX` guard prevented it (or, with `GET`, the prior
    * value). Prefix-aware.
    *
@@ -1541,7 +1539,7 @@ export class RedisConnection {
   }
 
   /**
-   * Gracefully close the connection with a `QUIT` - the `Redis::disconnect` equivalent. Sends `QUIT`,
+   * Gracefully close the connection with a `QUIT`. Sends `QUIT`,
    * waits for the `+OK`, then half-closes the socket. Safe to call when never connected (no-op).
    */
   async quit(): Promise<void> {

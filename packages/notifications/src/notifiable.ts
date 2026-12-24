@@ -15,7 +15,7 @@
  */
 export interface Notifiable {
   /**
-   * The delivery target for `channel` - the `routeNotificationFor($driver)` equivalent. Returns the
+   * The delivery target for `channel`. Returns the
    * address the channel should deliver to (e.g. an email string for `mail`), or `undefined`/`null`
    * when this recipient has no route for that channel.
    *
@@ -53,8 +53,7 @@ export class AnonymousNotifiable implements Notifiable {
   }
 
   /**
-   * Add (or replace) the delivery target for one channel - the
-   * `AnonymousNotifiable::route($channel, $route)` equivalent. Returns `this` so routes chain:
+   * Add (or replace) the delivery target for one channel. Returns `this` so routes chain:
    * `new AnonymousNotifiable().route('mail', 'a@b.c').route('sms', '+1555…')`.
    *
    * @param channel The channel name to route.
@@ -67,7 +66,7 @@ export class AnonymousNotifiable implements Notifiable {
 
   /**
    * The on-demand target for `channel`, read straight from the route map, or `undefined` when the
-   * map carries no entry for it - the `AnonymousNotifiable::routeNotificationFor` equivalent.
+   * map carries no entry for it.
    *
    * @param channel The channel name being delivered on.
    */

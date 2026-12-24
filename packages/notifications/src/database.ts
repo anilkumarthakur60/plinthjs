@@ -182,8 +182,7 @@ export class DatabaseNotificationCollection {
   }
 
   /**
-   * Mark notifications unread (`readAt` back to `null`) - the
-   * `DatabaseNotification::markAsUnread()` equivalent. With an `id`, marks that one row; with no
+   * Mark notifications unread (`readAt` back to `null`). With an `id`, marks that one row; with no
    * `id`, marks every read row. Throws when `id` names no row of this recipient.
    *
    * @param id The row to mark, or omit to mark all read rows.

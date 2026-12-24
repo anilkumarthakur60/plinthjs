@@ -16,10 +16,10 @@ export type HashOptions = Record<string, unknown>
  * detected by {@link Hasher.needsRehash} and evolve over time.
  */
 export interface Hasher {
-  /** Hash a value one-way, returning a self-describing hash string. The `make()` equivalent. */
+  /** Hash a value one-way, returning a self-describing hash string. */
   make(value: string, options?: HashOptions): string
-  /** Verify a value against a hash in constant time. The `check()` equivalent. */
+  /** Verify a value against a hash in constant time. */
   check(value: string, hash: string): boolean
-  /** Whether a hash should be recomputed because its cost differs from `options`. The `needsRehash()` equivalent. */
+  /** Whether a hash should be recomputed because its cost differs from `options`. */
   needsRehash(hash: string, options?: HashOptions): boolean
 }

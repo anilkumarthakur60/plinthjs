@@ -60,14 +60,13 @@ export default class extends Migration {
 }
 `
 
-/** A migration name matches `create_<table>[_table]` - the `TableGuesser::CREATE_PATTERNS` equivalent. */
+/** A migration name matches `create_<table>[_table]`. */
 const CREATE_PATTERNS = [/^create_(\w+)_table$/, /^create_(\w+)$/]
-/** A migration name matches `..._{to,from,in}_<table>[_table]` - the `CHANGE_PATTERNS` equivalent. */
+/** A migration name matches `..._{to,from,in}_<table>[_table]`. */
 const CHANGE_PATTERNS = [/.+_(?:to|from|in)_(\w+)_table$/, /.+_(?:to|from|in)_(\w+)$/]
 
 /**
- * Guess the table a migration targets, and whether it creates it, from its snake_case `name` - the
- * `TableGuesser::guess` equivalent. Returns `{ table: undefined, create: false }` when nothing
+ * Guess the table a migration targets, and whether it creates it, from its snake_case `name`. Returns `{ table: undefined, create: false }` when nothing
  * matches (a plain, tableless migration).
  */
 export function guessTable(name: string): { table: string | undefined; create: boolean } {
@@ -116,8 +115,7 @@ export class MakeMigrationCommand extends GeneratorCommand {
 
   /**
    * Resolve the target table and create/alter intent: an explicit `--table` wins, then `--create`
-   * (which also implies `create`), then the guess from the name, in that order - the
-   * `MigrateMakeCommand::handle` equivalent.
+   * (which also implies `create`), then the guess from the name, in that order.
    */
   private resolveTable(): { table: string | undefined; create: boolean } {
     const tableOption = this.option('table')
@@ -138,7 +136,7 @@ export class MakeMigrationCommand extends GeneratorCommand {
     return create ? MIGRATION_CREATE_STUB : MIGRATION_UPDATE_STUB
   }
 
-  /** `<directory>/<Y_MM_DD_HHmmss>_<name>.ts` - the `MigrationCreator::getPath` equivalent. */
+  /** `<directory>/<Y_MM_DD_HHmmss>_<name>.ts`. */
   protected override getPath(): string {
     const directory = this.migrationsDirectory()
     return `${directory}/${this.datePrefix()}_${this.resolvedName()}.ts`

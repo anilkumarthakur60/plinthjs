@@ -62,8 +62,7 @@ export class AsyncDriver implements ConcurrencyDriver {
 
   /**
    * Run every task in `tasks` concurrently via `Promise.all`, resolving to results in the same shape
-   * as the input. Rejects with the first rejection if any task throws - the `Concurrency::run`
-   * equivalent.
+   * as the input. Rejects with the first rejection if any task throws.
    */
   run<B extends Batch<unknown>>(tasks: B): Promise<BatchResult<B>> {
     return gather(tasks)
@@ -72,7 +71,7 @@ export class AsyncDriver implements ConcurrencyDriver {
   /**
    * Schedule `tasks` to run after the current tick, fire-and-forget. Returns a {@link DeferHandle}
    * whose `invoke()` forces the run early and awaits it; deferred errors are swallowed so they never
-   * crash the process - the `Concurrency::defer` equivalent.
+   * crash the process.
    */
   defer(tasks: Batch<unknown>): DeferHandle {
     return new AsyncDeferHandle(() => gather(tasks), this.schedule)

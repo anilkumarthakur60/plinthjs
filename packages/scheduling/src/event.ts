@@ -235,10 +235,10 @@ export class Event {
   /** Sinks that receive the callback's string output. The `->sendOutputTo`/`->appendOutputTo`. */
   private readonly outputSinks: OutputSink[] = []
 
-  /** Pings fired before the callback runs. The `->pingBefore()` equivalent. */
+  /** Pings fired before the callback runs. */
   private readonly beforePings: EventPing[] = []
 
-  /** Pings fired after the callback completes (success or failure). The `->thenPing()` equivalent. */
+  /** Pings fired after the callback completes (success or failure). */
   private readonly afterPings: EventPing[] = []
 
   /** Predicates that must *all* pass for the event to run. */
@@ -310,7 +310,7 @@ export class Event {
     return this
   }
 
-  /** Set an explicit five-field cron expression. The `->cron()` equivalent. */
+  /** Set an explicit five-field cron expression. */
   cron(expression: string): this {
     this.cronExpression = new CronExpression(expression)
     return this
@@ -415,7 +415,7 @@ export class Event {
    * Run on the final calendar day of every month at the given `"HH:MM"` time. The cron part matches
    * days 28-31; a wall-clock gate ({@link Event.filtersPass}, read through the event's clock) then
    * keeps only the actual last day, so February and the 30-day months are handled correctly without a
-   * cron `L` token. The `->lastDayOfMonth()` equivalent.
+   * cron `L` token.
    */
   lastDayOfMonth(time = '0:00'): this {
     const { hour, minute } = parseTime(time)
@@ -459,8 +459,7 @@ export class Event {
 
   /**
    * Restrict the event to the given day(s) of the week (0-6, Sunday = 0), rewriting only the
-   * day-of-week field. Accepts any number of days, e.g. `days(Weekday.Monday, Weekday.Friday)`. The
-   * `->days()` equivalent.
+   * day-of-week field. Accepts any number of days, e.g. `days(Weekday.Monday, Weekday.Friday)`.
    */
   days(...days: number[]): this {
     if (days.length === 0) {
@@ -505,8 +504,7 @@ export class Event {
   /**
    * Restrict the event to a single runner: across machines sharing the {@link LockStore}, only the
    * one that wins the lock executes; the rest skip. The lock is *not* released after the run and
-   * carries a TTL keyed to the due minute, so exactly one server runs the task per due window - the
-   * `->onOneServer()` equivalent.
+   * carries a TTL keyed to the due minute, so exactly one server runs the task per due window.
    */
   onOneServer(): this {
     this.warnIfDefaultStore('onOneServer()')
@@ -551,8 +549,7 @@ export class Event {
   }
 
   /**
-   * Register a predicate the event must satisfy to run; all `when` predicates must pass. The
-   * `->when()` equivalent.
+   * Register a predicate the event must satisfy to run; all `when` predicates must pass.
    */
   when(callback: EventCondition): this {
     this.filters.push(callback)
@@ -560,8 +557,7 @@ export class Event {
   }
 
   /**
-   * Register a predicate that, if it passes, prevents the event from running. The `->skip()`
-   * equivalent.
+   * Register a predicate that, if it passes, prevents the event from running.
    */
   skip(callback: EventCondition): this {
     this.rejects.push(callback)
@@ -582,7 +578,7 @@ export class Event {
    * Limit the event to run only when the current wall-clock time falls inside the inclusive
    * `"HH:MM"`-`"HH:MM"` window, evaluated through the event's {@link Clock}. A window whose end is
    * before its start wraps past midnight (e.g. `between('22:00', '02:00')`). Registers a
-   * {@link Event.when} gate, so it composes with cron dueness. The `->between()` equivalent.
+   * {@link Event.when} gate, so it composes with cron dueness.
    */
   between(start: string, end: string): this {
     const startMinutes = timeToMinutes(start)
@@ -593,8 +589,7 @@ export class Event {
   /**
    * The inverse of {@link Event.between}: skip the event whenever the current wall-clock time falls
    * inside the inclusive `"HH:MM"`-`"HH:MM"` window (wrapping past midnight when end < start),
-   * evaluated through the event's {@link Clock}. Registers a {@link Event.skip} gate. The
-   * `->unlessBetween()` equivalent.
+   * evaluated through the event's {@link Clock}. Registers a {@link Event.skip} gate.
    */
   unlessBetween(start: string, end: string): this {
     const startMinutes = timeToMinutes(start)
@@ -611,7 +606,7 @@ export class Event {
   /**
    * Limit the event to the given environment name(s): it runs only when the current environment (set
    * via {@link Event.useEnvironment}, or by the owning {@link Schedule}) is one of them. With no
-   * current environment set, the gate passes. Registers a {@link Event.when} gate. The `->environments()` equivalent.
+   * current environment set, the gate passes. Registers a {@link Event.when} gate.
    */
   environments(...environments: string[]): this {
     this.allowedEnvironments = new Set(environments)
@@ -625,13 +620,13 @@ export class Event {
     })
   }
 
-  /** Register a hook to run before the callback. The `->before()` equivalent. */
+  /** Register a hook to run before the callback. */
   before(callback: EventHook): this {
     this.beforeCallbacks.push(callback)
     return this
   }
 
-  /** Register a hook to run after the callback, on success or failure. The `->after()` equivalent. */
+  /** Register a hook to run after the callback, on success or failure. */
   after(callback: EventHook): this {
     this.afterCallbacks.push(callback)
     return this
@@ -653,7 +648,7 @@ export class Event {
    * Route the event's output to `sink`, a `(output: string) => void` seam that receives whatever
    * string the callback returns (a non-string result is ignored). Replaces any previously configured
    * sinks. Plinth keeps this a callback rather than a file path so output routing stays testable
-   * without the filesystem - the `->sendOutputTo()` equivalent. See {@link Event.appendOutputTo} to
+   * without the filesystem. See {@link Event.appendOutputTo} to
    * add a sink without clearing the others.
    */
   sendOutputTo(sink: OutputSink): this {
@@ -662,7 +657,7 @@ export class Event {
     return this
   }
 
-  /** Add an output sink without clearing existing ones. The `->appendOutputTo()` equivalent. */
+  /** Add an output sink without clearing existing ones. */
   appendOutputTo(sink: OutputSink): this {
     this.outputSinks.push(sink)
     return this
@@ -699,8 +694,7 @@ export class Event {
   }
 
   /**
-   * Register `ping` to fire only when the callback completes without throwing - the
-   * `->pingOnSuccess($url)` equivalent, built on {@link Event.onSuccess} exactly as most frameworks build
+   * Register `ping` to fire only when the callback completes without throwing, built on {@link Event.onSuccess} exactly as most frameworks build
    * its success ping on the success hooks. Returns `this`.
    */
   pingOnSuccess(ping: EventPing): this {
@@ -708,7 +702,7 @@ export class Event {
   }
 
   /**
-   * Register `ping` to fire only when the callback throws - the `->pingOnFailure($url)` equivalent,
+   * Register `ping` to fire only when the callback throws,
    * built on {@link Event.onFailure}. Returns `this`.
    */
   pingOnFailure(ping: EventPing): this {
@@ -717,8 +711,7 @@ export class Event {
 
   /**
    * Whether the run-time gates allow this event to run: every {@link Event.when} predicate passes and
-   * no {@link Event.skip} predicate does. Cron due-ness is *not* re-checked here. The
-   * `Event::filtersPass()` equivalent.
+   * no {@link Event.skip} predicate does. Cron due-ness is *not* re-checked here.
    */
   async filtersPass(): Promise<boolean> {
     for (const filter of this.filters) {

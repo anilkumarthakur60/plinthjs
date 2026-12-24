@@ -25,7 +25,7 @@ export interface ArraySessionStoreOptions {
 }
 
 /**
- * The session-handler contract - the `SessionHandlerInterface` equivalent. Each method is async so
+ * The session-handler contract. Each method is async so
  * a handler may be backed by I/O. The attribute bag is a plain JSON-serializable record; the store
  * persists it verbatim and is unaware of flash/CSRF conventions, which live in {@link Session}.
  */
@@ -36,7 +36,7 @@ export interface SessionStore {
   write(id: string, data: Record<string, unknown>): Promise<void>
   /** Remove the session for `id`. The `destroy` equivalent - used on invalidate/logout. */
   destroy(id: string): Promise<void>
-  /** Prune sessions whose last write is older than `maxLifetimeSeconds`. The `gc` equivalent. */
+  /** Prune sessions whose last write is older than `maxLifetimeSeconds`. */
   gc(maxLifetimeSeconds: number): Promise<void>
 }
 

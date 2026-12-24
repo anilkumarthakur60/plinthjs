@@ -88,7 +88,7 @@ export class RateLimiter {
 
   /**
    * Increment the attempt count for `key`, opening (or extending past an elapsed) decay window of
-   * `decaySeconds`, and return the new count - the `RateLimiter::hit` equivalent. An existing live
+   * `decaySeconds`, and return the new count. An existing live
    * window keeps its expiry; a missing or elapsed window starts fresh at `decaySeconds` from now.
    *
    * @param key          The throttle key (e.g. `login|127.0.0.1`).
@@ -119,8 +119,7 @@ export class RateLimiter {
   }
 
   /**
-   * The number of attempts recorded for `key` in the current window, or `0` once it has elapsed -
-   * the `RateLimiter::attempts` equivalent.
+   * The number of attempts recorded for `key` in the current window, or `0` once it has elapsed.
    *
    * @param key The throttle key.
    */
@@ -129,8 +128,7 @@ export class RateLimiter {
   }
 
   /**
-   * Whether `key` has reached or exceeded `maxAttempts` within the current window - the
-   * `RateLimiter::tooManyAttempts` equivalent. Always `false` once the window has elapsed.
+   * Whether `key` has reached or exceeded `maxAttempts` within the current window. Always `false` once the window has elapsed.
    *
    * @param key         The throttle key.
    * @param maxAttempts The attempt ceiling before lockout.
@@ -162,8 +160,7 @@ export class RateLimiter {
   }
 
   /**
-   * Clear the attempt count for `key`, removing its window entirely - the
-   * `RateLimiter::resetAttempts` equivalent. Subsequent reads report zero attempts.
+   * Clear the attempt count for `key`, removing its window entirely. Subsequent reads report zero attempts.
    *
    * @param key The throttle key.
    */
@@ -172,7 +169,7 @@ export class RateLimiter {
   }
 
   /**
-   * Clear both the attempts and any lockout window for `key` - the `RateLimiter::clear` equivalent.
+   * Clear both the attempts and any lockout window for `key`.
    * Equivalent to {@link RateLimiter.resetAttempts} for this in-memory store.
    *
    * @param key The throttle key.
@@ -182,8 +179,7 @@ export class RateLimiter {
   }
 
   /**
-   * The number of whole seconds until `key`'s window resets, or `0` when there is no live window -
-   * the `RateLimiter::availableIn` equivalent. Rounds up so a partial second still counts as one.
+   * The number of whole seconds until `key`'s window resets, or `0` when there is no live window. Rounds up so a partial second still counts as one.
    *
    * @param key The throttle key.
    */
@@ -201,8 +197,7 @@ export class RateLimiter {
    */
   availableAt(key: string): number
   /**
-   * The absolute epoch-ms instant reached `delaySeconds` from now - the `InteractsWithTime::availableAt`
-   * equivalent. With no argument (or `0`) this is simply "now", the instant a freshly opened
+   * The absolute epoch-ms instant reached `delaySeconds` from now. With no argument (or `0`) this is simply "now", the instant a freshly opened
    * window would reset against. Selected over the key form by passing a `number`.
    *
    * @param delaySeconds Seconds to add to the current time. Defaults to `0`.
@@ -216,7 +211,7 @@ export class RateLimiter {
   }
 
   /**
-   * Run `callback` only when `key` is under `maxAttempts` - the `RateLimiter::attempt` equivalent.
+   * Run `callback` only when `key` is under `maxAttempts`.
    * When allowed, records a {@link RateLimiter.hit} and resolves the callback's result; when already
    * over the limit, resolves `false` without running the callback or recording an attempt.
    *
@@ -237,7 +232,7 @@ export class RateLimiter {
   }
 
   /**
-   * Register a named limiter resolver - the `RateLimiter::for` equivalent. The resolver returns the
+   * Register a named limiter resolver. The resolver returns the
    * {@link Limit} (or an array of {@link Limit}s, to layer rules) that applies for a request,
    * retrievable later via {@link RateLimiter.limiter} / {@link RateLimiter.limiters}. Returns `this`
    * for chaining.
@@ -252,7 +247,7 @@ export class RateLimiter {
 
   /**
    * Resolve a registered named limiter to its {@link Limit}, or `undefined` when none is registered
-   * under `name` - the `RateLimiter::limiter` equivalent. When the resolver yields several limits, the first is
+   * under `name`. When the resolver yields several limits, the first is
    * returned; use {@link RateLimiter.limiters} for the full set.
    *
    * @param name    The limiter name passed to {@link RateLimiter.for}.

@@ -74,8 +74,7 @@ export class FakeBus {
   }
 
   /**
-   * Assert at least one command of `type` (optionally matching `predicate`) was dispatched - the
-   * `Bus::assertDispatched` equivalent. Throws when none matched.
+   * Assert at least one command of `type` (optionally matching `predicate`) was dispatched. Throws when none matched.
    */
   assertDispatched<T extends object>(type: CommandClass<T>, predicate?: CommandPredicate<T>): void {
     const count = this.matching(type, predicate).length
@@ -86,8 +85,7 @@ export class FakeBus {
   }
 
   /**
-   * Assert no command of `type` (optionally matching `predicate`) was dispatched - the
-   * `Bus::assertNotDispatched` equivalent. Throws when one or more matched.
+   * Assert no command of `type` (optionally matching `predicate`) was dispatched. Throws when one or more matched.
    */
   assertNotDispatched<T extends object>(
     type: CommandClass<T>,
@@ -103,8 +101,7 @@ export class FakeBus {
   }
 
   /**
-   * Assert exactly `times` commands of `type` were dispatched - the `Bus::assertDispatchedTimes`
-   * equivalent. Throws when the count differs.
+   * Assert exactly `times` commands of `type` were dispatched. Throws when the count differs.
    */
   assertDispatchedTimes<T extends object>(type: CommandClass<T>, times: number): void {
     const count = this.matching(type).length
@@ -116,7 +113,7 @@ export class FakeBus {
   }
 
   /**
-   * Assert no commands at all were dispatched - the `Bus::assertNothingDispatched` equivalent.
+   * Assert no commands at all were dispatched.
    * Throws when any command was recorded.
    */
   assertNothingDispatched(): void {

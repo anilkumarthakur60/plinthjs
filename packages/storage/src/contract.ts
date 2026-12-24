@@ -62,107 +62,105 @@ export type PutableFile = string | Buffer | UploadedFileLike
  * disk's root; {@link Disk.path} resolves a relative path to its absolute/normalized form.
  */
 export interface Disk {
-  /** Read a file's contents as a UTF-8 string. Rejects when the file is missing. The `get` equivalent. */
+  /** Read a file's contents as a UTF-8 string. Rejects when the file is missing. */
   get(path: string): Promise<string>
   /**
    * Read and `JSON.parse` a file's contents. Rejects when the file is missing (matching
-   * {@link Disk.get} semantics) or holds invalid JSON. The `json` equivalent.
+   * {@link Disk.get} semantics) or holds invalid JSON.
    */
   json<T = unknown>(path: string): Promise<T>
   /**
    * Write `contents` to a file, creating parent directories as needed; `options.visibility`
-   * applies {@link Disk.setVisibility} semantics to the written file. The `put` equivalent.
+   * applies {@link Disk.setVisibility} semantics to the written file.
    */
   put(path: string, contents: string | Buffer, options?: PutOptions): Promise<boolean>
   /**
    * Store `file` in `dir` under `name` - or a generated unique name (the file's `hashName()`, else
-   * a random 40-hex name) when omitted - returning the stored relative path. The `putFile`
-   * equivalent.
+   * a random 40-hex name) when omitted - returning the stored relative path.
    */
   putFile(dir: string, file: PutableFile, name?: string): Promise<string>
-  /** Store `file` in `dir` under `name`, returning the stored relative path. The `putFileAs` equivalent. */
+  /** Store `file` in `dir` under `name`, returning the stored relative path. */
   putFileAs(dir: string, file: PutableFile, name: string): Promise<string>
-  /** A {@link Readable} over a file's bytes. Rejects when the file is missing. The `readStream` equivalent. */
+  /** A {@link Readable} over a file's bytes. Rejects when the file is missing. */
   readStream(path: string): Promise<Readable>
   /**
-   * Write a {@link Readable}'s bytes to a file, resolving once fully flushed. The `writeStream`
-   * equivalent.
+   * Write a {@link Readable}'s bytes to a file, resolving once fully flushed.
    */
   writeStream(path: string, stream: Readable): Promise<boolean>
-  /** The file's {@link Visibility}. Rejects when the path is missing. The `getVisibility` equivalent. */
+  /** The file's {@link Visibility}. Rejects when the path is missing. */
   getVisibility(path: string): Promise<Visibility>
   /**
    * Set a path's {@link Visibility}. On a local disk this maps to permission bits (files
-   * `0644`/`0600`, directories `0755`/`0700`). The `setVisibility` equivalent.
+   * `0644`/`0600`, directories `0755`/`0700`).
    */
   setVisibility(path: string, visibility: Visibility): Promise<boolean>
   /**
    * Hex digest of a file's bytes using `options.algo` (default `md5`) via `node:crypto`. Rejects
-   * when the file is missing. The `checksum` equivalent.
+   * when the file is missing.
    */
   checksum(path: string, options?: ChecksumOptions): Promise<string>
   /**
    * The file's MIME type, looked up from its extension (falling back to
-   * `application/octet-stream`). Rejects when the file is missing. The `mimeType` equivalent.
+   * `application/octet-stream`). Rejects when the file is missing.
    */
   mimeType(path: string): Promise<string>
   /**
    * The public URL for a file - the disk's configured `urlBase` joined with the path. Throws when
-   * the disk has no `urlBase` configured. The `url` equivalent.
+   * the disk has no `urlBase` configured.
    */
   url(path: string): string
   /**
    * A signed, expiring URL for a file: {@link Disk.url} plus `expires` (ms timestamp) and
    * `signature` (HMAC-SHA256) query parameters, verifiable with
-   * {@link import('./signed-url').verifyTemporaryUrl}. The `temporaryUrl` equivalent.
+   * {@link import('./signed-url').verifyTemporaryUrl}.
    */
   temporaryUrl(path: string, expiresAt: Date | number, options: TemporaryUrlOptions): string
-  /** Whether a file or directory exists at `path`. The `exists` equivalent. */
+  /** Whether a file or directory exists at `path`. */
   exists(path: string): Promise<boolean>
-  /** Inverse of {@link Disk.exists}. The `missing` equivalent. */
+  /** Inverse of {@link Disk.exists}. */
   missing(path: string): Promise<boolean>
-  /** Whether a *file* exists at `path`. The `isFile` equivalent. */
+  /** Whether a *file* exists at `path`. */
   isFile(path: string): Promise<boolean>
-  /** Whether a *directory* exists at `path`. The `isDirectory` equivalent. */
+  /** Whether a *directory* exists at `path`. */
   isDirectory(path: string): Promise<boolean>
-  /** Remove a file, returning `true` when it existed. The `delete` equivalent. */
+  /** Remove a file, returning `true` when it existed. */
   delete(path: string): Promise<boolean>
-  /** Copy a file from `from` to `to`, overwriting the destination. The `copy` equivalent. */
+  /** Copy a file from `from` to `to`, overwriting the destination. */
   copy(from: string, to: string): Promise<boolean>
-  /** Move/rename a file from `from` to `to`, overwriting the destination. The `move` equivalent. */
+  /** Move/rename a file from `from` to `to`, overwriting the destination. */
   move(from: string, to: string): Promise<boolean>
-  /** Byte length of a file's contents. Rejects when the file is missing. The `size` equivalent. */
+  /** Byte length of a file's contents. Rejects when the file is missing. */
   size(path: string): Promise<number>
   /**
    * Last-modified time of a file as a Unix timestamp in milliseconds. Rejects when the file is
-   * missing. The `lastModified` equivalent.
+   * missing.
    */
   lastModified(path: string): Promise<number>
-  /** Append `data` to a file, creating it (and parents) when absent. The `append` equivalent. */
+  /** Append `data` to a file, creating it (and parents) when absent. */
   append(path: string, data: string): Promise<boolean>
-  /** Prepend `data` to a file, creating it (and parents) when absent. The `prepend` equivalent. */
+  /** Prepend `data` to a file, creating it (and parents) when absent. */
   prepend(path: string, data: string): Promise<boolean>
   /**
    * Atomically replace a file's contents (write-to-temp + rename on a local disk) so readers never
-   * observe a partial write. The `replace` equivalent.
+   * observe a partial write.
    */
   replace(path: string, contents: string | Buffer): Promise<boolean>
-  /** Relative paths of the files directly within `dir` (non-recursive). The `files` equivalent. */
+  /** Relative paths of the files directly within `dir` (non-recursive). */
   files(dir?: string): Promise<string[]>
-  /** Relative paths of every file under `dir`, recursively. The `allFiles` equivalent. */
+  /** Relative paths of every file under `dir`, recursively. */
   allFiles(dir?: string): Promise<string[]>
   /**
    * Relative paths of every file matching the glob `pattern` (`*`, `**`, `?` - see
    * {@link import('./glob').globToRegExp}), sorted. The `glob` equivalent over relative keys.
    */
   glob(pattern: string): Promise<string[]>
-  /** Relative paths of the directories directly within `dir`. The `directories` equivalent. */
+  /** Relative paths of the directories directly within `dir`. */
   directories(dir?: string): Promise<string[]>
-  /** Create a directory (and any missing parents). The `makeDirectory` equivalent. */
+  /** Create a directory (and any missing parents). */
   makeDirectory(dir: string): Promise<boolean>
-  /** Recursively remove a directory and everything under it. The `deleteDirectory` equivalent. */
+  /** Recursively remove a directory and everything under it. */
   deleteDirectory(dir: string): Promise<boolean>
-  /** Resolve a relative path to its absolute/normalized location. The `path` equivalent. */
+  /** Resolve a relative path to its absolute/normalized location. */
   path(p: string): string
   /**
    * Return a {@link Disk} rooted at `prefix` within this disk: every path is transparently

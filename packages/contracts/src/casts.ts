@@ -6,14 +6,14 @@
  */
 
 /**
- * A custom attribute cast - the `CastsAttributes` equivalent. {@link Cast.get} runs on read,
+ * A custom attribute cast. {@link Cast.get} runs on read,
  * {@link Cast.set} on write. The `model` is the owning record, typed `unknown` so this contract
  * stays free of any ORM dependency.
  */
 export interface Cast {
-  /** Transform the DB-shaped value into its in-memory representation. The `get` equivalent. */
+  /** Transform the DB-shaped value into its in-memory representation. */
   get(value: unknown, model: unknown): unknown
-  /** Transform an in-memory value back into its DB-shaped representation. The `set` equivalent. */
+  /** Transform an in-memory value back into its DB-shaped representation. */
   set(value: unknown, model: unknown): unknown
 }
 

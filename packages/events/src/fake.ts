@@ -18,8 +18,7 @@ export interface RecordedEvent {
 }
 
 /**
- * A drop-in {@link Dispatcher} replacement that records events rather than dispatching them - the
- * `EventFake` equivalent. Registration methods (`listen`/`once`/`subscribe`) are accepted but
+ * A drop-in {@link Dispatcher} replacement that records events rather than dispatching them. Registration methods (`listen`/`once`/`subscribe`) are accepted but
  * inert, and `dispatch`/`until`/`flush` capture the event for later assertions instead of running any
  * listener. Use the `assert*` helpers (or {@link dispatched}) to verify what a unit of code fired.
  */
@@ -66,8 +65,7 @@ export class FakeDispatcher {
   }
 
   /**
-   * Record `event` instead of dispatching it, mirroring {@link dispatch} for the `until` call site -
-   * the `EventFake::until` equivalent. No listener runs; always resolves to `undefined`.
+   * Record `event` instead of dispatching it, mirroring {@link dispatch} for the `until` call site. No listener runs; always resolves to `undefined`.
    */
   async until(event: string, payload?: unknown): Promise<unknown> {
     this.events.push({ event, payload })

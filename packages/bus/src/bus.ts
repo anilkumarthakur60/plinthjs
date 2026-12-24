@@ -110,7 +110,7 @@ export class Bus {
   }
 
   /**
-   * Register many command/handler pairs at once - the `Bus::map` equivalent. Each entry is a
+   * Register many command/handler pairs at once. Each entry is a
    * `[CommandClass, handler]` tuple; later entries win on duplicate classes.
    */
   map(entries: [CommandClass, Handler][]): this {
@@ -119,16 +119,14 @@ export class Bus {
   }
 
   /**
-   * Whether a handler is registered for the given command class. The `Bus::hasCommandHandler`
-   * equivalent.
+   * Whether a handler is registered for the given command class.
    */
   hasHandler(command: CommandClass): boolean {
     return this.handlers.has(command)
   }
 
   /**
-   * Set the middleware run around every dispatch, replacing any existing list - the
-   * `Bus::pipeThrough` equivalent. Each middleware receives `(command, next)`; calling `next`
+   * Set the middleware run around every dispatch, replacing any existing list. Each middleware receives `(command, next)`; calling `next`
    * continues the pipeline, returning a value short-circuits it.
    */
   pipeThrough(middleware: Middleware[]): this {
@@ -138,7 +136,7 @@ export class Bus {
 
   /**
    * Dispatch `command` to its handler, running it through the middleware pipeline first, and resolve
-   * with the handler's result. The `Bus::dispatch`/`dispatchNow` equivalent.
+   * with the handler's result.
    *
    * Resolution order: a registered handler wins; otherwise a {@link SelfHandling} command's own
    * `handle()` runs; otherwise this throws. The pipeline is the bus-wide middleware wrapped around
@@ -167,8 +165,7 @@ export class Bus {
   }
 
   /**
-   * Dispatch synchronously, asserting the handler (and every middleware) resolves without awaiting.
-   * The `Bus::dispatchSync` equivalent. Throws if any step returns a promise, since the result must
+   * Dispatch synchronously, asserting the handler (and every middleware) resolves without awaiting. Throws if any step returns a promise, since the result must
    * be available immediately.
    */
   // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters -- R allows callers to narrow the sync return type; removing it forces casts at every call site
@@ -202,7 +199,7 @@ export class Bus {
   }
 
   /**
-   * Begin a command chain - the `Bus::chain([...])` equivalent. The returned {@link PendingChain}
+   * Begin a command chain. The returned {@link PendingChain}
    * runs each command through this bus in order when `.dispatch()` is called, stopping at the first
    * throw.
    */
@@ -211,7 +208,7 @@ export class Bus {
   }
 
   /**
-   * Begin a job batch - the `Bus::batch([...])` equivalent. Batches live in `@plinthjs/queue` (its
+   * Begin a job batch. Batches live in `@plinthjs/queue` (its
    * {@link Batch} tracks counters, cancellation, progress and `onSuccess`/`onFailure`/`onFinally`
    * callbacks); this method only delegates so the two packages share one implementation. The jobs
    * must therefore be `@plinthjs/queue` {@link QueueableJob | Job}s - plain bus commands are not

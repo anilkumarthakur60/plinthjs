@@ -60,8 +60,7 @@ export class MasterSupervisor {
   }
 
   /**
-   * Register (or replace) a child supervisor under `name` - the `MasterSupervisor::supervise`
-   * equivalent. Returns `this` for chaining.
+   * Register (or replace) a child supervisor under `name`. Returns `this` for chaining.
    */
   add(name: string, supervisor: Supervisor): this {
     this.children.set(name, supervisor)

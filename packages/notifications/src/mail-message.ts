@@ -76,7 +76,7 @@ export class MailMessage {
   private levelValue: MailMessageLevel = 'info'
 
   /**
-   * Set the email subject - the `MailMessage::subject` equivalent. Returns `this` for chaining.
+   * Set the email subject. Returns `this` for chaining.
    *
    * @param subject The subject line.
    */
@@ -86,7 +86,7 @@ export class MailMessage {
   }
 
   /**
-   * Set the opening greeting (e.g. `Hello!`) - the `MailMessage::greeting` equivalent. Returns
+   * Set the opening greeting (e.g. `Hello!`). Returns
    * `this` for chaining.
    *
    * @param greeting The greeting line.
@@ -97,7 +97,7 @@ export class MailMessage {
   }
 
   /**
-   * Append a body paragraph - the `MailMessage::line` equivalent. Lines render in the order added.
+   * Append a body paragraph. Lines render in the order added.
    * Returns `this` for chaining.
    *
    * @param line A single paragraph of body text.
@@ -108,7 +108,7 @@ export class MailMessage {
   }
 
   /**
-   * Append several body paragraphs at once - the `MailMessage::lines` equivalent. Order is
+   * Append several body paragraphs at once. Order is
    * preserved. Returns `this` for chaining.
    *
    * @param lines The paragraphs to append, in order.
@@ -119,7 +119,7 @@ export class MailMessage {
   }
 
   /**
-   * Set the single call-to-action button - the `MailMessage::action` equivalent. A message carries
+   * Set the single call-to-action button. A message carries
    * at most one action; calling this again overwrites the previous one. Returns `this` for chaining.
    *
    * @param text The button label (e.g. `Verify Email`).
@@ -132,7 +132,7 @@ export class MailMessage {
   }
 
   /**
-   * Set the closing salutation (e.g. `Regards, Plinth`) - the `MailMessage::salutation` equivalent.
+   * Set the closing salutation (e.g. `Regards, Plinth`).
    * Returns `this` for chaining.
    *
    * @param salutation The salutation line.
@@ -143,7 +143,7 @@ export class MailMessage {
   }
 
   /**
-   * Set the message level - the `MailMessage::level` equivalent. The level tints the action
+   * Set the message level. The level tints the action
    * button in the HTML rendering (`info` slate, `success` green, `error` red). Returns `this`.
    *
    * @param level One of `info`, `success`, or `error`.
@@ -153,12 +153,12 @@ export class MailMessage {
     return this
   }
 
-  /** Mark the message as reporting a successful operation - the `MailMessage::success` equivalent. */
+  /** Mark the message as reporting a successful operation. */
   success(): this {
     return this.level('success')
   }
 
-  /** Mark the message as reporting an error - the `MailMessage::error` equivalent. */
+  /** Mark the message as reporting an error. */
   error(): this {
     return this.level('error')
   }

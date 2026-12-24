@@ -89,8 +89,7 @@ export class OAuthClient {
   }
 
   /**
-   * Register (or replace) a driver factory under `name` - the `OAuthClient::extend($name, fn)`
-   * equivalent. Chainable.
+   * Register (or replace) a driver factory under `name`. Chainable.
    */
   extend(name: string, factory: DriverFactory): this {
     this.factories.set(name, factory)

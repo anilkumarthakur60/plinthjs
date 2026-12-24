@@ -68,14 +68,14 @@ export class Logger {
     this.dispatcher = options.dispatcher
   }
 
-  /** Append a handler to this logger's fan-out list - the `pushHandler` equivalent. Returns `this`. */
+  /** Append a handler to this logger's fan-out list. Returns `this`. */
   pushHandler(handler: Handler): this {
     this.handlers.push(handler)
     return this
   }
 
   /**
-   * A snapshot copy of this logger's handlers - the `getHandlers` equivalent. Returned as a fresh
+   * A snapshot copy of this logger's handlers. Returned as a fresh
    * array so callers (e.g. {@link LogManager.stack}) can combine handlers without mutating ours.
    */
   getHandlers(): Handler[] {
@@ -94,8 +94,7 @@ export class Logger {
 
   /**
    * Return a new {@link Logger} that shares this logger's handlers, clock, context repository, and
-   * dispatcher but merges `context` into the shared base context - the `Log::withContext`
-   * equivalent. The original is untouched; the clone's shared context layers on top of this one
+   * dispatcher but merges `context` into the shared base context. The original is untouched; the clone's shared context layers on top of this one
    * (clone keys win on collision).
    */
   withContext(context: LogContext): Logger {
@@ -119,7 +118,7 @@ export class Logger {
     return this
   }
 
-  /** Drop this logger's shared context, returning `this` - the `Logger::withoutContext` equivalent. */
+  /** Drop this logger's shared context, returning `this`. */
   flushSharedContext(): this {
     this.sharedContext = {}
     return this
@@ -146,42 +145,42 @@ export class Logger {
     this.dispatcher?.dispatch(new MessageLogged(level, message, record.context))
   }
 
-  /** Log at `debug` - the chattiest level. The `Log::debug` equivalent. */
+  /** Log at `debug` - the chattiest level. */
   debug(message: string, context?: LogContext): void {
     this.log('debug', message, context)
   }
 
-  /** Log at `info`. The `Log::info` equivalent. */
+  /** Log at `info`. */
   info(message: string, context?: LogContext): void {
     this.log('info', message, context)
   }
 
-  /** Log at `notice`. The `Log::notice` equivalent. */
+  /** Log at `notice`. */
   notice(message: string, context?: LogContext): void {
     this.log('notice', message, context)
   }
 
-  /** Log at `warning`. The `Log::warning` equivalent. */
+  /** Log at `warning`. */
   warning(message: string, context?: LogContext): void {
     this.log('warning', message, context)
   }
 
-  /** Log at `error`. The `Log::error` equivalent. */
+  /** Log at `error`. */
   error(message: string, context?: LogContext): void {
     this.log('error', message, context)
   }
 
-  /** Log at `critical`. The `Log::critical` equivalent. */
+  /** Log at `critical`. */
   critical(message: string, context?: LogContext): void {
     this.log('critical', message, context)
   }
 
-  /** Log at `alert`. The `Log::alert` equivalent. */
+  /** Log at `alert`. */
   alert(message: string, context?: LogContext): void {
     this.log('alert', message, context)
   }
 
-  /** Log at `emergency` - the most urgent level. The `Log::emergency` equivalent. */
+  /** Log at `emergency` - the most urgent level. */
   emergency(message: string, context?: LogContext): void {
     this.log('emergency', message, context)
   }

@@ -70,13 +70,12 @@ export interface ConcurrencyDriver {
   /**
    * Run every element in `tasks` concurrently and resolve to results in the same shape as the input
    * (array → array in order, record → record by key). Rejects with the first error if any unit
-   * throws. The `Concurrency::run` equivalent.
+   * throws.
    */
   run<B extends Batch<unknown>>(tasks: B): Promise<BatchResult<B>>
 
   /**
-   * Schedule `tasks` to run after the current tick, fire-and-forget - the `Concurrency::defer`
-   * equivalent. Returns a {@link DeferHandle} so callers/tests can force completion. Errors in
+   * Schedule `tasks` to run after the current tick, fire-and-forget. Returns a {@link DeferHandle} so callers/tests can force completion. Errors in
    * deferred work are swallowed and never surface.
    */
   defer(tasks: Batch<unknown>): DeferHandle

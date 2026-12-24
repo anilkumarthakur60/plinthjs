@@ -11,8 +11,10 @@
  *   node scripts/e2e-scaffold.mjs [web] [api] [react] [vue]     (default: all four)
  *   KEEP=1 node scripts/e2e-scaffold.mjs          keep apps/e2e-* afterwards
  *   E2E_REDIS=1 node scripts/e2e-scaffold.mjs     also check the cache and queue on a local Redis
- *   E2E_MYSQL=1 node scripts/e2e-scaffold.mjs     also check the web app on a local MySQL (root, no
+ *   E2E_MYSQL=1 node scripts/e2e-scaffold.mjs     also check the web and API apps on a local MySQL (root, no
  *                                                 password), in a database it creates and drops
+ *   E2E_POSTGRES=1 node scripts/e2e-scaffold.mjs  the same on PostgreSQL (postgres / postgres, port
+ *                                                 5432 or E2E_POSTGRES_PORT)
  *   E2E_BROWSER=1 node scripts/e2e-scaffold.mjs   also click through the React and Vue pages in Chrome
  *   SKIP_BOOT=1 node scripts/e2e-scaffold.mjs     skip the step that starts the server
  */
@@ -237,12 +239,12 @@ setTimeout(() => {
  * A job pushed on a stored queue must reach a separate worker process, a failing one must end up in
  * `failed_jobs`, and `jobs retry` must put it back.
  */
-function queueScenario(app, cwd, connection) {
+function queueScenario(app, cwd, connection, database = {}) {
   const jobFile = `${cwd}/src/jobs/e2e-job.ts`
   const registry = `${cwd}/src/bootstrap/jobs.ts`
   const original = readFileSync(registry, 'utf8')
   const marker = `${cwd}/storage/e2e-job.txt`
-  const env = { ...process.env, QUEUE_CONNECTION: connection }
+  const env = { ...process.env, ...database, QUEUE_CONNECTION: connection }
   mkdirSync(`${cwd}/src/jobs`, { recursive: true })
   writeFileSync(
     jobFile,
@@ -283,7 +285,7 @@ await dispatch(new E2eJob('broken'))
 await closeDatabase()
 `,
   )
-  const label = `${app}: ${connection} queue`
+  const label = `${app}: ${connection} queue${database.DB_CONNECTION ? ` on ${database.DB_CONNECTION}` : ''}`
   const plinth = (args) =>
     spawnSync('pnpm', ['exec', 'plinth', ...args], { cwd, env, encoding: 'utf8', timeout: 60_000 })
   const expectOutput = (args, wanted) => {
@@ -436,34 +438,59 @@ export class UsersCountCommand extends Command {
         failures.push(`${app}: browser: ${problem}`)
       }
     }
-    if (name === 'api' && process.env.E2E_MYSQL === '1')
-      await mysqlScenario(name, app, cwd, port + 20)
   }
   if (name === 'web' && process.env.SKIP_BOOT !== '1') {
     step(`${app}: accounts`)
     for (const problem of await accountScenario(cwd, port + 10)) {
       failures.push(`${app}: accounts: ${problem}`)
     }
-    if (process.env.E2E_MYSQL === '1') await mysqlScenario(name, app, cwd, port + 20)
+  }
+  if (['web', 'api'].includes(name) && process.env.SKIP_BOOT !== '1') {
+    if (process.env.E2E_MYSQL === '1') await serverScenario('mysql', name, app, cwd, port + 20)
+    if (process.env.E2E_POSTGRES === '1') await serverScenario('pgsql', name, app, cwd, port + 30)
   }
   if (process.env.SKIP_BOOT !== '1') await boot(app, port, name === 'api' ? undefined : '/')
 }
 
-/** The migrations, transactions and account pages on a real MySQL server. */
-async function mysqlScenario(name, app, cwd, port) {
-  const mysql = createRequire(new URL(`../${cwd}/package.json`, import.meta.url))('mysql2/promise')
+/** Database servers the generated apps are checked on, and how to make a database on each. */
+const SERVERS = {
+  mysql: {
+    port: 3306,
+    user: 'root',
+    password: '',
+    async admin(load, settings) {
+      const connection = await load('mysql2/promise').createConnection(settings)
+      return { run: (sql) => connection.query(sql), end: () => connection.end() }
+    },
+  },
+  pgsql: {
+    port: Number(process.env.E2E_POSTGRES_PORT ?? 5432),
+    user: 'postgres',
+    password: 'postgres',
+    async admin(load, settings) {
+      const client = new (load('pg').Client)(settings)
+      await client.connect()
+      return { run: (sql) => client.query(sql), end: () => client.end() }
+    },
+  },
+}
+
+/** The migrations, transactions and account pages on a real database server. */
+async function serverScenario(engine, name, app, cwd, port) {
+  const { admin: connect, ...login } = SERVERS[engine]
+  const settings = { host: '127.0.0.1', ...login }
   const database = `plinth_e2e_${process.pid}`
-  const server = { host: '127.0.0.1', port: 3306, user: 'root', password: '' }
   const env = {
-    DB_CONNECTION: 'mysql',
-    DB_HOST: server.host,
-    DB_PORT: String(server.port),
+    DB_CONNECTION: engine,
+    DB_HOST: settings.host,
+    DB_PORT: String(settings.port),
     DB_DATABASE: database,
-    DB_USERNAME: server.user,
-    DB_PASSWORD: server.password,
+    DB_USERNAME: settings.user,
+    DB_PASSWORD: settings.password,
   }
-  const admin = await mysql.createConnection(server)
-  await admin.query(`create database ${database}`)
+  const load = createRequire(new URL(`../${cwd}/package.json`, import.meta.url))
+  const admin = await connect(load, settings)
+  await admin.run(`create database ${database}`)
   try {
     const options = { cwd, env: { ...process.env, ...env } }
     for (const args of [
@@ -471,35 +498,76 @@ async function mysqlScenario(name, app, cwd, port) {
       ['db', 'redo', '--seed', '--force'],
       ['db', 'rebuild', '--seed', '--force'],
       ['db', 'tables'],
+      ['db', 'describe', 'users'],
+      ['db', 'status'],
       ['app', 'clean'],
     ])
-      run(`${app}: mysql: plinth ${args.join(' ')}`, 'pnpm', ['exec', 'plinth', ...args], options)
-    const file = `${cwd}/mysql-transactions.ts`
-    writeFileSync(file, mysqlTransactions)
+      run(
+        `${app}: ${engine}: plinth ${args.join(' ')}`,
+        'pnpm',
+        ['exec', 'plinth', ...args],
+        options,
+      )
+    const file = `${cwd}/transactions-check.ts`
+    writeFileSync(file, transactionsCheck)
     run(
-      `${app}: mysql: transactions and dates`,
+      `${app}: ${engine}: transactions and dates`,
       'node',
-      ['--import', 'tsx', 'mysql-transactions.ts'],
-      {
-        ...options,
-        env: { ...options.env, TZ: 'Asia/Kathmandu' },
-      },
+      ['--import', 'tsx', 'transactions-check.ts'],
+      { ...options, env: { ...options.env, TZ: 'Asia/Kathmandu' } },
     )
     rmSync(file)
-    step(`${app}: mysql: accounts`)
+    if (name === 'web') {
+      queueScenario(app, cwd, 'database', env)
+      cacheAndSessionScenario(app, cwd, engine, env)
+    }
+    step(`${app}: ${engine}: accounts`)
+    const stored = { ...env, SESSION_DRIVER: 'database', CACHE_STORE: 'database' }
     const scenario =
-      name === 'web' ? accountScenario(cwd, port, env) : accountApiScenario(cwd, port, true, env)
+      name === 'web'
+        ? accountScenario(cwd, port, stored)
+        : accountApiScenario(cwd, port, true, stored)
     for (const problem of await scenario) {
-      failures.push(`${app}: mysql: accounts: ${problem}`)
+      failures.push(`${app}: ${engine}: accounts: ${problem}`)
     }
   } finally {
-    await admin.query(`drop database ${database}`)
+    await admin.run(`drop database ${database}`)
     await admin.end()
   }
 }
 
+/** The database cache store: values, counters, locks and expiry. */
+function cacheAndSessionScenario(app, cwd, engine, env) {
+  const file = `${cwd}/cache-check.ts`
+  writeFileSync(
+    file,
+    `import { createApplication } from './src/bootstrap/app.js'
+import { CACHE } from './src/providers/cache-service-provider.js'
+import { closeDatabase } from './src/providers/app-service-provider.js'
+import type { CacheManager } from '@plinthjs/cache'
+
+const cache = (await createApplication({ runningInConsole: true })).make<CacheManager>(CACHE).store('database')
+const seen = {
+  put: [await cache.put('a', { n: 1 }, 60), await cache.get('a')],
+  add: [await cache.add('b', 1, 60), await cache.add('b', 2, 60)],
+  count: [await cache.increment('hits'), await cache.increment('hits', 4)],
+  gone: [await cache.forget('a'), await cache.get('a')],
+}
+const wanted = { put: [true, { n: 1 }], add: [true, false], count: [1, 5], gone: [true, null] }
+await closeDatabase()
+if (JSON.stringify(seen) !== JSON.stringify(wanted)) throw new Error(JSON.stringify(seen))
+console.log('The cache table works.')
+`,
+  )
+  run(`${app}: ${engine}: cache`, 'node', ['--import', 'tsx', 'cache-check.ts'], {
+    cwd,
+    env: { ...process.env, ...env },
+  })
+  rmSync(file)
+}
+
 /** Runs inside the app: many transactions at once, half of which fail. */
-const mysqlTransactions = `
+const transactionsCheck = `
 import { setTimeout as pause } from 'node:timers/promises'
 import { createApplication } from './src/bootstrap/app.js'
 import { DB } from './src/providers/app-service-provider.js'
@@ -528,6 +596,11 @@ const saved = '2026-01-02T03:04:05.000Z'
 await db.table('users').where('id', 1).update({ email_verified_at: saved })
 const read = (await db.table('users').where('id', 1).first())?.['email_verified_at']
 if (new Date(read as string | Date).toISOString() !== saved) throw new Error('Date changed: ' + String(read))
+await db.statement('create table day_check (day date)')
+await db.table('day_check').insert({ day: '2026-05-06' })
+const day = (await db.table('day_check').first())?.['day']
+if (new Date(day as string | Date).toISOString().slice(0, 10) !== '2026-05-06') throw new Error('Day changed: ' + String(day))
+await db.statement('drop table day_check')
 await db.close()
 if (kept.length !== 40 || kept.some((id) => id % 2 === 1)) throw new Error('Kept: ' + kept.join(' '))
 console.log('40 transactions, 20 rolled back: only the others were kept.')

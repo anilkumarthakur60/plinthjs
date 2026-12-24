@@ -39,7 +39,7 @@ In a terminal, the scaffolder asks for whatever you did not pass as a flag, one 
 1. **Project name.** Type it, or press Enter for `my-plinthjs-app`.
 2. **Starter.** A web application (pages, forms, sessions and sign-in) or a JSON API.
 3. **Frontend** (web only). HTML templates (server-rendered), Vue or React. All of them come with [account pages](/security/accounts).
-4. **Database.** SQLite (no setup), MySQL or MariaDB.
+4. **Database.** SQLite (no setup), MySQL, MariaDB or PostgreSQL.
 5. **Git.** Whether to initialise a repository.
 6. **Install.** Whether to install dependencies now.
 7. **Package manager.** Asked only when you chose to install and more than one of npm, pnpm, yarn and bun is installed.
@@ -96,21 +96,21 @@ If you pass `--api`, any frontend flag is ignored because the API stack has no f
 
 ### The other options
 
-| Flag                                | What it does                                                                          |
-| ----------------------------------- | ------------------------------------------------------------------------------------- |
-| `--database=sqlite\|mysql\|mariadb` | Choose the database; also `--sqlite`, `--mysql`, `--mariadb` and `--db=`              |
-| `--pm=npm\|pnpm\|yarn\|bun`         | Choose the package manager to install with; also `--package-manager=`                 |
-| `--git`, `--no-git`                 | Initialise (or skip) a git repository                                                 |
-| `--install`, `--no-install`         | Install (or skip) dependencies                                                        |
-| `--migrate`, `--no-migrate`         | Run (or skip) the migrations and the demo account seeder after installing (SQLite)    |
-| `--dry-run`                         | Print the files that would be created and write nothing                               |
-| `--link`                            | Write `workspace:*` for the `@plinthjs/*` dependencies instead of the published range |
-| `-h`, `--help`                      | Show the help text                                                                    |
-| `-v`, `--version`                   | Show the scaffolder version                                                           |
+| Flag                                          | What it does                                                                           |
+| --------------------------------------------- | -------------------------------------------------------------------------------------- |
+| `--database=sqlite\|mysql\|mariadb\|postgres` | Choose the database; also `--sqlite`, `--mysql`, `--mariadb`, `--postgres` and `--db=` |
+| `--pm=npm\|pnpm\|yarn\|bun`                   | Choose the package manager to install with; also `--package-manager=`                  |
+| `--git`, `--no-git`                           | Initialise (or skip) a git repository                                                  |
+| `--install`, `--no-install`                   | Install (or skip) dependencies                                                         |
+| `--migrate`, `--no-migrate`                   | Run (or skip) the migrations and the demo account seeder after installing (SQLite)     |
+| `--dry-run`                                   | Print the files that would be created and write nothing                                |
+| `--link`                                      | Write `workspace:*` for the `@plinthjs/*` dependencies instead of the published range  |
+| `-h`, `--help`                                | Show the help text                                                                     |
+| `-v`, `--version`                             | Show the scaffolder version                                                            |
 
 Unrecognised flags are ignored, and an unrecognised value for `--stack`, `--frontend`, `--database` or `--pm` is ignored as well, so a typo falls back to a question or to the default rather than failing.
 
-With MySQL or MariaDB the scaffolder sets `DB_CONNECTION` in `.env` and `.env.example` and names the database after your project (`DB_DATABASE=blog`). You still fill in `DB_HOST`, `DB_USERNAME` and `DB_PASSWORD` and create the database yourself, which is why it does not offer to run the migrations for you.
+With MySQL, MariaDB or PostgreSQL the scaffolder sets `DB_CONNECTION` in `.env` and `.env.example` and names the database after your project (`DB_DATABASE=blog`). You still fill in `DB_HOST`, `DB_USERNAME` and `DB_PASSWORD` and create the database yourself, which is why it does not offer to run the migrations for you.
 
 `--dry-run` is a good way to see what a stack contains before committing to it:
 
@@ -178,13 +178,9 @@ npm run dev
 
 `npx plinth` runs the application's console. Run `npx plinth list` to see every command, including the generators such as `add controller` and `add migration`. See [The plinth command](/getting-started/cli) for how it works and [Console](/digging-deeper/console) for writing your own commands.
 
-### Using MySQL instead of SQLite
+### Using MySQL or PostgreSQL instead of SQLite
 
-The generated app is ready for MySQL or MariaDB. Choose MySQL or MariaDB when the scaffolder asks (or pass `--mysql` or `--mariadb`) and it writes the connection settings for you. To switch an existing app, switch the connection in `.env`. The `mysql2` client is already listed in the app's dependencies; if you removed it, install it again:
-
-```bash
-npm install mysql2
-```
+The generated app is ready for MySQL, MariaDB and PostgreSQL. Choose one when the scaffolder asks (or pass `--mysql`, `--mariadb` or `--postgres`) and it writes the connection settings for you. To switch an existing app, change the connection in `.env`:
 
 ```bash
 DB_CONNECTION=mysql
@@ -195,7 +191,9 @@ DB_USERNAME=root
 DB_PASSWORD=secret
 ```
 
-Then run `npx plinth db migrate`. Note that `DB_DATABASE` is the file path for SQLite and the database name for MySQL, so change it when you switch. See [Database](/database/getting-started) for details.
+For PostgreSQL, use `DB_CONNECTION=pgsql` and usually `DB_PORT=5432`. Most hosted databases also need `DB_SSL=true`.
+
+Then run `npx plinth db migrate`. Note that `DB_DATABASE` is the file path for SQLite and the database name for the others, so change it when you switch. See [Database](/database/getting-started) for details.
 
 ## Installing packages individually
 

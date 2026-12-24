@@ -33,7 +33,7 @@ Plinth is built around a few decisions that shape every package.
 
 No Plinth package depends on a third-party npm module. The only dependencies a package declares are other `@plinthjs` packages. Where other ecosystems wrap a library, Plinth builds the feature on Node's own modules: the HTTP server is `node:http`, hashing and encryption use `node:crypto`, the default database driver uses `node:sqlite`, files go through `node:fs`, and the Redis client speaks the wire protocol over `node:net`.
 
-Features that inherently need a third-party service or driver, such as a MySQL client or an SMTP provider, are exposed as seams you implement or plug in. The generated application, for example, adds `mysql2` to its own `package.json` when you choose MySQL; the framework itself stays dependency-free.
+Features that inherently need a third-party service or driver, such as a MySQL client or an SMTP provider, are exposed as seams you implement or plug in. The generated application, for example, has `mysql2` and `pg` in its own `package.json`; the framework itself stays dependency-free.
 
 ### Built on Node built-ins
 

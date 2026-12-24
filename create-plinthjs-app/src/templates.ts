@@ -85,7 +85,7 @@ export type Stack = 'web' | 'api'
 export type Frontend = 'html' | 'vue' | 'react'
 
 /** The database the generated app is configured for (its default `DB_CONNECTION`). */
-export type Database = 'sqlite' | 'mysql' | 'mariadb'
+export type Database = 'sqlite' | 'mysql' | 'mariadb' | 'pgsql'
 
 /** The placeholder used in templates for the `@plinthjs/*` dependency range. */
 export const PLINTH_VERSION_PLACEHOLDER = '{{plinthVersion}}'
@@ -150,24 +150,24 @@ LOG_STACK=single
 LOG_LEVEL=debug
 
 # Database.
-# The default is SQLite (zero-config, via node:sqlite). To use MySQL, set
-# DB_CONNECTION=mysql and fill in the connection details below (the app ships a
-# mysql2-backed driver), then run: npx plinth db migrate
+# The default is SQLite (no setup). To use another, set DB_CONNECTION to mysql, mariadb or
+# pgsql, fill in the connection details below, then run: npx plinth db migrate
 DB_CONNECTION=sqlite
 # DB_DATABASE means different things per driver: a FILE PATH for sqlite
-# (storage/database.sqlite) and a DATABASE NAME for mysql/mariadb (e.g. my_app).
-# Supported drivers: sqlite, mysql, mariadb. Any other driver (such as pgsql) throws at boot.
+# (storage/database.sqlite) and a DATABASE NAME for the others (e.g. my_app).
 DB_DATABASE=storage/database.sqlite
 # The table that records which migrations ran. Set this if the database is shared with another
 # application that already has a migrations table.
 # DB_MIGRATIONS_TABLE=migrations
 
-# MySQL / MariaDB (used when DB_CONNECTION=mysql or mariadb).
+# MySQL, MariaDB and PostgreSQL. PostgreSQL usually has port 5432 and the user postgres.
 DB_HOST=127.0.0.1
 DB_PORT=3306
 DB_USERNAME=root
 DB_PASSWORD=
 # DB_POOL=10
+# Encrypt the connection (PostgreSQL). Most hosted databases need it.
+# DB_SSL=true
 
 # Sessions.
 SESSION_DRIVER=file
@@ -498,9 +498,8 @@ const configDatabase = `/**
  * Database configuration.
  *
  * The default connection is SQLite via Node's built-in node:sqlite (zero native dependencies), so a
- * freshly scaffolded app runs with no setup. A full MySQL/MariaDB connection is configured and ready:
- * set DB_CONNECTION=mysql in your .env and the app's mysql2-backed driver
- * (src/database/mysql-driver.ts) takes over - migrations and queries use the MySQL SQL grammar.
+ * freshly scaffolded app runs with no setup. MySQL, MariaDB and PostgreSQL are ready too: set
+ * DB_CONNECTION=mysql, mariadb or pgsql in your .env. Their drivers are in src/database.
  */
 import { env } from '@plinthjs/core'
 
@@ -545,10 +544,11 @@ export default {
       host: env('DB_HOST', '127.0.0.1'),
       port: env('DB_PORT', 5432),
       database: env('DB_DATABASE', '{{name}}'),
-      username: env('DB_USERNAME', 'root'),
+      username: env('DB_USERNAME', 'postgres'),
       password: env('DB_PASSWORD', ''),
-      charset: 'utf8',
-      schema: 'public',
+      schema: env('DB_SCHEMA', 'public'),
+      ssl: env('DB_SSL', false),
+      pool: env('DB_POOL', 10),
     },
   },
 
@@ -812,6 +812,153 @@ export default {
 
 // ── src/database (MySQL driver - used when DB_CONNECTION=mysql) ──────────────
 
+const postgresDriver = `/**
+ * The PostgreSQL {@link Driver} for @plinthjs/database, on the \`pg\` client. It is used when
+ * DB_CONNECTION=pgsql; \`pg\` is loaded only then.
+ */
+import { createRequire } from 'node:module'
+
+import type { Binding, Driver, ReservedDriver, Row, StatementResult } from '@plinthjs/database'
+
+const requireModule = createRequire(import.meta.url)
+
+/** Connection settings for {@link PostgresDriver}. */
+export interface PostgresConfig {
+  host: string
+  port: number
+  user: string
+  password: string
+  database: string
+  /** The schema tables are created and looked up in. */
+  schema?: string
+  /** The most connections to open at once. */
+  connectionLimit?: number
+  /** Encrypt the connection. Most hosted databases need it. */
+  ssl?: boolean
+}
+
+interface PostgresResult {
+  command: string
+  rowCount: number | null
+  rows: Row[]
+}
+
+/** The part of the \`pg\` pool this driver uses. */
+interface PostgresClient {
+  query(sql: string, values: readonly unknown[]): Promise<PostgresResult>
+}
+
+interface PostgresPool extends PostgresClient {
+  connect(): Promise<PostgresClient & { release(destroy?: boolean): void }>
+  end(): Promise<void>
+  on(event: 'error', listener: (error: Error) => void): void
+}
+
+interface PostgresModule {
+  Pool: new (options: object) => PostgresPool
+  types: { getTypeParser(oid: number, format?: string): (value: string) => unknown }
+}
+
+const BIGINT = 20
+const DATE = 1082
+const TIMESTAMP = 1114
+
+export class PostgresDriver implements Driver {
+  readonly dialect = 'pgsql'
+  private readonly pool: PostgresPool
+
+  constructor(config: PostgresConfig) {
+    const { Pool, types } = requireModule('pg') as PostgresModule
+    const { schema = 'public', connectionLimit = 10, ssl = false, ...connection } = config
+    this.pool = new Pool({
+      ...connection,
+      max: connectionLimit,
+      ssl,
+      options: \`-c timezone=UTC -c search_path=\${schema}\`,
+      types: {
+        getTypeParser: (oid: number, format?: string) => {
+          if (oid === BIGINT) return toNumber
+          // The app saves dates and times in UTC.
+          if (oid === DATE) return (value: string) => new Date(value)
+          if (oid === TIMESTAMP) return (value: string) => new Date(value.replace(' ', 'T') + 'Z')
+          return types.getTypeParser(oid, format)
+        },
+      },
+    })
+    // A connection that breaks while idle is replaced by the pool. The next query reports a server
+    // that is really gone.
+    this.pool.on('error', () => undefined)
+  }
+
+  select(sql: string, bindings: readonly Binding[]): Promise<Row[]> {
+    return select(this.pool, sql, bindings)
+  }
+
+  statement(sql: string, bindings: readonly Binding[]): Promise<StatementResult> {
+    return statement(this.pool, sql, bindings)
+  }
+
+  /** One connection of the pool: every query of a transaction has to run on the same one. */
+  async reserve(): Promise<ReservedDriver> {
+    const connection = await this.pool.connect()
+    return {
+      select: (sql, bindings) => select(connection, sql, bindings),
+      statement: (sql, bindings) => statement(connection, sql, bindings),
+      release: (broken = false) => {
+        connection.release(broken)
+      },
+    }
+  }
+
+  async close(): Promise<void> {
+    await this.pool.end()
+  }
+}
+
+async function select(
+  client: PostgresClient,
+  sql: string,
+  bindings: readonly Binding[],
+): Promise<Row[]> {
+  const { rows } = await client.query(numbered(sql), bindings.map(toPostgresValue))
+  return rows
+}
+
+async function statement(
+  client: PostgresClient,
+  sql: string,
+  bindings: readonly Binding[],
+): Promise<StatementResult> {
+  const result = await client.query(numbered(sql), bindings.map(toPostgresValue))
+  if (sql === 'commit' && result.command === 'ROLLBACK') {
+    // After an error PostgreSQL undoes the whole transaction, even when the code caught the error.
+    throw new Error('The transaction was rolled back, because one of its queries failed.')
+  }
+  // An insert that asks for its id ends in \`returning "id"\`.
+  const [id] = Object.values(result.rows[0] ?? {})
+  return { changes: result.rowCount ?? 0, lastInsertId: Number(id ?? 0) }
+}
+
+/** Number the placeholders (\`?\` becomes \`$1\`), leaving quoted text and comments alone. */
+function numbered(sql: string): string {
+  let count = 0
+  return sql.replaceAll(/'(?:[^']|'')*'|"[^"]*"|--[^\\n]*|\\?/g, (part) =>
+    part === '?' ? '$' + String((count += 1)) : part,
+  )
+}
+
+/** Dates are sent as UTC. The client would use the time zone of this server. */
+function toPostgresValue(value: Binding): Binding {
+  if (value instanceof Date) return value.toISOString()
+  return typeof value === 'bigint' ? value.toString() : value
+}
+
+/** Counts and ids are numbers, as with the other databases, unless they are too large to be exact. */
+function toNumber(value: string): number | string {
+  const number = Number(value)
+  return Number.isSafeInteger(number) ? number : value
+}
+`
 const mysqlDriver = `/**
  * A MySQL/MariaDB {@link Driver} for @plinthjs/database, backed by the \`mysql2\` client. The framework
  * stays dependency-free, so the actual database client lives here in the application; @plinthjs/database
@@ -967,7 +1114,7 @@ const appServiceProvider = `/**
  * The application's primary service provider.
  * Binds the database {@link Connection} as a container singleton so controllers, commands, and
  * seeders can resolve it via \`app.make(DB)\`. The connection is built from config/database.ts: the
- * default is SQLite (zero-config), and setting DB_CONNECTION=mysql swaps in the mysql2-backed driver.
+ * default is SQLite (zero-config), DB_CONNECTION=mysql or pgsql uses the driver in src/database.
  */
 import { ServiceProvider } from '@plinthjs/core'
 import { Connection, sqliteConnection } from '@plinthjs/database'
@@ -978,6 +1125,7 @@ import { mkdirSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 
 import { MySqlDriver } from '../database/mysql-driver.js'
+import { PostgresDriver } from '../database/postgres-driver.js'
 
 /** The container token the database {@link Connection} is bound under. */
 export const DB = Symbol.for('app.db')
@@ -1049,7 +1197,7 @@ export class AppServiceProvider extends ServiceProvider {
     return handler
   }
 
-  /** Build the {@link Connection} for the default-configured driver (sqlite or mysql/mariadb). */
+  /** Build the {@link Connection} for the default-configured driver. */
   private makeConnection(): Connection {
     const config = this.app.config
     const name = config.get<string>('database.default', 'sqlite')
@@ -1059,9 +1207,9 @@ export class AppServiceProvider extends ServiceProvider {
     )
     const connection = connections[name] ?? {}
     const driver = String(connection['driver'] ?? 'sqlite')
-    if (driver !== 'sqlite' && driver !== 'mysql' && driver !== 'mariadb') {
+    if (!['sqlite', 'mysql', 'mariadb', 'pgsql'].includes(driver)) {
       throw new Error(
-        \`Unsupported database driver [\${driver}] for connection [\${name}]. This app ships sqlite, mysql and mariadb drivers; add a driver in AppServiceProvider.buildConnection() to use another.\`,
+        \`Unsupported database driver [\${driver}] for connection [\${name}]. This app ships sqlite, mysql, mariadb and pgsql drivers; add a driver in AppServiceProvider.buildConnection() to use another.\`,
       )
     }
 
@@ -1080,6 +1228,21 @@ export class AppServiceProvider extends ServiceProvider {
           password: String(connection['password'] ?? ''),
           database: String(connection['database'] ?? ''),
           connectionLimit: Number(connection['pool'] ?? 10),
+        }),
+      )
+    }
+
+    if (driver === 'pgsql') {
+      return new Connection(
+        new PostgresDriver({
+          host: String(connection['host'] ?? '127.0.0.1'),
+          port: Number(connection['port'] ?? 5432),
+          user: String(connection['username'] ?? 'postgres'),
+          password: String(connection['password'] ?? ''),
+          database: String(connection['database'] ?? ''),
+          schema: String(connection['schema'] ?? 'public'),
+          connectionLimit: Number(connection['pool'] ?? 10),
+          ssl: connection['ssl'] === true,
         }),
       )
     }
@@ -2620,7 +2783,8 @@ const plinthPackageJson = `{
     "@plinthjs/session": "{{plinthVersion}}",
     "@plinthjs/validation": "{{plinthVersion}}",
     "@plinthjs/view": "{{plinthVersion}}",
-    "mysql2": "^3.11.0"
+    "mysql2": "^3.11.0",
+    "pg": "^8.13.0"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
@@ -2668,7 +2832,8 @@ const apiPackageJson = `{
     "@plinthjs/repl": "{{plinthVersion}}",
     "@plinthjs/scheduling": "{{plinthVersion}}",
     "@plinthjs/validation": "{{plinthVersion}}",
-    "mysql2": "^3.11.0"
+    "mysql2": "^3.11.0",
+    "pg": "^8.13.0"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
@@ -2722,7 +2887,8 @@ const reactPackageJson = `{
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "react-router-dom": "^6.28.0",
-    "mysql2": "^3.11.0"
+    "mysql2": "^3.11.0",
+    "pg": "^8.13.0"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
@@ -2780,7 +2946,8 @@ const vuePackageJson = `{
     "@plinthjs/vite": "{{plinthVersion}}",
     "vue": "^3.5.13",
     "vue-router": "^4.5.0",
-    "mysql2": "^3.11.0"
+    "mysql2": "^3.11.0",
+    "pg": "^8.13.0"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
@@ -3128,6 +3295,7 @@ const sharedCore: readonly TemplateFile[] = [
   { path: 'src/controllers/controller.ts', contents: baseController },
   { path: 'src/models/user.ts', contents: userModel },
   { path: 'src/database/mysql-driver.ts', contents: mysqlDriver },
+  { path: 'src/database/postgres-driver.ts', contents: postgresDriver },
   { path: 'src/providers/app-service-provider.ts', contents: appServiceProvider },
   { path: 'src/providers/cache-service-provider.ts', contents: cacheServiceProvider },
   { path: 'src/providers/mail-service-provider.ts', contents: mailServiceProvider },

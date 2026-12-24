@@ -150,7 +150,7 @@ See [Views](/basics/views). The Vue and React stacks have no `.html` views. They
 
 ### src/database
 
-- `mysql-driver.ts` is the `mysql2`-backed driver used when `DB_CONNECTION` is `mysql` or `mariadb`.
+- `mysql-driver.ts` is the driver used when `DB_CONNECTION` is `mysql` or `mariadb`, and `postgres-driver.ts` the one for `pgsql`.
 - `migrations` contains the default migrations: `create_users_table` (which also creates `password_reset_tokens` and `sessions`), `create_cache_table` (`cache` and `cache_locks`), and `create_jobs_table` (`jobs`, `job_batches`, and `failed_jobs`). The API stack adds `create_personal_access_tokens_table`. File names start with a timestamp and run in order. See [Migrations](/database/migrations).
 - `seeders` contains `database-seeder.ts`. It creates the demo account `test@example.com`. See [Seeding](/database/seeding).
 - `factories` contains `user-factory.ts`, a small function that builds user rows for tests and seeders.

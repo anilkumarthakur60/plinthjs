@@ -50,18 +50,18 @@ import { db } from '../Support/container.js'
 const users = await db().table('users').get()
 ```
 
-The generated config also describes `mysql`, `mariadb` and `pgsql` connections. The app ships a `mysql2`-backed driver in `src/database/mysql-driver.ts`, used when `DB_CONNECTION=mysql` (or `mariadb`). For Postgres you write the driver yourself, as described below.
+The generated config also describes `mysql`, `mariadb` and `pgsql` connections. Set `DB_CONNECTION` to the one you want. Their drivers are part of the app, in `src/database/mysql-driver.ts` (on `mysql2`) and `src/database/postgres-driver.ts` (on `pg`). For PostgreSQL, `DB_SCHEMA` picks the schema and `DB_SSL=true` encrypts the connection.
 
 ## Supported databases and drivers
 
 A `Connection` picks its SQL dialect from the `dialect` string reported by its driver.
 
-| Dialect               | Query grammar     | Schema grammar           | Driver shipped        |
+| Dialect               | Query grammar     | Schema grammar           | Driver                |
 | --------------------- | ----------------- | ------------------------ | --------------------- |
 | `sqlite`              | base grammar      | `SqliteSchemaGrammar`    | `SqliteDriver`        |
-| `mysql`               | `MySqlGrammar`    | `MySqlSchemaGrammar`     | none (bring your own) |
-| `mariadb`             | `MySqlGrammar`    | `MariaDbSchemaGrammar`   | none (bring your own) |
-| `pgsql`               | `PostgresGrammar` | `PostgresSchemaGrammar`  | none (bring your own) |
+| `mysql`               | `MySqlGrammar`    | `MySqlSchemaGrammar`     | in a generated app    |
+| `mariadb`             | `MySqlGrammar`    | `MariaDbSchemaGrammar`   | in a generated app    |
+| `pgsql`               | `PostgresGrammar` | `PostgresSchemaGrammar`  | in a generated app    |
 | `sqlsrv` (or `mssql`) | base grammar      | `SqlServerSchemaGrammar` | none (bring your own) |
 
 SQL Server has schema-builder and introspection support, but no dedicated query grammar: its queries compile with the base grammar (double-quoted identifiers and `?` placeholders).
@@ -399,7 +399,8 @@ await inspector.getCurrentSchemaName() // => null on SQLite
 
 ## Gotchas
 
-- Only the SQLite driver is built in. For every other engine you provide the `Driver`, and the generated app only wires up MySQL and MariaDB for you.
+- Only the SQLite driver is built in. A generated app has drivers for MySQL, MariaDB and PostgreSQL; for any other engine you write the `Driver`.
+- PostgreSQL undoes a whole transaction once one of its queries fails, even if your code catches the error. The driver in a generated app then throws on commit. To carry on after an expected failure, run that query in a nested `transaction()`.
 - A connection created with `sqliteConnection()` is one database handle. Close it with `close()` (or `manager.disconnectAll()`) when you are done so the process can exit.
 - Inside a transaction every read uses the write driver, even when a read/write split is configured.
 - `transaction()` only retries on the outermost level. A deadlock inside a savepoint propagates to the outer callback.

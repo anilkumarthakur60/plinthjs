@@ -111,6 +111,7 @@ function toFrontend(value: string): Frontend | undefined {
 /** Coerce a `--database=` value to a {@link Database}, or `undefined` when unrecognised. */
 function toDatabase(value: string): Database | undefined {
   if (value === 'sqlite' || value === 'mysql' || value === 'mariadb') return value
+  if (value === 'pgsql' || value === 'postgres' || value === 'postgresql') return 'pgsql'
   return undefined
 }
 
@@ -124,7 +125,7 @@ function toPackageManagerName(value: string): PackageManagerName | undefined {
  * Parse a raw argv tail (everything after `node script.js`) into {@link ParsedArgs}. Recognises the
  * first non-flag token as the project name; `--stack=web|api` (or `--web`/`--api`); the frontend
  * (`--frontend=` or `--html`/`--vue`/`--react`); the database (`--database=` or
- * `--sqlite`/`--mysql`/`--mariadb`); `--pm=npm|pnpm|yarn|bun`; `--git`/`--no-git`,
+ * `--sqlite`/`--mysql`/`--mariadb`/`--postgres`); `--pm=npm|pnpm|yarn|bun`; `--git`/`--no-git`,
  * `--install`/`--no-install` and `--migrate`/`--no-migrate`; `--link`; and `--help`/`-h`,
  * `--version`/`-v`. Unknown flags are ignored so the parser stays forgiving. Pure - no I/O.
  */
@@ -245,6 +246,11 @@ export function parseArgs(argv: readonly string[]): ParsedArgs {
         database = 'mariadb'
         break
       }
+      case '--postgres':
+      case '--pgsql': {
+        database = 'pgsql'
+        break
+      }
       default: {
         // Unknown flags are ignored so the parser stays forgiving.
         break
@@ -317,7 +323,7 @@ export function helpText(): string {
     '  --html              Web stack with server-rendered .html templates (default)',
     '  --vue               Web stack with a Vite + Vue SPA',
     '  --react             Web stack with a Vite + React SPA',
-    '  --database=<sqlite|mysql|mariadb>  Database (or --sqlite / --mysql / --mariadb)',
+    '  --database=<sqlite|mysql|mariadb|postgres>  Database (or --sqlite, --mysql, --mariadb, --postgres)',
     '  --pm=<npm|pnpm|yarn|bun>  Package manager to install with (default: the one running this)',
     '  --git, --no-git     Initialise a git repository (default: yes)',
     '  --install, --no-install  Install dependencies (default: yes)',
@@ -437,6 +443,7 @@ export async function resolveAnswers(
         { value: 'sqlite', label: 'SQLite', hint: 'no setup, a file in storage/' },
         { value: 'mysql', label: 'MySQL', hint: 'you fill in the connection details' },
         { value: 'mariadb', label: 'MariaDB', hint: 'you fill in the connection details' },
+        { value: 'pgsql', label: 'PostgreSQL', hint: 'you fill in the connection details' },
       ],
       default: 'sqlite',
     }))
@@ -553,7 +560,7 @@ export function nextSteps(
   const database =
     answers.database === 'sqlite'
       ? []
-      : [`edit .env: set the DB_HOST, DB_USERNAME and DB_PASSWORD for ${answers.database}`]
+      : [`edit .env: set the DB_HOST, DB_USERNAME and DB_PASSWORD of your database`]
   return [
     `cd ${answers.name}`,
     ...(options.installed ? [] : [`${pm.name} ${pm.install}`]),

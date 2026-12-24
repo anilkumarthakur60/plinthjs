@@ -1,6 +1,6 @@
 {
   "name": "@plinthjs/api-tokens",
-  "version": "0.1.18",
+  "version": "0.1.19",
   "description": "Plinth API token authentication.",
   "keywords": [
     "plinth",

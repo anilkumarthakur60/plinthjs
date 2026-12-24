@@ -1,5 +1,12 @@
 # @plinthjs/scheduling
 
+## 0.1.19
+
+### Patch Changes
+
+- @plinthjs/console@0.1.19
+  - @plinthjs/support@0.1.19
+
 ## 0.1.18
 
 ### Patch Changes

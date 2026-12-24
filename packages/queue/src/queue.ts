@@ -22,18 +22,25 @@ import type { FailedJobStore, Job, QueuedJob } from './job'
 export type Clock = () => number
 
 /**
+ * The half of a queue that application code dispatches to. Every driver has it, including the
+ * durable one, whose other operations are asynchronous.
+ */
+export interface PushQueue {
+  /** Enqueue a job for processing. */
+  push(job: Job): Promise<void>
+  /** Enqueue a job to become available after a delay in seconds. */
+  later(delaySeconds: number, job: Job): Promise<void>
+}
+
+/**
  * The queue contract. {@link Queue.push} enqueues
  * a job, {@link Queue.later} enqueues it with a recorded delay, {@link Queue.size} reports the depth,
  * and {@link Queue.pop} removes and returns the next {@link QueuedJob} (FIFO) or `undefined` when empty.
  */
-export interface Queue {
-  /** Enqueue a job for processing - the `push` equivalent. */
-  push(job: Job): Promise<void>
-  /** Enqueue a job to become available after a delay in seconds - the `later` equivalent. */
-  later(delaySeconds: number, job: Job): Promise<void>
-  /** Number of jobs currently waiting in the queue - the `size` equivalent. */
+export interface Queue extends PushQueue {
+  /** Number of jobs currently waiting in the queue. */
   size(): number
-  /** Remove and return the next queued job (FIFO), or `undefined` when empty - the `pop` equivalent. */
+  /** Remove and return the next queued job (FIFO), or `undefined` when empty. */
   pop(): QueuedJob | undefined
 }
 
@@ -63,7 +70,7 @@ export class ArrayFailedJobStore implements FailedJobStore {
     this.jobs.push({ job, error })
   }
 
-  /** Forget every recorded failure - the `flush` equivalent. */
+  /** Forget every recorded failure. */
   flush(): void {
     this.jobs.length = 0
   }
@@ -82,7 +89,7 @@ export interface WorkSummary {
  * {@link Job.maxExceptions} (every attempt here throws, so a "distinct exception" is just an attempt),
  * floored at `1` so a job is always tried at least once even if `tries` is mis-set to 0 or below.
  */
-function maxAttemptsFor(job: Job): number {
+export function maxAttemptsFor(job: Job): number {
   const byTries = Math.max(job.tries, 1)
   if (job.maxExceptions === undefined) return byTries
   return Math.max(Math.min(byTries, job.maxExceptions), 1)
@@ -167,7 +174,7 @@ type AttemptOutcome =
  * attempts earlier envelopes already made. A `retry` outcome carries the seconds to defer the next
  * attempt; the caller re-queues accordingly.
  */
-async function runOnce(
+export async function runOnce(
   job: Job,
   priorAttempts: number,
   events?: EventsDispatcher,
@@ -310,25 +317,25 @@ export class SyncQueue implements Queue {
     this.events = options.events
   }
 
-  /** Run the job right now, awaiting it and applying retry/failed semantics. The `push` equivalent. */
+  /** Run the job right now, awaiting it and applying retry/failed semantics. */
   async push(job: Job): Promise<void> {
     await this.run(job)
   }
 
   /**
    * Run the job right now - the recorded delay is ignored because the sync driver never defers.
-   * Provided for contract parity. The `later` equivalent.
+   * Provided for contract parity.
    */
   async later(_delaySeconds: number, job: Job): Promise<void> {
     await this.run(job)
   }
 
-  /** Always `0`: the sync driver never stores jobs. The `size` equivalent. */
+  /** Always `0`: the sync driver never stores jobs. */
   size(): number {
     return 0
   }
 
-  /** Always `undefined`: the sync driver never stores jobs. The `pop` equivalent. */
+  /** Always `undefined`: the sync driver never stores jobs. */
   pop(): QueuedJob | undefined {
     return undefined
   }
@@ -410,7 +417,7 @@ export class ArrayQueue implements Queue {
 
   /**
    * Enqueue a job, deduplicating by {@link Job.uniqueId}. Available immediately unless the job sets a
-   * {@link Job.delay}, in which case it is deferred by that many seconds. The `push` equivalent.
+   * {@link Job.delay}, in which case it is deferred by that many seconds.
    */
   async push(job: Job): Promise<void> {
     this.enqueue(job, job.delay ?? 0, 0)
@@ -419,25 +426,24 @@ export class ArrayQueue implements Queue {
   /**
    * Enqueue a job to become available `delaySeconds` from now, recording the absolute instant on the
    * {@link QueuedJob} envelope and deduplicating by {@link Job.uniqueId}. The job is withheld from
-   * {@link ArrayQueue.work} until the injected clock reaches that instant. The `later` equivalent.
+   * {@link ArrayQueue.work} until the injected clock reaches that instant.
    */
   async later(delaySeconds: number, job: Job): Promise<void> {
     this.enqueue(job, delaySeconds, 0)
   }
 
-  /** Number of jobs waiting to be worked (due or not yet due). The `size` equivalent. */
+  /** Number of jobs waiting to be worked (due or not yet due). */
   size(): number {
     return this.jobs.length
   }
 
-  /** Remove and return the next queued job (FIFO), or `undefined` when empty. The `pop` equivalent. */
+  /** Remove and return the next queued job (FIFO), or `undefined` when empty. */
   pop(): QueuedJob | undefined {
     return this.jobs.shift()
   }
 
   /**
-   * Drain every *due* queued job FIFO, running each through its {@link Job.middleware} - the
-   * `queue:work` equivalent. A job is due once the injected clock has reached its `availableAt`;
+   * Drain every *due* queued job FIFO, running each through its {@link Job.middleware}. A job is due once the injected clock has reached its `availableAt`;
    * not-yet-due (delayed) and backoff-re-queued jobs are left in place and reported by
    * {@link ArrayQueue.size}. Successes increment {@link WorkSummary.processed}; jobs that exhaust their
    * attempts fire {@link Job.failed} and are recorded into {@link ArrayQueue.failed} and the

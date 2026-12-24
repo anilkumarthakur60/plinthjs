@@ -71,7 +71,7 @@ export class QueueManager {
   }
 
   /**
-   * Register (or replace) a connection factory under `name` - the `Queue::extend` equivalent. Drops
+   * Register (or replace) a connection factory under `name`. Drops
    * any previously resolved connection for that name so the next resolution rebuilds it. Returns `this`.
    */
   extend(name: string, factory: QueueFactory): this {
@@ -82,7 +82,7 @@ export class QueueManager {
 
   /**
    * Resolve the connection `name` (or the default connection) to a {@link Queue}, building it from the
-   * registered factory on first use and caching it - the `Queue::connection` equivalent. Throws when no
+   * registered factory on first use and caching it. Throws when no
    * factory is registered for the name.
    */
   connection(name?: string): Queue {

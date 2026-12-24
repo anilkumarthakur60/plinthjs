@@ -44,11 +44,11 @@ export interface WithoutOverlappingOptions {
 export interface WithoutOverlappingMiddleware {
   /** The {@link JobMiddleware} call surface. */
   (job: Job, next: () => Promise<void>): Promise<void>
-  /** Drop an overlapping job instead of releasing it - the `dontRelease()` equivalent. Chainable. */
+  /** Drop an overlapping job instead of releasing it. Chainable. */
   dontRelease(): WithoutOverlappingMiddleware
-  /** Seconds an overlapping job is released for - the `releaseAfter()` equivalent. Chainable. */
+  /** Seconds an overlapping job is released for. Chainable. */
   releaseAfter(seconds: number): WithoutOverlappingMiddleware
-  /** Auto-expire the lock after this many seconds - the `expireAfter()` equivalent. Chainable. */
+  /** Auto-expire the lock after this many seconds. Chainable. */
   expireAfter(seconds: number): WithoutOverlappingMiddleware
 }
 
@@ -194,7 +194,7 @@ export interface RateLimitedOptions {
 export interface RateLimitedMiddleware {
   /** The {@link JobMiddleware} call surface. */
   (job: Job, next: () => Promise<void>): Promise<void>
-  /** Drop a rate-limited job instead of releasing it - the `dontRelease()` equivalent. Chainable. */
+  /** Drop a rate-limited job instead of releasing it. Chainable. */
   dontRelease(): RateLimitedMiddleware
 }
 
@@ -262,13 +262,13 @@ export interface ThrottlesExceptionsOptions {
 export interface ThrottlesExceptionsMiddleware {
   /** The {@link JobMiddleware} call surface. */
   (job: Job, next: () => Promise<void>): Promise<void>
-  /** Only count exceptions the filter matches; others rethrow - the `when()` equivalent. Chainable. */
+  /** Only count exceptions the filter matches; others rethrow. Chainable. */
   when(filter: (error: unknown) => boolean): ThrottlesExceptionsMiddleware
-  /** Report each counted exception to the callback - the `report()` equivalent. Chainable. */
+  /** Report each counted exception to the callback. Chainable. */
   report(reporter: (error: unknown) => void): ThrottlesExceptionsMiddleware
-  /** Seconds a throwing job is released for before retrying - the `backoff()` equivalent. Chainable. */
+  /** Seconds a throwing job is released for before retrying. Chainable. */
   backoff(seconds: number): ThrottlesExceptionsMiddleware
-  /** Override the throttle key - the `by()` equivalent. Chainable. */
+  /** Override the throttle key. Chainable. */
   by(key: string): ThrottlesExceptionsMiddleware
 }
 

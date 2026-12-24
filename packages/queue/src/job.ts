@@ -1,8 +1,7 @@
 /**
  * The job seam. A {@link Job} is the unit of deferred work: subclasses implement {@link Job.handle}
  * (sync or async) and may set {@link Job.tries} to control how many attempts a queue driver makes
- * before treating the job as failed. They may also declare a {@link Job.uniqueId} (the
- * `ShouldBeUnique` equivalent) with an optional {@link Job.uniqueFor} lifetime, request a
+ * before treating the job as failed. They may also declare a {@link Job.uniqueId} with an optional {@link Job.uniqueFor} lifetime, request a
  * {@link Job.delay} or a {@link Job.backoff} between attempts, cap retries on distinct exceptions via
  * {@link Job.maxExceptions}, supply {@link Job.middleware} that wraps `handle()` (the
  * concept), and override {@link Job.failed} to react once
@@ -20,7 +19,7 @@
 export type JobMiddleware = (job: Job, next: () => Promise<void>) => Promise<void> | void
 
 /**
- * Compose a job's {@link Job.middleware} pipeline around a terminal action - the `Pipeline::send($job)->through($middleware)->then(...)` equivalent. Middleware run outermost-first
+ * Compose a job's {@link Job.middleware} pipeline around a terminal action. Middleware run outermost-first
  * (array order); each decides whether to `await next()`. Skipping `next` short-circuits the rest of
  * the pipeline and the terminal action. Shared by the queue drivers and {@link Batch} dispatch so
  * pipeline semantics never drift.
@@ -44,13 +43,13 @@ export function runThroughMiddleware(
  * failing workflow, report {@link JobBatch.progress}, or {@link JobBatch.add} follow-up jobs.
  */
 export interface JobBatch {
-  /** Mark the batch as cancelled - the `Batch::cancel()` equivalent. */
+  /** Mark the batch as cancelled. */
   cancel(): void
-  /** Whether the batch has been cancelled - the `Batch::cancelled()` equivalent. */
+  /** Whether the batch has been cancelled. */
   cancelled(): boolean
-  /** Percentage of jobs that have finished, `0` to `100` - the `Batch::progress()` equivalent. */
+  /** Percentage of jobs that have finished, `0` to `100`. */
   progress(): number
-  /** Append more jobs to the batch - the `Batch::add()` equivalent. */
+  /** Append more jobs to the batch. */
   add(jobs: Job | readonly Job[]): unknown
   /**
    * Driver seam: a queue driver calls this once the job finished successfully, so the batch can
@@ -94,7 +93,7 @@ export interface ChainLink {
  * all satisfy it.
  */
 export interface FailedJobStore {
-  /** Record a job whose attempts were exhausted, together with its final error. The `log` equivalent. */
+  /** Record a job whose attempts were exhausted, together with its final error. */
   log(job: Job, error: unknown): void
 }
 
@@ -107,7 +106,13 @@ export interface FailedJobStore {
  */
 export abstract class Job {
   /**
-   * Stable identifier used to deduplicate queued jobs - the `ShouldBeUnique::uniqueId` equivalent.
+   * The name a durable queue stores this job under. Defaults to the class name; set it when the
+   * class may be renamed or minified while jobs are still waiting.
+   */
+  static jobName?: string
+
+  /**
+   * Stable identifier used to deduplicate queued jobs.
    * When set, a driver refuses to enqueue another job carrying the same id while one is still
    * waiting (or until {@link Job.uniqueFor} elapses), so the work happens at most once. `undefined`
    * (the default) opts out of deduplication.
@@ -115,8 +120,7 @@ export abstract class Job {
   uniqueId?: string
 
   /**
-   * How long, in seconds, a {@link Job.uniqueId} lock is held - the `ShouldBeUnique::uniqueFor`
-   * equivalent. When set, a driver keeps the id reserved for this many seconds even after the job
+   * How long, in seconds, a {@link Job.uniqueId} lock is held. When set, a driver keeps the id reserved for this many seconds even after the job
    * completes, so a duplicate enqueued within the window is still refused. `undefined` (the default)
    * releases the lock as soon as the job finishes (success or final failure).
    */
@@ -157,14 +161,13 @@ export abstract class Job {
   maxExceptions?: number
 
   /**
-   * Run the job's work - the `handle` equivalent. May be synchronous or return a promise; drivers
+   * Run the job's work. May be synchronous or return a promise; drivers
    * always `await` the result. Throwing signals a failed attempt, which a driver may retry.
    */
   abstract handle(): Promise<void> | void
 
   /**
-   * Seconds a driver should wait before retrying this job after a failed attempt - the
-   * `$backoff`/`backoff()` equivalent. Return a single number to wait that many seconds before every
+   * Seconds a driver should wait before retrying this job after a failed attempt. Return a single number to wait that many seconds before every
    * retry, or an array to use per-attempt backoffs (the last entry repeats once exhausted). The base
    * returns `undefined`, meaning no backoff: a driver retries inline within a single drain rather than
    * re-queuing the job with a delay. A positive backoff makes the driver re-queue the job to become
@@ -175,7 +178,7 @@ export abstract class Job {
   }
 
   /**
-   * Return the middleware pipeline that wraps {@link Job.handle} - the `middleware()` equivalent.
+   * Return the middleware pipeline that wraps {@link Job.handle}.
    * Each {@link JobMiddleware} runs in array order, outermost first, around the call to `handle`.
    * The base returns an empty pipeline (no middleware); subclasses override to add cross-cutting
    * behaviour. A throw from `handle` (or any middleware) still counts as a failed attempt.
@@ -185,7 +188,7 @@ export abstract class Job {
   }
 
   /**
-   * Hook invoked once the job exhausts its {@link Job.tries} - the `failed(Throwable $e)` equivalent.
+   * Hook invoked once the job exhausts its {@link Job.tries}.
    * Receives the error from the final attempt. Drivers call this just before handing the job to a
    * {@link FailedJobStore}. The base is a no-op; subclasses override to send a notification, clean up,
    * etc. May be synchronous or async; drivers always `await` it.
@@ -195,8 +198,7 @@ export abstract class Job {
   }
 
   /**
-   * Ask the driver to put this job back on the queue, to be retried after `delaySeconds` - the
-   * `InteractsWithQueue::release()` equivalent. Meaningful while the job is being processed
+   * Ask the driver to put this job back on the queue, to be retried after `delaySeconds`. Meaningful while the job is being processed
    * (middleware such as `withoutOverlapping`/`rateLimited`/`throttlesExceptions` call it instead of
    * running `handle()`): the {@link ArrayQueue} re-queues the envelope with the delay (the release
    * does **not** consume an attempt), while the {@link SyncQueue} - which cannot defer - ignores it,
@@ -237,8 +239,7 @@ export abstract class Job {
   }
 
   /**
-   * The batch this job belongs to, or `undefined` when it was not dispatched as part of one - the
-   * `Batchable::batch()` equivalent. Attached automatically when the job is grouped into a `Batch`,
+   * The batch this job belongs to, or `undefined` when it was not dispatched as part of one. Attached automatically when the job is grouped into a `Batch`,
    * so `handle()` (and middleware such as `skipIfBatchCancelled`) can consult or cancel it.
    */
   batch(): JobBatch | undefined {
@@ -269,7 +270,7 @@ export interface QueuedJob {
   /** Absolute epoch-ms instant the job becomes available to work - `enqueuedAt + delaySeconds`. */
   availableAt: number
   /**
-   * Attempts already made before this envelope was (re-)queued - the `attempts()` equivalent. `0` (or
+   * Attempts already made before this envelope was (re-)queued. `0` (or
    * omitted) for a freshly pushed job; a driver increments it each time it re-queues the job after a
    * failed attempt with a {@link Job.backoff}.
    */

@@ -16,6 +16,10 @@
  * Exhausted jobs are routed to an injectable {@link FailedJobStore} (defaulting to an inspectable
  * {@link ArrayFailedJobStore}). A {@link QueueManager} resolves named `sync`/`array` connections.
  *
+ * {@link DurableQueue} keeps jobs outside the process, in a {@link DatabaseQueueStore} or a
+ * {@link RedisQueueStore}, so they survive restarts and any number of workers can share them. Jobs
+ * are stored as JSON and rebuilt through a {@link JobRegistry}.
+ *
  * Cross-cutting job behaviour ships as named middleware factories - {@link withoutOverlapping},
  * {@link rateLimited}, {@link throttlesExceptions}, {@link skip} and {@link skipIfBatchCancelled} -
  * over structural seams ({@link LockProvider}, {@link RateLimiterLike}) so no cache/rate-limiter
@@ -54,6 +58,32 @@ export {
   type QueuedJob,
   runThroughMiddleware,
 } from './job'
+export {
+  DurableQueue,
+  type DurableQueueOptions,
+  type JobOutcome,
+  type ListenOptions,
+  type UniqueLocks,
+  type WorkOptions,
+} from './durable-queue'
+export {
+  DatabaseFailedJobs,
+  type FailedJobRecord,
+  type FailedJobRecorder,
+  type FailedJobRow,
+} from './failed-jobs'
+export { type JobClass, type JobPayload, JobRegistry } from './serializer'
+export {
+  DatabaseQueueStore,
+  type DatabaseQueueStoreOptions,
+  type QueueDatabase,
+  type QueueDatabaseBinding,
+  type QueueRedisClient,
+  type QueueStore,
+  RedisQueueStore,
+  type RedisQueueStoreOptions,
+  type ReservedJob,
+} from './stores'
 export { type QueueFactory, QueueManager, type QueueManagerOptions } from './manager'
 export {
   type LockProvider,
@@ -76,6 +106,7 @@ export {
   type ArrayQueueOptions,
   type Clock,
   type FailedJob,
+  type PushQueue,
   type Queue,
   SyncQueue,
   type SyncQueueOptions,

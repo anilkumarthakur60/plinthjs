@@ -321,11 +321,12 @@ export class PasswordResetController extends Controller {
   }
 
   /** GET /reset-password/{token} - the page the emailed link opens. */
-  edit(request: Request): Response {
-    return view(request, 'auth.reset-password', {
-      token: request.param('token'),
-      email: request.query('email') ?? '',
-    })
+  async edit(request: Request): Promise<Response> {
+    const token = request.param('token') ?? ''
+    const email = String(request.query('email') ?? '')
+    if (!(await passwordBroker().tokenIsValid({ email }, token))) return this.linkExpired(email)
+    // Not kept by the browser, so Back does not show the form again once the link is used.
+    return view(request, 'auth.reset-password', { token, email }).header('Cache-Control', 'no-store')
   }
 
   /** POST /reset-password */
@@ -349,12 +350,14 @@ export class PasswordResetController extends Controller {
         await changePassword(user.getAuthIdentifier(), password)
       },
     )
-    if (result !== PasswordStatus.PasswordReset) {
-      return redirect('/forgot-password')
-        .withErrors({ email: 'That link has expired or was already used. Ask for a new one.' })
-        .withInput({ email })
-    }
+    if (result !== PasswordStatus.PasswordReset) return this.linkExpired(email)
     return redirect('/login').with('status', 'Your password is changed. Log in with the new one.')
+  }
+
+  private linkExpired(email: string): Response {
+    return redirect('/forgot-password')
+      .withErrors({ email: 'That link has expired or was already used. Ask for a new one.' })
+      .withInput({ email })
   }
 }
 `

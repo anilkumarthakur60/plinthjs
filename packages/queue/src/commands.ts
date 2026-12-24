@@ -1,11 +1,13 @@
 /** The `jobs` console commands. */
 import { setTimeout as sleep } from 'node:timers/promises'
+import { inspect } from 'node:util'
 
 import { Command } from '@plinthjs/console'
 
-import { DurableQueue } from './durable-queue'
+import { DurableQueue, jobName } from './durable-queue'
 import { WorkerControl } from './worker-control'
 
+import type { JobProgress } from './durable-queue'
 import type { DatabaseFailedJobs } from './failed-jobs'
 import type { CommandClass } from '@plinthjs/console'
 
@@ -72,6 +74,12 @@ export function queueCommands(options: QueueCommandsOptions): CommandClass[] {
         const stop = new AbortController()
         const work = {
           signal: stop.signal,
+          onProgress: (progress: JobProgress): void => {
+            const text = describe(progress)
+            if (progress.status === 'failed') this.error(text)
+            else if (progress.status === 'released') this.warn(text)
+            else this.line(text)
+          },
           ...(queues === undefined ? {} : { queues }),
           ...(maxJobs === undefined ? {} : { maxJobs }),
         }
@@ -286,10 +294,29 @@ async function delay(ms: number, signal: AbortSignal): Promise<void> {
   }
 }
 
-function jobName(payload: string): string {
-  try {
-    return (JSON.parse(payload) as { job?: string }).job ?? 'unknown'
-  } catch {
-    return 'unknown'
+/** One line of `jobs run`: the time, the job and what happened to it. */
+function describe({ status, job, queue, attempt, duration, error, retryIn }: JobProgress): string {
+  const now = new Date()
+  const time = [now.getHours(), now.getMinutes(), now.getSeconds()]
+    .map((part) => String(part).padStart(2, '0'))
+    .join(':')
+  const took =
+    duration < 1000 ? `${String(Math.round(duration))}ms` : `${(duration / 1000).toFixed(1)}s`
+  const message = error instanceof Error ? error.message : inspect(error)
+  const reason = error === undefined ? '' : `: ${message.split('\n')[0] ?? ''}`
+  const label = `${time}  ${job}${queue === 'default' ? '' : ` (${queue})`}`
+  switch (status) {
+    case 'running': {
+      return `${label}  running${attempt > 1 ? `, attempt ${String(attempt)}` : ''}`
+    }
+    case 'processed': {
+      return `${label}  done in ${took}`
+    }
+    case 'released': {
+      return `${label}  ${error === undefined ? 'put back' : `attempt ${String(attempt)} failed`}, ${retryIn === undefined || retryIn === 0 ? 'trying again' : `runs again in ${String(retryIn)}s`}${reason}`
+    }
+    case 'failed': {
+      return `${label}  failed after ${took}${reason}`
+    }
   }
 }

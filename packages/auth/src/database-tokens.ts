@@ -1,9 +1,8 @@
 /** Password-reset tokens kept in a database table, so every server and worker sees them. */
-import { randomBytes } from 'node:crypto'
+import { createHash, randomBytes } from 'node:crypto'
 
 import type { Authenticatable } from './contracts'
 import type { TokenRepository } from './passwords'
-import type { Hasher } from '@plinthjs/encryption'
 
 /** The part of a database connection {@link DatabaseTokenRepository} uses. */
 export interface TokenDatabase {
@@ -11,13 +10,15 @@ export interface TokenDatabase {
     sql: string,
     bindings?: readonly (string | number | null)[],
   ): Promise<Record<string, unknown>[]>
-  statement(sql: string, bindings?: readonly (string | number | null)[]): Promise<unknown>
+  /** Run a write. `changes` is the number of rows it affected. */
+  statement(
+    sql: string,
+    bindings?: readonly (string | number | null)[],
+  ): Promise<{ changes: number | bigint }>
 }
 
 /** Options for {@link DatabaseTokenRepository}. */
 export interface DatabaseTokenRepositoryOptions {
-  /** Hasher used to store token hashes (never the plaintext). */
-  hasher: Hasher
   /** Table name. Default `password_reset_tokens`. */
   table?: string
   /** Token lifetime in minutes. Default `60`. */
@@ -33,7 +34,8 @@ export interface DatabaseTokenRepositoryOptions {
 /**
  * A {@link TokenRepository} over a table with an `email` primary key, a `token` string and a
  * `created_at` integer (seconds since 1970, so no time zone is involved). Each user has one token at
- * most: a new one replaces the last.
+ * most: a new one replaces the last. Only a SHA-256 digest of the token is stored, which is enough
+ * for a value this long and random.
  */
 export class DatabaseTokenRepository implements TokenRepository {
   private readonly table: string
@@ -44,7 +46,7 @@ export class DatabaseTokenRepository implements TokenRepository {
 
   constructor(
     private readonly database: TokenDatabase,
-    private readonly options: DatabaseTokenRepositoryOptions,
+    options: DatabaseTokenRepositoryOptions = {},
   ) {
     this.table = options.table ?? 'password_reset_tokens'
     if (!/^[A-Za-z_][\w.]*$/.test(this.table)) {
@@ -61,16 +63,23 @@ export class DatabaseTokenRepository implements TokenRepository {
     await this.delete(user)
     await this.database.statement(
       `insert into ${this.table} (email, token, created_at) values (?, ?, ?)`,
-      [this.email(user), this.options.hasher.make(token), this.seconds()],
+      [this.email(user), digest(token), this.seconds()],
     )
     return token
   }
 
   async exists(user: Authenticatable, token: string): Promise<boolean> {
     const row = await this.find(user)
-    return (
-      row !== undefined && row.age < this.lifetime && this.options.hasher.check(token, row.token)
+    return row !== undefined && row.age < this.lifetime && row.token === digest(token)
+  }
+
+  async consume(user: Authenticatable, token: string): Promise<boolean> {
+    // One statement, so the database lets only one of several simultaneous calls delete the row.
+    const { changes } = await this.database.statement(
+      `delete from ${this.table} where email = ? and token = ? and created_at > ?`,
+      [this.email(user), digest(token), this.seconds() - this.lifetime],
     )
+    return Number(changes) > 0
   }
 
   async recentlyCreatedToken(user: Authenticatable): Promise<boolean> {
@@ -100,6 +109,10 @@ export class DatabaseTokenRepository implements TokenRepository {
   private seconds(): number {
     return Math.floor(this.now().getTime() / 1000)
   }
+}
+
+function digest(token: string): string {
+  return createHash('sha256').update(token).digest('hex')
 }
 
 function emailOf(user: Authenticatable): string {

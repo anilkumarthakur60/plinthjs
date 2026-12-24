@@ -100,7 +100,9 @@ router.post('/reset-password', async (request) => {
 })
 ```
 
-The credentials you pass, minus `token` and `password`, are used to find the user, so `{ email, token, password }` looks the user up by email. A token is single use: a second `reset()` with the same token returns `PasswordStatus.InvalidToken`.
+The credentials you pass, minus `token` and `password`, are used to find the user, so `{ email, token, password }` looks the user up by email. A token is single use: a second `reset()` with the same token returns `PasswordStatus.InvalidToken`, even when both arrive at the same moment. The token is used up just before your callback runs, so if the callback throws, the user needs a new link.
+
+Before showing the form, call `broker.tokenIsValid({ email }, token)` and send the visitor to ask for a new link when it returns `false`.
 
 Your callback does the actual persistence. Hash the password with your `Hasher` and write it through your user storage. With the actions from [Accounts](/security/accounts), `accounts.resetUserPassword().handle(...)` wraps this call for you and uses your repository.
 
@@ -126,7 +128,7 @@ const tokens = new ArrayTokenRepository({
 ```ts
 import { DatabaseTokenRepository, PasswordBroker } from '@plinthjs/auth'
 
-const tokens = new DatabaseTokenRepository(connection, { hasher, expireMinutes: 60 })
+const tokens = new DatabaseTokenRepository(connection, { expireMinutes: 60 })
 const broker = new PasswordBroker(users, tokens)
 ```
 

@@ -622,7 +622,8 @@ export function ForgotPassword() {
   )
 }
 `,
-  'pages/reset-password.tsx': String.raw`import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+  'pages/reset-password.tsx': String.raw`import { useEffect, useState } from 'react'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 
 import { api } from '../api'
 import { Field, Form, useForm } from '../form'
@@ -634,6 +635,21 @@ export function ResetPassword() {
   const [query] = useSearchParams()
   const { setNotice, setUser } = useSession()
   const navigate = useNavigate()
+  const email = query.get('email') ?? ''
+  const [state, setState] = useState<'checking' | 'valid' | 'expired'>('checking')
+
+  useEffect(() => {
+    let current = true
+    api<{ valid: boolean }>('POST', '/api/reset-password/check', { token, email }).then(
+      ({ valid }) => current && setState(valid ? 'valid' : 'expired'),
+      // Could not tell: show the form, which checks the link again.
+      () => current && setState('valid'),
+    )
+    return () => {
+      current = false
+    }
+  }, [token, email])
+
   const form = useForm(async (values) => {
     const { message } = await api<{ message: string }>('POST', '/api/reset-password', {
       ...values,
@@ -645,6 +661,18 @@ export function ResetPassword() {
     setNotice(message)
   })
 
+  if (state === 'checking') return null
+  if (state === 'expired') {
+    return (
+      <div className="narrow">
+        <h1>This link no longer works</h1>
+        <p>It has expired or was already used.</p>
+        <p>
+          <Link to="/forgot-password">Ask for a new link</Link>
+        </p>
+      </div>
+    )
+  }
   return (
     <div className="narrow">
       <h1>Choose a new password</h1>
@@ -656,7 +684,7 @@ export function ResetPassword() {
           label="Email"
           type="email"
           autoComplete="email"
-          defaultValue={query.get('email') ?? ''}
+          defaultValue={email}
         />
         <Field
           state={form}
@@ -1436,7 +1464,7 @@ const form = useForm(async (values) => {
 `,
   'pages/reset-password.vue': String.raw`<script setup lang="ts">
 /** The page the emailed link opens. */
-import { ref } from 'vue'
+import { onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import { api } from '../api'
@@ -1448,6 +1476,20 @@ import { notice, user } from '../session'
 const route = useRoute()
 const router = useRouter()
 const email = ref(String(route.query['email'] ?? ''))
+const state = ref<'checking' | 'valid' | 'expired'>('checking')
+
+onMounted(async () => {
+  try {
+    const { valid } = await api<{ valid: boolean }>('POST', '/api/reset-password/check', {
+      token: route.params['token'],
+      email: email.value,
+    })
+    state.value = valid ? 'valid' : 'expired'
+  } catch {
+    // Could not tell: show the form, which checks the link again.
+    state.value = 'valid'
+  }
+})
 
 const form = useForm(async (values) => {
   const { message } = await api<{ message: string }>('POST', '/api/reset-password', {
@@ -1462,7 +1504,12 @@ const form = useForm(async (values) => {
 </script>
 
 <template>
-  <div class="narrow">
+  <div v-if="state === 'expired'" class="narrow">
+    <h1>This link no longer works</h1>
+    <p>It has expired or was already used.</p>
+    <p><RouterLink to="/forgot-password">Ask for a new link</RouterLink></p>
+  </div>
+  <div v-else-if="state === 'valid'" class="narrow">
     <h1>Choose a new password</h1>
     <p>You will be logged out everywhere else.</p>
     <AppForm :state="form" button="Change password" wide>

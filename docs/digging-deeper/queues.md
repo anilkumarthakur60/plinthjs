@@ -305,6 +305,17 @@ await dispatch(new PublishPost(post.id))
 | `npx plinth jobs discard <id>`          | deletes one failed job; `jobs discard all` deletes them all             |
 | `npx plinth jobs clear`                 | deletes every waiting job                                               |
 
+The worker prints each job as it starts and ends:
+
+```
+14:03:41  SendVerificationEmail  running
+14:03:42  SendVerificationEmail  done in 1.2s
+14:03:42  PublishPost  running
+14:03:42  PublishPost  attempt 1 failed, runs again in 10s: Connection refused
+```
+
+To do something else with this, pass `onProgress` to the queue's `work()` or `listen()`.
+
 A worker keeps the code it started with, so restart it when you deploy.
 
 ### Setting it up yourself

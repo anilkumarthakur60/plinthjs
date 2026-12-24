@@ -82,7 +82,10 @@ function flatten(value: unknown, key: string): [string, string][] {
   }
   const empty = value === null || value === undefined || value === ''
   // The last part that is a name, so `previousKeys.0` counts as `previousKeys`.
-  const name = key.replace(/(\.\d+)+$/, '').split('.').at(-1)!
+  const name = key
+    .replace(/(\.\d+)+$/, '')
+    .split('.')
+    .at(-1)!
   if (!empty && SECRET.test(name)) return [[key, '(hidden)']]
   if (typeof value !== 'string') return [[key, String(value)]]
   // redis://user:password@host

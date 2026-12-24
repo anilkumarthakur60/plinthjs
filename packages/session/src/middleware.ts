@@ -146,7 +146,8 @@ export function verifyCsrfToken(options: CsrfOptions = {}): Middleware {
     }
     const res = await next(req)
     if (publishCookie) {
-      res.cookie(cookieName, token, {
+      // Read again: logging in or out during the request gives the session a new token.
+      res.cookie(cookieName, session.token(), {
         path: options.path ?? '/',
         sameSite: options.sameSite ?? 'Lax',
         ...(options.secure === undefined ? {} : { secure: options.secure }),

@@ -170,28 +170,38 @@ await guard.check(plainTextToken) // => false
 
 For a "revoke all my tokens" button, delete each of `await user.tokens()` by id.
 
-## Writing a store
+## Storing tokens in the database
 
-`ArrayTokenStore` does not survive a restart, so for production implement `TokenStore` against your database. The contract is four methods keyed by token id. Each may return its result directly or a promise (`MaybePromise<T>`), so a database client's async calls fit without any caching layer:
+`ArrayTokenStore` does not survive a restart. `DatabaseTokenStore` keeps the tokens in a table, through a `Connection` from `@plinthjs/database`:
 
 ```ts
-import type { PersonalAccessToken, TokenStore } from '@plinthjs/api-tokens'
+import { DatabaseTokenStore } from '@plinthjs/api-tokens'
 
-class DatabaseTokenStore implements TokenStore {
-  async find(id: string): Promise<PersonalAccessToken | undefined> {
-    /* look up the row, then PersonalAccessToken.from(row) */
-  }
-  async save(token: PersonalAccessToken): Promise<void> {
-    /* upsert token.toAttributes() */
-  }
-  async delete(id: string): Promise<void> {
-    /* remove the row */
-  }
-  async all(): Promise<PersonalAccessToken[]> {
-    /* every stored token */
-  }
-}
+const store = new DatabaseTokenStore(connection) // table: personal_access_tokens
+
+await store.deleteFor(user.id) // log a user out everywhere
+await store.deleteExpired() // run this from time to time
 ```
+
+The API starter uses it, and has the migration for the table:
+
+```ts
+await schema.create('personal_access_tokens', (table) => {
+  table.string('id', 36).primary()
+  table.string('name')
+  table.string('token', 64)
+  table.text('abilities')
+  table.string('tokenable_type').nullable()
+  table.string('tokenable_id', 36).nullable().index()
+  table.bigInteger('last_used_at').nullable()
+  table.bigInteger('expires_at').nullable()
+  table.bigInteger('created_at')
+})
+```
+
+## Writing a store
+
+To keep tokens somewhere else, implement `TokenStore`. It has four methods, `find(id)`, `save(token)`, `delete(id)` and `all()`, and each may return its result directly or as a promise.
 
 `PersonalAccessToken.from(attributes)` rebuilds a record from a row and `token.toAttributes()` gives you a plain object to save. The attributes are `id`, `name`, `tokenHash`, `abilities`, `createdAt`, and the optional `tokenableId`, `tokenableType`, `lastUsedAt`, and `expiresAt`.
 

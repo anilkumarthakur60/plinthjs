@@ -24,6 +24,7 @@ export {
   parseToken,
   TOKEN_SEPARATOR,
 } from './factory'
+export { DatabaseTokenStore, type TokenStoreDatabase } from './database-store'
 export { TokenGuard, hashesMatch } from './guard'
 export {
   type HasApiTokens,

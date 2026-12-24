@@ -16,7 +16,7 @@ The actions do only required-field checks. Format rules, uniqueness, password st
 
 ## In a generated application
 
-The web starter comes with working account pages, so start there and change what you need:
+Every starter comes with working accounts, so start there and change what you need:
 
 | Page                    | What it does                                                              |
 | ----------------------- | ------------------------------------------------------------------------- |
@@ -32,7 +32,26 @@ The web starter comes with working account pages, so start there and change what
 - **Requiring a confirmed address** is up to you: add `verified()` after `authenticate()` on a route.
 - **The two-factor secret** is encrypted with `APP_KEY`. When you change the key, keep the old one in `APP_PREVIOUS_KEYS`. The settings page shows the key as a QR code (`qrSvg()`), as text, and as a link for the authenticator app.
 
-The rest of this page describes the pieces those pages use.
+### The React, Vue and API starters
+
+These have the same features as JSON endpoints, in `src/routes/account.ts`. The React and Vue starters have pages for them in `src/resources/js/pages`.
+
+| Endpoint                                           | What it does                                               |
+| -------------------------------------------------- | ---------------------------------------------------------- |
+| `POST /api/register`, `/api/login`, `/api/logout`  | Sign up, log in and log out                                |
+| `POST /api/forgot-password`, `/api/reset-password` | Email a reset link, and set a new password with its token  |
+| `GET`, `PUT`, `DELETE /api/user`                   | The logged-in user (`null` for a guest)                    |
+| `PUT /api/user/password`                           | Change the password                                        |
+| `POST /api/verify-email`                           | Send the confirmation link again                           |
+| `POST`, `DELETE /api/user/two-factor`              | Start setting up two-factor authentication, or turn it off |
+| `POST /api/user/two-factor/confirm`                | Turn it on with a code; answers with the recovery codes    |
+
+- **An account with two-factor authentication** gets status 202 and `{ "two_factor": true }` from `/api/login`. Send the same request again with a `code`.
+- **Invalid input** is answered with status 422 and `errors`, keyed by field.
+- **React and Vue** use a session cookie. The API client in `src/resources/js/api.ts` sends the CSRF token.
+- **The API** answers a login with a `token`, to send as `Authorization: Bearer <token>`. Tokens are stored hashed and last as long as `tokens.expireDays` in `src/config/auth.ts`. Set `FRONTEND_URL` to the website or app that uses the API: password reset links open `/reset-password/{token}?email=` there.
+
+The rest of this page describes the pieces the starters use.
 
 ## Setting up
 

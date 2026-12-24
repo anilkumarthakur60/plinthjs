@@ -622,10 +622,25 @@ describe('accounts in the web starter', () => {
     expect(fs.files.get('/members/src/support/account.ts')).toContain("'app.url'")
   })
 
-  it('leaves the api starter without them', () => {
+  it.each([
+    ['api', undefined, 'DatabaseTokenStore'],
+    ['web', 'react', 'SessionManager'],
+    ['web', 'vue', 'SessionManager'],
+  ] as const)('gives the %s %s starter JSON endpoints instead', (stack, frontend, binds) => {
     const fs = new MemoryFs()
-    const written = scaffold({ name: 'service', stack: 'api', targetDir: '/service', fs })
-    expect(written.some((file) => file.includes('password-reset'))).toBe(false)
+    const written = scaffold({
+      name: 'service',
+      stack,
+      ...(frontend === undefined ? {} : { frontend }),
+      targetDir: '/service',
+      fs,
+    })
+    expect(new Set(written).size).toBe(written.length)
+    expect(written).toContain('src/controllers/account-controller.ts')
+    expect(written).not.toContain('src/resources/views/settings.html')
+    const provider = fs.files.get('/service/src/providers/auth-service-provider.ts')
+    expect(provider).toContain(binds)
+    expect(fs.files.get('/service/src/routes/account.ts')).toContain("routes.post('/login'")
   })
 })
 

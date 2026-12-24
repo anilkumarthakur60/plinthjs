@@ -55,7 +55,8 @@ export class Browser {
   }
 }
 
-export async function accountScenario(cwd, port, environment = {}) {
+/** Starts the app, and reads the links it emails from its output. */
+function harness(cwd, port, environment) {
   const problems = []
   const origin = `http://127.0.0.1:${port}`
   let output = ''
@@ -107,6 +108,17 @@ export async function accountScenario(cwd, port, environment = {}) {
     return undefined
   }
 
+  const tail = () => output.slice(-3000)
+  const running = () => server?.exitCode === null
+  return { problems, origin, start, stop, check, link, tail, running }
+}
+
+export async function accountScenario(cwd, port, environment = {}) {
+  const { problems, origin, start, stop, check, link, tail, running } = harness(
+    cwd,
+    port,
+    environment,
+  )
   const email = 'ada+test@example.com'
   const laptop = new Browser(origin)
   const phone = new Browser(origin)
@@ -244,8 +256,214 @@ export async function accountScenario(cwd, port, environment = {}) {
   } catch (error) {
     problems.push(String(error?.stack ?? error))
   } finally {
-    if (server?.exitCode === null) await stop()
+    if (running()) await stop()
   }
-  if (problems.length > 0) console.error(output.slice(-3000))
+  if (problems.length > 0) console.error(tail())
+  return problems
+}
+
+/** Calls the JSON account endpoints with session cookies, or with an access token. */
+class Client {
+  constructor(origin, usesTokens) {
+    this.origin = origin
+    this.usesTokens = usesTokens
+    this.cookies = new Map()
+    this.token = undefined
+  }
+
+  async call(method, path, body) {
+    const response = await fetch(new URL(path, this.origin), {
+      method,
+      redirect: 'manual',
+      headers: {
+        accept: 'application/json',
+        ...(body === undefined ? {} : { 'content-type': 'application/json' }),
+        ...(this.token === undefined ? {} : { authorization: `Bearer ${this.token}` }),
+        ...(this.usesTokens
+          ? {}
+          : {
+              cookie: [...this.cookies].map((c) => c.join('=')).join('; '),
+              'x-xsrf-token': decodeURIComponent(this.cookies.get('XSRF-TOKEN') ?? ''),
+            }),
+      },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    })
+    for (const line of response.headers.getSetCookie()) {
+      const [name, ...value] = line.split(';')[0].split('=')
+      if (/max-age=0/i.test(line)) this.cookies.delete(name)
+      else this.cookies.set(name, value.join('='))
+    }
+    const text = await response.text()
+    const json = text.startsWith('{') ? JSON.parse(text) : {}
+    if (json.token !== undefined) this.token = json.token
+    return { status: response.status, json, location: response.headers.get('location'), text }
+  }
+
+  /** The signed-in user, or null. */
+  async user() {
+    return (await this.call('GET', '/api/user')).json.user
+  }
+}
+
+/** The same journey as accountScenario, for the starters that answer JSON. */
+export async function accountApiScenario(cwd, port, usesTokens, environment = {}) {
+  const { problems, origin, start, stop, check, link, tail, running } = harness(
+    cwd,
+    port,
+    environment,
+  )
+  const email = 'ada+api@example.com'
+  const client = async () => {
+    const made = new Client(origin, usesTokens)
+    if (!usesTokens) await made.call('GET', '/')
+    return made
+  }
+  const error = (answer, field) => answer.json.errors?.[field]?.[0] ?? ''
+  try {
+    await start()
+    const laptop = await client()
+    const phone = await client()
+    let answer = await laptop.call('GET', '/api/user')
+    check('a guest has no user', answer.status === 200 && answer.json.user === null, answer.status)
+    answer = await laptop.call('PUT', '/api/user', { name: 'X', email })
+    check('a guest gets 401', answer.status === 401, answer.status)
+    if (!usesTokens) {
+      const forged = new Client(origin, false)
+      answer = await forged.call('POST', '/api/login', { email, password: 'x' })
+      check('a request without the CSRF token is refused', answer.status === 419, answer.status)
+      answer = await laptop.call('GET', '/settings')
+      check('a page address serves the frontend', answer.text.includes('id="app"'), answer.status)
+      answer = await laptop.call('GET', '/api/nothing')
+      check('an unknown API address is a 404', answer.status === 404, answer.status)
+    }
+    answer = await laptop.call('POST', '/api/register', { name: '', email: 'no', password: 'x' })
+    check('sign up says what is wrong', answer.status === 422 && error(answer, 'email') !== '')
+    const account = { name: 'Ada', email, password: 'first-pass' }
+    answer = await laptop.call('POST', '/api/register', {
+      ...account,
+      password_confirmation: 'first-pass',
+    })
+    check(
+      'sign up logs in',
+      answer.status === 201 && (await laptop.user())?.email === email,
+      `${answer.status} ${answer.text.slice(0, 200)}`,
+    )
+    check('and never shows the password hash', !answer.text.includes('scrypt'))
+
+    const verify = await link('/verify-email/')
+    answer = await phone.call('GET', verify.slice(0, -4) + '0000')
+    check(
+      'a changed confirmation link is refused',
+      usesTokens ? answer.status === 403 : answer.location === '/dashboard?verified=no',
+    )
+    await phone.call('GET', verify)
+    check('the emailed link confirms the address', !!(await laptop.user())?.email_verified_at)
+
+    answer = await phone.call('POST', '/api/login', {
+      email,
+      password: 'first-pass',
+      remember: '1',
+    })
+    check('login works on a second device', answer.json.user?.name === 'Ada', answer.status)
+    if (!usesTokens) {
+      phone.cookies = new Map([...phone.cookies].filter(([name]) => name === 'plinth_remember'))
+      check('a remembered device logs back in', (await phone.user())?.email === email)
+    }
+
+    const visitor = await client()
+    answer = await visitor.call('POST', '/api/forgot-password', { email: 'nobody@example.com' })
+    const other = await visitor.call('POST', '/api/forgot-password', { email })
+    check(
+      'forgot password answers the same for any address',
+      answer.status === 200 && answer.text === other.text,
+      answer.status,
+    )
+    const reset = new URL(await link('/reset-password/'), origin)
+    const fields = {
+      token: reset.pathname.split('/').at(-1),
+      email: reset.searchParams.get('email'),
+      password: 'second-pass',
+      password_confirmation: 'second-pass',
+    }
+    answer = await visitor.call('POST', '/api/reset-password', fields)
+    check('the reset link sets a new password', answer.status === 200, answer.status)
+    answer = await visitor.call('POST', '/api/reset-password', fields)
+    check('and works once', answer.status === 422, answer.status)
+    check(
+      'a reset logs out every device',
+      (await laptop.user()) === null && (await phone.user()) === null,
+    )
+
+    await stop()
+    await start() // also empties the rate limiter
+
+    answer = await laptop.call('POST', '/api/login', { email, password: 'first-pass' })
+    check('the old password no longer works', answer.status === 422, answer.status)
+    answer = await laptop.call('POST', '/api/login', { email, password: 'second-pass' })
+    check('the new password works', answer.status === 200, answer.status)
+    answer = await laptop.call('PUT', '/api/user', { name: 'Ada', email: 'new@example.com' })
+    check('changing the email needs the password', error(answer, 'current_password') !== '')
+    answer = await laptop.call('PUT', '/api/user', { name: 'Ada L', email })
+    check('changing the name does not', answer.json.user?.name === 'Ada L', answer.status)
+
+    answer = await laptop.call('POST', '/api/user/two-factor', { current_password: 'nope' })
+    check('two-factor needs the password', answer.status === 422, answer.status)
+    answer = await laptop.call('POST', '/api/user/two-factor', { current_password: 'second-pass' })
+    check('two-factor gives a key and a QR code', answer.json.qr?.startsWith('<svg'), answer.status)
+    const totp = new TwoFactorAuthenticationProvider()
+    answer = await laptop.call('POST', '/api/user/two-factor/confirm', {
+      code: totp.getCurrentOtp((answer.json.key ?? '').replaceAll(' ', '')),
+    })
+    const recovery = answer.json.recovery_codes
+    check('a code turns it on and gives recovery codes', recovery?.length === 8, answer.status)
+
+    const login = { email, password: 'second-pass' }
+    answer = await phone.call('POST', '/api/login', login)
+    check(
+      'login now asks for a code',
+      answer.status === 202 && answer.json.two_factor === true && (await phone.user()) === null,
+      answer.status,
+    )
+    answer = await phone.call('POST', '/api/login', { ...login, code: '000000' })
+    check('a wrong code is refused', error(answer, 'code') !== '', answer.status)
+    answer = await phone.call('POST', '/api/login', { ...login, code: recovery?.[0] ?? '' })
+    check('a recovery code logs in', answer.json.user?.two_factor === true, answer.status)
+
+    answer = await laptop.call('PUT', '/api/user/password', {
+      current_password: 'second-pass',
+      password: 'third-pass',
+      password_confirmation: 'third-pass',
+    })
+    check(
+      'changing the password keeps this device',
+      (await laptop.user())?.email === email,
+      answer.status,
+    )
+    check('and logs out the others', (await phone.user()) === null)
+    answer = await laptop.call('POST', '/api/logout')
+    check(
+      'logging out works',
+      answer.status === 200 && (await laptop.user()) === null,
+      answer.status,
+    )
+
+    await stop()
+    await start()
+    const last = { email, password: 'third-pass', code: recovery?.[1] ?? '' }
+    await laptop.call('POST', '/api/login', last)
+    answer = await laptop.call('DELETE', '/api/user', { current_password: 'third-pass' })
+    check(
+      'the account can be deleted',
+      answer.status === 200 && (await laptop.user()) === null,
+      answer.status,
+    )
+    answer = await laptop.call('POST', '/api/login', { email, password: 'third-pass' })
+    check('and is gone', answer.status === 422, answer.status)
+  } catch (error_) {
+    problems.push(String(error_?.stack ?? error_))
+  } finally {
+    if (running()) await stop()
+  }
+  if (problems.length > 0) console.error(tail())
   return problems
 }

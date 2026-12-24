@@ -9,7 +9,7 @@
  */
 
 /** The mark: three stacked slabs, a plinth seen from the front. */
-const MARK =
+export const MARK: string =
   '<svg class="mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3h8v5H8zM5 10h14v5H5zM2 17h20v5H2z" /></svg>'
 
 /** The mark as a favicon. */
@@ -577,6 +577,16 @@ main {
   overflow-wrap: anywhere;
 }
 
+.link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
 .qr {
   max-width: 13rem;
   margin-bottom: 1rem;
@@ -992,167 +1002,7 @@ export const spaShell: string = `<!doctype html>
   </body>
 </html>`
 
-const spaSteps = (component: string): string => `
+export const spaSteps = (component: string): string => `
           <li><strong>Edit this page</strong> <span><code>${component}</code></span></li>
           <li><strong>Change the API</strong> <span><code>src/controllers/home-controller.ts</code></span></li>
           <li><strong>Add an endpoint</strong> <span>Point a URL at a controller in <code>src/routes/web.ts</code></span></li>`
-
-export const reactApp: string = `import '../css/app.css'
-
-import { StrictMode, useEffect, useState } from 'react'
-import { createRoot } from 'react-dom/client'
-
-type Reply = { state: 'loading' } | { state: 'ready'; message: string } | { state: 'failed' }
-
-function useMessage(): Reply {
-  const [reply, setReply] = useState<Reply>({ state: 'loading' })
-
-  useEffect(() => {
-    const controller = new AbortController()
-    fetch('/api/message', { signal: controller.signal })
-      .then((response) => {
-        if (!response.ok) throw new Error(String(response.status))
-        return response.json() as Promise<{ message: string }>
-      })
-      .then(({ message }) => {
-        setReply({ state: 'ready', message })
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) setReply({ state: 'failed' })
-      })
-    return () => {
-      controller.abort()
-    }
-  }, [])
-
-  return reply
-}
-
-function App() {
-  const reply = useMessage()
-
-  return (
-    <>
-      <header className="site-header">
-        <div className="wrap">
-          <a className="brand" href="/">
-            ${MARK.replace('class=', 'className=')}
-            <span>{{name}}</span>
-          </a>
-          <nav className="site-nav" aria-label="Plinth">
-            <a className="button" href="https://plinthjs.vercel.app">
-              Docs
-            </a>
-          </nav>
-        </div>
-      </header>
-      <main>
-        <div className="wrap">
-          <section className="intro intro-split">
-            <div>
-              <h1>{{name}} is up and running</h1>
-              <p className="lead">
-                This is your new Plinth app with a React frontend. The page is built by Vite, and the
-                panel shows a reply from your own API.
-              </p>
-            </div>
-            <section className="panel" aria-labelledby="api">
-              <h2 id="api">Reply from the API</h2>
-              <dl className="facts">
-                <div>
-                  <dt>Request</dt>
-                  <dd>
-                    <code>GET /api/message</code>
-                  </dd>
-                </div>
-                <div>
-                  <dt>Reply</dt>
-                  <dd aria-live="polite">
-                    {reply.state === 'loading' && 'Waiting for the server…'}
-                    {reply.state === 'ready' && reply.message}
-                    {reply.state === 'failed' &&
-                      'No reply. Check that the server is running with npm run dev, then reload.'}
-                  </dd>
-                </div>
-              </dl>
-            </section>
-          </section>
-          <h2 className="steps-title">Where to go next</h2>
-          <ol className="steps">${spaSteps('src/resources/js/app.tsx').replaceAll('\n  ', '\n    ')}
-          </ol>
-        </div>
-      </main>
-    </>
-  )
-}
-
-const container = document.querySelector('#app')
-if (container) {
-  createRoot(container).render(
-    <StrictMode>
-      <App />
-    </StrictMode>,
-  )
-}
-`
-
-export const vueApp: string = `<script setup lang="ts">
-import { onMounted, ref } from 'vue'
-
-const message = ref('Waiting for the server…')
-
-onMounted(async () => {
-  try {
-    const response = await fetch('/api/message')
-    if (!response.ok) throw new Error(String(response.status))
-    const data = (await response.json()) as { message: string }
-    message.value = data.message
-  } catch {
-    message.value = 'No reply. Check that the server is running with npm run dev, then reload.'
-  }
-})
-</script>
-
-<template>
-  <header class="site-header">
-    <div class="wrap">
-      <a class="brand" href="/">
-        ${MARK}
-        <span>{{name}}</span>
-      </a>
-      <nav class="site-nav" aria-label="Plinth">
-        <a class="button" href="https://plinthjs.vercel.app">Docs</a>
-      </nav>
-    </div>
-  </header>
-  <main>
-    <div class="wrap">
-      <section class="intro intro-split">
-        <div>
-          <h1>{{name}} is up and running</h1>
-          <p class="lead">
-            This is your new Plinth app with a Vue frontend. The page is built by Vite, and the panel
-            shows a reply from your own API.
-          </p>
-        </div>
-        <section class="panel" aria-labelledby="api">
-          <h2 id="api">Reply from the API</h2>
-          <dl class="facts">
-            <div>
-              <dt>Request</dt>
-              <dd><code>GET /api/message</code></dd>
-            </div>
-            <div>
-              <dt>Reply</dt>
-              <dd aria-live="polite">{{ message }}</dd>
-            </div>
-          </dl>
-        </section>
-      </section>
-      <h2 class="steps-title">Where to go next</h2>
-      <ol class="steps">${spaSteps('src/resources/js/App.vue').replaceAll('\n  ', '\n')}
-      </ol>
-    </div>
-  </main>
-</template>
-`

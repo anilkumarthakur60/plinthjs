@@ -47,6 +47,10 @@ export interface StartSessionOptions {
   cookie?: string
   /** Cookie `Max-Age` in seconds. Defaults to 7200 (two hours). */
   lifetime?: number
+  /** Leave out `Max-Age`, so the browser drops the cookie when it closes. Defaults to `false`. */
+  expireOnClose?: boolean
+  /** Hide the cookie from JavaScript. Defaults to `true`. */
+  httpOnly?: boolean
   /** Mark the cookie `Secure`. Defaults to `false`. */
   secure?: boolean
   /** Cookie `SameSite` policy. Defaults to `Lax`. */
@@ -83,9 +87,9 @@ export function startSession(
         else session.flash(key, value)
       }
       res.cookie(cookieName, session.getId(), {
-        maxAge: lifetime,
+        ...(options.expireOnClose === true ? {} : { maxAge: lifetime }),
         path,
-        httpOnly: true,
+        httpOnly: options.httpOnly ?? true,
         sameSite,
         secure,
         ...(domain === undefined ? {} : { domain }),

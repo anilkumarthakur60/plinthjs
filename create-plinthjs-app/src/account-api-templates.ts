@@ -27,7 +27,7 @@ function without(text: string, start: string, end: string): string {
 export const supportAccountSpa: string = adapt(
   without(supportAccount, '/** Log in and go to the dashboard', '/**\n * Set a new password.'),
   [
-    ["import { auth, REMEMBER_COOKIE } from './auth.js'\n", ''],
+    ["import { auth, cookieOptions, rememberCookie } from './auth.js'\n", ''],
     ["import { redirect } from './http.js'\n", ''],
     ["import type { Request, Response } from '@plinthjs/http'\n", ''],
   ],
@@ -88,8 +88,7 @@ import { Response } from '@plinthjs/http'
 import { session } from '@plinthjs/session'
 
 import { twoFactor, users } from './account.js'
-import { auth, currentUser, REMEMBER_COOKIE } from './auth.js'
-import { app } from './container.js'
+import { auth, cookieOptions, currentUser, rememberCookie } from './auth.js'
 
 import type { AccountUser } from '@plinthjs/accounts'
 import type { Request } from '@plinthjs/http'
@@ -105,21 +104,20 @@ export async function signIn(
   guard.login(user, options.remember)
   const response = Response.json({ user: publicUser(user) }, options.status)
   if (options.remember !== true) return response
-  return response.cookie(REMEMBER_COOKIE, await guard.remember(user), {
+  return response.cookie(rememberCookie(), await guard.remember(user), {
+    ...cookieOptions(),
     maxAge: guard.getRememberDuration() * 60,
     httpOnly: true,
-    sameSite: 'Lax',
-    secure: app().config.boolean('session.secure', false),
   })
 }
 
 export async function signOut(request: Request): Promise<Response> {
   await auth(request).logout()
   session(request).invalidate()
-  return Response.json({ user: null }).cookie(REMEMBER_COOKIE, '', {
+  return Response.json({ user: null }).cookie(rememberCookie(), '', {
+    ...cookieOptions(),
     maxAge: 0,
     httpOnly: true,
-    sameSite: 'Lax',
   })
 }
 
@@ -230,6 +228,7 @@ import { Controller } from './controller.js'
 import { SendPasswordResetEmail } from '../jobs/send-password-reset-email.js'
 import { SendVerificationEmail } from '../jobs/send-verification-email.js'
 import { changePassword, hasher, passwordBroker, queueEmail, twoFactor, users } from '../support/account.js'
+import { app } from '../support/container.js'
 import { limiter } from '../support/http.js'
 import { signIn, signOut } from '../support/sign-in.js'
 
@@ -288,10 +287,10 @@ export class AuthController extends Controller {
       if (code === '') return Response.json({ two_factor: true }, 202)
       // Counted per account, so changing IP address gives no extra guesses.
       const key = 'two-factor|' + String(user.getAuthIdentifier())
-      if (limiter.tooManyAttempts(key, 5)) {
+      if (limiter.tooManyAttempts(key, app().config.integer('auth.twoFactor.attempts', 5))) {
         throw new HttpException(429, 'Too many attempts. Wait a few minutes and try again.')
       }
-      limiter.hit(key, 300)
+      limiter.hit(key, app().config.integer('auth.twoFactor.seconds', 300))
       if (!(await twoFactor().challenge(user, code))) {
         throw new ValidationError({
           code: ['That code is not right. Check the time on your phone and try again.'],
@@ -467,7 +466,7 @@ export class AccountController extends Controller {
     const key = await twoFactor().enable(user)
     const url = twoFactor()
       .getProvider()
-      .qrCodeUrl(app().config.string('app.name', '{{name}}'), String(user.getAttribute('email')), key)
+      .qrCodeUrl(app().config.string('app.name'), String(user.getAttribute('email')), key)
     return Response.json({
       key: (key.match(/.{1,4}/g) ?? []).join(' '),
       url,
@@ -533,7 +532,7 @@ export const accountControllerApi: string = adapt(accountController, [
   ],
 ])
 
-export const routesAccount: string = String.raw`/** The account endpoints. The forms that check a password take 5 tries a minute. */
+export const routesAccount: string = String.raw`/** The account endpoints. How often each may be called is set in config/auth.ts. */
 import { AccountController } from '../controllers/account-controller.js'
 import { AuthController } from '../controllers/auth-controller.js'
 import { authenticate } from '../middleware/authenticate.js'
@@ -549,14 +548,14 @@ export function registerAccountRoutes(router: Router): void {
     routes.post('/login', [AuthController, 'login']).middleware(throttleAuth()).name('login')
     routes.post('/logout', [AuthController, 'logout']).name('logout')
     routes.post('/forgot-password', [AuthController, 'forgotPassword']).middleware(throttleAuth()).name('password.email')
-    routes.post('/reset-password/check', [AuthController, 'checkResetLink']).middleware(throttleAuth(20))
+    routes.post('/reset-password/check', [AuthController, 'checkResetLink']).middleware(throttleAuth('resetLink'))
     routes.post('/reset-password', [AuthController, 'resetPassword']).middleware(throttleAuth()).name('password.update')
     routes.get('/user', [AccountController, 'show']).name('user')
   })
 
   router.group({ prefix: '/api', middleware: [authenticate()] }, (routes) => {
     routes.post('/verify-email', [AccountController, 'sendVerification']).middleware(throttleAuth()).name('verification.send')
-    routes.put('/user', [AccountController, 'update']).middleware(throttleAuth(20)).name('user.update')
+    routes.put('/user', [AccountController, 'update']).middleware(throttleAuth('settings')).name('user.update')
     routes.put('/user/password', [AccountController, 'updatePassword']).middleware(throttleAuth()).name('user.password')
     routes.delete('/user', [AccountController, 'destroy']).middleware(throttleAuth()).name('user.destroy')
     routes.post('/user/two-factor', [AccountController, 'enableTwoFactor']).middleware(throttleAuth()).name('two-factor.enable')

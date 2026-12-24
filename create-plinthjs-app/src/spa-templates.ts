@@ -204,6 +204,7 @@ export function GuestOnly() {
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom'
 
 import { api } from './api'
+import { APP_NAME } from './app-name'
 import { useSession } from './session'
 
 export function Layout() {
@@ -239,7 +240,7 @@ export function Layout() {
         <div className="wrap">
           <Link className="brand" to="/">
             ${REACT_MARK}
-            <span>{{name}}</span>
+            <span>{APP_NAME}</span>
           </Link>
           <nav className="site-nav" aria-label="Main">
             {user && (
@@ -273,7 +274,7 @@ export function Layout() {
       </main>
       <footer className="site-footer">
         <div className="wrap">
-          <span>{{name}}</span>
+          <span>{APP_NAME}</span>
           <nav aria-label="Plinth">
             <a href="https://plinthjs.vercel.app">Plinth docs</a>
             <a href="https://github.com/anilkumarthakur60/plinthjs">GitHub</a>
@@ -417,6 +418,7 @@ export function Field({ label, state, hint, type = 'text', ...input }: FieldProp
   'pages/home.tsx': String.raw`import { useEffect, useState } from 'react'
 
 import { api } from '../api'
+import { APP_NAME } from '../app-name'
 
 export function Home() {
   const [reply, setReply] = useState('Waiting for the server…')
@@ -436,7 +438,7 @@ export function Home() {
     <>
       <section className="intro intro-split">
         <div>
-          <h1>{{name}} is up and running</h1>
+          <h1>{APP_NAME} is up and running</h1>
           <p className="lead">
             This is your new Plinth app with a React frontend. Sign up to see the account pages, or
             start changing this one.
@@ -483,6 +485,7 @@ export function NotFound() {
 import { Link } from 'react-router-dom'
 
 import { api, type User } from '../api'
+import { APP_NAME } from '../app-name'
 import { Field, Form, useForm } from '../form'
 import { useSession } from '../session'
 
@@ -525,7 +528,7 @@ export function Login() {
   return (
     <div className="narrow" key="password">
       <h1>Log in</h1>
-      <p>Welcome back to {{name}}.</p>
+      <p>Welcome back to {APP_NAME}.</p>
       <Form state={form} button="Log in" wide>
         <Field state={form} name="email" label="Email" type="email" autoComplete="email" autoFocus />
         <Field
@@ -1223,6 +1226,7 @@ const error = computed(() => props.state.errors[props.name])
 import { RouterLink, RouterView, useRouter } from 'vue-router'
 
 import { api } from './api'
+import { APP_NAME } from './app-name'
 import { notice, user } from './session'
 
 const router = useRouter()
@@ -1244,7 +1248,7 @@ async function logOut() {
     <div class="wrap">
       <RouterLink class="brand" to="/">
         ${MARK}
-        <span>{{name}}</span>
+        <span>{{ APP_NAME }}</span>
       </RouterLink>
       <nav class="site-nav" aria-label="Main">
         <template v-if="user">
@@ -1268,7 +1272,7 @@ async function logOut() {
   </main>
   <footer class="site-footer">
     <div class="wrap">
-      <span>{{name}}</span>
+      <span>{{ APP_NAME }}</span>
       <nav aria-label="Plinth">
         <a href="https://plinthjs.vercel.app">Plinth docs</a>
         <a href="https://github.com/anilkumarthakur60/plinthjs">GitHub</a>
@@ -1281,6 +1285,7 @@ async function logOut() {
 import { onMounted, ref } from 'vue'
 
 import { api } from '../api'
+import { APP_NAME } from '../app-name'
 
 const reply = ref('Waiting for the server…')
 
@@ -1297,7 +1302,7 @@ onMounted(async () => {
 <template>
   <section class="intro intro-split">
     <div>
-      <h1>{{name}} is up and running</h1>
+      <h1>{{ APP_NAME }} is up and running</h1>
       <p class="lead">
         This is your new Plinth app with a Vue frontend. Sign up to see the account pages, or start
         changing this one.
@@ -1335,6 +1340,7 @@ import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 
 import { api, type User } from '../api'
+import { APP_NAME } from '../app-name'
 import AppField from '../components/app-field.vue'
 import AppForm from '../components/app-form.vue'
 import { useForm } from '../form'
@@ -1371,7 +1377,7 @@ const form = useForm(async (values) => {
   </div>
   <div v-else key="password" class="narrow">
     <h1>Log in</h1>
-    <p>Welcome back to {{name}}.</p>
+    <p>Welcome back to {{ APP_NAME }}.</p>
     <AppForm :state="form" button="Log in" wide>
       <AppField :state="form" name="email" label="Email" type="email" autocomplete="email" autofocus />
       <AppField
@@ -1811,3 +1817,7 @@ const remove = useForm(async (values) => {
 </template>
 `,
 }
+
+export const appNameModule = `/** APP_NAME of .env, which the server writes into the page. */
+export const APP_NAME = document.querySelector<HTMLElement>('#app')?.dataset['name'] ?? ''
+`

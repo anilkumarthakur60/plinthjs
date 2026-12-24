@@ -100,15 +100,39 @@ export default {
   env: env('APP_ENV', 'production'),
   debug: env('APP_DEBUG', false),
   url: env('APP_URL', 'http://localhost'),
-  timezone: 'UTC',
+  host: env('APP_HOST', ''),
+  port: env('PORT', 3000),
+  trustedProxies: env('TRUSTED_PROXIES', ''),
+  maxBodyKb: env('APP_MAX_BODY_KB', 1024),
+  timezone: env('APP_TIMEZONE', 'UTC'),
   locale: env('APP_LOCALE', 'en'),
-  fallbackLocale: env('APP_FALLBACK_LOCALE', 'en'),
   key: env('APP_KEY', ''),
-  cipher: 'aes-256-gcm',
+  // ...
 }
 ```
 
-The scaffold ships these files: `app`, `auth`, `cache`, `database`, `filesystems`, `hashing`, `logging`, `mail`, `queue`, `redis`, `services`, and `session`. They are loaded in `src/bootstrap/app.ts`, which imports each one and passes them to the `Application` under a key named after the file:
+Everything you can set is in one of these files, and the rest of the app reads it from there:
+
+| File          | What it controls                                                                                 |
+| ------------- | ------------------------------------------------------------------------------------------------ |
+| `app`         | Name, environment, URL, address and port, trusted proxies, body size, time zone, language, key   |
+| `auth`        | Password reset and confirmation links, "Remember me", login limits, two-factor steps, API tokens |
+| `cache`       | The cache stores and the default one                                                             |
+| `cors`        | API starter: which websites may call it from a browser                                           |
+| `database`    | Connections, pool size, collation, foreign keys, the migrations table                            |
+| `filesystems` | The disks `disk()` opens                                                                         |
+| `hashing`     | How much work hashing a password takes                                                           |
+| `logging`     | Log channels and levels                                                                          |
+| `mail`        | Mailers and the sender                                                                           |
+| `queue`       | Connections, the queues a worker runs, retry time, job history, who may open `/jobs`             |
+| `redis`       | Redis servers                                                                                    |
+| `services`    | Empty: a place for the keys of other services you use                                            |
+| `session`     | Where sessions are kept, how long, and the cookie                                                |
+| `view`        | HTML starter: where the views are and whether they are cached                                    |
+
+Settings that differ between machines read a variable of `.env`; change the others in the file itself. When a task runs is in `src/routes/schedule.ts`, and how often a job is tried is in its class.
+
+They are loaded in `src/bootstrap/app.ts`, which imports each one and passes them to the `Application` under a key named after the file:
 
 ```ts
 const app = new Application({
@@ -123,10 +147,6 @@ const app = new Application({
 ```
 
 That is why `app.name` and `database.default` work as dot-paths. To add a new configuration area, create a file in `src/config/`, import it in `bootstrap/app.ts`, and add it to the `config` object.
-
-::: info
-The config files describe settings for the packages your app uses. A file such as `src/config/mail.ts` takes effect only when your code reads it, typically from a [service provider](/concepts/providers) that builds a mailer. The generated app reads `app`, `database`, `session`, and `logging`; the others are ready for when you install the matching package.
-:::
 
 ### Reading config in your code
 

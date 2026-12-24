@@ -114,6 +114,26 @@ it('shows each job as it runs', async () => {
   ])
 })
 
+it('works the configured queues unless --queue names others', async () => {
+  broken = false
+  kernel = new Kernel().registerAll(
+    queueCommands({
+      queue: () => queue,
+      failed: () => failed,
+      controlFile,
+      worker: () => ({ queues: ['mail'], maxJobs: 1 }),
+    }),
+  )
+  await queue.push(new Fragile())
+  await queue.on('mail').push(new Fragile())
+  await queue.on('mail').push(new Fragile())
+  await run('jobs', 'run', '--stop-when-empty')
+  expect(await queue.size('mail')).toBe(1)
+  expect(await queue.size('default')).toBe(1)
+  await run('jobs', 'run', '--queue=default', '--stop-when-empty')
+  expect(await queue.size('default')).toBe(0)
+})
+
 it('jobs clear keeps the jobs unless it is confirmed', async () => {
   await queue.push(new Fragile())
   expect(await run('jobs', 'clear')).toBe(1)

@@ -237,14 +237,13 @@ describe('scaffold', () => {
       'SESSION_ENCRYPT=false',
       'SESSION_PATH=/',
       'SESSION_DOMAIN=null',
-      'BROADCAST_CONNECTION=log',
       'FILESYSTEM_DISK=local',
       'QUEUE_CONNECTION=sync',
       'CACHE_STORE=file',
       'REDIS_HOST=127.0.0.1',
       'REDIS_PASSWORD=null',
       'REDIS_PORT=6379',
-      'MAIL_SCHEME=null',
+      'MAIL_ENCRYPTION=tls',
       'MAIL_HOST=127.0.0.1',
       'MAIL_PORT=2525',
       'MAIL_USERNAME=null',
@@ -253,9 +252,7 @@ describe('scaffold', () => {
       expect(dotenv).toContain(line)
     }
 
-    // config/app.ts gains cipher and previousKeys.
     const appConfig = fs.files.get('/p/src/config/app.ts') ?? ''
-    expect(appConfig).toContain("cipher: 'aes-256-gcm'")
     expect(appConfig).toContain("env('APP_PREVIOUS_KEYS', '')")
 
     // The /up health route on the web routes.
@@ -298,7 +295,7 @@ describe('scaffold', () => {
     const fs = new MemoryFs()
     const written = scaffold({ name: 'shop-api', stack: 'api', targetDir: '/ca', fs })
     expect(written).toContain('src/database/mysql-driver.ts')
-    expect(written).toContain('src/config/session.ts')
+    expect(written).toContain('src/config/cors.ts')
     const pkg = JSON.parse(fs.files.get('/ca/package.json') ?? '{}') as {
       dependencies: Record<string, string>
     }
@@ -665,5 +662,49 @@ describe('the migrations table setting', () => {
     expect(fs.files.get('/ledger/src/routes/console.ts')).toContain(
       "migrationsTable: app().config.string('database.migrations', 'migrations')",
     )
+  })
+
+  it.each([
+    ['web', 'html'],
+    ['web', 'react'],
+    ['web', 'vue'],
+    ['api', 'html'],
+  ] as const)('keeps every setting of the %s %s starter in src/config', (stack, frontend) => {
+    const fs = new MemoryFs()
+    scaffold({ name: 'blog', stack, frontend, targetDir: '/c', fs })
+    const files = [...fs.files].map(([file, text]) => [file.slice('/c/'.length), text] as const)
+    const config = files.filter(([file]) => file.startsWith('src/config/'))
+    const code = files.filter(
+      ([file]) => /^src\/.*\.(ts|html)$/.test(file) && !file.startsWith('src/config/'),
+    )
+
+    const readsEnv = code
+      .filter(([, text]) => /\benv\(['"]|process\.env/.test(text))
+      .map(([file]) => file)
+    expect(readsEnv).toEqual(['src/bootstrap/env.ts'])
+
+    // Every variable .env.example offers is one a config file reads.
+    const settings = config.map(([, text]) => text).join('\n')
+    const example = fs.files.get('/c/.env.example') ?? ''
+    const offered = [...example.matchAll(/^#? ?([A-Z][A-Z_]+)=/gm)].map((match) => String(match[1]))
+    expect(offered.filter((name) => !settings.includes(`env('${name}'`))).toEqual([])
+
+    // Every config file is loaded, and every config path the code asks for exists.
+    const loader = fs.files.get('/c/src/bootstrap/app.ts') ?? ''
+    for (const [file] of config) {
+      expect(loader).toContain(`from '../${file.slice('src/'.length).replace(/ts$/, 'js')}'`)
+    }
+    const all = code.map(([, text]) => text).join('\n')
+    const missing = [
+      ...all.matchAll(
+        /config\s*\.(?:get|string|integer|boolean)(?:<[^(]*>)?\(\s*['`]([a-z]+)\.([A-Za-z]+)/g,
+      ),
+    ]
+      .map((match) => [String(match[1]), String(match[2])] as const)
+      .filter(([area, key]) => {
+        const text = fs.files.get(`/c/src/config/${area}.ts`) ?? ''
+        return !new RegExp(`^  ${key}[:,]`, 'm').test(text)
+      })
+    expect(missing).toEqual([])
   })
 })

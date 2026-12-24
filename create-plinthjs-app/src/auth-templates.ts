@@ -80,7 +80,7 @@ import {
   USERS,
 } from '../providers/auth-service-provider.js'
 import { LOGGER } from '../providers/app-service-provider.js'
-import { auth, REMEMBER_COOKIE } from './auth.js'
+import { auth, cookieOptions, rememberCookie } from './auth.js'
 import { app } from './container.js'
 import { redirect } from './http.js'
 import { dispatch } from './queue.js'
@@ -123,11 +123,10 @@ export async function completeLogin(
   guard.login(user, remember)
   const response = redirect('/dashboard')
   if (!remember) return response
-  return response.cookie(REMEMBER_COOKIE, await guard.remember(user), {
+  return response.cookie(rememberCookie(), await guard.remember(user), {
+    ...cookieOptions(),
     maxAge: guard.getRememberDuration() * 60,
     httpOnly: true,
-    sameSite: 'Lax',
-    secure: app().config.boolean('session.secure', false),
   })
 }
 
@@ -237,7 +236,7 @@ export class SendVerificationEmail extends Job {
     const user = new VerifiableUser(found)
     if (user.hasVerifiedEmail()) return
 
-    const appName = app().config.string('app.name', '{{name}}')
+    const appName = app().config.string('app.name')
     const { expires, signature } = emailVerifier().sign(user)
     await sendActionEmail({
       to: user.getEmailForVerification(),
@@ -275,7 +274,7 @@ export class SendPasswordResetEmail extends Job {
   }
 
   override async handle(): Promise<void> {
-    const appName = app().config.string('app.name', '{{name}}')
+    const appName = app().config.string('app.name')
     await passwordBroker().sendResetLink({ email: this.email }, async (_user, token) => {
       await sendActionEmail({
         to: this.email,
@@ -406,6 +405,7 @@ import { session } from '@plinthjs/session'
 
 import { Controller } from '../controller.js'
 import { completeLogin, twoFactor, users } from '../../support/account.js'
+import { app } from '../../support/container.js'
 import { limiter, redirect } from '../../support/http.js'
 import { view } from '../../support/view.js'
 
@@ -420,8 +420,6 @@ export interface PendingLogin {
   /** When the password was accepted, in milliseconds. */
   at: number
 }
-
-const TEN_MINUTES = 10 * 60_000
 
 export class TwoFactorChallengeController extends Controller {
   /** GET /two-factor-challenge */
@@ -438,10 +436,10 @@ export class TwoFactorChallengeController extends Controller {
 
     // Counted per account, so changing IP address or starting over gives no extra guesses.
     const key = 'two-factor|' + String(pending.id)
-    if (limiter.tooManyAttempts(key, 5)) {
+    if (limiter.tooManyAttempts(key, app().config.integer('auth.twoFactor.attempts', 5))) {
       return this.refuse('Too many attempts. Wait a few minutes and try again.')
     }
-    limiter.hit(key, 300)
+    limiter.hit(key, app().config.integer('auth.twoFactor.seconds', 300))
 
     const user = await users().findById(pending.id)
     const code = request.string('code').replaceAll(' ', '')
@@ -455,7 +453,8 @@ export class TwoFactorChallengeController extends Controller {
 
   private pending(request: Request): PendingLogin | null {
     const pending = session(request).get<PendingLogin>(PENDING_LOGIN)
-    return pending !== null && Date.now() - pending.at < TEN_MINUTES ? pending : null
+    const minutes = app().config.integer('auth.twoFactor.expire', 10)
+    return pending !== null && Date.now() - pending.at < minutes * 60_000 ? pending : null
   }
 
   private refuse(message: string): Response {
@@ -497,7 +496,7 @@ export class SettingsController extends Controller {
         ? ''
         : twoFactor()
             .getProvider()
-            .qrCodeUrl(app().config.string('app.name', '{{name}}'), String(user.getAttribute('email')), secret)
+            .qrCodeUrl(app().config.string('app.name'), String(user.getAttribute('email')), secret)
     return view(request, 'settings', {
       twoFactorEnabled: enabled,
       // Set while the user still has to prove that their app shows the right codes.

@@ -139,8 +139,8 @@ Like most scaffolders, every app ships the **three default migrations**:
 …plus a **`GET /up` health route** on every stack - HTML `OK` for
 the web stacks, `{ "status": "ok" }` JSON for the api stack - and the default `.env.example`
 key set (`LOG_STACK`, `SESSION_ENCRYPT`/`SESSION_PATH`/`SESSION_DOMAIN`,
-`BROADCAST_CONNECTION`, `FILESYSTEM_DISK`, `QUEUE_CONNECTION`, `CACHE_STORE`, `REDIS_*`, `MAIL_*`).
-`config/app.ts` carries the matching `cipher` and `previousKeys` (from `APP_PREVIOUS_KEYS`) keys.
+`FILESYSTEM_DISK`, `QUEUE_CONNECTION`, `CACHE_STORE`, `REDIS_*`, `MAIL_*`).
+Every setting is in `src/config`; the rest of the app reads it from there.
 
 - **plinth** (default): the auth starter - a landing page, a shared layout, register/login/dashboard,
   password recovery, email confirmation, two-factor authentication and account settings
@@ -150,7 +150,7 @@ key set (`LOG_STACK`, `SESSION_ENCRYPT`/`SESSION_PATH`/`SESSION_DOMAIN`,
 - **api**: JSON account endpoints with access tokens and a `HealthController`; no `src/resources/`.
 
 It also ships the full **default config tree** (`config/app.ts`, `auth`, `cache`, `database`,
-`filesystems`, `hashing`, `logging`, `mail`, `queue`, `redis`, `services`, `session`), loaded from `.env` via
+`filesystems`, `hashing`, `logging`, `mail`, `queue`, `redis`, `services`, `session`, plus `view` in HTML apps and `cors` in APIs), loaded from `.env` via
 `bootstrap/env.ts` and merged into the container's config.
 
 ### Database

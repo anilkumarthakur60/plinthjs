@@ -5,6 +5,8 @@ import { SessionManager } from './manager'
 import { getSession, startSession, verifyCsrfToken } from './middleware'
 import { ArraySessionStore } from './store'
 
+import type { StartSessionOptions } from './middleware'
+
 function sequentialIds(): () => string {
   let n = 0
   return () => {
@@ -50,6 +52,20 @@ describe('startSession middleware', () => {
     const kernel = new HttpKernel(router, { middleware: [startSession(manager)] })
     const res = await kernel.handle(new Request({ method: 'GET', url: '/' }))
     expect(res.cookies().some((c) => c.startsWith('plinth_session=sess-1'))).toBe(true)
+  })
+
+  it('can end the session with the browser and share the cookie with scripts', async () => {
+    const router = new Router()
+    router.get('/', () => Response.make('ok'))
+    const cookie = async (options: StartSessionOptions): Promise<string> => {
+      const manager = new SessionManager(new ArraySessionStore())
+      const kernel = new HttpKernel(router, { middleware: [startSession(manager, options)] })
+      const response = await kernel.handle(new Request({ method: 'GET', url: '/' }))
+      return response.cookies().join('\n')
+    }
+    expect(await cookie({ lifetime: 60 })).toMatch(/Max-Age=60.*HttpOnly/)
+    const open = await cookie({ lifetime: 60, expireOnClose: true, httpOnly: false })
+    expect(open).not.toMatch(/Max-Age|HttpOnly/)
   })
 
   it('persists the session even when the handler throws', async () => {

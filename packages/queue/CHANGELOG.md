@@ -1,5 +1,17 @@
 # @plinthjs/queue
 
+## 0.1.18
+
+### Patch Changes
+
+- 69c8f73: New HTML apps have a `/jobs` page that shows what is running, waiting, finished and failed, with buttons to retry, delete and clear. Only the confirmed email addresses in `JOBS_ADMINS` can open it. Every starter keeps finished attempts in a `job_runs` table for seven days, and cleans up old data every night while `plinth schedule watch` runs.
+  
+  `DurableQueue.list()` returns running and waiting jobs, `DatabaseJobHistory` records attempts, and `DatabaseFailedJobs` has `recent`, `count` and a `retry` that never queues a job twice. A custom `QueueStore` needs a `list` method.
+- 9edc647: A password reset link works once even when it is submitted several times at the same moment. The token is now used up before the password changes, in one database statement. A custom `TokenRepository` needs a `consume` method, and `DatabaseTokenRepository` no longer takes a `hasher`. New apps check the link with `PasswordBroker.tokenIsValid` before showing the form, so a used link leads to asking for a new one.
+  
+  `plinth jobs run` prints each job as it starts, finishes, goes back on the queue or fails. `work()` and `listen()` take an `onProgress` callback for the same information.
+- @plinthjs/console@0.1.18
+
 ## 0.1.17
 
 ### Patch Changes

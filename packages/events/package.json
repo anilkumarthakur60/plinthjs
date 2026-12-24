@@ -1,6 +1,6 @@
 {
   "name": "@plinthjs/events",
-  "version": "0.1.17",
+  "version": "0.1.18",
   "description": "Plinth event dispatcher: listeners, wildcards, subscribers.",
   "keywords": [
     "plinth",

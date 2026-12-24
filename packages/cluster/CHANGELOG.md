@@ -1,5 +1,12 @@
 # @plinthjs/cluster
 
+## 0.1.18
+
+### Patch Changes
+
+- @plinthjs/core@0.1.18
+  - @plinthjs/http@0.1.18
+
 ## 0.1.17
 
 ### Patch Changes

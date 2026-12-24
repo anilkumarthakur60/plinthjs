@@ -2,7 +2,7 @@
 
 ## Introduction
 
-`plinth` is the command line tool for Plinth applications. It comes from the `@plinthjs/cli` package. You use it to run your application's console commands (migrations, generators, route listing), to create new applications, and to check what a project is using.
+`plinth` is the command line tool for Plinth applications. It comes from the `@plinthjs/cli` package. You use it for everything you do from a terminal: create an application, run it, build and test it, and use its commands (migrations, generators, queue workers, the scheduler and more).
 
 A generated application already depends on it, so inside a project you can run it straight away:
 
@@ -40,10 +40,15 @@ plinth new blog
 | Command                  | What it does                                                                                         |
 | ------------------------ | ---------------------------------------------------------------------------------------------------- |
 | `plinth new [name]`      | Creates an application, asking what it needs to know. Takes the same flags as `create-plinthjs-app`. |
+| `plinth dev`             | Starts the app and restarts it on changes. Also starts Vite when the app has a frontend.             |
+| `plinth start`           | Starts the app once.                                                                                 |
+| `plinth build`           | Builds the app, and its frontend when it has one.                                                    |
+| `plinth test [options]`  | Runs the tests. Options go to the test runner: `plinth test --watch`.                                |
+| `plinth typecheck`       | Checks the types.                                                                                    |
 | `plinth about`           | Shows the project, Node version, console entry and `@plinthjs/*` packages.                           |
-| `plinth help`            | Prints the built-in help. Also `-h` and `--help`.                                                    |
+| `plinth help [command]`  | Prints the built-in help, or how to use one of the app's commands.                                   |
 | `plinth --version`       | Prints the CLI version. Also `-v`.                                                                   |
-| `plinth`                 | Inside a project, the same as `plinth list`. Outside one, prints help.                               |
+| `plinth`                 | Prints help and, inside a project, every command the app has.                                        |
 | `plinth <anything else>` | Handed to the application's console. See below.                                                      |
 
 ```bash
@@ -52,6 +57,8 @@ plinth new blog                 # asks the rest
 plinth new blog --react --mysql # asks only what is left
 plinth about
 ```
+
+`dev`, `start`, `build`, `test` and `typecheck` run the scripts of the same name in your `package.json`, so change a script and the command follows. `dev` and `build` also run `frontend:dev` and `frontend:build` when they exist.
 
 `plinth new` is interactive in a terminal: it asks for the project name, the starter, the frontend, the database, whether to initialise git and install dependencies, which package manager to use, and whether to run the migrations. See [Installation](/getting-started/installation#the-interview) for each question and the flags that answer them ahead of time.
 
@@ -79,7 +86,15 @@ plinth migrate --seed
 echo $?   # the exit code of the migrate command
 ```
 
-The commands themselves, such as `migrate` and `make:controller`, are defined in your application's `src/routes/console.ts` and the packages it registers. See [Console](/digging-deeper/console) for writing your own.
+Add `--help` to any command to see its arguments and options:
+
+```bash
+plinth make:model --help
+```
+
+A mistyped command suggests the closest ones. A command that fails prints one line and exits with `1`; add `--verbose` to see the whole error.
+
+The commands come from the framework's packages, registered in your application's `src/routes/console.ts`, and from your own classes in `src/commands`. See [every command in a generated app](/digging-deeper/console#the-commands-in-a-generated-app), and [Console](/digging-deeper/console) for writing your own.
 
 ## How it finds your project
 

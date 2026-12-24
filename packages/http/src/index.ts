@@ -15,6 +15,15 @@
 /** The Plinth version this build of `http` ships with. */
 export const VERSION = '0.1.0'
 
+export { httpCommands } from './commands'
+export {
+  enterMaintenance,
+  leaveMaintenance,
+  MAINTENANCE_FILE,
+  maintenanceMode,
+  type MaintenanceState,
+  maintenanceState,
+} from './maintenance'
 export { Controller } from './controller'
 export {
   abort,

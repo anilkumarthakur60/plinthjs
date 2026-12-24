@@ -15,5 +15,6 @@
 /** The Plinth version this build of `repl` ships with. */
 export const VERSION = '0.1.0'
 
+export { replCommands } from './commands'
 export { type StartOptions, start } from './start'
 export { Repl, type ReplContext, type ReplOptions } from './repl'

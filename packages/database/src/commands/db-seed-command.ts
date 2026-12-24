@@ -6,14 +6,17 @@ import { access } from 'node:fs/promises'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 
+import { Str } from '@plinthjs/support'
+
 import { runSeeder, Seeder } from '../seeder'
 
-import { DatabaseCommand } from './database-command'
+import { DatabaseCommand, inProduction } from './database-command'
 
 import type { SeederRef } from '../seeder'
 
 export class DbSeedCommand extends DatabaseCommand {
-  static override signature = 'db:seed {--class=} {--path=} {--force}'
+  static override signature =
+    'db:seed {--class= : The seeder to run instead of DatabaseSeeder} {--path= : Folder to use instead of the default} {--force : Allow it in production}'
   static override description = 'Seed the database with records'
 
   private seederRef: SeederRef | undefined
@@ -33,7 +36,7 @@ export class DbSeedCommand extends DatabaseCommand {
 
   override async handle(): Promise<number> {
     // Seeding production data by accident is as bad as dropping it, so it needs an explicit --force.
-    if (process.env['NODE_ENV'] === 'production' && this.option('force') !== true) {
+    if (inProduction() && this.option('force') !== true) {
       this.error('Refusing to seed in production without --force.')
       return 1
     }
@@ -58,8 +61,9 @@ export class DbSeedCommand extends DatabaseCommand {
         ? custom
         : (this.defaultPath ?? 'database/seeders')
 
-    for (const extension of ['.ts', '.js']) {
-      const file = path.resolve(directory, name + extension)
+    const names = [Str.kebab(name), name]
+    for (const fileName of names.flatMap((base) => [`${base}.ts`, `${base}.js`])) {
+      const file = path.resolve(directory, fileName)
       if (!(await exists(file))) continue
       const loaded = (await import(pathToFileURL(file).href)) as Record<string, unknown>
       const candidate = loaded[name] ?? loaded['default']

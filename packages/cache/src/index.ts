@@ -38,6 +38,7 @@ export function fileCache(options: FileStoreOptions & RepositoryOptions): Reposi
   return new Repository(store, options)
 }
 
+export { cacheCommands } from './commands'
 export {
   CacheEvent,
   type CacheEventDispatcher,

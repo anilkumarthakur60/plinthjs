@@ -302,6 +302,8 @@ await dispatch(new PublishPost(post.id))
 | `npx plinth queue:work --stop-when-empty` | runs what is waiting, then exits                                        |
 | `npx plinth queue:failed`                 | lists the jobs that ran out of attempts                                 |
 | `npx plinth queue:retry <id>`             | puts one failed job back (`all` for every one)                          |
+| `npx plinth queue:forget <id>`            | deletes one failed job; `queue:flush` deletes them all                  |
+| `npx plinth queue:clear`                  | deletes every waiting job                                               |
 
 A worker keeps the code it started with, so restart it when you deploy.
 

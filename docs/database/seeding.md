@@ -148,7 +148,7 @@ const kernel = createKernel(seedCommands(db, { seedersPath: 'src/database/seeder
 
 `connection` may also be a function, `() => app.make(DB)`, which is called when the command runs. `databaseCommands(connection, options)` registers these two together with every migrate command and `make:migration`.
 
-`db:seed` takes `--class=Name` (default `DatabaseSeeder`), `--path=` for the seeders directory (default `database/seeders`, or the `seedersPath` option) and `--force`. It loads `<path>/<Name>.ts` (or `.js`), runs the exported class of that name or its default export, and in production it refuses to run without `--force`. `make:seeder Name` writes a `Seeder` stub into the same directory.
+`db:seed` takes `--class=Name` (default `DatabaseSeeder`), `--path=` for the seeders directory (default `database/seeders`, or the `seedersPath` option) and `--force`. It loads `<path>/<name in kebab-case>.ts`, or `<path>/<Name>.ts` (or `.js`), runs the exported class of that name or its default export, and in production it refuses to run without `--force`. `make:seeder Name` writes a `Seeder` stub into the same directory.
 
 A scaffolded app registers its own equivalent commands, which load from `src/database/seeders` and resolve the connection from the container, so it keeps working without any of this.
 

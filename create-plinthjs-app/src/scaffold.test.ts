@@ -173,20 +173,6 @@ describe('scaffold', () => {
     expect(bootstrap).toContain('mailConfig')
   })
 
-  it('generated migrate:rollback defaults to the last batch and make:migration --table alters', () => {
-    const fs = new MemoryFs()
-    scaffold({ name: 'mig-cmds', stack: 'web', targetDir: '/mc', fs })
-
-    const rollback = fs.files.get('/mc/src/commands/migrate-rollback-command.ts') ?? ''
-    expect(rollback).toContain("'migrate:rollback {--step=}'")
-    expect(rollback).not.toContain('--step=1')
-    expect(rollback).toContain('step > 0 ? { step } : {}')
-
-    const make = fs.files.get('/mc/src/commands/make-migration-command.ts') ?? ''
-    expect(make).toContain("schema.table('{{ table }}'")
-    expect(make).toContain('this.isCreate() ? CREATE_STUB : UPDATE_STUB')
-  })
-
   it('ships the three default migrations (users, cache, jobs)', () => {
     const fs = new MemoryFs()
     const written = scaffold({ name: 'migrated', stack: 'web', targetDir: '/m', fs })
@@ -238,7 +224,6 @@ describe('scaffold', () => {
     // .env.example carries the default key set.
     const dotenv = fs.files.get('/p/.env.example') ?? ''
     for (const line of [
-      'APP_MAINTENANCE_DRIVER=file',
       'LOG_STACK=single',
       'SESSION_ENCRYPT=false',
       'SESSION_PATH=/',
@@ -259,11 +244,10 @@ describe('scaffold', () => {
       expect(dotenv).toContain(line)
     }
 
-    // config/app.ts gains cipher, previousKeys, and the maintenance block.
+    // config/app.ts gains cipher and previousKeys.
     const appConfig = fs.files.get('/p/src/config/app.ts') ?? ''
     expect(appConfig).toContain("cipher: 'aes-256-gcm'")
     expect(appConfig).toContain("env('APP_PREVIOUS_KEYS', '')")
-    expect(appConfig).toContain("driver: env('APP_MAINTENANCE_DRIVER', 'file')")
 
     // The /up health route on the web routes.
     const webRoutes = fs.files.get('/p/src/routes/web.ts') ?? ''
@@ -316,36 +300,29 @@ describe('scaffold', () => {
     const fs = new MemoryFs()
     const written = scaffold({ name: 'cli', stack: 'web', targetDir: '/cli', fs })
 
-    // The app() accessor + migrations loader + per-stack router builder.
     expect(written).toContain('src/support/container.ts')
-    expect(written).toContain('src/commands/migrations.ts')
     expect(written).toContain('src/bootstrap/router.ts')
+    // The framework's commands come from its packages; only the example lives in the app.
+    expect(written.filter((file) => file.startsWith('src/commands/'))).toEqual([
+      'src/commands/inspire-command.ts',
+    ])
 
-    //
-    for (const command of [
-      'MigrateCommand',
-      'MigrateRollbackCommand',
-      'MigrateStatusCommand',
-      'MigrateRefreshCommand',
-      'DbSeedCommand',
-      'RouteListCommand',
-      'KeyGenerateCommand',
-      'InspireCommand',
-      'MakeControllerCommand',
-      'MakeModelCommand',
-      'MakeMigrationCommand',
-      'MakeSeederCommand',
-      'MakeMiddlewareCommand',
-    ]) {
-      expect(written).toContain(
-        `src/commands/${command.replaceAll(/(?<!^)(?=[A-Z])/g, '-').toLowerCase()}.ts`,
-      )
-    }
-
-    // routes/console.ts registers them, and @plinthjs/support is a declared dependency (Str helpers).
     const routes = fs.files.get('/cli/src/routes/console.ts') ?? ''
-    expect(routes).toContain('MakeControllerCommand')
-    expect(routes).toContain('RouteListCommand')
+    for (const group of [
+      'appCommands',
+      'generatorCommands',
+      'databaseCommands',
+      'httpCommands',
+      'cacheCommands',
+      'mailCommands',
+      'queueCommands',
+      'scheduleCommands',
+      'replCommands',
+      "loadCommands('src/commands')",
+    ]) {
+      expect(routes).toContain(group)
+    }
+    expect(written).toContain('src/routes/schedule.ts')
     const pkg = JSON.parse(fs.files.get('/cli/package.json') ?? '{}') as {
       dependencies: Record<string, string>
     }
@@ -625,7 +602,7 @@ describe('the project layout', () => {
 })
 
 describe('the migrations table setting', () => {
-  it('is read from DB_MIGRATIONS_TABLE once, and every migrate command goes through makeMigrator', () => {
+  it('is read from DB_MIGRATIONS_TABLE once and passed to the database commands', () => {
     const fs = new MemoryFs()
     scaffold({ name: 'ledger-app', stack: 'web', targetDir: '/ledger', fs })
     const config = fs.files.get('/ledger/src/config/database.ts') ?? ''
@@ -633,18 +610,8 @@ describe('the migrations table setting', () => {
     expect(config).toContain("migrations: env('DB_MIGRATIONS_TABLE', 'migrations')")
     expect(fs.files.get('/ledger/.env.example')).toContain('# DB_MIGRATIONS_TABLE=migrations')
 
-    for (const command of [
-      'migrate-command',
-      'migrate-rollback-command',
-      'migrate-status-command',
-      'migrate-refresh-command',
-    ]) {
-      const source = fs.files.get(`/ledger/src/commands/${command}.ts`) ?? ''
-      expect(source).toContain('makeMigrator(db)')
-      expect(source).not.toContain('new Migrator(')
-    }
-    expect(fs.files.get('/ledger/src/commands/migrations.ts')).toContain(
-      "app().config.string('database.migrations', 'migrations')",
+    expect(fs.files.get('/ledger/src/routes/console.ts')).toContain(
+      "migrationsTable: app().config.string('database.migrations', 'migrations')",
     )
   })
 })

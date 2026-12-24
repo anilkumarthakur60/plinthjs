@@ -123,7 +123,7 @@ function sharedDatabaseScenario(app, cwd) {
     console.log('refused with a clear message')
   }
   const shared = { DB_MIGRATIONS_TABLE: 'plinth_migrations' }
-  for (const args of [['migrate'], ['migrate:refresh', '--seed'], ['migrate:status']]) {
+  for (const args of [['migrate'], ['migrate:refresh', '--seed', '--force'], ['migrate:status']]) {
     const result = plinthQuietly(cwd, args, shared)
     if (result.code !== 0) {
       failures.push(`${app}: plinth ${args.join(' ')} with DB_MIGRATIONS_TABLE failed`)
@@ -312,12 +312,41 @@ async function checkApp(name, port) {
   generate(['make:model', 'Post'])
   generate(['make:seeder', 'PostSeeder'])
   generate(['make:job', 'PublishPost'])
+  generate(['make:model', 'BlogEntry', '--all'])
+  generate(['make:controller', 'admin/Report'])
+  generate(['make:command', 'PostsPrune'])
+  for (const [kind, thing] of [
+    ['event', 'PostPublished'],
+    ['listener', 'NotifyFollowers'],
+    ['mail', 'PostDigest'],
+    ['policy', 'Post'],
+    ['provider', 'Search'],
+    ['request', 'StorePost'],
+    ['test', 'Posts'],
+  ]) {
+    if (kind === 'request' && name !== 'web' && name !== 'api') continue
+    generate([`make:${kind}`, thing])
+  }
+  if (name === 'web') generate(['make:view', 'posts.index'])
+  for (const args of [
+    ['posts:prune'],
+    ['cache:clear'],
+    ['schedule:list'],
+    ['schedule:run'],
+    ['config:show', 'app'],
+    ['help', 'migrate'],
+    ['mail:test', 'you@example.com'],
+  ])
+    generate(args)
   for (const file of [
     'src/controllers/post-controller.ts',
     'src/middleware/ensure-admin.ts',
     'src/models/post.ts',
     'src/database/seeders/post-seeder.ts',
     'src/jobs/publish-post.ts',
+    'src/controllers/admin/report-controller.ts',
+    'src/database/factories/blog-entry-factory.ts',
+    'src/commands/posts-prune-command.ts',
   ]) {
     step(`${app}: generated ${file}`)
     if (!existsSync(`${cwd}/${file}`)) failures.push(`${app}: ${file} was not generated`)
@@ -330,7 +359,7 @@ async function checkApp(name, port) {
   run(
     `${app}: plinth migrate:refresh --seed`,
     'pnpm',
-    ['exec', 'plinth', 'migrate:refresh', '--seed'],
+    ['exec', 'plinth', 'migrate:refresh', '--seed', '--force'],
     { cwd },
   )
   run(`${app}: plinth db:seed`, 'pnpm', ['exec', 'plinth', 'db:seed'], { cwd })
@@ -343,6 +372,13 @@ async function checkApp(name, port) {
   mailAndCacheScenario(app, cwd)
   queueScenario(app, cwd, 'database')
   if (process.env.E2E_REDIS === '1') queueScenario(app, cwd, 'redis')
+  for (const args of [
+    ['db:show'],
+    ['db:table', 'users'],
+    ['migrate:status'],
+    ['migrate:fresh', '--seed', '--force'],
+  ])
+    run(`${app}: plinth ${args.join(' ')}`, 'pnpm', ['exec', 'plinth', ...args], { cwd })
   run(`${app}: plinth route:list`, 'pnpm', ['exec', 'plinth', 'route:list'], { cwd })
   run(`${app}: test`, 'pnpm', ['test'], { cwd })
   run(`${app}: build`, 'pnpm', ['run', 'build'], { cwd })

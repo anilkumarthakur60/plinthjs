@@ -127,7 +127,7 @@ describe('GeneratorCommand', () => {
   it('derives a default type label from the constructor name', () => {
     const fs = new InMemoryFilesystem()
     const out = new BufferedOutput()
-    new GadgetCommand()
+    void new GadgetCommand()
       .usingFilesystem(fs)
       .bind(input({ name: 'g' }, {}), out)
       .handle()

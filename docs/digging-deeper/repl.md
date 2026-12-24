@@ -152,24 +152,11 @@ The engine's bindings are copied onto the REPL context, so Node's `.help` and ta
 
 ### As a console command
 
-The simplest way to expose it is a [console command](/digging-deeper/console) in your application:
+A generated app has it: `npx plinth repl` opens a session with `app`, `db` and `queue` available. Add your own names in `src/routes/console.ts`:
 
 ```ts
-import { Command } from '@plinthjs/console'
-import { start } from '@plinthjs/repl'
-
-export class ReplCommand extends Command {
-  static override signature = 'repl'
-  static override description = 'Open an interactive session with the application loaded'
-
-  override handle(): number {
-    start({ app: application })
-    return 0
-  }
-}
+.registerAll(replCommands(() => ({ app: app(), db: db(), queue: queue(), Str })))
 ```
-
-Register it on the kernel like any other command and run it with `npx tsx src/console.ts repl`. The generated project does not include this command, so you add it yourself.
 
 ## Testing
 

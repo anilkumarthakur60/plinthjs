@@ -222,6 +222,9 @@ importers:
 
   packages/cache:
     dependencies:
+      '@plinthjs/console':
+        specifier: workspace:^
+        version: link:../console
       '@plinthjs/support':
         specifier: workspace:^
         version: link:../support
@@ -419,6 +422,9 @@ importers:
 
   packages/http:
     dependencies:
+      '@plinthjs/console':
+        specifier: workspace:^
+        version: link:../console
       '@plinthjs/core':
         specifier: workspace:^
         version: link:../core
@@ -514,6 +520,9 @@ importers:
 
   packages/mail:
     dependencies:
+      '@plinthjs/console':
+        specifier: workspace:^
+        version: link:../console
       '@plinthjs/support':
         specifier: workspace:^
         version: link:../support
@@ -636,6 +645,9 @@ importers:
 
   packages/queue:
     dependencies:
+      '@plinthjs/console':
+        specifier: workspace:^
+        version: link:../console
       '@plinthjs/support':
         specifier: workspace:^
         version: link:../support
@@ -715,6 +727,9 @@ importers:
 
   packages/repl:
     dependencies:
+      '@plinthjs/console':
+        specifier: workspace:^
+        version: link:../console
       '@plinthjs/core':
         specifier: workspace:^
         version: link:../core
@@ -722,6 +737,9 @@ importers:
         specifier: workspace:^
         version: link:../support
     devDependencies:
+      '@types/node':
+        specifier: ^22.19.19
+        version: 22.20.7
       tsup:
         specifier: ^9.0.0
         version: 9.0.0(postcss@8.5.34)(tsx@4.23.15)(typescript@6.0.3)(yaml@2.9.1)
@@ -730,14 +748,20 @@ importers:
         version: 6.0.3
       vitest:
         specifier: ^5.1.2
-        version: 5.1.2(@types/node@26.6.11)(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))
+        version: 5.1.2(@types/node@22.20.7)(vite@8.4.1(@types/node@22.20.7)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))
 
   packages/scheduling:
     dependencies:
+      '@plinthjs/console':
+        specifier: workspace:^
+        version: link:../console
       '@plinthjs/support':
         specifier: workspace:^
         version: link:../support
     devDependencies:
+      '@types/node':
+        specifier: ^22.19.19
+        version: 22.20.7
       tsup:
         specifier: ^9.0.0
         version: 9.0.0(postcss@8.5.34)(tsx@4.23.15)(typescript@6.0.3)(yaml@2.9.1)
@@ -746,7 +770,7 @@ importers:
         version: 6.0.3
       vitest:
         specifier: ^5.1.2
-        version: 5.1.2(@types/node@26.6.11)(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))
+        version: 5.1.2(@types/node@22.20.7)(vite@8.4.1(@types/node@22.20.7)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))
 
   packages/search:
     dependencies:

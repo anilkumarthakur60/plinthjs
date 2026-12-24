@@ -54,6 +54,7 @@
     "clean": "rm -rf dist .turbo *.tsbuildinfo"
   },
   "dependencies": {
+    "@plinthjs/console": "workspace:^",
     "@plinthjs/support": "workspace:^"
   },
   "devDependencies": {

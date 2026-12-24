@@ -14,6 +14,7 @@
 /** The Plinth version this build of `mail` ships with. */
 export const VERSION = '0.1.0'
 
+export { mailCommands } from './commands'
 export { type MailEventDispatcher, MessageSending, MessageSent } from './events'
 export { type MailableClass, type MailablePredicate, FakeMailer, fake } from './fake'
 export {

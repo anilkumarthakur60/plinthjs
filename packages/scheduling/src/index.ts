@@ -12,6 +12,7 @@
 /** The Plinth version this build of `scheduling` ships with. */
 export const VERSION = '0.1.0'
 
+export { scheduleCommands } from './commands'
 export { CronExpression } from './cron'
 export {
   type Clock,

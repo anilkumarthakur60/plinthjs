@@ -11,6 +11,11 @@ import type { Connection } from '../connection'
 /** A connection, or a function that produces one when the command runs (lazy, may be async). */
 export type ConnectionSource = Connection | (() => Connection | Promise<Connection>)
 
+/** Whether the application runs in production: `APP_ENV` decides, else `NODE_ENV`. */
+export function inProduction(): boolean {
+  return (process.env['APP_ENV'] ?? process.env['NODE_ENV']) === 'production'
+}
+
 export abstract class DatabaseCommand extends Command {
   private connectionSource: ConnectionSource | undefined
   /** The connection once resolved; `undefined` until the command first needs it. */
@@ -49,20 +54,20 @@ export abstract class DatabaseCommand extends Command {
 
   /**
    * Confirm before running a destructive command - it always asks (a stray `migrate:fresh` is
-   * destructive against any database), `--force` skips the prompt, and `NODE_ENV=production`
+   * destructive against any database), `--force` skips the prompt, and production (`APP_ENV`, else `NODE_ENV`)
    * refuses outright unless forced.
    */
   protected confirmToProceed(warning: string): boolean {
     if (this.option('force') === true) return true
 
-    if (process.env['NODE_ENV'] === 'production') {
-      this.error('Refusing to run a destructive migration command in production without --force.')
+    if (inProduction()) {
+      this.error('Refusing to run a destructive command in production without --force.')
       return false
     }
 
     this.warn(warning)
     if (!this.confirm('Do you really wish to run this command?', false)) {
-      this.warn('Command cancelled.')
+      this.warn('Command cancelled. Add --force to run it without this question.')
       return false
     }
     return true

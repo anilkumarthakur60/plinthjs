@@ -17,7 +17,8 @@ export class {{ class }} extends Seeder {
 `
 
 export class MakeSeederCommand extends GeneratorCommand {
-  static override signature = 'make:seeder {name} {--path=} {--force}'
+  static override signature =
+    'make:seeder {name : Its name} {--path= : Folder to use instead of the default} {--force : Overwrite the file if it exists}'
   static override description = 'Create a new seeder class'
 
   private defaultPath: string | undefined
@@ -38,7 +39,7 @@ export class MakeSeederCommand extends GeneratorCommand {
       typeof custom === 'string' && custom !== ''
         ? custom
         : (this.defaultPath ?? 'database/seeders')
-    return `${directory}/${Str.studly(name)}.ts`
+    return `${directory}/${Str.kebab(Str.studly(name))}.ts`
   }
 
   protected override replacements(name: string): Record<string, string> {

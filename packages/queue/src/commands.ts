@@ -1,0 +1,207 @@
+/** The `queue:*` console commands. */
+import { Command } from '@plinthjs/console'
+
+import { DurableQueue } from './durable-queue'
+
+import type { DatabaseFailedJobs } from './failed-jobs'
+import type { CommandClass } from '@plinthjs/console'
+
+/** What {@link queueCommands} works on. Each function is called when a command runs. */
+export interface QueueCommandsOptions {
+  /** The application's queue. One that is not a {@link DurableQueue} has nothing to work. */
+  queue: () => object
+  /** Where jobs that ran out of attempts are kept. */
+  failed: () => DatabaseFailedJobs
+}
+
+/**
+ * `queue:work`, `queue:clear`, `queue:failed`, `queue:retry`, `queue:forget` and `queue:flush`, ready
+ * to register on a console kernel.
+ */
+export function queueCommands(options: QueueCommandsOptions): CommandClass[] {
+  abstract class QueueCommand extends Command {
+    /** The queue, or `undefined` (after saying why) when jobs are not stored. */
+    protected durable(): DurableQueue | undefined {
+      const queue = options.queue()
+      if (queue instanceof DurableQueue) return queue
+      this.warn('This queue runs jobs as they are dispatched, so none are stored.')
+      this.line('Set QUEUE_CONNECTION=database or QUEUE_CONNECTION=redis in .env to store them.')
+      return undefined
+    }
+
+    /** The queues named by `--queue=a,b`, when given. */
+    protected queues(): string[] | undefined {
+      const names = this.option('queue')
+      if (typeof names !== 'string') return undefined
+      return names
+        .split(',')
+        .map((name) => name.trim())
+        .filter((name) => name !== '')
+    }
+
+    /** A whole number option, or an error naming the option. */
+    protected count(name: string, minimum: number): number | undefined {
+      const text = this.option(name)
+      if (text === undefined) return undefined
+      const value = Number(text)
+      if (!Number.isInteger(value) || value < minimum) {
+        throw new Error(`--${name} must be a whole number of at least ${String(minimum)}.`)
+      }
+      return value
+    }
+  }
+
+  return [
+    class extends QueueCommand {
+      static override signature =
+        'queue:work {--queue= : Queues to work, first ones first, as in high,default} {--stop-when-empty : Exit once nothing is due} {--max-jobs= : Exit after this many jobs} {--sleep=1 : Seconds to wait when nothing is due}'
+      static override description = 'Run the jobs on the queue'
+
+      override async handle(): Promise<number> {
+        const queue = this.durable()
+        if (queue === undefined) return 1
+        const queues = this.queues()
+        const maxJobs = this.count('max-jobs', 1)
+        const stop = new AbortController()
+        const work = {
+          signal: stop.signal,
+          ...(queues === undefined ? {} : { queues }),
+          ...(maxJobs === undefined ? {} : { maxJobs }),
+        }
+
+        // Finish the job in hand before exiting, so a deploy does not cut it short.
+        const onSignal = (): void => {
+          stop.abort()
+        }
+        process.on('SIGINT', onSignal)
+        process.on('SIGTERM', onSignal)
+        try {
+          if (this.option('stop-when-empty') === true) {
+            const { processed, failed } = await queue.work(work)
+            this.info(`Processed ${String(processed)}, failed ${String(failed)}.`)
+            return 0
+          }
+          this.info('Waiting for jobs. Press Ctrl+C to stop.')
+          await queue.listen({
+            ...work,
+            sleep: this.count('sleep', 0) ?? 1,
+            onError: (error) => {
+              this.error(error instanceof Error ? error.message : String(error))
+            },
+          })
+          this.info('Worker stopped.')
+          return 0
+        } finally {
+          process.off('SIGINT', onSignal)
+          process.off('SIGTERM', onSignal)
+        }
+      }
+    },
+
+    class extends QueueCommand {
+      static override signature =
+        'queue:clear {--queue= : Queues to clear, as in high,default} {--force : Do not ask first}'
+      static override description = 'Delete every waiting job'
+
+      override async handle(): Promise<number> {
+        const queue = this.durable()
+        if (queue === undefined) return 1
+        if (
+          this.option('force') !== true &&
+          !this.confirm('Delete every waiting job? They cannot be brought back.')
+        ) {
+          this.line('Nothing was deleted. Add --force to skip this question.')
+          return 1
+        }
+        const names = this.queues()
+        if (names === undefined) await queue.clear()
+        else for (const name of names) await queue.clear(name)
+        this.info('Queue cleared.')
+        return 0
+      }
+    },
+
+    class extends QueueCommand {
+      static override signature = 'queue:failed'
+      static override description = 'List the jobs that ran out of attempts'
+
+      override async handle(): Promise<number> {
+        const rows = await options.failed().all()
+        if (rows.length === 0) {
+          this.info('No failed jobs.')
+          return 0
+        }
+        this.table(
+          ['ID', 'Queue', 'Job', 'Failed at', 'Error'],
+          rows.map((row) => [
+            row.uuid,
+            row.queue,
+            jobName(row.payload),
+            row.failedAt,
+            row.exception.split('\n')[0] ?? '',
+          ]),
+        )
+        return 0
+      }
+    },
+
+    class extends QueueCommand {
+      static override signature = 'queue:retry {id : The ID from queue:failed, or all}'
+      static override description = 'Put a failed job back on the queue'
+
+      override async handle(): Promise<number> {
+        const queue = this.durable()
+        if (queue === undefined) return 1
+        const failed = options.failed()
+        const id = String(this.argument('id'))
+        const all = await failed.all()
+        const rows = all.filter((row) => id === 'all' || row.uuid === id)
+        if (rows.length === 0 && id !== 'all') {
+          this.error(`No failed job has the ID [${id}].`)
+          return 1
+        }
+        for (const row of rows) {
+          await queue.pushRaw(row.payload, row.queue)
+          await failed.forget(row.uuid)
+        }
+        const many = rows.length === 1 ? 'job' : 'jobs'
+        this.info(`${String(rows.length)} ${many} put back on the queue.`)
+        return 0
+      }
+    },
+
+    class extends QueueCommand {
+      static override signature = 'queue:forget {id : The ID from queue:failed}'
+      static override description = 'Delete one failed job'
+
+      override async handle(): Promise<number> {
+        const id = String(this.argument('id'))
+        if (await options.failed().forget(id)) {
+          this.info('Failed job deleted.')
+          return 0
+        }
+        this.error(`No failed job has the ID [${id}].`)
+        return 1
+      }
+    },
+
+    class extends QueueCommand {
+      static override signature = 'queue:flush'
+      static override description = 'Delete every failed job'
+
+      override async handle(): Promise<number> {
+        await options.failed().flush()
+        this.info('All failed jobs deleted.')
+        return 0
+      }
+    },
+  ]
+}
+
+function jobName(payload: string): string {
+  try {
+    return (JSON.parse(payload) as { job?: string }).job ?? 'unknown'
+  } catch {
+    return 'unknown'
+  }
+}

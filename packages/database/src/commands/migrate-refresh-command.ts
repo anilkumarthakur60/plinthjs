@@ -5,7 +5,8 @@
 import { MigrationCommand } from './migration-command'
 
 export class MigrateRefreshCommand extends MigrationCommand {
-  static override signature = 'migrate:refresh {--step=} {--path=} {--pretend} {--force}'
+  static override signature =
+    'migrate:refresh {--step= : How many migrations} {--path= : Folder to use instead of the default} {--seed : Seed the database afterwards} {--pretend : Print the SQL without running it} {--force : Do not ask first, and allow it in production}'
   static override description = 'Reset and re-run all migrations'
 
   override async handle(): Promise<number> {
@@ -29,6 +30,6 @@ export class MigrateRefreshCommand extends MigrationCommand {
         for (const name of ran) this.info(`Migrated: ${name}`)
       }
     }
-    return 0
+    return this.seedIfAsked()
   }
 }

@@ -14,6 +14,8 @@
  *   - `{--flag}`         a boolean flag (present/absent)
  *   - `{--name=}`        an option that takes a value (no default)
  *   - `{--name=default}` an option that takes a value with a default
+ *
+ * Any token may end with ` : some text`, which `--help` shows: `{--force : Overwrite the file}`.
  */
 
 /** A parsed positional argument definition. */
@@ -24,6 +26,8 @@ export interface ArgumentDefinition {
   required: boolean
   /** Whether the argument collects the remaining tokens into an array (`{arg*}`). */
   isArray: boolean
+  /** The text after ` : ` in the signature, shown by `--help`. */
+  description?: string
   /** The default value used when the argument is omitted, or `undefined` when there is none. */
   default: string | string[] | undefined
 }
@@ -36,6 +40,8 @@ export interface OptionDefinition {
   takesValue: boolean
   /** Whether the option is a boolean flag - the inverse of {@link OptionDefinition.takesValue}. */
   isBoolean: boolean
+  /** The text after ` : ` in the signature, shown by `--help`. */
+  description?: string
   /** The default value when the option is omitted: `false` for flags, or the configured string. */
   default: string | boolean | undefined
 }
@@ -65,9 +71,9 @@ export function parseSignature(signature: string): ParsedSignature {
 
   for (const raw of extractTokens(signature)) {
     if (raw.startsWith('--')) {
-      options.push(parseOptionToken(raw.slice(2)))
+      options.push({ ...parseOptionToken(raw.slice(2)), ...describe(raw) })
     } else {
-      args.push(parseArgumentToken(raw))
+      args.push({ ...parseArgumentToken(raw), ...describe(raw) })
     }
   }
 
@@ -148,6 +154,12 @@ function parseOptionToken(body: string): OptionDefinition {
   // `{--name=}` has no default; `{--name=value}` carries one.
   const def = rawDefault === '' ? undefined : rawDefault
   return { name: optName, takesValue: true, isBoolean: false, default: def }
+}
+
+/** The ` : description` suffix of a token, when it has one. */
+function describe(token: string): { description?: string } {
+  const idx = token.indexOf(' : ')
+  return idx === -1 ? {} : { description: token.slice(idx + 3).trim() }
 }
 
 /** Drop a ` : description` suffix the conventional permits inside tokens, returning the shape-defining head. */

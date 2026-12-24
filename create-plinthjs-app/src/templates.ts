@@ -1421,6 +1421,44 @@ await closeDatabase()
 
 // ── tests (shared) ──────────────────────────────────────────────────────────────
 
+const vitestConfig = String.raw`import { defineConfig } from 'vitest/config'
+
+export default defineConfig({
+  test: {
+    // The framework opens your commands, migrations and seeders by their path. Running it through
+    // Vite as well lets those files import the rest of your app in a test.
+    server: { deps: { inline: [/@plinthjs\//] } },
+  },
+})
+`
+const consoleTest = `import { ArrayInput, BufferedOutput, createKernel } from '@plinthjs/console'
+import { beforeAll, describe, expect, it } from 'vitest'
+
+import { createApplication } from '../../src/bootstrap/app.js'
+import { registerConsole } from '../../src/routes/console.js'
+import { setApplication } from '../../src/support/container.js'
+
+/** Run \`plinth <words>\` and return what it printed. */
+async function plinth(...words: string[]): Promise<{ code: number; output: string }> {
+  const kernel = createKernel()
+  await registerConsole(kernel)
+  const output = new BufferedOutput()
+  const code = await kernel.run(words, output, new ArrayInput())
+  return { code, output: output.lines.join('\\n') }
+}
+
+beforeAll(async () => {
+  setApplication(await createApplication({ runningInConsole: true }))
+})
+
+describe('plinth hello', () => {
+  it('greets by name', async () => {
+    const { code, output } = await plinth('hello', 'Ada')
+    expect(code).toBe(0)
+    expect(output).toContain('Hello, Ada!')
+  })
+})
+`
 const featureTest = `import { describe, expect, it } from 'vitest'
 
 import { createApplication } from '../../src/bootstrap/app.js'
@@ -3122,8 +3160,10 @@ const sharedCore: readonly TemplateFile[] = [
   { path: 'storage/framework/sessions/.gitignore', contents: storageGitignore },
   { path: 'storage/framework/views/.gitignore', contents: storageGitignore },
   { path: 'storage/logs/.gitignore', contents: storageGitignore },
+  { path: 'tests/feature/console.test.ts', contents: consoleTest },
   { path: 'tests/feature/example.test.ts', contents: featureTest },
   { path: 'tests/unit/example.test.ts', contents: unitTest },
+  { path: 'vitest.config.ts', contents: vitestConfig },
 ]
 
 /**

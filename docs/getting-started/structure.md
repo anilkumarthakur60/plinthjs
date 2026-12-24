@@ -38,7 +38,8 @@ blog/
 ├── .env.example
 ├── .gitignore
 ├── package.json
-└── tsconfig.json
+├── tsconfig.json
+└── vitest.config.ts
 ```
 
 ## The root directory
@@ -175,7 +176,7 @@ The directory must be writable by the user that runs the application.
 
 ## tests
 
-`tests/feature` and `tests/unit` contain an example test each, run with Vitest. The feature example boots the application through `createApplication()` and checks the config; the unit example tests the user factory. See [Testing](/testing/overview).
+`tests/feature` and `tests/unit` contain example tests, run with Vitest (`vitest.config.ts`). The feature examples boot the application through `createApplication()` to check the config, and run a `plinth` command; the unit example tests the user factory. See [Testing](/testing/overview).
 
 ## Where to go next
 

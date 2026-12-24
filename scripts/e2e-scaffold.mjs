@@ -13,6 +13,7 @@
  *   E2E_REDIS=1 node scripts/e2e-scaffold.mjs     also check the cache and queue on a local Redis
  *   E2E_MYSQL=1 node scripts/e2e-scaffold.mjs     also check the web app on a local MySQL (root, no
  *                                                 password), in a database it creates and drops
+ *   E2E_BROWSER=1 node scripts/e2e-scaffold.mjs   also click through the React and Vue pages in Chrome
  *   SKIP_BOOT=1 node scripts/e2e-scaffold.mjs     skip the step that starts the server
  */
 import { spawn, spawnSync } from 'node:child_process'
@@ -22,6 +23,7 @@ import { fileURLToPath } from 'node:url'
 import { setTimeout as sleep } from 'node:timers/promises'
 
 import { accountApiScenario, accountScenario } from './e2e-accounts.mjs'
+import { browserScenario } from './e2e-browser.mjs'
 
 const STACKS = {
   web: ['--web'],
@@ -402,6 +404,24 @@ async function checkApp(name, port) {
   ])
     run(`${app}: plinth ${args.join(' ')}`, 'pnpm', ['exec', 'plinth', ...args], { cwd })
   run(`${app}: plinth app routes`, 'pnpm', ['exec', 'plinth', 'app', 'routes'], { cwd })
+  // The example console test loads every command, so this one proves they can use the rest of the app.
+  writeFileSync(
+    `${cwd}/src/commands/users-count-command.ts`,
+    `import { Command } from '@plinthjs/console'
+
+import { db } from '../support/container.js'
+
+export class UsersCountCommand extends Command {
+  static override signature = 'users count'
+
+  override async handle(): Promise<number> {
+    this.info(String(await db().table('users').count()))
+    return 0
+  }
+}
+`,
+  )
+  run(`${app}: plinth users count`, 'pnpm', ['exec', 'plinth', 'users', 'count'], { cwd })
   run(`${app}: test`, 'pnpm', ['test'], { cwd })
   run(`${app}: build`, 'pnpm', ['run', 'build'], { cwd })
   if (SPA.has(name)) run(`${app}: frontend build`, 'pnpm', ['run', 'frontend:build'], { cwd })
@@ -409,6 +429,12 @@ async function checkApp(name, port) {
     step(`${app}: accounts`)
     for (const problem of await accountApiScenario(cwd, port + 10, name === 'api')) {
       failures.push(`${app}: accounts: ${problem}`)
+    }
+    if (SPA.has(name) && process.env.E2E_BROWSER === '1') {
+      step(`${app}: account pages in a browser`)
+      for (const problem of await browserScenario(cwd, port + 20)) {
+        failures.push(`${app}: browser: ${problem}`)
+      }
     }
     if (name === 'api' && process.env.E2E_MYSQL === '1')
       await mysqlScenario(name, app, cwd, port + 20)

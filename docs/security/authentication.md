@@ -215,7 +215,7 @@ router.post('/login', async (request) => {
 })
 ```
 
-`attempt(credentials, true)` issues the remember token as part of the login and holds the recaller until you read it once with `pullRecaller()` (it returns `null` when no remembered login just happened). To issue one for an already logged-in user, call `remember(user)` instead. It generates a random token, saves it through the provider's `updateRememberToken()`, and returns the recaller. The default lifetime is 576000 minutes (400 days); change it with `guard.setRememberDuration(minutes)`.
+`attempt(credentials, true)` issues the remember token as part of the login and holds the recaller until you read it once with `pullRecaller()` (it returns `null` when no remembered login just happened). To issue one for an already logged-in user, call `remember(user)` instead. It returns the recaller for the user's token, creating the token and saving it through the provider's `updateRememberToken()` the first time. All of a user's devices share that token; `remember(user, true)` replaces it, which forgets the others. The default lifetime is 576000 minutes (400 days); change it with `guard.setRememberDuration(minutes)`.
 
 To honour the cookie, add a middleware that runs after `startSession` and logs the user in when the session is empty:
 

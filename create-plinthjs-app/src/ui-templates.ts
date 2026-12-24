@@ -489,6 +489,26 @@ main {
   font-size: 0.875rem;
 }
 
+.form-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  justify-content: space-between;
+  font-size: 0.9375rem;
+}
+
+.check {
+  display: inline-flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.check input {
+  width: 1.125rem;
+  height: 1.125rem;
+  accent-color: var(--accent);
+}
+
 .password {
   position: relative;
 }
@@ -533,7 +553,39 @@ main {
   font-size: 0.9375rem;
 }
 
-/* Dashboard */
+.notice-action {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1rem;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 2rem;
+}
+
+/* Dashboard and settings */
+.panel-action {
+  margin-top: 1.25rem;
+}
+
+.panel pre {
+  margin-top: 1rem;
+  padding: 0.75rem 1rem;
+  border-radius: 0.5rem;
+  background: var(--accent-soft);
+  font-size: 0.9375rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.recovery {
+  margin-top: 2rem;
+}
+
+.button-danger {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
 .page-title p {
   margin-top: 0.375rem;
   color: var(--muted);
@@ -684,7 +736,13 @@ export const welcomeView: string = `@extends('layouts.app')
 `
 
 /** A labelled input with its error; `extra` adds attributes. */
-const field = (name: string, label: string, type: string, value: string, extra: string): string => `
+export const field = (
+  name: string,
+  label: string,
+  type: string,
+  value: string,
+  extra: string,
+): string => `
       <div class="field">
         <label for="${name}">${label}</label>
         <input id="${name}" name="${name}" type="${type}" value="${value}" ${extra} required @if (errors.${name}) aria-invalid="true" aria-describedby="${name}-error" @endif />
@@ -694,7 +752,7 @@ const field = (name: string, label: string, type: string, value: string, extra: 
       </div>`
 
 /** A password input with its Show button, which the layout's script reveals. */
-const passwordField = (
+export const passwordField = (
   name: string,
   label: string,
   value: string,
@@ -733,6 +791,10 @@ export const loginView: string = `@extends('layouts.app')
     @endif
     <form class="form" method="POST" action="/login">
       @csrf${field('email', 'Email', 'email', "{{ old('email', demoEmail) }}", 'autocomplete="email" autofocus')}${passwordField('password', 'Password', ' value="{{ demoPassword }}"', 'autocomplete="current-password"')}
+      <div class="form-row">
+        <label class="check"><input type="checkbox" name="remember" value="1" /> Keep me logged in</label>
+        <a href="/forgot-password">Forgot your password?</a>
+      </div>
       <button type="submit" class="button button-primary button-wide">Log in</button>
     </form>
     <p class="form-foot">No account yet? <a href="/register">Sign up</a></p>
@@ -766,6 +828,14 @@ export const dashboardView: string = `@extends('layouts.app')
     <h1>Hello, {{ user.name }}</h1>
     <p>Only people who are logged in can see this page.</p>
   </div>
+  @if (user.email_verified_at)
+  @else
+    <form class="notice notice-action" method="POST" action="/verify-email">
+      @csrf
+      <span>Confirm your email address with the link we sent to {{ user.email }}.</span>
+      <button type="submit" class="button button-outline">Send it again</button>
+    </form>
+  @endif
   <div class="columns">
     <section class="panel" aria-labelledby="account">
       <h2 id="account">Your account</h2>
@@ -774,6 +844,7 @@ export const dashboardView: string = `@extends('layouts.app')
         <div><dt>Email</dt><dd>{{ user.email }} <small>@if (user.email_verified_at) Verified @else Not verified @endif</small></dd></div>
         <div><dt>Member since</dt><dd>{{ memberSince }}</dd></div>
       </dl>
+      <a class="button button-outline panel-action" href="/settings">Account settings</a>
     </section>
     <section class="panel" aria-labelledby="build">
       <h2 id="build">Build on this page</h2>

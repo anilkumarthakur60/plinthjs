@@ -239,7 +239,7 @@ export class SessionGuard implements StatefulGuard {
     }
     await this.provider.rehashPasswordIfRequired?.(user, { password }, true)
     this.session.put(PASSWORD_HASH_SESSION_KEY, user.getAuthPassword())
-    const recaller = await this.remember(user)
+    const recaller = await this.remember(user, true)
     this.events?.dispatch(new OtherDeviceLogout(this.name, user))
     return recaller
   }
@@ -304,10 +304,14 @@ export class SessionGuard implements StatefulGuard {
   }
 
   /**
-   * Issue a fresh remember-me token for `user`, persist it through the provider, and return the
-   * recaller value (`id|token`) to store in a long-lived cookie.
+   * The recaller value (`id|token`) to store in a long-lived cookie. A user has one token, shared by
+   * their devices, so an existing one is reused: logging in on a phone must not log out a laptop.
+   * Pass `fresh` to replace it, which forgets every other device.
    */
-  async remember(user: Authenticatable): Promise<string> {
+  async remember(user: Authenticatable, fresh = false): Promise<string> {
+    if (!fresh && hasRememberToken(user)) {
+      return recallerValue(user.getAuthIdentifier(), user.getRememberToken())
+    }
     const token = randomBytes(20).toString('hex')
     await this.provider.updateRememberToken(user, token)
     return recallerValue(user.getAuthIdentifier(), token)
@@ -408,7 +412,9 @@ function failedBasicResponse(): HttpResponse {
 }
 
 /** Whether `user` exposes a non-empty remember-me token. */
-function hasRememberToken(user: Authenticatable): boolean {
+function hasRememberToken(
+  user: Authenticatable,
+): user is Authenticatable & { getRememberToken(): string } {
   if (!('getRememberToken' in user)) return false
   const token = (user as Authenticatable & Rememberable).getRememberToken()
   return typeof token === 'string' && token.length > 0

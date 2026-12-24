@@ -98,11 +98,11 @@ The service providers. `app-service-provider.ts` binds the database connection, 
 
 ### src/jobs
 
-Work that runs on the queue. The web stack includes `send-welcome-email.ts`, sent when someone signs up; `plinth make:job` adds more. See [Queues](/digging-deeper/queues).
+Work that runs on the queue. The web stack includes the emails that confirm an address and reset a password; `plinth make:job` adds more. See [Queues](/digging-deeper/queues).
 
 ### src/auth
 
-Web stack only. `database-user-provider.ts` looks users up in the `users` table for the authentication guards. See [Authentication](/security/authentication).
+Web stack only. `database-user-provider.ts` looks users up in the `users` table for the authentication guards, and `database-user-repository.ts` reads and writes them for the account pages. See [Authentication](/security/authentication) and [Accounts](/security/accounts).
 
 ### src/models
 

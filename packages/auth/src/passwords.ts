@@ -146,7 +146,13 @@ export class PasswordBroker {
     if (user === null) return PasswordStatus.InvalidUser
     if (await this.tokens.recentlyCreatedToken(user)) return PasswordStatus.ResetThrottled
     const token = await this.tokens.create(user)
-    await send(user, token)
+    try {
+      await send(user, token)
+    } catch (error) {
+      // Nobody received this token: forget it, so the throttle does not block a retry.
+      await this.tokens.delete(user)
+      throw error
+    }
     return PasswordStatus.ResetLinkSent
   }
 

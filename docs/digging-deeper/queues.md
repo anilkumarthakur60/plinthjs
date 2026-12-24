@@ -284,7 +284,7 @@ npx plinth make:job PublishPost
 
 ```ts
 // src/bootstrap/jobs.ts
-export const jobs: JobClass[] = [SendWelcomeEmail, PublishPost]
+export const jobs: JobClass[] = [SendPasswordResetEmail, SendVerificationEmail, PublishPost]
 ```
 
 Dispatch it from anywhere, and run a worker:

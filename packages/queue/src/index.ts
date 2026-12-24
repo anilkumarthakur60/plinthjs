@@ -65,6 +65,7 @@ export {
   type JobOutcome,
   type ListenOptions,
   type UniqueLocks,
+  type JobProgress,
   type WorkOptions,
 } from './durable-queue'
 export {

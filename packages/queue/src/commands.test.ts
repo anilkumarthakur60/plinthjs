@@ -35,6 +35,14 @@ class Fragile extends Job {
   }
 }
 
+class Stubborn extends Job {
+  override tries = 2
+
+  handle(): void {
+    throw new Error('still no luck\nwith details')
+  }
+}
+
 let db: Connection
 let kernel: Kernel
 let queue: DurableQueue
@@ -49,7 +57,7 @@ beforeEach(async () => {
   failed = new DatabaseFailedJobs(db)
   queue = new DurableQueue({
     store: new DatabaseQueueStore(db),
-    registry: new JobRegistry([Fragile]),
+    registry: new JobRegistry([Fragile, Stubborn]),
     failed,
   })
   out = new BufferedOutput()
@@ -82,6 +90,28 @@ it('works, lists, retries and forgets', async () => {
   const [row] = await failed.all()
   expect(await run('jobs', 'discard', row!.uuid)).toBe(0)
   expect(await run('jobs', 'discard', row!.uuid)).toBe(1)
+})
+
+it('shows each job as it runs', async () => {
+  broken = false
+  await queue.push(new Fragile())
+  await queue.on('mail').push(new Stubborn())
+  await queue.pushRaw('{"job":"Gone","data":{}}')
+  await run('jobs', 'run', '--queue=default,mail', '--stop-when-empty')
+  await sleep(1100) // the retry is due in the next second
+  await run('jobs', 'run', '--queue=mail', '--stop-when-empty')
+  const lines = out.lines.map((line) => line.replace(/^\d\d:\d\d:\d\d {2}/, ''))
+  expect(lines).toEqual([
+    'Fragile  running',
+    expect.stringMatching(/^Fragile {2}done in \d+ms$/),
+    expect.stringMatching(/^Gone {2}failed after \d+ms: .*Gone/),
+    'Stubborn (mail)  running',
+    'Stubborn (mail)  attempt 1 failed, trying again: still no luck',
+    'Processed 1, failed 1.',
+    'Stubborn (mail)  running, attempt 2',
+    expect.stringMatching(/^Stubborn \(mail\) {2}failed after \d+ms: still no luck$/),
+    'Processed 0, failed 1.',
+  ])
 })
 
 it('jobs clear keeps the jobs unless it is confirmed', async () => {

@@ -27,7 +27,7 @@ beforeEach(() => {
     select: (sql, bindings = []) => Promise.resolve(db.prepare(sql).all(...bindings)),
     statement: (sql, bindings = []) => Promise.resolve(db.prepare(sql).run(...bindings)),
   }
-  tokens = new DatabaseTokenRepository(database, { hasher, now: () => new Date(clock) })
+  tokens = new DatabaseTokenRepository(database, { now: () => new Date(clock) })
 })
 
 describe('DatabaseTokenRepository', () => {
@@ -58,10 +58,40 @@ describe('DatabaseTokenRepository', () => {
     expect(db.prepare('select email from password_reset_tokens').all()).toHaveLength(1)
   })
 
+  it('lets one link change the password once, however many submits arrive together', async () => {
+    const broker = new PasswordBroker(new ArrayUserProvider([ada], hasher), tokens)
+    const token = await tokens.create(ada)
+    const lookup = { email: 'ada@example.com' }
+    expect(await broker.tokenIsValid(lookup, token)).toBe(true)
+    expect(await broker.tokenIsValid(lookup, 'wrong')).toBe(false)
+    expect(await broker.tokenIsValid({ email: 'nobody@example.com' }, token)).toBe(false)
+
+    const saved: string[] = []
+    const results = await Promise.all(
+      ['one', 'two', 'three'].map((password) =>
+        broker.reset({ ...lookup, token, password }, (_user, value) => {
+          saved.push(value)
+        }),
+      ),
+    )
+    expect(results.filter((result) => result === PasswordStatus.PasswordReset)).toHaveLength(1)
+    expect(saved).toHaveLength(1)
+    expect(await broker.tokenIsValid(lookup, token)).toBe(false)
+  })
+
+  it('does not use up a token that is wrong, expired or for someone else', async () => {
+    const token = await tokens.create(ada)
+    expect(await tokens.consume(ada, 'wrong')).toBe(false)
+    expect(await tokens.consume(bob, token)).toBe(false)
+    expect(await tokens.exists(ada, token)).toBe(true)
+    clock += 60 * 60_000
+    expect(await tokens.consume(ada, token)).toBe(false)
+  })
+
   it('refuses an unsafe table name', () => {
-    expect(
-      () => new DatabaseTokenRepository({} as TokenDatabase, { hasher, table: 'a; drop' }),
-    ).toThrow(/Invalid/)
+    expect(() => new DatabaseTokenRepository({} as TokenDatabase, { table: 'a; drop' })).toThrow(
+      /Invalid/,
+    )
   })
 
   it('lets a retry through when sending the link failed', async () => {

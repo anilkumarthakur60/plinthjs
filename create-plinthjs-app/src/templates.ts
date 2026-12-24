@@ -1743,14 +1743,13 @@ export function registerWebRoutes(router: Router): void {
     .post('/two-factor-challenge', [TwoFactorChallengeController, 'store'])
     .middleware(guest(), throttleAuth())
 
-  // Forgotten passwords. The reset pages also open for someone who is still logged in.
+  // Forgotten passwords. These pages also open for someone who is still logged in.
   router
     .get('/forgot-password', [PasswordResetController, 'create'])
-    .middleware(guest())
     .name('password.request')
   router
     .post('/forgot-password', [PasswordResetController, 'store'])
-    .middleware(guest(), throttleAuth())
+    .middleware(throttleAuth())
   router.get('/reset-password/{token}', [PasswordResetController, 'edit']).name('password.reset')
   router.post('/reset-password', [PasswordResetController, 'update']).middleware(throttleAuth())
 
@@ -1862,7 +1861,6 @@ export class AuthServiceProvider extends ServiceProvider {
       PASSWORD_TOKENS,
       () =>
         new DatabaseTokenRepository(this.app.make<Connection>(DB), {
-          hasher: this.app.make<Hasher>(HASHER),
           table: config.string('auth.passwords.users.table', 'password_reset_tokens'),
           expireMinutes: config.integer('auth.passwords.users.expire', 60),
           throttleSeconds: config.integer('auth.passwords.users.throttle', 60),

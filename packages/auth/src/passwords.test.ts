@@ -87,6 +87,18 @@ describe('PasswordBroker', () => {
     expect(again).toBe(PasswordStatus.InvalidToken)
   })
 
+  it('accepts one of several resets that arrive together', async () => {
+    const { token } = await sendTo('ada@example.com')
+    const results = await Promise.all(
+      ['one', 'two'].map((password) =>
+        broker.reset({ email: 'ada@example.com', token, password }, noop),
+      ),
+    )
+    expect(new Set(results)).toEqual(
+      new Set([PasswordStatus.InvalidToken, PasswordStatus.PasswordReset]),
+    )
+  })
+
   it('rejects a wrong token', async () => {
     await sendTo('ada@example.com')
     const status = await broker.reset(

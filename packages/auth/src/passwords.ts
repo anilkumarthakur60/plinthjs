@@ -33,9 +33,14 @@ export interface TokenRepository {
   create(user: Authenticatable): Promise<string>
   /** Whether `token` matches a stored, non-expired token for `user`. */
   exists(user: Authenticatable, token: string): Promise<boolean>
+  /**
+   * Use up `token`: forget it, and return whether it was valid. When the same token is used several
+   * times at once, only one call may return `true`.
+   */
+  consume(user: Authenticatable, token: string): Promise<boolean>
   /** Whether `user` was issued a token within the throttle window (for re-send throttling). */
   recentlyCreatedToken(user: Authenticatable): Promise<boolean>
-  /** Forget `user`'s token (after a successful reset). */
+  /** Forget `user`'s token. */
   delete(user: Authenticatable): Promise<void>
   /** Purge every expired token. */
   deleteExpired(): Promise<void>
@@ -90,6 +95,13 @@ export class ArrayTokenRepository implements TokenRepository {
     const record = this.store.get(user.getAuthIdentifier())
     if (record === undefined || this.expired(record)) return false
     return this.hasher.check(token, record.hashed)
+  }
+
+  async consume(user: Authenticatable, token: string): Promise<boolean> {
+    const record = this.store.get(user.getAuthIdentifier())
+    if (record === undefined || this.expired(record)) return false
+    if (!this.hasher.check(token, record.hashed)) return false
+    return this.store.delete(user.getAuthIdentifier())
   }
 
   async recentlyCreatedToken(user: Authenticatable): Promise<boolean> {
@@ -157,8 +169,18 @@ export class PasswordBroker {
   }
 
   /**
-   * Reset a password: resolve the user, require a non-empty password, verify the token, then run
-   * `reset` to persist and delete the token. Returns {@link PasswordStatus.PasswordReset} on success.
+   * Whether `token` would still reset the password of the user that `credentials` finds. Use it to
+   * decide whether to show the form; {@link PasswordBroker.reset} checks again.
+   */
+  async tokenIsValid(credentials: Credentials, token: string): Promise<boolean> {
+    const user = await this.users.retrieveByCredentials(credentials)
+    return user !== null && (await this.tokens.exists(user, token))
+  }
+
+  /**
+   * Reset a password: resolve the user, require a non-empty password, use up the token, then run
+   * `reset` to persist. Returns {@link PasswordStatus.PasswordReset} on success. The token is gone
+   * even if `reset` throws, so the user then needs a new link.
    */
   async reset(
     credentials: ResetCredentials,
@@ -169,9 +191,8 @@ export class PasswordBroker {
     if (typeof credentials.password !== 'string' || credentials.password === '') {
       return PasswordStatus.InvalidPassword
     }
-    if (!(await this.tokens.exists(user, credentials.token))) return PasswordStatus.InvalidToken
+    if (!(await this.tokens.consume(user, credentials.token))) return PasswordStatus.InvalidToken
     await reset(user, credentials.password)
-    await this.tokens.delete(user)
     this.events?.dispatch(new PasswordReset(user))
     return PasswordStatus.PasswordReset
   }

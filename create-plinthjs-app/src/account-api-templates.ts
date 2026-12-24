@@ -317,6 +317,15 @@ export class AuthController extends Controller {
     })
   }
 
+  /** POST /api/reset-password/check - whether the link still works, to decide what the page shows. */
+  async checkResetLink(request: Request): Promise<Response> {
+    await validate(request, { token: 'required|string', email: 'required|email' })
+    const email = request.string('email')
+    return Response.json({
+      valid: await passwordBroker().tokenIsValid({ email }, request.string('token')),
+    })
+  }
+
   /** POST /api/reset-password - with the token and email from the link. */
   async resetPassword(request: Request): Promise<Response> {
     await validate(
@@ -540,6 +549,7 @@ export function registerAccountRoutes(router: Router): void {
     routes.post('/login', [AuthController, 'login']).middleware(throttleAuth()).name('login')
     routes.post('/logout', [AuthController, 'logout']).name('logout')
     routes.post('/forgot-password', [AuthController, 'forgotPassword']).middleware(throttleAuth()).name('password.email')
+    routes.post('/reset-password/check', [AuthController, 'checkResetLink']).middleware(throttleAuth(20))
     routes.post('/reset-password', [AuthController, 'resetPassword']).middleware(throttleAuth()).name('password.update')
     routes.get('/user', [AccountController, 'show']).name('user')
   })

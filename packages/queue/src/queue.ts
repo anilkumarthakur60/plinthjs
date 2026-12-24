@@ -163,7 +163,12 @@ async function runWithRetries(
 type AttemptOutcome =
   | { readonly status: 'processed'; readonly attempt: number }
   | { readonly status: 'released'; readonly attempt: number; readonly delaySeconds: number }
-  | { readonly status: 'retry'; readonly attempt: number; readonly backoffSeconds: number }
+  | {
+      readonly status: 'retry'
+      readonly attempt: number
+      readonly backoffSeconds: number
+      readonly error: unknown
+    }
   | { readonly status: 'failed'; readonly attempt: number; readonly error: unknown }
 
 /**
@@ -195,7 +200,7 @@ export async function runOnce(
   } catch (error) {
     job.pullReleaseDelay() // discard a release requested by a layer that then threw
     if (attempt >= maxAttemptsFor(job)) return { status: 'failed', attempt, error }
-    return { status: 'retry', attempt, backoffSeconds: await backoffFor(job, attempt) }
+    return { status: 'retry', attempt, backoffSeconds: await backoffFor(job, attempt), error }
   }
 }
 

@@ -49,6 +49,22 @@ export interface DurableQueueOptions {
 /** What happened to one job. */
 export type JobOutcome = 'processed' | 'failed' | 'released'
 
+/** What a worker is doing with a job, for {@link WorkOptions.onProgress}. */
+export interface JobProgress {
+  /** `released` means the job went back on the queue, to run again in `retryIn` seconds. */
+  status: 'running' | JobOutcome
+  /** The name of the job class. */
+  job: string
+  queue: string
+  /** Which attempt this is, from 1. */
+  attempt: number
+  /** How long the attempt has taken, in milliseconds. */
+  duration: number
+  /** Why the attempt failed. Not set for a job that released itself. */
+  error?: unknown
+  retryIn?: number
+}
+
 /** Options for {@link DurableQueue.work}. */
 export interface WorkOptions {
   /** The queues to read, in order of priority. Defaults to the queue's default. */
@@ -57,6 +73,8 @@ export interface WorkOptions {
   maxJobs?: number
   /** Stop after the current job once aborted. */
   signal?: AbortSignal
+  /** Called when a job starts, and again when it is done, released or failed. */
+  onProgress?: (progress: JobProgress) => void
 }
 
 /** Options for {@link DurableQueue.listen}. */
@@ -125,7 +143,7 @@ export class DurableQueue implements PushQueue {
     const summary = { processed: 0, failed: 0 }
     const max = options.maxJobs ?? Number.POSITIVE_INFINITY
     for (let ran = 0; ran < max && options.signal?.aborted !== true; ran += 1) {
-      const outcome = await this.workNext(options.queues)
+      const outcome = await this.workNext(options.queues, options.onProgress)
       if (outcome === undefined) break
       if (outcome !== 'released') summary[outcome] += 1
     }
@@ -140,7 +158,7 @@ export class DurableQueue implements PushQueue {
     while (ran < max && signal?.aborted !== true) {
       let outcome: JobOutcome | undefined
       try {
-        outcome = await this.workNext(options.queues)
+        outcome = await this.workNext(options.queues, options.onProgress)
       } catch (error) {
         if (onError === undefined) throw error
         onError(error)
@@ -152,11 +170,14 @@ export class DurableQueue implements PushQueue {
   }
 
   /** Run the next available job, or return `undefined` when there is none. */
-  async workNext(queues: readonly string[] = [this.defaultQueue]): Promise<JobOutcome | undefined> {
+  async workNext(
+    queues: readonly string[] = [this.defaultQueue],
+    onProgress?: WorkOptions['onProgress'],
+  ): Promise<JobOutcome | undefined> {
     for (const queue of queues) {
       const now = this.now()
       const reserved = await this.store.reserve(queue, now, now + this.retryAfterMs)
-      if (reserved !== undefined) return this.run(queue, reserved)
+      if (reserved !== undefined) return this.run(queue, reserved, onProgress)
     }
     return undefined
   }
@@ -184,7 +205,25 @@ export class DurableQueue implements PushQueue {
     this.options.events?.dispatch(new JobQueued(job, delaySeconds))
   }
 
-  private async run(queue: string, reserved: ReservedJob): Promise<JobOutcome> {
+  private async run(
+    queue: string,
+    reserved: ReservedJob,
+    onProgress: WorkOptions['onProgress'],
+  ): Promise<JobOutcome> {
+    const started = performance.now()
+    const report = (
+      status: JobProgress['status'],
+      details: Pick<JobProgress, 'error' | 'retryIn'> = {},
+    ): void => {
+      onProgress?.({
+        status,
+        job: jobName(reserved.payload),
+        queue,
+        attempt: reserved.attempts,
+        duration: performance.now() - started,
+        ...details,
+      })
+    }
     let payload: JobPayload
     let job: Job
     try {
@@ -192,6 +231,7 @@ export class DurableQueue implements PushQueue {
       job = this.registry.deserialize(payload)
     } catch (error) {
       await this.record(queue, reserved, error)
+      report('failed', { error })
       return 'failed'
     }
 
@@ -200,9 +240,12 @@ export class DurableQueue implements PushQueue {
       const error = new Error(
         `Job [${payload.job}] was attempted too many times without finishing.`,
       )
-      return this.fail(queue, reserved, job, error, reserved.attempts - 1)
+      await this.fail(queue, reserved, job, error, reserved.attempts - 1)
+      report('failed', { error })
+      return 'failed'
     }
 
+    report('running')
     const outcome = await runOnce(job, reserved.attempts - 1, this.options.events)
     switch (outcome.status) {
       case 'processed': {
@@ -214,19 +257,24 @@ export class DurableQueue implements PushQueue {
         }
         await this.store.delete(queue, reserved)
         await this.unlock(job)
+        report('processed')
         return 'processed'
       }
       case 'failed': {
-        return this.fail(queue, reserved, job, outcome.error, outcome.attempt)
+        await this.fail(queue, reserved, job, outcome.error, outcome.attempt)
+        report('failed', { error: outcome.error })
+        return 'failed'
       }
       case 'released': {
         // At least a second, so a job that keeps releasing itself cannot spin the worker.
         const seconds = Math.max(outcome.delaySeconds, 1)
         await this.release(queue, reserved, job, seconds, outcome.attempt)
+        report('released', { retryIn: seconds })
         return 'released'
       }
       case 'retry': {
         await this.release(queue, reserved, job, outcome.backoffSeconds, outcome.attempt)
+        report('released', { error: outcome.error, retryIn: outcome.backoffSeconds })
         return 'released'
       }
     }
@@ -249,7 +297,7 @@ export class DurableQueue implements PushQueue {
     job: Job,
     error: unknown,
     attempts: number,
-  ): Promise<'failed'> {
+  ): Promise<void> {
     try {
       await job.failed(error)
     } finally {
@@ -258,7 +306,6 @@ export class DurableQueue implements PushQueue {
       await this.unlock(job)
     }
     this.options.events?.dispatch(new JobFailed(job, error, attempts))
-    return 'failed'
   }
 
   private async record(queue: string, reserved: ReservedJob, error: unknown): Promise<void> {
@@ -283,6 +330,15 @@ export class DurableQueue implements PushQueue {
   private async unlock(job: Job, force = false): Promise<void> {
     if (job.uniqueId === undefined || (job.uniqueFor !== undefined && !force)) return
     await this.options.locks?.forget(lockKey(job))
+  }
+}
+
+/** The class name in a stored job, for messages. */
+export function jobName(payload: string): string {
+  try {
+    return (JSON.parse(payload) as { job?: string }).job ?? 'unknown'
+  } catch {
+    return 'unknown'
   }
 }
 

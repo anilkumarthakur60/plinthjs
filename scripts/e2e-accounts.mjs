@@ -177,8 +177,12 @@ export async function accountScenario(cwd, port, environment = {}) {
       page.html.includes('Your password is changed'),
       page.path,
     )
-    page = await visitor.submit(reset, '/reset-password', fields)
-    check('the reset link works once', page.html.includes('already used'), page.path)
+    page = await visitor.request(reset)
+    check(
+      'a used reset link shows no form',
+      page.path === '/forgot-password' && page.html.includes('already used'),
+      page.path,
+    )
     page = await laptop.request('/dashboard')
     check('a reset logs out open sessions', page.path === '/login', page.path)
     page = await phone.request('/dashboard')
@@ -385,10 +389,19 @@ export async function accountApiScenario(cwd, port, usesTokens, environment = {}
       password: 'second-pass',
       password_confirmation: 'second-pass',
     }
-    answer = await visitor.call('POST', '/api/reset-password', fields)
-    check('the reset link sets a new password', answer.status === 200, answer.status)
-    answer = await visitor.call('POST', '/api/reset-password', fields)
-    check('and works once', answer.status === 422, answer.status)
+    const linkWorks = async () =>
+      JSON.parse((await visitor.call('POST', '/api/reset-password/check', fields)).text).valid
+    check('a new reset link is valid', (await linkWorks()) === true)
+    const answers = await Promise.all(
+      [1, 2, 3].map(() => visitor.call('POST', '/api/reset-password', fields)),
+    )
+    const statuses = answers.map((each) => each.status).sort()
+    check(
+      'three resets at once: the link works for one',
+      statuses.join() === '200,422,422',
+      statuses.join(),
+    )
+    check('and is then no longer valid', (await linkWorks()) === false)
     check(
       'a reset logs out every device',
       (await laptop.user()) === null && (await phone.user()) === null,

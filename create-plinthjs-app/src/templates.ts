@@ -2842,7 +2842,7 @@ const plinthPackageJson = `{
   "private": true,
   "type": "module",
   "engines": {
-    "node": ">=22"
+    "node": ">=22.18"
   },
   "scripts": {
     "dev": "tsx watch src/server.ts",
@@ -2881,9 +2881,9 @@ const plinthPackageJson = `{
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
-    "tsup": "^8.3.5",
+    "tsup": "^9.0.0",
     "typescript": "^5.7.2",
-    "vitest": "^3.0.0"
+    "vitest": "^5.1.2"
   }
 }
 `
@@ -2894,7 +2894,7 @@ const apiPackageJson = `{
   "private": true,
   "type": "module",
   "engines": {
-    "node": ">=22"
+    "node": ">=22.18"
   },
   "scripts": {
     "dev": "tsx watch src/server.ts",
@@ -2933,9 +2933,9 @@ const apiPackageJson = `{
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
-    "tsup": "^8.3.5",
+    "tsup": "^9.0.0",
     "typescript": "^5.7.2",
-    "vitest": "^3.0.0"
+    "vitest": "^5.1.2"
   }
 }
 `
@@ -2946,7 +2946,7 @@ const reactPackageJson = `{
   "private": true,
   "type": "module",
   "engines": {
-    "node": ">=22"
+    "node": ">=22.18"
   },
   "scripts": {
     "dev": "tsx watch src/server.ts",
@@ -2985,7 +2985,7 @@ const reactPackageJson = `{
     "@plinthjs/vite": "{{plinthVersion}}",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
-    "react-router-dom": "^6.28.0",
+    "react-router-dom": "^7.18.8",
     "mysql2": "^3.11.0",
     "pg": "^8.13.0"
   },
@@ -2993,12 +2993,12 @@ const reactPackageJson = `{
     "@types/node": "^22.10.0",
     "@types/react": "^18.3.12",
     "@types/react-dom": "^18.3.1",
-    "@vitejs/plugin-react": "^4.3.4",
+    "@vitejs/plugin-react": "^6.4.0",
     "@plinthjs/vite-plugin": "{{plinthVersion}}",
-    "tsup": "^8.3.5",
+    "tsup": "^9.0.0",
     "typescript": "^5.7.2",
-    "vite": "^6.0.0",
-    "vitest": "^3.0.0"
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
   }
 }
 `
@@ -3009,7 +3009,7 @@ const vuePackageJson = `{
   "private": true,
   "type": "module",
   "engines": {
-    "node": ">=22"
+    "node": ">=22.18"
   },
   "scripts": {
     "dev": "tsx watch src/server.ts",
@@ -3053,13 +3053,13 @@ const vuePackageJson = `{
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
-    "@vitejs/plugin-vue": "^5.2.1",
+    "@vitejs/plugin-vue": "^6.1.2",
     "@plinthjs/vite-plugin": "{{plinthVersion}}",
-    "tsup": "^8.3.5",
+    "tsup": "^9.0.0",
     "typescript": "^5.7.2",
-    "vite": "^6.0.0",
-    "vitest": "^3.0.0",
-    "vue-tsc": "^2.2.0"
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2",
+    "vue-tsc": "^3.4.5"
   }
 }
 `

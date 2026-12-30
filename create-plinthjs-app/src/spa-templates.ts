@@ -94,7 +94,7 @@ const container = document.querySelector('#app')
 if (container) {
   createRoot(container).render(
     <StrictMode>
-      <BrowserRouter future={{ v7_relativeSplatPath: true, v7_startTransition: true }}>
+      <BrowserRouter>
         <SessionProvider>
           <Routes>
             <Route element={<Layout />}>

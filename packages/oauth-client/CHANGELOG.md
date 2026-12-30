@@ -1,5 +1,11 @@
 # @plinthjs/oauth-client
 
+## 0.1.20
+
+### Patch Changes
+
+- @plinthjs/http-client@0.1.20
+
 ## 0.1.19
 
 ### Patch Changes

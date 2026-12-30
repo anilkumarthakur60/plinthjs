@@ -220,11 +220,12 @@ const bootstrapJobsHeader = `/**
 `
 
 export const bootstrapJobsHtml: string = `${bootstrapJobsHeader}import { SendPasswordResetEmail } from '../jobs/send-password-reset-email.js'
+import { SendQueuedMail } from '../jobs/send-queued-mail.js'
 import { SendVerificationEmail } from '../jobs/send-verification-email.js'
 
 import type { JobClass } from '@plinthjs/queue'
 
-export const jobs: JobClass[] = [SendPasswordResetEmail, SendVerificationEmail]
+export const jobs: JobClass[] = [SendPasswordResetEmail, SendQueuedMail, SendVerificationEmail]
 `
 
 /** The HTML starter's config, with the settings of its /jobs page. */

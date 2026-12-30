@@ -10,9 +10,11 @@
 
 import { MessageSending, MessageSent } from './events'
 import { Mailable } from './mailable'
+import { defaultMarkdownTheme, renderMarkdown } from './markdown'
 
 import type { MailEventDispatcher } from './events'
-import type { Address, Attachment, EmailMessage, Recipients } from './mailable'
+import type { Address, Attachment, EmailMessage, Recipients, ViewData } from './mailable'
+import type { MarkdownTheme } from './markdown'
 import type { SentMessage, Transport } from './transport'
 
 /** A subclassable mailable, or an already-constructed instance - what {@link Mailer.send} accepts. */
@@ -24,8 +26,15 @@ export type Sendable = Mailable
  * for an undelayed {@link Mailer.queue}.
  */
 export interface QueuedMail {
-  /** The mailable to send when the job is processed. */
+  /** The mailable that was queued. */
   mailable: Mailable
+  /**
+   * The finished message: rendered, with the mailer's defaults applied. To store it, use
+   * `packMessage`, and send it later with {@link Mailer.deliver}.
+   */
+  message: EmailMessage
+  /** The mailer it was queued on, when a {@link MailManager} built that mailer. */
+  mailer?: string
   /** Seconds to defer processing, when {@link Mailer.later} was used. */
   delay?: number
 }
@@ -43,6 +52,24 @@ export interface MailerOptions {
   queue?: MailQueueSeam
   /** Where {@link MessageSending}/{@link MessageSent} are dispatched. When omitted, no events fire. */
   events?: MailEventDispatcher
+  /** Renders the views set with {@link Mailable.view} and {@link Mailable.textView}. */
+  views?: MailViewRenderer
+  /** The styles and layout of Markdown messages. Without it, their HTML has neither. */
+  markdown?: MailMarkdownOptions
+}
+
+/**
+ * Renders the view `name` with `data`. The data holds what the mailable set, plus `subject` and
+ * `locale` (each `null` when there is none).
+ */
+export type MailViewRenderer = (name: string, data: ViewData) => string
+
+/** How a mailer turns Markdown into HTML. */
+export interface MailMarkdownOptions {
+  /** Inline CSS for each element, added to {@link defaultMarkdownTheme}. */
+  theme?: MarkdownTheme
+  /** A view that wraps the message. It receives the HTML as `content`, plus the message's view data. */
+  layout?: string
 }
 
 /**
@@ -69,6 +96,7 @@ export interface MailDispatcher {
 export class PendingMail {
   private readonly _cc: Recipients[] = []
   private readonly _bcc: Recipients[] = []
+  private _locale: string | undefined
 
   /**
    * @param mailer The mailer (or recording fake) that will perform the dispatch.
@@ -91,8 +119,15 @@ export class PendingMail {
     return this
   }
 
+  /** Set the language of the message, whatever language its recipient prefers. */
+  locale(locale: string): this {
+    this._locale = locale
+    return this
+  }
+
   /** Layer the captured recipients onto `mailable`, in `to`/`cc`/`bcc` order. */
   private apply(mailable: Sendable): void {
+    if (this._locale !== undefined) mailable.locale(this._locale)
     mailable.to(this._to)
     for (const recipients of this._cc) mailable.cc(recipients)
     for (const recipients of this._bcc) mailable.bcc(recipients)
@@ -133,6 +168,8 @@ export class Mailer {
   private readonly queueSeam: MailQueueSeam | null
   /** The event seam, or `null` when no {@link MessageSending}/{@link MessageSent} should fire. */
   private readonly events: MailEventDispatcher | null
+  private readonly views: MailViewRenderer | undefined
+  private readonly markdown: MailMarkdownOptions | undefined
   /** The global "from" applied to messages that set none - see {@link Mailer.alwaysFrom}. */
   private globalFrom: Address | null = null
   /** The global reply-to added to every message - see {@link Mailer.alwaysReplyTo}. */
@@ -153,6 +190,8 @@ export class Mailer {
   ) {
     this.queueSeam = options?.queue ?? null
     this.events = options?.events ?? null
+    this.views = options?.views
+    this.markdown = options?.markdown
   }
 
   /**
@@ -203,14 +242,59 @@ export class Mailer {
    * injected. Resolves to the transport's receipt.
    */
   async send(mailable: Sendable): Promise<SentMessage> {
+    return this.deliver(this.render(mailable))
+  }
+
+  /**
+   * The message `mailable` becomes, with its views, theme, layout and this mailer's defaults applied.
+   * Nothing is sent: use it to preview an email in the browser or to check it in a test.
+   */
+  render(mailable: Sendable): EmailMessage {
     mailable.prepareForDelivery()
     const message = mailable.toMessage()
-    await resolveUrlAttachments(message)
+    this.renderBodies(message)
+    mailable.customize(message)
     this.applyGlobals(message)
-    this.events?.dispatch(new MessageSending(message))
+    return message
+  }
+
+  /** Send a finished message, such as one that waited in a queue. */
+  async deliver(message: EmailMessage): Promise<SentMessage> {
+    await readAttachments(message)
+    await resolveUrlAttachments(message)
+    await this.events?.dispatch(new MessageSending(message))
     const receipt = await this.transport.send(message)
-    this.events?.dispatch(new MessageSent(receipt))
+    try {
+      await this.events?.dispatch(new MessageSent(receipt))
+    } catch (error) {
+      // The message is on its way: an error here would make a queue send it twice.
+      process.emitWarning(
+        `A MessageSent listener failed: ${error instanceof Error ? error.message : String(error)}`,
+      )
+    }
     return receipt
+  }
+
+  /** Fill in the bodies that are views, and style the ones written in Markdown. */
+  private renderBodies(message: EmailMessage): void {
+    const data = {
+      ...message.viewData,
+      subject: message.subject,
+      locale: message.locale ?? null,
+    }
+    const view = (name: string, values: ViewData): string => {
+      if (this.views === undefined) {
+        throw new Error(`Cannot render the view [${name}]: this mailer has no \`views\` option.`)
+      }
+      return this.views(name, values)
+    }
+    if (message.view !== undefined) message.html = view(message.view, data)
+    if (message.textView !== undefined) message.text = view(message.textView, data)
+    if (message.markdown !== undefined && this.markdown !== undefined) {
+      const { theme, layout } = this.markdown
+      const content = renderMarkdown(message.markdown, { theme: mergeThemes(theme) }).html
+      message.html = layout === undefined ? content : view(layout, { ...data, content })
+    }
   }
 
   /** Apply the `always*` defaults to a resolved message, in from/reply-to/headers/trap order. */
@@ -247,7 +331,7 @@ export class Mailer {
       await this.send(mailable)
       return
     }
-    await this.queueSeam({ mailable })
+    await this.queueSeam(await this.pending(mailable))
   }
 
   /**
@@ -260,7 +344,14 @@ export class Mailer {
       await this.send(mailable)
       return
     }
-    await this.queueSeam({ mailable, delay: delaySeconds })
+    await this.queueSeam({ ...(await this.pending(mailable)), delay: delaySeconds })
+  }
+
+  /** What the queue receives. Files on a storage disk are read now: a job cannot store the disk. */
+  private async pending(mailable: Sendable): Promise<QueuedMail> {
+    const message = this.render(mailable)
+    await readAttachments(message)
+    return { mailable, message }
   }
 
   /**
@@ -281,6 +372,24 @@ export class Mailer {
     configure(mailable)
     return this.send(mailable)
   }
+}
+
+/** The default theme with `theme` on top. Added CSS comes last, so it wins. */
+function mergeThemes(theme: MarkdownTheme = {}): MarkdownTheme {
+  const merged = { ...defaultMarkdownTheme }
+  for (const [element, css] of Object.entries(theme) as [keyof MarkdownTheme, string][]) {
+    merged[element] = merged[element] === undefined ? css : `${merged[element]};${css}`
+  }
+  return merged
+}
+
+/** Read the attachments that come from a storage disk. */
+async function readAttachments(message: EmailMessage): Promise<void> {
+  message.attachments = await Promise.all(
+    message.attachments.map(async ({ read, ...attachment }) =>
+      read === undefined ? attachment : { ...attachment, content: await read() },
+    ),
+  )
 }
 
 /** Normalize an `always*` argument pair into an {@link Address}; `name` applies to the string form. */
@@ -319,6 +428,7 @@ async function resolveUrlAttachments(message: EmailMessage): Promise<void> {
       filename: attachment.filename,
       content: new Uint8Array(await response.arrayBuffer()),
     }
+    if (attachment.cid !== undefined) resolved.cid = attachment.cid
     const contentType =
       attachment.contentType ?? response.headers.get('content-type')?.split(';')[0]?.trim()
     if (contentType !== undefined && contentType !== '') {

@@ -21,6 +21,8 @@
  * precedence over hook-supplied values.
  */
 
+import { markdownLines } from './markdown'
+
 import type { Address, Metadata, Recipients, ViewData } from './mailable'
 
 /** Normalize a single string/{@link Address} into a fresh {@link Address}. */
@@ -57,6 +59,8 @@ export interface EnvelopeOptions {
   tags?: readonly string[]
   /** The message's metadata key/value pairs. */
   metadata?: Metadata
+  /** Extra message headers. */
+  headers?: Readonly<Record<string, string>>
 }
 
 /**
@@ -81,6 +85,8 @@ export class Envelope {
   readonly tags: readonly string[]
   /** The message's metadata key/value pairs. */
   readonly metadata: Readonly<Metadata>
+  /** Extra message headers. */
+  readonly headers: Readonly<Record<string, string>>
 
   /**
    * @param options The envelope fields; every one is optional, mirroring the usual named arguments.
@@ -94,23 +100,25 @@ export class Envelope {
     this.subject = options.subject ?? null
     this.tags = [...(options.tags ?? [])]
     this.metadata = { ...options.metadata }
+    this.headers = { ...options.headers }
   }
 }
 
 /**
- * Constructor options for {@link Content} - the `Content(view:, html:, text:, markdown:, with:)` named arguments. `markdown` is a list of
- * Markdown lines rendered by the in-house renderer (see `renderMarkdown`), standing in for
- * the usual Markdown template name.
+ * Constructor options for {@link Content} - the `Content(view:, html:, text:, markdown:, with:)` named arguments. `markdown` is
+ * rendered by `renderMarkdown`.
  */
 export interface ContentOptions {
-  /** The HTML view/template name (with no view engine wired in, also the rendered HTML body). */
+  /** The view the mailer renders as the HTML body. */
   view?: string
+  /** The view the mailer renders as the plain-text body. */
+  textView?: string
   /** The literal HTML body. */
   html?: string
   /** The literal plain-text body. */
   text?: string
-  /** Markdown lines rendered into both the HTML and plain-text bodies. */
-  markdown?: readonly string[]
+  /** Markdown for both the HTML and plain-text bodies: a string or a list of lines. */
+  markdown?: string | readonly string[]
   /** The view "props" merged into the mailable's view data - the `with:` argument. */
   with?: ViewData
 }
@@ -122,6 +130,8 @@ export interface ContentOptions {
 export class Content {
   /** The view/template name, or `null` when none was given. */
   readonly view: string | null
+  /** The name of the plain-text view, or `null`. */
+  readonly textView: string | null
   /** The literal HTML body, or `null`. */
   readonly html: string | null
   /** The literal plain-text body, or `null`. */
@@ -136,9 +146,10 @@ export class Content {
    */
   constructor(options: ContentOptions = {}) {
     this.view = options.view ?? null
+    this.textView = options.textView ?? null
     this.html = options.html ?? null
     this.text = options.text ?? null
-    this.markdown = options.markdown === undefined ? null : [...options.markdown]
+    this.markdown = options.markdown === undefined ? null : markdownLines(options.markdown)
     this.with = { ...options.with }
   }
 }

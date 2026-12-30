@@ -196,6 +196,32 @@ export class FakeMailer {
       )
     }
   }
+
+  /** Assert that `count` mailables were queued - of `type`, when it is given. */
+  assertQueuedCount(count: number, type?: MailableClass): void {
+    const actual = this.matching('queued', type).length
+    if (actual !== count) {
+      throw new Error(
+        `Expected ${String(count)} [${FakeMailer.label(type)}] mailable(s) to be queued, but ${String(actual)} were.`,
+      )
+    }
+  }
+
+  /** Assert that `count` mailables were sent or queued - of `type`, when it is given. */
+  assertOutgoingCount(count: number, type?: MailableClass): void {
+    const actual = this.matching('sent', type).length + this.matching('queued', type).length
+    if (actual !== count) {
+      throw new Error(
+        `Expected ${String(count)} [${FakeMailer.label(type)}] mailable(s) to be sent or queued, but ${String(actual)} were.`,
+      )
+    }
+  }
+
+  /** Assert that nothing was sent or queued. */
+  assertNothingOutgoing(): void {
+    this.assertNothingSent()
+    this.assertNothingQueued()
+  }
 }
 
 /** Create a {@link FakeMailer} - the `Mail::fake()` convenience factory equivalent. */

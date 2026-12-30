@@ -346,7 +346,8 @@ describe('scaffold', () => {
 
     expect(written).toContain('src/controllers/health-controller.ts')
     expect(written).toContain('src/routes/api.ts')
-    // API stack has no views and no view dependency.
+    // The API has no pages, only the layout of its emails.
+    expect(written).toContain('src/resources/mail/layout.html')
     expect(written).not.toContain('src/resources/views/welcome.html')
 
     const controller = fs.files.get('/api/src/controllers/health-controller.ts') ?? ''
@@ -356,7 +357,7 @@ describe('scaffold', () => {
       dependencies: Record<string, string>
     }
     expect(pkg.dependencies['@plinthjs/validation']).toBe(`^${VERSION}`)
-    expect(pkg.dependencies['@plinthjs/view']).toBeUndefined()
+    expect(pkg.dependencies['@plinthjs/view']).toBe(`^${VERSION}`)
     expect(allContents(fs)).not.toContain('{{name}}')
   })
 
@@ -621,7 +622,7 @@ describe('accounts in the web starter', () => {
       expect(written).toContain(file)
     }
     const jobs = fs.files.get('/members/src/bootstrap/jobs.ts') ?? ''
-    expect(jobs).toContain('[SendPasswordResetEmail, SendVerificationEmail]')
+    expect(jobs).toContain('[SendPasswordResetEmail, SendQueuedMail, SendVerificationEmail]')
     const routes = fs.files.get('/members/src/routes/web.ts') ?? ''
     expect(routes).toContain("'/reset-password/{token}'")
     // The browser and the emails must agree on where a link goes.

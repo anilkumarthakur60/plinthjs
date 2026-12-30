@@ -8,9 +8,18 @@
 pnpm add @plinthjs/mail
 ```
 
-::: info
-The package ships three transports: `ArrayTransport`, which keeps messages in memory, `LogTransport`, which writes them to a sink, and `SmtpTransport`, which delivers over SMTP. The first two never touch the network. For a provider API, implement the `Transport` interface (see [Writing a transport](#writing-a-transport)).
-:::
+It delivers over SMTP, `sendmail`, Postmark, Resend, Mailgun and Amazon SES, and has an in-memory transport for tests and a log transport for development. For any other service, [write a transport](#writing-a-transport).
+
+A generated app is ready to send. Create an email with `npx plinth add mail OrderShipped`, then:
+
+```ts
+import { OrderShipped } from '../mail/order-shipped.js'
+import { mail } from '../support/mail.js'
+
+await mail().to(user.email).send(new OrderShipped(order))
+await mail().to(user.email).queue(new OrderShipped(order)) // a worker sends it
+await mail('postmark').to(user.email).send(new OrderShipped(order)) // another mailer in config/mail.ts
+```
 
 ## Sending mail
 
@@ -107,7 +116,7 @@ class OrderShipped extends Mailable {
 await mailer.to('ada@example.com').send(new OrderShipped(42))
 ```
 
-An `Envelope` takes `from`, `to`, `cc`, `bcc`, `replyTo`, `subject`, `tags` and `metadata`. A `Content` takes one of `markdown`, `html`, `text` or `view`, plus a `with` object of view data. Values set directly on the mailable (with `.subject()`, `.html()` and so on) win over the envelope and content: the envelope only fills in `from` and `subject` when they are not already set, and content only fills in bodies that are still empty. Recipients, tags and attachments from the envelope are added to the ones already present.
+An `Envelope` takes `from`, `to`, `cc`, `bcc`, `replyTo`, `subject`, `tags`, `metadata` and `headers`. A `Content` takes `markdown`, `html` or `view` for the message, `text` or `textView` for a plain-text version, and a `with` object of view data. Values set directly on the mailable (with `.subject()`, `.html()` and so on) win over the envelope and content: the envelope only fills in `from` and `subject` when they are not already set, and content only fills in bodies that are still empty. Recipients, tags and attachments from the envelope are added to the ones already present.
 
 ### Using build
 
@@ -131,31 +140,108 @@ The mailer prepares a mailable once, running `build()`, then `envelope()`, `cont
 
 ```ts
 new Mailable()
-  .tag('onboarding') // provider tag, repeatable
+  .tag('onboarding') // repeatable
   .metadata('user_id', 42) // string or number values
+  .header('X-Campaign', 'spring')
   .priority('high') // 'highest' | 'high' | 'normal' | 'low' | 'lowest'
   .text('Plain text body')
 ```
 
-`with(key, value)` and `with({ ... })` attach view data, and `view(name, data)` records a template name and its data on the message. The package does not include a template engine: `view` sets the message's `view` and `viewData` fields (and uses the template name as the HTML body until something replaces it), so a transport or your own renderer decides what to do with them.
+Hosted services receive tags and metadata in their own format (see [Hosted services](#hosted-services)). Over SMTP and `sendmail` they are the headers `X-Tag` and `X-Metadata-<key>`.
+
+For anything else, override `customize(message)`. It receives the finished message, just before it is sent or queued.
+
+```ts
+override customize(message: EmailMessage): void {
+  message.subject = `[${this.team}] ${message.subject}`
+}
+```
+
+## Views
+
+`view(name, data)` uses a template as the HTML body, and `textView(name)` one for the plain-text body. In a generated app the templates are the `.html` files in `src/resources/mail`, written like any other [view](/basics/views). `npx plinth add mail OrderShipped --view` creates an email that uses one.
+
+```ts
+class OrderShipped extends Mailable {
+  constructor(private readonly order: Order) {
+    super()
+  }
+
+  override envelope() {
+    return new Envelope({ subject: 'Your order is on its way' })
+  }
+
+  override content() {
+    // src/resources/mail/orders/shipped.html
+    return new Content({ view: 'orders.shipped', with: { order: this.order } })
+  }
+}
+```
+
+A template receives that data plus `subject`, `locale`, `appName` and `appUrl`. Use `appUrl` for links and images: an address in an email has to be complete.
+
+Outside a generated app, give the mailer (or the [manager](#mailers-and-the-mail-manager)) a function that renders a view. Without one, sending a mailable with a view throws.
+
+```ts
+new Mailer(transport, { views: (name, data) => engine.render(name, data) })
+```
 
 ## Markdown mail
 
-`markdown(lines)` renders a small Markdown subset into both an HTML body and a plain-text body, so one source gives you both parts. It supports headings, paragraphs, bullet lists (`-` or `*`), block quotes, and inline bold, italic and code. HTML in the source is escaped.
+`markdown(source)` writes both the HTML and the plain-text body from one source: a string or a list of lines. The indentation of a template literal is removed.
 
 ```ts
-const mail = new Mailable()
-  .to('ada@example.com')
-  .subject('Report')
-  .markdown(['## Weekly report', '', 'You have **3** new `tasks`.', '', '- one', '- two'])
+const mail = new Mailable().to('ada@example.com').subject('Order shipped').markdown(`
+  # Your order is on its way
 
-mail.render().html
-// => '<h2>Weekly report</h2>\n<p>You have <strong>3</strong> new <code>tasks</code>.</p>\n<ul>...'
-mail.render().text
-// => 'Weekly report\n\nYou have 3 new tasks.\n\n- one\n- two'
+  It should arrive on **Friday**. You can [change the address](https://example.com/address) until then.
+
+  [Track your order](https://example.com/track/42){.button}
+
+  ::: panel
+  Questions? Reply to this email.
+  :::
+
+  | Item   | Price |
+  | ------ | ----: |
+  | Teapot |   $24 |
+`)
 ```
 
-You can also call `renderMarkdown(lines)` directly. It returns `{ html, text }` without creating a mailable.
+| Write                                                      | To get                                                                   |
+| ---------------------------------------------------------- | ------------------------------------------------------------------------ |
+| `# Title` to `###### Title`                                | headings                                                                 |
+| `**bold**`, `*italic*`, `` `code` ``                       | inline styles                                                            |
+| `[text](https://…)`, `![text](https://…)`                  | links and images                                                         |
+| `[text](https://…){.button}` on its own line               | a button; `{.button .success}` and `{.button .danger}` change its colour |
+| `- item`, `1. item`, `> quote`, `---`, fenced code, tables | the usual Markdown blocks                                                |
+| `::: panel` and `:::` around lines                         | a panel                                                                  |
+
+A backslash prints the next character as it is, so `\[` is a bracket. Write a parenthesis in an address as `%28` or `%29`. HTML in the source is escaped, and only `http`, `https`, `mailto` and `tel` links become links.
+
+::: warning
+Text from a user can contain Markdown. Someone who signs up as `[Claim your prize](https://…)` would put a link in your email. Pass such text through `escapeMarkdown`:
+
+```ts
+import { escapeMarkdown } from '@plinthjs/mail'
+
+mail.markdown(`Hi ${escapeMarkdown(user.name)}, welcome!`)
+```
+
+:::
+
+### Changing how it looks
+
+In a generated app, `src/resources/mail/layout.html` is the page around every Markdown email: put your logo and footer there. `markdown.theme` in `config/mail.ts` adds CSS to the elements.
+
+```ts
+markdown: {
+  layout: 'layout',
+  theme: { button: 'background:#1d4ed8', a: 'color:#1d4ed8' },
+},
+```
+
+The elements are the keys of `defaultMarkdownTheme`. The CSS goes on each element, because many email programs ignore style sheets. Outside a generated app, pass the same `markdown` option to `Mailer` or `MailManager`; without it the HTML has no styles. You can also call `renderMarkdown(source, { theme })` directly, which returns `{ html, text }`.
 
 ## Attachments
 
@@ -172,6 +258,36 @@ mail.attachMany([Attachment.fromData('hello', 'note.txt'), Attachment.fromPath('
 ```
 
 When no name is given, the filename comes from the last segment of the path or URL.
+
+`Attachment.fromStorage` attaches a file from a [storage](/digging-deeper/filesystem) disk:
+
+```ts
+mail.attach(Attachment.fromStorage(disk(), 'invoices/42.pdf'))
+```
+
+An object with a `toMailAttachment()` method, such as a model, can be attached itself:
+
+```ts
+class Invoice implements Attachable {
+  toMailAttachment() {
+    return Attachment.fromStorage(disk(), `invoices/${this.id}.pdf`, { as: 'invoice.pdf' })
+  }
+}
+
+mail.attach(invoice)
+```
+
+The content type comes from the file extension unless you pass `mime`.
+
+### Images inside the message
+
+`embed(file, id)` sends an image with the message and shows it where the body refers to `cid:` and that id. It works in views, HTML and Markdown.
+
+```ts
+new Mailable().embed('public/logo.png', 'logo').markdown('![Our logo](cid:logo)')
+```
+
+In a class, return it from `attachments()`: `Attachment.fromPath('public/logo.png', { cid: 'logo' })`.
 
 A URL attachment is downloaded with `fetch` when the mailer sends the message. The bytes replace the URL, and the content type comes from your `mime` option or the response's `Content-Type` header. A non-2xx response makes `send` reject with `Failed to fetch attachment [url]: HTTP 404.`. Path attachments are passed to the transport as-is, so reading the file is up to the transport.
 
@@ -202,7 +318,19 @@ transport.last()?.headers // => { 'X-To': 'real@customer.com' }
 
 ## Mail events
 
-Pass an `events` object (anything with a `dispatch(event)` method) in the mailer options. It receives a `MessageSending` event just before the transport is called, with the final `message`, and a `MessageSent` event afterwards, with the `sent` receipt. A [Dispatcher](/digging-deeper/events) can be passed directly (`events: dispatcher`), then `dispatcher.listen(MessageSent, ...)`.
+In a generated app, listen in `src/bootstrap/listeners.ts`:
+
+```ts
+export function listen(events: Dispatcher): void {
+  events.listen(MessageSending, ({ message }) => {
+    message.headers = { ...message.headers, 'X-App': 'shop' }
+  })
+}
+```
+
+A `MessageSending` listener may change the message, or throw to stop it. When a `MessageSent` listener throws, the message has already been sent, so the error is only a warning.
+
+Outside a generated app, pass an `events` object (anything with a `dispatch(event)` method) in the mailer options. It receives a `MessageSending` event just before the transport is called, with the final `message`, and a `MessageSent` event afterwards, with the `sent` receipt. A [Dispatcher](/digging-deeper/events) can be passed directly (`events: dispatcher`), then `dispatcher.listen(MessageSent, ...)`.
 
 ```ts
 import { MessageSending, MessageSent } from '@plinthjs/mail'
@@ -219,40 +347,64 @@ const mailer = new Mailer(new ArrayTransport(), {
 
 ## Queued mail
 
-Sending mail inside a request makes the request wait for the provider. The mailer has `queue(mailable)` and `later(seconds, mailable)` for deferring it, but it does not own a queue. You give it a queue seam: a function that receives `{ mailable, delay? }` and decides what to do, typically by pushing a job onto a [queue](/digging-deeper/queues) that sends the mailable.
+Sending mail inside a request makes the visitor wait for the provider. `queue` leaves it to a worker, and `later` does so after a number of seconds:
 
 ```ts
-import { ArrayQueue, Job } from '@plinthjs/queue'
+await mail().to('ada@example.com').queue(new Welcome('Ada'))
+await mail().to('ada@example.com').later(3600, new Welcome('Ada'))
+```
 
-const queue = new ArrayQueue()
+In a generated app they use the queue of `QUEUE_CONNECTION`, and `npx plinth jobs run` sends the mail, trying three times. With `sync`, the default, both send at once. The message is finished when you queue it, so later changes to your data or templates do not affect it. A file attached by path or URL is read when the mail is sent; one from a disk or from memory is stored in the queue.
 
-class SendMail extends Job {
+::: warning
+The whole message is stored in the queue, and in the failed jobs table if it cannot be sent. Do not queue one that holds a secret, such as a password reset link. Write a [job](/digging-deeper/queues) that makes the secret and sends the mail when it runs.
+:::
+
+Outside a generated app, give the mailer a `queue` function. It receives the finished `message`, the `mailable`, the `delay` for `later`, and the name of the `mailer` when a `MailManager` built it. `packMessage` turns a message into a string that a queue can store, and `deliver` sends it.
+
+```ts
+import { MailManager, packMessage, unpackMessage } from '@plinthjs/mail'
+import { Job } from '@plinthjs/queue'
+
+class SendQueuedMail extends Job {
   constructor(
-    private readonly mailer: Mailer,
-    private readonly mailable: Mailable,
+    readonly message: string,
+    readonly mailer?: string,
   ) {
     super()
   }
 
   async handle() {
-    await this.mailer.send(this.mailable)
+    await manager.mailer(this.mailer).deliver(unpackMessage(this.message))
   }
 }
 
-const mailer: Mailer = new Mailer(new ArrayTransport(), {
-  queue: async ({ mailable, delay }) => {
-    const job = new SendMail(mailer, mailable)
-    if (delay === undefined) await queue.push(job)
-    else await queue.later(delay, job)
+const manager: MailManager = new MailManager({
+  queue: async ({ message, mailer, delay }) => {
+    const job = new SendQueuedMail(packMessage(message), mailer)
+    await (delay === undefined ? queue.push(job) : queue.later(delay, job))
   },
 })
-
-await mailer.to('ada@example.com').queue(new Welcome('Ada')) // pushed, not sent
-await mailer.to('ada@example.com').later(60, new Welcome('Ada')) // delayed
-await queue.work() // sends the due one
 ```
 
-Without a queue seam, `queue` and `later` simply send immediately.
+Without a `queue` function, `queue` and `later` send at once.
+
+## Languages
+
+`locale` sets the language of a message, and a recipient can carry their own:
+
+```ts
+await mail().to(user.email).locale('fr').send(new Welcome(user))
+await mail().to({ email: user.email, locale: user.language }).send(new Welcome(user))
+```
+
+Templates receive it as `locale`. In a generated app, `view('welcome')` uses `src/resources/mail/fr/welcome.html` when there is one, and `welcome.html` otherwise; the same goes for the layout. In a class, `this.language` holds it, so you can [translate](/digging-deeper/localization) the subject:
+
+```ts
+override envelope() {
+  return new Envelope({ subject: translator.get('mail.welcome', {}, this.language ?? 'en') })
+}
+```
 
 ## Mailers and the mail manager
 
@@ -277,18 +429,20 @@ manager.extend('backup', () => new Mailer(new ArrayTransport()))
 manager.mailer('missing') // throws: Mailer [missing] is not defined.
 ```
 
-The `queue` and `events` options are passed to the built-in `array` and `log` mailers, and `logSink` sets where the `log` mailer writes (`console.log` by default).
+The `queue`, `events`, `views` and `markdown` options are passed to every mailer the manager builds, and `logSink` sets where the `log` mailer writes (`console.log` by default).
 
 The built-in mailers create their transports for you, and the manager keeps them readable. `manager.sent(name?)` returns the messages the `array` mailer has sent, and `manager.transport(name?)` returns the `ArrayTransport` or `LogTransport` behind a built-in mailer (`undefined` for a mailer you registered yourself, since you own its transport).
 
-````ts
+```ts
 const manager = new MailManager()
 await manager.mailer().send(new Welcome('Ada'))
 
 manager.sent().length // => 1
 manager.sent()[0]?.subject // => 'Welcome, Ada'
 manager.transport('array') // the ArrayTransport
-``` Mailers you supply through `mailers` or `extend` are built by your own factory, so pass those options to their constructors yourself.
+```
+
+Mailers you supply through `mailers` or `extend` are built by your own factory, so pass those options to their constructors yourself.
 
 ### Building mailers from config
 
@@ -299,13 +453,38 @@ const mail = new MailManager({
   default: env('MAIL_MAILER', 'log'),
   from: { address: 'hello@example.com', name: 'Example' },
   config: {
-    smtp: { transport: 'smtp', host: 'smtp.example.com', port: 587, encryption: 'tls', username: '...', password: '...' },
-    postmark: { transport: 'postmark', token: env('POSTMARK_API_KEY'), messageStreamId: 'outbound' },
+    smtp: {
+      transport: 'smtp',
+      host: 'smtp.example.com',
+      port: 587,
+      encryption: 'tls',
+      username: '...',
+      password: '...',
+    },
+    postmark: {
+      transport: 'postmark',
+      token: env('POSTMARK_API_KEY'),
+      messageStreamId: 'outbound',
+    },
     resend: { transport: 'resend', key: env('RESEND_API_KEY') },
-    mailgun: { transport: 'mailgun', domain: 'mg.example.com', secret: env('MAILGUN_SECRET'), endpoint: 'api.eu.mailgun.net' },
-    ses: { transport: 'ses', key: env('AWS_ACCESS_KEY_ID'), secret: env('AWS_SECRET_ACCESS_KEY'), region: 'eu-west-1' },
+    mailgun: {
+      transport: 'mailgun',
+      domain: 'mg.example.com',
+      secret: env('MAILGUN_SECRET'),
+      endpoint: 'api.eu.mailgun.net',
+    },
+    ses: {
+      transport: 'ses',
+      key: env('AWS_ACCESS_KEY_ID'),
+      secret: env('AWS_SECRET_ACCESS_KEY'),
+      region: 'eu-west-1',
+    },
     sendmail: { transport: 'sendmail', path: '/usr/sbin/sendmail' },
-    failover: { transport: 'failover', mailers: ['postmark', 'mailgun', 'sendmail'], retryAfter: 60 },
+    failover: {
+      transport: 'failover',
+      mailers: ['postmark', 'mailgun', 'sendmail'],
+      retryAfter: 60,
+    },
     spread: { transport: 'roundrobin', mailers: ['ses', 'postmark'] },
   },
 })
@@ -326,12 +505,12 @@ The `postmark`, `resend`, `mailgun` and `ses` transports are tested against stan
 
 `postmark`, `resend`, `mailgun` and `ses` call the service's HTTPS API with `fetch`, with no client library. Each returns the service's message id and, when the service refuses a message, throws a `MailHttpError` with the `status` and the service's explanation (`transient` is `true` for a network failure, 429 and 5xx).
 
-| Transport  | Config keys                                                           | Tags and metadata                                    |
-| ---------- | --------------------------------------------------------------------- | ---------------------------------------------------- |
-| `postmark` | `token` (or `key`), `messageStreamId`                                 | first tag is sent as `Tag`; metadata as `Metadata`   |
-| `resend`   | `key`                                                                 | each tag as `{ name, value: 'true' }`, metadata as pairs |
-| `mailgun`  | `domain`, `secret`, `endpoint` (default `api.mailgun.net`), `scheme`  | `o:tag` and `v:<key>` variables                      |
-| `ses`      | `key`, `secret`, `token`, `region`, `endpoint`, `options`             | `EmailTags`                                          |
+| Transport  | Config keys                                                          | Tags and metadata                                        |
+| ---------- | -------------------------------------------------------------------- | -------------------------------------------------------- |
+| `postmark` | `token` (or `key`), `messageStreamId`                                | first tag is sent as `Tag`; metadata as `Metadata`       |
+| `resend`   | `key`                                                                | each tag as `{ name, value: 'true' }`, metadata as pairs |
+| `mailgun`  | `domain`, `secret`, `endpoint` (default `api.mailgun.net`), `scheme` | `o:tag` and `v:<key>` variables                          |
+| `ses`      | `key`, `secret`, `token`, `region`, `endpoint`, `options`            | `EmailTags`                                              |
 
 Mailgun and SES are sent as the finished MIME message, so attachments and custom headers arrive as built. For SES, `options` is merged into the `SendEmail` request (`ConfigurationSetName` and so on), a `X-Ses-Tenant-Name` header becomes the request's `TenantName`, and `X-Ses-List-Management-Options: contactListName=MyList;topicName=MyTopic` becomes its `ListManagementOptions`. Requests are signed with AWS Signature V4.
 
@@ -360,13 +539,13 @@ await new Mailer(transport).send(new Mailable().to('a@a.com').subject('Hi').text
 transport.sent.length // => 1
 transport.last()?.subject // => 'Hi'
 transport.flush()
-````
+```
 
 Message ids look like `array-1`. Pass `{ sequence: () => number }` to control the counter.
 
 ### Log transport
 
-`LogTransport` formats the message as headers followed by the body, and writes it to a sink. The default sink is `console.log`.
+`LogTransport` formats the message as headers followed by the body (the plain-text one when there is one), and writes it to a sink. The default sink is `console.log`.
 
 ```ts
 import { LogTransport } from '@plinthjs/mail'
@@ -486,7 +665,15 @@ class WebhookTransport implements Transport {
 
 ## Previewing and rendering
 
-`render()` prepares a mailable and returns the message as the transport would receive it, without sending anything. Use it to preview a mail, or to assert on it in a test.
+`mailer.render(mailable)` returns the finished message without sending it, with its views, theme, layout and the mailer's defaults applied. To see an email in the browser, return its HTML from a route while you work on it:
+
+```ts
+router.get('/preview/order-shipped', () =>
+  Response.html(mail().render(new OrderShipped(order)).html ?? ''),
+)
+```
+
+A mailable has its own `render()`, which needs no mailer. It applies no theme or layout, and leaves a view unrendered.
 
 ```ts
 const message = new OrderShipped(42).to('ada@example.com').render()
@@ -507,7 +694,7 @@ new OrderShipped(42)
   .assertSeeInText('Your order is on its way')
 ```
 
-`assertHasCc` and `assertHasBcc` check the other recipient lists.
+The others are `assertFrom`, `assertHasCc`, `assertHasBcc`, `assertHasReplyTo`, `assertHasAttachment(filename)`, `assertHasTag`, `assertHasMetadata`, `assertHasHeader`, `assertDontSeeInHtml` and `assertDontSeeInText`. For an email that uses a view, check the message `mailer.render(mailable)` returns.
 
 ## Testing
 
@@ -531,6 +718,6 @@ mailer.assertQueued(OrderShipped)
 mailer.assertNothingQueued() // throws: 1 mailable(s) were: [OrderShipped]
 ```
 
-The full set is `assertSent`, `assertNotSent`, `assertNothingSent`, `assertSentCount`, `assertQueued`, `assertNotQueued` and `assertNothingQueued`. Class arguments are optional, and a predicate receives the mailable instance. The recorded mailables are also available as `mailer.sent` and `mailer.queued`.
+The full set is `assertSent`, `assertNotSent`, `assertNothingSent`, `assertSentCount`, `assertQueued`, `assertNotQueued`, `assertNothingQueued`, `assertQueuedCount`, and for sent and queued mail together `assertOutgoingCount` and `assertNothingOutgoing`. Class arguments are optional, and a predicate receives the mailable instance. The recorded mailables are also available as `mailer.sent` and `mailer.queued`.
 
 The fake prepares each mailable before recording it, exactly as the real mailer does (`build()`, then `envelope()`, `content()` and `attachments()`). The recorded instance therefore already has its subject, recipients and bodies, and `mail.toMessage()` or `mail.render()` returns them without any extra step.

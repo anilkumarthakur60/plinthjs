@@ -133,7 +133,7 @@ describe('envelope()/content()/attachments() authoring', () => {
     expect(message.text).toBe('Hello\n\nFrom markdown.')
   })
 
-  it('records a content view on the message, view template doubling as the html body', () => {
+  it('records a content view on the message for the mailer to render', () => {
     class Viewed extends Mailable {
       override content(): Content {
         return new Content({ view: 'emails.welcome', with: { name: 'Taylor' } })
@@ -141,7 +141,7 @@ describe('envelope()/content()/attachments() authoring', () => {
     }
     const message = new Viewed().render()
     expect(message.view).toBe('emails.welcome')
-    expect(message.html).toBe('emails.welcome')
+    expect(message.html).toBeNull()
     expect(message.viewData).toEqual({ name: 'Taylor' })
   })
 

@@ -38,7 +38,6 @@ import {
   settingsController,
   settingsView,
   supportAccount,
-  supportMail,
   twoFactorChallengeController,
   twoFactorChallengeView,
   userRepository,
@@ -51,6 +50,16 @@ import {
   jobsView,
   migrationCreateJobRuns,
 } from './jobs-page-templates'
+import {
+  bootstrapListeners,
+  eventServiceProvider,
+  mailLayout,
+  mailServiceProvider,
+  sendQueuedMailJob,
+  supportEvents,
+  supportMail,
+  supportMailViews,
+} from './mail-templates'
 import {
   bootstrapJobsHtml,
   configQueue,
@@ -387,41 +396,6 @@ export function buildRouter(): Router {
 }
 `
 
-const mailServiceProvider = `/**
- * Binds the {@link MailManager} under {@link MAIL}, built from config/mail.ts. \`MAIL_MAILER\` picks the
- * default mailer (\`log\` prints messages, \`array\` keeps them in memory, \`smtp\`, \`sendmail\`, \`postmark\`,
- * \`resend\`, \`mailgun\` and \`ses\` deliver them, \`failover\` and \`roundrobin\` combine several), and
- * \`MAIL_FROM_ADDRESS\` / \`MAIL_FROM_NAME\` set the sender for messages that name none. Every mailer is
- * built from its entry in config/mail.ts.
- */
-import { ServiceProvider } from '@plinthjs/core'
-import { MailManager } from '@plinthjs/mail'
-
-import type { MailerConfig } from '@plinthjs/mail'
-
-/** The container token the {@link MailManager} is bound under. */
-export const MAIL = Symbol.for('app.mail')
-
-export class MailServiceProvider extends ServiceProvider {
-  override register(): void {
-    this.app.singleton(MAIL, (): MailManager => this.makeManager())
-  }
-
-  private makeManager(): MailManager {
-    const config = this.app.config
-    const name = config.string('mail.from.name', '')
-    return new MailManager({
-      default: config.string('mail.default', 'log'),
-      config: config.get<Record<string, MailerConfig>>('mail.mailers', {}),
-      from: {
-        address: config.string('mail.from.address', 'hello@example.com'),
-        ...(name === '' ? {} : { name }),
-      },
-    })
-  }
-}
-`
-
 const cacheServiceProvider = `/**
  * Binds the {@link CacheManager} under {@link CACHE}, built from config/cache.ts. \`CACHE_STORE\` picks
  * the default store (\`file\` out of the box). The \`database\` store reuses the application's database
@@ -468,6 +442,7 @@ const bootstrapProvidersPlinth = `/**
 import { AppServiceProvider } from '../providers/app-service-provider.js'
 import { AuthServiceProvider } from '../providers/auth-service-provider.js'
 import { CacheServiceProvider } from '../providers/cache-service-provider.js'
+import { EventServiceProvider } from '../providers/event-service-provider.js'
 import { MailServiceProvider } from '../providers/mail-service-provider.js'
 import { QueueServiceProvider } from '../providers/queue-service-provider.js'
 import { RedisServiceProvider } from '../providers/redis-service-provider.js'
@@ -480,6 +455,7 @@ export const providers: ServiceProviderClass[] = [
   AuthServiceProvider,
   RedisServiceProvider,
   CacheServiceProvider,
+  EventServiceProvider,
   MailServiceProvider,
   QueueServiceProvider,
   StorageServiceProvider,
@@ -506,7 +482,7 @@ export default {
   maxBodyKb: env('APP_MAX_BODY_KB', 1024),
   // The time zone of the times in src/routes/schedule.ts.
   timezone: env('APP_TIMEZONE', 'UTC'),
-  // The language of the pages, for the lang attribute.
+  // The language of the pages and emails.
   locale: env('APP_LOCALE', 'en'),
   key: env('APP_KEY', ''),
   // Old keys, so what they encrypted can still be read after APP_KEY changes.
@@ -759,6 +735,19 @@ export default {
   from: {
     address: env('MAIL_FROM_ADDRESS', 'hello@example.com'),
     name: env('MAIL_FROM_NAME', '{{name}}'),
+  },
+
+  // The .html files for emails, and whether each is compiled once and kept.
+  views: {
+    path: 'src/resources/mail',
+    cache: env('VIEW_CACHE', env('APP_ENV', 'production') === 'production'),
+  },
+
+  // Emails written in Markdown: the view around them, and CSS to add to any element, as in
+  // button: 'background:#1d4ed8'. The elements are the keys of defaultMarkdownTheme in @plinthjs/mail.
+  markdown: {
+    layout: 'layout',
+    theme: {},
   },
 }
 `
@@ -1358,7 +1347,7 @@ export default class extends Migration {
     await schema.create('jobs', (table) => {
       table.id()
       table.string('queue')
-      table.text('payload')
+      table.longText('payload')
       table.integer('attempts').unsigned()
       table.integer('reserved_at').unsigned().nullable()
       table.integer('available_at').unsigned()
@@ -1383,7 +1372,7 @@ export default class extends Migration {
       table.string('uuid').unique()
       table.text('connection')
       table.text('queue')
-      table.text('payload')
+      table.longText('payload')
       table.text('exception')
       // Most frameworks default this to CURRENT_TIMESTAMP; Plinth's Blueprint has no useCurrent(), so the
       // queue writes the timestamp explicitly when recording a failure.
@@ -2869,6 +2858,7 @@ const plinthPackageJson = `{
     "@plinthjs/database": "{{plinthVersion}}",
     "@plinthjs/support": "{{plinthVersion}}",
     "@plinthjs/encryption": "{{plinthVersion}}",
+    "@plinthjs/events": "{{plinthVersion}}",
     "@plinthjs/http": "{{plinthVersion}}",
     "@plinthjs/logging": "{{plinthVersion}}",
     "@plinthjs/mail": "{{plinthVersion}}",
@@ -2915,6 +2905,7 @@ const apiPackageJson = `{
     "@plinthjs/api-tokens": "{{plinthVersion}}",
     "@plinthjs/auth": "{{plinthVersion}}",
     "@plinthjs/encryption": "{{plinthVersion}}",
+    "@plinthjs/events": "{{plinthVersion}}",
     "@plinthjs/cache": "{{plinthVersion}}",
     "@plinthjs/cli": "{{plinthVersion}}",
     "@plinthjs/console": "{{plinthVersion}}",
@@ -2931,6 +2922,7 @@ const apiPackageJson = `{
     "@plinthjs/scheduling": "{{plinthVersion}}",
     "@plinthjs/storage": "{{plinthVersion}}",
     "@plinthjs/validation": "{{plinthVersion}}",
+    "@plinthjs/view": "{{plinthVersion}}",
     "mysql2": "^3.11.0",
     "pg": "^8.13.0"
   },
@@ -2966,6 +2958,7 @@ const reactPackageJson = `{
     "@plinthjs/accounts": "{{plinthVersion}}",
     "@plinthjs/auth": "{{plinthVersion}}",
     "@plinthjs/encryption": "{{plinthVersion}}",
+    "@plinthjs/events": "{{plinthVersion}}",
     "@plinthjs/session": "{{plinthVersion}}",
     "@plinthjs/validation": "{{plinthVersion}}",
     "@plinthjs/cache": "{{plinthVersion}}",
@@ -3028,6 +3021,7 @@ const vuePackageJson = `{
     "@plinthjs/accounts": "{{plinthVersion}}",
     "@plinthjs/auth": "{{plinthVersion}}",
     "@plinthjs/encryption": "{{plinthVersion}}",
+    "@plinthjs/events": "{{plinthVersion}}",
     "@plinthjs/session": "{{plinthVersion}}",
     "@plinthjs/validation": "{{plinthVersion}}",
     "@plinthjs/cache": "{{plinthVersion}}",
@@ -3080,7 +3074,7 @@ const structureBlurb = `## Structure
 │   ├── bootstrap/{app.ts, providers.ts}
 │   ├── config/{app.ts, database.ts}
 │   ├── database/{migrations, seeders, factories}/
-│   ├── resources/               # views and frontend sources
+│   ├── resources/               # views, emails and frontend sources
 │   ├── routes/                  # web.ts / api.ts + console.ts
 │   ├── console.ts               # console entry (run it with the plinth command)
 │   └── server.ts                # HTTP entry
@@ -3112,6 +3106,9 @@ you can sign in with one click.
 Sign-up, log-in, forgotten passwords, email confirmation, two-factor authentication and a settings page are
 ready to use. With \`MAIL_MAILER=log\` the emails, links included, are printed in the terminal. Before you
 deploy, set \`APP_URL\` and a real mailer, then check it with \`npx plinth mail try you@example.com\`.
+
+The look of every email is in \`src/resources/mail/layout.html\`. Write your own with \`npx plinth add mail Welcome\`
+and send it with \`await mail().to(user.email).queue(new Welcome())\`.
 
 ## Plinth
 
@@ -3445,7 +3442,10 @@ const accountCore: readonly TemplateFile[] = [
   { path: 'src/bootstrap/providers.ts', contents: bootstrapProvidersPlinth },
   { path: 'src/database/seeders/database-seeder.ts', contents: databaseSeederPlinth },
   { path: 'src/jobs/send-verification-email.ts', contents: verificationEmailJob },
+  { path: 'src/jobs/send-queued-mail.ts', contents: sendQueuedMailJob },
   { path: 'src/support/mail.ts', contents: supportMail },
+  { path: 'src/support/mail-views.ts', contents: supportMailViews },
+  { path: 'src/resources/mail/layout.html', contents: mailLayout },
 ]
 
 /** The JSON account endpoints, shared by the React, Vue and API starters. */
@@ -3507,7 +3507,10 @@ const sharedCore: readonly TemplateFile[] = [
   { path: 'src/database/postgres-driver.ts', contents: postgresDriver },
   { path: 'src/providers/app-service-provider.ts', contents: appServiceProvider },
   { path: 'src/providers/cache-service-provider.ts', contents: cacheServiceProvider },
+  { path: 'src/bootstrap/listeners.ts', contents: bootstrapListeners },
+  { path: 'src/providers/event-service-provider.ts', contents: eventServiceProvider },
   { path: 'src/providers/mail-service-provider.ts', contents: mailServiceProvider },
+  { path: 'src/support/events.ts', contents: supportEvents },
   { path: 'src/providers/redis-service-provider.ts', contents: redisServiceProvider },
   { path: 'src/providers/queue-service-provider.ts', contents: queueServiceProvider },
   { path: 'src/support/queue.ts', contents: supportQueue },
@@ -3673,7 +3676,6 @@ const apiFiles: readonly TemplateFile[] = [
         'APP_URL=http://localhost:3000\n',
         'APP_URL=http://localhost:3000\n# The website or app that uses this API. Links in emails open it.\nFRONTEND_URL=\n# Websites whose pages may call the API: a comma list like https://example.com, or * for any.\nCORS_ALLOWED_ORIGINS=*\n',
       ],
-      ['APP_LOCALE=en\n', ''],
       [
         envExample.slice(
           envExample.indexOf('# Sessions.'),
@@ -3690,10 +3692,7 @@ const apiFiles: readonly TemplateFile[] = [
         "  url: env('APP_URL', 'http://localhost'),\n",
         "  url: env('APP_URL', 'http://localhost'),\n  // Password reset links open /reset-password/{token}?email= here.\n  frontendUrl: env('FRONTEND_URL', ''),\n",
       ],
-      [
-        "  // The language of the pages, for the lang attribute.\n  locale: env('APP_LOCALE', 'en'),\n",
-        '',
-      ],
+      ['  // The language of the pages and emails.', '  // The language of the emails.'],
     ]),
   },
   {

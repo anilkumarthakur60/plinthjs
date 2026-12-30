@@ -10,7 +10,8 @@
 import { randomUUID } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 
-import { assertEmail, buildMime } from './mime'
+import { contentTypeOf } from './content-types'
+import { assertContentId, assertEmail, buildMime } from './mime'
 import { signRequest } from './sigv4'
 
 import type { Address, Attachment, EmailMessage } from './mailable'
@@ -45,7 +46,7 @@ export interface HttpTransportOptions {
 
 interface Prepared {
   from: Address
-  files: { filename: string; contentType: string; base64: string }[]
+  files: { filename: string; contentType: string; base64: string; cid?: string }[]
 }
 
 const addressText = (a: Address): string =>
@@ -88,6 +89,7 @@ abstract class HttpTransport implements Transport {
   }
 
   private async file(attachment: Attachment): Promise<Prepared['files'][number]> {
+    if (attachment.cid !== undefined) assertContentId(attachment.cid)
     let bytes: Uint8Array | string = attachment.content
     if (attachment.path === true) {
       if (typeof attachment.content !== 'string')
@@ -96,7 +98,8 @@ abstract class HttpTransport implements Transport {
     }
     return {
       filename: attachment.filename,
-      contentType: attachment.contentType ?? 'application/octet-stream',
+      contentType: attachment.contentType ?? contentTypeOf(attachment.filename),
+      ...(attachment.cid === undefined ? {} : { cid: attachment.cid }),
       base64: Buffer.from(bytes).toString('base64'),
     }
   }
@@ -137,6 +140,12 @@ const field = (body: unknown, name: string): string | undefined => {
   const value =
     typeof body === 'object' && body !== null ? (body as Record<string, unknown>)[name] : undefined
   return typeof value === 'string' || typeof value === 'number' ? String(value) : undefined
+}
+
+/** The message without tags and metadata, for a service that takes those next to it. */
+function withoutTags(message: EmailMessage): EmailMessage {
+  const { tags: _tags, metadata: _metadata, ...rest } = message
+  return rest
 }
 
 const excerpt = (text: string): string => text.slice(0, 200)
@@ -186,6 +195,7 @@ export class PostmarkTransport extends HttpTransport {
         Name: f.filename,
         Content: f.base64,
         ContentType: f.contentType,
+        ...(f.cid === undefined ? {} : { ContentID: `cid:${f.cid}` }),
       })),
     }
     const reply = await this.call(
@@ -252,6 +262,7 @@ export class ResendTransport extends HttpTransport {
               filename: f.filename,
               content: f.base64,
               content_type: f.contentType,
+              ...(f.cid === undefined ? {} : { content_id: f.cid }),
             })),
           }
         : {}),
@@ -296,7 +307,7 @@ export class MailgunTransport extends HttpTransport {
 
   async send(message: EmailMessage): Promise<SentMessage> {
     await this.prepare(message)
-    const { raw } = await buildMime(message, {
+    const { raw } = await buildMime(withoutTags(message), {
       now: new Date(this.now()),
       messageId: randomUUID(),
       boundary: () => `plinth-${randomUUID()}`,
@@ -362,7 +373,7 @@ export class SesTransport extends HttpTransport {
       Object.entries(headers).filter(([k]) => !sesHeaders.has(k.toLowerCase())),
     )
     const { raw } = await buildMime(
-      { ...message, headers: clean },
+      { ...withoutTags(message), headers: clean },
       {
         now: new Date(this.now()),
         messageId: randomUUID(),

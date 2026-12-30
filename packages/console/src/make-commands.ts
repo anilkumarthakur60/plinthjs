@@ -47,7 +47,7 @@ interface Generator {
   /** The package the file imports from, when a new application does not include it. */
   needs?: string
   /** What is left to do by hand. */
-  next?: string
+  next?: string | ((option: (name: string) => boolean, names: Names) => string | undefined)
 }
 
 const CONTROLLER_HEAD = `import { Response } from '@plinthjs/http'
@@ -245,6 +245,8 @@ export class {{ class }} extends Job {
   {
     kind: 'listener',
     description: 'Create a new event listener class',
+    next: 'Register it in src/bootstrap/listeners.ts.',
+    needs: '@plinthjs/events',
     path: ({ file }) => `listeners/${file}.ts`,
     stub: `export class {{ class }} {
   async handle(event: object): Promise<void> {
@@ -256,16 +258,29 @@ export class {{ class }} extends Job {
   {
     kind: 'mail',
     description: 'Create a new email class',
+    options: '{--view : Write the message as an HTML file instead of Markdown}',
+    next: (option, { view }) =>
+      option('view')
+        ? `Write the message in src/resources/mail/${view.replaceAll('.', '/')}.html.`
+        : undefined,
     path: ({ file }) => `mail/${file}.ts`,
-    stub: `import { Mailable } from '@plinthjs/mail'
+    stub: (option) => `import { Content, Envelope, Mailable } from '@plinthjs/mail'
 
 export class {{ class }} extends Mailable {
-  constructor(address: string) {
-    super()
-    this.to(address)
-      .subject('{{ title }}')
-      .text('Write the message here.')
-      .html('<p>Write the message here.</p>')
+  // Pass what the message needs: constructor(private readonly name: string) { super() }
+
+  override envelope(): Envelope {
+    return new Envelope({ subject: '{{ title }}' })
+  }
+
+  override content(): Content {
+    return new Content({
+${
+  option('view')
+    ? "      view: '{{ view }}',\n      with: {},"
+    : '      markdown: `\n        # {{ title }}\n\n        Write the message here.\n      `,'
+}
+    })
   }
 }
 `,
@@ -449,7 +464,11 @@ function makeGenerator(generator: Generator, root: string): CommandClass {
     override async handle(): Promise<number> {
       const code = this.generate()
       if (code !== 0) return code
-      if (generator.next !== undefined) this.line(generator.next)
+      const next =
+        typeof generator.next === 'function'
+          ? generator.next(this.flag, namesFor(String(this.argument('name')), generator.suffix))
+          : generator.next
+      if (next !== undefined) this.line(next)
       if (generator.needs !== undefined && !isDependency(generator.needs)) {
         this.warn(`It uses ${generator.needs}, which is not in package.json yet: install it first.`)
       }

@@ -22,6 +22,7 @@ blog/
 │   ├── models/
 │   ├── providers/
 │   ├── resources/
+│   │   ├── mail/
 │   │   └── views/
 │   ├── routes/
 │   ├── support/
@@ -99,7 +100,7 @@ The service providers. `app-service-provider.ts` binds the database connection, 
 
 ### src/jobs
 
-Work that runs on the queue. It includes the emails that confirm an address and reset a password; `plinth add job` adds more. See [Queues](/digging-deeper/queues).
+Work that runs on the queue. It includes the emails that confirm an address and reset a password, and `send-queued-mail.ts`, which sends what you queue with `mail().queue()`; `plinth add job` adds more. See [Queues](/digging-deeper/queues).
 
 ### src/auth
 
@@ -115,11 +116,11 @@ Your console commands. Every command class here is loaded, so `plinth add comman
 
 ### src/support
 
-Small helpers: `container.ts` (the `app()` and `db()` accessors), `http.ts` (`redirect`, `back`, a login throttle, and `forceJson`, which the API stack uses to make every error render as JSON), `queue.ts` (`dispatch`), `cleanup.ts` (what `plinth app clean` deletes), `account.ts` and `mail.ts` (what the accounts and their emails use), `auth.ts` (the session guard and `currentUser`, not in the API stack), and in the HTML stack `view.ts` (the view renderer) and `errors.ts` (the error pages). The React, Vue and API stacks have `sign-in.ts`, which signs a user in with a session cookie or an access token.
+Small helpers: `container.ts` (the `app()` and `db()` accessors), `http.ts` (`redirect`, `back`, a login throttle, and `forceJson`, which the API stack uses to make every error render as JSON), `queue.ts` (`dispatch`), `cleanup.ts` (what `plinth app clean` deletes), `events.ts` (`emit`), `mail.ts` (`mail()`, which sends email), `mail-views.ts` (renders the templates in `src/resources/mail`), `account.ts` (what the accounts use), `auth.ts` (the session guard and `currentUser`, not in the API stack), and in the HTML stack `view.ts` (the view renderer) and `errors.ts` (the error pages). The React, Vue and API stacks have `sign-in.ts`, which signs a user in with a session cookie or an access token.
 
 ### src/bootstrap
 
-`bootstrap/app.ts` creates the `Application`, merges the config files, and boots the service providers. Both `src/server.ts` and `console.ts` call it, so the web server and the console start from the same place. `bootstrap/env.ts` loads `.env` into the process environment before any config file is read. `bootstrap/providers.ts` is the list of service providers: add yours here. `bootstrap/jobs.ts` is the list of job classes a queue worker may run. `bootstrap/router.ts` (web stack) builds a router for tools such as `app routes`.
+`bootstrap/app.ts` creates the `Application`, merges the config files, and boots the service providers. Both `src/server.ts` and `console.ts` call it, so the web server and the console start from the same place. `bootstrap/env.ts` loads `.env` into the process environment before any config file is read. `bootstrap/providers.ts` is the list of service providers: add yours here. `bootstrap/jobs.ts` is the list of job classes a queue worker may run. `bootstrap/listeners.ts` says what happens when an [event](/digging-deeper/events) is emitted. `bootstrap/router.ts` (web stack) builds a router for tools such as `app routes`.
 
 ### src/config
 

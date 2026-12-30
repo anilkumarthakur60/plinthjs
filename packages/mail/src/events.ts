@@ -12,17 +12,18 @@ import type { SentMessage } from './transport'
 
 /**
  * The dispatcher seam mail events are fired through - a structural slice of an event bus. Provide
- * any object with a synchronous `dispatch(event)`; the {@link Mailer} fires {@link MessageSending}
+ * any object with a `dispatch(event)`; the {@link Mailer} fires {@link MessageSending}
  * and {@link MessageSent} instances into it.
  */
 export interface MailEventDispatcher {
-  /** Receive one dispatched event object. */
-  dispatch(event: object): void
+  /** Receive one event. A returned promise is awaited. */
+  dispatch(event: object): unknown
 }
 
 /**
  * `MessageSending` - fired immediately before a message is handed to the transport. Carries the fully resolved message (global
- * "from"/"to" overrides already applied), so a listener observes exactly what will be dispatched.
+ * "from"/"to" overrides already applied), so a listener sees exactly what will be sent. A listener may
+ * change the message, or throw to stop it.
  */
 export class MessageSending {
   /**

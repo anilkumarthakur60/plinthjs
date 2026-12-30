@@ -10,6 +10,24 @@ pnpm add @plinthjs/events
 
 Events are identified by a string name, and may carry a payload of any type. The dispatcher has no clock, no randomness and no I/O of its own, so its behaviour is fully predictable in tests.
 
+## In a generated app
+
+A generated app has a dispatcher. Register listeners in `src/bootstrap/listeners.ts`, and announce an event with `emit`:
+
+```ts
+// src/bootstrap/listeners.ts
+export function listen(events: Dispatcher): void {
+  events.listen(OrderShipped, (event) => new NotifyCustomer().handle(event))
+}
+
+// anywhere
+import { emit } from '../support/events.js'
+
+await emit(new OrderShipped(order.id))
+```
+
+`npx plinth add event OrderShipped` and `npx plinth add listener NotifyCustomer` create the classes. The mailer uses the same dispatcher for its [events](/digging-deeper/mail#mail-events).
+
 ## Listening and dispatching
 
 Create a dispatcher, register listeners with `listen`, and fire events with `dispatch`.

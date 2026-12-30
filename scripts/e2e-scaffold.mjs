@@ -157,7 +157,9 @@ function mailAndCacheScenario(app, cwd) {
     script,
     `import net from 'node:net'
 
-import { Mailable } from '@plinthjs/mail'
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
+
+import { Attachment, Mailable, MessageSending } from '@plinthjs/mail'
 
 let received = ''
 const server = net.createServer((socket) => {
@@ -202,6 +204,57 @@ const { MAIL } = await import('./src/providers/mail-service-provider.js')
 const { closeDatabase } = await import('./src/providers/app-service-provider.js')
 const app = await createApplication({ runningInConsole: true })
 await app.make<any>(MAIL).mailer().send(new Mailable().to('to@example.test').subject('Wired').text('Hello'))
+const wired = received
+
+// A view in another language, an image inside it, a file from a disk and a listener, through the queue.
+const { EVENTS } = await import('./src/providers/event-service-provider.js')
+const { QUEUE } = await import('./src/providers/queue-service-provider.js')
+const { mail, sendActionEmail } = await import('./src/support/mail.js')
+const { disk } = await import('./src/support/storage.js')
+const { setApplication } = await import('./src/support/container.js')
+setApplication(app)
+app.make<any>(EVENTS).listen(MessageSending, ({ message }: any) => {
+  message.headers = { ...message.headers, 'X-Listener': 'ran' }
+})
+mkdirSync('src/resources/mail/fr', { recursive: true })
+writeFileSync('src/resources/mail/fr/e2e.html', '<p>Bonjour {{ who }} {{ locale }}</p><img src="cid:dot">')
+writeFileSync('src/resources/mail/e2e.html', 'wrong language')
+await disk().put('e2e.txt', 'from-the-disk')
+const waiting = process.env['QUEUE_CONNECTION'] === 'database'
+received = ''
+try {
+  await mail().to({ email: 'to@example.test', locale: 'fr' }).queue(
+    new Mailable()
+      .subject('Queued')
+      .view('e2e', { who: '<Ada>' })
+      .embed(Attachment.fromData(new Uint8Array([1, 2, 3]), 'dot.png'), 'dot')
+      .attach(Attachment.fromStorage(disk(), 'e2e.txt')),
+  )
+  if (waiting) {
+    if (received !== '') throw new Error('Queued mail was sent before a worker ran.')
+    const { processed, failed } = await app.make<any>(QUEUE).work()
+    if (processed !== 1 || failed !== 0) throw new Error('A worker did not send the queued mail.')
+  }
+  for (const part of ['Subject: Queued', 'Bonjour &lt;Ada&gt; fr', 'Content-ID: <dot>', 'AQID', btoa('from-the-disk'), 'X-Listener: ran']) {
+    if (!received.includes(part)) throw new Error('The queued mail lacks ' + part + ':\\n' + received)
+  }
+} finally {
+  rmSync('src/resources/mail/fr', { recursive: true })
+  rmSync('src/resources/mail/e2e.html')
+  await disk().delete('e2e.txt')
+}
+received = ''
+await sendActionEmail({
+  to: 'to@example.test', subject: 'Action', heading: 'Confirm', text: 'Hi [x](https://evil.test)',
+  button: 'Go', url: 'https://example.test/a_b_c?d=1&e=2', footnote: 'Bye',
+})
+const action = received.replaceAll('=\\r\\n', '').replaceAll('=3D', '=')
+for (const part of ['<!doctype html>', 'href="https://example.test/a_b_c?d=1&amp;e=2"', 'Go: https://example.test/a_b_c?d=1&e=2']) {
+  if (!action.includes(part)) throw new Error('The account email lacks ' + part + ':\\n' + action)
+}
+if (action.includes('href="https://evil.test')) throw new Error('A name became a link in an email.')
+console.log(waiting ? 'queued mail waits for a worker' : 'queued mail works')
+received = wired
 const cache = app.make<any>(CACHE).store()
 await cache.put('answer', 42, 60)
 const answer = await cache.get('answer')
@@ -229,7 +282,12 @@ setTimeout(() => {
 `,
   )
   try {
-    run(`${app}: mail and cache wiring`, 'pnpm', ['exec', 'tsx', 'wiring-check.ts'], { cwd })
+    const check = ['exec', 'tsx', 'wiring-check.ts']
+    run(`${app}: mail and cache wiring`, 'pnpm', check, { cwd })
+    run(`${app}: mail through the database queue`, 'pnpm', check, {
+      cwd,
+      env: { ...process.env, QUEUE_CONNECTION: 'database' },
+    })
   } finally {
     rmSync(script, { force: true })
   }

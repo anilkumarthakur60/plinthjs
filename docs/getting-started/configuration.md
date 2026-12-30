@@ -123,7 +123,7 @@ Everything you can set is in one of these files, and the rest of the app reads i
 | `filesystems` | The disks `disk()` opens                                                                         |
 | `hashing`     | How much work hashing a password takes                                                           |
 | `logging`     | Log channels and levels                                                                          |
-| `mail`        | Mailers and the sender                                                                           |
+| `mail`        | Mailers, the sender, email templates, and the look of Markdown emails                            |
 | `queue`       | Connections, the queues a worker runs, retry time, job history, who may open `/jobs`             |
 | `redis`       | Redis servers                                                                                    |
 | `services`    | Empty: a place for the keys of other services you use                                            |

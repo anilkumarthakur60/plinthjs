@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { renderMarkdown } from './markdown'
+import { defaultMarkdownTheme, escapeMarkdown, renderMarkdown } from './markdown'
 
 describe('renderMarkdown', () => {
   describe('headings', () => {
@@ -169,5 +169,117 @@ describe('renderMarkdown', () => {
     it('returns empty bodies for empty input', () => {
       expect(renderMarkdown([])).toEqual({ html: '', text: '' })
     })
+  })
+})
+
+describe('email Markdown', () => {
+  it('renders links, and leaves out unsafe ones', () => {
+    expect(renderMarkdown('See [the *docs*](https://x.test/a?b=1&c=2).')).toEqual({
+      html: '<p>See <a href="https://x.test/a?b=1&amp;c=2">the <em>docs</em></a>.</p>',
+      text: 'See the docs (https://x.test/a?b=1&c=2).',
+    })
+    expect(renderMarkdown('[a](javascript:alert) ![b](data:x)')).toEqual({
+      html: '<p>a b</p>',
+      text: 'a b',
+    })
+    expect(renderMarkdown('[mail](mailto:a@x.test)').text).toBe('mail (a@x.test)')
+  })
+
+  it('keeps underscores in links and words', () => {
+    expect(renderMarkdown('[a](https://x.test/a_b_c) snake_case_name').html).toBe(
+      '<p><a href="https://x.test/a_b_c">a</a> snake_case_name</p>',
+    )
+  })
+
+  it('renders images from the web or the message', () => {
+    expect(renderMarkdown('![Our "logo"](cid:logo)')).toEqual({
+      html: '<p><img src="cid:logo" alt="Our &quot;logo&quot;"></p>',
+      text: 'Our "logo"',
+    })
+  })
+
+  it('renders buttons in the colour of their class', () => {
+    const { html, text } = renderMarkdown('[Delete](https://x.test){.button .danger}', {
+      theme: { button: 'color:white', buttonDanger: 'background:red' },
+    })
+    expect(html).toBe(
+      '<p><a href="https://x.test" style="color:white;background:red">Delete</a></p>',
+    )
+    expect(text).toBe('Delete: https://x.test')
+    expect(renderMarkdown('[x](javascript:y){.button}').html).toBe('<p>x</p>')
+  })
+
+  it('renders panels, rules, numbered lists and code', () => {
+    const { html, text } = renderMarkdown(`
+      1. one
+      2. two
+
+      ::: panel
+      **Note**
+      :::
+      ---
+      \`\`\`
+      a < b
+        # not a heading
+      \`\`\`
+    `)
+    expect(html).toBe(
+      [
+        '<ol><li>one</li><li>two</li></ol>',
+        '<div>\n<p><strong>Note</strong></p>\n</div>',
+        '<hr>',
+        '<pre><code>a &lt; b\n  # not a heading</code></pre>',
+      ].join('\n'),
+    )
+    expect(text).toBe('1. one\n2. two\n\nNote\n\n---\n\na < b\n  # not a heading')
+  })
+
+  it('renders tables with alignment', () => {
+    const { html, text } = renderMarkdown([
+      '| Item | Price |',
+      '| --- | ---: |',
+      String.raw`| a\|b | 5 |`,
+    ])
+    expect(html).toBe(
+      '<table><thead><tr><th>Item</th><th style="text-align:right">Price</th></tr></thead><tbody><tr><td>a|b</td><td style="text-align:right">5</td></tr></tbody></table>',
+    )
+    expect(text).toBe('Item | Price\na|b | 5')
+  })
+
+  it('ends an unclosed panel or code block at the end', () => {
+    expect(renderMarkdown('::: panel\nx').text).toBe('x')
+    expect(renderMarkdown('```\nx').text).toBe('x')
+  })
+
+  it.each([
+    '[Click](https://evil.test)',
+    '**bold** _it_ `code` ![i](https://x)',
+    '# title',
+    '- item\n\n::: panel',
+    String.raw`back\slash \[x](https://y)`,
+    '| a |',
+    '1. one',
+    '[x](https://y){.button}',
+  ])('prints %j from a user as it is', (value) => {
+    const flat = value.replaceAll(/\n+/g, ' ')
+    const { html, text } = renderMarkdown(escapeMarkdown(value))
+    expect(text).toBe(flat)
+    expect(html).toMatch(/^<p>[^<]*<\/p>$/)
+  })
+
+  // With 200,000 repetitions, anything that scans the line again for each one takes minutes.
+  it.each(['[', '![', '*', '_', '**a', String.raw`\[`, '[a](', '[a](b', '`', '| '])(
+    'takes time in proportion to a line of %j',
+    (part) => {
+      const started = performance.now()
+      renderMarkdown(part.repeat(200_000))
+      expect(performance.now() - started).toBeLessThan(3000)
+    },
+  )
+
+  it('has a default theme that escapes into attributes safely', () => {
+    expect(renderMarkdown('x', { theme: defaultMarkdownTheme }).html).toBe(
+      '<p style="margin:0 0 16px">x</p>',
+    )
   })
 })

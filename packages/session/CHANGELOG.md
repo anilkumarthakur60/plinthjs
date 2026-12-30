@@ -1,5 +1,13 @@
 # @plinthjs/session
 
+## 0.1.21
+
+### Patch Changes
+
+- Updated dependencies [1becbde]
+  - @plinthjs/http@0.1.21
+  - @plinthjs/support@0.1.21
+
 ## 0.1.20
 
 ### Patch Changes

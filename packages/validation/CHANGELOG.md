@@ -1,5 +1,13 @@
 # @plinthjs/validation
 
+## 0.1.22
+
+### Patch Changes
+
+- Updated dependencies [7368985]
+  - @plinthjs/http@0.1.22
+  - @plinthjs/support@0.1.22
+
 ## 0.1.21
 
 ### Patch Changes

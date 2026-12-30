@@ -1,6 +1,6 @@
 {
   "name": "@plinthjs/search",
-  "version": "0.1.21",
+  "version": "0.1.22",
   "description": "Plinth full-text search abstraction.",
   "keywords": [
     "plinth",

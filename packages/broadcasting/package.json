@@ -1,6 +1,6 @@
 {
   "name": "@plinthjs/broadcasting",
-  "version": "0.1.20",
+  "version": "0.1.21",
   "description": "Plinth event broadcasting.",
   "keywords": [
     "plinth",

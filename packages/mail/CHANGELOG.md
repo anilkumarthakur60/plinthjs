@@ -1,5 +1,11 @@
 # @plinthjs/mail
 
+## 0.1.21
+
+### Patch Changes
+
+- @plinthjs/console@0.1.21
+
 ## 0.1.20
 
 ### Patch Changes

@@ -1,5 +1,11 @@
 # @plinthjs/api-tokens
 
+## 0.1.21
+
+### Patch Changes
+
+- @plinthjs/support@0.1.21
+
 ## 0.1.20
 
 ### Patch Changes

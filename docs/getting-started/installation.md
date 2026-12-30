@@ -159,6 +159,16 @@ npm run dev
 
 `db migrate` creates the SQLite database at `storage/database.sqlite` and its tables. `db seed` creates a demo account. `npm run dev` starts the server, which listens on port 3000 unless you set `PORT`. Open `http://localhost:3000` and sign in with `test@example.com` and `password`.
 
+The terminal shows every request as you use the site:
+
+```
+14:03:07  GET     200     12 ms  /login
+14:03:15  POST    302     84 ms  /login
+14:03:15  GET     200      9 ms  /dashboard
+```
+
+This is off in production. `APP_LOG_REQUESTS=true` or `false` in `.env` decides it yourself.
+
 Start the API stack the same way, and log in to get an access token:
 
 ```bash

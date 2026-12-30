@@ -75,6 +75,19 @@ response.body // => '{"pong":true}'
 
 See [Testing](/testing/overview) for more on this approach.
 
+### Logging requests
+
+The `onRequest` option is called when the server has finished with a request, with its `method`, `path`, `status`, `duration` in milliseconds, and `aborted` when the visitor left early. `requestLogger()` prints a line for each:
+
+```ts
+import { requestLogger, serve } from '@plinthjs/http'
+
+await serve(kernel, 3000, undefined, { onRequest: requestLogger() })
+// 14:03:07  GET     200     12 ms  /dashboard
+```
+
+The query string is left out, because it can hold secrets. Paths are printed in full, so a link with a token in its path, such as a password reset link, appears in the output. A generated app does this unless `APP_ENV` is `production`; `APP_LOG_REQUESTS` overrides that.
+
 ## What the kernel does
 
 `handle` runs these stages for every request:

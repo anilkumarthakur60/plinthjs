@@ -494,7 +494,7 @@ describe('the plinth command', () => {
       expect(pkg.scripts?.['start']).toContain('dist/server.js')
       expect(pkg.dependencies?.['tsx']).toBeDefined()
       expect(pkg.devDependencies?.['tsx']).toBeUndefined()
-      expect(pkg.engines?.['node']).toBe('>=22')
+      expect(pkg.engines?.['node']).toBe('>=22.18')
       expect(written).not.toContain('plinth')
       expect(written).toContain('src/console.ts')
       expect(allContents(fs)).not.toContain('tsx plinth')

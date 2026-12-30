@@ -25,7 +25,7 @@ import { ArrayTransport, LogTransport } from './transport'
 
 import type { MailEventDispatcher } from './events'
 import type { EmailMessage } from './mailable'
-import type { MailerOptions, MailQueueSeam } from './mailer'
+import type { MailerOptions, MailMarkdownOptions, MailQueueSeam, MailViewRenderer } from './mailer'
 import type { SmtpOptions } from './smtp'
 import type { LogSink, Transport } from './transport'
 
@@ -86,6 +86,10 @@ export interface MailManagerOptions {
   queue?: MailQueueSeam
   /** The event dispatcher forwarded to the built-in drivers' mailers. */
   events?: MailEventDispatcher
+  /** Renders views, for every mailer (see {@link MailerOptions.views}). */
+  views?: MailViewRenderer
+  /** The styles and layout of Markdown messages, for every mailer. */
+  markdown?: MailMarkdownOptions
   /** Where the built-in `log` mailer writes formatted messages. Defaults to `console.log`. */
   logSink?: LogSink
   /**
@@ -144,7 +148,8 @@ export class MailManager {
     this.managerOptions = options
     this.config = options.config ?? {}
     this.mailerOptions = {
-      ...(options.queue === undefined ? {} : { queue: options.queue }),
+      ...(options.views === undefined ? {} : { views: options.views }),
+      ...(options.markdown === undefined ? {} : { markdown: options.markdown }),
       ...(options.events === undefined ? {} : { events: options.events }),
     }
     this.transportFactories.set('array', () => new ArrayTransport())
@@ -152,7 +157,7 @@ export class MailManager {
     const smtp = options.smtp
     if (smtp !== undefined) this.transportFactories.set('smtp', () => new SmtpTransport(smtp))
     for (const name of this.transportFactories.keys()) {
-      this.factories.set(name, () => new Mailer(this.transportNamed(name), this.mailerOptions))
+      this.factories.set(name, () => this.build(name))
     }
     for (const [name, factory] of Object.entries(options.mailers ?? {})) {
       this.factories.set(name, factory)
@@ -186,7 +191,7 @@ export class MailManager {
 
     let factory = this.factories.get(resolvedName)
     if (factory === undefined && this.config[resolvedName] !== undefined) {
-      factory = () => new Mailer(this.transportNamed(resolvedName), this.mailerOptions)
+      factory = () => this.build(resolvedName)
     }
     if (factory === undefined) {
       throw new Error(`Mailer [${resolvedName}] is not defined.`)
@@ -203,6 +208,15 @@ export class MailManager {
   extendTransport(transport: string, factory: TransportFactory): this {
     this.customTransports.set(transport, factory)
     return this
+  }
+
+  /** A mailer that tells the queue its name, so a worker can send with the same one. */
+  private build(name: string): Mailer {
+    const queue = this.managerOptions.queue
+    return new Mailer(this.transportNamed(name), {
+      ...this.mailerOptions,
+      ...(queue === undefined ? {} : { queue: (job) => queue({ ...job, mailer: name }) }),
+    })
   }
 
   /** The transport a name resolves to, built once and shared (a failover mailer reuses the ones it lists). */

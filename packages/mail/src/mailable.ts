@@ -10,7 +10,7 @@
  * actual read to a real transport.
  */
 
-import { renderMarkdown } from './markdown'
+import { markdownLines, renderMarkdown } from './markdown'
 
 import type { Content, Envelope } from './mailables'
 
@@ -23,6 +23,8 @@ export interface Address {
   email: string
   /** Optional display name, e.g. `Taylor Otwell`. */
   name?: string
+  /** The recipient's language. {@link Mailable.to} uses it when the mailable has none yet. */
+  locale?: string
 }
 
 /**
@@ -40,6 +42,21 @@ export interface Attachment {
   path?: boolean
   /** `true` when {@link Attachment.content} is a URL the {@link Mailer} fetches at send time. */
   url?: boolean
+  /** Shows the file inside the HTML body, as `<img src="cid:…">`, instead of listing it. */
+  cid?: string
+  /** Reads the content when the message is sent or queued. Set by {@link Attachment.fromStorage}. */
+  read?: () => Promise<Uint8Array>
+}
+
+/** Something that can be attached directly, such as a model with a file. */
+export interface Attachable {
+  /** The file to attach. */
+  toMailAttachment(): Attachment
+}
+
+/** The part of a storage disk {@link Attachment.fromStorage} uses. */
+export interface AttachmentDisk {
+  readStream(path: string): Promise<AsyncIterable<Uint8Array | string>>
 }
 
 /** The static factory surface merged onto the `Attachment` name - see the {@link Attachment} const. */
@@ -50,6 +67,8 @@ export interface AttachmentFactories {
   fromData(content: string | Uint8Array, name: string, options?: AttachmentOptions): Attachment
   /** Build a URL-backed attachment fetched at send time. */
   fromUrl(url: string, options?: AttachmentOptions): Attachment
+  /** Attach a file from a storage disk. */
+  fromStorage(disk: AttachmentDisk, path: string, options?: AttachmentOptions): Attachment
 }
 
 /**
@@ -61,13 +80,12 @@ export interface AttachmentFactories {
  */
 export const Attachment: AttachmentFactories = {
   fromPath(path: string, options: AttachmentOptions = {}): Attachment {
-    const attachment: Attachment = {
+    return {
       filename: options.as ?? basename(path),
       content: path,
       path: true,
+      ...extras(options),
     }
-    if (options.mime !== undefined) attachment.contentType = options.mime
-    return attachment
   },
 
   fromData(
@@ -75,19 +93,29 @@ export const Attachment: AttachmentFactories = {
     name: string,
     options: AttachmentOptions = {},
   ): Attachment {
-    const attachment: Attachment = { filename: options.as ?? name, content }
-    if (options.mime !== undefined) attachment.contentType = options.mime
-    return attachment
+    return { filename: options.as ?? name, content, ...extras(options) }
   },
 
   fromUrl(url: string, options: AttachmentOptions = {}): Attachment {
-    const attachment: Attachment = {
+    return {
       filename: options.as ?? basename(urlFilename(url)),
       content: url,
       url: true,
+      ...extras(options),
     }
-    if (options.mime !== undefined) attachment.contentType = options.mime
-    return attachment
+  },
+
+  fromStorage(disk: AttachmentDisk, path: string, options: AttachmentOptions = {}): Attachment {
+    return {
+      filename: options.as ?? basename(path),
+      content: path,
+      read: async () => {
+        const chunks: Uint8Array[] = []
+        for await (const chunk of await disk.readStream(path)) chunks.push(Buffer.from(chunk))
+        return new Uint8Array(Buffer.concat(chunks))
+      },
+      ...extras(options),
+    }
   },
 }
 
@@ -111,6 +139,8 @@ export interface AttachmentOptions {
   as?: string
   /** The MIME type to tag the attachment with, e.g. `application/pdf`. The `mime` key. */
   mime?: string
+  /** Show the file inside the HTML body, where `cid:` and this name is its address. */
+  cid?: string
 }
 
 /** Derive a filename from a path by taking the segment after the final `/` or `\`. */
@@ -118,6 +148,14 @@ function basename(path: string): string {
   const normalized = path.replaceAll('\\', '/')
   const slash = normalized.lastIndexOf('/')
   return slash === -1 ? normalized : normalized.slice(slash + 1)
+}
+
+/** The content type and content id an {@link AttachmentOptions} asks for. */
+function extras(options: AttachmentOptions): Pick<Attachment, 'contentType' | 'cid'> {
+  return {
+    ...(options.mime === undefined ? {} : { contentType: options.mime }),
+    ...(options.cid === undefined ? {} : { cid: options.cid }),
+  }
 }
 
 /** The importance level of a message. */
@@ -157,8 +195,14 @@ export interface EmailMessage {
   html: string | null
   /** Files attached to the message. */
   attachments: Attachment[]
-  /** The template name set by {@link Mailable.view}, when one was given. */
+  /** The template of the HTML body, set by {@link Mailable.view}. The {@link Mailer} renders it. */
   view?: string
+  /** The template of the plain-text body, set by {@link Mailable.textView}. */
+  textView?: string
+  /** The Markdown lines set by {@link Mailable.markdown}, for a mailer with a theme or layout. */
+  markdown?: string[]
+  /** The language set by {@link Mailable.locale}. */
+  locale?: string
   /** The view "props" accumulated by {@link Mailable.with}, when any were set. */
   viewData?: ViewData
   /** The tags set by {@link Mailable.tag}, when any were added. */
@@ -168,9 +212,8 @@ export interface EmailMessage {
   /** The importance level set by {@link Mailable.priority}, when one was given. */
   priority?: Priority
   /**
-   * Extra message headers, when any were applied - notably the `X-To`/`X-Cc`/`X-Bcc` debug
-   * headers the {@link Mailer} records when a global "to" override is trapped onto the message,
-   * mirroring the usual `Message::addAddressDebugHeader`.
+   * Extra message headers: the ones set by {@link Mailable.header}, and the `X-To`/`X-Cc`/`X-Bcc`
+   * headers the {@link Mailer} adds when it sends every message to one address.
    */
   headers?: Record<string, string>
 }
@@ -180,7 +223,19 @@ export type Recipients = string | Address | readonly (string | Address)[]
 
 /** Normalize a single string/{@link Address} into an {@link Address}. */
 function toAddress(addr: string | Address): Address {
-  return typeof addr === 'string' ? { email: addr } : { ...addr }
+  if (typeof addr === 'string') return { email: addr }
+  const { locale: _locale, ...address } = addr
+  return address
+}
+
+/** The language of the first recipient that names one, or `null`. */
+function localeOf(recipients: Recipients): string | null {
+  const list = Array.isArray(recipients)
+    ? (recipients as readonly (string | Address)[])
+    : [recipients]
+  for (const each of list)
+    if (typeof each === 'object' && 'locale' in each) return each.locale ?? null
+  return null
 }
 
 /** Normalize one-or-many recipients into a flat {@link Address} list. */
@@ -221,6 +276,14 @@ export class Mailable {
   protected _attachments: Attachment[] = []
   /** The template name set by {@link Mailable.view}, or `null`. */
   protected _view: string | null = null
+  /** The template name set by {@link Mailable.textView}, or `null`. */
+  protected _textView: string | null = null
+  /** The lines set by {@link Mailable.markdown}, or `null`. */
+  protected _markdown: string[] | null = null
+  /** The language set by {@link Mailable.locale}, or `null`. */
+  protected _locale: string | null = null
+  /** Headers set by {@link Mailable.header}. */
+  protected _headers: Record<string, string> = {}
   /** Accumulated view "props" set by {@link Mailable.with}. */
   protected _viewData: ViewData = {}
   /** Accumulated tags set by {@link Mailable.tag}. */
@@ -265,8 +328,21 @@ export class Mailable {
    * by hand or via the `Attachment.fromPath`/`fromData`/`fromUrl` factories); they are appended to
    * any fluently attached files at send time. The base returns an empty list.
    */
-  attachments(): Attachment[] {
+  attachments(): (Attachment | Attachable)[] {
     return []
+  }
+
+  /**
+   * Change the finished message just before it is sent or queued. Override it for what the other
+   * methods do not cover. The bodies are rendered by then.
+   */
+  customize(_message: EmailMessage): void {
+    /* no-op: overridden by subclasses */
+  }
+
+  /** The language of this message, or `null`. Read it in `build()` to translate the subject. */
+  get language(): string | null {
+    return this._locale
   }
 
   /**
@@ -299,20 +375,20 @@ export class Mailable {
     for (const [key, value] of Object.entries(envelope.metadata)) {
       if (!Object.hasOwn(this._metadata, key)) this._metadata[key] = value
     }
+    for (const [name, value] of Object.entries(envelope.headers)) {
+      if (!Object.hasOwn(this._headers, name)) this._headers[name] = value
+    }
   }
 
   /** Hydrate `content` into the fluent state - each body field applies only where unset. */
   private applyContent(content: Content | null): void {
     if (content === null) return
-    if (content.markdown !== null && this._html === null && this._text === null) {
-      this.markdown(content.markdown)
-    }
-    if (content.html !== null && this._html === null) this._html = content.html
+    const empty = this._html === null && this._view === null
+    if (content.markdown !== null && empty && this._text === null) this.markdown(content.markdown)
+    else if (content.html !== null && empty) this._html = content.html
+    else if (content.view !== null && empty) this._view = content.view
     if (content.text !== null && this._text === null) this._text = content.text
-    if (content.view !== null && this._view === null) {
-      this._view = content.view
-      this._html ??= content.view
-    }
+    if (content.textView !== null && this._text === null) this._textView ??= content.textView
     for (const [key, value] of Object.entries(content.with)) {
       if (!Object.hasOwn(this._viewData, key)) this._viewData[key] = value
     }
@@ -326,6 +402,7 @@ export class Mailable {
 
   /** Append one or more primary recipients. */
   to(recipients: Recipients): this {
+    this._locale ??= localeOf(recipients)
     this._to.push(...toAddresses(recipients))
     return this
   }
@@ -356,71 +433,75 @@ export class Mailable {
 
   /** Set the plain-text body. */
   text(body: string): this {
+    this._textView = null
     this._text = body
     return this
   }
 
   /** Set the HTML body. */
   html(body: string): this {
+    this._markdown = null
+    this._view = null
     this._html = body
     return this
   }
 
-  /** Append an explicit {@link Attachment} object. */
-  attach(attachment: Attachment): this
+  /** Attach a file built with {@link Attachment}, or anything {@link Attachable}. */
+  attach(attachment: Attachment | Attachable): this
   /**
-   * Append a file by path. No file is
-   * read here: the path is stored on the attachment (with `path: true`) for a real transport to
-   * resolve later. `options.as` overrides the presented filename (defaults to the path's basename);
-   * `options.mime` sets the content type.
+   * Attach a file by path. It is read when the message is sent. `options.as` overrides the filename
+   * (the last part of the path by default) and `options.mime` the content type.
    */
   attach(path: string, options?: AttachmentOptions): this
-  attach(fileOrAttachment: Attachment | string, options: AttachmentOptions = {}): this {
-    if (typeof fileOrAttachment === 'string') {
-      const attachment: Attachment = {
-        filename: options.as ?? basename(fileOrAttachment),
-        content: fileOrAttachment,
-        path: true,
-      }
-      if (options.mime !== undefined) attachment.contentType = options.mime
-      this._attachments.push(attachment)
-      return this
-    }
-    this._attachments.push({ ...fileOrAttachment })
+  attach(file: Attachment | Attachable | string, options: AttachmentOptions = {}): this {
+    if (typeof file === 'string') this._attachments.push(Attachment.fromPath(file, options))
+    else
+      this._attachments.push({ ...('toMailAttachment' in file ? file.toMailAttachment() : file) })
     return this
   }
 
-  /**
-   * Append in-memory data as an attachment - the `Mailable::attachData($data, $name,
-   * $options)` equivalent. `options.as` overrides the presented filename (defaults to `name`);
-   * `options.mime` sets the content type.
-   */
+  /** Attach data from memory. `options.as` overrides `name`; `options.mime` sets the content type. */
   attachData(content: string | Uint8Array, name: string, options: AttachmentOptions = {}): this {
-    const attachment: Attachment = { filename: options.as ?? name, content }
-    if (options.mime !== undefined) attachment.contentType = options.mime
-    this._attachments.push(attachment)
+    return this.attach(Attachment.fromData(content, name, options))
+  }
+
+  /** Attach several files. Each is copied, so changing the list later has no effect. */
+  attachMany(attachments: readonly (Attachment | Attachable)[]): this {
+    for (const attachment of attachments) this.attach(attachment)
     return this
   }
 
   /**
-   * Append a list of {@link Attachment}s in one call - handy with the `Attachment.fromPath`/
-   * `fromData`/`fromUrl` factories. Each attachment is copied, so later mutation of the inputs
-   * never leaks into the mailable.
+   * Show an image inside the HTML body. `file` is a path or an attachment, and the body refers to it
+   * as `cid:` and `cid`: `embed('logo.png', 'logo')` goes with `<img src="cid:logo">`.
    */
-  attachMany(attachments: readonly Attachment[]): this {
-    for (const attachment of attachments) this._attachments.push({ ...attachment })
+  embed(file: string | Attachment | Attachable, cid: string): this {
+    if (typeof file === 'string') return this.attach(file, { cid })
+    const attachment = 'toMailAttachment' in file ? file.toMailAttachment() : file
+    return this.attach({ ...attachment, cid })
+  }
+
+  /** Set a message header, such as `X-Campaign` or `References`. */
+  header(name: string, value: string): this {
+    this._headers[name] = value
+    return this
+  }
+
+  /** Set the language of the message: views receive it as `locale`, and `build()` as `language`. */
+  locale(locale: string): this {
+    this._locale = locale
     return this
   }
 
   /**
-   * Render a list of Markdown lines into this mailable's HTML and plain-text bodies (with the template rendered in-house). Sets both {@link
-   * Mailable.html} and {@link Mailable.text} so transports preferring either part are covered. See
-   * {@link renderMarkdown} for the supported grammar.
+   * Write the message in Markdown, as a string or a list of lines. It becomes both the HTML and the
+   * plain-text body. See {@link renderMarkdown} for what it supports.
    */
-  markdown(lines: readonly string[]): this {
+  markdown(source: string | readonly string[]): this {
+    const lines = markdownLines(source)
     const { html, text } = renderMarkdown(lines)
-    this._html = html
-    this._text = text
+    this.html(html).text(text)
+    this._markdown = lines
     return this
   }
 
@@ -438,14 +519,21 @@ export class Mailable {
   }
 
   /**
-   * Set the HTML view `template` (recorded on the message as {@link EmailMessage.view}) and, when
-   * given, merge `data` into the view "props". With no view engine wired in, the template name is the rendered HTML body, so this
-   * also sets {@link Mailable.html}; bind props with {@link Mailable.with} or the `data` argument.
+   * Use the view `template` as the HTML body, with `data` added to what {@link Mailable.with} set. The
+   * {@link Mailer} renders it with its `views` option.
    */
   view(template: string, data?: ViewData): this {
+    this._html = null
+    this._markdown = null
     this._view = template
-    this._html = template
     if (data !== undefined) Object.assign(this._viewData, data)
+    return this
+  }
+
+  /** Use the view `template` as the plain-text body. It receives the same data as the HTML view. */
+  textView(template: string): this {
+    this._text = null
+    this._textView = template
     return this
   }
 
@@ -485,6 +573,10 @@ export class Mailable {
       attachments: this._attachments.map((a) => ({ ...a })),
     }
     if (this._view !== null) message.view = this._view
+    if (this._textView !== null) message.textView = this._textView
+    if (this._markdown !== null) message.markdown = [...this._markdown]
+    if (this._locale !== null) message.locale = this._locale
+    if (Object.keys(this._headers).length > 0) message.headers = { ...this._headers }
     if (Object.keys(this._viewData).length > 0) message.viewData = { ...this._viewData }
     if (this._tags.length > 0) message.tags = [...this._tags]
     if (Object.keys(this._metadata).length > 0) message.metadata = { ...this._metadata }
@@ -496,7 +588,8 @@ export class Mailable {
    * Run the authoring lifecycle and return the composed {@link EmailMessage}. Unlike {@link Mailable.toMessage} (a raw snapshot of
    * current state), `render()` first runs {@link Mailable.prepareForDelivery} (the `build()` hook
    * plus the declarative `envelope()`/`content()`/`attachments()` hooks, once), so a subclass's
-   * configuration is applied. Handy for previewing a mailable in tests without a transport.
+   * configuration is applied. A view, theme or layout belongs to the mailer: use
+   * {@link Mailer.render} to see the message with those applied.
    */
   render(): EmailMessage {
     this.prepareForDelivery()
@@ -536,29 +629,98 @@ export class Mailable {
     return this
   }
 
-  /**
-   * Assert the built message's HTML body contains `needle`. Throws when the HTML body is absent or lacks it.
-   */
-  assertSeeInHtml(needle: string): this {
+  /** Assert the message is from `expected`, which matches as in {@link Mailable.assertHasTo}. */
+  assertFrom(expected: string | Address): this {
     this.prepareForDelivery()
-    if (!this._html?.includes(needle)) {
-      throw new Error(
-        `Expected mailable [${this.constructor.name}] HTML body to contain [${needle}], but it does not.`,
-      )
-    }
-    return this
+    return this.assertHasRecipient('from', this._from === null ? [] : [this._from], expected)
   }
 
-  /**
-   * Assert the built message's plain-text body contains `needle`. Throws when the text body is absent or lacks it.
-   */
-  assertSeeInText(needle: string): this {
+  /** Assert `expected` is among the reply-to addresses. */
+  assertHasReplyTo(expected: string | Address): this {
+    return this.assertHasRecipient('replyTo', this._replyTo, expected)
+  }
+
+  /** Assert a file is attached under `filename`. */
+  assertHasAttachment(filename: string): this {
     this.prepareForDelivery()
-    if (!this._text?.includes(needle)) {
+    const names = this._attachments.map((attachment) => attachment.filename)
+    return this.expect(
+      names.includes(filename),
+      `to have an attachment [${filename}], but it has: ${names.join(', ') || '(none)'}`,
+    )
+  }
+
+  /** Assert the message has the tag `name`. */
+  assertHasTag(name: string): this {
+    this.prepareForDelivery()
+    return this.expect(
+      this._tags.includes(name),
+      `to have the tag [${name}], but it has: ${this._tags.join(', ') || '(none)'}`,
+    )
+  }
+
+  /** Assert the message has the metadata `value` under `key`. */
+  assertHasMetadata(key: string, value: string | number): this {
+    this.prepareForDelivery()
+    const actual = this._metadata[key]
+    return this.expect(
+      actual === value,
+      `to have the metadata [${key}] set to [${String(value)}], but it is ${actual === undefined ? 'not set' : `[${String(actual)}]`}`,
+    )
+  }
+
+  /** Assert the message has the header `name`, with `value` when it is given. */
+  assertHasHeader(name: string, value?: string): this {
+    this.prepareForDelivery()
+    const actual = Object.entries(this._headers).find(
+      ([key]) => key.toLowerCase() === name.toLowerCase(),
+    )?.[1]
+    return this.expect(
+      actual !== undefined && (value === undefined || actual === value),
+      `to have the header [${name}]${value === undefined ? '' : ` set to [${value}]`}, but it is ${actual === undefined ? 'not set' : `[${actual}]`}`,
+    )
+  }
+
+  /** Assert the HTML body contains `needle`. For a view, render the message with a mailer instead. */
+  assertSeeInHtml(needle: string): this {
+    return this.assertSees('html', needle, true)
+  }
+
+  /** Assert the HTML body does not contain `needle`. */
+  assertDontSeeInHtml(needle: string): this {
+    return this.assertSees('html', needle, false)
+  }
+
+  /** Assert the plain-text body contains `needle`. */
+  assertSeeInText(needle: string): this {
+    return this.assertSees('text', needle, true)
+  }
+
+  /** Assert the plain-text body does not contain `needle`. */
+  assertDontSeeInText(needle: string): this {
+    return this.assertSees('text', needle, false)
+  }
+
+  private assertSees(part: 'html' | 'text', needle: string, wanted: boolean): this {
+    this.prepareForDelivery()
+    const view = part === 'html' ? this._view : this._textView
+    if (view !== null) {
       throw new Error(
-        `Expected mailable [${this.constructor.name}] text body to contain [${needle}], but it does not.`,
+        `The ${part} body of mailable [${this.constructor.name}] is the view [${view}], which a mailer renders: check mailer.render(mailable).${part} instead.`,
       )
     }
+    const body = part === 'html' ? this._html : this._text
+    return this.expect(
+      (body?.includes(needle) ?? false) === wanted,
+      wanted
+        ? `${part === 'html' ? 'HTML' : 'text'} body to contain [${needle}], but it does not`
+        : `${part === 'html' ? 'HTML' : 'text'} body not to contain [${needle}], but it does`,
+    )
+  }
+
+  /** Throw `Expected mailable [Name] <claim>.` unless `holds`. */
+  private expect(holds: boolean, claim: string): this {
+    if (!holds) throw new Error(`Expected mailable [${this.constructor.name}] ${claim}.`)
     return this
   }
 

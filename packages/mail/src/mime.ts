@@ -5,6 +5,8 @@
  * words in headers and quoted-printable / base64 in bodies).
  */
 
+import { contentTypeOf } from './content-types'
+
 import type { Address, Attachment, EmailMessage } from './mailable'
 
 const CRLF = '\r\n'
@@ -188,25 +190,39 @@ function textPart(contentType: 'text/plain' | 'text/html', text: string): string
   )
 }
 
-function multipart(subtype: 'alternative' | 'mixed', boundary: string, parts: string[]): string {
+function multipart(
+  subtype: 'alternative' | 'mixed' | 'related',
+  boundary: string,
+  parts: string[],
+): string {
   const body = [...parts.flatMap((p) => [`--${boundary}`, p]), `--${boundary}--`].join(CRLF)
   return part([`Content-Type: multipart/${subtype}; boundary="${boundary}"`], body)
 }
 
-async function attachmentPart(attachment: Attachment, env: MimeEnvironment): Promise<string> {
+/** Reject a content id that could not be used in a header and a `cid:` address alike. */
+export function assertContentId(cid: string): void {
+  if (!/^[\w.@+-]+$/.test(cid)) throw new Error(`Invalid content id [${cid}].`)
+}
+
+async function attachmentPart(
+  attachment: Attachment,
+  env: MimeEnvironment,
+  inline = false,
+): Promise<string> {
   let bytes: Uint8Array | string = attachment.content
   if (attachment.path === true) {
     if (typeof attachment.content !== 'string')
       throw new Error('A path attachment needs a string path.')
     bytes = await env.readFile(attachment.content)
   }
-  const type = attachment.contentType ?? 'application/octet-stream'
+  const type = attachment.contentType ?? contentTypeOf(attachment.filename)
   assertNoLineBreaks(type, 'attachment content type')
   return part(
     [
       `Content-Type: ${type}; ${filenameParameter(attachment.filename).replace('filename', 'name')}`,
       'Content-Transfer-Encoding: base64',
-      `Content-Disposition: attachment; ${filenameParameter(attachment.filename)}`,
+      ...(inline ? [`Content-ID: <${attachment.cid!}>`] : []),
+      `Content-Disposition: ${inline ? 'inline' : 'attachment'}; ${filenameParameter(attachment.filename)}`,
     ],
     base64Lines(bytes),
   )
@@ -248,21 +264,35 @@ export async function buildMime(message: EmailMessage, env: MimeEnvironment): Pr
     headers.push(foldHeader(name, encodeHeaderText(value)))
   }
 
+  for (const tag of message.tags ?? []) headers.push(foldHeader('X-Tag', encodeHeaderText(tag)))
+  for (const [key, value] of Object.entries(message.metadata ?? {})) {
+    const name = `X-Metadata-${key.replaceAll(/[^\w-]/g, '-')}`
+    headers.push(foldHeader(name, encodeHeaderText(String(value))))
+  }
+
   const text = message.text
   const html = message.html
+  const inline = html === null ? [] : message.attachments.filter((a) => a.cid !== undefined)
+  const attached = message.attachments.filter((a) => !inline.includes(a))
+  const htmlPart = async (content: string): Promise<string> => {
+    if (inline.length === 0) return textPart('text/html', content)
+    for (const { cid } of inline) assertContentId(cid!)
+    const images = await Promise.all(inline.map((a) => attachmentPart(a, env, true)))
+    return multipart('related', env.boundary(), [textPart('text/html', content), ...images])
+  }
   let body: string
   if (text !== null && html !== null) {
     body = multipart('alternative', env.boundary(), [
       textPart('text/plain', text),
-      textPart('text/html', html),
+      await htmlPart(html),
     ])
   } else if (html === null) {
     body = textPart('text/plain', text ?? '')
   } else {
-    body = textPart('text/html', html)
+    body = await htmlPart(html)
   }
-  if (message.attachments.length > 0) {
-    const attachments = await Promise.all(message.attachments.map((a) => attachmentPart(a, env)))
+  if (attached.length > 0) {
+    const attachments = await Promise.all(attached.map((a) => attachmentPart(a, env)))
     body = multipart('mixed', env.boundary(), [body, ...attachments])
   }
 

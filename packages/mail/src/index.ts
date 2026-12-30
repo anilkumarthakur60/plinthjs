@@ -19,7 +19,9 @@ export { type MailEventDispatcher, MessageSending, MessageSent } from './events'
 export { type MailableClass, type MailablePredicate, FakeMailer, fake } from './fake'
 export {
   type Address,
+  type Attachable,
   Attachment,
+  type AttachmentDisk,
   type AttachmentFactories,
   type AttachmentOptions,
   type EmailMessage,
@@ -33,7 +35,9 @@ export { Content, type ContentOptions, Envelope, type EnvelopeOptions } from './
 export {
   type MailDispatcher,
   type MailerOptions,
+  type MailMarkdownOptions,
   type MailQueueSeam,
+  type MailViewRenderer,
   Mailer,
   PendingMail,
   type QueuedMail,
@@ -65,8 +69,17 @@ export {
   RoundRobinTransport,
 } from './multi-transport'
 export { SendmailError, type SendmailOptions, SendmailTransport } from './sendmail'
-export { renderMarkdown, type RenderedMarkdown } from './markdown'
+export {
+  defaultMarkdownTheme,
+  escapeMarkdown,
+  type MarkdownElement,
+  type MarkdownOptions,
+  type MarkdownTheme,
+  renderMarkdown,
+  type RenderedMarkdown,
+} from './markdown'
 export { oauthToken, type OAuthTokenOptions } from './oauth'
+export { packMessage, unpackMessage } from './packing'
 export { SmtpError, type SmtpEncryption, type SmtpOptions, SmtpTransport } from './smtp'
 export {
   ArrayTransport,

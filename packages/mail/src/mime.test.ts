@@ -193,7 +193,7 @@ describe('buildMime', () => {
     expect(raw).toContain('Content-Disposition: attachment; filename="in voice.pdf"')
     expect(raw).toContain(Buffer.from('PDFDATA').toString('base64'))
     expect(raw).toContain(Buffer.from('a,b\n1,2\n').toString('base64'))
-    expect(raw).toContain('Content-Type: application/octet-stream; name="report.csv"')
+    expect(raw).toContain('Content-Type: text/csv; name="report.csv"')
     expect(raw).toContain("filename*=UTF-8''r%C3%A9sum%C3%A9.txt")
   })
 

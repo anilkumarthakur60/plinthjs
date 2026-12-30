@@ -92,11 +92,11 @@ describe('LogTransport', () => {
     expect(output).toContain('To: a@b.com')
   })
 
-  it('prefers the html body over text when both are present', () => {
+  it('prefers the text body, which is easier to read in a log', () => {
     const message = new Mailable().text('plain').html('<p>rich</p>').toMessage()
     const output = LogTransport.format(message, 'log-1')
-    expect(output).toContain('<p>rich</p>')
-    expect(output).not.toContain('plain')
+    expect(output).toContain('plain')
+    expect(output).not.toContain('<p>rich</p>')
   })
 
   it('omits headers that were never set', () => {

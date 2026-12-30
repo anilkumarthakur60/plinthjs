@@ -158,55 +158,6 @@ export class VerifiableUser extends AccountUser implements MustVerifyEmail {
 }
 `
 
-export const supportMail: string = String.raw`/** One layout for the emails the app sends: a heading, a sentence or two, a button and a footnote. */
-import { Mailable } from '@plinthjs/mail'
-
-import { MAIL } from '../providers/mail-service-provider.js'
-import { app } from './container.js'
-
-import type { MailManager } from '@plinthjs/mail'
-
-export interface ActionEmail {
-  to: string
-  subject: string
-  heading: string
-  text: string
-  button: string
-  url: string
-  /** What to do when the reader did not ask for this. */
-  footnote: string
-}
-
-export async function sendActionEmail(email: ActionEmail): Promise<void> {
-  await app()
-    .make<MailManager>(MAIL)
-    .mailer()
-    .send(
-      new Mailable()
-        .to(email.to)
-        .subject(email.subject)
-        .text(email.text + '\n\n' + email.button + ': ' + email.url + '\n\n' + email.footnote + '\n')
-        .html(html(email)),
-    )
-}
-
-function escape(value: string): string {
-  return value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;')
-}
-
-/** Inline styles and a single column: email clients support little else. */
-function html(email: ActionEmail): string {
-  return (
-    '<div style="max-width:480px;margin:0 auto;padding:32px 24px;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;font-size:16px;line-height:1.6;color:#15191b">' +
-    '<h1 style="margin:0 0 16px;font-size:22px;line-height:1.3">' + escape(email.heading) + '</h1>' +
-    '<p style="margin:0 0 24px">' + escape(email.text) + '</p>' +
-    '<p style="margin:0 0 24px"><a href="' + escape(email.url) + '" style="display:inline-block;padding:11px 18px;border-radius:8px;background:#0b6e4f;color:#ffffff;font-weight:600;text-decoration:none">' + escape(email.button) + '</a></p>' +
-    '<p style="margin:0;font-size:14px;color:#5c666b">' + escape(email.footnote) + '</p>' +
-    '</div>'
-  )
-}
-`
-
 export const verificationEmailJob: string = String.raw`/**
  * Emails a link that confirms the user's address. Sent on sign-up, when the address changes, and on
  * request. It is given an id rather than the user, because a job is stored as JSON and the row may

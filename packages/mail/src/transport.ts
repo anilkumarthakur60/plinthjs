@@ -134,7 +134,7 @@ export class LogTransport implements Transport {
     if (message.attachments.length > 0) {
       lines.push(`Attachments: ${message.attachments.map((a) => a.filename).join(', ')}`)
     }
-    lines.push('', message.html ?? message.text ?? '')
+    lines.push('', message.text ?? message.html ?? '')
     return lines.join('\n')
   }
 }

@@ -139,6 +139,15 @@ describe('generatorCommands', () => {
     expect(files.get('src/commands/posts-prune-command.ts')).toContain("signature = 'posts prune'")
   })
 
+  it('creates an email in Markdown, or with a view', async () => {
+    await run('add', 'mail', 'OrderShipped')
+    expect(files.get('src/mail/order-shipped.ts')).toContain('# Order shipped')
+    expect(printed()).not.toContain('Write the message in')
+    await run('add', 'mail', 'shop/Receipt', '--view')
+    expect(files.get('src/mail/shop/receipt.ts')).toContain("view: 'shop.receipt'")
+    expect(printed()).toContain('Write the message in src/resources/mail/shop/receipt.html.')
+  })
+
   it('leaves no placeholder behind and refuses names that leave the folder', async () => {
     for (const { name } of kernel.registrations()) {
       if (!name.startsWith('add ')) continue

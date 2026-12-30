@@ -29,10 +29,10 @@ describe('Mailable.with', () => {
 })
 
 describe('Mailable.view', () => {
-  it('records the template name and sets it as the html body', () => {
+  it('records the template name and leaves the html body to the mailer', () => {
     const msg = new Mailable().view('<h1>Hi</h1>').toMessage()
     expect(msg.view).toBe('<h1>Hi</h1>')
-    expect(msg.html).toBe('<h1>Hi</h1>')
+    expect(msg.html).toBeNull()
   })
 
   it('merges any data argument into the view props', () => {

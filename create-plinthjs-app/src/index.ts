@@ -556,7 +556,6 @@ export function nextSteps(
 ): string[] {
   const pm = answers.packageManager
   const plinth = (...words: string[]): string => [...pm.exec, 'plinth', ...words].join(' ')
-  const isSpa = answers.stack === 'web' && answers.frontend !== 'html'
   const database =
     answers.database === 'sqlite'
       ? []
@@ -568,7 +567,6 @@ export function nextSteps(
     // .env (with a fresh APP_KEY) is generated at scaffold time - no "plinth app key" needed.
     ...(options.migrated ? [] : [plinth('db', 'migrate')]),
     ...(options.migrated ? [] : [plinth('db', 'seed')]),
-    ...(isSpa ? [`${pm.name} run frontend:dev   # in a second terminal`] : []),
     `${pm.name} run dev`,
   ]
 }

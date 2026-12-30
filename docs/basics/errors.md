@@ -70,7 +70,7 @@ Unexpected errors are not leaked. A plain `Error` that reaches the handler rende
 
 ## Debug mode
 
-Construct the handler with `true` to expose details for local development. Non-HTTP errors then show their real message, and JSON responses gain an `exception` field with the stack.
+Construct the handler with `true` to expose details for local development. An unexpected error then renders a page with its message, the code it was thrown from, the stack, what caused it, and the request. Input and headers whose names look like secrets (`password`, `token`, `cookie` and so on), and the ones given to `dontFlash()`, are hidden. JSON responses get the real message, and an `exception` field with the stack.
 
 ```ts
 import { ExceptionHandler } from '@plinthjs/http'
@@ -117,6 +117,27 @@ class AppHandler extends ExceptionHandler {
   }
 }
 ```
+
+### Errors in the terminal
+
+`errorPrinter()` prints an error with the line of your code it happened on:
+
+```ts
+import { errorPrinter } from '@plinthjs/http'
+
+handler.reportable(errorPrinter())
+```
+
+```
+  TypeError: Cannot read properties of undefined (reading 'title')
+  src/controllers/post-controller.ts:18:27
+
+      17 |     const post = posts.find((entry) => entry.id === id)
+    > 18 |     return Response.json({ title: post.title })
+      19 |   }
+```
+
+A generated app does this next to its log, except in production (`app.logRequests` in `config/app.ts`).
 
 ### Custom reporters
 

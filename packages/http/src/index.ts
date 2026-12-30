@@ -89,8 +89,12 @@ export {
   type ViewRenderer,
   type WherePattern,
 } from './router'
+export { errorPrinter } from './error-printer'
+export type { ErrorPrinterOptions } from './error-printer'
 export { requestLogger } from './request-log'
 export type { HandledRequest, RequestLoggerOptions } from './request-log'
+export { TestClient, TestResponse } from './test-client'
+export type { RequestHandler, TestClientOptions, TestForm } from './test-client'
 export { createServer, gracefulShutdown, serve } from './server'
 export type { GracefulShutdownOptions, ServerOptions } from './server'
 export { cors, securityHeaders, throttle } from './presets'

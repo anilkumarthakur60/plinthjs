@@ -571,7 +571,7 @@ describe('the project layout', () => {
       const pkg = JSON.parse(fs.files.get('/layout/package.json') ?? '{}') as {
         scripts?: Record<string, string>
       }
-      expect(pkg.scripts?.['dev']).toBe('tsx watch src/server.ts')
+      expect(pkg.scripts?.['dev']).toBe('plinth app dev')
       expect(pkg.scripts?.['start']).toBe('node --enable-source-maps dist/server.js')
       expect(pkg.scripts?.['build']).toContain('src/server.ts')
     })
@@ -606,6 +606,40 @@ describe('the project layout', () => {
     // The frontend type-checks with its own DOM-aware config, next to its sources.
     expect(fs.files.has('/layout/src/resources/tsconfig.json')).toBe(true)
   })
+})
+
+describe('developing an app', () => {
+  const starters = [
+    { label: 'html', options: { stack: 'web', frontend: 'html' }, vite: false },
+    { label: 'vue', options: { stack: 'web', frontend: 'vue' }, vite: true },
+    { label: 'react', options: { stack: 'web', frontend: 'react' }, vite: true },
+    { label: 'api', options: { stack: 'api' }, vite: false },
+  ] as const
+
+  for (const { label, options, vite } of starters) {
+    const generate = (): MemoryFs => {
+      const fs = new MemoryFs()
+      scaffold({ name: 'dev-app', targetDir: '/dev', fs, ...options })
+      return fs
+    }
+
+    it(`${label}: config/dev.ts starts the server and the worker, and Vite only when there is a frontend`, () => {
+      const config = generate().files.get('/dev/src/config/dev.ts') ?? ''
+      expect(config).toContain('src/server.ts')
+      expect(config).toContain('jobs run')
+      expect(/^\s+vite:/m.test(config)).toBe(vite)
+    })
+
+    it(`${label}: the server and the tests use the same kernel`, () => {
+      const { files } = generate()
+      expect(files.get('/dev/src/server.ts')).toContain("from './bootstrap/kernel.js'")
+      expect(files.get('/dev/tests/app.ts')).toContain("from '../src/bootstrap/kernel.js'")
+    })
+
+    it(`${label}: tests never use the database of .env`, () => {
+      expect(generate().files.get('/dev/vitest.config.ts')).toContain("DB_DATABASE: ':memory:'")
+    })
+  }
 })
 
 describe('accounts in the web starter', () => {

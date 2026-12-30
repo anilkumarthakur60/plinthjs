@@ -282,6 +282,7 @@ export class Mailable {
   protected _markdown: string[] | null = null
   /** The language set by {@link Mailable.locale}, or `null`. */
   protected _locale: string | null = null
+  private _queue: string | null = null
   /** Headers set by {@link Mailable.header}. */
   protected _headers: Record<string, string> = {}
   /** Accumulated view "props" set by {@link Mailable.with}. */
@@ -338,6 +339,11 @@ export class Mailable {
    */
   customize(_message: EmailMessage): void {
     /* no-op: overridden by subclasses */
+  }
+
+  /** The queue chosen with {@link Mailable.onQueue}, or `null` for the default one. */
+  get queueName(): string | null {
+    return this._queue
   }
 
   /** The language of this message, or `null`. Read it in `build()` to translate the subject. */
@@ -484,6 +490,12 @@ export class Mailable {
   /** Set a message header, such as `X-Campaign` or `References`. */
   header(name: string, value: string): this {
     this._headers[name] = value
+    return this
+  }
+
+  /** Choose the queue the message waits on when it is queued. A class can call this in `build()`. */
+  onQueue(name: string): this {
+    this._queue = name
     return this
   }
 

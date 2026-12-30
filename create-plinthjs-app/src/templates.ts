@@ -44,6 +44,15 @@ import {
   verificationEmailJob,
 } from './auth-templates'
 import {
+  accountsTest,
+  configDev,
+  configDevSpa,
+  pagesTest,
+  testAppSession,
+  testAppToken,
+  vitestConfig,
+} from './dev-templates'
+import {
   jobsAdminMiddleware,
   jobsController,
   jobsStyles,
@@ -156,7 +165,7 @@ APP_ENV=local
 APP_DEBUG=true
 APP_KEY=change-me-to-a-random-secret
 APP_URL=http://localhost:3000
-# Every request is printed in the terminal, except in production. Set this to choose yourself.
+# Requests and errors are shown in the terminal, except in production. Set this to choose yourself.
 # APP_LOG_REQUESTS=false
 
 APP_LOCALE=en
@@ -291,6 +300,7 @@ import appConfig from '../config/app.js'
 import authConfig from '../config/auth.js'
 import cacheConfig from '../config/cache.js'
 import databaseConfig from '../config/database.js'
+import devConfig from '../config/dev.js'
 import filesystemsConfig from '../config/filesystems.js'
 import hashingConfig from '../config/hashing.js'
 import loggingConfig from '../config/logging.js'
@@ -317,6 +327,7 @@ export async function createApplication(
       auth: authConfig,
       cache: cacheConfig,
       database: databaseConfig,
+      dev: devConfig,
       filesystems: filesystemsConfig,
       hashing: hashingConfig,
       logging: loggingConfig,
@@ -369,8 +380,8 @@ try {
 `
 
 const bootstrapRouterWeb = `/**
- * Build the application's HTTP router - registers the web routes onto a fresh {@link Router}. Shared
- * by the app routes console command (the HTTP entry builds its own router with middleware).
+ * Build the application's HTTP router with the web routes. Used by the HTTP kernel and by
+ * \`plinth app routes\`.
  */
 import { Router } from '@plinthjs/http'
 
@@ -384,8 +395,8 @@ export function buildRouter(): Router {
 `
 
 const bootstrapRouterApi = `/**
- * Build the application's HTTP router - registers the API routes onto a fresh {@link Router}. Shared
- * by the app routes console command (the HTTP entry builds its own router with middleware).
+ * Build the application's HTTP router with the API routes. Used by the HTTP kernel and by
+ * \`plinth app routes\`.
  */
 import { Router } from '@plinthjs/http'
 
@@ -482,7 +493,7 @@ export default {
   trustedProxies: env('TRUSTED_PROXIES', ''),
   // The largest request body the server reads, in kilobytes.
   maxBodyKb: env('APP_MAX_BODY_KB', 1024),
-  // Print a line in the terminal for every request. On by default, except in production.
+  // Show every request, and every unexpected error, in the terminal. On by default, except in production.
   logRequests: env('APP_LOG_REQUESTS', env('APP_ENV', 'production') !== 'production'),
   // The time zone of the times in src/routes/schedule.ts.
   timezone: env('APP_TIMEZONE', 'UTC'),
@@ -1122,7 +1133,7 @@ const appServiceProvider = `/**
  */
 import { ServiceProvider } from '@plinthjs/core'
 import { Connection, sqliteConnection } from '@plinthjs/database'
-import { ExceptionHandler, EXCEPTION_HANDLER } from '@plinthjs/http'
+import { errorPrinter, ExceptionHandler, EXCEPTION_HANDLER } from '@plinthjs/http'
 import { handlersFromConfig, Logger } from '@plinthjs/logging'
 
 import { mkdirSync } from 'node:fs'
@@ -1194,6 +1205,7 @@ export class AppServiceProvider extends ServiceProvider {
   private makeExceptionHandler(): ExceptionHandler {
     const handler = new ExceptionHandler(this.app.config.boolean('app.debug', false))
     const logger = this.app.make<Logger>(LOGGER)
+    if (this.app.config.boolean('app.logRequests', false)) handler.reportable(errorPrinter())
     handler.reportUsing((error: unknown) => {
       const message = error instanceof Error ? (error.stack ?? error.message) : String(error)
       logger.error(message)
@@ -1253,8 +1265,10 @@ export class AppServiceProvider extends ServiceProvider {
     }
 
     // SQLite (the zero-config default) - ensure the parent directory exists, then open the file.
-    const file = resolve(String(connection['database'] ?? 'storage/database.sqlite'))
-    mkdirSync(dirname(file), { recursive: true })
+    // \`:memory:\` is a database that is gone when the process ends, for tests.
+    const name = String(connection['database'] ?? 'storage/database.sqlite')
+    const file = name === ':memory:' ? name : resolve(name)
+    if (file !== name) mkdirSync(dirname(file), { recursive: true })
     return sqliteConnection({
       filename: file,
       foreignKeys: connection['foreignKeyConstraints'] !== false,
@@ -1478,7 +1492,7 @@ const routesConsole = `/**
  * every command class in src/commands is loaded as well (\`plinth add command\` creates one).
  */
 import { cacheCommands } from '@plinthjs/cache'
-import { appCommands, generatorCommands, loadCommands } from '@plinthjs/console'
+import { appCommands, devCommand, generatorCommands, loadCommands } from '@plinthjs/console'
 import { databaseCommands } from '@plinthjs/database'
 import { httpCommands } from '@plinthjs/http'
 import { mailCommands } from '@plinthjs/mail'
@@ -1496,7 +1510,7 @@ import { queue } from '../support/queue.js'
 import { buildSchedule } from './schedule.js'
 
 import type { CacheManager } from '@plinthjs/cache'
-import type { Kernel } from '@plinthjs/console'
+import type { DevProcesses, Kernel } from '@plinthjs/console'
 import type { MailManager } from '@plinthjs/mail'
 import type { DatabaseFailedJobs } from '@plinthjs/queue'
 
@@ -1504,6 +1518,7 @@ import type { DatabaseFailedJobs } from '@plinthjs/queue'
 export async function registerConsole(kernel: Kernel): Promise<void> {
   kernel
     .registerAll(appCommands(() => app().config, { clean: leftovers }))
+    .register(devCommand(() => app().config.get<DevProcesses>('dev.processes', {})))
     .registerAll(generatorCommands())
     .registerAll(
       databaseCommands(db, {
@@ -1619,16 +1634,6 @@ await closeDatabase()
 
 // ── tests (shared) ──────────────────────────────────────────────────────────────
 
-const vitestConfig = String.raw`import { defineConfig } from 'vitest/config'
-
-export default defineConfig({
-  test: {
-    // The framework opens your commands, migrations and seeders by their path. Running it through
-    // Vite as well lets those files import the rest of your app in a test.
-    server: { deps: { inline: [/@plinthjs\//] } },
-  },
-})
-`
 const consoleTest = `import { ArrayInput, BufferedOutput, createKernel } from '@plinthjs/console'
 import { beforeAll, describe, expect, it } from 'vitest'
 
@@ -1657,18 +1662,6 @@ describe('plinth hello', () => {
   })
 })
 `
-const featureTest = `import { describe, expect, it } from 'vitest'
-
-import { createApplication } from '../../src/bootstrap/app.js'
-
-describe('application', () => {
-  it('boots and exposes configuration', async () => {
-    const app = await createApplication()
-    expect(app.config.get('app.name')).toBeTruthy()
-  })
-})
-`
-
 const unitTest = `import { describe, expect, it } from 'vitest'
 
 import { makeUser } from '../../src/database/factories/user-factory.js'
@@ -1684,30 +1677,21 @@ describe('UserFactory', () => {
 
 // ── HTTP entry (src/server.ts) ────────────────────────────────────────────────
 
-const publicIndexApi = `/**
- * The HTTP entry point. Bootstraps the application, builds the
- * router from the API routes, and serves JSON over node:http.
+const kernelApi = `/**
+ * The HTTP kernel: the routes, and the middleware every request goes through. src/server.ts serves it,
+ * and tests send requests to it (tests/app.ts).
  */
-import { cors, gracefulShutdown, HttpKernel, maintenanceMode, Router, serve } from '@plinthjs/http'
+import { cors, HttpKernel, maintenanceMode } from '@plinthjs/http'
 
-import { createApplication, ensureAppKey } from './bootstrap/app.js'
-import { closeDatabase } from './providers/app-service-provider.js'
-import { setApplication } from './support/container.js'
-import { forceJson, serverOptions } from './support/http.js'
-import { registerApiRoutes } from './routes/api.js'
+import { forceJson } from '../support/http.js'
+import { buildRouter } from './router.js'
 
+import type { Application } from '@plinthjs/core'
 import type { CorsOptions } from '@plinthjs/http'
 
-async function bootstrap(): Promise<void> {
-  const app = await createApplication()
-  setApplication(app)
-  ensureAppKey(app)
-
-  const router = new Router()
-  registerApiRoutes(router)
-
+export function createKernel(app: Application): HttpKernel {
   // cors handles preflight + cross-origin; forceJson makes every error render as JSON, not a redirect.
-  const kernel = new HttpKernel(router, {
+  return new HttpKernel(buildRouter(), {
     container: app,
     middleware: [
       cors(app.config.get<CorsOptions>('cors', {})),
@@ -1715,10 +1699,28 @@ async function bootstrap(): Promise<void> {
       maintenanceMode({ except: ['up'] }),
     ],
   })
+}
+`
+
+const serverEntry = `/** The HTTP entry point: starts the application and serves it over node:http. */
+import { gracefulShutdown, serve } from '@plinthjs/http'
+
+import { createApplication, ensureAppKey } from './bootstrap/app.js'
+import { createKernel } from './bootstrap/kernel.js'
+import { closeDatabase } from './providers/app-service-provider.js'
+import { setApplication } from './support/container.js'
+import { serverOptions } from './support/http.js'
+
+async function bootstrap(): Promise<void> {
+  const app = await createApplication()
+  setApplication(app)
+  ensureAppKey(app)
+
   const { host, port, ...options } = serverOptions()
-  const server = await serve(kernel, port, host, options)
+  const server = await serve(createKernel(app), port, host, options)
+  // Finish the requests in progress and close the database on SIGTERM and SIGINT (deploys, Ctrl+C).
   gracefulShutdown(server, { onShutdown: closeDatabase })
-  console.log(\`\${app.config.string('app.name')} API is running at http://localhost:\${String(port)}/api/health\`)
+  console.log(\`\${app.config.string('app.name')} is running at http://localhost:\${String(port)}\`)
 }
 
 bootstrap().catch((error: unknown) => {
@@ -2508,56 +2510,41 @@ export class AuthenticatedSessionController extends Controller {
 }
 `
 
-const publicIndexPlinth = `/**
- * The HTTP entry point. Bootstraps the application, registers the
- * global middleware (session, CSRF, and current-user sharing), builds the router from the web routes,
- * and serves it over node:http.
+const kernelPlinth = `/**
+ * The HTTP kernel: the routes, and the middleware every request goes through (session, CSRF, and the
+ * current user). src/server.ts serves it, and tests send requests to it (tests/app.ts).
  */
 import {
   EXCEPTION_HANDLER,
-  gracefulShutdown,
   HttpKernel,
   maintenanceMode,
-  Router,
   securityHeaders,
-  serve,
 } from '@plinthjs/http'
 import { startSession, verifyCsrfToken } from '@plinthjs/session'
 
-import { createApplication, ensureAppKey } from './bootstrap/app.js'
-import { shareCurrentUser } from './middleware/share-current-user.js'
-import { closeDatabase } from './providers/app-service-provider.js'
-import { SESSION_MANAGER } from './providers/auth-service-provider.js'
-import { setApplication } from './support/container.js'
-import { cookieOptions } from './support/auth.js'
-import { registerErrorPages } from './support/errors.js'
-import { serverOptions } from './support/http.js'
-import { registerWebRoutes } from './routes/web.js'
+import { shareCurrentUser } from '../middleware/share-current-user.js'
+import { SESSION_MANAGER } from '../providers/auth-service-provider.js'
+import { cookieOptions } from '../support/auth.js'
+import { registerErrorPages } from '../support/errors.js'
+import { buildRouter } from './router.js'
 
+import type { Application } from '@plinthjs/core'
 import type { ExceptionHandler } from '@plinthjs/http'
 import type { SessionManager } from '@plinthjs/session'
 
-async function bootstrap(): Promise<void> {
-  const app = await createApplication()
-  setApplication(app)
-  ensureAppKey(app)
-
+export function createKernel(app: Application): HttpKernel {
   const config = app.config
   const production = config.string('app.env', 'production') === 'production'
-  const manager = app.make<SessionManager>(SESSION_MANAGER)
 
   registerErrorPages(app.make<ExceptionHandler>(EXCEPTION_HANDLER), config.boolean('app.debug', false))
 
-  const router = new Router()
-  registerWebRoutes(router)
-
-  const kernel = new HttpKernel(router, {
+  return new HttpKernel(buildRouter(), {
     container: app,
     // Order: security headers → session → CSRF → current-user. All driven by config/*.
     middleware: [
       securityHeaders({ hsts: production }),
       maintenanceMode({ except: ['up'] }), // \`plinth app pause\` and \`plinth app resume\`
-      startSession(manager, {
+      startSession(app.make<SessionManager>(SESSION_MANAGER), {
         cookie: config.string('session.cookie', 'plinth_session'),
         lifetime: config.integer('session.lifetime', 120) * 60,
         expireOnClose: config.boolean('session.expireOnClose', false),
@@ -2568,18 +2555,7 @@ async function bootstrap(): Promise<void> {
       shareCurrentUser(),
     ],
   })
-
-  const { host, port, ...options } = serverOptions()
-  const server = await serve(kernel, port, host, options)
-  // Drain in-flight requests and close the DB on SIGTERM/SIGINT (k8s/systemd rolling deploys).
-  gracefulShutdown(server, { onShutdown: closeDatabase })
-  console.log(\`\${config.string('app.name')} is running at http://localhost:\${String(port)}\`)
 }
-
-bootstrap().catch((error: unknown) => {
-  console.error('Failed to start the application:', error)
-  process.exitCode = 1
-})
 `
 
 // ── SPA frontends (Vue / React via @plinthjs/vite) ─────────────────────────────────
@@ -2845,7 +2821,7 @@ const plinthPackageJson = `{
     "node": ">=22.18"
   },
   "scripts": {
-    "dev": "tsx watch src/server.ts",
+    "dev": "plinth app dev",
     "start": "node --enable-source-maps dist/server.js",
     "build": "tsup src/server.ts --format esm --target es2022 --clean --sourcemap",
     "plinth": "plinth",
@@ -2897,7 +2873,7 @@ const apiPackageJson = `{
     "node": ">=22.18"
   },
   "scripts": {
-    "dev": "tsx watch src/server.ts",
+    "dev": "plinth app dev",
     "start": "node --enable-source-maps dist/server.js",
     "build": "tsup src/server.ts --format esm --target es2022 --clean --sourcemap",
     "plinth": "plinth",
@@ -2949,7 +2925,7 @@ const reactPackageJson = `{
     "node": ">=22.18"
   },
   "scripts": {
-    "dev": "tsx watch src/server.ts",
+    "dev": "plinth app dev",
     "start": "node --enable-source-maps dist/server.js",
     "build": "tsup src/server.ts --format esm --target es2022 --clean --sourcemap",
     "plinth": "plinth",
@@ -3012,7 +2988,7 @@ const vuePackageJson = `{
     "node": ">=22.18"
   },
   "scripts": {
-    "dev": "tsx watch src/server.ts",
+    "dev": "plinth app dev",
     "start": "node --enable-source-maps dist/server.js",
     "build": "tsup src/server.ts --format esm --target es2022 --clean --sourcemap",
     "plinth": "plinth",
@@ -3076,7 +3052,7 @@ const structureBlurb = `## Structure
 │   ├── models/user.ts           # typed query-builder helper
 │   ├── commands/                # console commands (db migrate, db seed, add *, ...)
 │   ├── support/                 # small helpers (container, http, view, auth)
-│   ├── bootstrap/{app.ts, providers.ts}
+│   ├── bootstrap/               # app.ts, kernel.ts (routes + middleware), providers.ts
 │   ├── config/{app.ts, database.ts}
 │   ├── database/{migrations, seeders, factories}/
 │   ├── resources/               # views, emails and frontend sources
@@ -3084,7 +3060,7 @@ const structureBlurb = `## Structure
 │   ├── console.ts               # console entry (run it with the plinth command)
 │   └── server.ts                # HTTP entry
 ├── storage/{app, framework, logs}/
-├── tests/{feature, unit}/
+├── tests/{feature, unit}/       # tests/app.ts starts the app for a test
 \`\`\`
 `
 
@@ -3185,14 +3161,11 @@ A [Plinth](https://github.com/anilkumarthakur60/plinthjs) web app with a **Vite 
 
 ## Getting started
 
-Run the Vite dev server and the Plinth server side by side:
-
 \`\`\`bash
 cp .env.example .env
 npm install
 npx plinth db migrate    # create the SQLite schema
-npm run frontend:dev       # Vite - HMR for src/resources/js/* on :5173
-npm run dev                # Plinth - serves the shell + /api/message on :3000
+npm run dev                # the server on http://localhost:3000, and Vite for src/resources
 \`\`\`
 
 Plinth serves an HTML shell with an empty \`<div id="app">\` plus the \`@plinthjs/vite\` tags; React boots
@@ -3230,14 +3203,11 @@ A [Plinth](https://github.com/anilkumarthakur60/plinthjs) web app with a **Vite 
 
 ## Getting started
 
-Run the Vite dev server and the Plinth server side by side:
-
 \`\`\`bash
 cp .env.example .env
 npm install
 npx plinth db migrate    # create the SQLite schema
-npm run frontend:dev       # Vite - HMR for src/resources/js/* on :5173
-npm run dev                # Plinth - serves the shell + /api/message on :3000
+npm run dev                # the server on http://localhost:3000, and Vite for src/resources
 \`\`\`
 
 Plinth serves an HTML shell with an empty \`<div id="app">\` plus the \`@plinthjs/vite\` tags; Vue boots
@@ -3354,9 +3324,12 @@ export function disk(name?: string): Disk {
 
 /** Files identical across every stack. */
 /** The server entry of the React and Vue apps: the HTML one, without its error pages. */
-const publicIndexSpa = adapt(publicIndexPlinth, [
-  ['import {\n  EXCEPTION_HANDLER,\n', 'import {\n'],
-  ["import { registerErrorPages } from './support/errors.js'\n", ''],
+const kernelSpa = adapt(kernelPlinth, [
+  [
+    'import {\n  EXCEPTION_HANDLER,\n  HttpKernel,\n  maintenanceMode,\n  securityHeaders,\n} from',
+    'import { HttpKernel, maintenanceMode, securityHeaders } from',
+  ],
+  ["import { registerErrorPages } from '../support/errors.js'\n", ''],
   ["import type { ExceptionHandler } from '@plinthjs/http'\n", ''],
   [
     "  registerErrorPages(app.make<ExceptionHandler>(EXCEPTION_HANDLER), config.boolean('app.debug', false))\n\n",
@@ -3475,7 +3448,10 @@ const spaCore: readonly TemplateFile[] = [
   { path: 'src/resources/js/api.ts', contents: apiClient },
   { path: 'src/resources/js/app-name.ts', contents: appNameModule },
   { path: 'src/routes/web.ts', contents: routesWebSpa },
-  { path: 'src/server.ts', contents: publicIndexSpa },
+  { path: 'src/bootstrap/kernel.ts', contents: kernelSpa },
+  { path: 'src/config/dev.ts', contents: configDevSpa },
+  { path: 'tests/app.ts', contents: testAppSession },
+  { path: 'tests/feature/example.test.ts', contents: accountsTest },
   { path: 'src/support/account.ts', contents: supportAccountSpa },
   { path: 'src/support/auth.ts', contents: supportAuth },
   { path: 'src/support/cleanup.ts', contents: supportCleanupAuth },
@@ -3491,6 +3467,7 @@ const sharedCore: readonly TemplateFile[] = [
   { path: '.env.example', contents: envExample },
   { path: 'tsconfig.json', contents: tsconfigJson },
   { path: 'src/console.ts', contents: consoleEntry },
+  { path: 'src/server.ts', contents: serverEntry },
   { path: 'src/bootstrap/env.ts', contents: bootstrapEnv },
   { path: 'src/bootstrap/app.ts', contents: bootstrapApp },
   { path: 'src/config/app.ts', contents: configApp },
@@ -3550,7 +3527,6 @@ const sharedCore: readonly TemplateFile[] = [
   { path: 'storage/framework/views/.gitignore', contents: storageGitignore },
   { path: 'storage/logs/.gitignore', contents: storageGitignore },
   { path: 'tests/feature/console.test.ts', contents: consoleTest },
-  { path: 'tests/feature/example.test.ts', contents: featureTest },
   { path: 'tests/unit/example.test.ts', contents: unitTest },
   { path: 'vitest.config.ts', contents: vitestConfig },
 ]
@@ -3593,7 +3569,10 @@ const plinthFiles: readonly TemplateFile[] = [
   { path: 'src/resources/views/auth/reset-password.html', contents: resetPasswordView },
   { path: 'src/resources/views/auth/two-factor-challenge.html', contents: twoFactorChallengeView },
   { path: 'src/resources/views/settings.html', contents: settingsView },
-  { path: 'src/server.ts', contents: publicIndexPlinth },
+  { path: 'src/bootstrap/kernel.ts', contents: kernelPlinth },
+  { path: 'src/config/dev.ts', contents: configDev },
+  { path: 'tests/app.ts', contents: testAppSession },
+  { path: 'tests/feature/example.test.ts', contents: pagesTest },
   { path: 'src/routes/web.ts', contents: routesWebPlinth },
   // Providers + auth wiring.
   { path: 'src/providers/auth-service-provider.ts', contents: authServiceProvider },
@@ -3734,7 +3713,10 @@ const apiFiles: readonly TemplateFile[] = [
   { path: 'src/jobs/send-password-reset-email.ts', contents: passwordResetEmailJobApi },
   { path: 'src/providers/auth-service-provider.ts', contents: authServiceProviderApi },
   { path: 'src/routes/api.ts', contents: routesApi },
-  { path: 'src/server.ts', contents: publicIndexApi },
+  { path: 'src/bootstrap/kernel.ts', contents: kernelApi },
+  { path: 'src/config/dev.ts', contents: configDev },
+  { path: 'tests/app.ts', contents: testAppToken },
+  { path: 'tests/feature/example.test.ts', contents: accountsTest },
   { path: 'src/support/account.ts', contents: supportAccountApi },
   { path: 'src/support/cleanup.ts', contents: supportCleanupApi },
   { path: 'src/support/sign-in.ts', contents: signInApi },

@@ -1,3 +1,5 @@
+import { printable, usesColor } from './terminal'
+
 /** A request the server has finished with. */
 export interface HandledRequest {
   method: string
@@ -31,7 +33,7 @@ export function requestLogger(
   options: RequestLoggerOptions = {},
 ): (request: HandledRequest) => void {
   const write = options.write ?? console.log
-  const color = options.color ?? (process.stdout.isTTY && !process.env['NO_COLOR'])
+  const color = options.color ?? usesColor(process.stdout)
   return ({ method, path, status, duration, aborted }) => {
     const code = aborted ? '---' : String(status)
     const columns = [
@@ -54,12 +56,4 @@ function colorOf(status: number, aborted: boolean): number {
 
 function formatDuration(ms: number): string {
   return ms < 1000 ? `${String(Math.round(ms))} ms` : `${(ms / 1000).toFixed(2)} s`
-}
-
-/** Escape control characters, so a crafted address cannot send commands to the terminal. */
-function printable(path: string): string {
-  return path.replaceAll(
-    /\p{Cc}/gu,
-    (char) => `%${char.codePointAt(0)!.toString(16).toUpperCase().padStart(2, '0')}`,
-  )
 }

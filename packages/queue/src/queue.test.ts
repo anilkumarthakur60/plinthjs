@@ -71,6 +71,15 @@ describe('SyncQueue', () => {
     expect(job.ran).toBe(1)
   })
 
+  it('runs a job meant for another queue too', async () => {
+    const job = new TrackingJob([], 'a')
+    await new SyncQueue().on('emails').push(job)
+    expect(job.ran).toBe(1)
+    const queue = new ArrayQueue()
+    await queue.on('emails').push(job)
+    expect(queue.size()).toBe(1)
+  })
+
   it('size is always 0 and pop is always undefined', async () => {
     const queue = new SyncQueue()
     await queue.push(new TrackingJob([], 'a'))

@@ -376,6 +376,14 @@ describe('named limiter enforcement', () => {
     expect(new RateLimiter().consume('missing').allowed).toBe(true)
   })
 
+  it('flush forgets every key', () => {
+    const limiter = new RateLimiter()
+    limiter.hit('a')
+    limiter.hit('b')
+    limiter.flush()
+    expect([limiter.attempts('a'), limiter.attempts('b')]).toEqual([0, 0])
+  })
+
   it('hit with a different decaySeconds on a live window throws', () => {
     const limiter = new RateLimiter({ now: () => 0 })
     limiter.hit('k', 60)

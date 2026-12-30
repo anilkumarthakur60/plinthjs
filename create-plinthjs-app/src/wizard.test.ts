@@ -296,12 +296,6 @@ describe('nextSteps', () => {
     expect(steps[1]).toContain('DB_HOST')
     expect(steps).toContain('npx plinth db migrate')
   })
-
-  it('adds the frontend dev server for a single page app', () => {
-    const steps = nextSteps({ ...base, frontend: 'react' }, { installed: true, migrated: true })
-    expect(steps.some((step) => step.startsWith('pnpm run frontend:dev'))).toBe(true)
-    expect(steps).not.toContain('pnpm exec plinth db seed')
-  })
 })
 
 /** Everything `scaffold` writes for `name`, keyed by path. */

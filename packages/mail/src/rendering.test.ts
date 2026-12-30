@@ -289,6 +289,27 @@ describe('queueing', () => {
       ],
     })
   })
+
+  it('names the queue chosen for the message, or in its class', async () => {
+    const names: (string | undefined)[] = []
+    const mailer = new Mailer(new ArrayTransport(), {
+      queue: (job) => {
+        names.push(job.queue)
+      },
+    })
+    class Newsletter extends Mailable {
+      override build(): void {
+        this.from('app@x.test').text('News').onQueue('bulk')
+      }
+    }
+    await mailer.to('a@x.test').queue(new Mailable().from('app@x.test').text('Hi'))
+    await mailer
+      .to('a@x.test')
+      .onQueue('emails')
+      .queue(new Mailable().from('app@x.test').text('Hi'))
+    await mailer.to('a@x.test').later(5, new Newsletter())
+    expect(names).toEqual([undefined, 'emails', 'bulk'])
+  })
 })
 
 describe('events', () => {

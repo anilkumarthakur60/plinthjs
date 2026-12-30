@@ -235,11 +235,11 @@ function withScripts(scripts: Record<string, string>): void {
 }
 
 describe('project commands', () => {
-  it('dev also starts the frontend when there is one', async () => {
+  it('dev runs the dev script, which starts the frontend itself', async () => {
     withScripts({ dev: 'x', 'frontend:dev': 'y' })
     const { context, calls } = makeContext(root)
     expect(await runCli(['dev'], context)).toBe(0)
-    expect(calls.map((call) => call.args.at(-1))).toEqual(['dev', 'frontend:dev'])
+    expect(calls.map((call) => call.args.at(-1))).toEqual(['dev'])
   })
 
   it('passes options on, and stops at the first failure', async () => {

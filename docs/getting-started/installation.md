@@ -167,7 +167,9 @@ The terminal shows every request as you use the site:
 14:03:15  GET     200      9 ms  /dashboard
 ```
 
-This is off in production. `APP_LOG_REQUESTS=true` or `false` in `.env` decides it yourself.
+An unexpected error is shown there too, with the line of your code it happened on, and the browser shows a page with the code, the stack and the request.
+
+Requests and errors are not printed in production. `APP_LOG_REQUESTS=true` or `false` in `.env` decides it yourself. The error page follows `APP_DEBUG`.
 
 Start the API stack the same way, and log in to get an access token:
 
@@ -177,14 +179,17 @@ curl http://localhost:3000/api/login -H 'content-type: application/json' \
   -d '{"email":"test@example.com","password":"password"}'
 ```
 
-The Vue and React stacks need Vite running as well. Start the frontend dev server in a second terminal:
+`npm run dev` starts everything the app needs in one terminal: the server, Vite in the Vue and React stacks, and a queue worker unless `QUEUE_CONNECTION` is `sync`. Each line says where it comes from, and Ctrl+C stops them all:
 
-```bash
-npm run frontend:dev   # in a second terminal
-npm run dev
+```
+server | blog is running at http://localhost:3000
+vite   |   VITE ready in 312 ms
+jobs   | Waiting for jobs. Press Ctrl+C to stop.
 ```
 
-`npm run dev` uses `tsx watch`, so the server restarts when you change a source file. Restart it yourself after editing `.env`, because the environment file is read once at startup.
+`src/config/dev.ts` lists what is started. Add your own there, such as `schedule: 'plinth schedule watch'`. `npx plinth app dev --only=server` or `--without=jobs` chooses for one run.
+
+The server and the worker restart when you change a source file. Restart it yourself after editing `.env`, because the environment file is read once at startup.
 
 `npx plinth` runs the application's console. Run `npx plinth list` to see every command, including the generators such as `add controller` and `add migration`. See [The plinth command](/getting-started/cli) for how it works and [Console](/digging-deeper/console) for writing your own commands.
 

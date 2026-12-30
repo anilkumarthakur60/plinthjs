@@ -89,6 +89,8 @@ export {
   type ViewRenderer,
   type WherePattern,
 } from './router'
+export { requestLogger } from './request-log'
+export type { HandledRequest, RequestLoggerOptions } from './request-log'
 export { createServer, gracefulShutdown, serve } from './server'
 export type { GracefulShutdownOptions, ServerOptions } from './server'
 export { cors, securityHeaders, throttle } from './presets'

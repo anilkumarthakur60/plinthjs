@@ -61,7 +61,12 @@ async function boot(app, port, page) {
   const child = spawn('node', ['dist/server.js'], {
     cwd: `apps/${app}`,
     env: { ...process.env, PORT: String(port), NODE_ENV: 'production' },
-    stdio: ['ignore', 'inherit', 'inherit'],
+    stdio: ['ignore', 'pipe', 'inherit'],
+  })
+  let output = ''
+  child.stdout.on('data', (chunk) => {
+    output += chunk
+    process.stdout.write(chunk)
   })
   let status = 0
   for (let attempt = 0; attempt < 60 && status === 0; attempt += 1) {
@@ -88,6 +93,10 @@ async function boot(app, port, page) {
   }
   child.kill('SIGTERM')
   await new Promise((resolve) => child.once('close', resolve))
+  if (status === 200 && !/GET +200 .* \/up$/m.test(output)) {
+    console.error('The terminal did not show the request.')
+    failures.push(`${app}: request log`)
+  }
   if (status === 200 && pageOk) {
     console.log(`GET /up -> ${status}`)
     return

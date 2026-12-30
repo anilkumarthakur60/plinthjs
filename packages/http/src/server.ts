@@ -9,6 +9,7 @@ import { PayloadTooLargeHttpException, Request } from './request'
 
 import type { HttpKernel } from './kernel'
 import type { TrustedProxies } from './request'
+import type { HandledRequest } from './request-log'
 import type { IncomingMessage, Server, ServerResponse } from 'node:http'
 
 /** Options for {@link createServer}/{@link serve}. */
@@ -26,6 +27,32 @@ export interface ServerOptions {
    * you declare the proxy in front of the app.
    */
   trustedProxies?: TrustedProxies | undefined
+  /** Called when the server has finished with a request. {@link requestLogger} prints a line for each. */
+  onRequest?: ((request: HandledRequest) => void) | undefined
+}
+
+/** Tell `onRequest` about a request once its response is sent or its connection is closed. */
+function observe(
+  nodeReq: IncomingMessage,
+  nodeRes: ServerResponse,
+  onRequest: (request: HandledRequest) => void,
+): void {
+  const started = performance.now()
+  nodeRes.once('close', () => {
+    try {
+      onRequest({
+        method: nodeReq.method ?? 'GET',
+        path: (nodeReq.url ?? '/').split('?', 1)[0]!,
+        status: nodeRes.statusCode,
+        duration: performance.now() - started,
+        aborted: !nodeRes.writableFinished,
+      })
+    } catch (error) {
+      process.emitWarning(
+        `An onRequest listener failed: ${error instanceof Error ? error.message : String(error)}`,
+      )
+    }
+  })
 }
 
 /** Translate one Node request through the kernel and flush the response. */
@@ -64,6 +91,7 @@ async function dispatch(
 /** Create a `node:http` server that pipes every request through `kernel`. Does not start listening. */
 export function createServer(kernel: HttpKernel, options: ServerOptions = {}): Server {
   return createNodeServer((nodeReq, nodeRes) => {
+    if (options.onRequest !== undefined) observe(nodeReq, nodeRes, options.onRequest)
     void dispatch(kernel, nodeReq, nodeRes, options).catch(() => {
       if (nodeRes.headersSent) {
         // A stream failed mid-flight: the head is gone, so the only honest signal is a cut socket.

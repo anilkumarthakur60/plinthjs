@@ -156,6 +156,8 @@ APP_ENV=local
 APP_DEBUG=true
 APP_KEY=change-me-to-a-random-secret
 APP_URL=http://localhost:3000
+# Every request is printed in the terminal, except in production. Set this to choose yourself.
+# APP_LOG_REQUESTS=false
 
 APP_LOCALE=en
 # The time zone of the scheduled tasks.
@@ -480,6 +482,8 @@ export default {
   trustedProxies: env('TRUSTED_PROXIES', ''),
   // The largest request body the server reads, in kilobytes.
   maxBodyKb: env('APP_MAX_BODY_KB', 1024),
+  // Print a line in the terminal for every request. On by default, except in production.
+  logRequests: env('APP_LOG_REQUESTS', env('APP_ENV', 'production') !== 'production'),
   // The time zone of the times in src/routes/schedule.ts.
   timezone: env('APP_TIMEZONE', 'UTC'),
   // The language of the pages and emails.
@@ -2225,7 +2229,7 @@ const supportHttp = `/**
  * \`.withErrors()\`/\`.withInput()\`/\`.with()\` on the result; the session middleware flashes them for
  * the next request, so a failed form just \`return redirect('/login').withErrors({ ... })\`.
  */
-import { Response, throttle } from '@plinthjs/http'
+import { requestLogger, Response, throttle } from '@plinthjs/http'
 import { RateLimiter } from '@plinthjs/rate-limiter'
 
 import { app } from './container.js'
@@ -2258,6 +2262,7 @@ export function serverOptions(): ServerOptions & { host: string | undefined; por
     maxBodyBytes: config.integer('app.maxBodyKb', 1024) * 1024,
     trustedProxies:
       proxies === '*' ? true : proxies.split(',').map((entry) => entry.trim()).filter(Boolean),
+    onRequest: config.boolean('app.logRequests', false) ? requestLogger() : undefined,
   }
 }
 

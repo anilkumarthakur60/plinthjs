@@ -1,6 +1,6 @@
 {
   "name": "@plinthjs/accounts",
-  "version": "0.1.19",
+  "version": "0.1.20",
   "description": "Plinth headless authentication backend.",
   "keywords": [
     "plinth",

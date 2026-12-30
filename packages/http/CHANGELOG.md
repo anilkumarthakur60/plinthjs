@@ -1,5 +1,14 @@
 # @plinthjs/http
 
+## 0.1.20
+
+### Patch Changes
+
+- Updated dependencies [283e67d]
+  - @plinthjs/console@0.1.20
+  - @plinthjs/core@0.1.20
+  - @plinthjs/support@0.1.20
+
 ## 0.1.19
 
 ### Patch Changes

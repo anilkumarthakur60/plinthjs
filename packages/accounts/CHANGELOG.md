@@ -1,5 +1,11 @@
 # @plinthjs/accounts
 
+## 0.1.20
+
+### Patch Changes
+
+- @plinthjs/auth@0.1.20
+
 ## 0.1.19
 
 ### Patch Changes

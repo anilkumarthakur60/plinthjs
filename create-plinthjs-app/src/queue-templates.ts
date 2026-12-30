@@ -75,6 +75,7 @@ export default {
   },
 
   // The queues "plinth jobs run" works, first ones first, and the seconds it waits when they are empty.
+  // Add the names you use yourself, such as 'emails' for mail().to(user).onQueue('emails').
   names: [queue],
   sleep: env('QUEUE_SLEEP', 1),
 

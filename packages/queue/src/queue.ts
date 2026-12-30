@@ -335,6 +335,11 @@ export class SyncQueue implements Queue {
     await this.run(job)
   }
 
+  /** This queue itself: it runs every job, whatever queue it is meant for. */
+  on(_queue: string): PushQueue {
+    return this
+  }
+
   /** Always `0`: the sync driver never stores jobs. */
   size(): number {
     return 0
@@ -435,6 +440,11 @@ export class ArrayQueue implements Queue {
    */
   async later(delaySeconds: number, job: Job): Promise<void> {
     this.enqueue(job, delaySeconds, 0)
+  }
+
+  /** This queue itself: it runs every job, whatever queue it is meant for. */
+  on(_queue: string): PushQueue {
+    return this
   }
 
   /** Number of jobs waiting to be worked (due or not yet due). */

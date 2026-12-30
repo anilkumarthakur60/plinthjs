@@ -81,7 +81,7 @@ Usage:
 
 Built-in commands:
   new [name] [options]   Create a new application; asks what it needs to know
-  dev                    Start the app, restarting on changes (and Vite, if it has a frontend)
+  dev                    Start the app and what it needs, restarting on changes
   start                  Start the built app; run build first
   build                  Build the app (and its frontend)
   test [options]         Run the tests
@@ -131,7 +131,7 @@ export async function runCli(argv: readonly string[], context: CliContext): Prom
 
 /** The `package.json` scripts behind each project command; missing ones are skipped. */
 const SCRIPTS: Readonly<Record<string, readonly string[]>> = {
-  dev: ['dev', 'frontend:dev'],
+  dev: ['dev'],
   start: ['start'],
   build: ['build', 'frontend:build'],
   test: ['test'],
@@ -169,8 +169,6 @@ async function runScripts(
       ['run', '--silent', name, ...(args.length > 0 ? ['--', ...args] : [])],
       project.root,
     )
-  // The dev servers run side by side; the rest run in order and stop at the first failure.
-  if (command === 'dev') return Math.max(...(await Promise.all(scripts.map((name) => run(name)))))
   for (const name of scripts) {
     const code = await run(name)
     if (code !== 0) return code

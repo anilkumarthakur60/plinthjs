@@ -114,22 +114,23 @@ export default {
 
 Everything you can set is in one of these files, and the rest of the app reads it from there:
 
-| File          | What it controls                                                                                            |
-| ------------- | ----------------------------------------------------------------------------------------------------------- |
-| `app`         | Name, environment, URL, address and port, trusted proxies, body size, request log, time zone, language, key |
-| `auth`        | Password reset and confirmation links, "Remember me", login limits, two-factor steps, API tokens            |
-| `cache`       | The cache stores and the default one                                                                        |
-| `cors`        | API starter: which websites may call it from a browser                                                      |
-| `database`    | Connections, pool size, collation, foreign keys, the migrations table                                       |
-| `filesystems` | The disks `disk()` opens                                                                                    |
-| `hashing`     | How much work hashing a password takes                                                                      |
-| `logging`     | Log channels and levels                                                                                     |
-| `mail`        | Mailers, the sender, email templates, and the look of Markdown emails                                       |
-| `queue`       | Connections, the queues a worker runs, retry time, job history, who may open `/jobs`                        |
-| `redis`       | Redis servers                                                                                               |
-| `services`    | Empty: a place for the keys of other services you use                                                       |
-| `session`     | Where sessions are kept, how long, and the cookie                                                           |
-| `view`        | HTML starter: where the views are and whether they are cached                                               |
+| File          | What it controls                                                                                                                    |
+| ------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `app`         | Name, environment, URL, address and port, trusted proxies, body size, requests and errors in the terminal, time zone, language, key |
+| `auth`        | Password reset and confirmation links, "Remember me", login limits, two-factor steps, API tokens                                    |
+| `cache`       | The cache stores and the default one                                                                                                |
+| `cors`        | API starter: which websites may call it from a browser                                                                              |
+| `database`    | Connections, pool size, collation, foreign keys, the migrations table                                                               |
+| `dev`         | What `npm run dev` starts                                                                                                           |
+| `filesystems` | The disks `disk()` opens                                                                                                            |
+| `hashing`     | How much work hashing a password takes                                                                                              |
+| `logging`     | Log channels and levels                                                                                                             |
+| `mail`        | Mailers, the sender, email templates, and the look of Markdown emails                                                               |
+| `queue`       | Connections, the queues a worker runs, retry time, job history, who may open `/jobs`                                                |
+| `redis`       | Redis servers                                                                                                                       |
+| `services`    | Empty: a place for the keys of other services you use                                                                               |
+| `session`     | Where sessions are kept, how long, and the cookie                                                                                   |
+| `view`        | HTML starter: where the views are and whether they are cached                                                                       |
 
 Settings that differ between machines read a variable of `.env`; change the others in the file itself. When a task runs is in `src/routes/schedule.ts`, and how often a job is tried is in its class.
 

@@ -178,6 +178,11 @@ export class RateLimiter {
     this.resetAttempts(key)
   }
 
+  /** Forget the attempts of every key, for a test that starts afresh. */
+  flush(): void {
+    this.buckets.clear()
+  }
+
   /**
    * The number of whole seconds until `key`'s window resets, or `0` when there is no live window. Rounds up so a partial second still counts as one.
    *

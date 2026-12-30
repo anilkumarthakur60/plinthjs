@@ -105,6 +105,67 @@ async function boot(app, port, page) {
   failures.push(`${app}: boot`)
 }
 
+/** `npm run dev` starts the server, the worker and Vite together, shows errors, and stops them all. */
+async function devScenario(app, cwd, port, name) {
+  step(`${app}: npm run dev`)
+  const routes = `${cwd}/src/routes/${name === 'api' ? 'api' : 'web'}.ts`
+  const source = readFileSync(routes, 'utf8')
+  writeFileSync(
+    routes,
+    source.replace(
+      "  router.get('/up'",
+      "  router.get('/broken', () => {\n    throw new Error('The <kettle> is empty')\n  })\n  router.get('/up'",
+    ),
+  )
+  const child = spawn('pnpm', ['run', 'dev'], {
+    cwd,
+    env: { ...process.env, PORT: String(port), QUEUE_CONNECTION: 'database', LOG_LEVEL: 'debug' },
+    stdio: ['ignore', 'pipe', 'pipe'],
+    detached: true,
+  })
+  let output = ''
+  for (const stream of [child.stdout, child.stderr]) stream.on('data', (part) => (output += part))
+  const closed = new Promise((resolve) => child.once('close', resolve))
+  const url = `http://127.0.0.1:${port}`
+  const labels = ['server', 'jobs', ...(SPA.has(name) ? ['vite'] : [])]
+  const ready = () => labels.every((label) => new RegExp(`^${label} *\\| .*\\S`, 'm').test(output))
+  let up = false
+  for (let attempt = 0; attempt < 60 && !(up && ready()); attempt += 1) {
+    await sleep(500)
+    up = await fetch(`${url}/up`).then(
+      (response) => response.ok,
+      () => false,
+    )
+  }
+  const page = up
+    ? await fetch(`${url}/broken`, { headers: { accept: 'text/html' } }).then((r) => r.text())
+    : ''
+  await sleep(300)
+  process.kill(-child.pid, 'SIGINT') // what Ctrl+C does
+  const stopped = await Promise.race([closed.then(() => true), sleep(9000).then(() => false)])
+  const portFree = await fetch(`${url}/up`).then(
+    () => false,
+    () => true,
+  )
+  if (!stopped) process.kill(-child.pid, 'SIGKILL')
+  writeFileSync(routes, source)
+  console.log(output)
+  const checks = {
+    'the server answers': up,
+    [`${labels.join(', ')} are running`]: ready(),
+    'the terminal shows the error and its line':
+      /\| +> \d+ \| +throw new Error\('The <kettle>/.test(output),
+    'the page shows the error':
+      page.includes(name === 'api' ? 'The <kettle> is empty' : 'The &lt;kettle&gt; is empty') &&
+      page.includes('src/routes/'),
+    'Ctrl+C stops everything': stopped && portFree,
+  }
+  for (const [label, ok] of Object.entries(checks)) {
+    console.log(`${ok ? 'ok  ' : 'FAIL'} ${label}`)
+    if (!ok) failures.push(`${app}: npm run dev: ${label}`)
+  }
+}
+
 const scaffolder = fileURLToPath(new URL('../create-plinthjs-app/dist/index.js', import.meta.url))
 mkdirSync('apps', { recursive: true })
 /** Run plinth in `cwd` with extra environment variables; returns the exit code and all output. */
@@ -528,6 +589,7 @@ export class UsersCountCommand extends Command {
     if (process.env.E2E_POSTGRES === '1') await serverScenario('pgsql', name, app, cwd, port + 30)
   }
   if (process.env.SKIP_BOOT !== '1') await boot(app, port, name === 'api' ? undefined : '/')
+  if (process.env.SKIP_BOOT !== '1') await devScenario(app, cwd, port, name)
 }
 
 /** Database servers the generated apps are checked on, and how to make a database on each. */

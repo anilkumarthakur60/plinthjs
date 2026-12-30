@@ -14,20 +14,66 @@ A generated application already has Vitest installed and a `test` script that ru
 pnpm test
 ```
 
-It also contains a `tests/feature` directory for tests that boot the application and a `tests/unit` directory for tests of isolated classes. The generated feature test boots the real application and checks its configuration:
+It also contains a `tests/feature` directory for tests that boot the application and a `tests/unit` directory for tests of isolated classes.
+
+Tests use the settings in `vitest.config.ts`, which win over `.env`: an empty SQLite database in memory, emails kept in memory, and jobs that run at once. They cannot touch your own database.
+
+## Testing pages
+
+`startApp()` in `tests/app.ts` starts the application with a new database. It gives you a visitor, a way to add users, and a way to log in as one:
 
 ```ts
-import { describe, expect, it } from 'vitest'
+import { beforeEach, it } from 'vitest'
 
-import { createApplication } from '../../src/bootstrap/app.js'
+import { startApp, type TestApp } from '../app.js'
 
-describe('application', () => {
-  it('boots and exposes configuration', async () => {
-    const app = await createApplication()
-    expect(app.config.get('app.name')).toBeTruthy()
-  })
+let app: TestApp
+
+beforeEach(async () => {
+  app = await startApp()
+})
+
+it('shows the dashboard to a user only', async () => {
+  const guest = await app.client().get('/dashboard')
+  guest.assertRedirect('/login')
+
+  const user = await app.createUser({ name: 'Ada' })
+  const visitor = await app.actingAs(user)
+  const page = await visitor.get('/dashboard')
+  page.assertOk().assertSee('Ada')
+})
+
+it('refuses a wrong password', async () => {
+  const user = await app.createUser()
+  const answer = await app.client().post('/login', { email: user.email, password: 'wrong' })
+  answer.assertInvalid('email')
 })
 ```
+
+A visitor is a `TestClient` from `@plinthjs/http`. It keeps cookies between requests and sends the CSRF token for you.
+
+| Request                                          | What it sends                       |
+| ------------------------------------------------ | ----------------------------------- |
+| `get(url)`, `getJson(url)`                       | A page, or JSON                     |
+| `post(url, form)`                                | A form, as a browser does           |
+| `postJson`, `putJson`, `patchJson`, `deleteJson` | JSON                                |
+| `follow(response)`                               | The page a response redirects to    |
+| `withHeader`, `withToken`, `withCookie`          | Added to every request from then on |
+
+A response has `status`, `body`, `json()`, `location` and `header(name)`, and these checks. Each explains what came back when it fails, and returns the response so you can chain them:
+
+| Check                                                           | Passes when                                                       |
+| --------------------------------------------------------------- | ----------------------------------------------------------------- |
+| `assertOk`, `assertStatus`, `assertNotFound`, `assertForbidden` | The status is that one                                            |
+| `assertRedirect(url?)`                                          | It redirects, to that address when given                          |
+| `assertSee(text)`, `assertDontSee(text)`                        | The page has the text, or does not                                |
+| `assertJson(values)`                                            | The JSON has these values, and maybe others                       |
+| `assertInvalid(...fields)`                                      | The input was refused, because of these fields when any are named |
+| `assertHeader(name, value?)`                                    | The header is there, with that value when given                   |
+
+Outside a generated app, `new TestClient(kernel)` takes any `HttpKernel`.
+
+## Testing commands
 
 `tests/feature/console.test.ts` runs a `plinth` command and checks what it printed. Copy it to test your own:
 
@@ -556,7 +602,7 @@ it('creates a user and sends a welcome mail', async () => {
 })
 ```
 
-In a generated application, routes are registered by functions such as `registerWebRoutes(router)` in `src/routes/web.ts`. A feature test can create a `Router`, call that function, wrap the router in an `HttpKernel` with the application as its container, and send requests exactly as above. See [Routing](/basics/routing), [Controllers](/basics/controllers), [Requests](/basics/requests) and [Responses](/basics/responses).
+In a generated application, use [`startApp()`](#testing-pages) instead. See [Routing](/basics/routing), [Controllers](/basics/controllers), [Requests](/basics/requests) and [Responses](/basics/responses).
 
 The same approach tests a warm [persistent worker](/operations/persistent-server): call `worker.handle(request)` instead of `kernel.handle(request)`.
 

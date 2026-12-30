@@ -43,8 +43,9 @@ export class MailServiceProvider extends ServiceProvider {
   }
 
   /** What mail().queue() and mail().later() do: put the finished message on the app's queue. */
-  private async enqueue({ message, mailer, delay }: QueuedMail): Promise<void> {
-    const queue = this.app.make<SyncQueue | DurableQueue>(QUEUE)
+  private async enqueue({ message, mailer, delay, queue: name }: QueuedMail): Promise<void> {
+    const connection = this.app.make<SyncQueue | DurableQueue>(QUEUE)
+    const queue = name === undefined ? connection : connection.on(name)
     const job = new SendQueuedMail(packMessage(message), mailer ?? null)
     await (delay === undefined ? queue.push(job) : queue.later(delay, job))
   }

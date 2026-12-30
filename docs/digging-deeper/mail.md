@@ -360,7 +360,15 @@ In a generated app they use the queue of `QUEUE_CONNECTION`, and `npx plinth job
 The whole message is stored in the queue, and in the failed jobs table if it cannot be sent. Do not queue one that holds a secret, such as a password reset link. Write a [job](/digging-deeper/queues) that makes the secret and sends the mail when it runs.
 :::
 
-Outside a generated app, give the mailer a `queue` function. It receives the finished `message`, the `mailable`, the `delay` for `later`, and the name of the `mailer` when a `MailManager` built it. `packMessage` turns a message into a string that a queue can store, and `deliver` sends it.
+`onQueue` puts a message on another queue, so that a newsletter does not hold up password resets:
+
+```ts
+await mail().to(subscriber).onQueue('bulk').queue(new Newsletter())
+```
+
+A class can choose its own with `this.onQueue('bulk')` in `build()`. Workers only read the queues they are told about: add the name to `names` in `config/queue.ts`, most important first.
+
+Outside a generated app, give the mailer a `queue` function. It receives the finished `message`, the `mailable`, the `delay` for `later`, the name of the `mailer` when a `MailManager` built it, and the name of the `queue` when one was chosen. `packMessage` turns a message into a string that a queue can store, and `deliver` sends it.
 
 ```ts
 import { MailManager, packMessage, unpackMessage } from '@plinthjs/mail'

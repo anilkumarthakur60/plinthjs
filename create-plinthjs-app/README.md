@@ -146,7 +146,7 @@ Every setting is in `src/config`; the rest of the app reads it from there.
   password recovery, email confirmation, two-factor authentication and account settings
   views under `src/resources/views/`, plus the controllers, middleware, and providers that power them.
 - **vue / react**: a Vite SPA (`src/resources/js`, `vite.config.ts`) served through `@plinthjs/vite` - run
-  `npm run frontend:dev` alongside `npm run dev`, then `npm run frontend:build` for production.
+  `npm run dev`, which starts Vite too, then `npm run frontend:build` for production.
 - **api**: JSON account endpoints with access tokens and a `HealthController`; no `src/resources/`.
 
 It also ships the full **default config tree** (`config/app.ts`, `auth`, `cache`, `database`,

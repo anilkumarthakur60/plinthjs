@@ -37,6 +37,8 @@ export interface QueuedMail {
   mailer?: string
   /** Seconds to defer processing, when {@link Mailer.later} was used. */
   delay?: number
+  /** The name of the queue to put it on, when one was chosen with `onQueue`. */
+  queue?: string
 }
 
 /**
@@ -97,6 +99,7 @@ export class PendingMail {
   private readonly _cc: Recipients[] = []
   private readonly _bcc: Recipients[] = []
   private _locale: string | undefined
+  private _queue: string | undefined
 
   /**
    * @param mailer The mailer (or recording fake) that will perform the dispatch.
@@ -125,9 +128,16 @@ export class PendingMail {
     return this
   }
 
+  /** Choose the queue `queue` and `later` put the message on. */
+  onQueue(name: string): this {
+    this._queue = name
+    return this
+  }
+
   /** Layer the captured recipients onto `mailable`, in `to`/`cc`/`bcc` order. */
   private apply(mailable: Sendable): void {
     if (this._locale !== undefined) mailable.locale(this._locale)
+    if (this._queue !== undefined) mailable.onQueue(this._queue)
     mailable.to(this._to)
     for (const recipients of this._cc) mailable.cc(recipients)
     for (const recipients of this._bcc) mailable.bcc(recipients)
@@ -351,7 +361,8 @@ export class Mailer {
   private async pending(mailable: Sendable): Promise<QueuedMail> {
     const message = this.render(mailable)
     await readAttachments(message)
-    return { mailable, message }
+    const queue = mailable.queueName
+    return { mailable, message, ...(queue === null ? {} : { queue }) }
   }
 
   /**

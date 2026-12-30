@@ -49,14 +49,14 @@ blog/
 
 The scripts are the commands you will run most:
 
-| Script                        | What it runs                                                               |
-| ----------------------------- | -------------------------------------------------------------------------- |
-| `npm run dev`                 | `tsx watch src/server.ts`: the server, restarting when source files change |
-| `npm start`                   | `node dist/server.js`: the built server; run the build first               |
-| `npm run build`               | `tsup`: bundles `src/server.ts` into `dist/server.js`                      |
-| `npm run plinth -- <command>` | The `plinth` command line tool (see below)                                 |
-| `npm test`                    | `vitest run`                                                               |
-| `npm run typecheck`           | `tsc --noEmit`                                                             |
+| Script                        | What it runs                                                                                          |
+| ----------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `npm run dev`                 | `plinth app dev`: the server and the rest of `src/config/dev.ts`, restarting when source files change |
+| `npm start`                   | `node dist/server.js`: the built server; run the build first                                          |
+| `npm run build`               | `tsup`: bundles `src/server.ts` into `dist/server.js`                                                 |
+| `npm run plinth -- <command>` | The `plinth` command line tool (see below)                                                            |
+| `npm test`                    | `vitest run`                                                                                          |
+| `npm run typecheck`           | `tsc --noEmit`                                                                                        |
 
 The Vue and React stacks add `frontend:dev` (`vite`) and `frontend:build` (`vite build`).
 
@@ -120,7 +120,7 @@ Small helpers: `container.ts` (the `app()` and `db()` accessors), `http.ts` (`re
 
 ### src/bootstrap
 
-`bootstrap/app.ts` creates the `Application`, merges the config files, and boots the service providers. Both `src/server.ts` and `console.ts` call it, so the web server and the console start from the same place. `bootstrap/env.ts` loads `.env` into the process environment before any config file is read. `bootstrap/providers.ts` is the list of service providers: add yours here. `bootstrap/jobs.ts` is the list of job classes a queue worker may run. `bootstrap/listeners.ts` says what happens when an [event](/digging-deeper/events) is emitted. `bootstrap/router.ts` (web stack) builds a router for tools such as `app routes`.
+`bootstrap/app.ts` creates the `Application`, merges the config files, and boots the service providers. Both `src/server.ts` and `console.ts` call it, so the web server and the console start from the same place. `bootstrap/env.ts` loads `.env` into the process environment before any config file is read. `bootstrap/providers.ts` is the list of service providers: add yours here. `bootstrap/jobs.ts` is the list of job classes a queue worker may run. `bootstrap/listeners.ts` says what happens when an [event](/digging-deeper/events) is emitted. `bootstrap/kernel.ts` builds the HTTP kernel: the routes from `bootstrap/router.ts`, and the middleware every request goes through.
 
 ### src/config
 

@@ -25,6 +25,7 @@ export {
   KeyGenerateCommand,
   type ReadableConfig,
 } from './app-commands'
+export { devCommand, type DevCommandOptions, type DevProcesses } from './dev-command'
 export { ArrayInput, Input, type InputOptions, type InputSource } from './input'
 export { StdinInput, type StdinInputOptions } from './stdin-input'
 export { createKernel, Kernel, type KernelOptions } from './kernel'

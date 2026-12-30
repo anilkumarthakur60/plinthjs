@@ -40,7 +40,7 @@ plinth new blog
 | Command                  | What it does                                                                                         |
 | ------------------------ | ---------------------------------------------------------------------------------------------------- |
 | `plinth new [name]`      | Creates an application, asking what it needs to know. Takes the same flags as `create-plinthjs-app`. |
-| `plinth dev`             | Starts the app and restarts it on changes. Also starts Vite when the app has a frontend.             |
+| `plinth dev`             | Starts the app and what it needs (Vite, a queue worker), and restarts it on changes.                 |
 | `plinth start`           | Starts the built app. Run `plinth build` first.                                                      |
 | `plinth build`           | Builds the app, and its frontend when it has one.                                                    |
 | `plinth test [options]`  | Runs the tests. Options go to the test runner: `plinth test --watch`.                                |
@@ -58,7 +58,7 @@ plinth new blog --react --mysql # asks only what is left
 plinth about
 ```
 
-`dev`, `start`, `build` and `test` run the scripts of the same name in your `package.json`, and `check` runs `typecheck`, so change a script and the command follows. `dev` and `build` also run `frontend:dev` and `frontend:build` when they exist.
+`dev`, `start`, `build` and `test` run the scripts of the same name in your `package.json`, and `check` runs `typecheck`, so change a script and the command follows. `build` also runs `frontend:build` when it exists.
 
 `plinth new` is interactive in a terminal: it asks for the project name, the starter, the frontend, the database, whether to initialise git and install dependencies, which package manager to use, and whether to run the migrations. See [Installation](/getting-started/installation#the-interview) for each question and the flags that answer them ahead of time.
 

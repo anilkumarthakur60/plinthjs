@@ -4,6 +4,7 @@
  * `App\Exceptions\Handler`. {@link HttpException} carries a status code; {@link ExceptionHandler}
  * renders any thrown error into a {@link Response}, negotiating JSON vs. HTML from the request.
  */
+import { escapeHtml, renderErrorPage } from './error-page'
 import { Response } from './response'
 
 import type { Request } from './request'
@@ -214,8 +215,8 @@ export class ExceptionHandler {
   private readonly reported = new WeakSet()
 
   /**
-   * @param debug When `true`, non-HTTP errors expose their real message (and a stack hint in JSON);
-   *              otherwise they render a generic `500`.
+   * @param debug When `true`, an unexpected error renders a page with its message, code and stack
+   *              (JSON gets the message and stack); otherwise it renders a generic `500`.
    */
   constructor(private readonly debug = false) {}
 
@@ -404,10 +405,25 @@ export class ExceptionHandler {
       return Response.back(req, '/').withErrors(errors).withInput(req.except(this.dontFlashKeys))
     }
 
+    // 503 is how maintenance mode answers: nothing went wrong.
+    if (this.debug && status >= 500 && status !== 503) {
+      const page = this.errorPage(error, req)
+      if (page !== undefined) return Response.html(page, status).withHeaders(extraHeaders)
+    }
+
     const html =
       `<!doctype html><html><head><title>${status} ${reasonPhrase(status)}</title></head>` +
       `<body><h1>${status} ${reasonPhrase(status)}</h1><p>${escapeHtml(message)}</p></body></html>`
     return Response.html(html, status).withHeaders(extraHeaders)
+  }
+
+  /** The page with the code and the stack, or `undefined` when it cannot be made. */
+  private errorPage(error: unknown, req: Request): string | undefined {
+    try {
+      return renderErrorPage(error, req, this.dontFlashKeys)
+    } catch {
+      return undefined
+    }
   }
 
   /** The user-facing message for an error, hiding internals for non-debug `500`s. */
@@ -441,14 +457,4 @@ function carriedErrors(error: unknown): Record<string, string[]> | undefined {
     }
   }
   return undefined
-}
-
-/** Escape the five HTML-significant characters so messages render as text, not markup. */
-function escapeHtml(input: string): string {
-  return input
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;')
-    .replaceAll("'", '&#39;')
 }

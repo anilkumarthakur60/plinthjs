@@ -1,5 +1,12 @@
 # @plinthjs/bus
 
+## 0.1.22
+
+### Patch Changes
+
+- Updated dependencies [7368985]
+  - @plinthjs/queue@0.1.22
+
 ## 0.1.21
 
 ### Patch Changes

@@ -1,5 +1,12 @@
 # @plinthjs/cache
 
+## 0.1.22
+
+### Patch Changes
+
+- Updated dependencies [7368985]
+  - @plinthjs/console@0.1.22
+
 ## 0.1.21
 
 ### Patch Changes
